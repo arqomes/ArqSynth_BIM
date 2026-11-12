@@ -705,6 +705,25 @@ def _covering(a):
             x += 1.2
 
 
+def _covering_rooms(a):
+    """(0.567) A room's floor and walls finished at once."""
+    a.face([(0, 0, 0), (4, 0, 0), (4, 3, 0), (0, 3, 0)], "glass", "ink")
+    for x in (1, 2, 3):
+        a.line(a.iso(x, 0, 0), a.iso(x, 3, 0), "ink", 0.8)
+    a.face([(0, 3, 0), (4, 3, 0), (4, 3, 2.6), (0, 3, 2.6)], "blue", "ink")
+    a.face([(0, 0, 0), (0, 3, 0), (0, 3, 2.6), (0, 0, 2.6)], "blue", "ink")
+
+
+def _covering_category(a):
+    """(0.567) Every wall of a kind finished: three walls, each with its tiles."""
+    for k, x in enumerate((0.0, 1.6, 3.2)):
+        a.face([(x, 0, 0), (x + 1.2, 0, 0), (x + 1.2, 0, 2.6 - k * 0.4), (x, 0, 2.6 - k * 0.4)],
+               "glass" if k % 2 else "blue", "ink")
+        for z in (0.8, 1.6):
+            if z < 2.6 - k * 0.4:
+                a.line(a.iso(x, 0, z), a.iso(x + 1.2, 0, z), "ink", 0.8)
+
+
 def _perforated_panel(a):
     a.face([(0, 0, 0), (4, 0, 0), (4, 0, 3), (0, 0, 3)], "steel")
     for x in (0.7, 1.55, 2.4, 3.25):
@@ -2521,7 +2540,8 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "rules_editor": _rules_editor, "check_ifc": _check_ifc, "check_ids": _check_ids,
          "missing_data": _missing_data,
          "calibrate_image": _calibrate_image, "control_ring": _control_ring, "organic_form": _organic_form,
-         "organic_points": _organic_points, "organic_line": _organic_line, "covering": _covering, "walls_from_cad": _walls_from_cad,
+         "organic_points": _organic_points, "organic_line": _organic_line, "covering": _covering,
+         "covering_rooms": _covering_rooms, "covering_category": _covering_category, "walls_from_cad": _walls_from_cad,
          "model_from_scan": _model_from_scan,
          "site_location": _site_location, "terrain": _terrain_icon, "lot": _lot, "platform": _platform,
          "terrain_ramp": _terrain_ramp, "edit_platform": _edit_platform, "earthworks": _earthworks,

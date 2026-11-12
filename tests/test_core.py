@@ -6104,7 +6104,8 @@ class Disciplines(unittest.TestCase):
         from arqbim.tools import ALL_TOOLS
         from arqbim.ui import ribbon
         navigation = {"orbit", "pan", "zoom", "zoom_window", "position_camera", "look_around", "walk"}
-        from_panels = {"room_need"}           # (0.475: a line of the Programme panel clicked — the panel starts it)
+        from_panels = {"room_need",           # (0.475: a line of the Programme panel clicked — the panel starts it)
+                       "covering_layout"}     # (0.565: a Revestimento's Properties ▸ «Mover origem / rodar…»)
         tools = {cls.name for cls in ALL_TOOLS}
         tabs = list(ribbon.DISCIPLINES) + ["ctx:" + k for k in ribbon.CONTEXTS]
         placed = {name for d in tabs for name in ribbon.items_of(d)}
