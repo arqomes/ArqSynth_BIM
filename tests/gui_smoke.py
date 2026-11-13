@@ -24804,6 +24804,7 @@ def navigation():
     grafico_visual()
     formas_organicas()
     revestimentos()
+    modulos_gv()
 
 
 def revestimentos():
@@ -25025,6 +25026,28 @@ def revestimentos():
     pump(800)
     shot("revestimento_curvo.png")
     check("revestimento_curvo", bent is not None and win.doc.ifc.tiled_cylinder(bent) is not None, str(bent))
+
+
+def modulos_gv():
+    """(0.573) Aprimorar o Gráfico Visual, steps 1–4: the 3D modules' ready graphs applied to three walls."""
+    from arqbim.core.graph import operators as _ops, templates as _tpl
+    from arqbim.ifc import catalog as _catalog
+    from arqbim.model import bim as _bim
+    made, walls = [], []
+    for k, key in enumerate(("funis_graduados", "tijolo_rodado", "brises_rotativos")):
+        w = _bim.add_wall(win.doc, np.array((304.0 + k * 5.0, 0.0, 0.0)), np.array((300.0 + k * 5.0, 0.0, 0.0)),
+                          _catalog.BY_KEY["parede_alv_20"])      # (its front towards the camera)
+        walls.append(w)
+        try:
+            made += _ops.apply_to(win.doc, _tpl.make(key), w, "frente")
+        except Exception as exc:              # noqa: BLE001
+            print("modulos_gv:", key, exc)
+    pump(800)
+    win.viewport.set_selection(set())
+    win.viewport.zoom_extents(set(walls))
+    pump(800)
+    shot("gv_modulos.png")
+    check("gv_modulos", len(made) == 3 and all(win.doc.get(g) is not None for g in made), str(made))
 
 
 def Polygon_contains(outline, point):

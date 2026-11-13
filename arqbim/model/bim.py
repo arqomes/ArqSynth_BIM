@@ -802,6 +802,19 @@ def save_covering_finish(doc, guid, name, library=True):
     return key
 
 
+def add_module_covering(doc, wall, side, mesh, material="concreto", operator="", mirror=False):
+    """(0.573) The Visual Graph's 3D modules on a straight wall's face (ifc.add_module_covering). One undo step. Its
+    GlobalId."""
+    language = lang()
+
+    def action(ifc):
+        count = sum(1 for e in ifc.file.by_type("IfcCovering") if ifc._params(e).get("Elemento") == "gv_modules")
+        return ifc.add_module_covering(wall, side, mesh, material, "{} {}".format(t("elem.gv_modules"), count + 1),
+                                       operator, mirror, language).GlobalId
+
+    return doc.execute(IfcCommand(t("cmd.gv_modules"), action)).result
+
+
 def set_covering_subframe(doc, guid, **sub):
     """(0.571) A Revestimento's subframe (system=…, its measures). One undo step."""
     language = lang()

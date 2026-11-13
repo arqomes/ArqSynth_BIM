@@ -5,7 +5,7 @@ use — the loop the palette plays while the node is chosen."""
 from .graph import Graph
 
 # Nodes that cannot be shown without a model or that write files: shown on their input's result, unmoving
-STILL = {"fachada_bim", "exportar_dxf", "aplicar_parede"}
+STILL = {"fachada_bim", "exportar_dxf", "aplicar_parede", "aplicar_modulos"}
 SWEEP = {           # (the measure that shows the node best; else its first number), and its range for the loop
     "painel_plano": ("largura", 1.0, 4.0), "grelha": ("passo", 0.04, 0.14), "hexagono": ("passo", 0.04, 0.14),
     "voronoi": ("quantidade", 40, 500), "atrator": ("raio", 0.3, 2.5), "gradiente": ("angulo", -180.0, 180.0),
@@ -24,6 +24,7 @@ SWEEP = {           # (the measure that shows the node best; else its first numb
     "forma_organica": ("altura", 0.2, 1.2), "furos_na_forma": None,                            # (0.558)
     "contorno_organico": ("passos", 10, 120),                                                  # (0.561)
     "paginacao": ("w", 0.10, 0.40),                                                            # (0.570)
+    "colocar_modulo": ("prof_max", 0.04, 0.25),                                                # (0.573)
 }
 # (0.542) nodes shown on a surface with a window (they read its openings); those whose modulator must be linked
 WITH_WINDOW = {"distancia_vaos", "distancia_contorno", "contorno_pontos"}

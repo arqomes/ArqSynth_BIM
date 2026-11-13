@@ -310,6 +310,8 @@ def apply_to(doc, slug_or_graph, wall, side="frente", values=None, name="", slug
     set_values(graph, values)
     text = record(graph, name, slug)
     kind = _kind(doc, wall)
+    if any(n["type"] == "aplicar_modulos" for n in graph.nodes.values()):     # (0.573) 3D modules on the wall
+        return _apply_modules(doc, graph, wall, side, text)
     if kind == "sketch":                             # (0.553) a panel made on a flat face drawn
         from . import nodes_3d
         from .sketch_host import plane_of, sketch_obj
@@ -332,6 +334,29 @@ def apply_to(doc, slug_or_graph, wall, side="frente", values=None, name="", slug
                                              bim.CEILING_DROP if drop is None else float(drop))]   # (0.551: drop)
     return [bim.add_cladding(doc, w or wall, s, "perfurado", 0.0, dict(pattern, operator=text))
             for w, s, pattern in found]
+
+
+def _apply_modules(doc, graph, wall, side, text):
+    """(0.573) Each «Aplicar módulos à parede» worked out on the wall: a module covering made of its mesh. Their
+    GlobalIds."""
+    from ...model import bim
+    from . import nodes_3d
+    nodes_3d.MODEL["doc"] = doc
+    for nid, node in graph.nodes.items():
+        if node["type"] == "aplicar_modulos":
+            graph.set_param(nid, "parede", wall or "")
+            graph.set_param(nid, "lado", side if side in SIDES else SIDES[0])
+    retarget(graph, wall, side)
+    results = graph.evaluate()
+    out = []
+    for nid, node in graph.nodes.items():
+        b = (results.get(nid) or {}).get("bim") if node["type"] == "aplicar_modulos" else None
+        if b:
+            out.append(bim.add_module_covering(doc, b["wall"] or wall, 1 if b["side"] == "frente" else -1,
+                                               b["mesh"], b["material"], operator=text, mirror=b["mirror"]))
+    if not out:
+        raise GraphError(next(iter(graph.errors.values()), "") or "o operador não tem «Aplicar módulos»")
+    return out
 
 
 def operator_of(doc, guid):

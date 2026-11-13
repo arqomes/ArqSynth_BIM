@@ -91,7 +91,7 @@ class NodeSpec:
 
 
 # Families in the order the palette shows them (decided with the owner, 2026-11-11).
-FAMILIES = ("Base", "Padrões", "Moduladores", "Operações", "Orgânico", "Fabrico", "BIM")
+FAMILIES = ("Base", "Padrões", "Moduladores", "Operações", "Módulos 3D", "Orgânico", "Fabrico", "BIM")   # (0.573)
 
 
 class Registry:

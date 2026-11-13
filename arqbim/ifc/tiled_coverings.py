@@ -159,6 +159,63 @@ class TiledCoveringMixin:
             rel.RelatedCoverings = list(rel.RelatedCoverings) + [e]
         self._set_params(e, {"Ambiente": space})
 
+    def add_module_covering(self, wall, side, mesh, material, name, operator="", mirror=False, lang="pt"):
+        """(0.573) The Visual Graph's 3D modules (a mesh made on the wall's face: x along it, y up, z out of it) on a
+        straight wall's face (`side` +1 its front): an IfcCovering CLADDING of them, keeping the operator that made
+        them, placed with the wall (so it moves with it). Returns it."""
+        from . import catalog
+        if self.kind_of(wall) != "wall":
+            raise EditRefused("modules_wall")
+        frame = self.element_frame(wall)
+        v = np.asarray(mesh["verts"], float)
+        t = np.asarray(mesh["tris"], np.int64).reshape(-1, 3)
+        if not len(t):
+            raise EditRefused("tiling_empty")
+        if len(t) > 600000:
+            raise EditRefused("tiling_too_many")
+        u, h, w = v[:, 0], v[:, 1], v[:, 2]
+        if side > 0:
+            local = np.column_stack((frame.x0 + u, frame.y1 + w, frame.z0 + h))
+        else:                                             # (the back face, seen from behind: left and right swapped)
+            shape = mesh["panel"]["shape"]
+            fx0, _a, fx1, _b = shape.bounds
+            uu = (fx0 + fx1) - u if mirror else u
+            local = np.column_stack((frame.x0 + uu, frame.y0 - w, frame.z0 + h))
+        if side > 0 or mirror:                            # (the panel's frame onto the wall's turns the faces
+            t = t[:, [0, 2, 1]]                           # inside out: wound back)
+        f, s = self.file, 1.0 / self.unit_scale
+        key = material if material in catalog.MATERIALS else "concreto"
+        e = api.root.create_entity(f, ifc_class="IfcCovering", name=name, predefined_type="CLADDING")
+        self._place(e, self._placement_si(self.by_guid(wall)))
+        host = self.by_guid(wall)
+        api.spatial.assign_container(f, products=[e], relating_structure=ifcopenshell.util.element.get_container(host)
+                                     or self.storey())
+        self._mark(e, "gv_modules")
+        item = f.createIfcTriangulatedFaceSet(
+            f.createIfcCartesianPointList3D([tuple(float(c) * s for c in row) for row in local]), None, None,
+            [tuple(int(i) + 1 for i in row) for row in t], None)
+        api.geometry.assign_representation(f, product=e, representation=f.createIfcShapeRepresentation(
+            self.body, self.body.ContextIdentifier, "Tessellation", [item]))
+        mat = self._material(key, lang)
+        f.createIfcStyledItem(item, [self._material_style(mat)], None)
+        api.material.assign_material(f, products=[e], type="IfcMaterial", material=mat)
+        self._set_params(e, {"Parede": wall, "Lado": int(side), "Operador": operator or "", "Material": key,
+                             "Modulos": int(mesh.get("modules") or 0)})
+        self._cover(e, host)
+        return e
+
+    def follow_modules(self, changed):
+        """(0.573) The module coverings on walls that changed moved with them (their placement the wall's)."""
+        out = []
+        for g in set(changed):
+            h = self.by_guid(g)
+            for rel in (getattr(h, "HasCoverings", None) or ()) if h is not None else ():
+                for c in rel.RelatedCoverings:
+                    if self._params(c).get("Elemento") == "gv_modules":
+                        self._place(c, self._placement_si(h))
+                        out.append(c.GlobalId)
+        return out
+
     def follow_tiled(self, changed):
         """(0.564) After elements changed: the Revestimentos laid on their faces laid again on those faces as they
         are now (a wall longer, a window put in, a slab moved); a host gone takes them. Returns those changed."""

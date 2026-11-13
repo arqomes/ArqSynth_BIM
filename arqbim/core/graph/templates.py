@@ -152,6 +152,43 @@ def matriz_motivo():
     return g
 
 
+def funis_graduados():
+    """(0.573) Funnel blocks over the wall, their opening growing upwards — the concrete screens of the references."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.0}, pos=(0, 0))
+    q = g.add_node("grelha", {"passo": 0.3}, pos=(260, -60))
+    d = g.add_node("gradiente", {"angulo": 90.0}, pos=(260, 220))
+    m = g.add_node("colocar_modulo", {"forma": "funil", "modula": "abertura", "abertura": 0.45,
+                                      "prof_max": 0.12, "apice_y": -0.5}, pos=(520, 60))
+    b = g.add_node("aplicar_modulos", pos=(780, 60))
+    _chain(g, (s, "painel", q, "painel"), (s, "painel", d, "painel"), (q, "pontos", m, "pontos"),
+           (d, "campo", m, "campo"), (m, "malha", b, "malha"))
+    return g
+
+
+def tijolo_rodado():
+    """(0.573) A brick screen: the bricks turn about themselves near a point (a corbelled, twisted wall)."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.0}, pos=(0, 0))
+    a = g.add_node("atrator", {"x": 2.0, "y": 1.35, "raio": 1.6}, pos=(260, 220))
+    t = g.add_node("tijolos", {"modula": "rodar", "quanto": 45.0, "junta": 0.03}, pos=(520, 60))
+    b = g.add_node("aplicar_modulos", {"material": "tijolo_macico"}, pos=(780, 60))
+    _chain(g, (s, "painel", t, "painel"), (a, "campo", t, "campo"), (t, "malha", b, "malha"))
+    return g
+
+
+def brises_rotativos():
+    """(0.573) Upright fins in front of the wall, turning from one end to the other (as for the sun's path)."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.0}, pos=(0, 0))
+    d = g.add_node("gradiente", {"angulo": 0.0}, pos=(260, 220))
+    f = g.add_node("aletas", {"angulo": 60.0, "passo": 0.35, "profundidade": 0.25}, pos=(520, 60))
+    b = g.add_node("aplicar_modulos", {"material": "aluminio_natural"}, pos=(780, 60))
+    _chain(g, (s, "painel", f, "painel"), (s, "painel", d, "painel"), (d, "campo", f, "campo"),
+           (f, "malha", b, "malha"))
+    return g
+
+
 # key -> (name, description, maker)
 TEMPLATES = {
     "imagem_painel": ("Imagem → painel perfurado", "Uma fotografia nos furos: escuro = furo grande; verificado, "
@@ -172,6 +209,12 @@ TEMPLATES = {
     "matriz_motivo": ("Matriz personalizada", "Um motivo desenhado por si (furos de vários tamanhos numa célula) "
                       "repetido em quincôncio. Edite-o: nó «Matriz personalizada» ▸ Motivo ▸ Desenhar….",
                       matriz_motivo),
+    "funis_graduados": ("Funis graduados (3D)", "Blocos em funil na parede toda, a abertura a crescer para cima.",
+                        funis_graduados),
+    "tijolo_rodado": ("Tijolo rodado (3D)", "Um muro de tijolo em que os tijolos rodam perto de um ponto.",
+                      tijolo_rodado),
+    "brises_rotativos": ("Brises rotativos (3D)", "Aletas verticais que rodam de um lado ao outro da fachada.",
+                         brises_rotativos),
 }
 
 

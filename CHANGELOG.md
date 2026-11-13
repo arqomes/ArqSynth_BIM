@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.573.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passos 1–4: módulos 3D** (das referências em `VISUAL GRAFIC`: cobogós, funis, tijolo
+rodado, brises).
+
+- Novo grupo de nós **Módulos 3D**:
+  - **Colocar módulo**: um sólido em cada ponto de um padrão (grelha, hexágono, paginação, Voronoi…), à escolha
+    entre pirâmide, funil com abertura, caixotão, concha, losango dobrado, prisma hexagonal, bloco e peça em Y. O
+    modulador muda, célula a célula, a **profundidade**, a **abertura**, a **rotação**, o **tamanho** ou o **ápice**
+    (para onde aponta);
+  - **Módulos variados**: dois módulos (ou um e células vazias) e as suas rotações (0/90/180/270), escolhidos ao
+    acaso (mais prováveis onde o modulador é alto), em xadrez, por limiar do modulador ou em faixas;
+  - **Tijolos e blocos**: unidades sólidas nos aparelhos da paginação (a eito, desencontrado, flamengo, inglês,
+    cestaria, vertical), com juntas abertas; o modulador faz cada uma **sair**, **rodar** sobre si ou **faltar**;
+  - **Aletas / brises**: verticais ou horizontais, a um passo e afastadas da parede; o modulador muda o **ângulo**
+    (um brise que roda conforme o sol ou um atrator) ou a **profundidade**.
+- **Aplicar módulos à parede** (BIM): os módulos ficam na face de uma parede reta como um revestimento do modelo
+  (`IfcCovering`), no material escolhido. Guarda o grafo que o fez e **acompanha a parede** quando ela se move.
+- Três **modelos prontos** no menu Modelos do Gráfico Visual: «Funis graduados», «Tijolo rodado» e «Brises
+  rotativos».
+- Testes: `tests/test_gv_modules.py` (cada módulo, modulação, xadrez, tijolos em falta, aletas rodadas, modelo
+  aplicado a uma parede); «gv_modulos» no gui_smoke, com captura.
+
 ## 0.572.0 — 2026-11-12
 
 **Gerador de revestimentos 3D, passo 8: superfícies curvas (paredes curvas).**

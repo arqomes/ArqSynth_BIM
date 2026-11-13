@@ -1766,6 +1766,79 @@ trabalha sobre **a superfície escolhida no modelo**, que se vê ao vivo enquant
    `ifc.follow_claddings` no passo de desfazer da própria parede).
 9. ~~Desfazer (Ctrl+Z) no editor; o gráfico da IA aparece na janela aberta.~~ (0.543.0)
 
+### Aprimorar o Gráfico Visual (pedido do dono do projeto, 2026-11-13)
+
+O dono: «estude as imagens em C:\BIM\VISUAL GRAFIC; como podemos aprimorar o nosso VG», e a conversa «Dynamo no
+Revit» (ChatGPT): GV Player, painelizador de superfícies, geometria → BIM, fachadas responsivas.
+
+**O que as 61 imagens mostram:**
+- Já se faz hoje: chapa perfurada com furos graduados por atrator, gradiente, imagem ou ruído (cerca de 10).
+- **Falta a maior parte** (cerca de 40):
+  - **módulos 3D repetidos por célula**: pirâmides e funis com abertura deslocada, caixotões, losangos dobrados,
+    prismas hexagonais, peças em «Y», conchas — rodados, mais fundos ou escolhidos por regra;
+  - **tijolo e blocos** (cobogó, jaali): unidades sólidas salientes, rodadas ou omitidas;
+  - **brises e aletas** de ângulo e profundidade variáveis;
+  - **favos e furos fundos** (células 3D);
+  - **um desenho contínuo** na fachada inteira, cortado em painéis;
+  - **logótipo ou meio-tom** nos furos;
+  - **cortes em linha**;
+  - **costelas, waffle e grelha** sobre superfícies livres.
+- Hoje todos os 41 nós trabalham numa **chapa plana com furos**: nenhum põe um sólido 3D em cada célula.
+
+**A pergunta do ChatGPT** («os painéis do GV tornam-se elementos IFC editáveis?»):
+- na parede, o GV dá um `IfcCovering` CLADDING (perfurado) com os furos guardados (`FurosLivres`); segue a
+  parede e edita-se;
+- numa face desenhada dá um `IfcPlate`;
+- ainda não há painéis numerados por tipo, nem módulos 3D como elementos.
+
+(Passos 1–4 feitos na 0.573.0: grupo «Módulos 3D», «Aplicar módulos à parede» em paredes retas; nas curvas e em
+outras superfícies fica para o passo 9.)
+
+1. ~~**Colocar módulo**~~ (o nó que abre a maior parte das imagens):
+   - um sólido em cada ponto de um padrão (grelha, hexágono, paginação, Voronoi);
+   - biblioteca paramétrica: pirâmide ou funil com abertura deslocada, caixotão, concha, losango dobrado, prisma
+     hexagonal, «Y», cubo;
+   - profundidade, rotação, escala e ponto do ápice dados por qualquer modulador.
+2. **Variante por célula**:
+   - escolher entre 2 a 4 módulos ou rotações (0/90/180/270);
+   - ao acaso, em xadrez, por limiar de um modulador ou por uma imagem.
+3. **Tijolo e blocos (cobogó / jaali)**:
+   - unidades sólidas nos aparelhos da paginação (`core/tiling`), com juntas abertas;
+   - por unidade: saliência, rotação e omissão dadas por um modulador.
+4. **Brises e aletas**:
+   - aletas verticais ou horizontais;
+   - ângulo, profundidade e afastamento dados por atrator, onda ou **orientação solar** (fachada responsiva).
+5. **GV Player** (a ideia de que o dono gostou):
+   - num nó, um parâmetro marcado «Expor»;
+   - escolhido o elemento, as Propriedades mostram só esses controlos (deslizadores, listas, material);
+   - predefinições guardadas e reutilizadas entre projetos;
+   - pré-visualização leve enquanto se arrasta, geração final ao largar.
+6. **Desenho contínuo cortado em painéis**:
+   - o padrão na fachada inteira, depois cortado nas medidas de painel, com juntas;
+   - **painéis iguais agrupados por tipo** (código, área bruta e perfurada, massa);
+   - DXF por tipo;
+   - tabela de fabrico.
+7. **Logótipo, texto e meio-tom**:
+   - um SVG, DXF ou texto como zona sem furos (ou só com furos);
+   - imagem em meio-tom (pontos ligados e desligados, por difusão de erro) além do tamanho contínuo.
+8. **Furos fundos e células 3D**:
+   - cada furo extrudido com chanfro ou afunilado;
+   - favo de mel com abertura variável;
+   - pirâmides dobradas numa chapa.
+9. **Sobre superfícies curvas e livres**:
+   - o padrão mapeado em paredes curvas e superfícies paramétricas (painéis curvos ou planos, como no
+     revestimento 0.572);
+   - **costelas / waffle** (cortes paralelos de uma forma);
+   - grelha diagonal com perfis (gridshell) → elementos BIM.
+10. **Cortes em linha**: ranhuras e motivos de linhas (estrelas, retícula de cubos), exportados para corte.
+11. **Assar em BIM**:
+    - os módulos tornam-se elementos com **tipos partilhados** (instâncias: leves mesmo aos milhares);
+    - identificadores estáveis ao regenerar;
+    - contagem por variante nas Tabelas.
+
+Ordem proposta: 1 → 2 → 3 → 4 (a família dos módulos 3D) → 5 (Player) → 6 → 7 → 8 → 9 → 10 → 11. Cada passo uma
+versão, com testes, captura e passos de teste.
+
 ### Gerador de revestimentos 3D em IFC (pedido do dono do projeto, 2026-11-12)
 
 O dono: «gerador de revestimento 3D IFC… aplicado por categoria de estrutura, face, plano ou polígono selecionado.

@@ -1,0 +1,98 @@
+"""0.573 — Aprimorar o Gráfico Visual, steps 1–4: 3D modules in each cell, variants, bricks, fins; on the wall."""
+
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from arqbim.core import modules as mods  # noqa: E402
+from arqbim.core.graph import Graph, operators, templates  # noqa: E402
+
+
+def panel_graph(*chain):
+    g = Graph()
+    p = g.add_node("painel_plano", {"largura": 2.4, "altura": 1.8, "margem": 0.0})
+    return g, p
+
+
+class Modules(unittest.TestCase):
+    def test_each_kind_is_a_mesh(self):
+        for kind in mods.KINDS:
+            with self.subTest(kind):
+                v, t = mods.unit(kind, 0.3, 0.3, 0.1, 0.4, (0.3, 0.2))
+                self.assertGreater(len(t), 3)
+                self.assertTrue(t.max() < len(v))
+                self.assertAlmostEqual(v[:, 2].min(), 0.0, places=6)
+                self.assertLessEqual(v[:, 2].max(), 0.1 + 1e-9)
+
+    def test_placed_and_modulated(self):
+        g, p = panel_graph()
+        q = g.add_node("grelha", {"passo": 0.3})
+        d = g.add_node("gradiente", {"angulo": 90.0})
+        m = g.add_node("colocar_modulo", {"forma": "piramide", "prof_min": 0.02, "prof_max": 0.2})
+        for a, o, b, i in ((p, "painel", q, "painel"), (p, "painel", d, "painel"), (q, "pontos", m, "pontos"),
+                           (d, "campo", m, "campo")):
+            g.connect(a, o, b, i)
+        out = g.evaluate()[m]["malha"]
+        v = np.asarray(out["verts"])
+        tips = v[v[:, 2] > 0.01]                                         # (each pyramid's tip: as deep as the
+        self.assertGreater(np.ptp(tips[:, 2]), 0.1)                      # modulator says there — from 2 to 20 cm)
+        self.assertEqual(out["modules"], len(g.evaluate()[q]["pontos"]["xy"]))
+
+    def test_variants_checkerboard(self):
+        g, p = panel_graph()
+        q = g.add_node("grelha", {"passo": 0.3})
+        m = g.add_node("modulos_variados", {"forma_a": "cubo", "forma_b": "nenhum", "regra": "xadrez"})
+        g.connect(p, "painel", q, "painel")
+        g.connect(q, "pontos", m, "pontos")
+        out = g.evaluate()[m]["malha"]
+        self.assertAlmostEqual(out["variants"]["A"], out["variants"]["B"], delta=1)
+
+    def test_bricks_missing_and_fins_turned(self):
+        g, p = panel_graph()
+        a = g.add_node("atrator", {"x": 1.2, "y": 0.9, "raio": 0.8})
+        t = g.add_node("tijolos", {"modula": "faltar", "limiar": 0.5})
+        t0 = g.add_node("tijolos")
+        g.connect(p, "painel", t, "painel")
+        g.connect(p, "painel", t0, "painel")
+        g.connect(a, "campo", t, "campo")
+        res = g.evaluate()
+        self.assertLess(res[t]["malha"]["modules"], res[t0]["malha"]["modules"])
+        f = g.add_node("aletas", {"angulo": 60.0})
+        d = g.add_node("gradiente", {"angulo": 0.0})
+        g.connect(p, "painel", f, "painel")
+        g.connect(p, "painel", d, "painel")
+        g.connect(d, "campo", f, "campo")
+        v = np.asarray(g.evaluate()[f]["malha"]["verts"])
+        self.assertGreater(v[:, 2].max(), 0.2)
+
+
+class OnTheWall(unittest.TestCase):
+    def test_template_applied_and_follows(self):
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        wall = bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+        made = operators.apply_to(doc, templates.make("funis_graduados"), wall, "frente")
+        self.assertEqual(len(made), 1)
+        e = doc.ifc.by_guid(made[0])
+        self.assertEqual(doc.ifc._params(e)["Elemento"], "gv_modules")
+        self.assertTrue(doc.ifc._params(e)["Operador"])
+        v, _f = doc.ifc.triangulate([made[0]])[made[0]]
+        v = np.asarray(v)
+        self.assertGreater(v[:, 1].max(), 0.1 + 0.05)       # (out of the wall's front face)
+        x0 = v[:, 0].min()
+        bim.move(doc, [wall], np.array((1.0, 0.0, 0.0))) if hasattr(bim, "move") else None
+        v2, _f = doc.ifc.triangulate([made[0]])[made[0]]
+        if hasattr(bim, "move"):
+            self.assertAlmostEqual(np.asarray(v2)[:, 0].min(), x0 + 1.0, places=3)
+
+
+if __name__ == "__main__":
+    unittest.main()

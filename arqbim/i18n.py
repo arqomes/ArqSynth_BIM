@@ -1349,6 +1349,10 @@ _STRINGS = {
                            "{n} finish(es) made on the drawings chosen."),
     "ctx.covering_finish": ("Revestimento", "Finish"),
     "tool.covering_layout": ("Paginação", "Layout"),                                                # (0.565)
+    "elem.gv_modules": ("Módulos", "Modules"),                                                         # (0.573)
+    "cmd.gv_modules": ("Módulos do Gráfico Visual", "Visual Graph modules"),
+    "refuse.modules_wall": ("os módulos põem-se, por agora, numa parede reta",
+                            "modules go, for now, on a straight wall"),
     "refuse.tiling_curved": ("só num revestimento curvo", "only on a curved finish"),                    # (0.572)
     "props.cov_bent": ("Peças na curva", "Pieces on the curve"),
     "info.covering_layout_curved": ("Num revestimento curvo a origem e o ângulo mudam-se nas Propriedades "

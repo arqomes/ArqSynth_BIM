@@ -22,7 +22,8 @@ PORT_R = 6
 PAPER = QtGui.QColor("#ffffff")          # (the drawings on white paper, whatever the theme)
 INK = QtGui.QColor("#2b2f36")
 FAMILY_COLOURS = {"Base": "#7d8794", "Padrões": "#2f6fe4", "Moduladores": "#8e5bd6", "Operações": "#e08a2e",
-                  "Orgânico": "#3a9a6a", "Fabrico": "#c0453f", "BIM": "#2e8b57"}
+                  "Orgânico": "#3a9a6a", "Fabrico": "#c0453f", "BIM": "#2e8b57",
+                  "Módulos 3D": "#b8743a"}                                  # (0.573)
 KIND_COLOURS = {"panel": "#7d8794", "points": "#2f6fe4", "field": "#8e5bd6", "holes": "#e08a2e",
                 "report": "#c0453f", "file": "#555555", "bim": "#2e8b57", "mesh": "#3a9a6a"}
 DEFAULT_DOMAIN = (0.0, 0.0, 3.0, 1.2)
