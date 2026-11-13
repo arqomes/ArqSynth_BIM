@@ -16,7 +16,7 @@ from arqbim.core.graph import Graph, templates  # noqa: E402
 class Templates(unittest.TestCase):
     def test_all_work_out(self):
         for key in templates.TEMPLATES:
-            if key == "imagem_painel":
+            if key in ("imagem_painel", "retrato_meio_tom"):       # (they need a picture chosen)
                 continue
             g = templates.make(key)
             g.evaluate()
