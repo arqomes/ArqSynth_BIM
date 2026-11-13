@@ -192,6 +192,22 @@ def brises_rotativos():
     return g
 
 
+def fachada_em_paineis():
+    """(0.575) One design over the whole wall, cut in 1,5 m panels: numbered, the same ones one type, the list."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.02}, pos=(0, 0))
+    d = g.add_node("subdividir", {"colunas": 4, "linhas": 2, "junta": 0.01}, pos=(260, -60))
+    q = g.add_node("grelha", {"passo": 0.06, "disposicao": "diagonal"}, pos=(520, -60))
+    a = g.add_node("atrator", {"x": 1.0, "y": 2.0, "raio": 2.5}, pos=(520, 220))
+    f = g.add_node("perfurar", {"d_min": 0.006, "d_max": 0.04}, pos=(780, 60))
+    k = g.add_node("paineis_fabrico", pos=(1040, 60))
+    b = g.add_node("aplicar_parede", {"repetir": False}, pos=(1300, 60))
+    _chain(g, (s, "painel", d, "painel"), (d, "painel", q, "painel"), (q, "pontos", f, "pontos"),
+           (a, "campo", f, "campo"), (f, "furos", k, "furos"), (k, "furos", b, "furos"))
+    g.exposed = [(d, "colunas"), (d, "linhas"), (q, "passo"), (f, "d_max"), (a, "raio")]
+    return g
+
+
 # key -> (name, description, maker)
 TEMPLATES = {
     "imagem_painel": ("Imagem → painel perfurado", "Uma fotografia nos furos: escuro = furo grande; verificado, "
@@ -218,6 +234,8 @@ TEMPLATES = {
                       tijolo_rodado),
     "brises_rotativos": ("Brises rotativos (3D)", "Aletas verticais que rodam de um lado ao outro da fachada.",
                          brises_rotativos),
+    "fachada_em_paineis": ("Fachada em painéis de fabrico", "Um só desenho na parede toda, cortado em painéis: "
+                           "numerados, os iguais num tipo, DXF por tipo e lista XLSX.", fachada_em_paineis),
 }
 
 

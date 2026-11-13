@@ -185,23 +185,11 @@ class TiledCoveringMixin:
         wall, side = p["Parede"], int(p.get("Lado") or 1)
         if self.by_guid(wall) is None:
             raise EditRefused("modules_wall")
-        frame = self.element_frame(wall)
-        v = np.asarray(mesh["verts"], float)
-        t = np.asarray(mesh["tris"], np.int64).reshape(-1, 3)
+        local, t = self.module_local(wall, side, mesh, mirror)
         if not len(t):
             raise EditRefused("tiling_empty")
         if len(t) > 600000:
             raise EditRefused("tiling_too_many")
-        u, h, w = v[:, 0], v[:, 1], v[:, 2]
-        if side > 0:
-            local = np.column_stack((frame.x0 + u, frame.y1 + w, frame.z0 + h))
-        else:                                             # (the back face, seen from behind: left and right swapped)
-            shape = mesh["panel"]["shape"]
-            fx0, _a, fx1, _b = shape.bounds
-            uu = (fx0 + fx1) - u if mirror else u
-            local = np.column_stack((frame.x0 + uu, frame.y0 - w, frame.z0 + h))
-        if side > 0 or mirror:                            # (the panel's frame onto the wall's turns the faces
-            t = t[:, [0, 2, 1]]                           # inside out: wound back)
         f, s = self.file, 1.0 / self.unit_scale
         key = material if material in catalog.MATERIALS else "concreto"
         self._clear_representations(e)
@@ -217,6 +205,23 @@ class TiledCoveringMixin:
             api.material.assign_material(f, products=[e], type="IfcMaterial", material=mat)
         self._set_params(e, {"Operador": operator or "", "Material": key, "Modulos": int(mesh.get("modules") or 0)})
         return e
+
+    def module_local(self, wall, side, mesh, mirror=False):
+        """(0.575) A Visual Graph mesh (made on the wall's face: x along it, y up, z out) in the wall's own
+        coordinates on that face (`side` +1 its front): (verts, tris) — what its placement takes to the world."""
+        frame = self.element_frame(wall)
+        v = np.asarray(mesh["verts"], float)
+        t = np.asarray(mesh["tris"], np.int64).reshape(-1, 3)
+        u, h, w = v[:, 0], v[:, 1], v[:, 2]
+        if side > 0:
+            local = np.column_stack((frame.x0 + u, frame.y1 + w, frame.z0 + h))
+        else:                                             # (the back face, seen from behind: left and right swapped)
+            fx0, _a, fx1, _b = mesh["panel"]["shape"].bounds
+            uu = (fx0 + fx1) - u if mirror else u
+            local = np.column_stack((frame.x0 + uu, frame.y0 - w, frame.z0 + h))
+        if side > 0 or mirror:                            # (the panel's frame onto the wall's turns the faces
+            t = t[:, [0, 2, 1]]                           # inside out: wound back)
+        return local, t
 
     def follow_modules(self, changed):
         """(0.573) The module coverings on walls that changed moved with them (their placement the wall's)."""

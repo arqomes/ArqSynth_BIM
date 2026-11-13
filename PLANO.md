@@ -1814,7 +1814,7 @@ outras superfícies fica para o passo 9.)
    - escolhido o elemento, as Propriedades mostram só esses controlos (deslizadores, listas, material);
    - predefinições guardadas e reutilizadas entre projetos;
    - pré-visualização leve enquanto se arrasta, geração final ao largar.
-6. **Desenho contínuo cortado em painéis**:
+6. ~~**Desenho contínuo cortado em painéis**~~ (0.575.0: nó «Painéis de fabrico»):
    - o padrão na fachada inteira, depois cortado nas medidas de painel, com juntas;
    - **painéis iguais agrupados por tipo** (código, área bruta e perfurada, massa);
    - DXF por tipo;

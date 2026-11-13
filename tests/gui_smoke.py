@@ -25066,7 +25066,20 @@ def modulos_gv():
         win.viewport.zoom_extents({made[0]})
         pump(600)
         shot("gv_player.png")
-    check("gv_player", ok_player, str(sorted(k for k in win.props.editors if isinstance(k, str) and k.startswith("player"))))
+    # (0.575) the façade cut in fabrication panels, seen in the Visual Graph's window
+    gw = win.show_visual_graph(_tpl.make("fachada_em_paineis"), wall=walls[0], side="frente")
+    pump(2500)
+    try:
+        gw.grab().save(os.path.join(OUT, "gv_paineis_fabrico.png"))
+    except Exception as exc:                  # noqa: BLE001
+        print("gv window grab:", exc)
+    res = gw.results if hasattr(gw, "results") else {}
+    rep = next((v.get("relatorio") for v in res.values() if isinstance(v, dict) and v.get("relatorio")
+                and "by_type" in v["relatorio"]), None)
+    check("gv_paineis_fabrico", rep is not None and rep["panels"] == 8, str(rep and (rep["panels"], rep["types"])))
+    gw.close()
+    pump(300)
+    check("gv_player", ok_player,str(sorted(k for k in win.props.editors if isinstance(k, str) and k.startswith("player"))))
 
 
 def Polygon_contains(outline, point):

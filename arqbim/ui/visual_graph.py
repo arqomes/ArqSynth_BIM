@@ -118,18 +118,28 @@ def _draw(p, kind, value, w, h, domain):
         f.setPixelSize(max(11, int(h / 7)))
         f.setBold(True)
         p.setFont(f)
-        head = "Fabricável" if good else f"{value['bad']} furos a corrigir"
+        if "by_type" in value:                             # (0.575) panels by type
+            head = "{} painéis · {} tipos".format(value["panels"], value["types"])
+        else:
+            head = "Fabricável" if good else f"{value['bad']} furos a corrigir"
         p.drawText(QtCore.QRectF(6, 4, w - 12, h / 3), QtCore.Qt.AlignmentFlag.AlignCenter, head)
         f.setBold(False)
         f.setPixelSize(max(10, int(h / 10)))
         p.setFont(f)
         p.setPen(INK)
-        bridge = value.get("min_bridge")
-        lines = [f"{value['holes']} furos · área aberta {value['open_area'] * 100:.0f} %"]
-        if bridge is not None:
-            lines.append(f"ponte mais fina {bridge * 1000:.1f} mm")
-        if value.get("modules"):                           # (0.552)
-            lines.append("módulos {:.0f}–{:.0f} %".format(min(value["modules"]) * 100, max(value["modules"]) * 100))
+        if "by_type" in value:
+            lines = ["{} ×{} · {:.0f}×{:.0f} cm · {:.0f} %".format(k, b["count"], b["w"] * 100, b["h"] * 100,
+                                                                 b["open_area"] * 100)
+                     for k, b in list(value["by_type"].items())[:4]]
+            lines.append("massa {:.0f} kg".format(value["mass"]))
+        else:
+            bridge = value.get("min_bridge")
+            lines = [f"{value['holes']} furos · área aberta {value['open_area'] * 100:.0f} %"]
+            if bridge is not None:
+                lines.append(f"ponte mais fina {bridge * 1000:.1f} mm")
+            if value.get("modules"):                       # (0.552)
+                lines.append("módulos {:.0f}–{:.0f} %".format(min(value["modules"]) * 100,
+                                                              max(value["modules"]) * 100))
         lines += value["problems"][:2]
         p.drawText(QtCore.QRectF(6, h / 3, w - 12, h * 2 / 3 - 4),
                    QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop, "\n".join(lines))
@@ -137,8 +147,14 @@ def _draw(p, kind, value, w, h, domain):
         _draw_mesh(p, value, w, h)
     elif kind in ("file", "bim"):
         p.setPen(INK)
-        text = value if kind == "file" else "{} furos por painel\n{}".format(
-            len(value["holes"]), "parede escolhida" if value["wall"] else "escolha a parede")
+        if kind == "file":
+            text = value
+        elif "mesh" in value:                               # (0.573) 3D modules for the wall
+            text = "{} módulos 3D\n{}".format(value["mesh"].get("modules", 0),
+                                              "parede escolhida" if value["wall"] else "escolha a parede")
+        else:
+            text = "{} furos por painel\n{}".format(len(value["holes"]),
+                                                    "parede escolhida" if value["wall"] else "escolha a parede")
         p.drawText(QtCore.QRectF(6, 6, w - 12, h - 12), QtCore.Qt.AlignmentFlag.AlignCenter |
                    QtCore.Qt.TextFlag.TextWordWrap, str(text).replace("/", "/​"))
 
@@ -310,6 +326,17 @@ def model_preview(doc, value, bad=None):
     wall = value.get("wall")
     if doc is None or not wall:
         return None
+    if "mesh" in value:                                  # (0.575) 3D modules: the solids themselves on the wall
+        try:
+            local, t = doc.ifc.module_local(wall, 1 if value["side"] == "frente" else -1, value["mesh"],
+                                            value.get("mirror", False))
+        except Exception:  # (not a straight wall: nothing shown)
+            return None
+        m = doc.ifc.element_frame(wall).matrix
+        world = (m @ np.column_stack((local, np.ones(len(local)))).T).T[:, :3]
+        if len(t) > 200000:
+            t = t[np.linspace(0, len(t) - 1, 200000).astype(int)]
+        return world[t], np.tile(np.array((0.55, 0.60, 0.68, 0.95)), (len(t), 1))
     front = value["side"] == "frente"
     flat = None                                          # (0.549) a ceiling, a slab: (its placement, its level)
     try:
@@ -1565,7 +1592,13 @@ class GraphWindow(QtWidgets.QMainWindow):
             out = self.results.get(nid)
             if out is None:
                 continue
-            if "relatorio" in out:
+            if "relatorio" in out and "by_type" in out["relatorio"]:     # (0.575) the panels by type
+                rep = out["relatorio"]
+                text += ("\n" if text else "") + "{} painéis em {} tipos · {:.0f} kg · área aberta {:.0f} %".format(
+                    rep["panels"], rep["types"], rep["mass"], 100 * rep["open"] / max(rep["gross"], 1e-9))
+                if rep["problems"]:
+                    text += "\n" + "; ".join(rep["problems"][:1])
+            elif "relatorio" in out:
                 rep = out["relatorio"]
                 good = rep["ok"]
                 text = "{} furos · área aberta {:.0f} % · {}".format(

@@ -601,3 +601,106 @@ def paginacao(painel, aparelho, w, h, angulo):
         raise ValueError("peça pequena demais para esta superfície") from None
     xy = np.array([Polygon(p.points).centroid.coords[0] for p in r_.pieces if p.whole], dtype=float).reshape(-1, 2)
     return {"pontos": {"panel": painel, "xy": xy, "pitch": min(w, h)}}
+
+
+# ------------------------------------------------------------------ (0.575) one design cut in panels, by type
+DENSITY = {"aço": 7850.0, "alumínio": 2700.0, "inox": 7950.0, "corten": 7850.0, "zinco": 7140.0}
+
+
+def panel_types(furos, tolerance=0.001):
+    """(0.575) The modules of a perforated sheet (Subdividir's) as panels: each its number, its type (those whose
+    size and holes are the same within `tolerance` are one type: A, B, …) and its place. [(index, letter, module,
+    hole indices)], {letter: [indices]}."""
+    from shapely.geometry.polygon import orient
+    mods = modules_of(furos["panel"])
+    where = module_index(furos["panel"], furos["xy"]) if len(furos["xy"]) else np.zeros(0, int)
+    angle, ratio = hole_extras(furos)
+    q = max(float(tolerance), 1e-6)
+    seen, panels, types = {}, [], {}
+    for k, m in enumerate(mods):
+        x0, y0, x1, y1 = m.bounds
+        idx = np.nonzero(where == k)[0]
+        rel = np.column_stack((furos["xy"][idx, 0] - x0, furos["xy"][idx, 1] - y0, furos["d"][idx],
+                               angle[idx], ratio[idx])) if len(idx) else np.zeros((0, 5))
+        key_holes = tuple(sorted(tuple(np.round(r / np.array((q, q, q, 1.0, 0.01))).astype(int)) for r in rel))
+        ring = np.asarray(orient(m, 1.0).exterior.coords)[:-1] - (x0, y0)
+        key = (round((x1 - x0) / q), round((y1 - y0) / q), tuple(sorted(map(tuple, np.round(ring / q).astype(int)))),
+               key_holes)
+        if key not in seen:
+            seen[key] = _type_letter(len(seen))
+        letter = seen[key]
+        panels.append((k, letter, m, idx))
+        types.setdefault(letter, []).append(k)
+    return panels, types
+
+
+def _type_letter(k):
+    s, k = "", k + 1
+    while k:
+        k, r = divmod(k - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+@r.node("paineis_fabrico", "Fabrico", "Painéis de fabrico",
+        "O desenho contínuo da fachada cortado nos seus módulos (Subdividir) e tratado como painéis: cada um com o "
+        "seu número e tipo — os iguais (medidas e furos) são o mesmo tipo —, a área bruta, a área aberta e a massa; "
+        "um DXF por tipo numa pasta, e a lista de fabrico.",
+        inputs=[Port("furos", "holes", "Furos")],
+        outputs=[Port("furos", "holes", "Furos"), Port("relatorio", "report", "Relatório")],
+        params=[Port("material", "choice", "Material", default="alumínio", choices=tuple(DENSITY)),
+                _num("tolerancia", "Iguais a menos de", 0.001, 0.0001, 0.02, 0.0005),
+                Port("prefixo", "text", "Prefixo", default="P"),
+                Port("pasta", "text", "Gravar os DXF em (pasta)", default="")],
+        example="Uma fachada de 12 m em painéis de 1,5 m: quantos tipos diferentes, quanto pesa, um DXF de cada.")
+def paineis_fabrico(furos, material, tolerancia, prefixo, pasta=""):
+    import os
+
+    from .. import surfaces
+    from .nodes_panels import dxf_text
+    panel = furos["panel"]
+    t = float(panel.get("thickness") or 0.003)
+    rho = DENSITY.get(material, 2700.0)
+    panels, types = panel_types(furos, tolerancia)
+    area = surfaces.hole_area(furos["shape"], furos["d"], hole_extras(furos)[1]) if len(furos["xy"]) else np.zeros(0)
+    rows, by_type = [], {}
+    for k, letter, m, idx in panels:
+        gross = float(m.area)
+        opened = float(area[idx].sum()) if len(idx) else 0.0
+        mass = (gross - opened) * t * rho
+        x0, y0, x1, y1 = m.bounds
+        rows.append({"panel": "{}{:03d}".format(prefixo, k + 1), "type": letter, "x": x0, "y": y0,
+                     "w": x1 - x0, "h": y1 - y0, "holes": int(len(idx)), "gross": gross, "open": opened,
+                     "mass": mass})
+        bt = by_type.setdefault(letter, {"count": 0, "w": x1 - x0, "h": y1 - y0, "holes": int(len(idx)),
+                                         "open_area": opened / gross if gross else 0.0, "mass": mass, "first": k})
+        bt["count"] += 1
+    if pasta:
+        os.makedirs(pasta, exist_ok=True)
+        from shapely import affinity
+        for letter, info in by_type.items():
+            k, _l, m, idx = panels[info["first"]]
+            x0, y0 = m.bounds[0], m.bounds[1]
+            one = {**furos, "xy": furos["xy"][idx] - (x0, y0), "d": furos["d"][idx],
+                   "panel": dict(panel, shape=affinity.translate(m, -x0, -y0), width=info["w"], height=info["h"])}
+            for key in ("angle", "ratio"):
+                if furos.get(key) is not None and np.ndim(furos[key]):
+                    one[key] = np.asarray(furos[key])[idx]
+            with open(os.path.join(pasta, "{}-tipo-{}.dxf".format(prefixo, letter)), "w", encoding="utf-8") as f:
+                f.write(dxf_text(one, "{} tipo {} — {} peças".format(prefixo, letter, info["count"])))
+        try:                                         # (the fabrication list beside them)
+            from ...model.schedules import write_xlsx
+            table = [[r["panel"], r["type"], round(r["x"], 3), round(r["y"], 3), round(r["w"] * 1000),
+                      round(r["h"] * 1000), r["holes"], round(r["gross"], 3), round(r["open"], 3), round(r["mass"], 1)]
+                     for r in rows]
+            write_xlsx(os.path.join(pasta, "{}-lista.xlsx".format(prefixo)),
+                       ["Painel", "Tipo", "X (m)", "Y (m)", "L (mm)", "A (mm)", "Furos", "Área bruta (m²)",
+                        "Área aberta (m²)", "Massa (kg)"], table, title="Painéis")
+        except ImportError:
+            pass
+    report = {"ok": True, "panels": len(rows), "types": len(by_type), "by_type": by_type, "rows": rows,
+              "mass": sum(r["mass"] for r in rows), "gross": sum(r["gross"] for r in rows),
+              "open": sum(r["open"] for r in rows),
+              "problems": [] if len(by_type) <= max(1, len(rows) // 2) else
+              ["{} tipos para {} painéis: poucos se repetem".format(len(by_type), len(rows))]}
+    return {"furos": furos, "relatorio": report}

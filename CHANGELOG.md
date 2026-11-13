@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.575.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passo 6: um desenho contínuo cortado em painéis de fabrico.**
+
+- Novo nó **Painéis de fabrico** (Fabrico), depois de «Subdividir» e «Perfurar»:
+  - cada módulo é um painel com **número** (P001, P002…) e **tipo**: os painéis com as mesmas medidas e os
+    mesmos furos (dentro de uma tolerância) são o mesmo tipo, A, B, C…;
+  - por painel: área bruta, área aberta e **massa** (alumínio, aço, inox, corten ou zinco, na espessura do
+    painel);
+  - com uma pasta escolhida, grava **um DXF por tipo** (o primeiro painel desse tipo, na origem) e a **lista de
+    fabrico em XLSX** (painel, tipo, posição, medidas, furos, áreas, massa);
+  - avisa quando quase nenhum painel se repete (um atrator torna cada painel único, o que encarece o fabrico).
+- O cartão e a barra do Gráfico Visual mostram: «8 painéis em 8 tipos · 81 kg · área aberta 9 %».
+- Novo modelo pronto: **«Fachada em painéis de fabrico»**, já com medidas expostas para o GV Player (colunas,
+  linhas, passo, furo máximo, raio).
+- Os módulos 3D também se **pré-visualizam no modelo** antes de aplicar («Ver também na vista 3D do modelo»).
+- Testes: `tests/test_gv_modules.py` (FabricationPanels: furação uniforme dá 1 tipo; com atrator vários, um DXF
+  por tipo); «gv_paineis_fabrico» no gui_smoke, com captura da janela.
+
 ## 0.574.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passo 5: o GV Player.**

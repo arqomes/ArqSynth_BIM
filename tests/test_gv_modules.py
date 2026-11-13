@@ -126,3 +126,36 @@ class Player(unittest.TestCase):
                               exposed=templates.make("funis_graduados").exposed)
         operators.save_preset(slug, "Grande", {(grid[0], "passo"): 0.9})
         self.assertIn("Grande", operators.presets_of(slug))
+
+
+class FabricationPanels(unittest.TestCase):
+    """(0.575) One design cut in panels: numbered, the same ones one type, a DXF per type."""
+
+    def _graph(self, attractor):
+        g = Graph()
+        p = g.add_node("painel_plano", {"largura": 6.0, "altura": 1.2, "margem": 0.0})
+        s = g.add_node("subdividir", {"colunas": 4, "linhas": 1, "junta": 0.01})
+        q = g.add_node("grelha", {"passo": 0.1})
+        f = g.add_node("perfurar", {"d_min": 0.01, "d_max": 0.03})
+        k = g.add_node("paineis_fabrico", {"material": "alumínio"})
+        for a, o, b, i in ((p, "painel", s, "painel"), (s, "painel", q, "painel"), (q, "pontos", f, "pontos"),
+                           (f, "furos", k, "furos")):
+            g.connect(a, o, b, i)
+        if attractor:
+            a = g.add_node("atrator", {"x": 0.5, "y": 0.6, "raio": 2.0})
+            g.connect(a, "campo", f, "campo")
+        return g, k
+
+    def test_types(self):
+        import tempfile
+        g, k = self._graph(False)
+        rep = g.evaluate()[k]["relatorio"]
+        self.assertEqual(rep["panels"], 4)
+        self.assertEqual(rep["types"], 1)
+        self.assertGreater(rep["mass"], 10.0)
+        g, k = self._graph(True)
+        folder = tempfile.mkdtemp()
+        g.set_param(k, "pasta", folder)
+        rep = g.evaluate()[k]["relatorio"]
+        self.assertGreater(rep["types"], 1)
+        self.assertEqual(len([n for n in os.listdir(folder) if n.endswith(".dxf")]), rep["types"])
