@@ -2102,6 +2102,44 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.show_visual_graph(kept["graph"], slug=kept["slug"] or None, name=kept["name"], side=kept["side"],
                                       wall=kept["wall"], exposed=exposed, cladding=found[0])
 
+    PLAYER_REST_MS = 700          # (0.580) how long the measures must rest before the element is made again
+
+    def player_change(self, guid, nid, name, value, rest_ms=None):
+        """(0.580) The GV Player's measure changed: at once a light preview in the view (the operator worked out,
+        drawn over the model — as the editor's «Ver também na vista 3D»); the element itself made again only when
+        the measures rest (a slider dragged, the arrows held: one undo step at the end, not one a step)."""
+        from ..core.graph import operators as _ops
+        pending = getattr(self, "_player_pending", None)
+        if pending is None or pending[0] != guid:
+            pending = self._player_pending = (guid, {})
+        pending[1][(nid, name)] = value
+        try:
+            found = _ops.preview(self.doc, guid, pending[1])
+        except Exception:  # noqa: BLE001 (a preview never stops the work)
+            found = None
+        if found is not None:
+            self.viewport.show_operator_preview(*found)
+        timer = getattr(self, "_player_timer", None)
+        if timer is None:
+            timer = self._player_timer = QtCore.QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(self.player_commit)
+        timer.start(self.PLAYER_REST_MS if rest_ms is None else rest_ms)
+
+    def player_commit(self):
+        """(0.580) The measures rested: the element made again with them (one undo step), the preview taken away."""
+        from ..core.graph import operators as _ops
+        pending, self._player_pending = getattr(self, "_player_pending", None), None
+        self.viewport.show_operator_preview()
+        if not pending or not pending[1]:
+            return
+        guid, values = pending
+        try:
+            _ops.play(self.doc, guid, values)
+        except Exception as exc:  # noqa: BLE001
+            self.message(str(exc), warning=True)
+        self.viewport.set_selection({guid})
+
     def player_save_preset(self, guid, name=None):
         """(0.574) The GV Player's measures as they are now kept as a preset of the library operator."""
         from ..core.graph import operators
@@ -7754,9 +7792,10 @@ class MainWindow(QtWidgets.QMainWindow):
                 if action == "player_preset":
                     if value:
                         _ops.play(doc, guid, {}, preset=value)
-                else:
+                else:                                      # (0.580) a light preview now, the element when it rests
                     _tag, nid, name = action.split(":", 2)
-                    _ops.play(doc, guid, {(nid, name): value})
+                    self.player_change(guid, nid, name, value)
+                    return
                 QtCore.QTimer.singleShot(0, lambda: self.viewport.set_selection({guid}))
                 return
             elif action == "player_save":                  # (0.574) its measures as a preset

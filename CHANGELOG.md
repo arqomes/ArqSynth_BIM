@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.580.0 — 2026-11-13
+
+**GV Player: pré-visualização leve enquanto se arrasta.**
+
+- Mudar uma medida no Painel do operador mostra logo uma **pré-visualização** na vista 3D: o operador calculado e
+  desenhado por cima do modelo, sem mexer no modelo.
+- O elemento só se refaz quando as medidas **param** (0,7 s sem mudanças): segurar as setas ou rodar a roda do
+  rato sobre uma medida não refaz o elemento a cada passo. No fim fica um só Desfazer.
+- Testes: `tests/test_gv_modules.py` (LightPreview: a pré-visualização não mexe no modelo); «gv_player» no
+  gui_smoke verifica a pré-visualização imediata e o elemento refeito depois.
+
 ## 0.579.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passo 11 (parte): tipos IFC e tabelas.**

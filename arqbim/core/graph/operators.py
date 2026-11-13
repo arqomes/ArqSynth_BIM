@@ -327,6 +327,26 @@ def play(doc, guid, values, preset=None):
     return update(doc, guid, g, exposed=kept.get("exposed"))
 
 
+def preview(doc, guid, values):
+    """(0.580) The GV Player's light preview: the element's operator worked out with `values` and drawn as it would
+    stand (triangles (n, 3, 3) world, colours (n, 4)) — nothing in the model changed. None: nothing to show."""
+    kept = operator_of(doc, guid)
+    if kept is None:
+        return None
+    from . import nodes_3d
+    g = kept["graph"]
+    set_values(g, values)
+    nodes_3d.MODEL["doc"] = doc
+    retarget(g, kept["wall"], kept["side"])
+    results = g.evaluate()
+    from ...ui.visual_graph import model_preview
+    for nid, node in g.nodes.items():
+        b = (results.get(nid) or {}).get("bim")
+        if b:
+            return model_preview(doc, dict(b, wall=b.get("wall") or kept["wall"]))
+    return None
+
+
 def presets_of(slug):
     """(0.574) {preset name: {(node id, measure): value}} kept with a library operator."""
     if not slug:

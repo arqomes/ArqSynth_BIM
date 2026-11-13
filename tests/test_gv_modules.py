@@ -284,3 +284,19 @@ class Schedules(unittest.TestCase):
         self.assertEqual(row["finish_type"], "Azulejo 20 × 20")
         self.assertGreater(row["pieces"], 100)
         self.assertTrue(row["host"])
+
+
+class LightPreview(unittest.TestCase):
+    def test_preview_changes_nothing(self):
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        wall = bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+        g = operators.apply_to(doc, templates.make("funis_graduados"), wall, "frente")[0]
+        n0 = doc.ifc._params(doc.ifc.by_guid(g))["Modulos"]
+        grid = next(r for r in operators.player(doc, g) if r[1] == "passo")
+        tris, colours = operators.preview(doc, g, {(grid[0], "passo"): 0.6})
+        self.assertGreater(len(tris), 100)
+        self.assertEqual(len(tris), len(colours))
+        self.assertEqual(doc.ifc._params(doc.ifc.by_guid(g))["Modulos"], n0)       # (the model untouched)

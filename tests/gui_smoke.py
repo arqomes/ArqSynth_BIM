@@ -25068,9 +25068,12 @@ def modulos_gv():
             k = combo.findData("piramide")
             combo.setCurrentIndex(k)
             combo.activated.emit(k)
-            pump(1000)
+            pump(150)                                # (0.580: a light preview at once…)
+            previewed = getattr(win.viewport, "operator_preview_shown", 0) > 0
+            pump(1500)                               # (…the element made again when the measure rests)
             rows = _ops.player(win.doc, made[0])
-            ok_player = any(r[1] == "forma" and r[4] == "piramide" for r in rows)
+            ok_player = previewed and any(r[1] == "forma" and r[4] == "piramide" for r in rows) and \
+                getattr(win.viewport, "operator_preview_shown", 0) == 0
         win.viewport.zoom_extents({made[0]})
         pump(600)
         shot("gv_player.png")
