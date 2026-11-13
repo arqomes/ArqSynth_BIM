@@ -332,7 +332,7 @@ def model_preview(doc, value, bad=None):
                                             value.get("mirror", False))
         except Exception:  # (not a straight wall: nothing shown)
             return None
-        m = doc.ifc.element_frame(wall).matrix
+        m = doc.ifc._placement_si(doc.ifc.by_guid(wall))          # (0.578: a curved wall's too)
         world = (m @ np.column_stack((local, np.ones(len(local)))).T).T[:, :3]
         if len(t) > 200000:
             t = t[np.linspace(0, len(t) - 1, 200000).astype(int)]

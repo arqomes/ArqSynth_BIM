@@ -226,3 +226,37 @@ class DeepHoles(unittest.TestCase):
         self.assertAlmostEqual(v[:, 2].min(), 0.0, places=6)
         self.assertEqual(mesh["modules"], len(out[q]["pontos"]["xy"]))
         self.assertTrue(TriMesh(v, np.asarray(mesh["tris"])).is_closed())
+
+
+class CurvesRibsLines(unittest.TestCase):
+    """(0.578) Modules round a curved wall; ribs and waffle; line motifs."""
+
+    def test_curved_wall_modules(self):
+        import math
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        wall = bim.add_curved_wall(doc, np.array((0.0, 0.0, 0.0)), 4.0, 0.0, math.pi / 2,
+                                   catalog.BY_KEY["parede_alv_20"])
+        made = operators.apply_to(doc, templates.make("funis_graduados"), wall, "trás")
+        v, _f = doc.ifc.triangulate([made[0]])[made[0]]
+        r = np.hypot(np.asarray(v)[:, 0], np.asarray(v)[:, 1])
+        self.assertGreater(r.min(), 4.1 - 1e-3)                         # (round the outside of the wall)
+        self.assertGreater(r.max(), 4.15)
+
+    def test_ribs_and_lines(self):
+        g = Graph()
+        p = g.add_node("painel_plano", {"largura": 3.0, "altura": 2.0, "margem": 0.0})
+        f = g.add_node("forma_organica", {"altura": 0.8, "divisoes": 12})
+        r = g.add_node("costelas", {"direcao": "waffle", "passo": 0.5})
+        g.connect(p, "painel", f, "painel")
+        g.connect(f, "malha", r, "malha")
+        q = g.add_node("hexagono", {"passo": 0.1})
+        m = g.add_node("motivo_linhas", {"motivo": "cubo"})
+        g.connect(p, "painel", q, "painel")
+        g.connect(q, "pontos", m, "pontos")
+        out = g.evaluate()
+        self.assertGreater(out[r]["malha"]["modules"], 6)
+        self.assertEqual(len(out[m]["furos"]["xy"]), 3 * len(out[q]["pontos"]["xy"]))
+        self.assertEqual(out[m]["furos"]["shape"], "ranhura")

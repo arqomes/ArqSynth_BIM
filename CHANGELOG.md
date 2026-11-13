@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.578.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passos 9 e 10: paredes curvas, costelas / waffle e motivos em linhas.**
+
+- **Módulos 3D em paredes curvas**: «Aplicar módulos à parede» enrola os módulos (funis, tijolos, aletas, favos…)
+  no cilindro da face, por fora ou por dentro, como os painéis perfurados curvos da 0.548. Também na
+  pré-visualização no modelo.
+- Novo nó **Costelas / waffle** (Módulos 3D):
+  - uma forma (orgânica, um relevo, módulos) cortada em tábuas paralelas: verticais, horizontais ou nas duas
+    direções (**waffle**);
+  - cada tábua com a espessura escolhida, da base até à forma;
+  - como os tetos e as árvores de madeira das referências.
+- Novo nó **Motivo em linhas** (Operações): em cada ponto um motivo de traços cortados — traço, cruz, estrela de 3
+  ou de 4, ou o **«Y» do cubo** (três traços a 120°, que juntos desenham uma retícula hexagonal). São ranhuras:
+  verificam-se, exportam-se em DXF e vão para a parede como os outros furos; o modulador muda o comprimento.
+- Testes: `tests/test_gv_modules.py` (CurvesRibsLines: funis à volta de uma parede curva, waffle, motivo «cubo»
+  com três traços por ponto); a captura «gv_modulos» mostra também a parede curva.
+
 ## 0.577.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passo 8: furos fundos e favos.**

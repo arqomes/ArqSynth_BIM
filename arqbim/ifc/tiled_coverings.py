@@ -163,7 +163,7 @@ class TiledCoveringMixin:
         """(0.573) The Visual Graph's 3D modules (a mesh made on the wall's face: x along it, y up, z out of it) on a
         straight wall's face (`side` +1 its front): an IfcCovering CLADDING of them, keeping the operator that made
         them, placed with the wall (so it moves with it). Returns it."""
-        if self.kind_of(wall) != "wall":
+        if self.kind_of(wall) not in ("wall", "curved_wall"):
             raise EditRefused("modules_wall")
         f = self.file
         e = api.root.create_entity(f, ifc_class="IfcCovering", name=name, predefined_type="CLADDING")
@@ -209,10 +209,18 @@ class TiledCoveringMixin:
     def module_local(self, wall, side, mesh, mirror=False):
         """(0.575) A Visual Graph mesh (made on the wall's face: x along it, y up, z out) in the wall's own
         coordinates on that face (`side` +1 its front): (verts, tris) — what its placement takes to the world."""
-        frame = self.element_frame(wall)
         v = np.asarray(mesh["verts"], float)
         t = np.asarray(mesh["tris"], np.int64).reshape(-1, 3)
         u, h, w = v[:, 0], v[:, 1], v[:, 2]
+        if self.kind_of(wall) == "curved_wall":          # (0.578) bent round the curved face, as its sheets are
+            from ..core import surfaces
+            frame, _face, radius, turn = self.curved_face(wall, 1 if side > 0 else -1)
+            step = surfaces.strip_step(radius, frame.length)
+            local = surfaces.bend(np.column_stack((u, h, w)), radius, turn, -1.0 if side > 0 else 1.0, step)
+            if turn * (1 if side > 0 else -1) < 0:
+                t = t[:, [0, 2, 1]]
+            return np.asarray(local, float)[:, :3], t
+        frame = self.element_frame(wall)
         if side > 0:
             local = np.column_stack((frame.x0 + u, frame.y1 + w, frame.z0 + h))
         else:                                             # (the back face, seen from behind: left and right swapped)

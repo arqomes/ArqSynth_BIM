@@ -186,3 +186,42 @@ def meio_tom(pontos, campo, modo, inverter):
     if pontos.get("w") is not None and len(pontos["w"]) == len(xy):
         out["w"] = np.asarray(pontos["w"])[keep]
     return {"pontos": out}
+
+
+MOTIFS = {"traço": (0.0,), "cruz": (0.0, 90.0), "estrela": (0.0, 60.0, 120.0), "estrela de 8": (0.0, 45.0, 90.0, 135.0)}
+
+
+@r.node("motivo_linhas", "Operações", "Motivo em linhas",
+        "Em cada ponto, um motivo de traços cortados — um traço, uma cruz, uma estrela de 3 ou 4 traços, ou o «Y» "
+        "de um cubo (três traços a 120° a partir do centro) —: ranhuras finas, que juntas desenham uma retícula de "
+        "linhas. O modulador muda o comprimento de cada motivo.",
+        inputs=[Port("pontos", "points", "Pontos"), Port("campo", "field", "Modulador", optional=True)],
+        outputs=[Port("furos", "holes", "Furos")],
+        params=[Port("motivo", "choice", "Motivo", default="estrela", choices=tuple(MOTIFS) + ("cubo",)),
+                _num("comprimento", "Comprimento (máximo)", 0.06, 0.005, 1.0, 0.005),
+                _num("largura", "Largura do corte", 0.004, 0.001, 0.05, 0.0005),
+                _num("rodar", "Rodar", 0.0, -180.0, 180.0, 1.0, "°")],
+        example="Uma retícula de estrelas cortadas a laser, mais compridas no meio do painel.")
+def motivo_linhas(pontos, campo, motivo, comprimento, largura, rodar):
+    xy = np.asarray(pontos["xy"], float).reshape(-1, 2)
+    f = np.clip(campo(xy), 0.0, 1.0) if campo is not None and len(xy) else np.ones(len(xy))
+    length = np.maximum(f * float(comprimento), float(largura) * 1.2)
+    w = float(largura)
+    centres, angles, ratios = [], [], []
+    if motivo == "cubo":                                  # (three strokes from the middle, 120° apart)
+        for k in range(3):
+            a = np.radians(90.0 + 120.0 * k + float(rodar))
+            centres.append(xy + np.column_stack((np.cos(a), np.sin(a))) * (length / 2.0)[:, None])
+            angles.append(np.full(len(xy), 90.0 + 120.0 * k + float(rodar)))
+            ratios.append(length / w)
+    else:
+        for a in MOTIFS.get(motivo, (0.0,)):
+            centres.append(xy)
+            angles.append(np.full(len(xy), a + float(rodar)))
+            ratios.append(length / w)
+    c = np.vstack(centres) if centres else np.zeros((0, 2))
+    n = len(c)
+    return {"furos": {"panel": pontos["panel"], "xy": c, "d": np.full(n, w), "shape": "ranhura",
+                      "pitch": pontos.get("pitch", comprimento), "bad": np.zeros(n, bool),
+                      "angle": np.concatenate(angles) if angles else np.zeros(0),
+                      "ratio": np.concatenate(ratios) if ratios else np.ones(0)}}

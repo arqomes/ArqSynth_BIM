@@ -344,3 +344,67 @@ def furos_fundos(furos, profundidade, afunilar):
     if len(t) > 600000:
         raise ValueError("sólido pesado demais: menos furos")
     return {"malha": {"verts": v, "tris": t, "panel": panel, "modules": int(len(xy))}}
+
+
+@r.node("costelas", "Módulos 3D", "Costelas / waffle",
+        "Uma forma (orgânica, um relevo, módulos) cortada em tábuas paralelas — costelas verticais, horizontais, ou "
+        "as duas (waffle, como os tetos e as árvores de madeira das referências) —, cada uma da espessura escolhida, "
+        "da base até à forma.",
+        inputs=[Port("malha", "mesh", "Forma")], outputs=[Port("malha", "mesh", "Costelas")],
+        params=[Port("direcao", "choice", "Direção", default="vertical", choices=("vertical", "horizontal", "waffle")),
+                _num("passo", "Passo", 0.25, 0.02, 3.0, 0.01), _num("espessura", "Espessura", 0.03, 0.004, 0.3, 0.002),
+                _num("resolucao", "Resolução do contorno", 0.03, 0.005, 0.3, 0.005)],
+        example="Uma superfície orgânica feita em costelas de contraplacado de 3 cm a cada 25 cm.")
+def costelas(malha, direcao, passo, espessura, resolucao):
+    from .. import tiling as tl
+    from .nodes_organic import _heights
+    v = np.asarray(malha["verts"], float)
+    x0, y0 = v[:, 0].min(), v[:, 1].min()
+    x1, y1 = v[:, 0].max(), v[:, 1].max()
+    parts = []
+
+    def ribs(along_x):
+        a0, a1, b0, b1 = (x0, x1, y0, y1) if along_x else (y0, y1, x0, x1)
+        for c in np.arange(a0 + passo / 2.0, a1, passo):
+            bs = np.arange(b0, b1 + resolucao * 0.5, resolucao)
+            xy = np.column_stack((np.full(len(bs), c), bs)) if along_x else np.column_stack((bs, np.full(len(bs), c)))
+            z = _heights(malha, xy)
+            on = z > 1e-4
+            if on.sum() < 2:
+                continue
+            # (each run of the section where the form is: a board from z = 0 up to it)
+            runs, start = [], None
+            for k, flag in enumerate(on):
+                if flag and start is None:
+                    start = k
+                if (not flag or k == len(on) - 1) and start is not None:
+                    end = k if flag else k - 1
+                    if end > start:
+                        runs.append((start, end))
+                    start = None
+            for s, e in runs:
+                prof = [(bs[k], z[k]) for k in range(s, e + 1)]
+                poly = [(prof[0][0], 0.0)] + prof + [(prof[-1][0], 0.0)]
+                pv, pt = tl.prisms([(poly, [])], -espessura / 2.0, espessura / 2.0)
+                if along_x:     # (the board's plane: y across, z up; its thickness along x)
+                    w = np.column_stack((pv[:, 2] + c, pv[:, 0], pv[:, 1]))
+                    pt = pt[:, [0, 2, 1]]
+                else:
+                    w = np.column_stack((pv[:, 0], pv[:, 2] + c, pv[:, 1]))
+                parts.append((w, pt))
+
+    if direcao in ("vertical", "waffle"):
+        ribs(True)
+    if direcao in ("horizontal", "waffle"):
+        ribs(False)
+    if not parts:
+        raise ValueError("a forma não dá costelas: passo maior que ela, ou forma sem altura")
+    verts, tris, k = [], [], 0
+    for w, pt in parts:
+        verts.append(w)
+        tris.append(pt + k)
+        k += len(w)
+    if k > 600000:
+        raise ValueError("costelas demais: passo maior ou resolução mais grossa")
+    return {"malha": {"verts": np.vstack(verts), "tris": np.vstack(tris), "panel": malha["panel"],
+                      "modules": len(parts)}}

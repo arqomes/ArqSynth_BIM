@@ -25042,12 +25042,20 @@ def modulos_gv():
             made += _ops.apply_to(win.doc, _tpl.make(key), w, "frente")
         except Exception as exc:              # noqa: BLE001
             print("modulos_gv:", key, exc)
+    import math as _math                     # (0.578) round a curved wall too
+    cw = _bim.add_curved_wall(win.doc, np.array((317.0, 3.0, 0.0)), 3.0, _math.pi, _math.pi,
+                              _catalog.BY_KEY["parede_alv_20"])
+    walls.append(cw)
+    try:
+        made += _ops.apply_to(win.doc, _tpl.make("funis_graduados"), cw, "trás")
+    except Exception as exc:                  # noqa: BLE001
+        print("modulos_gv curvo:", exc)
     pump(800)
     win.viewport.set_selection(set())
     win.viewport.zoom_extents(set(walls))
     pump(800)
     shot("gv_modulos.png")
-    check("gv_modulos", len(made) == 3 and all(win.doc.get(g) is not None for g in made), str(made))
+    check("gv_modulos", len(made) == 4 and all(win.doc.get(g) is not None for g in made), str(made))
     # (0.574) the GV Player: the funnels' covering chosen, its module changed to pyramids in its Properties
     ok_player = False
     if made:
