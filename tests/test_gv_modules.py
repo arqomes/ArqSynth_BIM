@@ -316,3 +316,38 @@ class OnParametricSurface(unittest.TestCase):
         v = np.asarray(v)
         self.assertGreater(np.ptp(v[:, 2]), 1.0)                 # (it follows the form up its vault)
         self.assertGreater(len(v), 1000)
+
+
+class OneElementEach(unittest.TestCase):
+    """(0.582) Each module its own element, the shapes shared (IfcRepresentationMap / IfcMappedItem)."""
+
+    def test_parts_shared_and_moving(self):
+        import ifcopenshell.util.element as ue
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        wall = bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+        g = templates.make("funis_graduados")
+        b = next(n for n, node in g.nodes.items() if node["type"] == "aplicar_modulos")
+        g.set_param(b, "elementos", "um elemento por módulo")
+        made = operators.apply_to(doc, g, wall, "frente")[0]
+        e = doc.ifc.by_guid(made)
+        parts = [p for r in e.IsDecomposedBy for p in r.RelatedObjects]
+        p = doc.ifc._params(e)
+        self.assertEqual(len(parts), p["Modulos"])
+        self.assertGreater(len(parts), 50)
+        self.assertLess(p["Formas"], len(parts))                         # (shapes shared)
+        self.assertEqual(len(doc.ifc.file.by_type("IfcRepresentationMap")), p["Formas"])
+        one = parts[0].GlobalId
+        v, _f = doc.ifc.triangulate([one])[one]
+        v = np.asarray(v)
+        self.assertGreater(v[:, 1].max(), 0.1 + 0.03)                    # (out of the wall's front face)
+        self.assertLess(v[:, 1].min(), 0.1 + 0.01)
+        from arqbim.model.document import IfcCommand
+        m = doc.ifc._placement_si(doc.ifc.by_guid(wall))
+        m[:3, 3] += (0.0, 2.0, 0.0)
+        doc.execute(IfcCommand("mover", lambda ifc: ifc._place(ifc.by_guid(wall), m), changed=[wall]))
+        v2, _f = doc.ifc.triangulate([one])[one]
+        self.assertAlmostEqual(float(np.asarray(v2)[:, 1].min()), float(v[:, 1].min()) + 2.0, places=3)
+        self.assertTrue(ue.get_type(e) is not None)

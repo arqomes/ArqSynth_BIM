@@ -119,6 +119,12 @@ def _y(w, h, d, arm):
     return v.tolist(), t.tolist()
 
 
+def unit_of(key):
+    """(0.582) One module from an instance's key: (verts, tris)."""
+    kind, w, h, depth, opening, ax, ay = key
+    return unit(kind, w, h, depth, opening, (ax, ay))
+
+
 def unit(kind, w, h, depth, opening=0.5, apex=(0.0, 0.0)):
     """One module in its cell: (verts (n, 3), tris (m, 3))."""
     ax, ay = (float(c) for c in apex)
@@ -143,9 +149,10 @@ def unit(kind, w, h, depth, opening=0.5, apex=(0.0, 0.0)):
     return np.asarray(v, float), np.asarray(t, np.int64)
 
 
-def place(xy, kind, w, h, depth, opening, apex, turn, scale=None, most=400000):
+def place(xy, kind, w, h, depth, opening, apex, turn, scale=None, most=400000, instances=None):
     """Modules at the points `xy` (n, 2): each with its own depth, opening, apex (n, 2) and turn (degrees) — arrays
-    or one value for all —, scaled by `scale` (n,). One mesh (verts, tris)."""
+    or one value for all —, scaled by `scale` (n,). One mesh (verts, tris). (0.582) `instances`: a list each
+    module's {key (its shape: unit()'s arguments, rounded), x, y, turn} is added to."""
     xy = np.asarray(xy, float).reshape(-1, 2)
     n = len(xy)
 
@@ -156,6 +163,12 @@ def place(xy, kind, w, h, depth, opening, apex, turn, scale=None, most=400000):
     depth, opening, turn = each(depth), each(opening), each(turn)
     apex = each(apex, (2,))
     scale = np.ones(n) if scale is None else each(scale)
+    if instances is not None:                     # (0.582) each module's shape and place, to be one element each
+        for i in range(n):
+            instances.append({"key": (kind, round(float(w * scale[i]), 4), round(float(h * scale[i]), 4),
+                                      round(float(depth[i]), 3), round(float(opening[i]), 2),
+                                      round(float(apex[i][0]), 2), round(float(apex[i][1]), 2)),
+                              "x": float(xy[i, 0]), "y": float(xy[i, 1]), "turn": float(turn[i])})
     verts, tris, k = [], [], 0
     for i in range(n):
         v, t = unit(kind, w * scale[i], h * scale[i], depth[i], opening[i], apex[i])

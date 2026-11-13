@@ -184,7 +184,8 @@ class TiledCoveringMixin:
             rel.RelatedCoverings = list(rel.RelatedCoverings) + [e]
         self._set_params(e, {"Ambiente": space})
 
-    def add_module_covering(self, wall, side, mesh, material, name, operator="", mirror=False, lang="pt"):
+    def add_module_covering(self, wall, side, mesh, material, name, operator="", mirror=False, lang="pt",
+                            each=False):
         """(0.573) The Visual Graph's 3D modules (a mesh made on the wall's face: x along it, y up, z out of it) on a
         straight wall's face (`side` +1 its front): an IfcCovering CLADDING of them, keeping the operator that made
         them, placed with the wall (so it moves with it). Returns it."""
@@ -199,17 +200,23 @@ class TiledCoveringMixin:
         self._mark(e, "gv_modules")
         self._set_params(e, {"Parede": wall, "Lado": int(side)})
         self._cover(e, host)
-        self.set_module_covering(e.GlobalId, mesh, material, operator, mirror, lang)
+        self.set_module_covering(e.GlobalId, mesh, material, operator, mirror, lang, each)
         return e
 
-    def set_module_covering(self, guid, mesh, material, operator="", mirror=False, lang="pt"):
-        """(0.574) A module covering's modules made again (the GV Player changed a measure, its operator updated)."""
+    def set_module_covering(self, guid, mesh, material, operator="", mirror=False, lang="pt", each=None):
+        """(0.574) A module covering's modules made again (the GV Player changed a measure, its operator updated).
+        (0.582) `each`: one element a module (shared shapes) — else one covering of them all (None: as it was)."""
         from . import catalog
         e = self.by_guid(guid)
         p = self._params(e)
         wall, side = p["Parede"], int(p.get("Lado") or 1)
         if self.by_guid(wall) is None:
             raise EditRefused("modules_wall")
+        each = bool(float(p.get("CadaModulo") or 0)) if each is None else bool(each)
+        self._drop_module_parts(e)
+        if each and mesh.get("instances") and self.kind_of(wall) == "wall":
+            return self._module_parts(e, wall, side, mesh, material, operator, mirror, lang)
+        self._set_params(e, {"CadaModulo": 0.0})
         local, t = self.module_local(wall, side, mesh, mirror)
         if not len(t):
             raise EditRefused("tiling_empty")
@@ -229,7 +236,101 @@ class TiledCoveringMixin:
             api.material.unassign_material(f, products=[e])
             api.material.assign_material(f, products=[e], type="IfcMaterial", material=mat)
         self._set_params(e, {"Operador": operator or "", "Material": key, "Modulos": int(mesh.get("modules") or 0)})
-        try:                                              # (0.579) its type: the operator's name (one per operator)
+        self._module_type([e], operator)                 # (0.579) its type: the operator's name
+        return e
+
+    def _move_keeping_children(self, e, matrix):
+        """(0.582) An element's placement written in place (the same IfcLocalPlacement, a new axis placement in it):
+        what is placed relative to it moves with it — IfcOpenShell's own editing keeps those still."""
+        if not getattr(e, "IsDecomposedBy", None) or e.ObjectPlacement is None:
+            self._place(e, matrix)
+            return
+        import ifcopenshell.util.placement as up
+        f, s = self.file, 1.0 / self.unit_scale
+        m = np.array(matrix, dtype=float)
+        m[:3, 3] += self.origin
+        m[:3, 3] *= s                                     # (in the file's units)
+        if e.ObjectPlacement.PlacementRelTo is not None:  # (relative to what it is placed in — a storey)
+            m = np.linalg.inv(up.get_local_placement(e.ObjectPlacement.PlacementRelTo)) @ m
+        e.ObjectPlacement.RelativePlacement = f.createIfcAxis2Placement3D(
+            f.createIfcCartesianPoint(tuple(float(c) for c in m[:3, 3])),
+            f.createIfcDirection(tuple(float(c) for c in m[:3, 2])),
+            f.createIfcDirection(tuple(float(c) for c in m[:3, 0])))
+
+    def _drop_module_parts(self, e):
+        """(0.582) A module covering's own module elements (and their shared shapes) taken away."""
+        f = self.file
+        for rel in list(getattr(e, "IsDecomposedBy", None) or ()):
+            for part in list(rel.RelatedObjects):
+                api.root.remove_product(f, product=part)
+            if self.by_guid(rel.GlobalId) is not None and rel in f:
+                try:
+                    f.remove(rel)
+                except RuntimeError:
+                    pass
+
+    def _module_parts(self, e, wall, side, mesh, material, operator, mirror, lang):
+        """(0.582) One element a module (IfcCovering CLADDING, its kind «gv_module»): each module shape made once
+        (an IfcRepresentationMap) and every module that has it an IfcMappedItem of it, placed in the face at its
+        point and turned — light however many; the elements under the covering (IfcRelAggregates), placed in it, so
+        that they move with it."""
+        from ..core import modules as mods
+        from . import catalog
+        f, s = self.file, 1.0 / self.unit_scale
+        key = material if material in catalog.MATERIALS else "concreto"
+        mat = self._material(key, lang)
+        style = self._material_style(mat)
+        frame = self.element_frame(wall)
+        u_dir = np.array((1.0, 0.0, 0.0)) if side > 0 or not mirror else np.array((-1.0, 0.0, 0.0))
+        fx0, _a, fx1, _b = mesh["panel"]["shape"].bounds
+        lift = float(mesh.get("lift") or 0.0)
+        origin3 = f.createIfcCartesianPoint((0.0, 0.0, 0.0))
+        maps, parts = {}, []
+        self._clear_representations(e)                   # (the covering itself: the modules' parent, no body)
+        for k, inst in enumerate(mesh["instances"]):
+            if inst["key"] not in maps:                  # (stored with z the other way: the face's frame is
+                v, t = mods.unit_of(inst["key"])         # left-handed against the wall's — see the placement)
+                v = v * np.array((1.0, 1.0, -1.0))
+                t = t[:, [0, 2, 1]]
+                item = f.createIfcTriangulatedFaceSet(
+                    f.createIfcCartesianPointList3D([tuple(float(c) * s for c in row) for row in v]), None, True,
+                    [tuple(int(i) + 1 for i in row) for row in t], None)
+                f.createIfcStyledItem(item, [style], None)
+                rep = f.createIfcShapeRepresentation(self.body, self.body.ContextIdentifier, "Tessellation", [item])
+                maps[inst["key"]] = f.createIfcRepresentationMap(f.createIfcAxis2Placement3D(origin3, None, None), rep)
+            u = inst["x"] if not (side < 0 and mirror) else fx0 + fx1 - inst["x"]
+            if side > 0:
+                at = np.array((frame.x0 + u, frame.y1 + lift, frame.z0 + inst["y"]))
+            else:
+                at = np.array((frame.x0 + u, frame.y0 - lift, frame.z0 + inst["y"]))
+            a = np.radians(inst["turn"])
+            up = np.array((0.0, 0.0, 1.0))
+            ex = np.cos(a) * u_dir + np.sin(a) * up
+            ey = -np.sin(a) * u_dir + np.cos(a) * up
+            axis = np.cross(ex, ey)                       # (= −out: the stored shape's z reversed comes out)
+            place = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint(tuple(float(c) * s for c in at)),
+                                                f.createIfcDirection(tuple(float(c) for c in axis)),
+                                                f.createIfcDirection(tuple(float(c) for c in ex)))
+            item = f.createIfcMappedItem(maps[inst["key"]], f.createIfcCartesianTransformationOperator3D(
+                None, None, origin3, None, None))
+            part = api.root.create_entity(f, ifc_class="IfcCovering", name="{} · {}".format(e.Name or "", k + 1),
+                                          predefined_type="CLADDING")
+            part.ObjectPlacement = f.createIfcLocalPlacement(e.ObjectPlacement, place)
+            api.geometry.assign_representation(f, product=part, representation=f.createIfcShapeRepresentation(
+                self.body, self.body.ContextIdentifier, "MappedRepresentation", [item]))
+            parts.append(part)
+        if parts:
+            api.aggregate.assign_object(f, relating_object=e, products=parts)
+            api.material.assign_material(f, products=parts, type="IfcMaterial", material=mat)
+        self._set_params(e, {"Operador": operator or "", "Material": key, "Modulos": len(parts), "CadaModulo": 1.0,
+                             "Formas": len(maps)})
+        self._module_type([e] + parts, operator)
+        return e
+
+    def _module_type(self, products, operator):
+        """(0.579) The modules' type: the operator's name (one IfcCoveringType per operator)."""
+        f = self.file
+        try:
             tname = (json.loads(operator).get("name") if operator else "") or "Módulos"
         except ValueError:
             tname = "Módulos"
@@ -237,9 +338,9 @@ class TiledCoveringMixin:
                       and ty.PredefinedType == "CLADDING"), None)
         if ctype is None:
             ctype = api.root.create_entity(f, ifc_class="IfcCoveringType", name=tname, predefined_type="CLADDING")
-        if ifcopenshell.util.element.get_type(e) != ctype:
-            api.type.assign_type(f, related_objects=[e], relating_type=ctype)
-        return e
+        todo = [p for p in products if ifcopenshell.util.element.get_type(p) != ctype]
+        if todo:
+            api.type.assign_type(f, related_objects=todo, relating_type=ctype)
 
     def module_local(self, wall, side, mesh, mirror=False):
         """(0.575) A Visual Graph mesh (made on the wall's face: x along it, y up, z out) in the wall's own
@@ -287,8 +388,8 @@ class TiledCoveringMixin:
             h = self.by_guid(g)
             for rel in (getattr(h, "HasCoverings", None) or ()) if h is not None else ():
                 for c in rel.RelatedCoverings:
-                    if self._params(c).get("Elemento") == "gv_modules":
-                        self._place(c, self._placement_si(h))
+                    if self._params(c).get("Elemento") == "gv_modules":      # (0.582: its module elements with
+                        self._move_keeping_children(c, self._placement_si(h))    # it)
                         out.append(c.GlobalId)
         return out
 

@@ -802,7 +802,7 @@ def save_covering_finish(doc, guid, name, library=True):
     return key
 
 
-def add_module_covering(doc, wall, side, mesh, material="concreto", operator="", mirror=False):
+def add_module_covering(doc, wall, side, mesh, material="concreto", operator="", mirror=False, each=False):
     """(0.573) The Visual Graph's 3D modules on a straight wall's face (ifc.add_module_covering). One undo step. Its
     GlobalId."""
     language = lang()
@@ -810,15 +810,18 @@ def add_module_covering(doc, wall, side, mesh, material="concreto", operator="",
     def action(ifc):
         count = sum(1 for e in ifc.file.by_type("IfcCovering") if ifc._params(e).get("Elemento") == "gv_modules")
         return ifc.add_module_covering(wall, side, mesh, material, "{} {}".format(t("elem.gv_modules"), count + 1),
-                                       operator, mirror, language).GlobalId
+                                       operator, mirror, language, each).GlobalId
 
     return doc.execute(IfcCommand(t("cmd.gv_modules"), action)).result
 
 
-def set_module_covering(doc, guid, mesh, material="concreto", operator="", mirror=False):
+def set_module_covering(doc, guid, mesh, material="concreto", operator="", mirror=False, each=None):
     """(0.574) A module covering's modules made again. One undo step."""
     language = lang()
-    _edit(doc, lambda ifc: ifc.set_module_covering(guid, mesh, material, operator, mirror, language), [guid],
+    parts = [p.GlobalId for r in (getattr(doc.ifc.by_guid(guid), "IsDecomposedBy", None) or ())
+             for p in r.RelatedObjects]                                    # (0.582: its module elements too)
+    _edit(doc, lambda ifc: ifc.set_module_covering(guid, mesh, material, operator, mirror, language, each),
+          [guid] + parts,
           "cmd.gv_modules")
     return guid
 

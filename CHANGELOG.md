@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.582.0 — 2026-11-13
+
+**Cada módulo um elemento próprio, com geometria partilhada.**
+
+- «Aplicar módulos à parede ▸ No modelo»: «um revestimento» (como até aqui) ou **«um elemento por módulo»**:
+  - cada funil, pirâmide ou bloco é um `IfcCovering` seu, que se escolhe sozinho e tem o tipo do operador;
+  - cada **forma** diferente (tipo, medidas, profundidade, abertura) fica uma só vez no IFC
+    (`IfcRepresentationMap`), e cada módulo que a tem é um `IfcMappedItem` dela, posto e rodado no seu lugar. Uma
+    fachada de 117 funis em degradê fica com 9 formas: leve, mesmo com milhares;
+  - os módulos estão agrupados sob o revestimento-pai (`IfcRelAggregates`) e colocados em relação a ele: quando a
+    parede se move, vão todos com ela;
+  - o GV Player refaz-os da mesma maneira.
+- Para já em paredes retas, com «Colocar módulo» e «Módulos variados». Os outros nós (tijolos, aletas, favos,
+  costelas) e as superfícies curvas ficam num revestimento só.
+- Corrigido: a rotina que refaz os revestimentos de parede antigos (0.119) também apanhava os módulos do Gráfico
+  Visual ao mexer na parede.
+- Testes: `tests/test_gv_modules.py` (OneElementEach: elementos, formas partilhadas, a parede movida leva-os, o
+  tipo); «gv_modulos_elementos» no gui_smoke, com captura.
+
 ## 0.581.0 — 2026-11-13
 
 **Módulos 3D sobre superfícies paramétricas e formas orgânicas.**

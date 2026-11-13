@@ -972,8 +972,8 @@ class CoveringMixin:
         out, changed = [], set(changed)
         for e in list(self.file.by_type("IfcCovering")):
             wall = self._params(e).get("Parede")
-            if not wall:
-                continue
+            if not wall or self._params(e).get("Elemento") == "gv_modules":    # (0.582: the GV's modules follow
+                continue                                                    # their wall themselves)
             if self.by_guid(wall) is None:            # (whatever took the wall away: merged into another…)
                 out.append(e.GlobalId)
                 self.remove_cladding(e)

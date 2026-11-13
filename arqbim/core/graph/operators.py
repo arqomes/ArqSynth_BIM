@@ -440,7 +440,8 @@ def _apply_modules(doc, graph, wall, side, text):
         b = (results.get(nid) or {}).get("bim") if node["type"] == "aplicar_modulos" else None
         if b:
             out.append(bim.add_module_covering(doc, b["wall"] or wall, 1 if b["side"] == "frente" else -1,
-                                               b["mesh"], b["material"], operator=text, mirror=b["mirror"]))
+                                               b["mesh"], b["material"], operator=text, mirror=b["mirror"],
+                                               each=b.get("each", False)))
     if not out:
         raise GraphError(next(iter(graph.errors.values()), "") or "o operador não tem «Aplicar módulos»")
     return out
@@ -593,7 +594,8 @@ def update(doc, guid, graph=None, name=None, slug=None, exposed=None):
             raise GraphError(next(iter(graph.errors.values()), "") or "o operador não deu módulos")
         text = record(graph, kept["name"] if name is None else name, kept["slug"] if slug is None else slug,
                       exposed)
-        return bim.set_module_covering(doc, guid, mesh["mesh"], mesh["material"], text, mesh["mirror"])
+        return bim.set_module_covering(doc, guid, mesh["mesh"], mesh["material"], text, mesh["mirror"],
+                                       mesh.get("each", False))
     plane = None
     if _kind(doc, guid) == "plane_panel":            # (0.553) the face it was drawn on, as it is now
         source = _sketch_of(doc, guid)

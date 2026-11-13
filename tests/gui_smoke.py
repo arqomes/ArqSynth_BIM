@@ -25056,6 +25056,23 @@ def modulos_gv():
     pump(800)
     shot("gv_modulos.png")
     check("gv_modulos", len(made) == 4 and all(win.doc.get(g) is not None for g in made), str(made))
+    # (0.582) one element a module, their shapes shared
+    w_each = _bim.add_wall(win.doc, np.array((304.0, 8.0, 0.0)), np.array((300.0, 8.0, 0.0)),
+                           _catalog.BY_KEY["parede_alv_20"])
+    g_each = _tpl.make("funis_graduados")
+    nb = next(n for n, node in g_each.nodes.items() if node["type"] == "aplicar_modulos")
+    g_each.set_param(nb, "elementos", "um elemento por módulo")
+    each = _ops.apply_to(win.doc, g_each, w_each, "frente")
+    pump(1200)
+    parent = win.doc.ifc.by_guid(each[0])
+    parts = [p.GlobalId for r in parent.IsDecomposedBy for p in r.RelatedObjects]
+    shown = sum(1 for g in parts if win.doc.get(g) is not None)
+    win.viewport.set_selection({parts[0]} if parts else set())
+    win.viewport.zoom_extents({w_each})
+    pump(800)
+    shot("gv_modulos_elementos.png")
+    check("gv_modulos_elementos", len(parts) > 50 and shown == len(parts),
+          "{} módulos, {} na vista, {} formas".format(len(parts), shown, win.doc.ifc._params(parent).get("Formas")))
     # (0.581) modules on a parametric surface: funnels over an organic vault
     outline = _bim.organic_shape("retangulo", np.array((310.0, 12.0, 0.0)), 6.0, 4.0, 4)
     vault = _bim.add_organic_form(win.doc, outline, "catenaria", 2.0)

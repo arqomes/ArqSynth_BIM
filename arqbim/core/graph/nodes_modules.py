@@ -52,10 +52,12 @@ def colocar_modulo(pontos, campo, forma, largura, altura, prof_min, prof_max, ab
         scale = 0.2 + 0.8 * f
     elif modula in ("ápice", "apice"):                  # (the tip leans from one side to the other)
         apex = np.column_stack(((2 * f - 1) * (float(apice_x) or 1.0), (2 * f - 1) * float(apice_y)))
-    verts, tris = mods.place(xy, forma, w, h, depth, opening, apex, turn, scale)
+    instances = []
+    verts, tris = mods.place(xy, forma, w, h, depth, opening, apex, turn, scale, instances=instances)
     panel = pontos["panel"]
     verts[:, 2] += float(panel.get("thickness") or 0.0)   # (standing on the sheet)
-    return {"malha": {"verts": verts, "tris": tris, "panel": panel, "modules": len(xy)}}
+    return {"malha": {"verts": verts, "tris": tris, "panel": panel, "modules": len(xy), "instances": instances,
+                      "lift": float(panel.get("thickness") or 0.0)}}
 
 
 RULES = ("aleatório", "xadrez", "limiar", "faixas")
@@ -106,12 +108,12 @@ def modulos_variados(pontos, campo, forma_a, forma_b, regra, limiar, rotacoes, s
     rng = np.random.default_rng(int(semente) + 7)
     turns = np.asarray(TURNS.get(rotacoes, (0,)), float)
     turn = turns[rng.integers(0, len(turns), len(xy))]
-    parts = []
+    parts, instances = [], []
     for kind, which in ((forma_a, ~second), (forma_b, second)):
         if kind == "nenhum" or not which.any():
             continue
         parts.append(mods.place(xy[which], kind, w, w, float(profundidade), float(abertura),
-                                (float(apice_x), 0.0), turn[which]))
+                                (float(apice_x), 0.0), turn[which], instances=instances))
     if not parts:
         raise ValueError("todas as células ficaram vazias")
     verts = np.vstack([p[0] for p in parts])
@@ -121,8 +123,9 @@ def modulos_variados(pontos, campo, forma_a, forma_b, regra, limiar, rotacoes, s
         k += len(p[0])
     panel = pontos["panel"]
     verts[:, 2] += float(panel.get("thickness") or 0.0)
-    return {"malha": {"verts": verts, "tris": np.vstack(tris), "panel": panel, "modules": int(len(xy)),
-                      "variants": {"A": int((~second).sum()), "B": int(second.sum())}}}
+    return {"malha": {"verts": verts, "tris": np.vstack(tris), "panel": panel, "modules": int(len(instances)),
+                      "variants": {"A": int((~second).sum()), "B": int(second.sum())}, "instances": instances,
+                      "lift": float(panel.get("thickness") or 0.0)}}
 
 
 def _boxes(centres, sizes, turns_y, turns_z, lift):
@@ -261,11 +264,13 @@ def aletas(painel, campo, direcao, passo, profundidade, espessura, afastamento, 
         inputs=[Port("malha", "mesh", "Módulos")], outputs=[Port("bim", "bim", "BIM")],
         params=[Port("parede", "text", "Parede (GlobalId)", default=""),
                 Port("lado", "choice", "Face", default="frente", choices=("frente", "trás")),
-                Port("material", "text", "Material", default="concreto")],
+                Port("material", "text", "Material", default="concreto"),
+                Port("elementos", "choice", "No modelo", default="um revestimento",
+                     choices=("um revestimento", "um elemento por módulo"))],
         example="Os funis do grafo como um revestimento de betão na fachada.")
-def aplicar_modulos(malha, parede, lado, material="concreto"):
+def aplicar_modulos(malha, parede, lado, material="concreto", elementos="um revestimento"):
     return {"bim": {"wall": parede, "side": lado, "mesh": malha, "material": material or "concreto",
-                    "mirror": bool(malha["panel"].get("mirror"))}}
+                    "mirror": bool(malha["panel"].get("mirror")), "each": elementos == "um elemento por módulo"}}
 
 
 @r.node("furos_fundos", "Módulos 3D", "Furos fundos / favo",
