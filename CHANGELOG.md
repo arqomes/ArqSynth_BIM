@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.577.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passo 8: furos fundos e favos.**
+
+- Novo nó **Furos fundos / favo** (Módulos 3D): a chapa perfurada ganha espessura de verdade (um painel de betão,
+  GRC ou madeira) e cada furo passa a ser um túnel através dela:
+  - **direito**;
+  - ou **afunilado** («Atrás (× o furo da frente)»: 0,6 fecha atrás para 60 %; 1,5 abre atrás).
+  - Com furos hexagonais encostados, um **favo de mel fundo**.
+  - É um sólido fechado.
+- Aplica-se à parede com «Aplicar módulos à parede», como os outros módulos 3D.
+- Novo modelo pronto: **«Favo fundo (3D)»**: células hexagonais através de um painel de 20 cm, mais abertas junto
+  a um ponto, com as medidas expostas para o GV Player.
+- As pirâmides dobradas numa chapa já existem desde a 0.573 («Colocar módulo ▸ pirâmide»).
+- Testes: `tests/test_gv_modules.py` (DeepHoles: profundidade, um túnel por furo, sólido fechado).
+
 ## 0.576.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passo 7: texto, logótipo e meio-tom nos furos.**

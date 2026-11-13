@@ -199,8 +199,30 @@ class ReadyGraphs(unittest.TestCase):
     def test_new_templates_work(self):
         from arqbim.core.graph import nodes_3d
         nodes_3d.MODEL["doc"] = None
-        for key in ("funis_graduados", "tijolo_rodado", "brises_rotativos", "fachada_em_paineis", "nome_em_furos"):
+        for key in ("funis_graduados", "tijolo_rodado", "brises_rotativos", "fachada_em_paineis", "nome_em_furos",
+                    "favo_fundo"):
             g = templates.make(key)
             g.evaluate()
             self.assertEqual(g.errors, {}, key)
             self.assertTrue(g.exposed, key)
+
+
+class DeepHoles(unittest.TestCase):
+    """(0.577) A thick panel, each hole a tunnel through it (straight or tapered)."""
+
+    def test_tunnels(self):
+        from arqbim.core.mesh import TriMesh
+        g = Graph()
+        p = g.add_node("painel_plano", {"largura": 1.0, "altura": 0.6, "margem": 0.05})
+        q = g.add_node("grelha", {"passo": 0.2})
+        f = g.add_node("perfurar", {"d_min": 0.08, "d_max": 0.08})
+        m = g.add_node("furos_fundos", {"profundidade": 0.12, "afunilar": 0.5})
+        for a, o, b, i in ((p, "painel", q, "painel"), (q, "pontos", f, "pontos"), (f, "furos", m, "furos")):
+            g.connect(a, o, b, i)
+        out = g.evaluate()
+        mesh = out[m]["malha"]
+        v = np.asarray(mesh["verts"])
+        self.assertAlmostEqual(v[:, 2].max(), 0.12, places=6)
+        self.assertAlmostEqual(v[:, 2].min(), 0.0, places=6)
+        self.assertEqual(mesh["modules"], len(out[q]["pontos"]["xy"]))
+        self.assertTrue(TriMesh(v, np.asarray(mesh["tris"])).is_closed())

@@ -266,3 +266,81 @@ def aletas(painel, campo, direcao, passo, profundidade, espessura, afastamento, 
 def aplicar_modulos(malha, parede, lado, material="concreto"):
     return {"bim": {"wall": parede, "side": lado, "mesh": malha, "material": material or "concreto",
                     "mirror": bool(malha["panel"].get("mirror"))}}
+
+
+@r.node("furos_fundos", "Módulos 3D", "Furos fundos / favo",
+        "A chapa perfurada com espessura de verdade — um painel de betão, de GRC ou de madeira —, cada furo um "
+        "túnel através dela: direito, ou afunilado (mais pequeno atrás: a luz entra larga e sai estreita, ou ao "
+        "contrário). Com furos hexagonais encostados: um favo de mel fundo.",
+        inputs=[Port("furos", "holes", "Furos")], outputs=[Port("malha", "mesh", "Sólido")],
+        params=[_num("profundidade", "Profundidade", 0.10, 0.005, 1.0, 0.005),
+                _num("afunilar", "Atrás (× o furo da frente)", 0.6, 0.05, 2.0, 0.05, "×")],
+        example="Favo hexagonal de 20 cm de fundo, cada célula a fechar para 60 % atrás.")
+def furos_fundos(furos, profundidade, afunilar):
+    import shapely
+    from shapely.geometry import Polygon
+    from shapely.geometry.polygon import orient
+
+    from .. import surfaces
+    from .nodes_panels import hole_extras
+    panel = furos["panel"]
+    face = panel["shape"]
+    xy, d = np.asarray(furos["xy"], float), np.asarray(furos["d"], float)
+    angle, ratio = hole_extras(furos)
+    T, k = float(profundidade), float(afunilar)
+    if len(xy) > 20000:
+        raise ValueError("furos demais para os fazer fundos: menos furos")
+    front = surfaces.hole_rings(furos["shape"], xy, d, angle, ratio) if len(xy) else []
+    back = surfaces.hole_rings(furos["shape"], xy, d * k, angle, ratio) if len(xy) else []
+    verts, tris, count = [], [], 0
+
+    def cap(sheet, z, up):
+        nonlocal count
+        for part in getattr(sheet, "geoms", [sheet]):
+            if part.geom_type != "Polygon" or part.area < 1e-9:
+                continue
+            tri = shapely.constrained_delaunay_triangles(orient(part, 1.0))
+            c = np.array([np.asarray(g.exterior.coords)[:3] for g in tri.geoms]).reshape(-1, 3, 2)
+            if not len(c):
+                continue
+            a, b, cc = c[:, 0], c[:, 1], c[:, 2]
+            cw = (b[:, 0] - a[:, 0]) * (cc[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (cc[:, 0] - a[:, 0]) < 0
+            c[cw] = c[cw][:, ::-1]
+            flat = c.reshape(-1, 2)
+            idx = np.arange(len(flat)).reshape(-1, 3)
+            verts.append(np.column_stack((flat, np.full(len(flat), z))))
+            tris.append((idx if up else idx[:, ::-1]) + count)
+            count += len(flat)
+
+    holes_f = shapely.union_all([Polygon(r) for r in front]) if front else None
+    holes_b = shapely.union_all([Polygon(r) for r in back]) if back else None
+    cap(face.difference(holes_f) if holes_f is not None else face, T, True)
+    cap(face.difference(holes_b) if holes_b is not None else face, 0.0, False)
+    for part in getattr(face, "geoms", [face]):          # (the panel's own edges, and its openings')
+        part = orient(part, 1.0)
+        for ring in [np.asarray(part.exterior.coords)] + [np.asarray(h.coords) for h in part.interiors]:
+            a, b = ring[:-1], ring[1:]
+            n = len(a)
+            q = np.zeros((n * 4, 3))
+            q[0::4, :2], q[1::4, :2], q[2::4, :2], q[3::4, :2] = a, b, b, a
+            q[2::4, 2], q[3::4, 2] = T, T
+            verts.append(q)
+            base = count + np.arange(n)[:, None] * 4
+            tris += [np.hstack((base, base + 1, base + 2)), np.hstack((base, base + 2, base + 3))]
+            count += 4 * n
+    for rf, rb in zip(front, back):                      # (each hole's tunnel, front ring to back ring)
+        rf, rb = np.asarray(rf, float), np.asarray(rb, float)
+        n = len(rf)
+        v = np.vstack((np.column_stack((rf, np.full(n, T))), np.column_stack((rb, np.zeros(n)))))
+        i = np.arange(n)
+        j = (i + 1) % n
+        t = np.vstack((np.column_stack((i, j, n + j)), np.column_stack((i, n + j, n + i))))
+        verts.append(v)
+        tris.append(t + count)
+        count += 2 * n
+    if not verts:
+        raise ValueError("nada para fazer fundo")
+    v, t = surfaces.weld(np.concatenate(verts), np.concatenate(tris).astype(np.int64))
+    if len(t) > 600000:
+        raise ValueError("sólido pesado demais: menos furos")
+    return {"malha": {"verts": v, "tris": t, "panel": panel, "modules": int(len(xy))}}

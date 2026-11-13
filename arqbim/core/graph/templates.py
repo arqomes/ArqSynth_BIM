@@ -236,6 +236,21 @@ def retrato_meio_tom(ficheiro=""):
     return g
 
 
+def favo_fundo():
+    """(0.577) A deep honeycomb: hexagonal cells through a thick panel, each closing behind, wider near a point."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.04}, pos=(0, 0))
+    h = g.add_node("hexagono", {"passo": 0.18}, pos=(260, -60))
+    a = g.add_node("atrator", {"x": 2.0, "y": 1.35, "raio": 2.2}, pos=(260, 220))
+    f = g.add_node("perfurar", {"d_min": 0.06, "d_max": 0.15, "forma": "hexagonal"}, pos=(520, 60))
+    m = g.add_node("furos_fundos", {"profundidade": 0.2, "afunilar": 0.6}, pos=(780, 60))
+    b = g.add_node("aplicar_modulos", {"material": "concreto"}, pos=(1040, 60))
+    _chain(g, (s, "painel", h, "painel"), (h, "pontos", f, "pontos"), (a, "campo", f, "campo"),
+           (f, "furos", m, "furos"), (m, "malha", b, "malha"))
+    g.exposed = [(h, "passo"), (f, "d_max"), (m, "profundidade"), (m, "afunilar"), (a, "raio")]
+    return g
+
+
 # key -> (name, description, maker)
 TEMPLATES = {
     "imagem_painel": ("Imagem → painel perfurado", "Uma fotografia nos furos: escuro = furo grande; verificado, "
@@ -268,6 +283,8 @@ TEMPLATES = {
                       nome_em_furos),
     "retrato_meio_tom": ("Retrato em meio-tom", "Uma imagem em furos todos iguais: só a presença de cada um faz a "
                          "imagem (escolha a imagem no nó «Imagem»).", retrato_meio_tom),
+    "favo_fundo": ("Favo fundo (3D)", "Células hexagonais através de um painel de 20 cm, a fechar atrás, mais "
+                   "abertas junto a um ponto.", favo_fundo),
 }
 
 

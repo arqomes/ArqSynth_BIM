@@ -1822,7 +1822,7 @@ outras superfícies fica para o passo 9.)
 7. ~~**Logótipo, texto e meio-tom**~~ (0.576.0):
    - um SVG, DXF ou texto como zona sem furos (ou só com furos);
    - imagem em meio-tom (pontos ligados e desligados, por difusão de erro) além do tamanho contínuo.
-8. **Furos fundos e células 3D**:
+8. ~~**Furos fundos e células 3D**~~ (0.577.0: nó «Furos fundos / favo»):
    - cada furo extrudido com chanfro ou afunilado;
    - favo de mel com abertura variável;
    - pirâmides dobradas numa chapa.
