@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.579.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passo 11 (parte): tipos IFC e tabelas.**
+
+- Os **módulos 3D** aplicados a uma parede têm um **tipo IFC** (`IfcCoveringType`) com o nome do operador que os
+  fez (por exemplo «Tijolo rodado (3D)»): os elementos do mesmo operador ficam agrupados por tipo em qualquer
+  programa IFC.
+- **Tabelas**, duas categorias novas:
+  - **Revestimentos (peças)**: uma linha por Revestimento, com o revestimento (o tipo), o que reveste, m², peças,
+    peças cortadas e cortes estreitos;
+  - **Módulos do Gráfico Visual**: uma linha por elemento, com o operador, a parede, quantos módulos e o material.
+- Teste: `tests/test_gv_modules.py` (Schedules).
+
 ## 0.578.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passos 9 e 10: paredes curvas, costelas / waffle e motivos em linhas.**

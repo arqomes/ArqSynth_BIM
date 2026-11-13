@@ -31,6 +31,9 @@ CATEGORIES = {
     # (0.544) the perforated panels (the Visual Graph's and the others): a line a finish — its wall, its boards, its
     # holes, its open area, its area
     "perforated": ((), ("name", "host", "panels", "holes", "open_area", "area")),
+    # (0.579) the Revestimentos (pieces) and the Visual Graph's 3D modules: a line each
+    "coverings": ((), ("name", "finish_type", "host", "area", "pieces", "cut", "narrow")),
+    "gv_modules": ((), ("name", "operator", "host", "modules", "material")),
     "columns": (("IfcColumn",), ("name", "type", "storey", "height", "volume")),
     # (0.500) the steel structure: a line a mark (its pieces, their section, grade, cut length, kg/m, kg, paint m²); the
     # bolts and anchor bolts: a line a kind and size
@@ -62,7 +65,8 @@ CATEGORIES = {
     "keynotes": ((), ("code", "keynote_text", "count")),
     "other": (None, ("name", "class", "type", "storey", "volume")),
 }
-ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "columns", "steel", "bolts", "cutting", "erection",
+ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
+         "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
          "rooms", "finishes", "circuits", "electrical", "keynotes", "other")
 ROOMS = ("rooms", "finishes")
@@ -110,6 +114,53 @@ def _spaces(doc):
         return []
 
 
+def _own_coverings(doc, kind):
+    """(0.579) The IfcCoverings of one of the program's own kinds (Revestimentos, the Visual Graph's modules)."""
+    ifc = getattr(doc, "ifc", None)
+    if ifc is None:
+        return []
+    return [e for e in ifc.file.by_type("IfcCovering") if ifc._params(e).get("Elemento") == kind]
+
+
+def _host_name(ifc, p):
+    g = p.get("Origem") or p.get("Parede") or p.get("Ambiente")
+    e = ifc.by_guid(g) if g else None
+    return (e.Name or "") if e is not None else ""
+
+
+def covering_rows(doc):
+    """(0.579) The Revestimentos: a line each — its finish, what it covers, m², pieces, cut ones, narrow cuts."""
+    import ifcopenshell.util.element as ue
+    out = []
+    for e in _own_coverings(doc, "tiled_covering"):
+        p = doc.ifc._params(e)
+        pg = ue.get_psets(e).get("ArqSynth_Paginacao", {})
+        q = ue.get_psets(e).get("Qto_CoveringBaseQuantities", {})
+        ty = ue.get_type(e)
+        out.append({"guid": e.GlobalId, "kind": "coverings", "name": e.Name or "", "type": "", "storey": "",
+                    "finish_type": ty.Name if ty is not None else (p.get("Acabamento") or ""),
+                    "host": _host_name(doc.ifc, p), "area": float(q.get("NetArea") or 0.0),
+                    "pieces": int(pg.get("Pecas") or 0), "cut": int(pg.get("PecasCortadas") or 0),
+                    "narrow": int(pg.get("CortesEstreitos") or 0)})
+    return out
+
+
+def module_rows(doc):
+    """(0.579) The Visual Graph's 3D modules on the walls: a line each — its operator, its wall, how many, of what."""
+    import json
+    out = []
+    for e in _own_coverings(doc, "gv_modules"):
+        p = doc.ifc._params(e)
+        try:
+            op = json.loads(p.get("Operador") or "{}").get("name") or ""
+        except ValueError:
+            op = ""
+        out.append({"guid": e.GlobalId, "kind": "gv_modules", "name": e.Name or "", "type": "", "storey": "",
+                    "operator": op, "host": _host_name(doc.ifc, p), "modules": int(p.get("Modulos") or 0),
+                    "material": p.get("Material") or ""})
+    return out
+
+
 def counts(doc):
     """{category: number of elements} (for the category list)."""
     out = dict.fromkeys(ORDER, 0)
@@ -121,6 +172,8 @@ def counts(doc):
     out["carpentry"] = len(carpentry_rows(doc))
     out["tiles"] = len(tiles_rows(doc))
     out["perforated"] = len(_perforated_finishes(doc))   # (0.544)
+    out["coverings"] = len(_own_coverings(doc, "tiled_covering"))     # (0.579)
+    out["gv_modules"] = len(_own_coverings(doc, "gv_modules"))
     out["steel"] = len(steel_rows(doc))                # (0.500)
     out["bolts"] = len(bolt_rows(doc))
     out["cutting"] = len(cutting_rows(doc))            # (0.501)
@@ -538,6 +591,10 @@ def rows(doc, category):
         return tiles_rows(doc)
     if category == "perforated":                       # (0.544)
         return perforated_rows(doc)
+    if category == "coverings":                        # (0.579)
+        return covering_rows(doc)
+    if category == "gv_modules":
+        return module_rows(doc)
     if category == "steel":                            # (0.500)
         return steel_rows(doc)
     if category == "bolts":

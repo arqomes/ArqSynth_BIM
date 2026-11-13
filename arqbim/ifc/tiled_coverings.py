@@ -204,6 +204,16 @@ class TiledCoveringMixin:
             api.material.unassign_material(f, products=[e])
             api.material.assign_material(f, products=[e], type="IfcMaterial", material=mat)
         self._set_params(e, {"Operador": operator or "", "Material": key, "Modulos": int(mesh.get("modules") or 0)})
+        try:                                              # (0.579) its type: the operator's name (one per operator)
+            tname = (json.loads(operator).get("name") if operator else "") or "Módulos"
+        except ValueError:
+            tname = "Módulos"
+        ctype = next((ty for ty in f.by_type("IfcCoveringType") if ty.Name == tname
+                      and ty.PredefinedType == "CLADDING"), None)
+        if ctype is None:
+            ctype = api.root.create_entity(f, ifc_class="IfcCoveringType", name=tname, predefined_type="CLADDING")
+        if ifcopenshell.util.element.get_type(e) != ctype:
+            api.type.assign_type(f, related_objects=[e], relating_type=ctype)
         return e
 
     def module_local(self, wall, side, mesh, mirror=False):

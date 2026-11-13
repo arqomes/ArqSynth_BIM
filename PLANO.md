@@ -1833,7 +1833,8 @@ outras superfícies fica para o passo 9.)
    - **costelas / waffle** (cortes paralelos de uma forma);
    - grelha diagonal com perfis (gridshell) → elementos BIM.
 10. ~~**Cortes em linha**~~ (0.578.0: nó «Motivo em linhas»): ranhuras e motivos de linhas (estrelas, retícula de cubos), exportados para corte.
-11. **Assar em BIM**:
+11. **Assar em BIM** (0.579.0, em parte: tipo IFC por operador e tabelas; **resto**: cada módulo um elemento com
+    geometria partilhada — `IfcMappedItem` — e identificadores estáveis ao regenerar):
     - os módulos tornam-se elementos com **tipos partilhados** (instâncias: leves mesmo aos milhares);
     - identificadores estáveis ao regenerar;
     - contagem por variante nas Tabelas.

@@ -260,3 +260,27 @@ class CurvesRibsLines(unittest.TestCase):
         self.assertGreater(out[r]["malha"]["modules"], 6)
         self.assertEqual(len(out[m]["furos"]["xy"]), 3 * len(out[q]["pontos"]["xy"]))
         self.assertEqual(out[m]["furos"]["shape"], "ranhura")
+
+
+class Schedules(unittest.TestCase):
+    """(0.579) Tabelas: the Revestimentos and the Visual Graph's modules, a line each."""
+
+    def test_tables(self):
+        from arqbim.ifc import catalog
+        from arqbim.model import bim, schedules
+        from arqbim.model.document import Document
+        doc = Document()
+        wall = bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+        operators.apply_to(doc, templates.make("tijolo_rodado"), wall, "frente")
+        v = np.asarray(doc.ifc.triangulate([wall])[wall][0])
+        bim.cover_face(doc, wall, (2.0, float(v[:, 1].min()), 1.0), (0.0, -1.0, 0.0), "azulejo_20x20")
+        c = schedules.counts(doc)
+        self.assertEqual(c["coverings"], 1)
+        self.assertEqual(c["gv_modules"], 1)
+        row = schedules.rows(doc, "gv_modules")[0]
+        self.assertEqual(row["operator"], "Tijolo rodado (3D)")
+        self.assertGreater(row["modules"], 100)
+        row = schedules.rows(doc, "coverings")[0]
+        self.assertEqual(row["finish_type"], "Azulejo 20 × 20")
+        self.assertGreater(row["pieces"], 100)
+        self.assertTrue(row["host"])

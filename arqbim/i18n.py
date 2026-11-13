@@ -5060,6 +5060,13 @@ _STRINGS = {
     "props.tiles_select_roof": ("Selecionar a cobertura", "Select the roof"),
     "sched.cat.tiles": ("Telhas", "Tiles"),
     "sched.cat.perforated": ("Painéis perfurados", "Perforated panels"),            # (0.544)
+    "sched.cat.coverings": ("Revestimentos (peças)", "Finishes (pieces)"),           # (0.579)
+    "sched.cat.gv_modules": ("Módulos do Gráfico Visual", "Visual Graph modules"),
+    "sched.col.finish_type": ("Revestimento", "Finish"),
+    "sched.col.narrow": ("Cortes estreitos", "Narrow cuts"),
+    "sched.col.operator": ("Operador", "Operator"),
+    "sched.col.modules": ("Módulos", "Modules"),
+    "sched.col.material": ("Material", "Material"),
     "sched.col.panels": ("Painéis", "Panels"),
     "sched.col.holes": ("Furos", "Holes"),
     "sched.col.open_area": ("Área aberta", "Open area"),
