@@ -25048,6 +25048,25 @@ def modulos_gv():
     pump(800)
     shot("gv_modulos.png")
     check("gv_modulos", len(made) == 3 and all(win.doc.get(g) is not None for g in made), str(made))
+    # (0.574) the GV Player: the funnels' covering chosen, its module changed to pyramids in its Properties
+    ok_player = False
+    if made:
+        win.viewport.set_selection({made[0]})
+        pump(500)
+        key = next((k for k in win.props.editors if isinstance(k, str) and k.startswith("player:")
+                    and k.endswith(":forma")), None)
+        combo = win.props.editors.get(key) if key else None
+        if combo is not None:
+            k = combo.findData("piramide")
+            combo.setCurrentIndex(k)
+            combo.activated.emit(k)
+            pump(1000)
+            rows = _ops.player(win.doc, made[0])
+            ok_player = any(r[1] == "forma" and r[4] == "piramide" for r in rows)
+        win.viewport.zoom_extents({made[0]})
+        pump(600)
+        shot("gv_player.png")
+    check("gv_player", ok_player, str(sorted(k for k in win.props.editors if isinstance(k, str) and k.startswith("player"))))
 
 
 def Polygon_contains(outline, point):

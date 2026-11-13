@@ -163,8 +163,27 @@ class TiledCoveringMixin:
         """(0.573) The Visual Graph's 3D modules (a mesh made on the wall's face: x along it, y up, z out of it) on a
         straight wall's face (`side` +1 its front): an IfcCovering CLADDING of them, keeping the operator that made
         them, placed with the wall (so it moves with it). Returns it."""
-        from . import catalog
         if self.kind_of(wall) != "wall":
+            raise EditRefused("modules_wall")
+        f = self.file
+        e = api.root.create_entity(f, ifc_class="IfcCovering", name=name, predefined_type="CLADDING")
+        self._place(e, self._placement_si(self.by_guid(wall)))
+        host = self.by_guid(wall)
+        api.spatial.assign_container(f, products=[e], relating_structure=ifcopenshell.util.element.get_container(host)
+                                     or self.storey())
+        self._mark(e, "gv_modules")
+        self._set_params(e, {"Parede": wall, "Lado": int(side)})
+        self._cover(e, host)
+        self.set_module_covering(e.GlobalId, mesh, material, operator, mirror, lang)
+        return e
+
+    def set_module_covering(self, guid, mesh, material, operator="", mirror=False, lang="pt"):
+        """(0.574) A module covering's modules made again (the GV Player changed a measure, its operator updated)."""
+        from . import catalog
+        e = self.by_guid(guid)
+        p = self._params(e)
+        wall, side = p["Parede"], int(p.get("Lado") or 1)
+        if self.by_guid(wall) is None:
             raise EditRefused("modules_wall")
         frame = self.element_frame(wall)
         v = np.asarray(mesh["verts"], float)
@@ -185,12 +204,7 @@ class TiledCoveringMixin:
             t = t[:, [0, 2, 1]]                           # inside out: wound back)
         f, s = self.file, 1.0 / self.unit_scale
         key = material if material in catalog.MATERIALS else "concreto"
-        e = api.root.create_entity(f, ifc_class="IfcCovering", name=name, predefined_type="CLADDING")
-        self._place(e, self._placement_si(self.by_guid(wall)))
-        host = self.by_guid(wall)
-        api.spatial.assign_container(f, products=[e], relating_structure=ifcopenshell.util.element.get_container(host)
-                                     or self.storey())
-        self._mark(e, "gv_modules")
+        self._clear_representations(e)
         item = f.createIfcTriangulatedFaceSet(
             f.createIfcCartesianPointList3D([tuple(float(c) * s for c in row) for row in local]), None, None,
             [tuple(int(i) + 1 for i in row) for row in t], None)
@@ -198,10 +212,10 @@ class TiledCoveringMixin:
             self.body, self.body.ContextIdentifier, "Tessellation", [item]))
         mat = self._material(key, lang)
         f.createIfcStyledItem(item, [self._material_style(mat)], None)
-        api.material.assign_material(f, products=[e], type="IfcMaterial", material=mat)
-        self._set_params(e, {"Parede": wall, "Lado": int(side), "Operador": operator or "", "Material": key,
-                             "Modulos": int(mesh.get("modules") or 0)})
-        self._cover(e, host)
+        if ifcopenshell.util.element.get_material(e, should_skip_usage=True) != mat:
+            api.material.unassign_material(f, products=[e])
+            api.material.assign_material(f, products=[e], type="IfcMaterial", material=mat)
+        self._set_params(e, {"Operador": operator or "", "Material": key, "Modulos": int(mesh.get("modules") or 0)})
         return e
 
     def follow_modules(self, changed):

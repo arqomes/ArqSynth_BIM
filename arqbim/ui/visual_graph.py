@@ -1699,7 +1699,8 @@ class GraphWindow(QtWidgets.QMainWindow):
                 return []
             if not self.wall:
                 self.set_target(wall, self.side)
-            made = operators.apply_to(doc, self.graph, wall, self.side, name=self.name, slug=self.slug or "")
+            made = operators.apply_to(doc, self.graph, wall, self.side, name=self.name, slug=self.slug or "",
+                                      exposed=list(self.exposed) if self.exposed else None)   # (0.574: the Player's)
         except ValueError as e:                              # (GraphError; the model's refusals)
             QtWidgets.QMessageBox.warning(self, "Gráfico Visual", "Não aplicado:\n{}".format(e))
             return []

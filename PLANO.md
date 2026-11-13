@@ -1808,7 +1808,8 @@ outras superfícies fica para o passo 9.)
 4. **Brises e aletas**:
    - aletas verticais ou horizontais;
    - ângulo, profundidade e afastamento dados por atrator, onda ou **orientação solar** (fachada responsiva).
-5. **GV Player** (a ideia de que o dono gostou):
+5. ~~**GV Player**~~ (0.574.0: nas Propriedades do elemento; a pré-visualização leve ao arrastar fica para o
+   passo 6, onde o desenho é o da fachada inteira) (a ideia de que o dono gostou):
    - num nó, um parâmetro marcado «Expor»;
    - escolhido o elemento, as Propriedades mostram só esses controlos (deslizadores, listas, material);
    - predefinições guardadas e reutilizadas entre projetos;

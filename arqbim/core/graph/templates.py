@@ -163,6 +163,7 @@ def funis_graduados():
     b = g.add_node("aplicar_modulos", pos=(780, 60))
     _chain(g, (s, "painel", q, "painel"), (s, "painel", d, "painel"), (q, "pontos", m, "pontos"),
            (d, "campo", m, "campo"), (m, "malha", b, "malha"))
+    g.exposed = [(q, "passo"), (m, "forma"), (m, "abertura"), (m, "prof_max"), (d, "angulo")]   # (0.574) Player
     return g
 
 
@@ -174,6 +175,7 @@ def tijolo_rodado():
     t = g.add_node("tijolos", {"modula": "rodar", "quanto": 45.0, "junta": 0.03}, pos=(520, 60))
     b = g.add_node("aplicar_modulos", {"material": "tijolo_macico"}, pos=(780, 60))
     _chain(g, (s, "painel", t, "painel"), (a, "campo", t, "campo"), (t, "malha", b, "malha"))
+    g.exposed = [(t, "aparelho"), (t, "modula"), (t, "quanto"), (t, "junta"), (a, "raio")]
     return g
 
 
@@ -186,6 +188,7 @@ def brises_rotativos():
     b = g.add_node("aplicar_modulos", {"material": "aluminio_natural"}, pos=(780, 60))
     _chain(g, (s, "painel", f, "painel"), (s, "painel", d, "painel"), (d, "campo", f, "campo"),
            (f, "malha", b, "malha"))
+    g.exposed = [(f, "direcao"), (f, "passo"), (f, "profundidade"), (f, "angulo"), (d, "angulo")]
     return g
 
 
@@ -219,4 +222,6 @@ TEMPLATES = {
 
 
 def make(key, **kw):
-    return TEMPLATES[key][2](**kw)
+    g = TEMPLATES[key][2](**kw)
+    g.title = TEMPLATES[key][0]                     # (0.574: the name the GV Player shows)
+    return g

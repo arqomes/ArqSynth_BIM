@@ -281,12 +281,76 @@ def _worked(doc, graph, wall, side):
     return found
 
 
-def record(graph, name="", slug=""):
+def record(graph, name="", slug="", exposed=None):
     """(0.543) What a finish keeps of the operator that made it (its «Operador» text): its name, the library's
     slug and the graph itself with the measures used — so it is worked out again when the wall changes, and opened
-    in the editor, even in another computer without that library."""
-    return json.dumps({"name": name, "slug": slug, "graph": _portable(graph)}, ensure_ascii=False,
-                      separators=(",", ":"))
+    in the editor, even in another computer without that library. (0.574) `exposed`: the measures in sight — the GV
+    Player's, in the element's Properties (None: the library operator's own)."""
+    if exposed is None and slug:
+        try:
+            exposed = exposed_of(slug)[1]
+        except Exception:  # noqa: BLE001 (gone from the library)
+            exposed = []
+    return json.dumps({"name": name, "slug": slug, "graph": _portable(graph),
+                       "exposed": [list(p) for p in clean_exposed(graph, exposed or [])]},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
+def player(doc, guid):
+    """(0.574) The GV Player of an element made by an operator: [(node id, measure, label, kind, value, choices,
+    lo, hi, step)] of the measures its maker put in sight — None: it keeps no operator (or none in sight)."""
+    kept = operator_of(doc, guid)
+    if kept is None:
+        return None
+    g = kept["graph"]
+    rows = []
+    for nid, name in kept.get("exposed") or ():
+        if nid not in g.nodes:
+            continue
+        spec = g.registry.get(g.nodes[nid]["type"])
+        port = spec.port("params", name)
+        rows.append((nid, name, "{} · {}".format(spec.label, port.label), port.kind, g.nodes[nid]["params"][name],
+                     tuple(getattr(port, "choices", None) or ()), port.min, port.max, port.step))
+    return rows
+
+
+def play(doc, guid, values, preset=None):
+    """(0.574) The GV Player: measures changed ({(node id, measure): value}) — or a preset of the library operator
+    — and the element made again with them. One undo step."""
+    kept = operator_of(doc, guid)
+    if kept is None:
+        raise GraphError("este elemento não guarda o operador que o fez")
+    g = kept["graph"]
+    if preset:
+        values = dict(presets_of(kept["slug"]).get(preset) or {}, **(values or {}))
+    set_values(g, values)
+    return update(doc, guid, g, exposed=kept.get("exposed"))
+
+
+def presets_of(slug):
+    """(0.574) {preset name: {(node id, measure): value}} kept with a library operator."""
+    if not slug:
+        return {}
+    try:
+        data = _read(slug)
+    except GraphError:
+        return {}
+    out = {}
+    for name, items in (data.get("presets") or {}).items():
+        out[name] = {(str(n), str(m)): v for n, m, v in items}
+    return out
+
+
+def save_preset(slug, preset, values):
+    """(0.574) The measures in sight as they are now kept as a preset of the library operator (to be used again in
+    other projects)."""
+    if not slug or not os.path.exists(_path(slug)):
+        raise GraphError("guarde primeiro o operador na biblioteca")
+    data = _read(slug)
+    data.setdefault("presets", {})[str(preset)] = [[n, m, v] for (n, m), v in values.items()]
+    with open(_path(slug), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    return preset
 
 
 def set_values(graph, values):
@@ -297,7 +361,7 @@ def set_values(graph, values):
     return graph
 
 
-def apply_to(doc, slug_or_graph, wall, side="frente", values=None, name="", slug="", drop=None):
+def apply_to(doc, slug_or_graph, wall, side="frente", values=None, name="", slug="", drop=None, exposed=None):
     """An operator (its slug, or a graph) applied to a wall's face: its perforated finishes made, each keeping the
     operator (record). `values`: measures changed for this time. Returns their GlobalIds. GraphError where it has
     nothing to apply or a node failed."""
@@ -308,7 +372,10 @@ def apply_to(doc, slug_or_graph, wall, side="frente", values=None, name="", slug
     else:
         graph = slug_or_graph
     set_values(graph, values)
-    text = record(graph, name, slug)
+    if exposed is None and not slug:                 # (0.574) a ready graph's own measures in sight, its name
+        exposed = getattr(graph, "exposed", None)
+    name = name or getattr(graph, "title", "")
+    text = record(graph, name, slug, exposed)
     kind = _kind(doc, wall)
     if any(n["type"] == "aplicar_modulos" for n in graph.nodes.values()):     # (0.573) 3D modules on the wall
         return _apply_modules(doc, graph, wall, side, text)
@@ -366,7 +433,7 @@ def operator_of(doc, guid):
         p = doc.ifc._params(doc.ifc.by_guid(guid))
     except Exception:  # (not of the IFC: a sketch, a dimension)
         return None
-    if p.get("Elemento") not in ("cladding",) + OWN or not p.get("Operador"):
+    if p.get("Elemento") not in ("cladding", "gv_modules") + OWN or not p.get("Operador"):
         return None
     if p.get("Elemento") in OWN:                     # (0.549) a perforated ceiling: it is its own surface
         p = dict(p, Parede=guid, Lado=p.get("Lado") or 1)   # (0.551: a surface's side its own)
@@ -376,7 +443,8 @@ def operator_of(doc, guid):
     except (ValueError, KeyError, TypeError):
         return None
     return {"name": str(data.get("name") or ""), "slug": str(data.get("slug") or ""), "graph": graph,
-            "wall": p.get("Parede"), "side": SIDES[0] if int(p.get("Lado") or 1) > 0 else SIDES[1]}
+            "wall": p.get("Parede"), "side": SIDES[0] if int(p.get("Lado") or 1) > 0 else SIDES[1],
+            "exposed": [tuple(q) for q in data.get("exposed") or ()]}                        # (0.574)
 
 
 def finishes_of(doc, guids):
@@ -484,15 +552,28 @@ def remove(doc, guid):
     return guid
 
 
-def update(doc, guid, graph=None, name=None, slug=None):
+def update(doc, guid, graph=None, name=None, slug=None, exposed=None):
     """(0.543) A finish's holes worked out again on its wall as it is now (a window more, the wall longer) with
     the operator it keeps — or with `graph`, the editor's. One undo step. GraphError where it keeps none or a node
-    failed."""
+    failed. (0.574) A module covering's modules made again too."""
     from ...model import bim
     kept = operator_of(doc, guid)
     if kept is None:
         raise GraphError("este painel não guarda o operador que o fez")
     graph = graph or kept["graph"]
+    exposed = kept.get("exposed") if exposed is None else exposed
+    if doc.ifc._params(doc.ifc.by_guid(guid)).get("Elemento") == "gv_modules":     # (0.574) 3D modules
+        from . import nodes_3d
+        nodes_3d.MODEL["doc"] = doc
+        retarget(graph, kept["wall"], kept["side"])
+        results = graph.evaluate()
+        mesh = next(((results.get(n) or {}).get("bim") for n, node in graph.nodes.items()
+                     if node["type"] == "aplicar_modulos" and (results.get(n) or {}).get("bim")), None)
+        if mesh is None:
+            raise GraphError(next(iter(graph.errors.values()), "") or "o operador não deu módulos")
+        text = record(graph, kept["name"] if name is None else name, kept["slug"] if slug is None else slug,
+                      exposed)
+        return bim.set_module_covering(doc, guid, mesh["mesh"], mesh["material"], text, mesh["mirror"])
     plane = None
     if _kind(doc, guid) == "plane_panel":            # (0.553) the face it was drawn on, as it is now
         source = _sketch_of(doc, guid)
@@ -509,7 +590,7 @@ def update(doc, guid, graph=None, name=None, slug=None):
             from . import nodes_3d
             nodes_3d.MODEL.pop("faces", None)
     _wall, _side, pattern = found[0]
-    text = record(graph, kept["name"] if name is None else name, kept["slug"] if slug is None else slug)
+    text = record(graph, kept["name"] if name is None else name, kept["slug"] if slug is None else slug, exposed)
     if _kind(doc, guid) == "plane_panel":            # (0.553) its holes — and its plane and shape again
         bim.set_plane_panel(doc, guid, dict(pattern, operator=text), *(plane or (None, None)))
     elif _kind(doc, guid) == "param_surface":        # (0.550)

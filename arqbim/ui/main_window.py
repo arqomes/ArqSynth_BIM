@@ -2102,6 +2102,32 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.show_visual_graph(kept["graph"], slug=kept["slug"] or None, name=kept["name"], side=kept["side"],
                                       wall=kept["wall"], exposed=exposed, cladding=found[0])
 
+    def player_save_preset(self, guid, name=None):
+        """(0.574) The GV Player's measures as they are now kept as a preset of the library operator."""
+        from ..core.graph import operators
+        kept = operators.operator_of(self.doc, guid)
+        if kept is None or not kept["slug"]:
+            return None
+        if name is None:
+            name, ok = QtWidgets.QInputDialog.getText(self, t("act.player_save"), t("ask.player_preset"))
+            if not ok or not name.strip():
+                return None
+        values = {(nid, m): value for nid, m, _l, _k, value, *_r in operators.player(self.doc, guid)}
+        operators.save_preset(kept["slug"], name.strip(), values)
+        self.message(t("info.player_saved", n=name.strip()))
+        self.viewport.set_selection({guid})
+        return name.strip()
+
+    def edit_operator_of(self, guid):
+        """(0.574) The GV Player's «Abrir no GV»: the operator an element keeps, in the editor, with its measures in
+        sight."""
+        from ..core.graph import operators
+        kept = operators.operator_of(self.doc, guid)
+        if kept is None:
+            return None
+        return self.show_visual_graph(kept["graph"], slug=kept["slug"] or None, name=kept["name"], side=kept["side"],
+                                      wall=kept["wall"], exposed=kept.get("exposed") or [], cladding=guid)
+
     def face_in_view(self, wall):
         """(0.541) "frente" | "trás": the face of the wall turned to the eye in the view (seen from above, or the
         view not telling: the front)."""
@@ -7723,6 +7749,22 @@ class MainWindow(QtWidgets.QMainWindow):
                 bim.set_ripado_screen(doc, guid, **{action[7:]: value})
             elif action in ("loose_piece", "loose_width", "loose_depth", "loose_height"):   # (0.440)
                 bim.set_loose(doc, guid, **{action[6:]: value})
+            elif action.startswith("player:") or action == "player_preset":   # (0.574) the GV Player
+                from ..core.graph import operators as _ops
+                if action == "player_preset":
+                    if value:
+                        _ops.play(doc, guid, {}, preset=value)
+                else:
+                    _tag, nid, name = action.split(":", 2)
+                    _ops.play(doc, guid, {(nid, name): value})
+                QtCore.QTimer.singleShot(0, lambda: self.viewport.set_selection({guid}))
+                return
+            elif action == "player_save":                  # (0.574) its measures as a preset
+                QtCore.QTimer.singleShot(0, lambda: self.player_save_preset(guid))
+                return
+            elif action == "player_open":                  # (0.574) its operator in the editor
+                QtCore.QTimer.singleShot(0, lambda: self.edit_operator_of(guid))
+                return
             elif action == "covering_layout":              # (0.565) its start and angle by grips in the view
                 QtCore.QTimer.singleShot(0, lambda: self.tools["covering_layout"].edit(guid))
                 return

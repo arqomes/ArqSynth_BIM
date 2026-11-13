@@ -1350,6 +1350,20 @@ _STRINGS = {
     "ctx.covering_finish": ("Revestimento", "Finish"),
     "tool.covering_layout": ("Paginação", "Layout"),                                                # (0.565)
     "elem.gv_modules": ("Módulos", "Modules"),                                                         # (0.573)
+    "props.g.player": ("Painel do operador (GV Player)", "Operator panel (GV Player)"),                # (0.574)
+    "props.player_operator": ("Operador", "Operator"),
+    "props.player_unnamed": ("(sem nome)", "(unnamed)"),
+    "props.player_preset": ("Predefinição", "Preset"),
+    "props.player_yes": ("sim", "yes"),
+    "act.player_save": ("Guardar como predefinição…", "Save as preset…"),
+    "ask.player_preset": ("Nome da predefinição:", "Preset name:"),
+    "info.player_saved": ("Predefinição «{n}» guardada no operador — escolhe-se em «Predefinição».",
+                          "Preset «{n}» saved with the operator — chosen under «Preset»."),
+    "props.player_no": ("não", "no"),
+    "props.player_none": ("Nenhuma medida exposta — no GV, marque o alfinete das medidas a mostrar aqui.",
+                          "No measure exposed — in the GV, pin the measures to show here."),
+    "props.player_open": ("Grafo", "Graph"),
+    "act.player_open": ("Abrir no Gráfico Visual…", "Open in the Visual Graph…"),
     "cmd.gv_modules": ("Módulos do Gráfico Visual", "Visual Graph modules"),
     "refuse.modules_wall": ("os módulos põem-se, por agora, numa parede reta",
                             "modules go, for now, on a straight wall"),

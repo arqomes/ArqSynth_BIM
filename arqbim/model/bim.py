@@ -815,6 +815,14 @@ def add_module_covering(doc, wall, side, mesh, material="concreto", operator="",
     return doc.execute(IfcCommand(t("cmd.gv_modules"), action)).result
 
 
+def set_module_covering(doc, guid, mesh, material="concreto", operator="", mirror=False):
+    """(0.574) A module covering's modules made again. One undo step."""
+    language = lang()
+    _edit(doc, lambda ifc: ifc.set_module_covering(guid, mesh, material, operator, mirror, language), [guid],
+          "cmd.gv_modules")
+    return guid
+
+
 def set_covering_subframe(doc, guid, **sub):
     """(0.571) A Revestimento's subframe (system=…, its measures). One undo step."""
     language = lang()

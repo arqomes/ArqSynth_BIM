@@ -96,3 +96,33 @@ class OnTheWall(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Player(unittest.TestCase):
+    """(0.574) The GV Player: the measures in sight in the element's Properties; a preset."""
+
+    def test_play_and_preset(self):
+        import tempfile
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        os.environ["ARQSYNTH_HOME"] = tempfile.mkdtemp(prefix="arqsynth_player_")
+        doc = Document()
+        wall = bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+        g = operators.apply_to(doc, templates.make("funis_graduados"), wall, "frente")[0]
+        rows = operators.player(doc, g)
+        names = [r[1] for r in rows]
+        self.assertIn("passo", names)
+        self.assertIn("forma", names)
+        n0 = doc.ifc._params(doc.ifc.by_guid(g))["Modulos"]
+        grid = next(r for r in rows if r[1] == "passo")
+        operators.play(doc, g, {(grid[0], "passo"): 0.6})
+        n1 = doc.ifc._params(doc.ifc.by_guid(g))["Modulos"]
+        self.assertLess(n1, n0)
+        self.assertAlmostEqual(next(r for r in operators.player(doc, g) if r[1] == "passo")[4], 0.6)
+        doc.undo()
+        self.assertEqual(doc.ifc._params(doc.ifc.by_guid(g))["Modulos"], n0)
+        slug = operators.save("Funis de teste", templates.make("funis_graduados"),
+                              exposed=templates.make("funis_graduados").exposed)
+        operators.save_preset(slug, "Grande", {(grid[0], "passo"): 0.9})
+        self.assertIn("Grande", operators.presets_of(slug))

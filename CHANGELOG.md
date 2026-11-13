@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.574.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passo 5: o GV Player.**
+
+- Um elemento feito por um operador do Gráfico Visual (painel perfurado na parede, teto, superfície, módulos 3D)
+  mostra nas **Propriedades** o grupo **«Painel do operador (GV Player)»**:
+  - o nome do operador;
+  - as medidas que quem o fez marcou com o alfinete («Expor», 0.543): números, listas, sim/não;
+  - mudar uma medida **refaz o elemento** com ela, num só Desfazer, sem abrir o grafo;
+  - **Predefinição**: escolher uma das predefinições guardadas com o operador da biblioteca;
+  - «Guardar como predefinição…» guarda as medidas como estão, para outros projetos;
+  - «Abrir no Gráfico Visual…» abre o grafo, com as mesmas medidas expostas.
+- O operador guardado no elemento passa a levar as suas medidas expostas: o Player funciona mesmo noutro
+  computador sem essa biblioteca.
+- Os modelos prontos de módulos 3D trazem já as suas medidas expostas: passo, módulo, abertura, profundidade e
+  direção (funis); aparelho, efeito, quanto, junta e raio (tijolo); direção, passo, profundidade e ângulo (brises).
+- Os **módulos 3D** também se refazem pelo Player (e quando se atualiza o operador).
+- Testes: `tests/test_gv_modules.py` (Player: medidas expostas, mudar o passo refaz e desfaz, predefinição
+  guardada); «gv_player» no gui_smoke, com captura.
+
 ## 0.573.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passos 1–4: módulos 3D** (das referências em `VISUAL GRAFIC`: cobogós, funis, tijolo

@@ -672,6 +672,57 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                                  parse=lambda s: (lambda v: v if v is not None and v > 0 else None)(parse_length(s)),
                                  least=0.001)
 
+    def _player_rows(self, doc, guid):
+        """(0.574) The GV Player: an element made by a Visual Graph operator shows the measures its maker put in
+        sight — a measure changed, the element made again with it —, its presets, and «Abrir no GV»."""
+        if not getattr(doc, "ifc", None) or doc.ifc.by_guid(guid) is None or \
+                not doc.ifc._params(doc.ifc.by_guid(guid)).get("Operador"):
+            return
+        from ..core.graph import operators
+        try:
+            rows = operators.player(doc, guid)
+            kept = operators.operator_of(doc, guid)
+        except Exception:  # noqa: BLE001 (an operator that does not read: nothing shown)
+            return
+        if rows is None:
+            return
+        self._begin(t("props.g.player"))
+        self._row(t("props.player_operator"), (kept or {}).get("name") or t("props.player_unnamed"))
+        for nid, name, label, kind, value, choices, lo, hi, step in rows:
+            action = "player:{}:{}".format(nid, name)
+            if kind in ("choice", "bool"):
+                opts = [(str(c), c) for c in choices] if kind == "choice" else [(t("props.player_yes"), True),
+                                                                                  (t("props.player_no"), False)]
+                self._choice_combo(label, action, guid, opts, value)
+            else:
+                def parse(s, lo=lo, hi=hi, kind=kind):
+                    try:
+                        v = float(s.replace(",", ".").split()[0])
+                    except (ValueError, IndexError):
+                        return None
+                    v = int(round(v)) if kind == "int" else v
+                    return v if (lo is None or v >= lo) and (hi is None or v <= hi) else None
+                text = ("{:g}".format(value) if isinstance(value, (int, float)) else str(value)).replace(
+                    ".", decimal_sep())
+                self._text_editor(label, text, action, guid, parse=parse)
+        presets = operators.presets_of((kept or {}).get("slug"))
+        if presets:
+            self._choice_combo(t("props.player_preset"), "player_preset", guid,
+                               [("—", "")] + [(n, n) for n in presets], "")
+        if not rows:
+            self._row("", t("props.player_none"))
+        elif (kept or {}).get("slug"):                         # (its measures kept as a preset of the library's)
+            item = self._row(t("props.player_preset"), "")
+            button = QtWidgets.QPushButton(t("act.player_save"))
+            button.clicked.connect(lambda _c=False: self._emit("player_save", guid, None))
+            self.tree.setItemWidget(item, 1, button)
+            self.editors["player_save"] = button
+        item = self._row(t("props.player_open"), "")
+        button = QtWidgets.QPushButton(t("act.player_open"))
+        button.clicked.connect(lambda _c=False: self._emit("player_open", guid, None))
+        self.tree.setItemWidget(item, 1, button)
+        self.editors["player_open"] = button
+
     def _covering_rows(self, guid, p):
         """(0.563) A Revestimento's rows: the bond, the piece and its joints, where it starts and its angle, its
         materials and thicknesses; then what it came to (pieces whole and cut, the narrowest cut)."""
@@ -2242,6 +2293,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         painted = self._paint_text(doc, guid)               # (0.391) its faces painted: each paint, how much
         if painted:
             self._row(t("props.paint"), painted)
+        self._player_rows(doc, guid)                          # (0.574) the GV Player
         self._begin(t("props.g.parameters"))
 
         if kind == "wall":
