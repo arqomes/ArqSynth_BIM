@@ -351,3 +351,27 @@ class OneElementEach(unittest.TestCase):
         v2, _f = doc.ifc.triangulate([one])[one]
         self.assertAlmostEqual(float(np.asarray(v2)[:, 1].min()), float(v[:, 1].min()) + 2.0, places=3)
         self.assertTrue(ue.get_type(e) is not None)
+
+
+class Gridshell(unittest.TestCase):
+    """(0.583) A gridshell on an organic form: steel members between its nodes, grouped."""
+
+    def test_bars(self):
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        outline = bim.organic_shape("retangulo", np.array((0.0, 0.0, 0.0)), 8.0, 6.0, 4)
+        form = bim.add_organic_form(doc, outline, "catenaria", 3.0)
+        bars = bim.gridshell_lines(doc, form, 1.0, "diagonal")
+        made = bim.add_gridshell(doc, form, 1.0, "diagonal")
+        self.assertEqual(len(made), len(bars))
+        self.assertGreater(len(made), 50)
+        e = doc.ifc.by_guid(made[0])
+        self.assertTrue(e.is_a("IfcMember"))
+        self.assertTrue(e.HasAssignments)
+        zs = [max(p[2], q[2]) for p, q in bars]
+        self.assertGreater(max(zs), 2.5)                                 # (up on the vault)
+        doc.undo()
+        self.assertIsNone(doc.ifc.by_guid(made[0]))
+        with self.assertRaises(ValueError):
+            bim.add_gridshell(doc, form, 1.0, "grelha", diameter=0.002)

@@ -257,6 +257,50 @@ class TiledCoveringMixin:
             f.createIfcDirection(tuple(float(c) for c in m[:3, 2])),
             f.createIfcDirection(tuple(float(c) for c in m[:3, 0])))
 
+    def add_gridshell_bars(self, bars, diameter, wall, material, name, lang="pt", storey=None):
+        """(0.583) A gridshell's bars at once: each an IfcMember (MEMBER) — a round tube (one
+        IfcCircleHollowProfileDef shared by all) extruded from its start to its end —, all of one type, material and
+        storey, set in one go (made one by one through the steel piece's way, 120 bars took half a minute). In a
+        group named `name`. Returns them."""
+        f, s = self.file, 1.0 / self.unit_scale
+        profile = f.createIfcCircleHollowProfileDef("AREA", "CHS {:.0f}x{:.1f}".format(diameter * 1000, wall * 1000),
+                                                    None, float(diameter / 2.0 * s), float(wall * s))
+        ty = next((t_ for t_ in f.by_type("IfcMemberType") if t_.Name == profile.ProfileName), None)
+        if ty is None:
+            ty = api.root.create_entity(f, ifc_class="IfcMemberType", name=profile.ProfileName,
+                                        predefined_type="MEMBER")
+        mat = self._material(material, lang)
+        container = self.storey(storey) if storey is not None else self.storey_at(
+            float(min(min(p[2], q[2]) for p, q in bars)) + 0.01)
+        origin = f.createIfcCartesianPoint((0.0, 0.0, 0.0))
+        zdir = f.createIfcDirection((0.0, 0.0, 1.0))
+        out = []
+        for k, (p, q) in enumerate(bars):
+            p, q = np.asarray(p, float), np.asarray(q, float)
+            d = q - p
+            ln = float(np.linalg.norm(d))
+            z = d / ln
+            a = np.array((0.0, 0.0, 1.0)) if abs(z[2]) < 0.9 else np.array((1.0, 0.0, 0.0))
+            x = np.cross(a, z)
+            x /= np.linalg.norm(x)
+            m = np.eye(4)
+            m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, np.cross(z, x), z, p
+            e = f.createIfcMember(ifcopenshell.guid.new(), None, "{} {}".format(name, k + 1), None, None, None, None,
+                                  None, "MEMBER")
+            self._place(e, m)
+            solid = f.createIfcExtrudedAreaSolid(profile, f.createIfcAxis2Placement3D(origin, None, None), zdir,
+                                                 ln * s)
+            e.Representation = f.createIfcProductDefinitionShape(None, None, [f.createIfcShapeRepresentation(
+                self.body, self.body.ContextIdentifier, "SweptSolid", [solid])])
+            out.append(e)
+        if out:
+            api.spatial.assign_container(f, products=out, relating_structure=container)
+            api.material.assign_material(f, products=out, type="IfcMaterial", material=mat)
+            api.type.assign_type(f, related_objects=out, relating_type=ty)
+            grp = api.group.add_group(f, name=name)
+            api.group.assign_group(f, products=out, group=grp)
+        return out
+
     def _drop_module_parts(self, e):
         """(0.582) A module covering's own module elements (and their shared shapes) taken away."""
         f = self.file

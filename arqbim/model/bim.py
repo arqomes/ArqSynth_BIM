@@ -815,6 +815,70 @@ def add_module_covering(doc, wall, side, mesh, material="concreto", operator="",
     return doc.execute(IfcCommand(t("cmd.gv_modules"), action)).result
 
 
+GRIDSHELL_MAX = 2000           # (0.583) the most bars one gridshell makes
+
+
+def gridshell_lines(doc, surface, step=0.8, pattern="diagonal", under=0.0):
+    """(0.583) The bars of a gridshell on a parametric surface (an organic form): [(start, end)] world points —
+    its grid's lines about `step` apart, along u and v («grelha») or across them («diagonal»: the lines at 45° of
+    the gridshells), each line cut at its nodes."""
+    from ..core import param_surface as ps
+    on = ps.Surface(doc.ifc.surface_definition(surface))
+    m = doc.ifc._placement_si(doc.ifc.by_guid(surface))
+    rows = on.rows
+    nr, nc = rows.shape[:2]
+    du = float(np.linalg.norm(np.diff(rows, axis=1), axis=2).mean()) if nc > 1 else 1.0
+    dv = float(np.linalg.norm(np.diff(rows, axis=0), axis=2).mean()) if nr > 1 else 1.0
+    ku, kv = max(1, int(round(step / max(du, 1e-6)))), max(1, int(round(step / max(dv, 1e-6))))
+    ii = list(range(0, nr, kv)) + ([nr - 1] if (nr - 1) % kv else [])
+    jj = list(range(0, nc, ku)) + ([nc - 1] if (nc - 1) % ku else [])
+    g = rows[np.ix_(ii, jj)]                          # (the nodes)
+    world = (m @ np.column_stack((g.reshape(-1, 3), np.ones(g.shape[0] * g.shape[1]))).T).T[:, :3]
+    g = world.reshape(g.shape)
+    a, b = g.shape[:2]
+    if under and a > 1 and b > 1:                     # (under the surface — the shell's cover on it — by its normal)
+        du_, dv_ = np.gradient(g, axis=1), np.gradient(g, axis=0)
+        n = np.cross(du_, dv_)
+        n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
+        if n[..., 2].mean() < 0:
+            n = -n
+        g = g - n * float(under)
+    bars = []
+    if pattern == "grelha":
+        for i in range(a):
+            bars += [(g[i, j], g[i, j + 1]) for j in range(b - 1)]
+        for j in range(b):
+            bars += [(g[i, j], g[i + 1, j]) for i in range(a - 1)]
+    else:                                             # (each cell's two diagonals: lines at 45° over the surface)
+        for i in range(a - 1):
+            for j in range(b - 1):
+                bars += [(g[i, j], g[i + 1, j + 1]), (g[i + 1, j], g[i, j + 1])]
+        for i in (0, a - 1):                          # (and its edge, a ring round it)
+            bars += [(g[i, j], g[i, j + 1]) for j in range(b - 1)]
+        for j in (0, b - 1):
+            bars += [(g[i, j], g[i + 1, j]) for i in range(a - 1)]
+    return [(p, q) for p, q in bars if np.linalg.norm(q - p) > 1e-3]
+
+
+def add_gridshell(doc, surface, step=0.8, pattern="diagonal", diameter=0.0761, wall=0.004, material="aco"):
+    """(0.583) A gridshell on a parametric surface: each bar between two nodes a round steel tube (IfcMember of a
+    CHS `diameter` × `wall`), in one group named after the surface. One undo step. Their GlobalIds."""
+    bars = gridshell_lines(doc, surface, step, pattern, under=diameter / 2.0 + 0.01)
+    if not bars:
+        raise ValueError("gridshell_empty")
+    if len(bars) > GRIDSHELL_MAX:
+        raise ValueError("gridshell_many")
+    if not (0.01 <= diameter <= 1.0 and 0.001 <= wall < diameter / 2.0):
+        raise ValueError("gridshell_section")
+    language = lang()
+
+    def action(ifc):
+        name = "{} — {}".format(t("elem.gridshell"), ifc.by_guid(surface).Name or "")
+        return [e.GlobalId for e in ifc.add_gridshell_bars(bars, diameter, wall, material, name, language)]
+
+    return doc.execute(IfcCommand(t("cmd.gridshell"), action)).result
+
+
 def set_module_covering(doc, guid, mesh, material="concreto", operator="", mirror=False, each=None):
     """(0.574) A module covering's modules made again. One undo step."""
     language = lang()

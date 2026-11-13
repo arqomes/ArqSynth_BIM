@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.583.0 — 2026-11-13
+
+**Grelha de perfis (gridshell) como elementos BIM.**
+
+- Nas Propriedades de uma **Superfície paramétrica** ou **Forma orgânica**, o botão **«Grelha de perfis…»**:
+  - escolhe-se o passo, o desenho e o tubo (diâmetro e espessura, em mm);
+  - **diagonal**: losangos, como os gridshells, com um anel no bordo;
+  - **grelha**: ao longo da superfície;
+  - cada barra entre dois nós é um **perfil de verdade**: um `IfcMember` (MEMBER) de tubo redondo, todos do mesmo
+    tipo (`IfcMemberType`, «CHS 76x4»), em aço;
+  - as barras ficam juntas num grupo com o nome da superfície;
+  - ficam por baixo da superfície (a cobertura assenta nelas), afastadas meio diâmetro mais 1 cm.
+- Feitas de uma vez: 330 barras em cerca de 3 s.
+- Testes: `tests/test_gv_modules.py` (Gridshell: barras, grupo, sobre a abóbada, desfazer, recusa); «gv_gridshell»
+  no gui_smoke, com captura.
+
 ## 0.582.0 — 2026-11-13
 
 **Cada módulo um elemento próprio, com geometria partilhada.**

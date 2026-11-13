@@ -1350,6 +1350,15 @@ _STRINGS = {
     "ctx.covering_finish": ("Revestimento", "Finish"),
     "tool.covering_layout": ("Paginação", "Layout"),                                                # (0.565)
     "elem.gv_modules": ("Módulos", "Modules"),                                                         # (0.573)
+    "elem.gridshell": ("Grelha de perfis", "Gridshell"),                                               # (0.583)
+    "elem.gridshell_bar": ("Barra", "Bar"),
+    "cmd.gridshell": ("Grelha de perfis", "Gridshell"),
+    "refuse.gridshell_section": ("o tubo deve ter de 1 a 100 cm de diâmetro e a parede menor que o raio",
+                                 "the tube must be 1–100 cm across, its wall thinner than its radius"),
+    "refuse.gridshell_empty": ("a superfície não dá barras", "the surface gives no bars"),
+    "refuse.gridshell_many": ("barras demais (mais de 2000) — aumente o passo", "too many bars (over 2000) — a "
+                              "longer step"),
+    "props.surface_gridshell": ("Grelha de perfis…", "Gridshell…"),
     "props.g.player": ("Painel do operador (GV Player)", "Operator panel (GV Player)"),                # (0.574)
     "props.player_operator": ("Operador", "Operator"),
     "props.player_unnamed": ("(sem nome)", "(unnamed)"),

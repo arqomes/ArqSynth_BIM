@@ -6721,6 +6721,50 @@ class MainWindow(QtWidgets.QMainWindow):
         self.message(t("info.covering_made", n=len(made)))
         return made
 
+    def surface_gridshell(self, guid, values=None):
+        """(0.583) «Grelha de perfis (gridshell)» of a parametric surface: its window (step, pattern, tube), then
+        the bars. Their GlobalIds."""
+        if values is None:
+            dlg = QtWidgets.QDialog(self)
+            dlg.setWindowTitle(t("props.surface_gridshell"))
+            form = QtWidgets.QFormLayout(dlg)
+            step = QtWidgets.QDoubleSpinBox()
+            step.setRange(0.2, 10.0)
+            step.setValue(1.0)
+            step.setSuffix(" m")
+            pattern = QtWidgets.QComboBox()
+            pattern.addItem("Diagonal (losangos, como os gridshells)", "diagonal")
+            pattern.addItem("Grelha (ao longo da superfície)", "grelha")
+            dia = QtWidgets.QDoubleSpinBox()
+            dia.setRange(10.0, 1000.0)
+            dia.setValue(76.1)
+            dia.setSuffix(" mm")
+            wall = QtWidgets.QDoubleSpinBox()
+            wall.setRange(1.0, 100.0)
+            wall.setValue(4.0)
+            wall.setSuffix(" mm")
+            form.addRow("Passo", step)
+            form.addRow("Desenho", pattern)
+            form.addRow("Tubo — diâmetro", dia)
+            form.addRow("Tubo — espessura", wall)
+            buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok |
+                                                 QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+            buttons.accepted.connect(dlg.accept)
+            buttons.rejected.connect(dlg.reject)
+            form.addRow(buttons)
+            if dlg.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return None
+            values = {"step": step.value(), "pattern": pattern.currentData(), "diameter": dia.value() / 1000.0,
+                      "wall": wall.value() / 1000.0}
+        try:
+            made = bim.add_gridshell(self.doc, guid, values.get("step", 1.0), values.get("pattern", "diagonal"),
+                                     values.get("diameter", 0.0761), values.get("wall", 0.004))
+        except ValueError as exc:
+            self.message(t("err.edit_refused", e=refusal(exc)), warning=True)
+            return None
+        self.message("{}: {} barras".format(t("props.surface_gridshell"), len(made)))
+        return made
+
     def covering_quantities(self, guids=None, show=True):
         """(0.570) «Quantidades e desenho» of the Revestimentos chosen (or all): their list of pieces and totals, the
         layout drawing (DXF, of one) and the list (XLSX). (header, rows)."""
@@ -7912,6 +7956,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 bim.set_param_surface(doc, guid, usage=value)
             elif action in ("surface_curvature", "surface_planarity"):   # (0.559) coloured over it — again: off
                 return self.surface_analysis(guid, "curvature" if action == "surface_curvature" else "planarity")
+            elif action == "surface_gridshell":                           # (0.583) a gridshell of tubes on it
+                QtCore.QTimer.singleShot(0, lambda: self.surface_gridshell(guid))
+                return
             elif action == "surface_unroll":                              # (0.559) its strips flat, as DXF
                 from ..core import surface_analysis as sa
                 if path is None:

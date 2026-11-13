@@ -1826,15 +1826,16 @@ outras superfícies fica para o passo 9.)
    - cada furo extrudido com chanfro ou afunilado;
    - favo de mel com abertura variável;
    - pirâmides dobradas numa chapa.
-9. ~~**Sobre superfícies curvas e livres**~~ (0.578.0: paredes curvas, costelas / waffle; **resto**: módulos sobre
-   superfícies paramétricas e a grelha de perfis — gridshell — feita elementos BIM):
+9. ~~**Sobre superfícies curvas e livres**~~ (0.578.0: paredes curvas, costelas / waffle; 0.581: módulos sobre
+   superfícies paramétricas; 0.583: grelha de perfis — gridshell — em IfcMember):
    - o padrão mapeado em paredes curvas e superfícies paramétricas (painéis curvos ou planos, como no
      revestimento 0.572);
    - **costelas / waffle** (cortes paralelos de uma forma);
    - grelha diagonal com perfis (gridshell) → elementos BIM.
 10. ~~**Cortes em linha**~~ (0.578.0: nó «Motivo em linhas»): ranhuras e motivos de linhas (estrelas, retícula de cubos), exportados para corte.
-11. **Assar em BIM** (0.579.0, em parte: tipo IFC por operador e tabelas; **resto**: cada módulo um elemento com
-    geometria partilhada — `IfcMappedItem` — e identificadores estáveis ao regenerar):
+11. ~~**Assar em BIM**~~ (0.579.0: tipo IFC por operador e tabelas; 0.582: cada módulo um elemento com geometria
+    partilhada — `IfcMappedItem`; 0.580: pré-visualização leve no Player; **resto**: identificadores estáveis ao
+    regenerar — hoje os módulos refeitos têm GlobalIds novos):
     - os módulos tornam-se elementos com **tipos partilhados** (instâncias: leves mesmo aos milhares);
     - identificadores estáveis ao regenerar;
     - contagem por variante nas Tabelas.

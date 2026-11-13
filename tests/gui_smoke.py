@@ -25087,6 +25087,25 @@ def modulos_gv():
     pump(800)
     shot("gv_modulos_superficie.png")
     check("gv_modulos_superficie", len(on_vault) == 1, str(on_vault))
+    # (0.583) a gridshell of tubes on another vault, from its Properties' button
+    outline2 = _bim.organic_shape("retangulo", np.array((320.0, 12.0, 0.0)), 8.0, 6.0, 4)
+    vault2 = _bim.add_organic_form(win.doc, outline2, "catenaria", 3.0)
+    pump(600)
+    win.viewport.set_selection({vault2})
+    pump(500)
+    has_button = win.props.editors.get("surface_gridshell") is not None
+    bars = win.surface_gridshell(vault2, {"step": 0.8, "pattern": "diagonal", "diameter": 0.0761, "wall": 0.004}) or []
+    pump(1000)
+    win.viewport.set_selection(set())
+    win.viewport.zoom_extents({vault2})
+    if hasattr(win.viewport, "set_hidden_elements"):         # (the shell hidden: its bars seen)
+        win.viewport.set_hidden_elements({vault2})
+    pump(800)
+    shot("gv_gridshell.png")
+    if hasattr(win.viewport, "set_hidden_elements"):
+        win.viewport.set_hidden_elements(set())
+    check("gv_gridshell", has_button and len(bars) > 50 and all(win.doc.get(b) is not None for b in bars[:20]),
+          "{} {}".format(has_button, len(bars)))
     # (0.574) the GV Player: the funnels' covering chosen, its module changed to pyramids in its Properties
     ok_player = False
     if made:

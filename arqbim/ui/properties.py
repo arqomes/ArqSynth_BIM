@@ -1794,7 +1794,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             grid = QtWidgets.QGridLayout()
             grid.setSpacing(2)
             for n, key in enumerate(("csv", "text", "export", "import",
-                                     "curvature", "planarity", "unroll")):           # (0.559: analysis, unrolling)
+                                     "curvature", "planarity", "unroll",            # (0.559: analysis, unrolling)
+                                     "gridshell")):                                 # (0.583: bars on it)
                 b = QtWidgets.QPushButton(t("props.surface_" + key))
                 b.clicked.connect(lambda _c=False, a="surface_" + key: self._emit(a, guid, True))
                 grid.addWidget(b, n // 2, n % 2)
