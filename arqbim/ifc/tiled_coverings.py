@@ -45,6 +45,31 @@ def predefined_for(normal):
     return "FLOORING" if nz > 0.7 else "CEILING" if nz < -0.7 else "CLADDING"
 
 
+def _finer(verts, tris, edge, rounds=4):
+    """(0.581) A mesh with its long triangles cut in four (each edge's middle a new point), up to `rounds` times,
+    until none is longer than `edge` — to follow a curved surface it is put on."""
+    from ..core import surfaces
+    v, t = surfaces.weld(np.asarray(verts, float), np.asarray(tris, np.int64).reshape(-1, 3))
+    for _ in range(rounds):
+        e = np.stack((t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]), axis=1)
+        length = np.linalg.norm(v[e[:, :, 0]] - v[e[:, :, 1]], axis=2).max(axis=1)
+        if not (length > edge).any() or len(t) * 4 > 300000:
+            break
+        long_ = np.ones(len(t), bool)                    # (all of them, so that neighbours share each new point)
+        keys = np.sort(e[long_].reshape(-1, 2), axis=1)
+        uniq, inv = np.unique(keys, axis=0, return_inverse=True)
+        mids = (v[uniq[:, 0]] + v[uniq[:, 1]]) / 2.0
+        base = len(v)
+        v = np.vstack((v, mids))
+        m = (inv.reshape(-1, 3) + base)
+        a, b, c = t[long_, 0], t[long_, 1], t[long_, 2]
+        ab, bc, ca = m[:, 0], m[:, 1], m[:, 2]
+        new = np.vstack((np.column_stack((a, ab, ca)), np.column_stack((ab, b, bc)), np.column_stack((ca, bc, c)),
+                         np.column_stack((ab, bc, ca))))
+        t = np.vstack((t[~long_], new))
+    return v, t
+
+
 def face_frame_and_shape(outline, holes=()):
     """(frame (4, 4), face shapely in it) of a 3D face (its outline and holes): on a wall x level along it and y
     up, on a floor x east and y north."""
@@ -163,7 +188,7 @@ class TiledCoveringMixin:
         """(0.573) The Visual Graph's 3D modules (a mesh made on the wall's face: x along it, y up, z out of it) on a
         straight wall's face (`side` +1 its front): an IfcCovering CLADDING of them, keeping the operator that made
         them, placed with the wall (so it moves with it). Returns it."""
-        if self.kind_of(wall) not in ("wall", "curved_wall"):
+        if self.kind_of(wall) not in ("wall", "curved_wall", "param_surface"):
             raise EditRefused("modules_wall")
         f = self.file
         e = api.root.create_entity(f, ifc_class="IfcCovering", name=name, predefined_type="CLADDING")
@@ -222,6 +247,20 @@ class TiledCoveringMixin:
         v = np.asarray(mesh["verts"], float)
         t = np.asarray(mesh["tris"], np.int64).reshape(-1, 3)
         u, h, w = v[:, 0], v[:, 1], v[:, 2]
+        if self.kind_of(wall) == "param_surface":        # (0.581) on a parametric surface: put back on it
+            from ..core import param_surface as ps
+            from ..core import surface_sheet
+            on = ps.Surface(self.surface_definition(wall))
+            if mirror:                                    # (drawn as seen from its other side: put back)
+                fx0, _a, fx1, _b = mesh["panel"]["shape"].bounds
+                v = np.column_stack((fx0 + fx1 - v[:, 0], v[:, 1], v[:, 2]))
+                t = t[:, [0, 2, 1]]
+            # (each module made finer first, so that its faces follow the surface's curve)
+            vv, tt = _finer(v, t, max(0.05, min(surface_sheet.flat_size(on)) / 40.0))
+            local = surface_sheet.to_surface(on, vv, 1.0 if side > 0 else -1.0)
+            if side < 0:
+                tt = tt[:, [0, 2, 1]]
+            return np.asarray(local, float), tt
         if self.kind_of(wall) == "curved_wall":          # (0.578) bent round the curved face, as its sheets are
             from ..core import surfaces
             frame, _face, radius, turn = self.curved_face(wall, 1 if side > 0 else -1)

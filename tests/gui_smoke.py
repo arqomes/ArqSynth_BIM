@@ -25056,6 +25056,20 @@ def modulos_gv():
     pump(800)
     shot("gv_modulos.png")
     check("gv_modulos", len(made) == 4 and all(win.doc.get(g) is not None for g in made), str(made))
+    # (0.581) modules on a parametric surface: funnels over an organic vault
+    outline = _bim.organic_shape("retangulo", np.array((310.0, 12.0, 0.0)), 6.0, 4.0, 4)
+    vault = _bim.add_organic_form(win.doc, outline, "catenaria", 2.0)
+    on_vault = []
+    try:
+        on_vault = _ops.apply_to(win.doc, _tpl.make("funis_graduados"), vault, "frente")
+    except Exception as exc:                  # noqa: BLE001
+        print("modulos_gv abóbada:", exc)
+    pump(800)
+    win.viewport.set_selection(set())
+    win.viewport.zoom_extents({vault})
+    pump(800)
+    shot("gv_modulos_superficie.png")
+    check("gv_modulos_superficie", len(on_vault) == 1, str(on_vault))
     # (0.574) the GV Player: the funnels' covering chosen, its module changed to pyramids in its Properties
     ok_player = False
     if made:

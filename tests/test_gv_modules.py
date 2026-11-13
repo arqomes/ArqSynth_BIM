@@ -300,3 +300,19 @@ class LightPreview(unittest.TestCase):
         self.assertGreater(len(tris), 100)
         self.assertEqual(len(tris), len(colours))
         self.assertEqual(doc.ifc._params(doc.ifc.by_guid(g))["Modulos"], n0)       # (the model untouched)
+
+
+class OnParametricSurface(unittest.TestCase):
+    def test_modules_on_an_organic_form(self):
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        form = bim.organic_form_from_measures(doc) if hasattr(bim, "organic_form_from_measures") else None
+        if form is None:
+            outline = bim.organic_shape("retangulo", np.array((0.0, 0.0, 0.0)), 6.0, 4.0, 4)
+            form = bim.add_organic_form(doc, outline, "catenaria", 2.0)
+        made = operators.apply_to(doc, templates.make("funis_graduados"), form, "frente")
+        v, _f = doc.ifc.triangulate([made[0]])[made[0]]
+        v = np.asarray(v)
+        self.assertGreater(np.ptp(v[:, 2]), 1.0)                 # (it follows the form up its vault)
+        self.assertGreater(len(v), 1000)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.581.0 — 2026-11-13
+
+**Módulos 3D sobre superfícies paramétricas e formas orgânicas.**
+
+- «Aplicar módulos à parede» serve também para uma **Superfície paramétrica** ou **Forma orgânica**:
+  - os módulos (funis, tijolos, aletas, favos, costelas…) são feitos na superfície desenrolada e depois postos
+    sobre ela, cada ponto na normal da superfície;
+  - cada módulo é subdividido o bastante para acompanhar a curva;
+  - na face de cima ou de baixo.
+- Na vista, as dobras pequenas desses módulos ficam suaves, como as das próprias superfícies.
+- Testes: `tests/test_gv_modules.py` (OnParametricSurface: funis sobre uma abóbada em catenária); captura
+  «gv_modulos_superficie» no gui_smoke.
+
 ## 0.580.0 — 2026-11-13
 
 **GV Player: pré-visualização leve enquanto se arrasta.**

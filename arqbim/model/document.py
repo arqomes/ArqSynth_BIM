@@ -1571,6 +1571,10 @@ class Document:
                 kind = self.ifc.kind_of(obj.id)
                 if kind == "param_surface" and hasattr(obj.mesh, "soften"):
                     obj.mesh.soften(FREEFORM_SOFT_DEG)
+                elif kind == "gv_modules" and hasattr(obj.mesh, "soften"):          # (0.581) on a free form: its
+                    host = self.ifc._params(self.ifc.by_guid(obj.id)).get("Parede")  # small folds soft
+                    if host and self.ifc.kind_of(host) == "param_surface":
+                        obj.mesh.soften(25.0)
                 elif kind == "tiled_covering" and hasattr(obj.mesh, "silence"):     # (0.563) its face's direction
                     m = self.ifc._placement_si(self.ifc.by_guid(obj.id))
                     cyl = self.ifc.tiled_cylinder(obj.id)
