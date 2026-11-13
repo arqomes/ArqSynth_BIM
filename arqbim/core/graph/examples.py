@@ -25,6 +25,7 @@ SWEEP = {           # (the measure that shows the node best; else its first numb
     "contorno_organico": ("passos", 10, 120),                                                  # (0.561)
     "paginacao": ("w", 0.10, 0.40),                                                            # (0.570)
     "colocar_modulo": ("prof_max", 0.04, 0.25),                                                # (0.573)
+    "texto": ("altura", 0.2, 0.9), "forma_ficheiro": None,                                     # (0.576)
 }
 # (0.542) nodes shown on a surface with a window (they read its openings); those whose modulator must be linked
 WITH_WINDOW = {"distancia_vaos", "distancia_contorno", "contorno_pontos"}

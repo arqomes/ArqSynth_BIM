@@ -208,6 +208,34 @@ def fachada_em_paineis():
     return g
 
 
+def nome_em_furos(texto="ARQSYNTH"):
+    """(0.576) The building's name in big holes on a fine grid, the rest of the wall lightly perforated."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.05}, pos=(0, 0))
+    q = g.add_node("grelha", {"passo": 0.04}, pos=(260, -60))
+    t = g.add_node("texto", {"texto": texto, "x": 0.3, "y": 0.9, "altura": 0.8}, pos=(260, 220))
+    f = g.add_node("perfurar", {"d_min": 0.005, "d_max": 0.03}, pos=(520, 60))
+    _chain(g, (s, "painel", q, "painel"), (q, "pontos", f, "pontos"), (t, "campo", f, "campo"))
+    _on_surface(g, f)
+    g.exposed = [(t, "texto"), (t, "altura"), (t, "x"), (t, "y"), (q, "passo"), (f, "d_max")]
+    return g
+
+
+def retrato_meio_tom(ficheiro=""):
+    """(0.576) A picture in holes all the same size — only whether each is there makes it (halftone)."""
+    g = Graph()
+    s = g.add_node("fachada_bim", {"margem": 0.05}, pos=(0, 0))
+    q = g.add_node("grelha", {"passo": 0.035, "disposicao": "diagonal"}, pos=(260, -60))
+    i = g.add_node("imagem", {"ficheiro": ficheiro, "contraste": 1.3}, pos=(260, 220))
+    m = g.add_node("meio_tom", pos=(520, -60))
+    f = g.add_node("perfurar", {"d_min": 0.02, "d_max": 0.02}, pos=(780, 60))
+    _chain(g, (s, "painel", q, "painel"), (s, "painel", i, "painel"), (q, "pontos", m, "pontos"),
+           (i, "campo", m, "campo"), (m, "pontos", f, "pontos"))
+    _on_surface(g, f)
+    g.exposed = [(q, "passo"), (m, "modo"), (i, "contraste"), (f, "d_max")]
+    return g
+
+
 # key -> (name, description, maker)
 TEMPLATES = {
     "imagem_painel": ("Imagem → painel perfurado", "Uma fotografia nos furos: escuro = furo grande; verificado, "
@@ -236,6 +264,10 @@ TEMPLATES = {
                          brises_rotativos),
     "fachada_em_paineis": ("Fachada em painéis de fabrico", "Um só desenho na parede toda, cortado em painéis: "
                            "numerados, os iguais num tipo, DXF por tipo e lista XLSX.", fachada_em_paineis),
+    "nome_em_furos": ("Nome em furos", "O nome do edifício em furos grandes; o resto da parede levemente furado.",
+                      nome_em_furos),
+    "retrato_meio_tom": ("Retrato em meio-tom", "Uma imagem em furos todos iguais: só a presença de cada um faz a "
+                         "imagem (escolha a imagem no nó «Imagem»).", retrato_meio_tom),
 }
 
 

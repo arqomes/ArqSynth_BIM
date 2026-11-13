@@ -1819,7 +1819,7 @@ outras superfícies fica para o passo 9.)
    - **painéis iguais agrupados por tipo** (código, área bruta e perfurada, massa);
    - DXF por tipo;
    - tabela de fabrico.
-7. **Logótipo, texto e meio-tom**:
+7. ~~**Logótipo, texto e meio-tom**~~ (0.576.0):
    - um SVG, DXF ou texto como zona sem furos (ou só com furos);
    - imagem em meio-tom (pontos ligados e desligados, por difusão de erro) além do tamanho contínuo.
 8. **Furos fundos e células 3D**:

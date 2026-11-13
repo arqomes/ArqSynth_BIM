@@ -159,3 +159,48 @@ class FabricationPanels(unittest.TestCase):
         rep = g.evaluate()[k]["relatorio"]
         self.assertGreater(rep["types"], 1)
         self.assertEqual(len([n for n in os.listdir(folder) if n.endswith(".dxf")]), rep["types"])
+
+
+class Marks(unittest.TestCase):
+    """(0.576) Text, a logo from a drawing, halftone."""
+
+    def test_text_logo_halftone(self):
+        import tempfile
+        from arqbim.core.graph import nodes_marks as nm
+        from arqbim.model import dxf
+        f = nm.texto("I", 0.0, 0.0, 1.0, True, 0.0, False)["campo"]
+        shape = nm.text_shape("I", 1.0)
+        c = shape.representative_point()
+        self.assertEqual(f(np.array([[c.x, c.y]]))[0], 1.0)
+        self.assertEqual(f(np.array([[5.0, 5.0]]))[0], 0.0)
+        w = dxf._Writer()
+        w.polyline("LOGO", [(0, 0), (1000, 0), (1000, 500), (0, 500)], closed=True)
+        path = os.path.join(tempfile.mkdtemp(), "logo.dxf")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(w.document({"LOGO": 7}))
+        logo = nm.forma_ficheiro(path, 1.0, 1.0, 2.0, 0.0, False)["campo"]
+        self.assertEqual(logo(np.array([[2.0, 1.4]]))[0], 1.0)
+        self.assertEqual(logo(np.array([[0.5, 0.5]]))[0], 0.0)
+        g = Graph()
+        p = g.add_node("painel_plano", {"largura": 2.0, "altura": 1.0})
+        q = g.add_node("grelha", {"passo": 0.05})
+        d = g.add_node("gradiente", {"angulo": 0.0})
+        m = g.add_node("meio_tom")
+        for a, o, b, i in ((p, "painel", q, "painel"), (p, "painel", d, "painel"), (q, "pontos", m, "pontos"),
+                           (d, "campo", m, "campo")):
+            g.connect(a, o, b, i)
+        res = g.evaluate()
+        n_all, kept = len(res[q]["pontos"]["xy"]), res[m]["pontos"]["xy"]
+        self.assertAlmostEqual(len(kept) / n_all, 0.5, delta=0.08)       # (a gradient: about half kept)
+        self.assertGreater((kept[:, 0] > 1.0).sum(), (kept[:, 0] < 1.0).sum())   # (more where it is strong)
+
+
+class ReadyGraphs(unittest.TestCase):
+    def test_new_templates_work(self):
+        from arqbim.core.graph import nodes_3d
+        nodes_3d.MODEL["doc"] = None
+        for key in ("funis_graduados", "tijolo_rodado", "brises_rotativos", "fachada_em_paineis", "nome_em_furos"):
+            g = templates.make(key)
+            g.evaluate()
+            self.assertEqual(g.errors, {}, key)
+            self.assertTrue(g.exposed, key)

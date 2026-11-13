@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.576.0 — 2026-11-13
+
+**Aprimorar o Gráfico Visual, passo 7: texto, logótipo e meio-tom nos furos.**
+
+- **Texto** (Moduladores): letras sobre a superfície, com altura das maiúsculas, posição, negrito, orla suave e
+  inverter. Valem 1 dentro das letras e 0 fora: com «Perfurar», as letras saem em furos grandes; com «Escolher
+  pontos», há furos só nas letras ou só fora delas.
+- **Logótipo (DXF/SVG)** (Moduladores):
+  - as formas fechadas de um desenho (polilinhas fechadas e círculos de um DXF ou DWG; o desenho de um SVG),
+    postas na superfície à largura escolhida;
+  - os buracos das letras (um «o», um «a») ficam como no desenho;
+  - sem ficheiro escolhido, mostra uma estrela de exemplo.
+- **Meio-tom** (Operações): cada ponto fica ou sai, um a um, para que de longe apareçam os cinzentos do
+  modulador, como uma fotografia de jornal. Dois modos: **difusão do erro** (Floyd–Steinberg) e **ordenado**
+  (matriz de Bayer). Com furos todos iguais, só a presença de cada um faz a imagem.
+- Novos modelos prontos: **«Nome em furos»** e **«Retrato em meio-tom»**, com as medidas expostas para o GV
+  Player (o próprio texto inclusive).
+- Testes: `tests/test_gv_modules.py` (Marks: letra, logótipo de um DXF, meio-tom com cerca de metade dos pontos e
+  mais onde o gradiente é forte; ReadyGraphs: os modelos novos calculam sem erros).
+
 ## 0.575.0 — 2026-11-13
 
 **Aprimorar o Gráfico Visual, passo 6: um desenho contínuo cortado em painéis de fabrico.**
