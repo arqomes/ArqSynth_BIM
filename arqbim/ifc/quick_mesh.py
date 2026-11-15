@@ -15,6 +15,9 @@ import math
 
 import numpy as np
 
+import os
+
+QUICK = not os.environ.get("ARQSYNTH_KERNEL_ONLY")    # (as ifc/model.QUICK_SHAPES: all by the kernel, to compare)
 EPS = 1e-9
 MIN_VOLUME = 1e-12                   # m³: under it, nothing was made (left to the kernel)
 GROW = 1e-9                          # m: a cut (an opening, a structure's) made this much larger every way
@@ -179,6 +182,28 @@ def _face_set(mf, item, scale):
     if out.volume() < 0:
         raise ValueError("faces")
     return out
+
+
+def body_points(element, scale):
+    """(0.599) The corners of an element whose body is prisms (an opening's box, a door's outline), in its own
+    frame, metres: (N, 3) — to measure it without making its shape; None for any other body."""
+    try:
+        out = []
+        for item in _body_items(element):
+            if item.is_a() != "IfcExtrudedAreaSolid":
+                return None
+            d = np.array(item.ExtrudedDirection.DirectionRatios, dtype=float)
+            d = d / np.linalg.norm(d)
+            flat = np.concatenate(_profile(item.SweptArea)) * scale
+            n = len(flat)
+            bottom = np.column_stack((flat, np.zeros(n)))
+            pos = _axis3(item.Position)
+            pos[:3, 3] *= scale
+            both = np.concatenate((bottom, bottom + d * float(item.Depth) * scale))
+            out.append(both @ pos[:3, :3].T + pos[:3, 3])
+        return np.concatenate(out)
+    except (ValueError, AttributeError, TypeError, IndexError, ZeroDivisionError):
+        return None
 
 
 def _body_items(element):

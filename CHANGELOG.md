@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.599.0 — 2026-11-15
+
+- **Estrutura fluida, 3.º passo: as edições simples ficam em cerca de 50 ms.** Segue a secção 5 de
+  `docs/PLANO-ESTRUTURA-FLUIDA.md`.
+  - **Paredes exteriores.** O programa guarda o que escreveu em cada parede (exterior ou interior) e o que cada
+    elemento do piso é. Uma edição só relê as paredes que mudou; antes relia as ~400 paredes, portas e janelas do
+    piso para não escrever nada. Os pontos ao lado das paredes são testados todos de uma vez. De 47 para 10–16 ms.
+  - **Símbolos da vista depois da imagem.** As marcas de corte e alçado e os níveis à volta do edifício (10 ms)
+    refazem-se logo a seguir à imagem nova. Quem os lê antes disso (um clique num nível) recebe-os já refeitos.
+  - **Medir sem calcular a forma.** A caixa de um vão e a moldura de uma parede saem diretamente das medidas do
+    prisma, sem passar pelo motor de geometria. Numa edição de grupo eram 540 formas calculadas só para as medir.
+  - **Números** (janela real, edifício de 3 241 elementos):
+
+    | Edição | 0.596 | 0.598 | 0.599 |
+    |---|---|---|---|
+    | Pôr uma porta | 305 ms | 57 ms | 58 ms |
+    | Desfazer | 266 ms | 36 ms | 27 ms |
+    | Alongar uma parede | 319 ms | 98 ms | 49 ms |
+    | Mover uma parede | 414 ms | 108 ms | 58 ms |
+    | Mover uma janela de um grupo (180 cópias) | 4 571 ms | 3 226 ms | 3 037 ms |
+
+    A primeira imagem depois de uma edição leva mais ~21 ms (medido fora do ecrã).
+  - **O que fica.** As edições de grupo continuam em segundos: o comando é aplicado cópia a cópia pela biblioteca
+    IFC (1,4 s) e cada cópia é mostrada de novo (0,45 s). O painel de Propriedades ao selecionar (59 ms + 74 ms
+    depois) não foi mexido. Ver a secção 5 do plano.
+  - **Testes.** Com a verificação das formas ligada: bateria sem janela 1 227 testes, todos passam (4 saltados nesse
+    modo); bateria da janela 676 verificações, falham as mesmas 2 da 0.596; zero diferenças de formas, caixas e
+    molduras em relação ao OpenCascade.
 ## 0.598.0 — 2026-11-15
 
 - **Estrutura fluida, 2.º passo: as formas simples deixam de passar pelo OpenCascade e o que não mudou não se

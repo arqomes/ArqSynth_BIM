@@ -1540,7 +1540,9 @@ class Viewport:
         if len(changed) > 500:
             self.snap_index.prepare()              # a file was opened: ready before the first mouse move
         self.selection &= set(self.doc.objects)
-        self.apply_storey_view()      # storey levels may have moved (cheap: no geometry rebuilt)
+        # storey levels may have moved (cheap: no geometry rebuilt) — (0.599) the view's symbols after the image,
+        # unless the change is of the views themselves (a section made: its mark seen at once)
+        self.apply_storey_view(marks_later=not any(isinstance(i, str) and i.startswith("__") for i in changed))
         self.redraw()
 
     # ------------------------------------------------------------ storeys
@@ -3512,8 +3514,34 @@ class Viewport:
         for material in materials:
             material.clipping_planes = planes
 
-    def apply_storey_view(self):
-        """Grid at the active storey's level; hide / show the other storeys; the plan's cut."""
+    def _marks_kept(name):                         # noqa: N805 (makes the three properties below)
+        """(0.599) The view's symbols — their objects, their heads, the levels drawn: when they are to be made again
+        after the next image (apply_storey_view(marks_later=True): an edit), whoever reads them first has them made
+        at that moment — never the old ones."""
+        def get(self):
+            if self.__dict__.get("_marks_due"):
+                self._flush_marks()
+            return self.__dict__.get(name)
+
+        def put(self, value):
+            self.__dict__[name] = value
+        return property(get, put)
+
+    _mark_objects = _marks_kept("_mark_objects")
+    _mark_heads = _marks_kept("_mark_heads")
+    _level_geom = _marks_kept("_level_geom")
+    del _marks_kept
+
+    def _flush_marks(self):
+        if self.__dict__.get("_marks_due"):
+            self.__dict__["_marks_due"] = False
+            self._show_view_marks()
+            self.redraw()
+
+    def apply_storey_view(self, marks_later=False):
+        """Grid at the active storey's level; hide / show the other storeys; the plan's cut. marks_later (0.599):
+        the view's symbols (the sections' heads, the levels round the building: 10 ms) made again right after the
+        next image, not before it — after an edit."""
         self.grid.local.position = (0.0, 0.0, self.doc.work_level())
         for obj_id, view in self._views.items():
             view.group.visible = self.is_shown(self.doc.get(obj_id))
@@ -3534,7 +3562,13 @@ class Viewport:
         self._show_plan_symbols()
         self._show_services_above()
         self._show_dimensions()
-        self._show_view_marks()
+        if marks_later and "_mark_objects" in self.__dict__:
+            if not self.__dict__.get("_marks_due"):
+                self.__dict__["_marks_due"] = True
+                self.after_next_draw(self._flush_marks)
+        else:
+            self.__dict__["_marks_due"] = False
+            self._show_view_marks()
         self._show_grid()
         self._show_lot()
         self._show_rooms()

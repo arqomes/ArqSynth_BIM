@@ -1220,7 +1220,8 @@ mostram o tipo; a superfície paramétrica, o piso (acabamento), os móveis e ou
 linha de base e fases em `docs/PLANO-ESTRUTURA-FLUIDA.md`. Feito na 0.597: a régua (`core/perf.py`, benchmark
 «Edições», `scripts/sonda_janela.py`) e o começo da Fase 1 (painéis depois da imagem, exteriores e cortes estruturais
 sem varrer). Na 0.598: formas simples sem o OpenCascade, memória e biblioteca de formas (secção 4-C). Pôr uma porta
-305 → 57 ms; mover uma parede 414 → 108 ms. Próximos passos na secção 5 desse documento.
+305 → 57 ms; mover uma parede 414 → 108 ms. Na 0.599: exteriores, símbolos da vista e medidas sem forma (4-D): mover uma
+parede 58 ms. Próximos passos na secção 5 desse documento.
 ### Aprender com o Hestia (pedido do dono do projeto, 2026-11-06)
 «Encontrei um clone do Revit que está com boa performance e gráfico muito interessante… gostei de poder simplesmente
 selecionar e pegar qualquer elemento e arrastar para reposicionar. Gostei da verificação de acordo com a legislação, mas

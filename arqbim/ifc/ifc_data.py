@@ -363,8 +363,11 @@ class IfcDataMixin:
         # (0.597) each straight wall's footprint and side points kept until an edit changes it (IfcCommand.do lets go
         # of those it changed: IfcModel.forget_room_parts; all of them at an undo / redo)
         parts = self.__dict__.setdefault("_room_parts", {})
+        kinds = self.__dict__.setdefault("_room_kinds", {})    # (0.599: what each element is, kept the same way)
         for g in self.storey_elements(storey):
-            kind = self.kind_of(g)
+            kind = kinds.get(g, _MISSING)
+            if kind is _MISSING:
+                kind = kinds[g] = self.kind_of(g)
             if kind == "wall" and g in parts:
                 body, sides = parts[g]
                 bodies.append(body)
@@ -395,7 +398,7 @@ class IfcDataMixin:
                                        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
         if not walls:
             return None, walls
-        if any(self.kind_of(g) == "curtain_wall" for g in walls):
+        if any(kinds.get(g) == "curtain_wall" for g in walls):
             bodies += self._curtain_bands(storey)
         try:
             union = shapely.union_all(bodies) if bodies else None
@@ -417,6 +420,12 @@ class IfcDataMixin:
         import shapely
         changed = 0
         seen = self.__dict__.setdefault("_external_sides", {})     # wall -> its points beside it in a room, last time
+        # what was written on each wall last time, kept between an edit's follow-ups (those give `flipped`; an edit
+        # lets go of the walls it changed, an undo of all: IfcModel.forget_room_parts) — any other call (a property
+        # given back to the program, a whole file filled in): everything looked at, nothing kept
+        known = self.__dict__.setdefault("_external_known", {}) if flipped is not None else None
+        if known is None:
+            self.__dict__.pop("_external_known", None)
         for storey in storeys:
             if self.by_guid(storey) is None:
                 continue
@@ -426,23 +435,43 @@ class IfcDataMixin:
             if not walls:
                 continue
 
-            def inside(p):
-                return rooms is not None and bool(shapely.contains_xy(rooms, p[0], p[1]))
-
-            for g, sides in walls.items():
-                outside = not sides or any(not (inside(a) and inside(b)) for a, b in sides)
+            # (0.599) every wall's side points asked at once (one call, not one per point)…
+            order = list(walls)
+            pts = [p for g in order for pair in walls[g] for p in pair]
+            if rooms is not None and pts:
+                arr = np.asarray(pts, dtype=float)
+                within = shapely.contains_xy(rooms, arr[:, 0], arr[:, 1]).tolist()
+            else:
+                within = [False] * len(pts)
+            at = 0
+            for g in order:
+                sides = walls[g]
+                beside = tuple(within[at:at + 2 * len(sides)])
+                at += 2 * len(sides)
+                outside = not sides or not all(beside)
+                # …and a wall found as it was written last time (with as many doors and windows) is not looked at
+                # again — its properties not read, nor its doors' and windows' (0.599: 400 elements of a storey read
+                # on every edit, to write nothing)
                 e = self.by_guid(g)
+                openings = getattr(e, "HasOpenings", None) or ()
+                state = (outside, len(openings))
+                if known is not None and known.get(g) == state:
+                    if flipped is not None and seen.get(g) != beside:
+                        flipped.add(g)
+                    seen[g] = beside
+                    continue
                 wrote = self._derive(e, {"IsExternal": outside})
                 changed += wrote
                 if flipped is not None:
                     # (0.597) its windows to be turned again: it went in or out, or a room came or went beside it
-                    beside = tuple(inside(p) for pair in sides for p in pair)
                     if wrote or seen.get(g) != beside:
                         flipped.add(g)
                     seen[g] = beside
-                for rel in getattr(e, "HasOpenings", None) or ():
+                for rel in openings:
                     for fill in rel.RelatedOpeningElement.HasFillings or ():
                         changed += self._derive(fill.RelatedBuildingElement, {"IsExternal": outside})
+                if known is not None:
+                    known[g] = state
         return changed
 
     def windows_in(self, walls):

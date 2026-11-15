@@ -575,14 +575,22 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
     def forget_room_parts(self, guids=None):
         """(0.597) The walls' footprints kept for the storeys' rooms (ifc_data._storey_rooms) let go — of these
         elements (an edit changed them), or all (an undo, a redo, a transaction thrown away)."""
-        parts = self.__dict__.get("_room_parts")
-        if not parts:
-            return
+        parts = self.__dict__.get("_room_parts") or {}
+        known = self.__dict__.get("_external_known") or {}      # (0.599: and what was written on them, outside or in)
+        kinds = self.__dict__.get("_room_kinds") or {}          # (…and what each element is)
         if guids is None:
             parts.clear()
+            known.clear()
+            kinds.clear()
             return
         for g in guids:
             parts.pop(g, None)
+            known.pop(g, None)
+            kinds.pop(g, None)
+            if known and isinstance(g, str):                    # (a door or window changed: its wall looked at again)
+                e = self.by_guid(g)
+                if e is not None and (e.is_a("IfcDoor") or e.is_a("IfcWindow")):
+                    known.pop(self.host_wall(g), None)
 
     def touched_storeys(self, changed=()):
         """The storeys where this transaction changed, made or removed something (0.99)."""

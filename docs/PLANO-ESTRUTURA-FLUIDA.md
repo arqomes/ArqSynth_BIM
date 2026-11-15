@@ -182,12 +182,23 @@ Armadilhas encontradas pela verificação (para quem mexer aqui):
 Janela real, edifício médio: pôr uma porta 305 → 100 → **57 ms**; desfazer 266 → 71 → **36 ms**; mover uma parede
 414 → 207 → **108 ms**; mover uma janela de um grupo 4 571 → 4 302 → **3 226 ms**.
 
-## 5. Próximos passos (por peso, medido na 0.598)
-1. **`update_external` (45–56 ms)** em cada edição que mexe uma parede em planta: `kind_of` e `placement` de todos os
-   elementos do piso, mais a união com shapely. Guardar por piso e refazer só à volta da parede mexida.
-2. **Vista: 20–25 ms em cada edição** (`apply_storey_view` + `_show_view_marks`) sem nada ter mudado nelas.
-3. **Edições de grupo (3–7 s):** o comando faz cópia a cópia (1,4–4 s em Python/IFC); `show_object` 360–720× e
-   `update_external` em todos os pisos. Aplicar a edição uma vez e repetir o resultado nas cópias (as formas já saem
-   da biblioteca).
-4. **Selecionar (55 ms + 84 ms depois):** o painel de Propriedades reconstrói tudo; atualizar só os valores.
-5. **Fase 2** (rascunho já, exato depois, processo de cálculo) e **Fase 3** (modelo próprio; só com o dono).
+## 4-D. Feito na 0.599
+
+- `update_external`: o que foi escrito em cada parede (`_external_known`) e o que cada elemento é (`_room_kinds`)
+  ficam guardados; largam-se os elementos que a edição mudou (`forget_room_parts`) e tudo ao desfazer. 47 → 10–16 ms.
+- Símbolos da vista (`_show_view_marks`) depois da imagem (`apply_storey_view(marks_later=True)`); as propriedades
+  `_mark_objects` / `_mark_heads` / `_level_geom` refazem-nos na hora se alguém os ler antes.
+- `_local_aabb` e `element_frame` pelos cantos do prisma (`quick_mesh.body_points`, `_prism_frame`), sem forma.
+
+Janela real, edifício médio: alongar 98 → **49 ms**; mover uma parede 108 → **58 ms**; desfazer 36 → **27 ms**.
+A primeira imagem a seguir custa ~21 ms (12 ms parada).
+
+## 5. Próximos passos (por peso, medido na 0.599)
+1. **Edições de grupo (3–7 s).** Medido numa janela movida em 180 cópias: comando 1,4 s (a biblioteca IFC, cópia a
+   cópia: `edit_object_placement` recalcula os filhos, 23 matrizes por cópia), `show_object` 360× = 0,45 s, formas
+   0,35 s. Caminho: aplicar a edição uma vez e repetir o resultado nas cópias; mostrar as cópias em bloco.
+2. **Selecionar (59 ms + 74 ms depois):** o painel de Propriedades reconstrói todos os campos; atualizar só os valores.
+3. **Depois da imagem ficam ~25 ms** (símbolos da vista, juntas): cabem num quadro, mas somam-se ao seguinte.
+4. **Pôr uma porta de um tipo ainda não feito na sessão:** 10–20 ms no kernel (peças com cor). Fazer as peças da
+   caixilharia com `quick_mesh` (várias peças sem união, cor por peça).
+5. **Fase 2** (processo de cálculo à parte) só se o que sobra o justificar; **Fase 3** (modelo próprio) só com o dono.

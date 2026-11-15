@@ -12,6 +12,7 @@ Every method here runs inside an IFC transaction opened by the caller
 import dataclasses
 import importlib
 import math
+import os
 
 import numpy as np
 
@@ -590,10 +591,66 @@ class EditMixin:
     # ------------------------------------------------------------ measuring
 
     def element_frame(self, guid):
-        verts, _ = self.triangulate([guid])[guid]
-        return self.trim_frame(guid, wall_frame(self.placement(guid), verts))
+        frame = self._prism_frame(guid)
+        if frame is None:
+            verts, _ = self.triangulate([guid])[guid]
+            frame = wall_frame(self.placement(guid), verts)
+        elif os.environ.get("ARQSYNTH_CHECK_SHAPES"):               # (tests: against its shape's)
+            verts, _ = self.triangulate([guid])[guid]
+            ref = wall_frame(self.placement(guid), verts)
+            if max(abs(getattr(ref, k) - getattr(frame, k)) for k in ("length", "x0", "y0", "y1", "z0", "z1")) > 1e-6:
+                with open(os.environ["ARQSYNTH_CHECK_SHAPES"], "a", encoding="utf-8") as fh:
+                    fh.write("moldura {}: {} != {}\n".format(guid, frame, ref))
+        return self.trim_frame(guid, frame)
+
+    def _prism_frame(self, guid):
+        """(0.599) An element measured in its own frame from its body's corners, when that is a prism (a wall, a
+        slab) and none of its openings can take an end of it away (each one a prism between its two ends) — without
+        making its shape (each copy of a group, each time a window moves in it). None: by its shape."""
+        from . import quick_mesh
+        if not quick_mesh.QUICK:
+            return None
+        e = self.by_guid(guid)
+        pts = quick_mesh.body_points(e, self.unit_scale) if e is not None and e.Representation is not None else None
+        if pts is None or getattr(e, "HasProjections", None):
+            return None
+        m = self._placement_si(e)
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        inv = None
+        for rel in getattr(e, "HasOpenings", None) or ():
+            o = rel.RelatedOpeningElement
+            cut = quick_mesh.body_points(o, self.unit_scale) if o.Representation is not None else None
+            if cut is None:
+                return None
+            if inv is None:
+                inv = np.linalg.inv(m)
+            rel_m = inv @ self._placement_si(o)
+            x = cut @ rel_m[0, :3] + rel_m[0, 3]
+            if not (x.min() > lo[0] + 1e-6 and x.max() < hi[0] - 1e-6):
+                return None
+        return wall_frame(m, pts @ m[:3, :3].T + m[:3, 3])
 
     def _local_aabb(self, product, matrix):
+        # (0.599) an opening's box, a door's outline: its corners straight from its prism — not its shape by the
+        # geometry kernel (1 ms each: twice for every copy of a group whose window moves)
+        from . import quick_mesh
+        pts = quick_mesh.body_points(product, self.unit_scale) if quick_mesh.QUICK else None
+        if pts is not None:
+            m = np.linalg.inv(matrix) @ self._placement_si(product)
+            local = pts @ m[:3, :3].T + m[:3, 3]
+            check = os.environ.get("ARQSYNTH_CHECK_SHAPES")         # (tests: against the kernel's)
+            if check:
+                s = ifcopenshell.geom.settings()
+                s.set("use-world-coords", True)
+                v = np.array(ifcopenshell.geom.create_shape(s, product).geometry.verts, dtype=float).reshape(-1, 3)
+                ref = (np.linalg.inv(matrix) @ np.column_stack((v - self.origin, np.ones(len(v)))).T).T[:, :3]
+                if max(np.abs(ref.min(axis=0) - local.min(axis=0)).max(),
+                       np.abs(ref.max(axis=0) - local.max(axis=0)).max()) > 1e-6:
+                    with open(check, "a", encoding="utf-8") as fh:
+                        fh.write("caixa {} {}: {} {} != {} {}\n".format(
+                            product.is_a(), product.GlobalId, local.min(axis=0), local.max(axis=0),
+                            ref.min(axis=0), ref.max(axis=0)))
+            return local.min(axis=0), local.max(axis=0)
         s = ifcopenshell.geom.settings()
         s.set("use-world-coords", True)
         shape = ifcopenshell.geom.create_shape(s, product)
