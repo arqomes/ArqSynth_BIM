@@ -1899,7 +1899,7 @@ class PresentationMode(QtCore.QObject):
         bar.insertWidget(0, self.look_button)
         bar.insertPermanentWidget(0, self.sun_button)
         self.player = ScenePlayer(self)
-        win._central_layout.addWidget(self.player)
+        win._central_add(self.player)
         self.act_thumbs = QtGui.QAction(t("present.thumbs"), win)
         self.act_thumbs.setToolTip(t("present.thumbs_tip"))
         self.act_thumbs.triggered.connect(lambda _on=False: self.win.scene_thumbnails())

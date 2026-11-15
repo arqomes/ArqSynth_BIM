@@ -18,11 +18,17 @@ def main(argv=None):
     parser.add_argument("--live", action="store_true", help="the model open in the program's window")
     args = parser.parse_args(argv)
     found = None if args.file else link.read()
+    session = None
     if args.live or (found is not None and link.alive(found)):
         offered = linked_tools()
     else:
-        offered = tools(Session(args.file))
-    Server("arqsynth-bim", __version__, offered, INSTRUCTIONS).serve()
+        session = Session(args.file)
+        offered = tools(session)
+    try:
+        Server("arqsynth-bim", __version__, offered, INSTRUCTIONS).serve()
+    finally:
+        if session is not None:
+            session.keep_unsaved()
     return 0
 
 

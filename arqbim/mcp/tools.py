@@ -21,6 +21,19 @@ SKIPPED_CLASSES = ("IfcOpeningElement", "IfcVirtualElement")
 DEFAULT_TYPE = {"wall": "parede_alv_20", "walls": "parede_alv_20", "slab": "laje_15", "roof": "cobertura_15",
                 "door": "porta_80", "window": "janela_120", "column": "pilar_20", "beam": "viga_20x40"}
 BASE_FIELDS = ("id", "class", "name", "type", "storey")
+PARAMS = {                  # (0.584) what each kind's params take: any other key is an error, not left out quietly
+    "wall": ("a", "b", "type", "height", "storey"),
+    "walls": ("points", "closed", "type", "height", "storey"),
+    "slab": ("outline", "z", "heights", "type", "storey"),
+    "roof": ("outline", "form", "slope", "overhang", "eave", "type", "storey"),
+    "door": ("wall", "at", "side", "type", "storey"),
+    "window": ("wall", "at", "side", "type", "storey"),
+    "column": ("at", "height", "type", "storey"),
+    "beam": ("a", "b", "top", "type", "storey"),
+    "room": ("at", "name", "storey"),
+    "storey": ("name", "z"),
+}
+ROOM_CLASS = "IfcSpace"
 
 
 def _n(v):
@@ -101,6 +114,20 @@ class Session:
         e = self.ifc.by_guid(guid)
         return "#{}".format(e.id()) if e is not None else "?"
 
+    def info(self, elements):
+        """{GlobalId: row} as schedule_info gives it — (0.584) a room's row its name (not its number), its number,
+        its storey (a room hangs from it, not contained in it) and its floor area."""
+        guids = [e.GlobalId for e in elements]
+        rows = self.ifc.schedule_info([g for e, g in zip(elements, guids) if not e.is_a(ROOM_CLASS)])
+        names = {g: n for g, n, _z in self.ifc.storeys()}
+        for e, g in zip(elements, guids):
+            if e.is_a(ROOM_CLASS):
+                room = self.ifc.space_info(g) or {}
+                rows[g] = {"name": e.LongName or e.Name or "", "number": e.Name or "", "type": "",
+                           "storey": names.get(room.get("storey") or self.ifc.space_storey(g), ""),
+                           "area": room.get("area"), "height": room.get("height")}
+        return rows
+
     # ------------------------------------------------------------ the file (the window's own, linked: 0.269)
 
     def new_model(self):
@@ -114,6 +141,27 @@ class Session:
     def save_model(self, path):
         self.doc.save(path)
 
+    # ------------------------------------------------------------ (0.584) what the server leaves when it stops
+
+    @staticmethod
+    def recovery_path():
+        return os.path.join(os.path.expanduser("~"), ".arqsynth", "mcp_por_gravar.ifc")
+
+    def keep_unsaved(self):
+        """The model changed and not saved when the server stops (the AI's program closed): a copy kept in the
+        recovery file, never over the user's own (B9 of the DU Restaurante test: it was lost)."""
+        if not getattr(self.doc, "modified", False):
+            return None
+        path = self.recovery_path()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            self.doc.ifc.file.write(path)               # (not doc.save: the model's own path stays its own)
+        except Exception as exc:                        # noqa: BLE001 (stopping: said, not raised)
+            import sys
+            print("unsaved model not kept: {}".format(exc), file=sys.stderr)
+            return None
+        return path
+
     def show(self, guids):
         raise ToolError("only with the window linked (Ligação à IA)")
 
@@ -123,11 +171,15 @@ class Session:
 def summary(session, args):
     ifc = session.ifc
     lines = ["file: {}  units: m, °".format(session.doc.path or "(new, not saved)")]
+    kept = Session.recovery_path()
+    if not session.doc.path and not getattr(session.doc, "modified", False) and os.path.exists(kept):
+        lines.append("the last session's unsaved model: {} (file open to go on)".format(kept))
     active = session.doc.active_storey
-    lines.append("storeys: " + " | ".join("{} {}{}".format(name, _n(z), " (active)" if g == active else "")
+    lines.append("storeys: " + " | ".join("{} {} {}{}".format(session.ref(g), name, _n(z),
+                                                              " (active)" if g == active else "")
                                          for g, name, z in ifc.storeys()))
     counts, types = {}, {}
-    for e in ifc.file.by_type("IfcElement"):
+    for e in _elements(ifc):
         if e.is_a() in SKIPPED_CLASSES:
             continue
         counts[e.is_a()] = counts.get(e.is_a(), 0) + 1
@@ -152,6 +204,11 @@ def summary(session, args):
     return "\n".join(lines)
 
 
+def _elements(ifc):
+    """The building's elements and (0.584) its rooms — an IfcSpace is not an IfcElement, and was left out."""
+    return list(ifc.file.by_type("IfcElement")) + list(ifc.file.by_type(ROOM_CLASS))
+
+
 def _value(session, e, field, info):
     """A field of an element for a table: its id, class, name, type, storey, a size (schedule info), an IFC
     standard property (IsExternal, FireRating…) or Pset.Property."""
@@ -159,8 +216,8 @@ def _value(session, e, field, info):
         return "#{}".format(e.id())
     if field == "class":
         return e.is_a()
-    if field in ("name", "type", "storey", "length", "height", "thickness", "width", "area", "projected"):
-        return _n(info.get(field)) if field not in ("name", "type", "storey") else (info.get(field) or "")
+    if field in ("name", "type", "storey", "number", "length", "height", "thickness", "width", "area", "projected"):
+        return _n(info.get(field)) if field not in ("name", "type", "storey", "number") else (info.get(field) or "")
     if field == "guid":
         return e.GlobalId
     if e.is_a("IfcTypeObject"):                            # (0.274) a type: its name, how many are of it
@@ -182,8 +239,13 @@ def _value(session, e, field, info):
 def query(session, args):
     ifc = session.ifc
     wanted = args.get("class")
+    if wanted and str(wanted).lower() in ("room", "rooms", "space", "ambiente"):
+        wanted = ROOM_CLASS
     if wanted and not str(wanted).startswith("Ifc"):
         wanted = "Ifc" + str(wanted)[:1].upper() + str(wanted)[1:]
+    fields = args.get("fields")
+    if isinstance(fields, str):                         # (0.584) "id name storey": a field a word, not a letter
+        fields = fields.replace(",", " ").split()
     storey = session.storey(args["storey"]) if args.get("storey") else None
     type_filter, text = (args.get("type") or "").lower(), (args.get("text") or "").lower()
     if wanted and wanted.endswith("Type"):                # (0.274) the types: their name, count, IFC data
@@ -191,25 +253,27 @@ def query(session, args):
             types = [e for e in ifc.file.by_type(wanted) if not text or text in (e.Name or "").lower()]
         except RuntimeError:
             raise ToolError("no class {}".format(wanted))
-        fields = list(args.get("fields") or ("id", "name", "count"))
+        fields = list(fields or ("id", "name", "count"))
         offset, limit = int(args.get("offset") or 0), int(args.get("limit") or LIMIT)
         page = types[offset:offset + limit]
         rows = ["\t".join(fields)] + ["\t".join(_value(session, e, f, {}) for f in fields) for e in page]
         return "\n".join(rows) if page else "none"
     found = []
-    for e in ifc.file.by_type("IfcElement"):
+    for e in _elements(ifc):
         if e.is_a() in SKIPPED_CLASSES or (wanted and not e.is_a(wanted)):
             continue
-        if text and text not in (e.Name or "").lower():
+        if text and text not in ((e.LongName if e.is_a(ROOM_CLASS) else None) or e.Name or "").lower():
             continue
         found.append(e)
-    info = ifc.schedule_info([e.GlobalId for e in found])
+    info = session.info(found)
     if storey is not None:
         name = next((n for g, n, _z in ifc.storeys() if g == storey), None)
         found = [e for e in found if (info.get(e.GlobalId) or {}).get("storey") == name]
     if type_filter:
         found = [e for e in found if type_filter in ((info.get(e.GlobalId) or {}).get("type") or "").lower()]
-    fields = list(args.get("fields") or BASE_FIELDS)
+    if wanted == ROOM_CLASS and not fields:
+        fields = ("id", "name", "number", "storey", "area")
+    fields = list(fields or BASE_FIELDS)
     offset, limit = int(args.get("offset") or 0), int(args.get("limit") or LIMIT)
     page = found[offset:offset + limit]
     rows = ["\t".join(fields)]
@@ -225,8 +289,10 @@ def get(session, args):
     e = session.element(args.get("id"))
     ifc = session.ifc
     guid = e.GlobalId
-    info = ifc.schedule_info([guid]).get(guid) or {}
-    head = '#{} {} "{}"'.format(e.id(), e.is_a(), e.Name or "")
+    info = (session.info([e]) if not e.is_a("IfcTypeObject") else ifc.schedule_info([guid])).get(guid) or {}
+    head = '#{} {} "{}"'.format(e.id(), e.is_a(), info.get("name") or e.Name or "")
+    if info.get("number"):
+        head += " number: " + info["number"]
     if info.get("type"):
         head += " type: " + info["type"]
     if info.get("storey"):
@@ -270,6 +336,11 @@ def get(session, args):
 def create(session, args):
     kind = args.get("kind")
     p = args.get("params") or {}
+    if kind not in PARAMS:
+        raise ToolError("kind: " + " ".join(PARAMS))
+    unknown = [k for k in p if k not in PARAMS[kind]]
+    if unknown:                                         # (0.584) said, not left out (B2 of the DU Restaurante test)
+        raise ToolError("{} params: no {} (it takes: {})".format(kind, ", ".join(unknown), ", ".join(PARAMS[kind])))
     doc = session.doc
     storey = session.storey(p.get("storey"))
     z = session.level(storey)
@@ -296,8 +367,9 @@ def create(session, args):
         outline = [tuple(_point(q, "outline")[:2]) for q in p.get("outline") or ()]
         if len(outline) < 3:
             raise ToolError("outline: three points at least (the walls' outer line)")
+        eave = float(p["eave"]) if p.get("eave") is not None else None
         made = [bim.add_roof(doc, outline, session.spec(kind, p.get("type")), p.get("form") or "hip",
-                             float(p.get("slope", 30.0)), float(p.get("overhang", 0.5)), storey=storey)]
+                             float(p.get("slope", 30.0)), float(p.get("overhang", 0.5)), eave=eave, storey=storey)]
     elif kind in ("door", "window"):
         wall = session.element(p.get("wall")).GlobalId
         frame = bim.wall_frame(doc, wall)
@@ -313,23 +385,57 @@ def create(session, args):
                              session.spec(kind, p.get("type")), float(p.get("top", z + bim.WALL_HEIGHT)),
                              storey=storey)]
     elif kind == "room":
-        guid = bim.add_room(doc, tuple(_point(p.get("at"), "at")[:2]), p.get("name"), storey=storey)
+        at = tuple(_point(p.get("at"), "at")[:2])
+        there = _room_at(session, storey, at)
+        if there is not None:                           # (0.584) two rooms in one place: refused, said which
+            raise ToolError('that point is already in room {} "{}" ({} m²): the walls between them do not close '
+                            'it off'.format(session.ref(there["guid"]), there["name"], _n(round(there["area"], 2))))
+        guid = bim.add_room(doc, at, p.get("name"), storey=storey)
         if guid is None:
             raise ToolError("no room there: the walls do not close round that point")
         made = [guid]
-    elif kind == "storey":
-        made = [bim.add_storey(doc, str(p.get("name") or "Piso"), float(p.get("z", 0.0)))]
     else:
-        raise ToolError("kind: wall walls slab roof door window column beam room storey")
+        made = [bim.add_storey(doc, str(p.get("name") or "Piso"), float(p.get("z", 0.0)))]
     made = [g for g in made if g]
-    names = ['{} "{}"'.format(session.ref(g), session.ifc.by_guid(g).Name or "") for g in made]
-    return "created " + ", ".join(names)
+    return "created " + ", ".join(_made(session, g) for g in made)
+
+
+def _made(session, guid):
+    """How a made element is said back: its number, its name — (0.584) a room's name, not its number, and its area;
+    a roof's height (where it was put)."""
+    e = session.ifc.by_guid(guid)
+    if e.is_a(ROOM_CLASS):
+        room = session.ifc.space_info(guid) or {}
+        return '{} "{}" number {} {} m²'.format(session.ref(guid), e.LongName or "", e.Name or "",
+                                                 _n(round(float(room.get("area") or 0.0), 2)))
+    text = '{} "{}"'.format(session.ref(guid), e.Name or "")
+    if e.is_a("IfcRoof"):
+        try:
+            text += " eave {}".format(_n(session.ifc.roof_params(guid)["eave"]))
+        except Exception:                               # noqa: BLE001 (a roof not of this program)
+            pass
+    return text
+
+
+def _room_at(session, storey, at):
+    """The room of that storey that point (plan) is in, or None."""
+    from shapely.geometry import Point, Polygon
+    for room in session.ifc.spaces(storey):
+        try:
+            if Polygon(room["outline"], room["holes"]).buffer(-0.01).contains(Point(at)):
+                return room
+        except ValueError:
+            continue
+    return None
 
 
 def edit(session, args):
     doc = session.doc
     guids = session.guids(args.get("ids"))
     changes = args.get("set") or {}
+    storeys = [g for g in guids if doc.ifc.by_guid(g).is_a("IfcBuildingStorey")]
+    if storeys:                                         # (0.584) a storey: its name, level, the active one
+        return _edit_storeys(session, storeys, guids, changes, args)
     done = []
     for key, value in changes.items():
         if key == "name":
@@ -371,9 +477,45 @@ def edit(session, args):
     return "ok: {} on {} element(s)".format(", ".join(done), len(guids))
 
 
+def _edit_storeys(session, storeys, guids, changes, args):
+    """(0.584) Storeys' name, level (z: what is on it goes along) or the active one (active: true — where what is
+    made goes when no storey is given). B8 of the DU Restaurante test: the «Térreo» a new model has could not be
+    renamed nor put elsewhere."""
+    doc = session.doc
+    if len(storeys) != len(guids):
+        raise ToolError("storeys and elements: one edit each")
+    if args.get("move") is not None:
+        raise ToolError("a storey: set z, not move")
+    unknown = [k for k in changes if k not in ("name", "z", "active")]
+    if unknown or not changes:
+        raise ToolError("a storey's set: name, z, active (not {})".format(", ".join(unknown) or "nothing"))
+    if ("name" in changes or "active" in changes) and len(storeys) > 1:
+        raise ToolError("name / active: one storey")
+    for g in storeys:
+        if "name" in changes:
+            bim.rename_storey(doc, g, str(changes["name"]))
+        if "z" in changes:
+            bim.set_storey_elevation(doc, g, float(changes["z"]))
+        if changes.get("active"):
+            doc.set_active_storey(g)
+    return "ok: {} on {} storey(s)".format(", ".join(changes), len(storeys))
+
+
 def delete(session, args):
     guids = session.guids(args.get("ids"))
-    bim.delete(session.doc, guids)
+    storeys = [g for g in guids if session.ifc.by_guid(g).is_a("IfcBuildingStorey")]
+    others = [g for g in guids if g not in storeys]
+    if others:
+        bim.delete(session.doc, others)
+    for g in storeys:                                   # (0.584) an empty storey (not the last one)
+        try:
+            bim.remove_storey(session.doc, g)
+        except ValueError as exc:
+            reason = getattr(exc, "code", None) or str(exc)
+            raise ToolError("storey {}: {}".format(session.ref(g), {
+                "storey_not_empty": "not empty (move or delete what is on it first)",
+                "last_storey": "the only storey"}.get(reason, reason)))
+    session.doc._check_active_storey()
     return "deleted {}".format(len(guids))
 
 
@@ -388,9 +530,18 @@ def undo(session, args):
     return "undone: " + (", ".join(labels) if labels else "nothing")
 
 
+def local_path(path):
+    """(0.584) A Windows path (D:\\obra\\casa.ifc) as this Linux sees it (/mnt/d/obra/casa.ifc) — the program in
+    WSL, the AI's program in Windows: the AI gives the path it knows."""
+    text = str(path or "")
+    if os.name == "posix" and len(text) > 2 and text[0].isalpha() and text[1] == ":" and text[2] in "\\/":
+        return "/mnt/{}/{}".format(text[0].lower(), text[3:].replace("\\", "/"))
+    return path
+
+
 def file_(session, args):
     action = args.get("action")
-    path = args.get("path")
+    path = local_path(args.get("path"))
     if action == "new":
         session.new_model()
         return "new model"
@@ -421,9 +572,15 @@ def _schema(properties, required=()):
     return {"type": "object", "properties": properties, "required": list(required)}
 
 
+def _strict(properties, required=()):
+    """(0.584) A schema whose other keys are an error (protocol.check), not left out."""
+    return dict(_schema(properties, required), additionalProperties=False)
+
+
 _IDS = {"type": "array", "items": {"type": ["string", "integer"]}, "description": "#n or GlobalId"}
 INSTRUCTIONS = ("ArqSynth BIM model (IFC4). Metres, degrees, plan points [x,y]. Elements are #n. Start with "
-                "summary; query with fields and limit; changes are undoable.")
+                "summary; query with fields and limit; changes are undoable. Without the window linked, the model "
+                "lives while this server runs: file open to go on with a saved one, file save to keep it.")
 
 
 def tools(session):
@@ -468,36 +625,38 @@ def run(session, name, args):
 
 def definitions(live=False):
     """[(name, description, input schema, fn(session, args) -> text, read only)]; live: show too (the window's)."""
-    extra = [("show", "Select elements in the user's window and bring the view to them.", _schema({"ids": _IDS},
+    extra = [("show", "Select elements in the user's window and bring the view to them.", _strict({"ids": _IDS},
                                                                                                    ["ids"]),
               show, True)] if live else []
     return extra + [
         ("summary", "The model in a few lines: storeys, elements per class, types used. types=true: the type keys; "
                     "missing=true: IFC data still missing, by class.",
-         _schema({"types": {"type": "boolean"}, "missing": {"type": "boolean"}}), summary, True),
-        ("query", "Elements as a table. Filters: class (IfcWall or wall; IfcWallType: the types, with count), storey, "
-                  "type, text (in the name). fields: id class name type storey length height thickness width area "
-                  "guid, a standard property (IsExternal, FireRating…) or Pset_X.Prop. limit (40), offset.",
-         _schema({"class": {"type": "string"}, "storey": {"type": "string"}, "type": {"type": "string"},
-                  "text": {"type": "string"}, "fields": {"type": "array", "items": {"type": "string"}},
+         _strict({"types": {"type": "boolean"}, "missing": {"type": "boolean"}}), summary, True),
+        ("query", "Elements as a table. Filters: class (IfcWall or wall; room or IfcSpace; IfcWallType: the types, "
+                  "with count), storey, type, text (in the name). fields: id class name number type storey length "
+                  "height thickness width area guid, a standard property (IsExternal, FireRating…) or Pset_X.Prop. "
+                  "limit (40), offset.",
+         _strict({"class": {"type": "string"}, "storey": {"type": "string"}, "type": {"type": "string"},
+                  "text": {"type": "string"}, "fields": {"type": ["array", "string"], "items": {"type": "string"}},
                   "limit": {"type": "integer"}, "offset": {"type": "integer"}}), query, True),
         ("get", "One element: class, name, type, storey, sizes, its standard IFC properties set. full=true: the empty "
                 "ones and every other property set.",
-         _schema({"id": {"type": ["string", "integer"]}, "full": {"type": "boolean"}}, ["id"]), get, True),
-        ("create", "Make an element. kind + params: wall{a,b,type?,height?} walls{points,closed?} slab{outline,z?,heights?} "
-                   "roof{outline,form?(hip gable shed flat),slope?,overhang?} door|window{wall,at(m from its start)} "
-                   "column{at,height?} beam{a,b,top} room{at,name?} storey{name,z}; type?, storey? in any.",
-         _schema({"kind": {"type": "string"}, "params": {"type": "object"}}, ["kind", "params"]), create, False),
+         _strict({"id": {"type": ["string", "integer"]}, "full": {"type": "boolean"}}, ["id"]), get, True),
+        ("create", "Make an element; every key inside params: wall{a,b} walls{points,closed?} slab{outline,z?,"
+                   "heights?} roof{outline,form?(hip gable shed flat),slope?,overhang?,eave?} door|window{wall,at(m "
+                   "from start)} column{at} beam{a,b,top} room{at,name?} storey{name,z}; all but storey: type?, "
+                   "storey?(name|z); wall walls column: height?.",
+         _strict({"kind": {"type": "string"}, "params": {"type": "object"}}, ["kind", "params"]), create, False),
         ("edit", "Change elements: set {name|type|height|IsExternal|FireRating|Pset_X.Prop: value (null clears)}, "
-                 "move [dx,dy,dz]. A type's id: its property for all its elements.",
-         _schema({"ids": _IDS, "set": {"type": "object"}, "move": {"type": "array", "items": {"type": "number"}}},
+                 "move [dx,dy,dz]. A type's id: its property for all its elements. A storey: set {name,z,active}.",
+         _strict({"ids": _IDS, "set": {"type": "object"}, "move": {"type": "array", "items": {"type": "number"}}},
                  ["ids"]), edit, False),
-        ("delete", "Delete elements (a wall takes its doors and windows).", _schema({"ids": _IDS}, ["ids"]),
-         delete, False),
-        ("undo", "Undo the last changes (steps, default 1).", _schema({"steps": {"type": "integer"}}), undo,
+        ("delete", "Delete elements (a wall takes its doors and windows); an empty storey.",
+         _strict({"ids": _IDS}, ["ids"]), delete, False),
+        ("undo", "Undo the last changes (steps, default 1).", _strict({"steps": {"type": "integer"}}), undo,
          False),
-        ("file", "action new|open|save; path (save: the same file if none).",
-         _schema({"action": {"type": "string"}, "path": {"type": "string"}}, ["action"]), file_, False),
+        ("file", "action new|open|save; path (save: the same file if none). Not kept when the server stops: save.",
+         _strict({"action": {"type": "string"}, "path": {"type": "string"}}, ["action"]), file_, False),
     ] + _graph_definitions() + _covering_definitions()
 
 

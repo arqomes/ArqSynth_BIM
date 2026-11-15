@@ -20,6 +20,7 @@ FIELDS = {                                  # each kind's fields, in order
     "elevation": ("head", "arrow", "size", "text", "pen"),
     "detail": ("head", "size", "text", "line", "pen"),
     "level": ("mark", "ends", "label", "size", "text", "line", "pen"),        # (0.462: at which end, its words)
+    "room": ("content", "case", "weight", "text", "area"),                     # (0.591: a room's tag)
 }
 
 
@@ -89,9 +90,32 @@ class SymbolPreview(QtWidgets.QWidget):
             p.setPen(pen(s["pen"]))
             p.drawLine(QtCore.QPointF(box.right(), box.top()), QtCore.QPointF(centre[0] - r * 0.7, centre[1] + r * 0.7))
             head(centre, None, "D1")
+        elif self.kind == "room":
+            draw_room(p, s, w, h)
         else:
             draw_level(p, s, w, h, k)
         p.end()
+
+
+def draw_room(p, s, w, h):
+    """(0.591) A room's tag as its style writes it (graphic_styles.room_tag), in a room drawn on paper — enlarged:
+    at 1:50 a 4 m × 3 m room (its words at their height on that paper)."""
+    k = min(w / 90.0, h / 68.0)                     # px per mm on the paper: a 4 × 3 m room at 1:50 is 80 × 60 mm
+    room = QtCore.QRectF(w / 2 - 40 * k, h / 2 - 30 * k, 80 * k, 60 * k)
+    p.fillRect(room, QtGui.QColor("#f7f3e3"))
+    p.setPen(QtGui.QPen(QtGui.QColor("#000000"), max(0.5 * k, 2.0)))
+    p.drawRect(room)
+    ink = QtGui.QColor(s.get("colour") or "#000000")
+    lines = styles_model.room_tag({"symbols": {"room": s}}, t("symbols.room_name"), "1",
+                                  "21{}45 m²".format(decimal_sep()))
+    for words, size, bold, up in styles_model.room_tag_layout(lines):
+        font = p.font()
+        font.setBold(bold)
+        font.setPixelSize(max(6, int(round(size * k))))
+        p.setFont(font)
+        p.setPen(ink)
+        row = size * styles_model.ROOM_LINE * k
+        p.drawText(QtCore.QRectF(0, h / 2 - up * k - row / 2, w, row), QtCore.Qt.AlignmentFlag.AlignCenter, words)
 
 
 def draw_level(p, s, w, h, k=None):

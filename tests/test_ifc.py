@@ -5793,6 +5793,50 @@ class ViewTemplates(unittest.TestCase):
         doc.undo()
         self.assertEqual(doc.view_props, {})
 
+    def test_graphic_display_options(self):
+        """0.590 (the owner: «ligar e desligar sol… em plantas, alçados e cortes. Preciso de opções de exibição
+        gráfica»): a view's display options — kept only where they differ from the defaults, cleaned when read, saved
+        with the file, given by a view template made of the view (with its shadows), one undo step."""
+        from arqbim.model import view_templates as vt
+        doc = Document()
+        bim.add_wall(doc, (0, 0, 0), (5, 0, 0), catalog.BY_KEY["parede_alv_20"])
+        plan = ("plan", doc.active_storey)
+        self.assertEqual(doc.view_settings(plan).display, vt.DISPLAY_DEFAULTS)
+        self.assertIsNone(vt.display_kept(vt.DISPLAY_DEFAULTS))
+        wanted = dict(vt.DISPLAY_DEFAULTS, transparency=40, shadow=25, sun_when="2026-06-21T15:30", utc=1.0,
+                      edge_weight="thick", background="gradient", sky="#AABBCC")
+        self.assertTrue(doc.set_view_props(plan, shadows=True, display=vt.display_kept(wanted)))
+        s = doc.view_settings(plan)
+        self.assertTrue(s.shadows)                                            # (a plan casts shadows too)
+        self.assertEqual((s.display["transparency"], s.display["shadow"], s.display["sun_when"], s.display["sky"],
+                          s.display["sun"]), (40, 25, "2026-06-21T15:30", "#aabbcc", 50))
+        self.assertNotIn("sun", doc.view_props[plan]["display"])               # (the defaults not kept)
+        odd = vt.display_of({"transparency": 400, "sun": "x", "sun_when": "ontem", "background": "nuvens",
+                             "sky": "azul", "edge_weight": "enorme", "utc": 99})
+        self.assertEqual((odd["transparency"], odd["sun"], odd["sun_when"], odd["background"], odd["sky"],
+                          odd["edge_weight"], odd["utc"]), (100, 50, None, "default", "#ffffff", "style", 14.0))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "exibicao.ifc")
+            doc.save(path)
+            again = Document()
+            again.open(path)
+            geomcache.forget(path)
+        self.assertEqual(again.view_settings(plan).display, s.display)
+        self.assertTrue(again.view_settings(plan).shadows)
+        tpl = vt.ViewTemplate("Com sombras", display=vt.template_display(s.display, True))
+        doc.set_templates([tpl])
+        section = ("section", doc.sections[doc.add_section((2.0, 2.0, 0.0), (0.0, 1.0, 0.0))].name)
+        doc.assign_template(section, tpl.uid)
+        governed = doc.view_settings(section)
+        self.assertTrue(governed.display_by_template and governed.shadows)
+        self.assertEqual(governed.display["transparency"], 40)
+        back = vt.from_dict(vt.to_dict(tpl))
+        self.assertEqual(back.display, tpl.display)
+        doc.set_view_props(plan, shadows=None, display=None)
+        self.assertNotIn("display", doc.view_props.get(plan, {}))
+        doc.undo()
+        self.assertTrue(doc.view_settings(plan).shadows)
+
 
     def test_named_3d_views_and_section_box(self):
         """0.64: named 3D views (their camera, look and box) and the 3D view's section box, kept and undone."""
@@ -11806,6 +11850,116 @@ class EditDimensionStrings(unittest.TestCase):
         self.assertEqual(back[0].note.get("override"), "VAR")
         self.assertEqual(len({d.chain for d in again.dimensions}), 1)
         self.assertEqual([len(d.refs[0]) for d in again.dimensions], [4, 4])               # (on the walls' axes)
+
+
+class DimensionLocksAndWitnessLines(unittest.TestCase):
+    """0.595 (the owner: «como continuar uma cota existente, pegando novos pontos. como bloquear uma cota para impedir
+    que o troço seja alterado, como mover partes para reajustar»): walls at y 0, 3, 8 and 12, a string axis to axis
+    0–3–8. Its witness lines edited: one more (the wall at 12) — the pieces there kept, one added, one undo step —, one
+    taken away (3) — its two pieces one —; a piece locked (3,00): the first wall moved 1 m — the second goes along, the
+    piece stays 3,00, one undo step; a piece locked with a free end: the wall moved is refused, put back; a value typed
+    on a locked piece refused; a witness line's gap; all kept beside the IFC."""
+
+    def setUp(self):
+        from arqbim.model import dim_refs
+        from arqbim.model import dimensions as dims
+        self.dims = dims
+        self.doc = doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        self.walls = [bim.add_wall(doc, np.array((0.0, y, 0.0)), np.array((6.0, y, 0.0)), spec)
+                      for y in (0.0, 3.0, 8.0, 12.0)]
+        chain = dims.new_chain()
+        self.string = []
+        for g0, g1, y0, y1 in ((self.walls[0], self.walls[1], 0.0, 3.0), (self.walls[1], self.walls[2], 3.0, 8.0)):
+            a, b = np.array((2.0, y0, 0.0)), np.array((2.0, y1, 0.0))
+            refs = [dim_refs.hang(doc, g0, a, "axis"), dim_refs.hang(doc, g1, b, "axis")]
+            self.string.append(dims.Dimension(("plan", doc.active_storey), a, b, np.array((-1.0, 4.0, 0.0)), refs,
+                                              direction=np.array((0.0, 1.0, 0.0)), chain=chain))
+        doc.execute(dims.ReplaceDimensions([], self.string, "Cotar"))
+        self.plane = (np.zeros(3), np.array((1.0, 0.0, 0.0)), np.array((0.0, 1.0, 0.0)), np.array((0.0, 0.0, 1.0)))
+
+    def _values(self):
+        from arqbim.model import dim_edit
+        return sorted(round(dim_edit.measured(self.doc, d), 4) for d in self.doc.dimensions)
+
+    def _piece(self, y0, y1, g0, g1):
+        from arqbim.model import dim_refs
+        a, b = np.array((2.0, y0, 0.0)), np.array((2.0, y1, 0.0))
+        return self.dims.Dimension(("plan", self.doc.active_storey), a, b, np.array((-1.0, 4.0, 0.0)),
+                                   [dim_refs.hang(self.doc, g0, a, "axis"), dim_refs.hang(self.doc, g1, b, "axis")],
+                                   direction=np.array((0.0, 1.0, 0.0)))
+
+    def test_witness_lines_edited(self):
+        from arqbim.model import dim_edit
+        doc, w = self.doc, self.walls
+        new = [self._piece(0.0, 3.0, w[0], w[1]), self._piece(3.0, 8.0, w[1], w[2]), self._piece(8.0, 12.0, w[2], w[3])]
+        string = dim_edit.edit_string(doc, self.string, new, "Linhas")
+        self.assertEqual(self._values(), [3.0, 4.0, 5.0])
+        self.assertEqual(string[:2], self.string)                       # (the pieces there: kept as they were)
+        self.assertEqual(len({d.chain for d in doc.dimensions}), 1)    # (the new one in the same string)
+        doc.undo()
+        self.assertEqual(self._values(), [3.0, 5.0])
+        string = dim_edit.edit_string(doc, self.string, [self._piece(0.0, 8.0, w[0], w[2])], "Linhas")
+        self.assertEqual(self._values(), [8.0])
+        doc.undo()
+        self.assertEqual(self._values(), [3.0, 5.0])
+
+    def test_lock_kept(self):
+        from arqbim.model import dim_edit, dim_locks
+        doc, w = self.doc, self.walls
+        self.assertEqual(dim_edit.set_lock(doc, [self.string[0]], True, "Bloquear"), 1)
+        self.assertAlmostEqual(self.string[0].lock, 3.0)
+        m = np.eye(4)
+        m[1, 3] = -1.0
+        bim.transform_objects(doc, [w[0]], m, "Mover")                 # (the first wall 1 m away…)
+        self.assertAlmostEqual(float(doc.ifc.wall_axis(w[0])[0][1]), -1.0)
+        self.assertAlmostEqual(float(doc.ifc.wall_axis(w[1])[0][1]), 2.0)     # (…the second went along)
+        self.assertEqual(self._values(), [3.0, 6.0])
+        doc.undo()                                                     # (one undo step: both back)
+        self.assertAlmostEqual(float(doc.ifc.wall_axis(w[0])[0][1]), 0.0)
+        self.assertAlmostEqual(float(doc.ifc.wall_axis(w[1])[0][1]), 3.0)
+        with self.assertRaises(ValueError):                            # (a value typed on it: refused)
+            dim_edit.set_value(doc, self.string[0], 3.5, self.plane, w[1], "Valor")
+        # its other piece locked too: the middle wall moved takes the other two along (nothing left to change)
+        dim_edit.set_lock(doc, [self.string[1]], True, "Bloquear")
+        m[1, 3] = 0.5
+        bim.transform_objects(doc, [w[1]], m, "Mover")
+        self.assertEqual([round(float(doc.ifc.wall_axis(g)[0][1]), 4) for g in w[:3]], [0.5, 3.5, 8.5])
+        doc.undo()
+        # a locked piece with an end on no element: the wall moved is refused, put back where it was
+        free = self.dims.Dimension(("plan", doc.active_storey), np.array((4.0, 12.0, 0.0)), np.array((4.0, 14.0, 0.0)),
+                                   np.array((7.0, 13.0, 0.0)), [self.dims.hang(doc, w[3], np.array((4.0, 12.0, 0.0))),
+                                                                None], direction=np.array((0.0, 1.0, 0.0)))
+        doc.execute(self.dims.AddDimension(free, "Cota"))
+        dim_edit.set_lock(doc, [free], True, "Bloquear")
+        steps = doc.undo_mark()
+        m[1, 3] = 1.0
+        with self.assertRaises(dim_locks.LockRefused):
+            bim.transform_objects(doc, [w[3]], m, "Mover")
+        self.assertAlmostEqual(float(doc.ifc.wall_axis(w[3])[0][1]), 12.0)
+        self.assertEqual(doc.undo_mark(), steps)
+
+    def test_gaps_and_file(self):
+        from arqbim.core import dim_layout
+        from arqbim.model import dim_edit
+        doc = self.doc
+        self.assertTrue(dim_edit.set_gap(doc, self.string, 0, 0.5, "Ponta"))
+        piece = self.dims.piece_of(doc, self.string[0], *self.plane[:3], doc.dim_style)
+        self.assertEqual(piece[6]["gaps"], (0.5, None))
+        layout = dim_layout.of_drawing([piece], doc.dim_style, 0.1)
+        starts = [a for a, b, *_r in layout.lines if abs(a[1] - b[1]) < 1e-9 and abs(a[1]) < 1e-9]
+        self.assertTrue(any(abs(a[0] - 1.5) < 1e-9 for a in starts))   # (from 0,5 m off the wall's axis at x 2)
+        dim_edit.set_lock(doc, [self.string[1]], True, "Bloquear")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "bloqueadas.ifc")
+            doc.save(path)
+            again = Document()
+            again.open(path)
+            geomcache.forget(path)
+        back = {round(float(d.b[1]), 3): d for d in again.dimensions}
+        self.assertAlmostEqual(back[8.0].lock, 5.0)
+        self.assertIsNone(back[3.0].lock)
+        self.assertEqual(self.dims.gaps_of(back[3.0]), (0.5, None))
 
 
 class AutomaticDimensions(unittest.TestCase):

@@ -214,7 +214,9 @@ def _status_pset(ifc_class):
     """The Pset_…Common of a class that has a Status (Pset_WallCommon…), from IFC4's templates."""
     if ifc_class not in _STATUS_PSETS:
         import ifcopenshell.util.pset
-        templates = ifcopenshell.util.pset.PsetQto("IFC4")
+        # (0.587) the templates read once for every class (get_template keeps them): a PsetQto of its own read the
+        # template files from the disk again — 100 to 300 ms of the first click on each kind of element
+        templates = ifcopenshell.util.pset.get_template("IFC4")
         found = None
         for name in templates.get_applicable_names(ifc_class, pset_only=True):
             template = templates.get_by_name(name)

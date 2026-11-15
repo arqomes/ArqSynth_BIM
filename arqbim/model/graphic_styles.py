@@ -38,16 +38,59 @@ DEFAULTS = {
         "level": {"mark": "triangle", "size": 1.8, "line": "dashdot", "text": 2.2, "pen": 0.18, "ends": "right",
                   "label": "level_name", "colour": "", "in_3d": True,
                   "over": True},                       # (0.464) its line across the drawing (off: its sides only)
+        # (0.591, the owner: «precisa de ter parâmetros do tamanho que deve ficar, quando dou zoom ele deve ir junto»)
+        # a room's tag, as Revit's: its name's height (mm on paper — at the view's scale on screen too), its area's,
+        # what it says, in capitals or as written, bold or not, its colour ("": the drawing's ink)
+        "room": {"text": 2.5, "area": 2.1, "content": "name_number_area", "case": "upper", "weight": "bold",
+                 "colour": ""},
     },
 }
 # (0.360) what each part of a symbol may be
-SYMBOL_KINDS = ("section", "elevation", "detail", "level")
+SYMBOL_KINDS = ("section", "elevation", "detail", "level", "room")
 SYMBOL_CHOICES = {"head": ("circle", "square", "none"), "arrow": ("filled", "open", "none"),
                   "line": ("dashdot", "dashed", "dotted", "continuous", "ends"),          # (0.465: dotted)
                   "mark": ("triangle", "target", "square", "none"),                     # (0.462: the square)
                   "ends": ("right", "left", "both"),                                    # (0.462)
-                  "label": ("level_name", "name_level", "name_over", "level_over")}
-SYMBOL_SIZES = {"size": (1.0, 12.0), "text": (1.0, 12.0), "pen": (0.05, 1.0)}
+                  "label": ("level_name", "name_level", "name_over", "level_over"),
+                  # (0.591) a room's tag
+                  "content": ("name_number_area", "name_area", "name_number", "name"),
+                  "case": ("upper", "as_typed"), "weight": ("bold", "regular")}
+SYMBOL_SIZES = {"size": (1.0, 12.0), "text": (1.0, 12.0), "pen": (0.05, 1.0), "area": (1.0, 12.0)}
+
+
+def room_tag(style, name, number, area, extra=None):
+    """(0.591) A room's tag as its style says (graphic_styles «symbols» «room»): its lines, top to bottom — [(words,
+    height in mm on paper, bold)]: its name (and number), its area, `extra` (a dwelling's «Fogo A · T2») — the same
+    on screen, on the PDF and in the DXF."""
+    s = symbol(style, "room")
+    content = s.get("content", "name_number_area")
+    title = name or ""
+    if s.get("case") == "upper":
+        title = title.upper()
+    if "number" in content and number:
+        title = "{} {}".format(title, number).strip()
+    bold = s.get("weight", "bold") == "bold"
+    lines = [(title, float(s["text"]), bold)] if title else []
+    if "area" in content and area:
+        lines.append((area, float(s["area"]), False))
+    if extra:
+        lines.append((extra, float(s["area"]), False))
+    return lines
+
+
+ROOM_LINE = 1.45                    # (0.591) a tag's line: its words' height × this (the gap between lines in it)
+
+
+def room_tag_layout(lines):
+    """(0.591) A room tag's lines stacked round its point: [(words, height mm, bold, offset mm — up — of the line's
+    middle from the point)]."""
+    rows = [size * ROOM_LINE for _w, size, _b in lines]
+    top = sum(rows) / 2.0
+    out = []
+    for (words, size, bold), row in zip(lines, rows):
+        out.append((words, size, bold, top - row / 2.0))
+        top -= row
+    return out
 
 
 def defaults():

@@ -547,6 +547,7 @@ class BatchedElements:
         self.poche_material = gfx.MeshBasicMaterial(color=canvas.ink(POCHE_COLOR), side="back", pick_write=True)
         self.earth_material = gfx.MeshBasicMaterial(color=canvas.ink(EARTH_POCHE), side="back", pick_write=True)
         self.cutting = False
+        self.poche_allowed = True                # (0.594) off in a plan's wireframe / x-ray (set_poche_allowed)
         self.poche_lift = (0.0, 0.0, POCHE_LIFT)
         # (0.469) the textured faces' materials, one a material key: made by texture_factory(key) (the viewport's:
         # its pictures read), kept until forget_textures(); cut as the faces are
@@ -599,7 +600,18 @@ class BatchedElements:
             material.clipping_planes = list(planes)
         for batch in self.batches:
             batch.poche_lift = self.poche_lift
-            batch.set_poche(self.cutting)
+            batch.set_poche(self.cutting and self.poche_allowed)
+
+    def set_poche_allowed(self, on):
+        """(0.594) What is cut filled dark (the poché) — off for a plan's wireframe and x-ray styles: the poché is the
+        solids' back faces, seen only through the cut while their front faces hide them; with no front faces (wire) or
+        see-through ones (x-ray) it showed everywhere — the floors, the ground, inside the rooms all dark."""
+        on = bool(on)
+        if on == self.poche_allowed:
+            return
+        self.poche_allowed = on
+        for batch in self.batches:
+            batch.set_poche(self.cutting and on)
 
     def set_look(self, style, edges=True, width=None, patterns=None):
         """The visual style (STYLES) and whether the edges are drawn — (0.315) how thick (px), and the surface
@@ -655,7 +667,8 @@ class BatchedElements:
                               self.line_material, self.earth_material if ground else self.poche_material,
                               self.pattern_material)
                 batch.texture_material = self.texture_material                     # (0.469)
-                batch.show_poche, batch.poche_lift, batch.show_edges = self.cutting, self.poche_lift, self.edges
+                batch.show_poche, batch.poche_lift, batch.show_edges = self.cutting and self.poche_allowed, \
+                    self.poche_lift, self.edges
                 batch.show_patterns, batch.shadows = self.patterns, self.shadows
                 self.batches.append(batch)
             self.where[obj_id] = batch

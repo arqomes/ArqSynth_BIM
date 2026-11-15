@@ -132,6 +132,7 @@ class _DimMove:
     target: np.ndarray = None
     ref: object = None          # (a witness) the reference under the mouse: the dimension tool's Ref
     dragging: bool = True
+    gap: float = None           # (0.595, a witness line's end) its gap to the element where the mouse is (m)
     # (0.405) what it is snapped to: a value — the other values' middles (2D), its line's middle (2D); a line — its
     # across vector (3D) and the other parallel lines' places across it
     others: list = None
@@ -553,6 +554,7 @@ class SelectTool(Tool):
         self._ctrl_held = False      # (0.528) Ctrl held: the wall's ends show their «+», not their dots
         self._door_flips = None      # (0.359) a door / window selected alone: door_flips (its arrows)
         self._section = None         # (0.358) the name of the section chosen in the plan (its head clicked)
+        self.chosen_mark = None      # (0.585) the view's symbol clicked last: ("section", name) | ("elevation", side)…
         self._section_grips = None   # …and its section_grips
         self._move = None            # a grip being moved (_GripMove, _AxisMove, _AnnMove, _DivisionMove, _BlockMove)
         self.drag_shape = "box"      # what dragging draws (0.75): "box" | "lasso"
@@ -562,6 +564,7 @@ class SelectTool(Tool):
         self._part_click = None      # (0.310) ((obj_id, its faces), when, clicks in a row) of the face clicked last
         self._dim_click = None       # (0.402) (the dimension string clicked last, when): a second click is a double
         self._dim_grips = None       # (0.402) a dimension string chosen: (its pieces, witness count, middles' kinds)
+        self._dim_locks = []         # (0.595) its pieces, in the order of their padlocks shown
         self.drag_elements = True    # (0.427) a drag that starts on an element moves it («Arrastar elementos»)
         self._press_obj = None       # (0.427) the element the button was pressed on (to drag it), or None
         self._drag = None            # (0.427) the Move tool moving what is dragged, while the button is held
@@ -626,9 +629,11 @@ class SelectTool(Tool):
             if grips is not None:
                 self._grip_segments, self._dims, self._ann_grips = [], [], []
                 self.viewport.show_temp_dims([])
-                string, ends, middles, kinds = grips
+                string, ends, middles, kinds, rings, locks = grips
                 self._dim_grips = (string, len(ends), kinds)
-                self.viewport.show_grips(ends, middles)
+                self._dim_locks = [d for _p, _shut, _side, d in locks]
+                self.viewport.show_grips(ends, middles, gaps=rings,
+                                         locks=[(p, shut, side) for p, shut, side, _d in locks])
                 return
         anns = [a for a in self.viewport.selected_annotations if a in self.doc.annotations]
         if anns and not self.viewport.selection:           # (0.191) drawings in the view: a grip on each point
@@ -997,7 +1002,9 @@ class SelectTool(Tool):
 
     def _string_grips(self, dims):
         """(the string, its witness grips (squares), its middles (diamonds): its line's and each value's, what each
-        middle is) of the string of the first dimension chosen (a linear one), or None."""
+        middle is) of the string of the first dimension chosen (a linear one), or None — (0.595) and its witness lines'
+        rings (where they start, by the element), its padlocks [(where, locked?, its side, its dimension)]."""
+        from ..core import dim_layout
         from ..model import dim_edit
         first = next((d for d in dims if d.vertex is None), None)
         if first is None:
@@ -1030,7 +1037,40 @@ class SelectTool(Tool):
             if d in texts:
                 middles.append(texts[d])
                 kinds.append(("text", d))
-        return string, ends, middles, kinds
+        # (0.595, as Revit's) each witness line: its square in its middle (to another reference), a ring at its end by
+        # the element (the gap); each piece: its padlock, on the far side of the line from its value
+        try:
+            scale = self.doc.view_settings(self.viewport.current_view()).scale or 100
+        except Exception:
+            scale = 100
+        project = getattr(self.doc, "dim_style", None)
+        squares, rings = [], []
+        for k, _p in enumerate(ends):
+            seen = dim_edit.witness_line(self.doc, string, k, plane)
+            if seen is None:
+                squares.append(ends[k])
+                rings.append(ends[k])
+                continue
+            flat, on_line, way, own, reach = seen
+            if own is None:
+                users = dim_edit.witness_points(self.doc, string)[k][1]
+                st = dim_layout.clean(dims_model.style_of(project, users[0][0]))
+                own = (reach - min(st["witness_length"] * scale / 1000.0, reach)) if st["witness"] == "fixed" \
+                    else min(st["witness_gap"] * scale / 1000.0, reach)
+            start = flat + way * min(own, reach)
+            rings.append(start)
+            squares.append((start + on_line) / 2 if reach - own > 1e-6 else on_line)
+        locks = []
+        for d in string:
+            a, b = dims_model.ends(self.doc, d)
+            _p1, _p2, l1, l2, length = dims_model.placed(a, b, dims_model.line_point(self.doc, d), origin, u, v,
+                                                         d.direction)
+            if length < 1e-9:
+                continue
+            dd = dim_layout.reading((l2 - l1) / length)
+            up2 = np.array((-dd[1], dd[0]))
+            locks.append((to3((l1 + l2) / 2), d.lock is not None, -(u * up2[0] + v * up2[1]), d))
+        return string, squares, middles, kinds, rings, locks
 
     def _start_dim_move(self, grip, x, y):
         string, n_ends, kinds = self._dim_grips
@@ -1039,6 +1079,9 @@ class SelectTool(Tool):
         if grip[0] == "end":
             base = self.viewport.grips[0][grip[1]].copy()
             self._move = _DimMove("witness", string, grip[1], base, (x, y), paper)
+        elif grip[0] == "gap":                            # (0.595) a witness line's end: nearer the element, or further
+            base = self.viewport.grips[4][grip[1]].copy()
+            self._move = _DimMove("gap", string, grip[1], base, (x, y), paper)
         else:
             kind, dim = kinds[grip[1]]
             base = self.viewport.grips[1][grip[1]].copy()
@@ -1092,6 +1135,21 @@ class SelectTool(Tool):
         move.target, move.ref = target, None
         if move.kind in ("text", "line"):
             self._dim_snap(move)
+            return
+        if move.kind == "gap":                            # (0.595) along its witness line, from the element to the line
+            from ..model import dim_edit
+            seen = dim_edit.witness_line(self.doc, move.dims, move.index, self.viewport.view_plane())
+            if seen is None:
+                return
+            flat, on_line, way, _own, reach = seen
+            gap = float(np.clip((target - flat) @ way, 0.0, reach))
+            if gap * 1.0 < DIM_SNAP_PX * self.viewport.world_per_pixel(flat):
+                gap = 0.0                                 # (back on the element: snapped there)
+            move.target = flat + way * gap
+            move.gap = gap
+            self.viewport.show_polygon([], segments=[move.target, on_line], colors=[PREVIEW] * 2)
+            self.viewport.show_marker(move.target)
+            self.viewport.show_label(format_length(gap, decimal_sep()), move.target)
             return
         segs = [move.base, target]
         tip = ""
@@ -1197,6 +1255,9 @@ class SelectTool(Tool):
             shift = p - move.mid2
             dim_edit.move_text(self.doc, move.dims[0], (float(shift[0]), float(shift[1])), t("cmd.dim_move_text"))
             self.host.message(t("info.dim_text_moved"))
+        elif move.kind == "gap":                          # (0.595) the witness line's end where it was let go
+            dim_edit.set_gap(self.doc, move.dims, move.index, getattr(move, "gap", None), t("cmd.dim_gap"))
+            self.host.message(t("info.dim_gap_moved"))
         else:
             ref = move.ref
             hung = dim_refs.hang(self.doc, ref.guid, ref.point, ref.kind) if ref is not None and ref.guid else None
@@ -1213,6 +1274,17 @@ class SelectTool(Tool):
             return False
         self.host.edit_dimension_value(dim, chosen[0])
         return True
+
+    def toggle_dim_lock(self, dim):
+        """(0.595, Revit's padlock) A piece of the string chosen locked at its length now — or freed. One undo step."""
+        from ..model import dim_edit
+        string = set(self._dim_grips[0]) if self._dim_grips is not None else {dim}
+        shut = dim.lock is None
+        if dim_edit.set_lock(self.doc, [dim], shut, t("cmd.dim_lock" if shut else "cmd.dim_unlock")):
+            value = dims_model.text(dim.lock if shut else (dim_edit.measured(self.doc, dim) or 0.0), decimal_sep())
+            self.host.message(t("info.dim_locked" if shut else "info.dim_unlocked", v=value))
+        self.viewport.select_dimensions({d for d in string if d in self.doc.dimensions})
+        self._refresh_dims(keep=False)
 
     def witness_at(self, x, y):
         """(0.402) The witness grip of the dimension string chosen under (x, y): its index, or None."""
@@ -1996,6 +2068,11 @@ class SelectTool(Tool):
         if handle is not None:
             self._box_drag = (*handle, self.viewport.box_handle_point(*handle).copy())
             return
+        if self._dim_grips is not None and self._dim_locks:
+            k = self.viewport.dim_lock_at(x, y)           # (0.595) a piece's padlock: shut, or open again
+            if k is not None and k < len(self._dim_locks):
+                self.toggle_dim_lock(self._dim_locks[k])
+                return
         grip = self.viewport.grip_at(x, y)                # a grip of the lines / grid axes selected: move it
         if grip is None and self._door_flips is not None:
             k = self._flip_at(x, y)                       # (0.404) anywhere along a door's arrow, not its dot only
@@ -2122,6 +2199,7 @@ class SelectTool(Tool):
         """In a plan, a click on a section's or an elevation's head says what it is; a second one at once (a
         double click) opens that view, as Revit's. True if it was a head."""
         ref = self.viewport.mark_at(x, y) if self.viewport.current_view() is not None else None
+        self.chosen_mark = ref                            # (0.585: what H hides when no element is selected)
         if ref is None:
             return False
         now = time.monotonic()

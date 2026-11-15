@@ -29,11 +29,21 @@ class LiveSession(Session):
     def doc(self):
         return self.window.doc
 
+    def _nothing_to_lose(self):
+        """(0.584) The AI opens or starts a model in the window only when nothing of the user's is lost by it: the
+        model there with changes not saved — refused, said how to go on (never the «Guardar?» question put on the
+        user's screen by a call of the AI)."""
+        if self.window.doc.modified:
+            raise ToolError("the window's model has changes not saved: file save it first (or the user closes it)")
+
     def new_model(self):
-        raise ToolError("in the window the user opens or starts models (File)")
+        self._nothing_to_lose()
+        self.window.new_document()
 
     def open_model(self, path):
-        raise ToolError("in the window the user opens or starts models (File)")
+        self._nothing_to_lose()
+        if not self.window.open_path(path):
+            raise ToolError("not opened: {}".format(path))
 
     def save_model(self, path):
         self.window.save_to(path)

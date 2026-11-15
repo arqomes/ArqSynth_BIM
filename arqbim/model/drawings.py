@@ -19,6 +19,7 @@ from . import graphic_styles as styles_model
 from . import material_looks
 from . import seen_joins
 from . import symbols as marks_model
+from . import view_templates as templates_model
 
 MATERIAL_CUT = "mat:"  # (0.314) a fill's hatch for a material cut with its own patterns (as ifc.model.MATERIAL_CUT)
 EMPTY_CUT = "colour:#ffffff"   # (0.315) what is cut, empty: white, its outline only (a view style's)
@@ -210,6 +211,8 @@ def _ask_ifc(doc, method, guids, **options):
 def _shown(doc, obj, settings):
     """Is this element in a view with these settings (its template: classes and phases hidden)?"""
     if obj.ifc_class in settings.hidden:
+        return False
+    if obj.id in getattr(settings, "hide", ()):        # (0.585: hidden in this view — H)
         return False
     if controls.has(doc, obj.id, "no_print"):
         return False                                    # (0.524: the navigator's printer off)
@@ -701,8 +704,10 @@ def _add_dimensions(doc, drawing, view, origin, u, v):
     """The view's dimensions, in the project's dimension style (0.124) — and what is drawn in it (0.120)."""
     style = dims_model.clean_style(getattr(doc, "dim_style", None))
     drawing.dim_style = style
+    hide = doc.view_settings(view).hide if view is not None else ()             # (0.585: hidden in the view)
     drawing.callouts = [(tuple(d.rect), marks_model.short_tag(d.name)) for d in getattr(doc, "details", ())
-                        if view is not None and tuple(d.parent) == tuple(view)]                # (0.133)
+                        if view is not None and tuple(d.parent) == tuple(view)
+                        and templates_model.mark_key("detail", d.uid) not in hide]             # (0.133)
     drawing.graphic_style = styles_model.clean(getattr(doc, "graphic_style", None))     # (0.126)
     for dim in doc.dimensions_of(view):
         if dim.vertex is not None:                  # (an angular one, 0.122)
@@ -769,8 +774,8 @@ def plan(doc, storey, title, cut_height=None, underlay=True):
                      for a in getattr(doc, "grids", ())]
     # (0.121) the sections' lines and the elevations' marks, the north arrow
     letters = dict(zip(("N", "E", "S", "W"), t("cube.letters").split()))
-    drawing.marks = marks_model.section_marks(doc) + marks_model.elevation_marks(doc, letters,
-                                                                                 marks_model.plan_box(doc, storey))
+    drawing.marks = [m for m in marks_model.section_marks(doc) + marks_model.elevation_marks(
+        doc, letters, marks_model.plan_box(doc, storey)) if templates_model.mark_key(m.kind, m.ref) not in settings.hide]
     drawing.north = True
     drawing.rooms = room_labels(doc, storey)                         # (0.125)
     drawing.above = services_above(doc, storey, level + cut_height, settings)       # (0.135)

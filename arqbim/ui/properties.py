@@ -213,6 +213,31 @@ class StepEdit(QtWidgets.QLineEdit):
 
 
 class PropertiesPanel(QtWidgets.QDockWidget):
+    pending = None              # (0.587) the window's: the rows of a click not made yet, made now (see main_window)
+
+    def _flush(self):
+        if self.pending is not None and not getattr(self, "_building", False):
+            self.pending()
+
+    @property
+    def tree(self):
+        """The rows — (0.587) the ones of the last click, should they be still to make."""
+        self._flush()
+        return self._tree
+
+    @tree.setter
+    def tree(self, value):
+        self._tree = value
+
+    @property
+    def editors(self):
+        self._flush()
+        return self._editors
+
+    @editors.setter
+    def editors(self, value):
+        self._editors = value
+
     def __init__(self, parent, quick=False):
         """quick (0.354): the TAB's quick edit's (ui/quick_edit.py) — its type on top and its «Parâmetros» rows only,
         no search nor materials' browser; its page (`content`) is put over the view, not docked."""
@@ -409,7 +434,9 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                     break
         self.tree.insertTopLevelItem(at, item)
         item.setFirstColumnSpanned(True)
-        item.setExpanded(True)
+        # (0.587) an element's rows put in a folded group, opened once all are in (_done): each row put in an open one
+        # had the tree lay out again every row already there — a window's 53 rows, 50 ms of a click
+        item.setExpanded(not getattr(self, "_building", False))
         self._group = item
         return item
 
@@ -870,6 +897,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def text(self):
         """All rows as plain text, editors included (used by tests) — (0.313) the type on top first."""
+        self._flush()
         out = ["{}: {}".format(t("props.type"), self.type_combo.currentText())] if self.type_combo is not None else []
         it = QtWidgets.QTreeWidgetItemIterator(self.tree)
         while it.value():
@@ -893,6 +921,13 @@ class PropertiesPanel(QtWidgets.QDockWidget):
     # ------------------------------------------------------------ content
 
     def show_selection(self, doc, ids):
+        self._building = True                        # (0.587: its groups opened at the end, see _begin)
+        try:
+            self._show_selection(doc, ids)
+        finally:
+            self._building = False
+
+    def _show_selection(self, doc, ids):
         self._clear()
         ids = [i for i in ids if doc.get(i) is not None]
         if not ids:
@@ -1222,6 +1257,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                                                                  unit)), bold=True)
         if linear:
             self._check_row(t("props.dim_eq"), "dim_eq", list(linear), all(d.eq for d in linear))
+            # (0.595) Revit's padlock, for the pieces chosen (on the screen: one beside each piece)
+            self._check_row(t("props.dim_lock"), "dim_lock", list(linear), all(d.lock is not None for d in linear))
         self._begin(t("props.g.dim_text"))
         notes = [d.note or {} for d in linear] or [{}]
         keys = (("override", "props.dim_override"),) if one is not None else ()
@@ -1370,6 +1407,13 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         if kind in ("plan", "section", "elevation"):       # (0.315) a drawing's: none — lines, as always — or one
             self._choice_combo(t("props.view_style"), "view_style", view,
                                [(t("props.view_style.none"), None)] + styles, s.drawn_style)
+        # (0.590) Revit's «Opções de exibição gráfica: Editar…» — its window (the light, the shadows, the background…)
+        item = self._row(t("props.view_graphics"), "")
+        button = QtWidgets.QPushButton(t("props.view_graphics_edit"))
+        button.setToolTip(t("props.view_graphics_tip"))
+        button.clicked.connect(lambda _c=False: self._emit("view_graphics", view, True))
+        self.tree.setItemWidget(item, 1, button)
+        self.editors["view_graphics"] = button
         if kind == "3d":                                   # its look (0.63): its own, template or not
             self._choice_combo(t("props.view_style"), "view_style", view, styles, s.style)
             self._choice_combo(t("props.view_projection"), "view_axonometric", view,

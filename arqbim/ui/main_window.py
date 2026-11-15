@@ -89,6 +89,7 @@ WINDOW_WAIT_S = 1.0          # the most the reading thread waits for the window 
 UNIT_CHARS = set("xmc")  # accepted once a number has been started ("320cm", "3x4")
 THUMB_RENDER_PX = 384        # (0.363) a scene drawn this wide for its thumbnail…
 THUMB_PX = (320, 180)        # …cut to 16:9 and made this size (the Presentation makes its own about 384 wide)
+PROPS_LATEST_MS = 120        # (0.587) the Properties of a click shown after the view's next image — at the latest this
 
 
 def _thumbnail_jpeg(image, size=THUMB_PX, quality=82):
@@ -327,6 +328,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tools["platform_outline"] = PlatformOutlineTool(self)     # (Editar plataforma, 0.204)
         self.tools["facade_image"] = FacadeImageTool(self)     # (no button: an image put on a facade, 0.208)
         self.tools["crop_image"] = CropImageTool(self)         # (no button: a part of an image kept, 0.209)
+        from ..tools.crop_view import CropViewTool
+        self.tools["crop_view"] = CropViewTool(self)           # (0.585: the view control bar's crop region)
+        self.reveal_hidden = False                             # (0.585) «Revelar elementos ocultos» on
         self.tools["wall_profile"] = WallProfileTool(self)     # (no button: Editar perfil of a wall, 0.109)
         self.tools["roof_blocks"] = RoofBlocksTool(self)       # (no button: a roof's blocks in the 3D view, 0.385)
         self.tools["pres_label"] = LabelPlaceTool(self)        # (no button: the Presentation tab's labels, 0.485)
@@ -395,7 +399,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.477, the owner: «a tabela deve ser gerada na tela e não no rodapé») a table is a tab's page over the canvas,
         # as a sheet is; the tables are chosen in the side panel «Tabelas»
         self.schedules_panel = schedules.dock(self.centralWidget())
-        self._central_layout.addWidget(self.schedules_panel, 1)
+        self._central_add(self.schedules_panel, 1)
         sp = self.schedules_panel
         sp.on_edit, sp.on_frame = self._on_property_edit, self._frame_from_tree
         sp.on_select = lambda ids: self._select_from_tree(self._circuit_points(ids))      # (a circuit: its points)
@@ -459,7 +463,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.verifier.on_result = lambda result: vpanel.show_result(self.doc, result)
         self.panels_menu.addAction(vpanel.toggleViewAction())
         self.doc.subscribe(lambda changed, removed: self.verifier.changed())
-        self.viewport.selection_listeners.append(lambda ids: self._refresh_properties())
+        self.viewport.selection_listeners.append(lambda ids: self._refresh_properties_soon())         # (0.587)
+        self.props.pending = self._flush_properties
         self.viewport.axes_listeners.append(lambda axes: self._refresh_properties())
         self.viewport.selection_listeners.append(lambda ids: self.tree_panel.show_selection(ids))
         self.viewport.selection_listeners.append(lambda ids: self.schedules_panel.show_selection(ids))
@@ -546,8 +551,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_copy_clip = self._action(t("act.copy_clip"), lambda: self.copy_to_clipboard(), ["Ctrl+C"],
                                           icon=icons.copy_clip_icon())
         self.act_paste = self._action(t("act.paste"), lambda: self.paste(), ["Ctrl+V"], icon=icons.paste_icon())
-        # (0.525, as Blender's: Alt+H reveal, Shift+H hide the others, and Ctrl+H hide — H alone is the Pan)
-        self.act_hide_sel = self._action(t("act.hide_sel"), lambda: self.hide_keys("hide"), ["Ctrl+H"])
+        # (0.525, as Blender's: Alt+H reveal, Shift+H hide the others, and Ctrl+H hide — (0.585, the owner: «O H
+        # oculta, ALT+H revela. SHIFT+H isola elemento») H alone hides now, in the view shown; the Pan has no letter)
+        self.act_hide_sel = self._action(t("act.hide_sel"), lambda: self.hide_keys("hide"), ["H", "Ctrl+H"])
         self.act_isolate = self._action(t("act.isolate"), lambda: self.hide_keys("isolate"), ["Shift+H"])
         self.act_reveal = self._action(t("act.reveal"), lambda: self.hide_keys("show_all"), ["Alt+H"])
         self.act_paste_storeys = self._action(t("act.paste_storeys"), lambda: self.paste_on_storeys(),
@@ -944,7 +950,7 @@ class MainWindow(QtWidgets.QMainWindow):
         keys = {"select": "Space", "line": "L", "rectangle": "R", "push_pull": "P", "move": "M", "rotate": "Q",
                 "tape": "T", "wall": "W", "slab": "", "column": "", "beam": "", "footing": "", "door": "D",
                 "window": "J", "pipe": "", "duct": "", "grid": "", "section": "", "dimension": "C",
-                "orbit": "O", "pan": "H", "zoom": "Z", "zoom_window": "Ctrl+Shift+W",      # (as SketchUp's, 0.78)
+                "orbit": "O", "pan": "", "zoom": "Z", "zoom_window": "Ctrl+Shift+W",      # (as SketchUp's, 0.78)
                 "position_camera": "", "look_around": "", "walk": "", "room": "", "ramp": "", "split_wall": "",
                 "corner_walls": "", "align": "", "mirror": "", "roof": "", "drain": "", "roof_opening": "",
                 "stair": "", "railing": "", "curtain_wall": "", "ceiling": "", "wall_finish": "", "light": "", "draft": "", "detail": "",
@@ -1663,8 +1669,8 @@ class MainWindow(QtWidgets.QMainWindow):
         nav.addActions([self.tool_actions["position_camera"], self.tool_actions["look_around"],
                         self.tool_actions["walk"]])
         self.navigation_bar = nav
-        self.statusBar().addPermanentWidget(nav)
         self._build_footer()
+        self._build_view_control(nav)
         # the contextual bar (0.85; the selection bar of 0.75 is its Select part), over the view
         bar = context_bar.ContextBar(t("menu.context"), self)
         bar.setObjectName("context")
@@ -1687,25 +1693,12 @@ class MainWindow(QtWidgets.QMainWindow):
         bar = QtWidgets.QToolBar(t("foot.title"), self)
         bar.setObjectName("footer_view")
         bar.setMovable(False)
-        bar.setIconSize(QtCore.QSize(20, 20))
-        bar.setStyleSheet("QToolBar#footer_view { border: none; background: transparent; spacing: 1px; }"
-                          " QToolButton { padding: 0 3px; }")
+        bar.setIconSize(QtCore.QSize(18, 18))
+        bar.setStyleSheet("QToolBar#footer_view { border: none; background: transparent; spacing: 0px; }"
+                          " QToolButton { padding: 0 2px; }")
         self.footer_bar = bar
-        self.orientation_button = self._footer_button(bar, "orientation", t("tip.foot.orientation"),
-                                                      icon=icons.orientation_icon())
-        menu = self.orientation_button.menu()
-        menu.addAction(t("cube.menu.home"), self.go_home_view)
-        menu.addSeparator()
-        for entry in self.ORIENTATIONS:
-            if entry is None:
-                menu.addSeparator()
-                continue
-            kind, key = entry
-            menu.addAction(t("foot.view." + kind) + ("\t" + key if key else ""), lambda k=kind: self.set_view(k))
-        self._style_icons = {}
-        self.style_button = self._footer_button(bar, "style", t("tip.foot.style_3d"))
-        self.style_button.menu().aboutToShow.connect(self._fill_style_menu)
-        self._fill_style_menu()
+        # (0.585, the owner: «escala, nível de detalhe, caminho de sol, render, recortar vista, exibir região de
+        # recorte, revelar elementos ocultos, navegadores na linha de cima») in Revit's view control bar's order
         self.scale_button = self._footer_button(bar, "scale", t("tip.foot.scale"), text="1:100")
         self.scale_button.menu().aboutToShow.connect(self._fill_scale_menu)
         # (0.445) the drawing's detail level beside its scale, as in Revit's view control bar: Coarse, Medium, Fine
@@ -1719,6 +1712,23 @@ class MainWindow(QtWidgets.QMainWindow):
             act.setData(level)
             act.setCheckable(True)
             group.addAction(act)
+        self._style_icons = {}
+        self.style_button = self._footer_button(bar, "style", t("tip.foot.style_3d"))
+        self.style_button.menu().aboutToShow.connect(self._fill_style_menu)
+        self._fill_style_menu()
+        self._build_view_buttons(bar)                   # (0.585: sun, render, crop, hide, reveal)
+        bar.addSeparator()
+        self.orientation_button = self._footer_button(bar, "orientation", t("tip.foot.orientation"),
+                                                      icon=icons.orientation_icon())
+        menu = self.orientation_button.menu()
+        menu.addAction(t("cube.menu.home"), self.go_home_view)
+        menu.addSeparator()
+        for entry in self.ORIENTATIONS:
+            if entry is None:
+                menu.addSeparator()
+                continue
+            kind, key = entry
+            menu.addAction(t("foot.view." + kind) + ("\t" + key if key else ""), lambda k=kind: self.set_view(k))
         self.act_ground_grid = QtGui.QAction(icons.ground_grid_icon(), t("props.view_grid"), self)
         self.act_ground_grid.setCheckable(True)
         self.act_ground_grid.triggered.connect(lambda on: self._footer_edit("view_grid", bool(on)))
@@ -1732,7 +1742,6 @@ class MainWindow(QtWidgets.QMainWindow):
             group.addAction(act)
         saved = QtCore.QSettings("ArqSynth", "ArqSynth BIM").value("unidades/comprimento", "m")
         self.set_units(saved if saved in units_core.LENGTH_UNITS else "m", remember=False)
-        self.statusBar().addPermanentWidget(bar)
         if str(QtCore.QSettings("ArqSynth", "ArqSynth BIM").value("ia/ligacao", "false")).lower() == "true":
             QtCore.QTimer.singleShot(0, lambda: self.set_ai_link(True))      # (0.269: on, as it was left)
 
@@ -1752,6 +1761,326 @@ class MainWindow(QtWidgets.QMainWindow):
         button.setMenu(QtWidgets.QMenu(button))
         bar.addWidget(button)
         return button
+
+    # ------------------------------------------------------------ the view control bar (0.585)
+
+    def _build_view_buttons(self, bar):
+        """(0.585) As Revit's view control bar, after the scale, the detail level and the style: the sun path and the
+        shadows, Render, Recortar vista, Exibir região de recorte, ocultar / isolar, Revelar elementos ocultos."""
+        self.sun_button = self._footer_button(bar, "sun", t("tip.foot.sun_3d"), icon=icons.sun_path_icon())
+        menu = self.sun_button.menu()
+        self.act_sun_path = menu.addAction(t("foot.sun.path"), lambda: self.toggle_view_flag("sun_path"))
+        self.act_sun_path.setCheckable(True)
+        self.act_view_shadows = menu.addAction(t("foot.sun.shadows"), lambda: self.toggle_view_flag("shadows"))
+        self.act_view_shadows.setCheckable(True)
+        menu.addSeparator()
+        # (0.590, the owner: «Preciso de opções de exibição gráfica») Revit's Graphic Display Options, for the view
+        self.act_graphic_display = menu.addAction(t("act.graphic_display"), lambda: self.graphic_display())
+        menu.addAction(t("foot.sun.settings"), self.edit_view_styles)
+        menu.addAction(t("foot.sun.site"), self.site_location)
+        # (0.590, the owner: «quero ter ícone para ligar e desligar sol, não somente em 3D, mas em plantas, alçados e
+        # cortes») Revit's «Sombras ativadas/desativadas» beside the sun path: one click, in any view
+        self._shadow_icons = {on: icons.shadows_icon(on) for on in (False, True)}
+        self.act_shadows_button = QtGui.QAction(self._shadow_icons[False], t("foot.sun.shadows"), self)
+        self.act_shadows_button.setCheckable(True)
+        self.act_shadows_button.triggered.connect(lambda _on=False: self.toggle_view_flag("shadows"))
+        bar.addAction(self.act_shadows_button)
+        self.act_view_render =QtGui.QAction(icons.render_teapot_icon(), t("act.render"), self)
+        self.act_view_render.setToolTip(t("tip.foot.render"))
+        self.act_view_render.triggered.connect(lambda _on=False: self.render_realistic())
+        bar.addAction(self.act_view_render)
+        self._crop_icons = {on: icons.crop_view_icon(on) for on in (False, True)}
+        self.act_crop_view = QtGui.QAction(self._crop_icons[False], t("props.view_crop"), self)
+        self.act_crop_view.setCheckable(True)
+        self.act_crop_view.triggered.connect(lambda _on=False: self.toggle_crop())
+        bar.addAction(self.act_crop_view)
+        self._crop_shown_icons = {on: icons.crop_region_icon(on) for on in (False, True)}
+        self.act_crop_shown = QtGui.QAction(self._crop_shown_icons[False], t("tip.foot.crop_shown"), self)
+        self.act_crop_shown.setCheckable(True)
+        self.act_crop_shown.triggered.connect(lambda _on=False: self.toggle_view_flag("crop_shown"))
+        button = QtWidgets.QToolButton(bar)
+        button.setObjectName("footer_crop_shown")
+        button.setAutoRaise(True)
+        button.setDefaultAction(self.act_crop_shown)
+        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        menu = QtWidgets.QMenu(button)
+        menu.addAction(t("foot.crop.adjust"), lambda: self.set_tool("crop_view"))
+        menu.addAction(t("foot.crop.reset"), lambda: self.set_crop_region(None))
+        button.setMenu(menu)
+        bar.addWidget(button)
+        self.crop_shown_button = button
+        self.hide_button = self._footer_button(bar, "hide", t("tip.foot.hide_menu"), icon=icons.hide_isolate_icon())
+        menu = self.hide_button.menu()
+        menu.addAction(t("foot.hide.hide"), lambda: self.hide_keys("hide"))
+        menu.addAction(t("foot.hide.isolate"), lambda: self.hide_keys("isolate"))
+        menu.addAction(t("foot.hide.reveal"), lambda: self.hide_keys("show_all"))
+        self._reveal_icons = {on: icons.reveal_hidden_icon(on) for on in (False, True)}
+        self.act_reveal_mode = QtGui.QAction(self._reveal_icons[False], t("foot.hide.reveal_mode"), self)
+        self.act_reveal_mode.setCheckable(True)
+        self.act_reveal_mode.setToolTip(t("tip.foot.reveal"))
+        self.act_reveal_mode.triggered.connect(lambda on: self.set_reveal_hidden(bool(on)))
+        bar.addAction(self.act_reveal_mode)
+        menu = self.hide_button.menu()
+        menu.addSeparator()
+        menu.addAction(self.act_reveal_mode)
+
+    def _build_view_control(self, nav):
+        """(0.585, the owner: «o rodapé precisa de 2 níveis… o CTE na linha de baixo») The footer in two rows: under
+        the view (as wide as it), the view's controls and the navigation — Revit's view control bar —; the status bar
+        under the window keeps the CTE, the tool's step, the storey and the Measurements."""
+        strip = QtWidgets.QWidget(self.centralWidget())
+        strip.setObjectName("view_control")
+        strip.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        row = QtWidgets.QHBoxLayout(strip)
+        row.setContentsMargins(4, 1, 4, 1)
+        row.setSpacing(4)
+        # (the view's controls first: when the view is narrow, the navigation folds into its «»» — not they)
+        self.footer_bar.setSizePolicy(QtWidgets.QSizePolicy.Policy.Minimum, QtWidgets.QSizePolicy.Policy.Preferred)
+        row.addWidget(self.footer_bar)
+        self.reveal_label = QtWidgets.QLabel(t("vcb.reveal_on"))
+        self.reveal_label.setObjectName("reveal_label")
+        self.reveal_label.setStyleSheet("QLabel#reveal_label { color: #d42ad4; font-weight: 700; padding: 0 6px; }")
+        self.reveal_label.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Preferred)
+        self.reveal_label.setMinimumWidth(60)
+        self.reveal_label.setToolTip(t("tip.foot.reveal"))
+        self.reveal_label.hide()
+        row.addWidget(self.reveal_label, 1)
+        nav.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Preferred)
+        nav.setMinimumWidth(40)
+        row.addWidget(nav, 2)
+        strip.setStyleSheet(self._view_control_style())
+        self._central_layout.addWidget(strip)
+        self.view_control = strip
+        # (0.586) the footer's menus — both rows — open upwards, not under the screen's foot (the taskbar); once the
+        # window is built (the status bar's own buttons, the CTE's, are put in after)
+        QtCore.QTimer.singleShot(0, lambda: menus.footer_up(self.view_control, self.statusBar()))
+
+    @staticmethod
+    def _view_control_style():
+        return "QWidget#view_control {{ background: {}; border-top: 1px solid {}; }}".format(
+            theme.colour("footer").name(), theme.colour("line").name())
+
+    def _central_add(self, widget, stretch=0):
+        """(0.585) A page in the middle (a sheet, a table, the start page, the scenes' player): over the view control
+        bar, which stays the last row."""
+        layout = self._central_layout
+        at = layout.indexOf(getattr(self, "view_control", None)) if hasattr(self, "view_control") else -1
+        if at < 0:
+            layout.addWidget(widget, stretch)
+        else:
+            layout.insertWidget(at, widget, stretch)
+
+    def _view_shown_key(self):
+        """(0.585) The view the view control bar and H work on: the one shown (the live 3D view's key in 3D), None on a
+        sheet, a table, the start page."""
+        return self._footer_view()
+
+    def toggle_view_flag(self, flag):
+        """(0.585) A view control bar's switch on the view shown: its sun path, its shadows, its crop region shown.
+        One undo step."""
+        view = self._footer_view()
+        if view is None:
+            return False
+        s = self.doc.view_settings(view)
+        on = not getattr(s, flag)
+        if flag == "crop_shown" and on and s.crop_rect is None:        # (a region to show: one round the model)
+            rect = self._default_crop(view)
+            if rect is None:
+                self.message(t("hint.crop_view.plan"), warning=True)
+                self._sync_footer()
+                return False
+            self.doc.set_view_props(view, crop=list(rect), crop_off=True, crop_shown=True)
+        else:
+            self.doc.set_view_props(view, **{flag: on})
+        self._refresh_view_settings()
+        self._sync_footer()
+        return True
+
+    def _default_crop(self, view):
+        """(0.585) A crop region round the plan's building and its dimensions, 1,5 m beyond — None out of a plan."""
+        if view is None or view[0] != "plan":
+            return None
+        from ..model import symbols as marks_model
+        box = marks_model.plan_box(self.doc, view[1])
+        if box is None:
+            return (-10.0, -10.0, 10.0, 10.0)
+        lo, hi = box
+        return (float(lo[0]) - 1.5, float(lo[1]) - 1.5, float(hi[0]) + 1.5, float(hi[1]) + 1.5)
+
+    def toggle_crop(self):
+        """(0.585) Recortar vista: a plan's crop on or off (its region kept); the first time, a region round the
+        model. One undo step."""
+        view = self._footer_view()
+        if view is None or view[0] != "plan":
+            self.message(t("hint.crop_view.plan"), warning=True)
+            self._sync_footer()
+            return False
+        s = self.doc.view_settings(view)
+        if s.crop_rect is None:
+            self.doc.set_view_props(view, crop=list(self._default_crop(view)), crop_off=None)
+        else:
+            self.doc.set_view_props(view, crop_off=s.crop is not None)
+        self._refresh_view_settings()
+        self._sync_footer()
+        return True
+
+    def set_crop_region(self, rect):
+        """(0.585) A plan's crop region drawn again (the two clicks of «Ajustar região de recorte»), or None: round the
+        model again — its crop on and shown. One undo step."""
+        view = self._footer_view()
+        if view is None or view[0] != "plan":
+            self.message(t("hint.crop_view.plan"), warning=True)
+            return False
+        rect = rect or self._default_crop(view)
+        self.doc.set_view_props(view, crop=[float(c) for c in rect], crop_off=None, crop_shown=True)
+        self._refresh_view_settings()
+        self._sync_footer()
+        self.message(t("info.crop_set"))
+        return True
+
+    def graphic_display(self, view=None):
+        """(0.590, the owner: «Preciso de opções de exibição gráfica») Revit's Graphic Display Options for the view
+        shown (or `view`): its window, each change seen at once, kept with OK / Aplicar. Returns the window."""
+        view = tuple(view) if view is not None else self._footer_view()
+        if view is None:
+            self.message(t("err.hide_no_view"), warning=True)
+            return None
+        from .graphic_display import GraphicDisplay
+        window = GraphicDisplay(self, view)
+        window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.graphic_display_window = window
+        window.open()
+        return window
+
+    def preview_graphics(self, view, values):
+        """(0.590) The graphic display options' window being changed: the view shown as it says (nothing kept yet) —
+        values None: as the view is kept."""
+        if view != (self.viewport.current_view() or self._live_3d()):
+            return
+        if values is None:
+            self._apply_look()
+            self._apply_shown()
+            return
+        vp = self.viewport
+        if view[0] == "3d" or view == self._live_3d():
+            s = self.doc.view_settings(view)
+            vp.set_look(values["style"] or "shaded", values["edges"], s.grid, s.axonometric)
+        else:
+            vp.set_cut_style(values["style"])
+        vp.set_display(values["display"])
+        vp.set_sun(shadows=values["shadows"], path=values["sun_path"])
+
+    def apply_graphics(self, view, values):
+        """(0.590) The graphic display options kept with the view — or with its view template when the template
+        carries them (its style too, when it gives one). One undo step; False if nothing changed."""
+        view = tuple(view)
+        doc = self.doc
+        tpl = doc.template_of(view)
+        changes = {}
+        if not (tpl is not None and getattr(tpl, "style", None)):
+            style = values["style"]
+            changes["style"] = None if view[0] == "3d" and style == "shaded" else style
+        if view[0] == "3d":
+            changes["edges"] = None if values["edges"] else False
+            changes["sun_path"] = bool(values["sun_path"])
+        if not (tpl is not None and tpl.display is not None):
+            changes["shadows"] = bool(values["shadows"])
+            changes["display"] = templates_model.display_kept(values["display"])
+        done = doc.set_view_props(view, **changes)
+        self._refresh_view_settings()
+        self._refresh_properties()
+        if done:
+            self.message(t("info.graphic_display", view=self._view_tab_label(view)))
+        return done
+
+    def set_reveal_hidden(self, on):
+        """(0.585) «Revelar elementos ocultos», as Revit's light bulb: what is hidden in the view shown (H, the
+        navigator's eyes) drawn in magenta, to be picked and shown again with Alt+H."""
+        self.reveal_hidden = bool(on)
+        self._apply_shown()
+        self._sync_footer()
+
+    def _apply_shown(self, view=False):
+        """(0.585) The view shown's hidden elements and symbols, its crop region drawn, its sun (3D). view: the one
+        being shown (None: the 3D view) — False: the viewport's (while a view is being changed, it may still say the
+        one before)."""
+        if not hasattr(self, "viewport"):
+            return
+        if view is False:
+            view = self.viewport.current_view()
+        key = view or self._live_3d()
+        s = self.doc.view_settings(key)
+        plan = view is not None and view[0] == "plan"
+        self.viewport.set_view_hidden(s.hide, reveal=self.reveal_hidden,
+                                      crop_frame=s.crop_rect if plan and s.crop_shown else None)
+        in_3d = view is None
+        try:
+            site = tuple(self.doc.ifc.site_location()[:2])
+        except (AttributeError, RuntimeError, TypeError):
+            site = None
+        self.viewport.set_display(s.display)                            # (0.590: its graphic display options)
+        self.viewport.set_sun(shadows=s.shadows, path=s.sun_path and in_3d,      # (0.590: shadows in any view)
+                              site=site if site != self.viewport.sun_site else None)
+        if hasattr(self, "reveal_label"):
+            self.reveal_label.setVisible(self.reveal_hidden)
+
+    def _hidden_pick(self):
+        """(0.585) What H / Alt+H work on: the elements selected (in the view, else in the navigator) and the view's
+        symbol clicked last, when no element is."""
+        ids = [i for i in self.viewport.selection if isinstance(i, str) and self.doc.get(i) is not None
+               and self.doc.get(i).is_bim]
+        if not ids and hasattr(self, "tree_panel"):
+            ids = [i for i in self.tree_panel._selected_members() if isinstance(i, str)
+                   and self.doc.get(i) is not None]
+        mark = None
+        select = self.tools.get("select")
+        if not ids and self.tool is select and getattr(select, "chosen_mark", None):
+            mark = templates_model.mark_key(*select.chosen_mark)
+        return ids, mark
+
+    def _let_go_mark(self):
+        select = self.tools.get("select")
+        if select is not None:
+            select.chosen_mark = None
+            if getattr(select, "_section", None) is not None:
+                select._section = None
+                try:
+                    select._refresh_dims(keep=False)
+                except Exception:
+                    pass
+
+    def reveal_in_view(self):
+        """(0.585) Alt+H: in «Revelar elementos ocultos», what is chosen of the hidden shown again; else all that is
+        hidden in the view shown (and the elements isolated, and the navigator's eyes, as before)."""
+        view = self._footer_view()
+        if self.reveal_hidden:
+            ids, mark = self._hidden_pick()
+            chosen = [i for i in ids if i in self.viewport.revealed] + ([mark] if mark else [])
+            if chosen:
+                if view is not None:
+                    self.doc.hide_in_view(view, chosen, hide=False)
+                eyes = [i for i in ids if controls.has(self.doc, i, "hidden")]
+                if eyes:
+                    self.set_control(eyes, "hidden", False)
+                self._let_go_mark()
+                self._apply_shown()
+                self.message(t("info.revealed_in_view", n=len(chosen)))
+                return len(chosen)
+        n = len(self.doc.view_settings(view).hide) if view is not None else 0
+        eyes = list(controls.ids_with(self.doc, "hidden"))
+        isolated = self._isolated is not None
+        self._isolated = None
+        if view is not None and n:
+            self.doc.hide_in_view(view, None, hide=False)
+        if eyes:
+            self.set_control(eyes, "hidden", False)
+        self._apply_controls()
+        self._apply_shown()
+        if not (n or eyes or isolated):
+            self.message(t("info.nothing_hidden"))
+        else:
+            self.message(t("info.revealed_in_view", n=n + len(eyes)))
+        return n + len(eyes)
 
     def _style_icon(self, style):
         """A view style's icon (a key: the style found in the project)."""
@@ -1783,6 +2112,7 @@ class MainWindow(QtWidgets.QMainWindow):
             act.setChecked(style.uid == current)
             group.addAction(act)
         menu.addSeparator()
+        menu.addAction(t("act.graphic_display"), lambda: self.graphic_display())          # (0.590, as Revit's)
         menu.addAction(t("act.view_styles"), self.edit_view_styles)
 
     def go_home_view(self):
@@ -1861,6 +2191,41 @@ class MainWindow(QtWidgets.QMainWindow):
         for act in self.detail_button.menu().actions():
             act.setChecked(act.data() == level)
         self.orientation_button.setEnabled(not self.doc.loading)
+        # (0.585) the sun (3D), the render (3D), the crop (plans), hide / reveal (any view)
+        # (0.590, the owner: «ícone para ligar e desligar sol, não somente em 3D, mas em plantas, alçados e cortes»)
+        sun_on = view is not None and (s.shadows or (is_3d and s.sun_path))
+        self.sun_button.setEnabled(view is not None)
+        self.sun_button.setIcon(icons.sun_path_icon(sun_on))
+        self.sun_button.setToolTip(t("tip.foot.sun") if is_3d else t("tip.foot.sun_drawing"))
+        self.act_sun_path.setEnabled(is_3d)
+        self.act_sun_path.setChecked(bool(is_3d and s.sun_path))
+        self.act_view_shadows.setEnabled(view is not None and not s.display_by_template)
+        self.act_view_shadows.setChecked(bool(view is not None and s.shadows))
+        self.act_graphic_display.setEnabled(view is not None)
+        shadows_on = bool(view is not None and s.shadows)
+        self.act_shadows_button.setEnabled(view is not None and not s.display_by_template)
+        self.act_shadows_button.setChecked(shadows_on)
+        self.act_shadows_button.setIcon(self._shadow_icons[shadows_on])
+        self.act_shadows_button.setToolTip(t("tip.foot.shadows_template") if view is not None and
+                                           s.display_by_template else t("tip.foot.shadows_on" if shadows_on
+                                                                        else "tip.foot.shadows_off"))
+        self.act_view_render.setEnabled(is_3d)
+        plan = view is not None and view[0] == "plan"
+        cropping = plan and s.crop is not None
+        shown = plan and s.crop_shown
+        for act, on, icons_of, tip in ((self.act_crop_view, cropping, self._crop_icons, "tip.foot.crop"),
+                                       (self.act_crop_shown, shown, self._crop_shown_icons, "tip.foot.crop_shown")):
+            act.setEnabled(plan)
+            act.setChecked(bool(on))
+            act.setIcon(icons_of[bool(on)])
+            act.setToolTip(t(tip) if plan else t("tip.foot.crop_plan"))
+        self.crop_shown_button.setEnabled(plan)
+        self.hide_button.setEnabled(view is not None)
+        self.act_reveal_mode.setEnabled(view is not None)
+        self.act_reveal_mode.setChecked(self.reveal_hidden)
+        self.act_reveal_mode.setIcon(self._reveal_icons[self.reveal_hidden])
+        if hasattr(self, "reveal_label"):
+            self.reveal_label.setVisible(self.reveal_hidden)
 
     def set_units(self, unit, remember=True):
         """(0.186) The footer's Units: lengths shown in m, cm or mm — the Measurements box, the temporary
@@ -3772,6 +4137,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.verifier.restyle()
         self.share_label.setStyleSheet(self._share_style())
         self.vcb.setStyleSheet(self._vcb_style())
+        self.view_control.setStyleSheet(self._view_control_style())        # (0.585)
         theme.retheme_icons(self)
         if self.ribbon_tab is not None:
             self._fill_ribbon()
@@ -4019,6 +4385,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self._stop_drawing()
         self._props_sheet = None                    # (0.470: a sheet chosen in the navigator: no longer)
         kind = key[0]
+        if hasattr(self, "view_control"):           # (0.585) the view control bar: under a view or a sheet
+            self.view_control.setVisible(kind not in ("start", "table"))
+        if self.reveal_hidden:                      # (0.585: «Revelar elementos ocultos» is the view's, for now)
+            self.reveal_hidden = False
+            self.reveal_label.hide()
+            self.act_reveal_mode.setChecked(False)
+            self.act_reveal_mode.setIcon(self._reveal_icons[False])
         mode = self.presentation_mode
         if mode is not None and mode.active and kind != "presentation":
             mode.leave()                           # (0.479: the BIM's columns back as they were)
@@ -4065,7 +4438,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if sheet is not None:
                 if self.sheet_window is None:
                     self.sheet_window = sheet_view.SheetWindow(self, self.centralWidget())
-                    self._central_layout.addWidget(self.sheet_window, 1)
+                    self._central_add(self.sheet_window, 1)
                 self.canvas.hide()
                 self.sheet_window.show()
                 self.sheet_window.show_sheet(sheet)
@@ -4120,7 +4493,7 @@ class MainWindow(QtWidgets.QMainWindow):
         scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         scroll.setWidget(page)
         scroll.hide()
-        self._central_layout.addWidget(scroll, 1)
+        self._central_add(scroll, 1)
         self._start_scroll = scroll
         return page
 
@@ -4460,7 +4833,9 @@ class MainWindow(QtWidgets.QMainWindow):
         s = self.doc.view_settings(view)
         tpl = templates_model.ViewTemplate(name, cut_height=s.cut_height, hidden=sorted(s.hidden), rule=s.rule,
                                            scale=s.scale, phases=s.phases,
-                                           style=s.style if view[0] == "3d" else s.drawn_style)
+                                           style=s.style if view[0] == "3d" else s.drawn_style,
+                                           # (0.590: its graphic display options and shadows, as Revit's template)
+                                           display=templates_model.template_display(s.display, s.shadows))
         mark = self.doc.undo_mark()
         self.doc.set_templates(list(self.doc.templates) + [tpl])
         self.doc.assign_template(view, tpl.uid)
@@ -4474,6 +4849,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """The view shown takes its template's settings again if they changed (a template was
         edited or given, an undo…)."""
         self._apply_look()
+        self._apply_shown()                                             # (0.585: hidden in it, its crop, its sun)
+        self._sync_footer()
         view = self.viewport.current_view()
         settings = self.doc.view_settings(view or self._live_3d())
         plan = view is not None and view[0] == "plan"
@@ -4537,6 +4914,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.viewport.set_show_slopes(settings.slopes)
         self.act_slopes.setChecked(settings.slopes)
         self._apply_look()
+        self._apply_shown(view)                                         # (0.585: hidden in it, its crop, its sun)
         self._apply_underlay(view, settings)
         if settings.rule is not None:
             self._template_rule = settings.rule
@@ -6086,6 +6464,11 @@ class MainWindow(QtWidgets.QMainWindow):
             if bool(value) != all(d.eq for d in dims):
                 self.viewport.select_dimensions(set(dims))
                 self.dimension_equal()
+        elif action == "dim_lock":                          # (0.595) the padlock of the pieces chosen
+            if dim_edit.set_lock(self.doc, dims, bool(value), t("cmd.dim_lock" if value else "cmd.dim_unlock")):
+                total = sum(dim_edit.measured(self.doc, d) or 0.0 for d in dims)
+                self.message(t("info.dim_locked" if value else "info.dim_unlocked",
+                               v=dims_model.text(total, decimal_sep())))
         elif action.startswith("dim_note_"):
             dim_edit.set_note(self.doc, dims, {action[len("dim_note_"):]: value}, t("cmd.dim_text"))
         elif action == "dim_text_back":
@@ -8181,6 +8564,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if action == "view_template_save":                 # (0.414) a template made of this view, given to it
             self.save_view_template(view)
             return
+        if action == "view_graphics":                      # (0.590) the graphic display options' window
+            self.graphic_display(view)
+            return
         if action == "view_cut" and not 0.10 - 1e-9 <= value <= 5.00 + 1e-9:
             self.message(t("err.cut_height"), warning=True)
             self._refresh_properties()
@@ -9326,7 +9712,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if not objects:
             self.message(t("info.render_empty"), warning=True)
             return None
-        towards = core_sun.direction(*sun) if sun is not None else vp.vstyle.sun()
+        towards = core_sun.direction(*sun) if sun is not None else vp.sun_direction()     # (0.590: the view's sun)
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             scene = render_scene.scene_of(self.doc, objects, vp.render_camera(), towards, lighting, exposure, clean)
@@ -9418,7 +9804,7 @@ class MainWindow(QtWidgets.QMainWindow):
                      default=(self.doc.active_storey, 0.0))[0]
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            scene = render_scene.scene_of(self.doc, objects, camera, vp.vstyle.sun(), "sun_lights", 0.0, True)
+            scene = render_scene.scene_of(self.doc, objects, camera, vp.sun_direction(), "sun_lights", 0.0, True)
             folder = tempfile.mkdtemp(prefix=render_dialog.TEMP_PREFIX)
             scene.save(os.path.join(folder, "cena.npz"))
         finally:
@@ -10089,20 +10475,35 @@ class MainWindow(QtWidgets.QMainWindow):
         return moved
 
     def hide_keys(self, action):
-        """(0.525) Ctrl+H / Shift+H / Alt+H on what is selected (in the view or the navigator)."""
+        """(0.525) H (Ctrl+H) / Shift+H / Alt+H on what is selected (in the view or the navigator). (0.585) H hides in
+        the view shown alone — kept with it, not drawn there on screen nor on paper — the elements, or the section's /
+        elevation's / detail's symbol clicked; Shift+H isolates for now; Alt+H reveals (reveal_in_view)."""
         if action == "show_all":
-            self.tree_element_action("show_all", [])
+            self.reveal_in_view()
             return
-        ids = [i for i in self.viewport.selection if isinstance(i, str) and self.doc.get(i) is not None]
-        if not ids and hasattr(self, "tree_panel"):
-            ids = [i for i in self.tree_panel._selected_members() if isinstance(i, str)]
+        ids, mark = self._hidden_pick()
+        if action == "hide":
+            if not ids and mark is None:
+                self.message(t("info.hide_nothing"), warning=True)
+                return
+            view = self._footer_view()
+            if view is None:
+                self.message(t("err.hide_no_view"), warning=True)
+                return
+            keys = [i for i in ids if self.doc.get(i).is_bim] + ([mark] if mark else [])
+            if not keys:
+                self.message(t("info.hide_nothing"), warning=True)
+                return
+            self.doc.hide_in_view(view, keys)
+            self._let_go_mark()
+            self.viewport.set_selection(set())
+            self._apply_shown()
+            self.message(t("info.hidden_in_view", n=len(keys)))
+            return
         if not ids:
             self.message(t("info.hide_nothing"), warning=True)
             return
-        if action == "hide":
-            self.set_control(ids, "hidden", True)
-        else:
-            self.tree_element_action("isolate", ids)
+        self.tree_element_action("isolate", ids)
 
     def tree_element_action(self, action, ids, arg=None):
         """(0.524) The navigator's right-click menu on elements, a group, a category: the program's own commands."""
@@ -10228,9 +10629,26 @@ class MainWindow(QtWidgets.QMainWindow):
         if hasattr(self, "header"):                    # (0.182) the project's name in the header too
             self.header.set_project("{}{}{}".format(self._file_label(), shared, "*" if self.doc.modified else ""))
 
+    def _refresh_properties_soon(self):
+        """(0.587, the owner: «quando clico para selecionar objetos, percebo uma demora») The selection's properties
+        shown right after the 3D view's next image — the element seen chosen at once (30 ms), its rows filled in a
+        moment after —, not before it: the panel's 60–130 ms held the highlight back. Several selections before that
+        image: the panel made once, for the last. Read by someone before (props.text(), its editors, its tree): made
+        at that moment (_flush_properties)."""
+        if getattr(self, "_props_due", False):
+            return
+        self._props_due = True
+        self.viewport.after_next_draw(lambda: QtCore.QTimer.singleShot(0, self._flush_properties))
+        QtCore.QTimer.singleShot(PROPS_LATEST_MS, self._flush_properties)   # (no image coming: a sheet, the start page)
+
+    def _flush_properties(self):
+        if getattr(self, "_props_due", False):
+            self._refresh_properties()
+
     def _refresh_properties(self):
         """The selection's properties; with nothing selected, the view shown's (not a sheet's, nor
         while a file's IFC is still being read)."""
+        self._props_due = False                   # (0.587: shown now — a refresh asked for by a click, done)
         if not hasattr(self, "props") or getattr(self, "_editing_many", False):
             return                                # (first call, while the window is being built; 0.187: once, after)
         with self.doc.ifc.remembering():          # (0.225: the panel asks the storeys a few times: once)
@@ -10518,14 +10936,27 @@ class MainWindow(QtWidgets.QMainWindow):
             return  # orbiting / panning: leave the tool alone
         x, y = event.x, event.y
         mods = tuple(event.modifiers or ())
-        if event.type == "pointer_down":
-            self.canvas.setFocus()
-            self.quick.close_panel()                  # (0.354: a click in the view closes the quick edit)
-            self.tool.pointer_down(x, y, event.button, mods)
-        elif event.type == "pointer_move":
-            self.tool.pointer_move(x, y, mods)
-        elif event.type == "pointer_up":
-            self.tool.pointer_up(x, y, event.button, mods)
+        from ..model.dim_locks import LockRefused
+        try:
+            if event.type == "pointer_down":
+                self.canvas.setFocus()
+                self.quick.close_panel()              # (0.354: a click in the view closes the quick edit)
+                self.tool.pointer_down(x, y, event.button, mods)
+            elif event.type == "pointer_move":
+                self.tool.pointer_move(x, y, mods)
+            elif event.type == "pointer_up":
+                self.tool.pointer_up(x, y, event.button, mods)
+        except LockRefused as exc:                    # (0.595) a locked dimension would not keep: nothing changed
+            self.lock_refused(exc)
+
+    def lock_refused(self, exc):
+        """(0.595) A change refused by a locked dimension (already undone): said, the tool started again."""
+        try:
+            self.tool.cancel()
+        except Exception:
+            pass
+        self.viewport.clear_overlays()
+        self.message(t("err.edit_refused", e=str(exc)), warning=True)
 
     def _is_typing_key(self, event):
         if event.modifiers() & (Mod.ControlModifier | Mod.AltModifier | Mod.MetaModifier):
@@ -10589,7 +11020,8 @@ class MainWindow(QtWidgets.QMainWindow):
         footer (the status bar: navigation, views, scale…): its tip shown above it, not under it — under it, it went
         under the screen's foot (WSLg does not know the taskbar). True when shown so."""
         bar = self.statusBar()
-        if not (widget is bar or bar.isAncestorOf(widget)):
+        strip = getattr(self, "view_control", None)              # (0.585: the footer's upper row too)
+        if not (widget is bar or bar.isAncestorOf(widget) or (strip is not None and strip.isAncestorOf(widget))):
             return False
         text = widget.toolTip()
         if not text:
@@ -10617,9 +11049,10 @@ class MainWindow(QtWidgets.QMainWindow):
         et = event.type()
         if et == QtCore.QEvent.Type.ToolTip and isinstance(obj, QtWidgets.QWidget) and self._footer_tip(obj):
             return True                             # (0.526) the footer's tips shown above it
-        if et == QtCore.QEvent.Type.Show and isinstance(obj, (QtWidgets.QDialog, QtWidgets.QDockWidget)) \
-                and obj.isWindow():
-            self.centre_window(obj)                 # (0.526) the floating windows over the middle of the program
+        if et == QtCore.QEvent.Type.Show and isinstance(obj, QtWidgets.QDockWidget) and obj.isWindow():
+            # (0.526) the floating panels over the middle of the program; (0.587) the dialogs by ui/center_windows only
+            # — both moved them, one after the other: the window jumped as it opened
+            self.centre_window(obj)
         if self._loading:
             return False                            # no typed measurements while a file is being read
         if et in (QtCore.QEvent.Type.DragEnter, QtCore.QEvent.Type.DragMove, QtCore.QEvent.Type.Drop) and \

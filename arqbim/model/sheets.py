@@ -564,9 +564,12 @@ def layout(sheet, extents, defaults=None, extra_rows=0):
                 fixed[k] = usual
     frames = [None] * len(sheet.views)
     free = [k for k, v in enumerate(sheet.views) if extents[k] is not None and v.at is None]
+    # (0.588) the automatic scale is chosen with every view drawn, the ones moved by hand too: moving a view only
+    # changes its place (before, a sheet whose views were all moved had no free view and got 1:20 — too big)
+    drawn = [k for k in range(len(sheet.views)) if extents[k] is not None]
     chosen = SCALES[-1]
     for scale in SCALES:
-        sizes = [(k, _size_at(extents[k], fixed[k] or scale)) for k in free]
+        sizes = [(k, _size_at(extents[k], fixed[k] or scale)) for k in drawn]
         _rows, (w, h) = _shelves(sizes, width)
         if w <= width and h <= height:
             chosen = scale

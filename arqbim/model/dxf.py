@@ -286,10 +286,9 @@ def write(path, drawing, scale=100):
         for end, out in ((a2, -d), (b2, d)):
             w.circle("GRELHA", end + out * r, r)
             w.text("GRELHA", end + out * r, r * 1.1, tag, centred=True)
-    for at, name, number, area in getattr(drawing, "rooms", ()):
-        title = " ".join(x for x in ((name or "").upper(), number or "") if x)
-        w.text("SALAS", np.asarray(at) + np.array((0.0, 1.2)) * mm, 2.5 * mm, title, centred=True)
-        w.text("SALAS", np.asarray(at) - np.array((0.0, 2.0)) * mm, 2.1 * mm, area, centred=True)
+    for at, name, number, area in getattr(drawing, "rooms", ()):     # (0.591: as the project's room tag says)
+        for words, size, _bold, up in styles_model.room_tag_layout(styles_model.room_tag(gstyle, name, number, area)):
+            w.text("SALAS", np.asarray(at) + np.array((0.0, up - size / 2.0)) * mm, size * mm, words, centred=True)
     for item in getattr(drawing, "annotations", ()):
         kind, shapes, hatch, text, at, size = item[:6]
         if kind == "region" and hatch == "mask":          # (0.450) a masking region: nothing of it in a CAD file

@@ -44,6 +44,12 @@ class Dimension:
     eq: bool = False
     # (0.465) made on a typical storey's plan with its replication off («=»): its own — not in its equals' plans
     alone: bool = False
+    # (0.595, Revit's padlock) the length it keeps (m), or None: moving or editing the elements it measures moves the
+    # one at its other end along, else the change is refused (model/dim_locks)
+    lock: float = None
+    # (0.595) each end's witness line starting this far from the point measured (m, dragged by its grip), or None: its
+    # type's gap
+    gaps: list = None
 
 
 def new_chain():
@@ -568,7 +574,22 @@ def piece_of(doc, dim, origin, u, v, project, decimal=","):
     words = dim_layout.label(length, own, decimal, below=below, above=note.get("above", ""),
                              override=note.get("override"), eq=dim.eq, prefix=note.get("prefix", ""),
                              suffix=note.get("suffix", ""), shift=text_shift(dim))
-    return p1, p2, l1, l2, words.plain, own, {"chain": dim.chain or "d{}".format(id(dim)), "label": words}
+    return p1, p2, l1, l2, words.plain, own, {"chain": dim.chain or "d{}".format(id(dim)), "label": words,
+                                             "gaps": gaps_of(dim)}
+
+
+def gaps_of(dim):
+    """(0.595) Its witness lines' own gaps (m) — (at a, at b), None where its type's — or None."""
+    raw = getattr(dim, "gaps", None)
+    if not raw:
+        return None
+    out = []
+    for g in (list(raw) + [None, None])[:2]:
+        try:
+            out.append(None if g is None else max(float(g), 0.0))
+        except (TypeError, ValueError):
+            out.append(None)
+    return tuple(out) if any(g is not None for g in out) else None
 
 
 def text_shift(dim):
@@ -693,6 +714,11 @@ def to_dict(dim):
         out["eq"] = True
     if dim.alone:                                    # (0.465)
         out["alone"] = True
+    if dim.lock is not None:                         # (0.595) its padlock, its witness lines' gaps
+        out["lock"] = float(dim.lock)
+    gaps = gaps_of(dim)
+    if gaps is not None:
+        out["gaps"] = [g for g in gaps]
     return out
 
 
@@ -702,6 +728,8 @@ def from_dict(data, shift):
         refs = [_ref_back(r) for r in data.get("refs", [None, None])]
         at_ref = data.get("at_ref")
         vertex = data.get("vertex")
+        lock = data.get("lock")
+        gaps = data.get("gaps")
         return Dimension(tuple(data["view"]), np.asarray(data["a"], dtype=float) + shift,
                          np.asarray(data["b"], dtype=float) + shift, np.asarray(data["at"], dtype=float) + shift,
                          (refs + [None, None])[:2], data.get("tag"),
@@ -712,6 +740,9 @@ def from_dict(data, shift):
                          str(data["style"]) if data.get("style") else None,
                          str(data["chain"]) if data.get("chain") else None,
                          {str(k): str(v) for k, v in data["note"].items() if v} if isinstance(data.get("note"), dict)
-                         and data["note"] else None, bool(data.get("eq", False)), bool(data.get("alone", False)))
+                         and data["note"] else None, bool(data.get("eq", False)), bool(data.get("alone", False)),
+                         float(lock) if lock is not None else None,
+                         [None if g is None else float(g) for g in gaps][:2] if isinstance(gaps, list) and gaps
+                         else None)
     except (KeyError, TypeError, ValueError, IndexError, AttributeError):
         return None

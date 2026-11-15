@@ -129,6 +129,30 @@ class SheetProperties(unittest.TestCase):
             doc.modified = False
 
 
+class MovedViewKeepsScale(unittest.TestCase):
+    def test_moved_view_keeps_automatic_scale(self):
+        """(0.588) The owner: a plan on a sheet at the automatic scale, moved by hand, came back at 1:20 and bigger
+        than the sheet. Moving a view changes only its place."""
+        sheet = sheets_model.Sheet("Folha 1", "A3")
+        sheet.views = [sheets_model.Placed("plan", "g1")]
+        extents = [(12.0, 9.0)]                                    # (a house 12 x 9 m)
+        before = sheets_model.layout(sheet, extents)[0]
+        self.assertGreater(before.scale, 20)
+        sheet.views[0].at = (before.centre[0] + 30.0, before.centre[1] - 10.0)
+        after = sheets_model.layout(sheet, extents)[0]
+        self.assertEqual(after.scale, before.scale)
+        self.assertEqual(after.centre, sheet.views[0].at)
+        _l, _t, width, height = sheets_model.drawing_area(sheet.paper, sheet.template)
+        self.assertLessEqual(after.width, width)
+        self.assertLessEqual(after.height, height)
+        # two views, one moved: both keep the scale they had together
+        sheet.views = [sheets_model.Placed("plan", "g1"), sheets_model.Placed("plan", "g2")]
+        extents = [(12.0, 9.0), (12.0, 9.0)]
+        together = [f.scale for f in sheets_model.layout(sheet, extents)]
+        sheet.views[1].at = (100.0, 100.0)
+        self.assertEqual([f.scale for f in sheets_model.layout(sheet, extents)], together)
+
+
 class SheetZoom(unittest.TestCase):
     def test_zoom(self):
         from arqbim.ui.sheet_view import SheetWindow

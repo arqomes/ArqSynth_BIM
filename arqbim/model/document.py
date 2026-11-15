@@ -594,6 +594,15 @@ class Document:
         self._listeners.append(fn)
 
     def execute(self, cmd):
+        # (0.595) the locked dimensions' ends before the change — none while they are being kept (the moves that keep
+        # them are executed from here) or while the IFC is still being read
+        keeping = None
+        if not getattr(self, "_keeping_locks", False) and not self.loading and self.dimensions:
+            from . import dim_locks
+            try:
+                keeping = dim_locks.snapshot(self)
+            except Exception:
+                keeping = None
         with self.ifc.remembering():                    # (0.225: what one edit asks again and again, once)
             cmd.do(self)
             follow = self._follow_curves()              # (0.395: the surfaces made of the lines it changed)
@@ -602,8 +611,34 @@ class Document:
             self._undo.append(cmd)
             self._redo.clear()
             self.modified = True
+            if keeping:
+                self._keep_locks(keeping, cmd)
+                cmd = self._undo[-1]
             self._notify()
         return cmd
+
+    def _keep_locks(self, before, cmd):
+        """(0.595) After `cmd` (the last of the undo list): the locked dimensions kept — the elements at their other ends
+        moved along, all one undo step with it —, or everything undone and ValueError raised (why, for the status
+        bar)."""
+        from . import dim_locks
+        mark = len(self._undo) - 1
+        self._keeping_locks = True
+        try:
+            try:
+                ok, why = dim_locks.keep(self, before)
+            except ValueError as exc:
+                ok, why = False, str(exc)
+        finally:
+            self._keeping_locks = False
+        if ok:
+            self.join_since(mark, cmd.label)
+            return
+        for done in reversed(self._undo[mark:]):        # (refused: as it was before the change)
+            done.undo(self)
+        del self._undo[mark:]
+        self._notify()
+        raise dim_locks.LockRefused(why)
 
     def _follow_curves(self):
         """(0.395) When a change moved or reshaped the lines a parametric surface was made of (sketches with a uid),
@@ -887,10 +922,11 @@ class Document:
         for key, value in changes.items():
             if key not in templates_model.OWN_FIELDS:
                 raise KeyError(key)
-            if value is None or (key == "hidden" and not value):
+            if value is None or (key in ("hidden", "hide") and not value) or \
+                    (key in templates_model.SHOW_FIELDS and value is False):      # (0.585: off is the default)
                 new.pop(key, None)
             else:
-                new[key] = sorted(value) if key == "hidden" else tuple(value) if key == "rule" else value
+                new[key] = sorted(value) if key in ("hidden", "hide") else tuple(value) if key == "rule" else value
         if new == own:
             return False
 
@@ -916,6 +952,19 @@ class Document:
             else:
                 kept[guid] = entry
         return self.set_view_props(view, elements=kept or None)
+
+    def hide_in_view(self, view, keys, hide=True):
+        """(0.585) Elements (GlobalIds) and views' symbols (view_templates.mark_key) hidden in one view — or shown again
+        (hide False; keys None: all of them) —, as Revit's «Hide in view»: not drawn there, on screen nor on paper. The
+        view's own property, one undo step; False if unchanged."""
+        kept = set(self.view_settings(view).hide)
+        if hide:
+            kept |= {str(k) for k in keys}
+        elif keys is None:
+            kept = set()
+        else:
+            kept -= {str(k) for k in keys}
+        return self.set_view_props(view, hide=sorted(kept) or None)
 
     def move_label(self, view, key, offset):
         """(0.238) A label of a view's drawing (model.drawings.Drawing.movable) moved by hand: `offset` (dx, dy) m

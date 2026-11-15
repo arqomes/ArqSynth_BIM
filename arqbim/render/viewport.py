@@ -41,6 +41,8 @@ from ..model import material_looks
 from ..model import seen_joins
 from ..model import symbols as marks_model
 from ..model import view_styles as view_styles_model
+from ..model import view_templates as templates_model
+from ..model.view_templates import mark_key
 from ..model.document import GUIDES_CHANGED, STOREY_CHANGED
 from . import canvas as views_canvas
 from .batches import CLEAR, GROUND, POCHE_LIFT, BatchedElements, Piece, physical, plain_pieces
@@ -49,6 +51,19 @@ from .batches import CLEAR, GROUND, POCHE_LIFT, BatchedElements, Piece, physical
 FACE_LOOKS = {"shaded": "shaded", "consistent": "consistent", "white": "hidden", "none": "wire", "xray": "xray"}
 SHADOW_GROUND = "#f4f3ef"         # what the shadows fall on, under the model
 SUN = (0.45, -0.75, 1.0)          # where the fixed sun shines from (as in SketchUp: every face reads differently)
+SUN_INTENSITY = 1.8               # (0.590) the sun's light at the display's «Sol» 50…
+AMBIENT_INTENSITY = 1.0           # …and the ambient light at its «Luz ambiente» 50
+
+
+def _linear(c):
+    """(0.590) An sRGB channel (0–1) as light (linear)."""
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _srgb(c):
+    """(0.590) Light (linear, 0–1) as an sRGB channel."""
+    c = max(0.0, min(1.0, c))
+    return c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
 HATCH_SCALE = 50                  # (0.317) a plan's / section's hatches on screen: drawn at its scale, else at 1:50
 HATCH_DEPTH = 0.003               # m: …a hair beyond the cutting plane (kept by its clipping)
 HATCH_QUEUE = 2700                # …drawn after the batches and their poché (theirs is 2600), not hiding it from a click
@@ -100,6 +115,10 @@ UNDERLAY_COLOR = (0.62, 0.62, 0.62, 1.0)   # a plan's underlay storey
 GRID_COLOR = "#4a6a8a"                     # the structural grid's axes and bubbles
 LOT_COLOR = "#9a4f2c"                      # (0.423) the lot's sides (a property line, dash-dot-dot)
 MARK_COLOR = "#2a2a2a"                     # the sections' and elevations' marks, the levels (0.121)
+REVEAL_COLOR = "#d42ad4"                   # (0.585) what is hidden, seen in «Revelar elementos ocultos» (Revit's magenta)
+REVEAL_FACE = "#f0a6f0"                    # (0.585) …its faces
+SUN_RING_COLOR, SUN_PATH_COLOR, SUN_COLOR = "#5a6470", "#e08a1e", "#f5b400"   # (0.585) the sun path
+CROP_COLOR, CROP_OFF_COLOR = "#3a3a3a", "#9a9a9a"    # (0.585) a plan's crop region shown: cropping, or off
 GRID_BUBBLE = 0.35                         # m: the radius of an axis's bubble
 # rooms in a plan (0.99): a light fill just over the floor, their outline, the selection's tint
 ROOM_FILL = (0.98, 0.96, 0.84, 0.55)
@@ -110,6 +129,50 @@ ROOM_WARN = (0.95, 0.66, 0.15, 0.35)        # …or a warning
 ROOM_LINE = "#b9a96a"
 ROOM_LIFT = 0.003
 ROOM_AREA = "{:.2f} m²"
+TEXT_DARK, TEXT_LIGHT = "#141414", "#ffffff"     # (0.592) a text's ink on a light / a dark ground (no halo)
+
+
+def _contrast_ink(fill):
+    """(0.592) The ink that reads on a room's fill as seen — fill: (r, g, b, a) physical (linear), blended over the
+    canvas's ground: black on a light one, white on a dark one."""
+    ground = gfx.Color(views_canvas.background()[0])
+    a = float(fill[3]) if len(fill) > 3 else 1.0
+    seen = [float(fill[k]) * a + _linear(c) * (1.0 - a) for k, c in enumerate((ground.r, ground.g, ground.b))]
+    luminance = 0.2126 * seen[0] + 0.7152 * seen[1] + 0.0722 * seen[2]
+    return TEXT_DARK if luminance > 0.18 else TEXT_LIGHT
+
+
+def _plane_rotation(u, v):
+    """(0.591) The quaternion (x, y, z, w) turning a text's own x and y onto the directions u and v of a drawing's
+    plane (its normal u × v): its words written in a section's / an elevation's plane, upright, as on its paper."""
+    x = np.asarray(u, dtype=float)
+    x = x / max(float(np.linalg.norm(x)), 1e-12)
+    y = np.asarray(v, dtype=float)
+    y = y - x * float(x @ y)
+    y = y / max(float(np.linalg.norm(y)), 1e-12)
+    z = np.cross(x, y)
+    m = np.column_stack((x, y, z))
+    trace = m[0, 0] + m[1, 1] + m[2, 2]
+    if trace > 0:
+        s = 2.0 * math.sqrt(trace + 1.0)
+        q = ((m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, 0.25 * s)
+    elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
+        s = 2.0 * math.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2])
+        q = (0.25 * s, (m[0, 1] + m[1, 0]) / s, (m[0, 2] + m[2, 0]) / s, (m[2, 1] - m[1, 2]) / s)
+    elif m[1, 1] > m[2, 2]:
+        s = 2.0 * math.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2])
+        q = ((m[0, 1] + m[1, 0]) / s, 0.25 * s, (m[1, 2] + m[2, 1]) / s, (m[0, 2] - m[2, 0]) / s)
+    else:
+        s = 2.0 * math.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1])
+        q = ((m[0, 2] + m[2, 0]) / s, (m[1, 2] + m[2, 1]) / s, 0.25 * s, (m[1, 0] - m[0, 1]) / s)
+    return tuple(float(c) for c in q)
+
+
+def _bold_text(words, bold, **kw):
+    """(0.591) A gfx.Text of `words`, bold (as markdown) when asked and its words have none of markdown's marks."""
+    if bold and not any(c in words for c in "\\*_`#[]<>"):
+        return gfx.Text(markdown="**{}**".format(words), **kw)
+    return gfx.Text(text=words, **kw)
 UNDERLAY_LIFT = 0.005                      # m above the floor it is drawn on
 IMAGE_LIFT = 0.002                         # m: a background image over its floor (under the rooms' fill, 0.154)
 CAD_LIFT = 0.004                           # m: a CAD drawing linked over its floor (0.158)…
@@ -282,6 +345,15 @@ def _physical_in(hex_color, dark):
     return (*gfx.Color(views_canvas.ink(hex_color) if dark else hex_color).to_physical(), 1.0)
 
 
+def _physical_rgba(colour, dark):
+    """(0.593) As _physical_in, its own alpha kept — a room's fill seen through (_physical_in makes every colour
+    opaque: the rooms' fills, meant at 38–55 %, hid the floor under them, and a plan's visual style changed nothing
+    to be seen)."""
+    rgb = _physical_in(colour, dark)[:3]
+    c = gfx.Color(views_canvas.ink(colour) if dark else colour)
+    return (*rgb, float(c.a))
+
+
 _INKED = ("color", "outline_color", "edge_color", "major_color", "minor_color")
 
 
@@ -292,6 +364,14 @@ def _mat(cls, turn=None, **kw):
         for key in _INKED:
             if kw.get(key) is not None:
                 kw[key] = views_canvas.ink(kw[key])
+    if cls is gfx.TextMaterial:
+        # (0.591, the owner: «a aparência do texto… não é legível») pygfx draws a text's glyphs without antialiasing
+        # unless asked — their edges stepped, the halo grainy
+        kw.setdefault("aa", True)
+        # (0.592, the owner: «esse glow no texto dificulta a visualização do texto, o texto só precisa fazer contraste
+        # com o fundo») no halo round the letters: their ink alone, in the canvas's contrast
+        kw["outline_thickness"] = 0.0
+        kw.pop("outline_color", None)
     return cls(**kw)
 
 
@@ -398,6 +478,19 @@ class Viewport:
         self.hidden_phases = set()  # phases it hides ("NEW"…; "" for the elements without one)
         self._layers_hidden, self._flag_hidden, self._no_render, self.locked_ids = set(), set(), set(), set()  # 0.524
         self.hidden_ids = set()     # (0.479) elements hidden one by one (the Presentation tab's layers: their eyes)
+        self.view_hide = set()      # (0.585) hidden in the view shown (H): GlobalIds and its symbols (mark_key)
+        self.reveal_hidden = False  # (0.585) «Revelar elementos ocultos»: what is hidden drawn, in magenta
+        self.revealed = set()       # (0.585) …the elements so drawn
+        self.crop_frame = None      # (0.585) a plan's crop region drawn (x0, y0, x1, y1), or None
+        self.force_shadows = False  # (0.585) the view's shadows on (the view control bar), whatever its style says
+        self.sun_path_on = False    # (0.585) its sun path drawn
+        self.sun_site = None        # (0.585) (latitude, longitude) of the sun path
+        self._sun_path_objects = []
+        # (0.590) the view's graphic display options (view_templates.display_of): its lights, transparency, edges'
+        # weight, the sun at a date and hour, the 3D view's background
+        self.display = dict(templates_model.DISPLAY_DEFAULTS)
+        self._sun_fill = None       # (0.590) the sun's light that reaches into the shadows (how light they are)
+        self._background_image = None
         self.camera_locked = False  # (0.479) the mouse does not move the camera (the Presentation tab's lock)
         self.extra_cuts = []        # (0.484) [(normal, offset)]: the Presentation tab's section planes (3D only)
         self._tag_objects = []      # (0.485) the Presentation tab's labels: their quads and their lines on screen
@@ -543,8 +636,9 @@ class Viewport:
         self.camera.world.reference_up = (0, 0, 1)
         # Fixed sun (as in SketchUp): top light, front mid-tone, side darker,
         # so every face of a volume reads differently while orbiting.
-        self.scene.add(gfx.AmbientLight(intensity=1.0))
-        sun = gfx.DirectionalLight(intensity=1.8)
+        self.ambient = gfx.AmbientLight(intensity=AMBIENT_INTENSITY)      # (0.590: kept — the display's ambient light)
+        self.scene.add(self.ambient)
+        sun = gfx.DirectionalLight(intensity=SUN_INTENSITY)
         sun.local.position = SUN                 # shines towards the origin
         self.scene.add(sun)
         self.sun = sun                           # (0.315: its shadows, when the view style casts them)
@@ -1614,6 +1708,14 @@ class Viewport:
         except Exception:                                   # (a file whose spaces this program does not read)
             return []
 
+    def _room_fill_wanted(self):
+        """(0.594, the owner: «os estilos não correspondem») The rooms' light fill in a plan in the usual (shaded) style
+        only: hidden lines, wireframe and x-ray are drawings of lines, consistent colours and realistic show the floors'
+        materials — a fill over them hid what the style is for. A room picked or one the Verifier marks is tinted
+        whatever the style."""
+        vs = getattr(self, "vstyle", None)
+        return vs is None or (vs.faces == "shaded" and vs.colours != "material")
+
     def _show_rooms(self):
         """A plan's rooms: a light fill on the floor (under the walls), the outline, and a label — its name, number
         and area — over everything; the rooms selected in the selection's colour."""
@@ -1621,6 +1723,7 @@ class Viewport:
             self.scene.remove(wobj)
         self._room_objects = []
         self._room_shapes = []
+        self._room_fill_shown = self._room_fill_wanted()             # (0.594: as the plan's style says)
         reading = self.doc.loading or not hasattr(self.doc.ifc, "by_guid")
         self.selected_rooms = set() if reading else {g for g in getattr(self, "selected_rooms", set())
                                                      if self.doc.ifc.by_guid(g) is not None}
@@ -1631,6 +1734,13 @@ class Viewport:
         import shapely
         from shapely.geometry import Polygon
         from ..core.rooms import label_point
+        fill_wanted = self._room_fill_shown
+        gstyle =getattr(self.doc, "graphic_style", None)               # (0.591: the project's room tag)
+        tag_style = styles_model.symbol(gstyle, "room")
+        try:
+            mm = (self.doc.view_settings(self.current_view()).scale or 100) / 1000.0
+        except Exception:
+            mm = 0.1
         tris, colors, segs = [], [], []
         dwelling_lines = self._dwelling_lines(infos)                 # (0.416) «Fogo A · T2» on its largest room
         for info in infos:
@@ -1640,16 +1750,19 @@ class Viewport:
             self._room_shapes.append((info["guid"], poly))
             selected = info["guid"] in self.selected_rooms
             mark = getattr(self, "verify_marks", {}).get(info["guid"])
+            # (0.593: seen through, as meant — the floor and its elements under it, in the plan's visual style)
             if selected:
-                colour = _physical(ROOM_SELECTED)
+                colour = _physical_rgba(ROOM_SELECTED, views_canvas.DARK)
             elif mark is not None:                                 # (0.417: what the Verifier finds failing)
-                colour = _physical(ROOM_FAIL if mark == "fail" else ROOM_WARN)
+                colour = _physical_rgba(ROOM_FAIL if mark == "fail" else ROOM_WARN, views_canvas.DARK)
             elif views_canvas.DARK:
-                colour = _physical_in(ROOM_FILL_DARK, False)       # (0.341: its own on the dark views)
+                colour = _physical_rgba(ROOM_FILL_DARK, False)     # (0.341: its own on the dark views)
             else:
-                colour = _physical(ROOM_FILL)
+                colour = _physical_rgba(ROOM_FILL, views_canvas.DARK)
+            if not (selected or mark is not None or fill_wanted):
+                colour = (0.0, 0.0, 0.0, 0.0)                     # (0.594: no fill in this style — its tag only)
             z = info["level"] + ROOM_LIFT
-            for tri in shapely.constrained_delaunay_triangles(poly).geoms:
+            for tri in (shapely.constrained_delaunay_triangles(poly).geoms if colour[3] > 0.0 else ()):
                 pts = list(tri.exterior.coords)[:3]
                 tris += [(x, y, z) for x, y in pts]
                 colors += [colour] * 3
@@ -1657,16 +1770,24 @@ class Viewport:
                 for a, b in zip(ring, ring[1:] + ring[:1]):
                     segs += [(a[0], a[1], z), (b[0], b[1], z)]
             x, y = label_point(poly)
-            text = "{} {}\n{}".format(info["name"], info["number"], ROOM_AREA.format(info["area"]).replace(".", ","))
-            if info["guid"] in dwelling_lines:
-                text += "\n" + dwelling_lines[info["guid"]]
-            label = gfx.Text(text=text, font_size=12, screen_space=True, anchor="middle-center",
-                             material=_mat(gfx.TextMaterial, color=EDGE_SELECTED if selected else "#2a3340",
-                                                       outline_color="#ffffff", outline_thickness=0.3,
-                                                       depth_test=False, depth_write=False,
-                                                       render_queue=OVERLAY_QUEUE))
-            label.local.position = (x, y, z)
-            self._room_objects.append(label)
+            # (0.591, the owner: «o texto do ambiente está num tamanho fixo no ecrã… precisa de ter parâmetros do
+            # tamanho que deve ficar, quando dou zoom ele deve ir junto») the room's tag as on paper — its style's
+            # heights in mm at the view's scale, in the model: it grows and shrinks with the zoom, as Revit's
+            lines = styles_model.room_tag(gstyle, info["name"], info["number"],
+                                          ROOM_AREA.format(info["area"]).replace(".", decimal_sep()),
+                                          dwelling_lines.get(info["guid"]))
+            # (0.592, the owner: «esse glow no texto dificulta a visualização… o texto só precisa fazer contraste com o
+            # fundo, desde que não seja um texto personalizado») no halo: black or white, whichever reads on the room's
+            # fill as it is seen (over the canvas) — the tag's own colour when its style gives one
+            custom = tag_style.get("colour")
+            ink = custom or _contrast_ink(colour)
+            for words, size, bold, up in styles_model.room_tag_layout(lines):
+                label = _bold_text(words, bold, font_size=size * mm, screen_space=False,
+                                   anchor="middle-center", text_align="center",
+                                   material=_mat(gfx.TextMaterial, turn=False, color=ink, depth_test=False,
+                                                 depth_write=False, render_queue=OVERLAY_QUEUE))
+                label.local.position = (x, y + up * mm, z)
+                self._room_objects.append(label)
         if tris:
             fill = gfx.Mesh(gfx.Geometry(positions=_f32(tris), colors=np.array(colors, np.float32),
                                          indices=np.arange(len(tris), dtype=np.uint32).reshape(-1, 3)),
@@ -2694,25 +2815,34 @@ class Viewport:
         # (its surface patterns shown: the materials', or its hatches by category's — 0.318)
         patterns = vs.patterns or any(c[3] or c[4] for c in vs.categories)
         self.grid.visible = grid and not cutting   # (a drawing has no grid; it would also cross the floor slabs)
+        width = templates_model.EDGE_WEIGHTS.get(self.display.get("edge_weight")) or vs.edge_width     # (0.590)
         if (face, edges) != (self.bim.style, self.bim.edges) or patterns != self.bim.patterns or \
-                abs(self.bim.line_material.thickness - vs.edge_width) > 1e-9:
+                abs(self.bim.line_material.thickness - width) > 1e-9:
             restyled = face != self.bim.style
-            self.bim.set_look(face, edges, vs.edge_width, patterns)
+            self.bim.set_look(face, edges, width, patterns)
             if restyled:
                 for obj in self.doc.sketches():
                     if obj.id in self._views:
                         self.show_object(obj.id, obj.mesh)
         dressing = (vs.colours, vs.patterns, vs.transparency)
         # (0.469) the materials' textures: a style that asks for them, its faces shaded in the materials' colours
-        texturing = bool(getattr(vs, "textures", False)) and vs.faces == "shaded" and vs.colours == "material" and \
-            not cutting
+        # (0.594, the owner: «os estilos não correspondem») in a plan / section too — its floors in their pictures
+        texturing = bool(getattr(vs, "textures", False)) and vs.faces == "shaded" and vs.colours == "material"
+        # (0.594) a plan's wireframe / x-ray: no poché (it is the solids' back faces — seen everywhere without the
+        # front ones hiding them)
+        self.bim.set_poche_allowed(not cutting or face not in ("wire", "xray"))
         if dressing != self._dressing or vs.categories != self._overrides or texturing != self._texturing:
             self._dressing = dressing                                         # (0.315: colours, patterns, glass…)
             self._overrides = vs.categories                                   # (0.318: …its hatches by category)
             self._texturing = texturing
             self._redress()
             self._apply_hidden()                                              # (0.524: «renderizar não» out of it)
-        self._set_shadows(vs.shadows and not cutting and vs.faces in ("shaded", "consistent"))
+        self._set_shadows(self._shadows_wanted())
+        self._apply_display()
+        self._show_sun_path()
+        fill = self._room_fill_wanted()
+        if cutting and fill != getattr(self, "_room_fill_shown", None):
+            self._show_rooms()                     # (0.594: the rooms' fill as the plan's style says)
         if not cutting:
             self._set_axonometric(axonometric)
         self._turn_model()                        # (0.341: on the dark views, a drawing's greys, edges on no faces)
@@ -3061,6 +3191,7 @@ class Viewport:
         the grid's colour made from the background."""
         self.background.material.set_colors(*views_canvas.background())
         self.grid.material.major_color = views_canvas.ground_grid(GROUND_GRID)
+        self._show_background()                       # (0.590: the view's own background kept)
         self.redraw()
 
     def _set_shadows(self, on):
@@ -3102,9 +3233,9 @@ class Viewport:
         center, radius = self._sun_box[:2] if getattr(self, "_sun_box", None) else self.scene_bounds()
         center = np.asarray(center, dtype=float)
         radius = max(float(radius), 1.0)
-        direction = normalize(np.asarray(self.vstyle.sun(), dtype=float))      # (0.316: the view style's sun)
-        if getattr(self, "_sun_preview", None) is not None:
-            direction = self._sun_preview                                       # (0.365: a scene's sun, previewed)
+        direction = self.sun_direction()
+        if direction[2] <= 0.0:                    # (0.590: a date and hour at night — the sun under the ground)
+            direction = normalize(np.array((direction[0], direction[1], 0.05)))
         self.sun.local.position = tuple(center + direction * radius * 3.0)
         self.sun.target.local.position = tuple(center)
         camera = self.sun.shadow.camera
@@ -3122,6 +3253,218 @@ class Viewport:
                     self._sun_box = (*self._sun_box[:2], bottom)
             self._shadow_ground.local.position = (float(center[0]), float(center[1]), bottom - 0.002)
             self._shadow_ground.local.scale = (radius * 6.0, radius * 6.0, 1.0)
+        self._apply_display()
+
+    # ------------------------------------------------------------ the graphic display options (0.590)
+
+    def _shadows_wanted(self):
+        """(0.590) Whether the sun casts shadows in the view shown: its view style's (in 3D, on shaded faces) — or the
+        view's own «Sombras projetadas» (the sun of the view control bar, the graphic display options), in any view,
+        a plan, a section, an elevation too, as Revit's (not on a wireframe)."""
+        vs = self.vstyle
+        if self.force_shadows:
+            return vs.faces != "wire"
+        return vs.shadows and not self.cutting() and vs.faces in ("shaded", "consistent")
+
+    def sun_direction(self):
+        """(0.590) Towards the sun, the view shown's: a scene's previewed (0.365), else the display's date and hour at
+        the project's site, else its view style's (0.316)."""
+        if getattr(self, "_sun_preview", None) is not None:
+            return np.asarray(self._sun_preview, dtype=float)
+        when = self.display.get("sun_when")
+        if when:
+            import datetime
+            from ..core import sun as core_sun
+            lat, lon = self.sun_site if getattr(self, "sun_site", None) and None not in self.sun_site \
+                else (38.72, -9.14)
+            az, alt = core_sun.position(lat, lon, datetime.datetime.strptime(when, "%Y-%m-%dT%H:%M"),
+                                        float(self.display.get("utc", 0.0)))
+            return normalize(np.asarray(core_sun.direction(az, alt), dtype=float))
+        return normalize(np.asarray(self.vstyle.sun(), dtype=float))
+
+    def set_display(self, display):
+        """(0.590) The view shown's graphic display options (view_templates.display_of) — drawn at once."""
+        display = templates_model.display_of(display)
+        if display == self.display:
+            return False
+        self.display = display
+        self._apply_look()
+        return True
+
+    def _apply_display(self):
+        """(0.590) The display's lights (the sun, the ambient light, how light the shadows are), the model's
+        transparency, the 3D view's background; with the shadows, the ground they fall on — in a drawing on the light
+        canvas, lit exactly as its paper is (white where the sun reaches, the shadows grey)."""
+        d = self.display
+        sun = SUN_INTENSITY * d["sun"] / 50.0
+        ambient = AMBIENT_INTENSITY * d["ambient"] / 50.0
+        direction = self.sun_direction() if self.bim.shadows else normalize(np.asarray(SUN, dtype=float))
+        if self.bim.shadows and direction[2] <= 0.0:
+            sun = 0.0                                                   # (night: no sun)
+        dark = d["shadow"] / 100.0 if self.bim.shadows else 1.0
+        self.ambient.intensity = ambient
+        self.sun.intensity = sun * dark
+        fill = sun * (1.0 - dark)
+        if fill > 1e-6 and self._sun_fill is None:
+            self._sun_fill = gfx.DirectionalLight(intensity=0.0)
+            self.scene.add(self._sun_fill)
+        if self._sun_fill is not None:
+            self._sun_fill.intensity = fill
+            self._sun_fill.local.position = tuple(np.asarray(self.sun.local.position, dtype=float))
+            self._sun_fill.target.local.position = tuple(np.asarray(self.sun.target.local.position, dtype=float))
+        self._set_transparency(d["transparency"])
+        self._show_background()
+        ground = self._shadow_ground
+        if ground is not None and self.bim.shadows:
+            lift = None
+            if self.cutting() and not views_canvas.DARK:
+                # (pygfx's light on a face looking up: colour × intensity × cos / π — measured: 213 and 146 under the
+                # usual lights on #f4f3ef. Paper white where the sun reaches: the rest of the background's tone given
+                # as its own light, emissive)
+                cz = max(0.0, float(direction[2]))
+                lit = (ambient + sun * cz) / math.pi
+                paper = gfx.Color(views_canvas.background()[0])
+                lift = tuple(max(0.0, _linear(c) - lit) for c in (paper.r, paper.g, paper.b))
+            if lift is None:
+                ground.material.color = views_canvas.ink(SHADOW_GROUND)
+                ground.material.emissive = "#000000"
+            else:
+                ground.material.color = "#ffffff"
+                ground.material.emissive = gfx.Color(*(_srgb(c) for c in lift))
+                ground.material.emissive_intensity = 1.0       # (a Phong material's: 0 unless given)
+
+    def _set_transparency(self, percent):
+        """(0.590) The whole model seen through (0–100 %) — its faces, whatever the visual style."""
+        opacity = 1.0 - max(0, min(100, int(percent))) / 100.0
+        if abs(getattr(self, "_opacity", 1.0) - opacity) < 1e-6:
+            return
+        self._opacity = opacity
+        textures = [m for m in self.bim.texture_materials.values() if m is not None]
+        own = self.__dict__.setdefault("_own_alpha", {})            # id(material) -> (material, its own alpha)
+        for key, material in (*self.bim.face_materials.items(), *self.bim.clear_materials.items(),
+                              *(("tex", m) for m in textures)):
+            if key in ("wire", "xray"):                  # (their own see-through look)
+                continue
+            if id(material) not in own:
+                own[id(material)] = (material, (material.opacity, material.alpha_mode, material.depth_write))
+            kept = own[id(material)][1]
+            if opacity >= 1.0:
+                material.opacity, material.alpha_mode, material.depth_write = kept
+            else:
+                material.opacity = kept[0] * opacity
+                material.alpha_mode = "blend"
+                material.depth_write = False
+        self.redraw()
+
+    def _show_background(self):
+        """(0.590) The 3D view's background: the program's (the canvas in use), one colour, or a gradient — sky,
+        horizon, ground — as Revit's; a drawing keeps its paper."""
+        d = self.display
+        kind = d["background"] if not self.cutting() else "default"
+        if kind == "gradient":
+            key = (d["sky"], d["horizon"], d["ground"])
+            if self._background_image is None or getattr(self, "_background_key", None) != key:
+                if self._background_image is not None:
+                    self.scene.remove(self._background_image)
+                rows = 128
+                stops = [gfx.Color(c) for c in (d["ground"], d["horizon"], d["sky"])]
+                data = np.zeros((rows, 2, 4), np.uint8)
+                for k in range(rows):                    # (row 0: the bottom)
+                    f = k / (rows - 1) * 2.0
+                    a, b = (stops[0], stops[1]) if f <= 1.0 else (stops[1], stops[2])
+                    f = f if f <= 1.0 else f - 1.0
+                    data[k, :, :3] = [round(255 * (a.r + (b.r - a.r) * f)), round(255 * (a.g + (b.g - a.g) * f)),
+                                      round(255 * (a.b + (b.b - a.b) * f))]
+                    data[k, :, 3] = 255
+                self._background_image = gfx.Background(None, gfx.BackgroundImageMaterial(
+                    map=gfx.Texture(data, dim=2, colorspace="srgb")))
+                self._background_key = key
+                self.scene.add(self._background_image)
+            self._background_image.visible = True
+            self.background.visible = False
+            return
+        if self._background_image is not None:
+            self._background_image.visible = False
+        self.background.visible = True
+        if kind == "colour":
+            self.background.material.set_colors(d["sky"])
+        else:
+            self.background.material.set_colors(*views_canvas.background())
+
+    def set_sun(self, shadows=None, path=None, site=None):
+        """(0.585) The view control bar's sun: shadows on whatever the view style says, the sun path drawn round the
+        model (site: (latitude, longitude), None: Lisbon's). None: as it was."""
+        if site is not None:
+            self.sun_site = site
+        changed = False
+        if shadows is not None and bool(shadows) != self.force_shadows:
+            self.force_shadows, changed = bool(shadows), True
+        if path is not None and bool(path) != self.sun_path_on:
+            self.sun_path_on, changed = bool(path), True
+        if changed or site is not None:
+            self._apply_look()
+
+    SUN_DAYS = ((6, 21), (3, 21), (12, 21))           # (0.585) the sun path's days: summer, the equinoxes, winter
+
+    def _show_sun_path(self):
+        """(0.585) As Revit's sun path: a compass ring round the model on the ground, its N E S W, and the sun's arcs on
+        the longest day, the equinoxes and the shortest day (hour by hour) over it, the view style's sun marked. In 3D
+        only."""
+        for wobj in getattr(self, "_sun_path_objects", ()):
+            self.scene.remove(wobj)
+        self._sun_path_objects = []
+        if not self.sun_path_on or self.cutting():
+            return
+        import datetime
+        from ..core import sun as core_sun
+        bounds = [o.mesh.bounds() for o in self.doc.objects.values() if o.is_bim and o.mesh.bounds() is not None]
+        if bounds:
+            lo = np.min([b[0] for b in bounds], axis=0)
+            hi = np.max([b[1] for b in bounds], axis=0)
+        else:
+            lo, hi = np.array((-5.0, -5.0, 0.0)), np.array((5.0, 5.0, 3.0))
+        centre = np.array(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, float(lo[2])))
+        radius = max(float(np.linalg.norm(hi[:2] - lo[:2])) * 0.75, 5.0)
+        lat, lon = self.sun_site if getattr(self, "sun_site", None) and None not in self.sun_site else (38.72, -9.14)
+        ring = [centre + radius * np.array((math.cos(a), math.sin(a), 0.0))
+                for a in np.linspace(0.0, 2 * math.pi, 97)]
+        ring_segs = [p for a, b in zip(ring, ring[1:]) for p in (a, b)]
+        ticks = []
+        for k in range(36):                             # (every 10°; longer at the four sides)
+            a = math.radians(k * 10)
+            d = np.array((math.sin(a), math.cos(a), 0.0))
+            ticks += [centre + d * radius, centre + d * radius * (0.9 if k % 9 == 0 else 0.96)]
+        arcs = []
+        for month, day in self.SUN_DAYS:
+            points = []
+            for minutes in range(4 * 60, 22 * 60 + 1, 15):
+                when = datetime.datetime(2025, month, day, minutes // 60, minutes % 60)
+                az, alt = core_sun.position(lat, lon, when, 0.0)
+                if alt > 0.0:
+                    points.append(centre + radius * core_sun.direction(az, alt))
+                elif points:
+                    break
+            arcs += [p for a, b in zip(points, points[1:]) for p in (a, b)]
+        overlay = dict(depth_test=False, depth_write=False, render_queue=OVERLAY_QUEUE)
+        self._sun_path_objects.append(gfx.Line(gfx.Geometry(positions=_f32(ring_segs + ticks)), _mat(
+            gfx.LineSegmentMaterial, thickness=1.5, color=SUN_RING_COLOR, aa=True)))
+        if arcs:
+            self._sun_path_objects.append(gfx.Line(gfx.Geometry(positions=_f32(arcs)), _mat(
+                gfx.LineSegmentMaterial, thickness=2.0, color=SUN_PATH_COLOR, aa=True)))
+        letters = t("cube.letters").split()
+        for letter, (dx, dy) in zip(letters, ((0, 1), (1, 0), (0, -1), (-1, 0))):
+            label = gfx.Text(text=letter, font_size=16, screen_space=True, anchor="middle-center",
+                             material=_mat(gfx.TextMaterial, color=SUN_RING_COLOR, outline_color="#ffffff",
+                                           outline_thickness=0.3, **overlay))
+            label.local.position = tuple(float(c) for c in centre + np.array((dx, dy, 0.0)) * radius * 1.08)
+            self._sun_path_objects.append(label)
+        towards = self.sun_direction()                  # (0.590: the display's date and hour too)
+        if towards[2] > 0.0:
+            disc = gfx.Points(gfx.Geometry(positions=_f32([centre + towards * radius])),
+                              _mat(gfx.PointsMaterial, size=18, color=SUN_COLOR, **overlay))
+            self._sun_path_objects.append(disc)
+        for wobj in self._sun_path_objects:
+            self.scene.add(wobj)
 
     def preview_sun(self, direction=None):
         """(0.365) The sun shining from `direction` (towards it, the model's axes), with its shadows — a scene's sun
@@ -3129,8 +3472,8 @@ class Viewport:
         of them); None: the view style's sun and shadows again."""
         if direction is None:
             self._sun_preview = self._sun_box = None
-            vs = self.vstyle
-            self._set_shadows(vs.shadows and not self.cutting() and vs.faces in ("shaded", "consistent"))
+            self._set_shadows(self._shadows_wanted())
+            self._apply_display()
             if not self.bim.shadows:
                 self.sun.local.position = SUN
                 self.sun.target.local.position = (0.0, 0.0, 0.0)
@@ -3219,6 +3562,52 @@ class Viewport:
         self._layers_hidden = {i for i in ids if isinstance(i, str)}
         return self._apply_hidden()
 
+    def _show_revealed(self):
+        """(0.585) The elements hidden, in «Revelar elementos ocultos»: their edges in magenta over everything — in a
+        plan or a section too, where what is cut is drawn by the poché and the hatches, not by the faces' colours."""
+        for wobj in getattr(self, "_reveal_lines", None) or ():
+            self.scene.remove(wobj)
+        self._reveal_lines = []
+        segs = []
+        for obj_id in self.revealed:
+            obj = self.doc.get(obj_id)
+            if obj is None or obj.mesh is None or not len(obj.mesh.verts) or not self.is_shown(obj):
+                continue
+            try:
+                pairs, _faces = obj.mesh.edge_array()
+            except Exception:
+                continue
+            if not len(pairs):
+                continue
+            v = np.asarray(obj.mesh.verts, dtype=float)
+            m = np.asarray(obj.matrix, dtype=float)
+            v = v @ m[:3, :3].T + m[:3, 3]
+            segs.append(v[np.asarray(pairs, dtype=np.int64).reshape(-1)])
+        if segs:
+            line = gfx.Line(gfx.Geometry(positions=_f32(np.concatenate(segs))), _mat(
+                gfx.LineSegmentMaterial, thickness=2.0, color=REVEAL_COLOR, aa=True, depth_test=False,
+                depth_write=False, render_queue=OVERLAY_QUEUE))
+            self._reveal_lines.append(line)
+            self.scene.add(line)
+
+    def set_view_hidden(self, keys, reveal=None, crop_frame=False):
+        """(0.585) What the view shown hides (H: GlobalIds, its symbols' mark_key), «Revelar elementos ocultos» on or
+        off (None: as it was), its crop region's rectangle drawn (False: as it was). Returns how many elements
+        changed."""
+        keys = {k for k in keys if isinstance(k, str)}
+        marks_changed = {k for k in keys ^ self.view_hide if k.startswith("mark:")}
+        was = (self.reveal_hidden, self.crop_frame)
+        self.view_hide = keys
+        if reveal is not None:
+            self.reveal_hidden = bool(reveal)
+        if crop_frame is not False:
+            self.crop_frame = tuple(float(c) for c in crop_frame) if crop_frame else None
+        n = self._apply_hidden()
+        if marks_changed or was != (self.reveal_hidden, self.crop_frame):
+            self._show_view_marks()
+        self.redraw()
+        return n
+
     def set_controls(self, hidden=(), no_render=(), locked=()):
         """(0.524) The Project navigator's controls: these elements hidden (its eye), left out of the Realistic style
         (its camera), not picked (its arrow / padlock)."""
@@ -3232,11 +3621,17 @@ class Viewport:
     def _apply_hidden(self):
         """What is hidden one by one: the Presentation's layers, the navigator's eyes (and its cameras in the Realistic
         style) together."""
-        ids = set(getattr(self, "_layers_hidden", ())) | set(getattr(self, "_flag_hidden", ()))
+        hidden = set(getattr(self, "_flag_hidden", ())) | {i for i in self.view_hide if not i.startswith("mark:")}
+        revealed = hidden - set(getattr(self, "_layers_hidden", ())) if self.reveal_hidden else set()
+        ids = set(getattr(self, "_layers_hidden", ())) | (set() if self.reveal_hidden else hidden)
         if self._texturing:
             ids |= set(getattr(self, "_no_render", ()))
-        changed = ids ^ self.hidden_ids
+        changed = (ids ^ self.hidden_ids) | (revealed ^ self.revealed)
         self.hidden_ids = ids
+        if revealed != self.revealed or (revealed and not getattr(self, "_reveal_lines", None)):
+            self.revealed = revealed                    # (0.585: drawn in magenta)
+            self._show_revealed()
+        self.revealed = revealed
         for obj_id in changed:
             obj = self.doc.get(obj_id)
             if obj is not None and obj.is_bim and obj_id in self.bim and obj.mesh is not None:
@@ -3493,20 +3888,36 @@ class Viewport:
                                                                           marks_model.DASHES["dotted"]) else dashed)
             target.extend(p for a, b in pieces for p in (to3(a), to3(b)))
 
+        # (0.585) the symbols hidden in this view (H) left out — in «Revelar elementos ocultos», drawn in magenta
+        def flush(colour):
+            if lines:
+                self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(lines)), _mat(
+                    gfx.LineSegmentMaterial, thickness=1.2, color=colour, aa=True, **overlay)))
+            if dashed:
+                self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(dashed)), _mat(
+                    gfx.LineSegmentMaterial, thickness=1.2, color=colour, dash_pattern=(10, 3, 2, 3), aa=True,
+                    **overlay)))
+            if short_dashes:
+                self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(short_dashes)), _mat(
+                    gfx.LineSegmentMaterial, thickness=1.2, color=colour, dash_pattern=(6, 3), aa=True, **overlay)))
+            for tri in solid:
+                self._mark_objects.append(gfx.Mesh(gfx.Geometry(positions=_f32(tri), indices=np.array(
+                    [[0, 1, 2]], np.uint32)), _mat(gfx.MeshBasicMaterial, color=colour, side="both", **overlay)))
+            for item in texts:
+                at, text = item[0], item[1]
+                size = item[3] if len(item) > 3 else 4.8      # (0.360: its style's height, mm on paper)
+                # (0.591) in a plan at that height on its paper — with the zoom, as Revit's tags
+                self._mark_objects.append(self._paper_text(text, None, at, size, item[2] if len(item) > 2
+                                                           else "middle-center", colour, overlay, bold=True))
+            for bucket in (lines, dashed, short_dashes, solid, texts):
+                bucket.clear()
+
+        plan_marks = []
         if self.plan:
             letters = dict(zip(("N", "E", "S", "W"), t("cube.letters").split()))
             box = marks_model.extent(self.doc)
-            marks = marks_model.section_marks(self.doc, box, mm) + marks_model.elevation_marks(
+            plan_marks = marks_model.section_marks(self.doc, box, mm) + marks_model.elevation_marks(
                 self.doc, letters, marks_model.plan_box(self.doc, self.doc.active_storey), mm) if box is not None else []
-            for m in marks:
-                if m.kind == "section":
-                    line(m.a, m.b, "section")
-                    d = (m.b - m.a) / max(float(np.linalg.norm(m.b - m.a)), 1e-9)
-                    out_by = styles["section"]["size"] * mm
-                    for end, out in ((m.a, -d), (m.b, d)):
-                        head(end + out * out_by, m.tag, m.look, ("section", m.ref), "section")
-                else:
-                    head(m.a, m.tag, m.look, ("elevation", m.ref), "elevation")
         else:
             boxes = [o.mesh.bounds() for o in self.doc.objects.values() if o.is_bim and o.mesh.bounds() is not None]
             if boxes:
@@ -3524,44 +3935,51 @@ class Viewport:
                 self._level_objects(parts, to3, level, overlay)
                 self._level_geom = ("line", [(z, to3((x0, z)), to3((x1, z))) for z, _name in marks],
                                     [[to3(q) for q in self._level_head(p)] for p in parts])
-        for detail in getattr(self.doc, "details", ()):        # (its detail views' callouts, 0.133)
-            if tuple(detail.parent) != tuple(view):
-                continue
-            x0, y0, x1, y1 = detail.rect
-            corners = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
-            for a2, b2 in zip(corners, corners[1:] + corners[:1]):
-                line(a2, b2, "detail")
-            r = styles["detail"]["size"] * mm
-            c2 = np.array((x1 + r * 1.6, y1 + r * 1.6))
-            lines += [to3((x1, y1)), to3(c2) - (u + v) * r * 0.7]
-            head(c2, marks_model.short_tag(detail.name), None, ("detail", detail.uid), "detail")
-        if lines:
-            self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(lines)), _mat(gfx.LineSegmentMaterial,
-                thickness=1.2, color=MARK_COLOR, aa=True, **overlay)))
-        if dashed:
-            self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(dashed)), _mat(gfx.LineSegmentMaterial,
-                thickness=1.2, color=MARK_COLOR, dash_pattern=(10, 3, 2, 3), aa=True, **overlay)))
-        if short_dashes:
-            self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(short_dashes)),
-                                               _mat(gfx.LineSegmentMaterial, thickness=1.2, color=MARK_COLOR,
-                                                    dash_pattern=(6, 3), aa=True, **overlay)))
-        for tri in solid:
-            self._mark_objects.append(gfx.Mesh(gfx.Geometry(positions=_f32(tri), indices=np.array([[0, 1, 2]],
-                                                                                                    np.uint32)),
-                                               _mat(gfx.MeshBasicMaterial, color=MARK_COLOR, side="both", **overlay)))
-        for item in texts:
-            at, text = item[0], item[1]
-            size = item[3] if len(item) > 3 else 4.8          # (0.360: its style's height, mm; 4,8 mm → 12 px)
-            label = gfx.Text(text=text, font_size=max(7.0, 12.0 * size / 4.8), screen_space=True,
-                             anchor=item[2] if len(item) > 2 else "middle-center",
-                             material=_mat(gfx.TextMaterial, color=MARK_COLOR, outline_color="#ffffff",
-                                                       outline_thickness=0.3, **overlay))
-            label.local.position = tuple(float(c) for c in at)
-            self._mark_objects.append(label)
+        details = [d for d in getattr(self.doc, "details", ()) if tuple(d.parent) == tuple(view)]
+        for hidden_pass, colour in ((False, MARK_COLOR), (True, REVEAL_COLOR)):
+            if hidden_pass and not self.reveal_hidden:
+                break
+            for m in plan_marks:
+                if (mark_key(m.kind, m.ref) in self.view_hide) != hidden_pass:
+                    continue
+                if m.kind == "section":
+                    line(m.a, m.b, "section")
+                    d = (m.b - m.a) / max(float(np.linalg.norm(m.b - m.a)), 1e-9)
+                    out_by = styles["section"]["size"] * mm
+                    for end, out in ((m.a, -d), (m.b, d)):
+                        head(end + out * out_by, m.tag, m.look, ("section", m.ref), "section")
+                else:
+                    head(m.a, m.tag, m.look, ("elevation", m.ref), "elevation")
+            for detail in details:                      # (its detail views' callouts, 0.133)
+                if (mark_key("detail", detail.uid) in self.view_hide) != hidden_pass:
+                    continue
+                x0, y0, x1, y1 = detail.rect
+                corners = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+                for a2, b2 in zip(corners, corners[1:] + corners[:1]):
+                    line(a2, b2, "detail")
+                r = styles["detail"]["size"] * mm
+                c2 = np.array((x1 + r * 1.6, y1 + r * 1.6))
+                lines.extend([to3((x1, y1)), to3(c2) - (u + v) * r * 0.7])
+                head(c2, marks_model.short_tag(detail.name), None, ("detail", detail.uid), "detail")
+            flush(colour)
         if self.plan:
             self._clip(*[w.material for w in self._mark_objects])
+        self._crop_frame(to3, overlay)                  # (0.585: «Exibir região de recorte» — not clipped by it)
         for wobj in self._mark_objects:
             self.scene.add(wobj)
+
+    def _crop_frame(self, to3, overlay):
+        """(0.585) A plan's crop region drawn as a rectangle (shown on the view control bar): dark when it crops, grey
+        when the crop is off. Never on paper."""
+        rect = self.crop_frame if self.plan else None
+        if rect is None:
+            return
+        x0, y0, x1, y1 = rect
+        corners = [to3((x0, y0)), to3((x1, y0)), to3((x1, y1)), to3((x0, y1))]
+        pts = [p for a, b in zip(corners, corners[1:] + corners[:1]) for p in (a, b)]
+        self._mark_objects.append(gfx.Line(gfx.Geometry(positions=_f32(pts)), _mat(
+            gfx.LineSegmentMaterial, thickness=2.0, color=CROP_COLOR if self.crop is not None else CROP_OFF_COLOR,
+            aa=True, **overlay)))
 
     def _level_objects(self, parts, to3, style, material_options, extra=()):
         """(0.462) Levels drawn (model/symbols.LevelParts, in a plane: to3 its points in the model) into the view's
@@ -3593,11 +4011,35 @@ class Viewport:
                 _mat(gfx.MeshBasicMaterial, color=colour, side="both", **material_options)))
         for p in parts:
             for at, text, align, size in p.texts:
-                label = gfx.Text(text=text, font_size=max(10.0, 12.0 * size / 4.8), screen_space=True, anchor=align,
-                                 material=_mat(gfx.TextMaterial, color=colour, outline_color="#ffffff",
-                                               outline_thickness=0.3, **material_options))
-                label.local.position = tuple(float(c) for c in to3(at))
-                self._mark_objects.append(label)
+                self._mark_objects.append(self._paper_text(text, to3, at, size, align, colour, material_options))
+
+    def _view_mm(self):
+        """(0.591) Metres in the model per mm on the paper of the view shown (its scale; 1:100 when automatic)."""
+        try:
+            return (self.doc.view_settings(self.current_view()).scale or 100) / 1000.0
+        except Exception:
+            return 0.1
+
+    def _paper_text(self, words, to3, at, size, anchor, colour, material_options, bold=False):
+        """(0.591, the owner: «quando dou zoom ele deve ir junto e não ficar fixo») A symbol's words in a drawing (a
+        plan, a section, an elevation): `size` mm high on its paper, in the model — in the drawing's plane (to3: its
+        2D points in the model), growing and shrinking with the zoom as on paper; in the 3D view a fixed size on the
+        screen as before. Their edges smoothed, a thin halo of paper round them."""
+        where = np.asarray(to3(at) if to3 is not None else at, dtype=float)      # (None: `at` in 3D, a plan's)
+        if self.cutting():
+            label = _bold_text(words, bold, font_size=size * self._view_mm(), screen_space=False, anchor=anchor,
+                               material=_mat(gfx.TextMaterial, color=colour, outline_color="#ffffff",
+                                             outline_thickness=0.12, **material_options))
+            if to3 is not None:
+                u = np.asarray(to3(np.asarray(at, dtype=float) + (1.0, 0.0)), dtype=float) - where
+                v = np.asarray(to3(np.asarray(at, dtype=float) + (0.0, 1.0)), dtype=float) - where
+                label.local.rotation = _plane_rotation(u, v)
+        else:
+            label = _bold_text(words, bold, font_size=max(10.0, 12.0 * size / 4.8), screen_space=True, anchor=anchor,
+                               material=_mat(gfx.TextMaterial, color=colour, outline_color="#ffffff",
+                                             outline_thickness=0.2, **material_options))
+        label.local.position = tuple(float(c) for c in where)
+        return label
 
     @staticmethod
     def _level_head(parts):
@@ -4080,6 +4522,8 @@ class Viewport:
         edge = EDGE_SELECTED if selected else EDGE_COLOR
         dark = self._model_dark()                     # (0.341: a plan's / section's greys turned over, dark views)
         lit = self._edges_light()                     # (0.341: its edges against what is behind them)
+        if not selected and obj.id in self.revealed:  # (0.585) hidden, seen in «Revelar elementos ocultos»
+            return _physical(REVEAL_FACE), _physical(REVEAL_COLOR)
         if not selected and obj.id not in self.colours and self._own_colour(obj) is None:
             dressed = self._dress(obj)
             if dressed is not None and dressed[0] is not None:
@@ -4668,8 +5112,7 @@ class Viewport:
                                                           outline_color="#fff", outline_thickness=0.35))
         self._tip = gfx.Text(text=" ", font_size=12, screen_space=True, anchor="top-left",
                              anchor_offset=12,
-                             material=_overlay_material(gfx.TextMaterial, color="#fff",
-                                                        outline_color="#333", outline_thickness=0.45))
+                             material=_overlay_material(gfx.TextMaterial, color=TEXT_DARK))   # (0.592: no halo)
         # alignments (0.60): dashed lines from the points / edges followed, crosses on the points acquired
         self._align = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32),
                                             colors=np.zeros((2, 4), np.float32)),
@@ -4738,7 +5181,18 @@ class Viewport:
         self._grip_arrows = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
                                      _overlay_material(gfx.LineSegmentMaterial, thickness=2.2, color=TEMP_DIM_COLOR,
                                                        aa=True))
-        self.grips = ([], [], [], [])  # (end points, middle points, «+» points, (0.386) «−» points) shown, world
+        # (0.595) a dimension's witness line's end (the gap to the element): a small ring
+        self._grip_gaps = gfx.Points(gfx.Geometry(positions=np.zeros((1, 3), np.float32)),
+                                     _overlay_material(gfx.PointsMarkerMaterial, marker="ring", size=11,
+                                                       color=TEMP_DIM_COLOR, edge_color="#ffffff", edge_width=1.0))
+        # (0.595) Revit's padlock beside each piece of the dimension string chosen: open, or shut (locked)
+        self._dim_lock_lines = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
+                                        _overlay_material(gfx.LineSegmentMaterial, thickness=1.6,
+                                                          color=TEMP_DIM_COLOR, aa=True))
+        self._dim_lock_lines.render_order = 3
+        self.dim_locks = []           # (0.595) [(where (world), locked?, right, up)] shown
+        self.grips = ([], [], [], [], [])  # (end points, middle points, «+» points, (0.386) «−» points, (0.595) gap
+        #                                    rings) shown, world
         self.grip_arrows = []         # (0.359) the arrows' segments' ends shown with them
         # a selection region being drawn (0.75): its outline and a light fill, just in front of the camera
         self._region_fill = gfx.Mesh(gfx.Geometry(positions=np.zeros((3, 3), np.float32),
@@ -4758,7 +5212,7 @@ class Viewport:
                      self._acquired, self._outline, self._location, self._glyph, self._lit_edge, self._tdim_lines,
                      self._tdim_strong, self._tdim_marks, self._tdim_icons, self._grip_ends,
                      self._grip_mids, self._grip_adds, self._grip_subs, self._grip_arrows, self._region_fill,
-                     self._region_line):
+                     self._region_line, self._grip_gaps, self._dim_lock_lines):
             wobj.visible = False
             self.scene.add(wobj)
 
@@ -5234,12 +5688,14 @@ class Viewport:
                     axes.add(k)
         return ids, axes
 
-    def show_grips(self, ends=(), middles=(), adds=(), arrows=(), subs=()):
+    def show_grips(self, ends=(), middles=(), adds=(), arrows=(), subs=(), gaps=(), locks=()):
         """The grips of the lines selected: squares on their ends, diamonds in their middles (0.62); (0.353) a «+» on
         each end of a wall chosen alone; (0.359) arrows (segments' ends, in pairs) drawn with them — a door's flips;
-        (0.386) «−» (a roof block's water taken away)."""
-        self.grips = tuple([np.asarray(p, dtype=float) for p in pts] for pts in (ends, middles, adds, subs))
-        for wobj, pts in zip((self._grip_ends, self._grip_mids, self._grip_adds, self._grip_subs), self.grips):
+        (0.386) «−» (a roof block's water taken away); (0.595) a dimension string's rings at its witness lines' ends and
+        its padlocks — [(the middle of its piece's line, locked?, the way to its side of the line — 3D, unit)]."""
+        self.grips = tuple([np.asarray(p, dtype=float) for p in pts] for pts in (ends, middles, adds, subs, gaps))
+        for wobj, pts in zip((self._grip_ends, self._grip_mids, self._grip_adds, self._grip_subs, self._grip_gaps),
+                             self.grips):
             if pts:
                 wobj.geometry = gfx.Geometry(positions=_f32(pts))
             wobj.visible = bool(pts)
@@ -5247,13 +5703,60 @@ class Viewport:
         if self.grip_arrows:
             self._grip_arrows.geometry = gfx.Geometry(positions=_f32(self.grip_arrows))
         self._grip_arrows.visible = bool(self.grip_arrows)
+        self.dim_locks = [(np.asarray(p, dtype=float), bool(shut), np.asarray(side, dtype=float))
+                          for p, shut, side in locks]
+        self._draw_dim_locks()
         self.redraw()
 
+    LOCK_PX = 7.0          # (0.595) a padlock's half width on the screen
+    LOCK_OFF_PX = 16.0     # …its middle this far from the dimension line, on the element's side
+
+    def _draw_dim_locks(self):
+        """(0.595) The padlocks, their size in pixels at this zoom: a body (a square) and its shackle — shut over it,
+        or open (lifted and to one side)."""
+        strokes, self._dim_lock_centres = [], []
+        plane = self.view_plane()
+        if plane is None:
+            self.dim_locks = []
+        right, up = (plane[1], plane[2]) if plane is not None else (None, None)
+        for p, shut, side in self.dim_locks:
+            wpp = self.world_per_pixel(p)
+            k = self.LOCK_PX * wpp
+            c = p + side * self.LOCK_OFF_PX * wpp                # (upright on the paper, beside the line)
+            self._dim_lock_centres.append(c)
+            body = [(-1.0, -1.0), (1.0, -1.0), (1.0, 0.4), (-1.0, 0.4)]
+            pts = [c + (right * x + up * y) * k for x, y in body]
+            strokes += [q for j in range(4) for q in (pts[j], pts[(j + 1) % 4])]
+            lift = 0.0 if shut else 0.55                   # (open: the shackle lifted, its left leg off the body)
+            line = [(0.62, 0.4)]
+            line += [(0.62 * math.cos(a), 0.4 + lift + 0.75 * math.sin(a)) for a in np.linspace(0.0, math.pi, 9)]
+            line += [(-0.62, 0.4 + lift)]
+            q =[c + (right * x + up * y) * k for x, y in line]
+            strokes += [r for j in range(len(q) - 1) for r in (q[j], q[j + 1])]
+            if shut:                                       # (its keyhole)
+                strokes += [c + (up * -0.15) * k, c + (up * -0.6) * k]
+        if strokes:
+            self._dim_lock_lines.geometry = gfx.Geometry(positions=_f32(strokes))
+        self._dim_lock_lines.visible = bool(strokes)
+        self._dim_lock_key = self._camera_key() if strokes else None
+
+    def dim_lock_at(self, x, y):
+        """(0.595) The padlock under (x, y): its index among those shown, or None."""
+        best = None
+        for k, p in enumerate(getattr(self, "_dim_lock_centres", ())):
+            sx, sy = self.project(p)
+            d = math.hypot(x - sx, y - sy)
+            if d <= self.LOCK_PX + 4 and (best is None or d < best[0]):
+                best = (d, k)
+        return best[1] if best else None
+
     def grip_at(self, x, y, radius_px=9):
-        """("add" | "sub" | "end" | "middle", index) of the grip under (x, y), or None (a «+» or «−» first, then an
-        end, then a middle)."""
+        """("add" | "sub" | "end" | "middle" | (0.595) "gap", index) of the grip under (x, y), or None (a «+» or «−»
+        first, then an end, then a middle)."""
         subs = self.grips[3] if len(self.grips) > 3 else []
-        for kind, pts in (("add", self.grips[2]), ("sub", subs), ("end", self.grips[0]), ("middle", self.grips[1])):
+        gaps = self.grips[4] if len(self.grips) > 4 else []
+        for kind, pts in (("add", self.grips[2]), ("sub", subs), ("gap", gaps), ("end", self.grips[0]),
+                          ("middle", self.grips[1])):
             if not pts:
                 continue
             xy = self.project_many(np.array(pts))
@@ -5277,6 +5780,8 @@ class Viewport:
             self.show_temp_dims(dims, angles, active, hover, typed)
         if self._glyph_args is not None and self._glyph_args[-1] != self._camera_key():
             self.show_glyph(*self._glyph_args[:2])           # (0.446: its size in pixels)
+        if self.dim_locks and getattr(self, "_dim_lock_key", None) != self._camera_key():
+            self._draw_dim_locks()                           # (0.595: the padlocks' size in pixels)
         self._follow_pens()
 
     def paper_mm_px(self):

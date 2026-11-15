@@ -192,7 +192,7 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
     if drawing.grids:
         _grids(painter, drawing.grids, to_page, dpmm)
     if getattr(drawing, "rooms", None):
-        _rooms(painter, drawing.rooms, to_page, dpmm)
+        _rooms(painter, drawing.rooms, to_page, dpmm, gstyle)
     if getattr(drawing, "annotations", None):
         _annotations(painter, drawing.annotations, to_page, dpmm, pen, gstyle)
     if getattr(drawing, "marks", None):
@@ -585,16 +585,17 @@ def _slope_legend(painter, corner, dpmm, bands):
         _text(painter, dpmm, x0 + 7.0, y, LEGEND_W - 8.0, LEGEND_ROW, texts[band], LEGEND_TEXT / 0.3528)
 
 
-def _rooms(painter, rooms, to_page, dpmm):
-    """A plan's rooms (0.125): in each, its name in capitals (bold), its number beside it, its area under them —
-    their size on the paper, whatever the scale."""
+def _rooms(painter, rooms, to_page, dpmm, gstyle=None):
+    """A plan's rooms (0.125): in each, its tag — (0.591) as the project's room tag says (graphic_styles «symbols»
+    «room»: its name's and area's heights, capitals, bold), the same as on screen —, their size on the paper, whatever
+    the scale."""
+    colour = styles_model.symbol(gstyle, "room").get("colour") or "black"
     for at, name, number, area in rooms:
         x, y = (float(c) / dpmm for c in to_page(at))
-        title = " ".join(w for w in ((name or "").upper(), number or "") if w)
-        _text(painter, dpmm, x - 40.0, y - ROOM_TEXT * 1.7, 80.0, ROOM_TEXT * 1.6, title, ROOM_TEXT / 0.3528,
-              bold=True, align=QtCore.Qt.AlignmentFlag.AlignHCenter)
-        _text(painter, dpmm, x - 40.0, y + 0.2, 80.0, ROOM_TEXT * 1.4, area, ROOM_TEXT * 0.85 / 0.3528,
-              align=QtCore.Qt.AlignmentFlag.AlignHCenter)
+        for words, size, bold, up in styles_model.room_tag_layout(styles_model.room_tag(gstyle, name, number, area)):
+            row = size * styles_model.ROOM_LINE
+            _text(painter, dpmm, x - 60.0, y - up - row / 2.0, 120.0, row, words, size / 0.3528, bold=bold,
+                  align=QtCore.Qt.AlignmentFlag.AlignHCenter, colour=colour)
 
 
 def _angles(painter, angles, to_page, scale, dpmm, pen_mm, style=None):

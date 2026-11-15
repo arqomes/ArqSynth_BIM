@@ -55,8 +55,89 @@ class McpProtocol(unittest.TestCase):
         self.assertTrue(next(t for t in listed if t["name"] == "query")["annotations"]["readOnlyHint"])
         self.assertEqual(self.server.handle({"jsonrpc": "2.0", "id": 5, "method": "nope"})["error"]["code"], -32601)
         size = len(json.dumps(listed, ensure_ascii=False, separators=(",", ":")))
-        self.assertLess(size, 4600)                         # (about a thousand tokens, all the tools; 0.570: one
-        #                                                      more tool for the Revestimentos, ~150 tokens)
+        self.assertLess(size, 4900)                         # (about a thousand tokens, all the tools; 0.570: one
+        #                                                      more tool for the Revestimentos, ~150 tokens; 0.584:
+        #                                                      additionalProperties false — wrong keys refused)
+
+
+class McpDuRestaurante(unittest.TestCase):
+    """0.584: the faults the DU Restaurante test found (2026-11-13), each one now said or right — B2 a key outside
+    params or not of its kind: an error; B7 fields as a string: its words; B4 the rooms in query and summary; B5 a
+    room said by its name, with its area; B6 a room where one already is: refused; B3 a roof on a storey of its own
+    rests on the walls of the storey under it (not 2,80 over its level); B8 a storey renamed, moved, made active,
+    deleted when empty; B9 the unsaved model kept when the server stops."""
+
+    def test_windows_path(self):
+        """The program in WSL: a path as Windows gives it (D:\\obra\\casa.ifc) read as this Linux sees it."""
+        from arqbim.mcp.tools import local_path
+        if os.name == "posix":
+            self.assertEqual(local_path("D:\\ARKTETUS\\DU RESTAURANTE\\a.ifc"), "/mnt/d/ARKTETUS/DU RESTAURANTE/a.ifc")
+            self.assertEqual(local_path("c:/BIM/x.ifc"), "/mnt/c/BIM/x.ifc")
+        self.assertEqual(local_path("/mnt/d/a.ifc"), "/mnt/d/a.ifc")
+        self.assertIsNone(local_path(None))
+
+    def test_faults(self):
+        session = Session()
+        server = Server("arqsynth-bim", "test", tools(session), INSTRUCTIONS)
+        square = [[0, 0], [10, 0], [10, 8], [0, 8]]
+        self.assertFalse(call(server, "create", {"kind": "storey", "params": {"name": "Terraço", "z": 9.42}})[1])
+        self.assertFalse(call(server, "create", {"kind": "storey", "params": {"name": "Cob", "z": 12.56}})[1])
+        text, error = call(server, "create", {"kind": "walls", "storey": "Terraço", "params": {"points": square}})
+        self.assertTrue(error)
+        self.assertIn("unknown argument storey", text)
+        text, error = call(server, "create", {"kind": "walls", "params": {"nivel": "Terraço", "points": square}})
+        self.assertTrue(error)
+        self.assertIn("no nivel", text)
+        self.assertNotIn("IfcWall", call(server, "summary")[0])
+        text, error = call(server, "create", {"kind": "walls", "params": {"storey": "Terraço", "points": square,
+                                                                          "height": 3.14}})
+        self.assertFalse(error, text)
+        text, error = call(server, "create", {"kind": "roof", "params": {"storey": "Cob", "outline": square,
+                                                                         "form": "flat"}})
+        self.assertFalse(error, text)
+        eave = float(text.split("eave ")[1])
+        self.assertLess(abs(eave - 0.15 - 12.56), 0.02, text)          # (its underside on the walls' top)
+        text, error = call(server, "create", {"kind": "room", "params": {"storey": "Terraço", "at": [5, 4],
+                                                                         "name": "HALL DE ENTRADA"}})
+        self.assertFalse(error, text)
+        self.assertIn('"HALL DE ENTRADA"', text)
+        self.assertIn("m²", text)
+        text, error = call(server, "create", {"kind": "room", "params": {"storey": "Terraço", "at": [3, 3]}})
+        self.assertTrue(error)
+        self.assertIn("already in room", text)
+        rows = call(server, "query", {"class": "IfcSpace"})[0].splitlines()
+        self.assertEqual(len(rows), 2)
+        self.assertIn("HALL DE ENTRADA\t1\tTerraço", rows[1])
+        self.assertIn("IfcSpace 1", call(server, "summary")[0])
+        self.assertEqual(call(server, "query", {"fields": "id class", "limit": 1})[0].splitlines()[0], "id\tclass")
+        self.assertTrue(call(server, "query", {"fields": 5})[1])
+        ground = next(g for g, n, _z in session.ifc.storeys() if n not in ("Terraço", "Cob"))
+        ref = session.ref(ground)
+        text, error = call(server, "edit", {"ids": [ref], "set": {"name": "Rés-do-chão", "z": 3.14}})
+        self.assertFalse(error, text)
+        self.assertIn(("Rés-do-chão", 3.14), [(n, round(z, 2)) for _g, n, z in session.ifc.storeys()])
+        terrace = next(g for g, n, _z in session.ifc.storeys() if n == "Terraço")
+        call(server, "edit", {"ids": [session.ref(terrace)], "set": {"active": True}})
+        self.assertEqual(session.doc.active_storey, terrace)
+        text, error = call(server, "delete", {"ids": [session.ref(terrace)]})
+        self.assertTrue(error)
+        self.assertIn("not empty", text)
+        self.assertFalse(call(server, "delete", {"ids": [ref]})[1])
+        self.assertNotIn("Rés-do-chão", [n for _g, n, _z in session.ifc.storeys()])
+        with tempfile.TemporaryDirectory() as home:
+            old = os.environ.get("HOME"), os.environ.get("USERPROFILE")
+            os.environ["HOME"] = os.environ["USERPROFILE"] = home
+            try:
+                kept = session.keep_unsaved()
+                self.assertTrue(kept and os.path.exists(kept))
+                fresh = Server("arqsynth-bim", "test", tools(Session()), INSTRUCTIONS)
+                self.assertIn("unsaved model", call(fresh, "summary")[0])
+            finally:
+                for k, v in zip(("HOME", "USERPROFILE"), old):
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
 
 
 class McpTools(unittest.TestCase):
@@ -169,6 +250,31 @@ class McpInstall(unittest.TestCase):
 
     def test_install(self):
         from arqbim.mcp import install
+        distro = os.environ.pop("WSL_DISTRO_NAME", None)   # (the tests run in WSL: this case first as elsewhere)
+        try:
+            self._install(install)
+        finally:
+            if distro is not None:
+                os.environ["WSL_DISTRO_NAME"] = distro
+
+    def test_install_wsl(self):
+        """0.584 (B1 of the DU Restaurante test): the program in WSL, the AI's program in Windows — Windows' wsl.exe
+        starts it there, the distribution and user named, the environment set inside by `env`."""
+        from unittest import mock
+        from arqbim.mcp import install
+        with mock.patch.object(install.sys, "platform", "linux"), \
+                mock.patch.dict(os.environ, {"WSL_DISTRO_NAME": "Ubuntu-24.04"}):
+            e = install.entry()
+            line = install.claude_code_line()
+        self.assertEqual(e["command"], "wsl.exe")
+        self.assertEqual(e["args"][:5], ["-d", "Ubuntu-24.04", "-u", e["args"][3], "-e"])
+        self.assertEqual(e["args"][5], "env")
+        self.assertIn("PYTHONIOENCODING=utf-8", e["args"])
+        self.assertTrue(any(a.startswith("PYTHONPATH=") for a in e["args"]))
+        self.assertEqual(e["args"][-2:], ["-m", "arqbim.mcp"])
+        self.assertIn("-- wsl.exe -d Ubuntu-24.04 -u ", line)
+
+    def _install(self, install):
         e = install.entry()
         self.assertEqual(e["args"], ["-m", "arqbim.mcp"])
         self.assertTrue(os.path.isdir(os.path.join(e["env"]["PYTHONPATH"], "arqbim")))

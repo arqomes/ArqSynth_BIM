@@ -218,6 +218,7 @@ class Piece:
     l2: np.ndarray
     label: Label
     owner: int = -1
+    gaps: tuple = None             # (0.595) its witness lines' own gaps at p1, p2 (m of the model; None: its type's)
 
 
 def _unit(v):
@@ -293,6 +294,12 @@ def string(pieces, style, mm, pen=0.18):
     offset = style["text_offset"] * mm
     # the extension lines: one at each point of the line (two pieces side by side share theirs)
     seen = []
+    own_gap = {}                                         # (0.595) a witness line's own gap: one of its pieces says it
+    for pc in pieces:
+        for k, l in enumerate((pc.l1, pc.l2)):
+            g = pc.gaps[k] if pc.gaps else None
+            if g is not None:
+                own_gap[tuple(np.round(np.asarray(l, float), 6))] = float(g)
     for pc in pieces:
         for p, l in ((pc.p1, pc.l1), (pc.p2, pc.l2)):
             p, l = np.asarray(p, float), np.asarray(l, float)
@@ -302,6 +309,11 @@ def string(pieces, style, mm, pen=0.18):
             e = _unit(l - p)
             reach = float(np.linalg.norm(l - p))
             if e is None:
+                continue
+            gap = own_gap.get(tuple(np.round(l, 6)))
+            if gap is not None:                           # (dragged by its grip: from there, whatever its type says)
+                if reach - gap > 1e-6:
+                    out.lines.append((p + e * gap, l + e * style["witness_over"] * mm, witness_pen, colour, pc.owner))
                 continue
             if style["witness"] == "fixed":
                 start = l - e * min(style["witness_length"] * mm, reach)
@@ -466,7 +478,7 @@ def of_drawing(dims, project, mm, pen=0.18):
             strings[key] = (own, [])
             order.append(key)
         strings[key][1].append(Piece(np.asarray(p1, float), np.asarray(p2, float), np.asarray(l1, float),
-                                     np.asarray(l2, float), words, k))
+                                     np.asarray(l2, float), words, k, extra.get("gaps")))
     out = Layout()
     for key in order:
         own, pieces = strings[key]

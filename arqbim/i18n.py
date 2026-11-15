@@ -303,10 +303,127 @@ _STRINGS = {
                            "Render or not (click and drag down the column)"),
     "tree.col.no_print": ("Imprimir ou não: folhas, PDF, vistas exportadas (clique e arraste pela coluna)",
                           "Print or not: sheets, PDF, exported views (click and drag down the column)"),
-    "act.hide_sel": ("Ocultar seleção", "Hide selection"),
+    "act.hide_sel": ("Ocultar na vista", "Hide in view"),
     "act.isolate": ("Isolar seleção", "Isolate selection"),
     "act.reveal": ("Revelar tudo", "Reveal all"),
-    "info.hide_nothing": ("Selecione primeiro o que quer ocultar ou isolar.", "Select what to hide or isolate first."),
+    "info.hide_nothing": ("Selecione primeiro o que quer ocultar ou isolar (um elemento, ou um símbolo de corte, "
+                          "alçado ou pormenor na planta).",
+                          "Select what to hide or isolate first (an element, or a section's, elevation's or detail's "
+                          "symbol in the plan)."),
+    # (0.585) hidden in the view (H) — not drawn there, on screen nor on paper — and the view control bar
+    "info.hidden_in_view": ("{n} ocultado(s) nesta vista — não aparece(m) no ecrã nem na impressão. "
+                            "Alt+H revela; o botão da lâmpada mostra os ocultos a magenta.",
+                            "{n} hidden in this view — not on screen nor in print. Alt+H reveals; the bulb button "
+                            "shows what is hidden in magenta."),
+    "info.revealed_in_view": ("{n} revelado(s) nesta vista.", "{n} revealed in this view."),
+    "info.nothing_hidden": ("Nada oculto nesta vista.", "Nothing hidden in this view."),
+    "err.hide_no_view": ("Abra uma vista (planta, corte, alçado ou 3D) para ocultar nela.",
+                         "Open a view (plan, section, elevation or 3D) to hide in it."),
+    "vcb.reveal_on": ("REVELAR ELEMENTOS OCULTOS", "REVEAL HIDDEN ELEMENTS"),
+    "tip.foot.reveal": ("Revelar elementos ocultos: o que está oculto nesta vista aparece a magenta. Selecione-o e "
+                        "carregue em Alt+H (ou «Revelar» no menu) para voltar a mostrá-lo. Clique de novo para sair.",
+                        "Reveal hidden elements: what is hidden in this view shows in magenta. Select it and press "
+                        "Alt+H (or «Reveal» in the menu) to show it again. Click again to leave."),
+    "tip.foot.hide_menu": ("Ocultar / isolar: H oculta na vista (não sai na impressão), Shift+H isola (temporário), "
+                           "Alt+H revela.",
+                           "Hide / isolate: H hides in the view (not printed), Shift+H isolates (for now), Alt+H "
+                           "reveals."),
+    "foot.hide.hide": ("Ocultar na vista\tH", "Hide in view\tH"),
+    "foot.hide.isolate": ("Isolar (temporário)\tShift+H", "Isolate (for now)\tShift+H"),
+    "foot.hide.reveal": ("Revelar tudo nesta vista\tAlt+H", "Reveal all in this view\tAlt+H"),
+    "foot.hide.reveal_mode": ("Revelar elementos ocultos (a magenta)", "Reveal hidden elements (in magenta)"),
+    "tip.foot.crop": ("Recortar vista: só o que está dentro da região de recorte é desenhado (no ecrã e no papel). "
+                      "Nas plantas.",
+                      "Crop view: only what is inside the crop region is drawn (on screen and on paper). In plans."),
+    "tip.foot.crop_shown": ("Exibir região de recorte: o retângulo do recorte desenhado na planta (não sai no papel). "
+                            "A seta abre «Ajustar com dois cliques» e «Repor à volta do modelo».",
+                            "Show crop region: the crop's rectangle drawn in the plan (not on paper). The arrow opens "
+                            "«Adjust with two clicks» and «Reset around the model»."),
+    "tip.foot.crop_plan": ("Recorte: nas plantas.", "Crop: in plans."),
+    "foot.crop.adjust": ("Ajustar região de recorte (dois cliques)…", "Adjust crop region (two clicks)…"),
+    "foot.crop.reset": ("Repor à volta do modelo", "Reset around the model"),
+    "tool.crop_view": ("Região de recorte", "Crop region"),
+    "hint.crop_view.plan": ("Abra uma planta: o recorte é das plantas.", "Open a plan: the crop is a plan's."),
+    "hint.crop_view.first": ("Clique num canto da região de recorte. Esc / botão direito: deixar como está.",
+                             "Click a corner of the crop region. Esc / right button: leave it as it is."),
+    "hint.crop_view.second": ("Clique no canto oposto.", "Click the opposite corner."),
+    "err.crop_view_thin": ("Região estreita demais: clique mais longe do primeiro canto.",
+                           "Region too thin: click further from the first corner."),
+    "info.crop_set": ("Região de recorte ajustada: só o que está dentro sai no ecrã e no papel. Ctrl+Z desfaz.",
+                      "Crop region adjusted: only what is inside shows on screen and on paper. Ctrl+Z undoes."),
+    "tip.foot.sun": ("Caminho do sol e sombras desta vista 3D (o sol do local do projeto). Clique para escolher.",
+                     "Sun path and shadows of this 3D view (the sun of the project's site). Click to choose."),
+    "tip.foot.sun_3d": ("Caminho do sol e sombras: nas vistas 3D.", "Sun path and shadows: in the 3D views."),
+    "foot.sun.path": ("Caminho do sol", "Sun path"),
+    "foot.sun.shadows": ("Sombras ligadas/desligadas", "Shadows on/off"),
+    "foot.sun.settings": ("Definições do sol (estilos de vista)…", "Sun settings (view styles)…"),
+    "foot.sun.site": ("Localização do projeto…", "Project location…"),
+    # (0.590) the sun in any view, the shadows' own button, the graphic display options
+    "tip.foot.sun_drawing": ("Sol desta vista: sombras e opções de exibição gráfica. O caminho do sol só nas vistas "
+                             "3D.", "This view's sun: shadows and graphic display options. The sun path in 3D views "
+                             "only."),
+    "tip.foot.shadows_on": ("Sombras ligadas nesta vista. Clique para desligar.",
+                            "Shadows on in this view. Click to turn them off."),
+    "tip.foot.shadows_off": ("Sombras desligadas nesta vista. Clique para ligar (plantas, alçados, cortes e 3D).",
+                             "Shadows off in this view. Click to turn them on (plans, elevations, sections and 3D)."),
+    "tip.foot.shadows_template": ("As sombras desta vista vêm do seu modelo de vista.",
+                                  "This view's shadows come from its view template."),
+    "act.graphic_display": ("Opções de exibição gráfica…", "Graphic display options…"),
+    "info.graphic_display": ("Opções de exibição gráfica guardadas em «{view}». Ctrl+Z desfaz.",
+                             "Graphic display options kept in «{view}». Ctrl+Z undoes."),
+    "props.view_graphics": ("Opções de exibição gráfica", "Graphic display options"),
+    "props.view_graphics_edit": ("Editar…", "Edit…"),
+    "props.view_graphics_tip": ("A luz, as sombras, a transparência, as arestas e o fundo desta vista.",
+                                "This view's light, shadows, transparency, edges and background."),
+    "gd.title": ("Opções de exibição gráfica — {view}", "Graphic display options — {view}"),
+    "gd.model": ("Exibição do modelo", "Model display"),
+    "gd.style": ("Estilo:", "Style:"),
+    "gd.edges": ("Mostrar arestas", "Show edges"),
+    "gd.transparency": ("Transparência:", "Transparency:"),
+    "gd.weight": ("Espessura das arestas:", "Edge weight:"),
+    "gd.weight.style": ("<a do estilo de vista>", "<the view style's>"),
+    "gd.weight.thin": ("Fina", "Thin"),
+    "gd.weight.medium": ("Média", "Medium"),
+    "gd.weight.thick": ("Grossa", "Thick"),
+    "gd.shadows": ("Sombras", "Shadows"),
+    "gd.cast_shadows": ("Sombras projetadas", "Cast shadows"),
+    "gd.sun_path_3d": ("O caminho do sol só nas vistas 3D.", "The sun path in 3D views only."),
+    "gd.lighting": ("Iluminação", "Lighting"),
+    "gd.sun_setting": ("Configuração do sol:", "Sun setting:"),
+    "gd.sun_style": ("O do estilo de vista", "The view style's"),
+    "gd.sun_when": ("Data e hora no local do projeto", "Date and time at the project's site"),
+    "gd.when": ("Data e hora:", "Date and time:"),
+    "gd.utc": ("Fuso horário:", "Time zone:"),
+    "gd.utc_tip": ("Horas à frente do UTC no relógio do local: Portugal continental 0 no inverno, 1 no verão.",
+                   "Hours ahead of UTC on the site's clock: mainland Portugal 0 in winter, 1 in summer."),
+    "gd.sun_styles": ("Sol dos estilos de vista…", "View styles' sun…"),
+    "gd.sun_styles_tip": ("A direção do sol de cada estilo de vista (azimute e altura).",
+                          "Each view style's sun direction (azimuth and altitude)."),
+    "gd.sun": ("Sol:", "Sun:"),
+    "gd.ambient": ("Luz ambiente:", "Ambient light:"),
+    "gd.shadow": ("Sombras:", "Shadows:"),
+    "gd.shadow_tip": ("Quanto escurecem as sombras: 100 = escuras, 0 = nenhumas.",
+                      "How dark the shadows are: 100 = dark, 0 = none."),
+    "gd.background": ("Plano de fundo", "Background"),
+    "gd.background.default": ("O do programa", "The program's"),
+    "gd.background.colour": ("Cor", "Colour"),
+    "gd.background.gradient": ("Gradiente", "Gradient"),
+    "gd.sky": ("Cor do céu:", "Sky colour:"),
+    "gd.horizon": ("Cor do horizonte:", "Horizon colour:"),
+    "gd.ground": ("Cor do solo:", "Ground colour:"),
+    "gd.background_3d": ("O plano de fundo só nas vistas 3D: as plantas, alçados e cortes ficam no papel.",
+                         "The background in 3D views only: plans, elevations and sections stay on paper."),
+    "gd.by_template": ("A luz, as sombras e o fundo desta vista vêm do modelo de vista «{name}»: mudam-se no modelo.",
+                       "This view's light, shadows and background come from the view template «{name}»: change them "
+                       "there."),
+    "gd.save_template": ("Guardar como modelo de vista…", "Save as view template…"),
+    "gd.reset": ("Repor", "Reset"),
+    "gd.reset_tip": ("A luz, a transparência, as arestas e o fundo como de origem.",
+                     "The light, transparency, edges and background as they came."),
+    "gd.ok": ("OK", "OK"),
+    "gd.cancel": ("Cancelar", "Cancel"),
+    "gd.apply": ("Aplicar", "Apply"),
+    "tip.foot.render":("Render realista desta vista 3D.", "Realistic render of this 3D view."),
     "tree.el.edit_type":("Editar tipo…", "Edit type…"),
     "tree.el.delete": ("Excluir", "Delete"),
     "tree.expand_all": ("Expandir tudo", "Expand all"),
@@ -5918,15 +6035,17 @@ _STRINGS = {
     "info.dimension_string": ("Cadeia de {n} cotas ({v} no total). Esc termina; Ctrl+Z desfaz.",
                               "A string of {n} dimensions ({v} in all). Esc ends; Ctrl+Z undoes."),
     "info.dim_kind": ("Cota {k}.", "{k} dimension."),
-    "hint.dimension.add_refs": ("Acrescentar referências: clique nas referências a juntar à cadeia e depois num sítio "
-                                "vazio para a pousar outra vez.",
-                                "Add references: click the references to add to the string, then an empty place to "
-                                "put it back."),
+    "hint.dimension.add_refs": ("Editar linhas de chamada: clique numa parede, eixo, esquina, porta ou janela para "
+                                "continuar a cadeia (acende-se a laranja; Tab muda); clique numa linha de chamada da "
+                                "cadeia (a azul) para a tirar; Esc ou um clique num sítio vazio termina.",
+                                "Edit witness lines: click a wall, axis, corner, door or window to go on with the "
+                                "string (lit in orange; Tab changes it); click one of its witness lines (blue) to take "
+                                "it away; Esc or a click in an empty place ends."),
     # (0.402) dimension strings edited as Revit's
     "act.dim_eq": ("IG — igualar", "EQ — make equal"),
     "act.dim_eq_off": ("Tirar o IG", "EQ off"),
     "act.dim_text": ("Texto da cota…", "Dimension text…"),
-    "act.dim_add": ("Acrescentar referências", "Add references"),
+    "act.dim_add": ("Editar linhas de chamada", "Edit witness lines"),
     "act.dim_witness": ("Apagar linha de chamada", "Delete witness line"),
     "act.dim_text_back": ("Repor os valores no sítio", "Put the values back in place"),
     "tip.dim_eq": ("IG: as cotas da cadeia ficam iguais — as paredes, portas e janelas do meio movem-se — e escrevem "
@@ -5937,19 +6056,24 @@ _STRINGS = {
                      "prefixo, sufixo, texto por cima e por baixo.",
                      "Dimension text (or a double click on the value): change the value (moves the element), a text "
                      "over it, prefix, suffix, words over and under."),
-    "tip.dim_add": ("Acrescentar referências à cadeia: clique nelas e depois num sítio vazio.",
-                    "Add references to the string: click them, then an empty place."),
+    "tip.dim_add": ("Editar linhas de chamada (como no Revit): clique em paredes, eixos, esquinas, portas ou janelas "
+                    "para continuar a cadeia; clique numa linha de chamada dela para a tirar; Esc ou um sítio vazio "
+                    "termina.",
+                    "Edit witness lines (as Revit's): click walls, axes, corners, doors or windows to go on with the "
+                    "string; click one of its witness lines to take it away; Esc or an empty place ends."),
     "tip.dim_witness": ("Botão direito numa linha de chamada (o quadrado dela): tirá-la — as duas cotas vizinhas "
                         "passam a uma.",
                         "Right click on a witness line (its square): take it away — the two pieces beside it become "
                         "one."),
     "ctx.dims_selected": ("{n} cota(s) escolhida(s):", "{n} dimension(s) chosen:"),
-    "hint.dim_chosen": ("Cadeia de cotas: arraste o losango da linha para a afastar, o losango de um valor para o mudar "
-                        "de sítio, o quadrado de uma linha de chamada para outra referência; botão direito: IG, "
-                        "apagar a linha de chamada; duplo clique num valor: o texto.",
-                        "Dimension string: drag the line's diamond to move it off, a value's diamond to move the "
-                        "value, a witness line's square to another reference; right button: EQ, delete the witness "
-                        "line; double click a value: its text."),
+    "hint.dim_chosen": ("Cadeia de cotas: arraste a linha (ou o losango dela) para a afastar, um valor para o mudar de "
+                        "sítio, o quadrado de uma linha de chamada para outra referência, o círculo na ponta dela para "
+                        "o espaço até ao elemento; o cadeado bloqueia o troço; botão direito: Editar linhas de "
+                        "chamada, IG, apagar a linha de chamada; duplo clique num valor: o texto.",
+                        "Dimension string: drag the line (or its diamond) to move it off, a value to move it, a witness "
+                        "line's square to another reference, the circle at its end for the gap to the element; the "
+                        "padlock locks the piece; right button: Edit witness lines, EQ, delete the witness line; "
+                        "double click a value: its text."),
     "hint.dim_grip_line": ("Leve a linha da cadeia para onde a quer e clique (ou largue).",
                            "Take the string's line where you want it and click (or let go)."),
     "hint.dim_grip_text": ("Leve o valor para onde o quer e clique (ou largue).",
@@ -6003,7 +6127,42 @@ _STRINGS = {
     "props.dim_text_window": ("Texto da cota", "Dimension text"),
     "props.dim_open": ("Abrir…", "Open…"),
     "props.dim_refs": ("Referências", "References"),
-    "props.dim_add": ("Acrescentar…", "Add…"),
+    "props.dim_add": ("Editar linhas de chamada…", "Edit witness lines…"),
+    # (0.595) the owner: continue a string, lock a piece, move its parts
+    "props.dim_lock": ("Bloqueada (cadeado)", "Locked (padlock)"),
+    "cmd.dim_lock": ("Bloquear a cota", "Lock the dimension"),
+    "cmd.dim_unlock": ("Desbloquear a cota", "Unlock the dimension"),
+    "cmd.dim_gap": ("Mover a ponta da linha de chamada", "Move the witness line's end"),
+    "cmd.dim_refs": ("Editar linhas de chamada", "Edit witness lines"),
+    "info.dim_locked": ("Cota de {v} bloqueada: ao mover as paredes ou os vãos dela, o elemento do outro lado vai "
+                        "junto. Clique outra vez no cadeado para a soltar. Ctrl+Z desfaz.",
+                        "Dimension of {v} locked: moving its walls or openings takes the element at its other end "
+                        "along. Click the padlock again to free it. Ctrl+Z undoes."),
+    "info.dim_unlocked": ("Cota de {v} desbloqueada. Ctrl+Z desfaz.", "Dimension of {v} unlocked. Ctrl+Z undoes."),
+    "info.dim_gap_moved": ("Ponta da linha de chamada mudada (arraste-a até ao elemento para a repor). Ctrl+Z desfaz.",
+                           "Witness line's end moved (drag it to the element to put it back). Ctrl+Z undoes."),
+    "info.dim_ref_added": ("Linha de chamada acrescentada: a cadeia tem {n} cotas. Continue, ou Esc para terminar.",
+                           "Witness line added: the string has {n} pieces. Go on, or Esc to end."),
+    "info.dim_ref_removed": ("Linha de chamada tirada: a cadeia tem {n} cotas. Continue, ou Esc para terminar.",
+                             "Witness line taken away: the string has {n} pieces. Go on, or Esc to end."),
+    "info.dim_ref_last": ("A cadeia precisa de duas linhas de chamada pelo menos.",
+                          "The string needs two witness lines at least."),
+    "info.dim_refs_done": ("Linhas de chamada editadas. Ctrl+Z desfaz cada clique.",
+                           "Witness lines edited. Ctrl+Z undoes each click."),
+    "dimref.remove": ("Tirar esta linha de chamada", "Take this witness line away"),
+    "hint.dim_grip_gap": ("Leve a ponta da linha de chamada para mais perto ou mais longe do elemento e clique (ou "
+                          "largue).",
+                          "Take the witness line's end nearer the element or further from it and click (or let go)."),
+    "err.dim_locked": ("a cota está bloqueada em {v} (clique no cadeado para a soltar)",
+                       "the dimension is locked at {v} (click its padlock to free it)"),
+    "err.dim_lock_same": ("a cota bloqueada de {v} mede um só elemento, que mudaria de tamanho",
+                          "the locked dimension of {v} measures one element, which would change size"),
+    "err.dim_lock_fixed": ("a cota bloqueada de {v} não tem do outro lado um elemento que possa ir junto",
+                           "the locked dimension of {v} has no element at its other end that can go along"),
+    "err.dim_lock_cannot": ("a cota bloqueada de {v} teria de mover um elemento que não pode ir ({e})",
+                            "the locked dimension of {v} would have to move an element that cannot go ({e})"),
+    "err.dim_lock_loop": ("as cotas bloqueadas (uma de {v}) não se deixam cumprir todas",
+                          "the locked dimensions (one of {v}) cannot all be kept"),
     "snap.dim_value": ("Alinhado", "Aligned"),
     "snap.dim_line": ("Alinhada com outra cota", "In line with another dimension"),
     "dimtext.title": ("Texto da cota", "Dimension text"),
@@ -6307,8 +6466,9 @@ _STRINGS = {
     # (0.360) the symbols' generator
     "act.symbol_styles": ("Símbolos…", "Symbols…"),
     "tip.symbol_styles": ("Como são os símbolos das vistas: a cabeça e a linha do corte, a marca do alçado, a chamada "
-                          "do pormenor, a marca de nível — forma, seta, tamanhos, tipo de linha e caneta —, com o "
-                          "desenho ao lado. Vale para todas as plantas, cortes, folhas, PDF e DXF.",
+                          "do pormenor, a marca de nível, a etiqueta do ambiente — forma, seta, tamanhos do texto, "
+                          "tipo de linha e caneta —, com o desenho ao lado. Vale para todas as plantas, cortes, "
+                          "folhas, PDF e DXF.",
                           "How the views' symbols look: a section's head and line, an elevation's mark, a detail's "
                           "callout, a level's mark — shape, arrow, sizes, line type and pen —, drawn beside. Every plan, "
                           "section, sheet, PDF and DXF follows it."),
@@ -6353,7 +6513,22 @@ _STRINGS = {
     "symbols.label.name_level": ("NOME | cota, por cima", "NAME | level, over the line"),
     "symbols.label.name_over": ("Nome por cima, cota por baixo", "Name over, level under"),
     "symbols.label.level_over": ("Cota por cima, nome por baixo", "Level over, name under"),
-    "cmd.symbol_styles": ("Símbolos", "Symbols"),
+    # (0.591) a room's tag
+    "symbols.kind.room": ("Ambiente", "Room"),
+    "symbols.field.content": ("Mostra", "Shows"),
+    "symbols.field.case": ("Nome", "Name"),
+    "symbols.field.weight": ("Letra do nome", "Name's letters"),
+    "symbols.field.area": ("Altura da área", "Area's height"),
+    "symbols.content.name_number_area": ("Nome, número e área", "Name, number and area"),
+    "symbols.content.name_area": ("Nome e área", "Name and area"),
+    "symbols.content.name_number": ("Nome e número", "Name and number"),
+    "symbols.content.name": ("Só o nome", "The name only"),
+    "symbols.case.upper": ("Em maiúsculas", "In capitals"),
+    "symbols.case.as_typed": ("Como foi escrito", "As typed"),
+    "symbols.weight.bold": ("Negrito", "Bold"),
+    "symbols.weight.regular": ("Normal", "Regular"),
+    "symbols.room_name": ("Sala de estar", "Living room"),
+    "cmd.symbol_styles":("Símbolos", "Symbols"),
     "info.symbol_styles": ("Símbolos mudados: todas as vistas e folhas seguem-nos. Ctrl+Z desfaz.",
                            "Symbols changed: every view and sheet follows them. Ctrl+Z undoes."),
     "cmd.graphic_styles": ("Estilos gráficos", "Graphic styles"),

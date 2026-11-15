@@ -18,7 +18,17 @@ def _setup_logging():
 
 
 def _excepthook(exc_type, exc, tb):
-    text = "".join(traceback.format_exception(exc_type, exc, tb))
+    try:                                     # (0.595) a change a locked dimension refused (undone): said, not an error
+        from .model.dim_locks import LockRefused
+        if isinstance(exc, LockRefused):
+            from PySide6 import QtWidgets
+            for w in QtWidgets.QApplication.topLevelWidgets():
+                if hasattr(w, "lock_refused"):
+                    w.lock_refused(exc)
+                    return
+    except Exception:
+        pass
+    text ="".join(traceback.format_exception(exc_type, exc, tb))
     logging.error("Unhandled exception:\n%s", text)
     sys.__stderr__ and sys.__stderr__.write(text)
     from PySide6 import QtWidgets
@@ -54,7 +64,8 @@ def _application():
     if lang() == "pt":
         from .ui import qt_portuguese
         qt_portuguese.install(app)            # (0.330: Qt's own buttons and windows in Portuguese of Portugal)
-    from .ui import brand, theme
+    from .ui import brand, center_windows, theme
+    center_windows.install(app)               # (floating windows in the middle, never lost in a corner)
     theme.apply(theme.saved())                # (0.338: the theme chosen on this computer — light or dark)
     icon = brand.app_icon()
     if icon is not None:
@@ -85,6 +96,20 @@ def _windows_taskbar():
         pass
 
 
+def _read_ahead():
+    """(0.587) IFC4's property set templates read in the background while the start page is shown: the first click on
+    an element read them (100–300 ms of waiting for the Properties panel)."""
+    import threading
+
+    def read():
+        try:
+            import ifcopenshell.util.pset
+            ifcopenshell.util.pset.get_template("IFC4")
+        except Exception:  # noqa: BLE001 (read when first needed, then)
+            pass
+    threading.Thread(target=read, name="ler_modelos_ifc", daemon=True).start()
+
+
 def main():
     _setup_logging()
     sys.excepthook = _excepthook
@@ -107,6 +132,7 @@ def main():
     win.showMaximized()
     win.show_start_page()                     # (0.387) the start page first
     splash.finish(win)
+    _read_ahead()
     # We own the QApplication, so we run Qt's loop ourselves
     # (rendercanvas' loop.run() returns immediately in that case).
     sys.exit(app.exec())

@@ -9,7 +9,7 @@ import numpy as np
 
 from . import dimensions as dims_model
 
-FIELDS = ("a", "b", "at", "refs", "at_ref", "note", "eq", "direction", "style", "chain")
+FIELDS = ("a", "b", "at", "refs", "at_ref", "note", "eq", "direction", "style", "chain", "lock", "gaps")
 
 
 def string_of(doc, dim):
@@ -137,7 +137,8 @@ def move_witness(doc, dims, index, point, ref, label):
     for d, k in found[index][1]:
         refs = list(d.refs)
         refs[k] = ref
-        changes.append((d, {"a" if k == 0 else "b": np.asarray(point, dtype=float), "refs": refs}))
+        # (0.595) a piece whose reference changed keeps no padlock: it measured something else
+        changes.append((d, {"a" if k == 0 else "b": np.asarray(point, dtype=float), "refs": refs, "lock": None}))
     doc.execute(ChangeDimensions(changes, label))
     return True
 
@@ -157,8 +158,111 @@ def remove_witness(doc, dims, index, label):
     refs = list(d0.refs)
     refs[k0] = d1.refs[far1]
     point = dims_model.ends(doc, d1)[far1]
-    doc.execute(ChangeDimensions([(d0, {"a" if k0 == 0 else "b": np.asarray(point, dtype=float), "refs": refs})],
-                                 label, removed=[d1]))
+    doc.execute(ChangeDimensions([(d0, {"a" if k0 == 0 else "b": np.asarray(point, dtype=float), "refs": refs,
+                                        "lock": None})], label, removed=[d1]))
+    return True
+
+
+# ------------------------------------------------------------ (0.595) the owner: «como continuar uma cota existente,
+# pegando novos pontos. como bloquear uma cota para impedir que o troço seja alterado, como mover partes para reajustar»
+
+def measured(doc, dim):
+    """A linear dimension's length now, as its view measures it (m), or None."""
+    from . import dim_locks
+    if dim.vertex is not None:
+        return None
+    a, b = dims_model.ends(doc, dim)
+    along = dim_locks.along_of(doc, dim, a, b)
+    return None if along is None else abs(float((b - a) @ along))
+
+
+def set_lock(doc, dims, on, label):
+    """Revit's padlock: the pieces keep their length now (on), or no longer. One undo step."""
+    changes = []
+    for d in dims:
+        value = measured(doc, d) if on else None
+        if on and value is None:
+            continue
+        changes.append((d, {"lock": value}))
+    if changes:
+        doc.execute(ChangeDimensions(changes, label))
+    return len(changes)
+
+
+def witness_line(doc, dims, index, plane):
+    """A witness line of the string: (the point measured, where it meets the dimension line, its unit way out from the
+    point, its gap now — m —) in 3D, or None."""
+    found = witness_points(doc, dims)
+    if not 0 <= index < len(found):
+        return None
+    origin, u, v, _n = plane
+    point, users = found[index]
+    d, k = users[0]
+    a, b = dims_model.ends(doc, d)
+    _p1, _p2, l1, l2, _len = dims_model.placed(a, b, dims_model.line_point(doc, d), origin, u, v, d.direction)
+    l2d = (l1, l2)[k]
+    on_line = origin + u * l2d[0] + v * l2d[1]
+    flat = point - np.asarray(_n, dtype=float) * float((point - origin) @ np.asarray(_n, dtype=float))
+    way = on_line - flat
+    reach = float(np.linalg.norm(way))
+    way = way / reach if reach > 1e-9 else across_of(doc, d, plane)
+    own = None
+    for dd, kk in users:
+        gaps = dims_model.gaps_of(dd)
+        if gaps is not None and gaps[kk] is not None:
+            own = gaps[kk]
+    return flat, on_line, way, own, reach
+
+
+def edit_string(doc, old, new, label):
+    """(Revit's «Editar linhas de chamada») A string made again from its references, one added or taken away: `new`
+    (Dimension, one chain) in place of `old` — a piece between the same two points is kept as it was (its padlock, its
+    words, its value's place), the others are new (in the old string's chain and type). One undo step. The string now."""
+    def span(d, points=None):
+        a, b = points if points is not None else dims_model.ends(doc, d)
+        return np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+
+    def same(s, t):
+        return (np.linalg.norm(s[0] - t[0]) < 1e-4 and np.linalg.norm(s[1] - t[1]) < 1e-4) or \
+            (np.linalg.norm(s[0] - t[1]) < 1e-4 and np.linalg.norm(s[1] - t[0]) < 1e-4)
+
+    old = [d for d in old if d in doc.dimensions]
+    chain = next((d.chain for d in old if d.chain), None) or dims_model.new_chain()
+    style = old[0].style if old else None
+    kept, fresh = [], []
+    spans = [(d, span(d)) for d in old]
+    for nd in new:
+        s = span(nd, (nd.a, nd.b))
+        match = next((d for d, t in spans if same(s, t) and d not in kept), None)
+        if match is not None:
+            kept.append(match)
+        else:
+            nd.chain, nd.style = chain, style
+            fresh.append(nd)
+    if hasattr(doc, "mark_alone"):
+        doc.mark_alone(fresh)
+    changes = [(d, {"chain": chain}) for d in kept if d.chain != chain]
+    gone = [d for d in old if d not in kept]
+    doc.execute(ChangeDimensions(changes, label, removed=gone, added=fresh))
+    return kept + fresh
+
+
+def across_of(doc, dim, plane):
+    return line_normal(doc, dim, plane)[1]
+
+
+def set_gap(doc, dims, index, gap, label):
+    """A witness line's start dragged: it begins `gap` (m) from the point it measures — None: as its type says. One undo
+    step."""
+    found = witness_points(doc, dims)
+    if not 0 <= index < len(found):
+        return False
+    changes = []
+    for d, k in found[index][1]:
+        gaps = list(dims_model.gaps_of(d) or (None, None))
+        gaps[k] = None if gap is None else max(float(gap), 0.0)
+        changes.append((d, {"gaps": gaps if any(g is not None for g in gaps) else None}))
+    doc.execute(ChangeDimensions(changes, label))
     return True
 
 
@@ -196,9 +300,11 @@ def _move_element(doc, guid, delta):
         st = doc.ifc.filling_state(guid)
         axis = st["matrix"][:3, 0] / np.linalg.norm(st["matrix"][:3, 0])
         step = float(np.asarray(delta, dtype=float) @ axis)
-        if abs(step) < 1e-9:
+        rise = float(np.asarray(delta, dtype=float)[2])     # (0.595: in a section or an elevation, up or down — its sill)
+        if abs(step) < 1e-9 and abs(rise) < 1e-9:
             return False
-        bim.move_filling(doc, guid, s=st["s"] + step)
+        bim.move_filling(doc, guid, s=st["s"] + step if abs(step) >= 1e-9 else None,
+                         sill=st["sill"] + rise if abs(rise) >= 1e-9 else None)
         return True
     m = np.eye(4)
     m[:3, 3] = delta
@@ -248,6 +354,9 @@ def set_value(doc, dim, value, plane, moving=None, label=""):
     current = abs(sb - sa)
     if current < 1e-9 or value <= 0:
         return False
+    if dim.lock is not None and abs(value - dim.lock) > 1e-6:          # (0.595: its padlock closed)
+        from ..i18n import t
+        raise ValueError(t("err.dim_locked", v=dims_model.text(dim.lock)))
     ends = [r[0] if r is not None else None for r in dim.refs]
     if moving is None:
         moving = ends[1] if ends[1] is not None else ends[0]

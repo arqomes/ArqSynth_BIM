@@ -230,7 +230,8 @@ def shot(name):
         painter = QtGui.QPainter(pix)
         parts = [w for w in win.children() if isinstance(w, QtWidgets.QWidget) and w.isVisible()
                  and not w.isWindow() and w is not win.centralWidget()]
-        for w in parts + [win.view_bar, win.sheet_window, getattr(win, "schedules_panel", None)]:   # (0.477: a table)
+        for w in parts + [win.view_bar, win.sheet_window, getattr(win, "schedules_panel", None),   # (0.477: a table)
+                          getattr(win, "view_control", None)]:                     # (0.585: the footer's upper row)
             if w is not None and w.isVisible():
                 painter.drawPixmap(w.mapTo(win, QtCore.QPoint(0, 0)), w.grab())
         if canvas.isVisible():
@@ -773,6 +774,7 @@ def bim_flow():
     revit_dims_flow()               # (0.401)
     edit_dims_flow()                # (0.402)
     dim_drag_flow()                 # (0.405)
+    dim_parts_flow()                # (0.595)
     keynotes_flow()
     room_schedules_flow()
     graphic_styles_flow()
@@ -974,6 +976,9 @@ def bim_flow():
     library_flow()
     tree_controls_flow()              # (0.524)
     cursors_tips_windows_flow()       # (0.526)
+    visibility_flow()                 # (0.585)
+    graphic_display_flow()            # (0.590)
+    room_tag_flow()                   # (0.591)
     sheets_flow()
     dimensions_flow()
     rules_flow()
@@ -986,6 +991,405 @@ def bim_flow():
     panels_fit_flow()                 # (0.476)
     complete_house_flow()             # (0.394: the «Casa do Farol», all the program's parts in one house)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
+
+
+def visibility_flow():
+    """(0.585, the owner: «os símbolos de vistas… preciso ocultar para não aparecer na impressão… O H oculta, ALT+H
+    revela. SHIFT+H isola… um botão no rodapé para ver itens ocultos… o rodapé precisa de 2 níveis») The footer in two
+    rows — the view control bar under the view (scale, detail, style, sun, render, crop, crop region, hide, reveal, the
+    navigation), the CTE / the step / the storey / the Measurements under it; H hides a wall in the plan alone (kept
+    with the plan, out of its paper, still in the 3D view); an elevation's symbol clicked and H — out of the plan and of
+    its paper; «Revelar elementos ocultos» shows them in magenta and Alt+H on one shows it again; Recortar vista and
+    Exibir região de recorte (adjusted by two corners); the sun path and the shadows in 3D, undone."""
+    from arqbim.model import drawings
+    from arqbim.model import symbols as marks_model
+    from arqbim.model.view_templates import mark_key
+    # (the house the flows before made — the flows after use it: nothing of it changed, the views as they were at the
+    # end)
+    started_in = win._view_key()
+    storey = doc.active_storey
+    view = ("plan", storey)
+    walls_here = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class in ("IfcWall", "IfcWallStandardCase")
+                  and o.storey == storey]
+    if not walls_here:                                   # (run alone: no house yet — three walls)
+        from arqbim.ifc import catalog
+        from arqbim.model import bim as bim_actions
+        kind = catalog.BY_KEY["parede_alv_20"]
+        for p, q in (((0, 0), (6, 0)), ((6, 0), (6, 4)), ((6, 4), (0, 4))):
+            walls_here.append(bim_actions.add_wall(doc, np.array((*p, 0.0), float), np.array((*q, 0.0), float), kind))
+        pump(300)
+    a = walls_here[0]
+    lo, hi = marks_model.extent(doc)
+    middle = ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0.0)
+    span = max(float(hi[0] - lo[0]), float(hi[1] - lo[1]))
+    win.open_view("plan", storey)
+    pump(400)
+    vp.set_view("top", center=middle, radius=span * 1.3)
+    pump(400)
+    vc = win.view_control
+
+    def top(w):
+        return w.mapTo(win, QtCore.QPoint(0, 0))
+    status = win.statusBar()
+    rows = (vc.isVisible() and vc.isAncestorOf(win.footer_bar) and vc.isAncestorOf(win.navigation_bar)
+            and status.isAncestorOf(win.hint_label) and status.isAncestorOf(win.vcb)
+            and top(vc).y() + vc.height() <= top(status).y() + 1
+            and abs(top(vc).x() - top(canvas).x()) <= 2)
+    order = [top(w).x() for w in (win.scale_button, win.detail_button, win.sun_button,
+                                  win.footer_bar.widgetForAction(win.act_view_render),
+                                  win.footer_bar.widgetForAction(win.act_crop_view), win.crop_shown_button,
+                                  win.footer_bar.widgetForAction(win.act_reveal_mode), win.navigation_bar)]
+    shot("585_rodape_duas_linhas.png")
+    check("rodape_duas_linhas", rows and order == sorted(order), (rows, order))
+    # (0.586, the owner: «as opções não devem abrir para baixo pois ficam ocultas») the footer's menus open upwards
+    opened = []
+    for button in (win.detail_button, win.hide_button, win.units_button, win.storey_label):
+        seen = {}
+
+        def look(seen=seen):
+            menu = QtWidgets.QApplication.activePopupWidget()
+            if menu is not None:
+                seen["box"] = menu.geometry()
+                if button is win.hide_button:
+                    shot("586_menu_para_cima.png")
+                menu.close()
+        QtCore.QTimer.singleShot(400, look)
+        button.showMenu()
+        pump(150)
+        top = button.mapToGlobal(QtCore.QPoint(0, 0)).y()
+        opened.append(("box" in seen and seen["box"].bottom() <= top + 1, seen.get("box"), top))
+    check("menus_do_rodape_para_cima", all(o[0] for o in opened), opened)
+    # H: the wall hidden in the plan alone
+    paper_before = drawings.of_view(doc, "plan", storey, "")
+    key(Qt.Key.Key_Space)
+    vp.set_selection({a})
+    pump(150)
+    key(Qt.Key.Key_H)
+    pump(400)
+    paper = drawings.of_view(doc, "plan", storey, "")
+    hidden = a in doc.view_settings(view).hide and a in vp.hidden_ids and not vp.selection
+    off_paper = len(paper.cut) < len(paper_before.cut)
+    check("h_oculta_na_vista_e_no_papel", hidden and off_paper, (hidden, len(paper_before.cut), len(paper.cut)))
+    # an elevation's symbol clicked, then H
+    heads = {ref: centre for centre, _r, ref in vp._mark_heads}
+    ref = next((r for r in heads if r[0] == "elevation"), None)
+    mark_hidden = mark_off_paper = False
+    if ref is not None:
+        move(vp.project(heads[ref]), 3)
+        click()
+        pump(300)
+        key(Qt.Key.Key_H)
+        pump(400)
+        shown_refs = [r for _c, _r, r in vp._mark_heads]
+        paper = drawings.of_view(doc, "plan", storey, "")
+        mark_hidden = mark_key(*ref) in doc.view_settings(view).hide and ref not in shown_refs
+        mark_off_paper = all((m.kind, m.ref) != ref for m in paper.marks) and \
+            any((m.kind, m.ref) == ref for m in paper_before.marks)
+    shot("585_ocultos_na_planta.png")
+    check("simbolo_de_alcado_oculto", mark_hidden and mark_off_paper, (ref, mark_hidden, mark_off_paper))
+    # the 3D view still shows the wall
+    win.open_view("3d", None)
+    pump(400)
+    in_3d = a not in vp.hidden_ids
+    win.open_view("plan", storey)
+    pump(400)
+    vp.set_view("top", center=middle, radius=span * 1.3)
+    pump(300)
+    # «Revelar elementos ocultos»: in magenta; Alt+H on the wall, then on the symbol
+    win.act_reveal_mode.trigger()
+    pump(400)
+    revealed = win.reveal_hidden and a in vp.revealed and a not in vp.hidden_ids and win.reveal_label.isVisible() \
+        and (ref is None or ref in [r for _c, _r, r in vp._mark_heads])
+    shot("585_revelar_ocultos.png")
+    vp.set_selection({a})
+    pump(150)
+    key(Qt.Key.Key_H, Qt.KeyboardModifier.AltModifier)
+    pump(400)
+    wall_back = a not in doc.view_settings(view).hide and a not in vp.revealed
+    mark_back = True
+    if ref is not None:
+        vp.set_selection(set())
+        heads = {r: c for c, _r, r in vp._mark_heads}
+        move(vp.project(heads[ref]), 3)
+        click()
+        pump(300)
+        key(Qt.Key.Key_H, Qt.KeyboardModifier.AltModifier)
+        pump(400)
+        mark_back = mark_key(*ref) not in doc.view_settings(view).hide
+    win.act_reveal_mode.trigger()
+    pump(300)
+    check("revelar_ocultos_e_alt_h", in_3d and revealed and wall_back and mark_back and not win.reveal_hidden,
+          (in_3d, revealed, wall_back, mark_back))
+    # Recortar vista, Exibir região de recorte, adjusted by two corners
+    win.act_crop_view.trigger()
+    pump(400)
+    cropping = doc.view_settings(view).crop is not None and vp.crop is not None and win.act_crop_view.isChecked()
+    win.act_crop_view.trigger()
+    pump(400)
+    off = doc.view_settings(view).crop is None and doc.view_settings(view).crop_rect is not None and vp.crop is None
+    win.act_crop_shown.trigger()
+    pump(400)
+    framed = vp.crop_frame is not None and win.act_crop_shown.isChecked()
+    win.set_tool("crop_view")
+    pump(150)
+    corners = ((float(lo[0]) + 1.0, float(lo[1]) - 1.0), (float(hi[0]) - 1.0, float(hi[1]) + 1.0))
+    for p in corners:
+        move(vp.project(np.array((p[0], p[1], vp.cut_level()))), 3)
+        click()
+        pump(250)
+    s = doc.view_settings(view)
+    adjusted = s.crop is not None and win.tool.name == "select" and \
+        np.allclose(s.crop, (*corners[0], *corners[1]), atol=0.05 * span + 0.1)
+    doc.set_view_props(view, crop=None, crop_off=None, crop_shown=None)     # (the plan as it was)
+    pump(300)
+    shot("585_regiao_de_recorte.png")
+    check("recortar_vista_e_regiao", cropping and off and framed and adjusted, (cropping, off, framed, s.crop))
+    # the sun path and the shadows in 3D, undone
+    win.open_view("3d", None)
+    pump(400)
+    win.act_sun_path.trigger()
+    pump(400)
+    win.act_view_shadows.trigger()
+    pump(400)
+    sun = vp.sun_path_on and len(vp._sun_path_objects) > 0 and vp.bim.shadows
+    shot("585_caminho_do_sol.png")
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(500)
+    undone = not vp.sun_path_on and not vp._sun_path_objects
+    check("caminho_do_sol_e_sombras", sun and undone, (sun, undone))
+    if started_in is not None:
+        win.views.open(started_in)
+        pump(300)
+
+
+def graphic_display_flow():
+    """(0.590, the owner: «quero ter ícone para ligar e desligar sol, não somente em 3D, mas em plantas, alçados e
+    cortes. Preciso de opções de exibição gráfica») The view control bar's Shadows on/off in a plan — the walls'
+    shadows on a ground as white as the paper — and in an elevation; the Graphic display options window of the 3D
+    view: each change seen at once and nothing kept (the transparency, the gradient background, the sun at a date
+    and hour), Cancelar puts it back, OK keeps it in one undo step; all undone."""
+    from arqbim.model import view_templates as vt
+    started_in = win._view_key()
+    storey = doc.active_storey
+    if not [o for o in doc.objects.values() if o.is_bim and o.ifc_class in ("IfcWall", "IfcWallStandardCase")]:
+        from arqbim.ifc import catalog
+        from arqbim.model import bim as bim_actions
+        kind = catalog.BY_KEY["parede_alv_20"]
+        for p, q in (((0, 0), (6, 0)), ((6, 0), (6, 4)), ((6, 4), (0, 4))):
+            bim_actions.add_wall(doc, np.array((*p, 0.0), float), np.array((*q, 0.0), float), kind)
+        pump(300)
+    from arqbim.model import symbols as marks_model
+    lo, hi = marks_model.extent(doc)
+    middle = ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0.0)
+    span = max(float(hi[0] - lo[0]), float(hi[1] - lo[1]))
+    plan = ("plan", storey)
+    win.open_view("plan", storey)
+    pump(400)
+    vp.set_view("top", center=middle, radius=span * 1.3)
+    pump(300)
+    off_first = win.act_shadows_button.isEnabled() and not win.act_shadows_button.isChecked()
+    win.act_shadows_button.trigger()                                  # the footer's Sombras ligadas/desligadas
+    pump(500)
+    ground = vp._shadow_ground
+    paper = ground is not None and ground.visible and gfx_hex(ground.material.emissive) != "#000000"
+    in_plan = doc.view_settings(plan).shadows and vp.bim.shadows and win.act_shadows_button.isChecked()
+    shot("590_planta_com_sombras.png")
+    check("sombras_na_planta", off_first and in_plan and paper, (off_first, in_plan, paper))
+    win.open_view("elevation", "S")
+    pump(500)
+    win.act_shadows_button.trigger()
+    pump(500)
+    in_elevation = doc.view_settings(("elevation", "S")).shadows and vp.bim.shadows
+    shot("590_alcado_com_sombras.png")
+    win.open_view("plan", storey)                                     # (the plan's kept, the elevation's its own)
+    pump(400)
+    kept = vp.bim.shadows and doc.view_settings(plan).shadows
+    check("sombras_no_alcado", in_elevation and kept, (in_elevation, kept))
+    # the 3D view's Graphic display options: seen at once, Cancelar puts it back
+    win.open_view("3d", None)
+    pump(400)
+    view = win._footer_view()
+    before = dict(doc.view_props.get(view, {}))
+    window = win.graphic_display()
+    pump(300)
+    window.transparency.set_value(50)
+    window.background.setCurrentIndex(window.background.findData("gradient"))
+    pump(300)
+    seen = abs(getattr(vp, "_opacity", 1.0) - 0.5) < 1e-6 and vp._background_image is not None and \
+        vp._background_image.visible and not vp.background.visible
+    nothing_kept = dict(doc.view_props.get(view, {})) == before
+    spin = window.transparency.spin                                   # (the numbers beside the sliders seen whole)
+    right = spin.mapTo(window.scroll.viewport(), QtCore.QPoint(spin.width(), 0)).x()
+    fits = right <= window.scroll.viewport().width() + 1
+    seen = seen and fits
+    shot("590_opcoes_de_exibicao.png")
+    if not os.environ.get("ARQBIM_GUI_NO_SHOTS"):
+        window.grab().save(os.path.join(OUT, "590_janela_opcoes_de_exibicao.png"))
+    window.reject()
+    pump(300)
+    back = getattr(vp, "_opacity", 1.0) == 1.0 and vp.background.visible
+    check("opcoes_exibicao_ver_e_cancelar", seen and nothing_kept and back, (seen, nothing_kept, back))
+    # OK keeps it: the sun at a date and hour, lights and shadows, one undo step
+    window = win.graphic_display()
+    pump(300)
+    window.shadows.setChecked(True)
+    window.sun_from.setCurrentIndex(window.sun_from.findData("when"))
+    window.when.setDateTime(QtCore.QDateTime(QtCore.QDate(2026, 12, 21), QtCore.QTime(10, 0)))
+    window.shadow.set_value(40)
+    window.sun.set_value(80)
+    pump(200)
+    winter = vp.sun_direction()
+    window.accept()
+    pump(400)
+    s = doc.view_settings(view)
+    keep = s.shadows and s.display["sun_when"] == "2026-12-21T10:00" and s.display["shadow"] == 40 and \
+        s.display["sun"] == 80 and winter[2] < 0.6 and abs(vp.sun.intensity - vt_sun(80) * 0.4) < 1e-6
+    shot("590_sol_de_inverno.png")
+    doc.undo()
+    pump(400)
+    undone = dict(doc.view_props.get(view, {})) == before and not vp.bim.shadows
+    check("opcoes_exibicao_ok_e_desfazer", keep and undone, (keep, undone, winter.round(2).tolist()))
+    for key_ in (plan, ("elevation", "S")):                           # (the drawings as they were)
+        doc.set_view_props(key_, shadows=None)
+    pump(200)
+    if started_in is not None:
+        win.views.open(started_in)
+        pump(300)
+
+
+def room_tag_flow():
+    """(0.591, the owner: «o texto do ambiente está num tamanho fixo no ecrã… precisa de ter parâmetros do tamanho que
+    deve ficar, quando dou zoom ele deve ir junto… a aparência do texto… não é legível») A room's tag in a plan: its
+    name 2,5 mm high on the paper of the view's scale (1:100 → 0,25 m in the model), growing with the zoom; at 1:50
+    half of it; the project's room tag (Anotar ▸ Símbolos ▸ Ambiente) at 3,5 mm: larger, one undo step; the words
+    smoothed; the levels' words in an elevation in its plane, at their paper size; all undone."""
+    import pygfx
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import graphic_styles as gs
+    from arqbim.ui import symbol_styles_dialog
+    started_in = win._view_key()
+    storey = doc.active_storey
+    mark = doc.undo_mark()
+    corners = [np.array(p) for p in ((20.0, 0.0, 0.0), (26.0, 0.0, 0.0), (26.0, 4.0, 0.0), (20.0, 4.0, 0.0))]
+    bim_actions.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_20"])
+    pump(300)
+    bim_actions.identify_rooms(doc, storey)
+    pump(400)
+    plan = ("plan", storey)
+    win.open_view("plan", storey)
+    pump(400)
+    vp.set_view("top", center=(23.0, 2.0, 0.0), radius=6.0)
+    pump(400)
+
+    def tags():
+        return [w for w in vp._room_objects if isinstance(w, pygfx.Text)]
+
+    def height_px(label):
+        at = np.array(label.local.position, dtype=float)
+        a, b = vp.project(at), vp.project(at + np.array((0.0, label.font_size, 0.0)))
+        return float(np.linalg.norm(np.asarray(b, dtype=float) - np.asarray(a, dtype=float)))
+    first = tags()
+    title = max(first, key=lambda w: w.font_size) if first else None
+    sized = title is not None and not title.screen_space and abs(title.font_size - 0.25) < 1e-6
+    smooth = title is not None and title.material.aa
+    # (0.592, the owner: «esse glow no texto dificulta a visualização») no halo: black or white on its fill
+    inks = {pygfx.Color(w.material.color).hex[:7] for w in first}
+    no_glow = all(w.material.outline_thickness == 0 for w in first) and inks <= {"#141414", "#ffffff"}
+    smooth = smooth and no_glow
+    near = height_px(title) if title is not None else 0.0
+    shot("591_etiqueta_ambiente_1_100.png")
+    vp.set_view("top", center=(23.0, 2.0, 0.0), radius=3.0)          # (zoom in: the tag grows with the drawing)
+    pump(400)
+    title = max(tags(), key=lambda w: w.font_size)
+    zoomed = height_px(title) > near * 1.6
+    shot("591_etiqueta_ambiente_zoom.png")
+    check("etiqueta_ambiente_a_escala", sized and smooth and zoomed, (sized, smooth, round(near, 1),
+                                                                      round(height_px(title), 1)))
+    # the ink with the most contrast on the fill as seen (0.593: the fills seen through, as meant): on the dark views
+    # white — their warm grey, the Verifier's red over the dark ground —; on the light ones the red is pink: black
+    room = vp._room_shapes[0][0]
+    vp.set_canvas(True)
+    vp._show_rooms()
+    pump(400)
+    dark = {pygfx.Color(w.material.color).hex[:7] for w in tags()}
+    shot("592_etiqueta_sem_brilho_escuro.png")
+    vp.set_verify_marks({room: "fail"})
+    pump(400)
+    red_dark = {pygfx.Color(w.material.color).hex[:7] for w in tags()}
+    shot("592_etiqueta_sem_brilho_vermelho.png")
+    vp.set_canvas(False)
+    vp._show_rooms()
+    pump(400)
+    red_light = {pygfx.Color(w.material.color).hex[:7] for w in tags()}
+    fills = [w for w in vp._room_objects if isinstance(w, pygfx.Mesh)]
+    through = bool(fills) and float(np.min(fills[0].geometry.colors.data[:, 3])) < 0.99
+    vp.set_verify_marks({})
+    pump(300)
+    check("etiqueta_contraste_sem_brilho", dark == {"#ffffff"} and red_dark == {"#ffffff"} and
+          red_light == {"#141414"} and through, (dark, red_dark, red_light, through))
+    # (0.593, the owner: «tentando mudar o estilo visual da planta, mas nada muda») the plan's style in the Graphic
+    # display options: seen at once (the floor's faces, through the rooms' fills), kept with OK
+    before_style = vp.bim.style
+    window = win.graphic_display()
+    pump(200)
+    window.style.setCurrentIndex(window.style.findData("wire"))
+    pump(300)
+    # (0.594, «os estilos não correspondem») wireframe: lines only — no poché, no rooms' fill
+    unfilled = not any(isinstance(w, pygfx.Mesh) for w in vp._room_objects)
+    previewed = vp.cut_style == "wire" and vp.bim.style != before_style and not vp.bim.poche_allowed and unfilled
+    shot("593_planta_estilo_arame.png")
+    window.accept()
+    pump(400)
+    kept_style = doc.view_settings(plan).drawn_style == "wire" and vp.cut_style == "wire"
+    check("estilo_visual_da_planta", previewed and kept_style, (before_style, vp.bim.style, kept_style, unfilled))
+    doc.set_view_props(plan, scale=50)                                # 1:50: half as big in the model
+    pump(400)
+    half = abs(max(tags(), key=lambda w: w.font_size).font_size - 0.125) < 1e-6
+    new = gs.clean(doc.graphic_style)
+    new["symbols"]["room"] = dict(new["symbols"]["room"], text=3.5, case="as_typed")
+    doc.execute(gs.SetGraphicStyle(gs.clean(doc.graphic_style), new, "Símbolos"))
+    vp.apply_storey_view()
+    pump(400)
+    bigger = abs(max(tags(), key=lambda w: w.font_size).font_size - 3.5 * 0.05) < 1e-6
+    shot("591_etiqueta_ambiente_3_5mm.png")
+    dialog = symbol_styles_dialog.SymbolStylesDialog(win, doc.graphic_style)
+    dialog.tabs.setCurrentIndex(gs.SYMBOL_KINDS.index("room"))
+    dialog.show()
+    pump(300)
+    tab = dialog.tabs.tabText(dialog.tabs.currentIndex()) == "Ambiente" and \
+        dialog.editors[("room", "text")].value() == 3.5
+    if not os.environ.get("ARQBIM_GUI_NO_SHOTS"):
+        dialog.grab().save(os.path.join(OUT, "591_simbolos_ambiente.png"))
+    dialog.reject()
+    check("etiqueta_ambiente_parametros", half and bigger and tab, (half, bigger, tab))
+    # the levels' words in an elevation: in its plane, at their size on its paper
+    win.open_view("elevation", "S")
+    pump(600)
+    words = [w for w in vp._mark_objects if isinstance(w, pygfx.Text)]
+    level = gs.symbol(doc.graphic_style, "level")["text"]
+    mm = (doc.view_settings(("elevation", "S")).scale or 100) / 1000.0
+    upright = bool(words) and all(not w.screen_space and abs(w.font_size - level * mm) < 1e-6 for w in words)
+    shot("591_niveis_no_alcado.png")
+    check("niveis_a_escala_no_alcado", upright, (len(words), [round(w.font_size, 3) for w in words[:3]]))
+    doc.join_since(mark, "teste")
+    doc.undo()
+    pump(400)
+    if started_in is not None:
+        win.views.open(started_in)
+        pump(300)
+
+
+def gfx_hex(colour):
+    import pygfx
+    return pygfx.Color(colour).hex[:7]
+
+
+def vt_sun(level):
+    from arqbim.render.viewport import SUN_INTENSITY
+    return SUN_INTENSITY * level / 50.0
 
 
 def team_flow():
@@ -1575,6 +1979,7 @@ def sheets_flow():
 
     canvas = sw.canvas                                # drag the elevation 40 pixels down
     f = frames[2]
+    scales_before = [fr.scale for fr in frames]
     s, x0, y0 = canvas.fit()
     start = QtCore.QPoint(int(x0 + f.centre[0] * s), int(y0 + f.centre[1] * s))
     end = start + QtCore.QPoint(0, 40)
@@ -1587,6 +1992,8 @@ def sheets_flow():
     at = doc.sheets[0].views[2].at
     check("folha_arrastar_vista", at is not None and abs(at[1] - (f.centre[1] + 40 / s)) < 1.5
           and sw.frames[2].centre == at, "{} -> {}".format(f.centre, at))
+    check("folha_arrastar_mantem_escala", [fr.scale for fr in sw.frames] == scales_before,   # (0.588)
+          "{} -> {}".format(scales_before, [fr.scale for fr in sw.frames]))
     _active()
     QtTest.QTest.keyClick(sw.canvas, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)   # in the sheet's tab
     pump(400)
@@ -1666,7 +2073,21 @@ def sheets_flow():
     pages = pdf.page_count(path) if os.path.exists(path) else 0
     check("todas_as_folhas_em_pdf", pages == 2, win.last_message)
 
-    f = sw.frames[0]                                  # click the view on sheet 2, Delete: off the sheet
+    # (0.588) the owner: the only view of a sheet, at the automatic scale, moved — it came back at 1:20, bigger than
+    # the sheet. Moving it changes only its place.
+    from arqbim.model import sheets as sheets_model
+    f = sw.frames[0]
+    sw.move_view(0, (f.centre[0] + 15.0, f.centre[1] + 5.0))
+    pump(400)
+    g = sw.frames[0]
+    _l, _t, area_w, area_h = sheets_model.drawing_area(doc.sheets[1].paper, doc.sheets[1].template,
+                                                       doc.sheets[1].portrait)
+    check("folha_vista_unica_movida_mantem_escala",
+          doc.sheets[1].views[0].at is not None and g.scale == f.scale and g.width <= area_w and g.height <= area_h,
+          "1:{} -> 1:{} ({:.0f} x {:.0f} mm, área {:.0f} x {:.0f})".format(f.scale, g.scale, g.width, g.height,
+                                                                             area_w, area_h))
+
+    f = sw.frames[0]                                 # click the view on sheet 2, Delete: off the sheet
     _active()                                         # (a real click makes the window active)
     s, x0, y0 = canvas.fit()
     QtTest.QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
@@ -1832,14 +2253,17 @@ def tree_controls_flow():
     key(Qt.Key.Key_H, Qt.KeyboardModifier.AltModifier)
     pump(200)
     revealed = not (set(walls) & vp.hidden_ids)
+    # (0.585, the owner: «O H oculta, ALT+H revela») H alone hides in the view shown — kept with that view, not a flag
+    # of the element
     vp.set_selection({walls[2]})
-    key(Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
-    pump(200)
-    hidden = controls.has(doc, walls[2], "hidden") and walls[2] in vp.hidden_ids
+    key(Qt.Key.Key_H)
+    pump(300)
+    in_view = walls[2] in doc.view_settings(win._footer_view()).hide
+    hidden = in_view and not controls.has(doc, walls[2], "hidden") and walls[2] in vp.hidden_ids
     key(Qt.Key.Key_H, Qt.KeyboardModifier.AltModifier)
-    pump(200)
-    check("atalhos_ocultar_isolar_revelar", isolated and revealed and hidden and not (set(walls) & vp.hidden_ids),
-          (isolated, revealed, hidden))
+    pump(300)
+    check("atalhos_ocultar_isolar_revelar", isolated and revealed and hidden and not (set(walls) & vp.hidden_ids)
+          and not doc.view_settings(win._footer_view()).hide, (isolated, revealed, hidden))
     # (0.527) expand all / collapse all, by the buttons beside the search
     panel.collapse_button.click()
     pump(200)
@@ -1906,7 +2330,7 @@ def cursors_tips_windows_flow():
           (wall_ok, pan_ok, canvas.cursor().shape()))
     pic = tool_cursors.cursor_for("wall", win.tool_actions["wall"].icon()).pixmap()
     pic.save(os.path.join(OUT, "cursor_parede.png"))
-    buttons = [b for b in win.statusBar().findChildren(QtWidgets.QToolButton) if b.isVisible() and b.toolTip()]
+    buttons = [b for b in win.view_control.findChildren(QtWidgets.QToolButton) if b.isVisible() and b.toolTip()]
     button = buttons[0] if buttons else None
     above = False
     if button is not None:
@@ -5066,7 +5490,7 @@ def navigation_tools_flow():
     rot = np.array(vp.camera_snapshot()["rotation"])
     drag([(w / 2, h / 2), (w / 2 + 80, h / 2)])
     orbited = not np.allclose(np.array(vp.camera_snapshot()["rotation"]), rot)
-    key(Qt.Key.Key_H)
+    win.set_tool("pan")                     # (0.585: H hides now — the Pan has no letter)
     snap = vp.camera_snapshot()
     drag([(w / 2, h / 2), (w / 2 + 60, h / 2 + 30)])
     after = vp.camera_snapshot()
@@ -7665,6 +8089,28 @@ def ai_link_flow():
     key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     pump(400)
     undone = len(doc.ifc.file.by_type("IfcWall")) == 0
+    # (0.584) the AI opens a model in the window when nothing of the user's is lost: saved (empty), a wall made —
+    # open refused (changes not saved); saved elsewhere — opened: the window's model is that file again
+    opened = refused = False
+    if on:
+        import tempfile
+
+        def said_back(mid, name, arguments):
+            got = ask(mid, "tools/call", {"name": name, "arguments": arguments})
+            result = (got or {}).get("result") or {}
+            return result.get("content", [{}])[0].get("text", ""), bool(result.get("isError"))
+
+        tmp = tempfile.mkdtemp()
+        empty, other = os.path.join(tmp, "vazio.ifc"), os.path.join(tmp, "outro.ifc")
+        said_back(5, "file", {"action": "save", "path": empty})
+        said_back(6, "create", {"kind": "wall", "params": {"a": [0, 0], "b": [4, 0]}})
+        text, error = said_back(7, "file", {"action": "open", "path": empty})
+        refused = error and "not saved" in text and len(win.doc.ifc.file.by_type("IfcWall")) == 1
+        said_back(8, "file", {"action": "save", "path": other})
+        text, error = said_back(9, "file", {"action": "open", "path": empty})
+        pump(300)
+        opened = (not error and win.doc.path == empty and len(win.doc.ifc.file.by_type("IfcWall")) == 0)
+        win.doc.modified = False
     proc.stdin.close()
     proc.wait(timeout=30)
     win.act_ai_link.trigger()
@@ -7674,6 +8120,7 @@ def ai_link_flow():
     check("ligacao_ia", in_ribbon and on and "show" in tools_listed and made and shown and said and undone and off,
           "faixa={} ligada={} ferramentas={} paredes={} mostradas={} rodape={} desfeito={} desligada={}".format(
               in_ribbon, on, len(tools_listed), made, shown, said, undone, off))
+    check("ligacao_ia_abre_modelo", refused and opened, "recusado_por_gravar={} aberto={}".format(refused, opened))
 
 
 def ai_install_flow():
@@ -10030,6 +10477,120 @@ def dim_drag_flow():
     check("cota_arrastar_e_propriedades", props and stayed and lined and in_line and prefixed,
           "propriedades={} ficou={} alinhado={} linha={} prefixo={} {}".format(props, stayed, lined, in_line,
                                                                              prefixed, texts))
+
+
+def dim_parts_flow():
+    """0.595 — (the owner: «como continuar uma cota existente, pegando novos pontos. como bloquear uma cota… como mover
+    partes para reajustar») walls at y 0, 3, 8, 12, a string 3,00 | 5,00 at x −1: chosen, its grips — a square in the
+    middle of each witness line, a ring at its end, a padlock by each piece; right button ▸ Editar linhas de chamada: a
+    click on the far wall goes on with the string (3 pieces), a click on the middle witness line takes it away (2), Esc:
+    back to Selecionar with the string chosen; the first padlock clicked: locked at 8,00 — the first wall moved 1 m, the
+    third goes along, Ctrl+Z; the first witness line's ring dragged: its gap 1 m; in the south elevation a dimension's
+    padlock too."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import dim_refs
+    from arqbim.model import dimensions as dims_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    ys = (0.0, 3.0, 8.0, 12.0)
+    walls = [bim_actions.add_wall(doc, np.array((0.0, y, 0.0)), np.array((6.0, y, 0.0)), spec) for y in ys]
+    chain, string = dims_model.new_chain(), []
+    for (g0, y0), (g1, y1) in (((walls[0], 0.0), (walls[1], 3.0)), ((walls[1], 3.0), (walls[2], 8.0))):
+        a, b = np.array((2.0, y0, 0.0)), np.array((2.0, y1, 0.0))
+        refs = [dim_refs.hang(doc, g0, a, "axis"), dim_refs.hang(doc, g1, b, "axis")]
+        string.append(dims_model.Dimension(("plan", doc.active_storey), a, b, np.array((-1.0, 4.0, 0.0)), refs,
+                                           direction=np.array((0.0, 1.0, 0.0)), chain=chain))
+    doc.execute(dims_model.ReplaceDimensions([], string, "Cotar"))
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(300)
+    win.set_tool("select")
+    owner = vp._dim_owner.index(string[0])
+    a, b = vp._dim_lines[owner]
+    move(vp.project(a + (b - a) * 0.3), 3)
+    click()
+    pump(400)
+    grips = len(vp.grips[0]) == 3 and len(vp.grips[4]) == 3 and len(vp.dim_locks) == 2 and \
+        all(abs(float(p[0]) - 0.5) < 0.3 for p in vp.grips[0])          # (squares in the witness lines' middles)
+    shot("595_cota_pegas_cadeados.png")
+    # Editar linhas de chamada: the far wall added, the middle witness line taken away
+    win.act_dim_add.trigger()
+    pump(300)
+    tool = win.tool
+    editing = tool.name == "dimension" and bool(tool.editing())
+    move(vp.project(np.array((3.0, 12.1, vp.cut_level()))), 3)
+    pump(200)
+    click()
+    pump(400)
+    three = sorted(dims_text(d) for d in doc.dimensions) == ["3,00", "4,10", "5,00"] and \
+        len({d.chain for d in doc.dimensions}) == 1
+    move(vp.project(np.array((0.5, 3.0, vp.cut_level()))), 3)
+    pump(200)
+    lit = "linha de chamada" in vp.tip_text.lower() or "witness" in vp.tip_text.lower()
+    click()
+    pump(400)
+    two = sorted(dims_text(d) for d in doc.dimensions) == ["4,10", "8,00"]
+    key(Qt.Key.Key_Escape)
+    pump(400)
+    back = win.tool.name == "select" and vp.selected_dims == set(doc.dimensions)
+    # the padlock of the 8,00 piece: locked; the first wall moved 1 m — the third goes along
+    long = next(d for d in doc.dimensions if dims_text(d) == "8,00")
+    k = win.tools["select"]._dim_locks.index(long)
+    move(vp.project(vp._dim_lock_centres[k]), 3)
+    click()
+    pump(400)
+    locked = long.lock is not None and abs(long.lock - 8.0) < 1e-6 and vp.dim_locks[k][1]
+    shot("595_cota_bloqueada.png")
+    m = np.eye(4)
+    m[1, 3] = -1.0
+    bim_actions.transform_objects(doc, [walls[0]], m, "Mover")
+    pump(300)
+    along = abs(float(doc.ifc.wall_axis(walls[2])[0][1]) - 7.0) < 1e-6 and dims_text(long) == "8,00"
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    undone = abs(float(doc.ifc.wall_axis(walls[0])[0][1])) < 1e-6 and \
+        abs(float(doc.ifc.wall_axis(walls[2])[0][1]) - 8.0) < 1e-6
+    # the first witness line's ring (by the wall at y 0) dragged 1 m from the wall
+    vp.select_dimensions(set(doc.dimensions))
+    pump(300)
+    ring = next(p for p in vp.grips[4] if abs(float(p[1])) < 0.05)
+    drag([vp.project(ring), vp.project(ring + np.array((-0.4, 0.0, 0.0))),
+          vp.project(np.array((1.0, 0.0, float(ring[2]))))])
+    pump(400)
+    first = next(d for d in doc.dimensions if abs(float(dims_model.ends(doc, d)[0][1])) < 1e-6
+                 or abs(float(dims_model.ends(doc, d)[1][1])) < 1e-6)
+    gaps = dims_model.gaps_of(first)
+    gapped = gaps is not None and any(g is not None and abs(g - 1.0) < 0.05 for g in gaps)
+    shot("595_cota_ponta_da_chamada.png")
+    # in the south elevation: a dimension's grips and padlock
+    up = dims_model.Dimension(("elevation", "S"), np.array((6.1, -0.1, 0.0)), np.array((6.1, -0.1, 2.0)),
+                              np.array((7.5, -0.1, 1.0)), direction=np.array((0.0, 0.0, 1.0)))
+    doc.execute(dims_model.AddDimension(up, "Cota"))
+    win.open_view("elevation", "S")
+    pump(500)
+    vp.zoom_extents()
+    pump(300)
+    win.set_tool("select")
+    vp.select_dimensions({up})
+    pump(300)
+    seen = len(vp.dim_locks) == 1 and len(vp.grips[4]) == 2
+    if seen:
+        move(vp.project(vp._dim_lock_centres[0]), 3)
+        click()
+        pump(400)
+    elevation = seen and up.lock is not None and abs(up.lock - 2.0) < 1e-6
+    shot("595_cota_alcado_cadeado.png")
+    vp.select_dimensions(set())
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    check("cotas_continuar_bloquear_ajustar",
+          grips and editing and three and lit and two and back and locked and along and undone and gapped and elevation,
+          "pegas={} editar={} tres={} acesa={} duas={} voltou={} cadeado={} foi_junto={} desfeito={} ponta={} "
+          "alcado={} {}".format(grips, editing, three, lit, two, back, locked, along, undone, gapped, elevation,
+                                sorted(dims_text(d) for d in doc.dimensions if d.view[0] == "plan")))
 
 
 def dims_text(d):
@@ -18602,7 +19163,7 @@ def footer_flow():
     pump(300)
     bar = win.footer_bar
     right = bar.mapTo(win, QtCore.QPoint(bar.width(), 0)).x()
-    placed = bar.parent() is win.statusBar() and bar.isVisible() and right <= win.width() + 1 and \
+    placed = win.view_control.isAncestorOf(bar) and bar.isVisible() and right <= win.width() + 1 and \
         win.navigation_bar.isVisible()
     view = win._view_key()
     hidden = next(a for a in win.style_button.menu().actions() if a.data() == "hidden")
@@ -22069,7 +22630,7 @@ def symbol_styles_flow():
     pump(300)
     back = gs.symbol(doc.graphic_style, "section")["head"] == "circle"
     win.set_plan(False)
-    check("gerador_simbolos", on_ribbon and seen.get("tabs") == 4 and seen.get("preview") and kept and heads == 2
+    check("gerador_simbolos", on_ribbon and seen.get("tabs") == 5 and seen.get("preview") and kept and heads == 2
           and back, "fita={} separadores={} previa={} guardado={} cabecas={} desfeito={}".format(
               on_ribbon, seen.get("tabs"), seen.get("preview"), kept, heads, back))
 
@@ -23322,7 +23883,7 @@ def environments_flow():
         menus = len(win.classify_menu.actions()) > 0
     except RuntimeError:
         menus = False
-    layout = (not win.menuBar().isVisible() and win.navigation_bar.parent() is win.statusBar()
+    layout = (not win.menuBar().isVisible() and win.view_control.isAncestorOf(win.navigation_bar)
               and win.header.project.text() != "")
     shot("182_cabecalho_e_ferramentas.png")
     win.set_discipline("architecture")

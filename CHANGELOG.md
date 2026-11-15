@@ -1,5 +1,204 @@
 # Changelog
 
+## 0.595.0 — 2026-11-15
+
+- **Editar as cotas como no Revit: continuar, bloquear, ajustar.** O dono, com uma planta cotada: «ainda não tenho
+  ferramentas de edição das cotas, como continuar uma cota existente, pegando novos pontos. como bloquear uma cota
+  para impedir que o troço seja alterado, como mover partes para reajustar».
+  - **Editar linhas de chamada** (botão direito numa cota, a barra de contexto ou as Propriedades ▸ Referências;
+    antes «Acrescentar referências»). As linhas de chamada da cadeia acendem-se a azul. Um clique numa parede, eixo,
+    esquina, porta ou janela continua a cadeia, ou parte um troço em dois. Um clique numa linha de chamada da cadeia
+    tira-a, e os dois troços ao lado passam a um. A cadeia muda logo, cada clique é um passo de desfazer, e a linha
+    da cota fica onde estava. Os troços que não mudam guardam o cadeado, os textos e o sítio do valor. Esc, o botão
+    direito ou um clique num sítio vazio termina e volta ao Selecionar com a cadeia escolhida
+    (`DimensionTool._edit_click`, `dim_edit.edit_string`).
+  - **Cadeado em cada troço.** Com a cadeia escolhida aparece um cadeado ao lado de cada troço, do lado oposto ao
+    valor. Um clique fecha-o e o troço guarda o comprimento (`Dimension.lock`). As Propriedades têm também a caixa
+    «Bloqueada (cadeado)». A partir daí, cada alteração do modelo é verificada (`Document.execute` →
+    `model/dim_locks.py`). Se uma parede, porta ou janela de uma ponta se mover, alongar ou mudar de tipo, o elemento
+    da outra ponta vai junto, na direção da cota, e tudo fica num só passo de desfazer. Os cadeados seguidos
+    propagam-se: com toda a cadeia bloqueada, mover a parede do meio leva as outras. Se não for possível — as duas
+    pontas no mesmo elemento, uma ponta sem elemento, um elemento que teria de mover duas vezes ou que não pode ir —
+    a alteração é desfeita e a barra de estado diz porquê. O valor escrito num troço bloqueado também é recusado. Nos
+    alçados e cortes, uma porta ou janela sobe ou desce pelo peitoril.
+  - **Mover partes para reajustar.** Já se arrastava a linha da cadeia e o valor (com linha de chamada quando sai do
+    sítio), e o número escrito já movia o elemento. Agora o quadrado de cada linha de chamada fica a meio dela (leva-a
+    a outra referência). Há também um círculo na ponta junto ao elemento: arrastá-lo muda o espaço até ao elemento
+    (`Dimension.gaps`), e levá-lo até ao elemento cola-o lá. Ecrã, PDF, SVG e DXF desenham o mesmo, porque passam
+    todos por `dim_layout.of_drawing`.
+  - **Gravado** no ficheiro ao lado do IFC (`lock`, `gaps`). Mudar uma linha de chamada tira o cadeado ao troço,
+    porque passa a medir outra coisa.
+  - **Testes.** `DimensionLocksAndWitnessLines` (test_ifc): continuar e encurtar a cadeia, parede que vai junto,
+    recusa com ponta solta, valor recusado, espaço da linha de chamada, gravar e reabrir. No gui_smoke,
+    `dim_parts_flow` faz o mesmo na janela, na planta e num alçado.
+
+## 0.594.0 — 2026-11-15
+
+- **Cada estilo visual tem o seu aspeto na planta.** O dono comparou os seis estilos numa planta e concluiu: «as
+  vistas são quase a mesma… os estilos não correspondem».
+  - **Arame e Raio-X ficavam escuros por toda a parte.** O poché, o preenchimento escuro do que está cortado, é
+    feito com as faces de trás dos sólidos, que as faces da frente normalmente tapam. Sem faces da frente (Arame) ou
+    com elas transparentes (Raio-X), o escuro via-se no chão, no terreno e dentro dos ambientes. Nestes dois estilos
+    a planta deixa de ter poché (`BatchedElements.set_poche_allowed`); as tramas do corte continuam.
+  - **O fundo claro dos ambientes só aparece no estilo Sombreado.** Linhas ocultas, Arame e Raio-X são desenhos de
+    linhas; Cores consistentes e Realista mostram os materiais do chão. Nestes cinco estilos, cada ambiente fica só
+    com a etiqueta (`Viewport._room_fill_wanted`). Um ambiente selecionado ou assinalado pelo Verificador continua
+    pintado em qualquer estilo.
+  - **Realista mostra as texturas dos materiais nas plantas e cortes.** Até aqui só as mostrava no 3D.
+  - **Testes.** `estilo_visual_da_planta` verifica também que o Arame fica sem poché e sem fundo nos ambientes.
+
+## 0.593.0 — 2026-11-15
+
+- **Mudar o estilo visual da planta volta a notar-se.** O dono mudava o estilo da planta nas Opções de exibição
+  gráfica e não via nenhuma diferença.
+  - **A causa.** Os preenchimentos dos ambientes deviam deixar ver o que está por baixo (55 % no normal, 38 % no
+    vermelho do Verificador), mas a conversão de cor tirava-lhes a transparência. Ficavam opacos e tapavam o chão
+    e tudo o que está dentro do ambiente. Assim, só as paredes cortadas ficavam à vista, e essas não mudam com o
+    estilo.
+  - **A correção.** Os preenchimentos voltam a ser translúcidos (`_physical_rgba`), e o estilo (Sombreado, Linhas
+    ocultas, Arame, Raios-X…) vê-se através deles.
+  - **Cor da letra das etiquetas.** Continua a ser escolhida pelo fundo tal como se vê: branca na tela escura, preta
+    no vermelho rosado da tela clara.
+  - **Testes.** `estilo_visual_da_planta` no gui_smoke; `etiqueta_contraste_sem_brilho` passou a confirmar também a
+    transparência.
+
+## 0.592.0 — 2026-11-15
+
+- **Textos sem brilho à volta, só em contraste com o fundo.** O dono achou que o contorno claro ou escuro à volta das
+  letras dificultava a leitura.
+  - **Nenhum texto das vistas tem contorno.** Etiquetas, símbolos, níveis, curvas de nível, caminho do sol e dicas
+    junto ao cursor ficam só com a cor da letra. A cor acompanha a tela: escura na tela clara, clara na escura (o
+    contorno é tirado em `_mat`).
+  - **A etiqueta do ambiente fica preta ou branca, conforme o fundo.** A cor é escolhida pela luminosidade do
+    preenchimento do ambiente tal como se vê sobre a tela. Por exemplo, um ambiente a vermelho do Verificador na tela
+    escura tem letra branca; na tela clara, preta. Quando o estilo «Ambiente» dá uma cor própria, essa cor fica.
+  - **Dica junto ao cursor.** Passou de branca com contorno escuro para a tinta da tela.
+  - **Testes.** `etiqueta_contraste_sem_brilho` no gui_smoke.
+
+## 0.591.0 — 2026-11-15
+
+- **Etiqueta do ambiente à escala do papel e textos legíveis.**
+  - **A etiqueta acompanha o zoom.** Antes, o nome e a área do ambiente tinham um tamanho fixo no ecrã. Agora são
+    desenhados no modelo, à altura do papel e à escala da vista: 2,5 mm a 1:100 dá 0,25 m no modelo. Crescem e
+    encolhem com o zoom, como no Revit. A 1:50 ficam com metade do tamanho, tal como no papel.
+  - **Os tamanhos são parâmetros.** Ficam num separador novo, Anotar ▸ Símbolos… ▸ **Ambiente**:
+    - altura do nome e altura da área, em mm;
+    - o que mostra: nome, número e área; nome e área; nome e número; ou só o nome;
+    - o nome em maiúsculas ou como foi escrito, em negrito ou normal;
+    - a cor.
+  - **Ecrã, PDF e DXF são iguais.** Os três usam a mesma etiqueta (`graphic_styles.room_tag` e `room_tag_layout`).
+  - **Símbolos nos desenhos.** Os textos das cabeças de corte e alçado na planta, e as cotas de nível nos alçados e
+    cortes, também passaram a ter o tamanho do papel e a acompanhar o zoom. Os de nível ficam escritos no plano do
+    desenho. No 3D mantêm um tamanho fixo no ecrã.
+  - **Textos mais legíveis.** O motor desenhava as letras sem suavização das bordas. Agora todos os textos das vistas
+    são suavizados, centrados linha a linha e com um contorno de papel mais fino.
+  - **Testes.** `room_tag_flow` no gui_smoke; «gerador_simbolos» passou a contar 5 separadores.
+
+## 0.590.0 — 2026-11-15
+
+- **Sombras em todas as vistas e «Opções de exibição gráfica», como no Revit.**
+  - **Sombras ligadas/desligadas.** É um botão novo no rodapé, ao lado do sol, e liga ou desliga as sombras com um
+    clique em plantas, alçados, cortes e 3D. Cada vista guarda o seu estado. Numa planta, as paredes projetam a
+    sombra num chão da cor do papel, e só a sombra fica cinzenta. O menu do sol funciona em todas as vistas; o
+    caminho do sol continua a existir só no 3D.
+  - **Janela «Opções de exibição gráfica».** Abre-se no menu do sol, no menu dos estilos e nas Propriedades da
+    vista, em «Opções de exibição gráfica: Editar…».
+    - Exibição do modelo: estilo, mostrar arestas, transparência de 0 a 100 e espessura das arestas.
+    - Sombras: sombras projetadas e caminho do sol.
+    - Iluminação: sol do estilo de vista ou por data e hora no local do projeto (com fuso horário); intensidade do
+      sol, da luz ambiente e das sombras.
+    - Plano de fundo do 3D: o do programa, uma cor, ou um gradiente de céu, horizonte e solo.
+  - **Como se guarda.** Cada mudança vê-se logo na vista. OK ou Aplicar guardam tudo num só passo de desfazer;
+    Cancelar repõe a vista como estava. «Guardar como modelo de vista…» leva estas opções e as sombras para o
+    modelo, e as vistas desse modelo passam a segui-lo.
+  - **O render realista** usa o sol da vista.
+  - **Fica para depois.** As linhas de esboço, a simulação de profundidade e as sombras de ambiente do Revit ainda
+    não existem. As sombras também ainda não saem no papel.
+  - **Ficheiros e testes.** `ui/graphic_display.py`, `view_templates.display_of`, `Viewport.set_display`; testes
+    `test_graphic_display_options` e `graphic_display_flow` no gui_smoke.
+
+## 0.589.0 — 2026-11-15
+
+- **Ícones da navegação no rodapé, cada um com a sua forma.** Havia quatro lupas seguidas que não se distinguiam a
+  20 px. Agora só a ferramenta Zoom é uma lupa. Zoom tudo é um bloco com quatro setas para os cantos. Zoom janela é um
+  retângulo tracejado aberto pela seta do rato. Zoom à seleção é um bloco azul com pegas, dentro de um visor de quatro
+  cantos. O ícone de Olhar à volta deixou de ter o arco por cima, que o fazia parecer o Orbitar: agora é o olho com
+  uma seta para cada lado. As pegadas do Passear passaram a branco e azul com contorno, porque as escuras
+  desapareciam no rodapé escuro (`ui/icons.py`, `ui/art_icons.py`).
+
+## 0.588.0 — 2026-11-14
+
+- **Folhas: mover uma vista já não lhe muda a escala.** Uma planta posta numa folha com a escala automática, depois de
+  arrastada para outro sítio, voltava a 1:20 e ficava maior do que a folha. A escala automática era escolhida só com as
+  vistas que ainda não tinham sido mudadas de sítio; com a única vista movida não sobrava nenhuma e ficava a primeira
+  da lista (1:20). Agora conta com todas as vistas da folha: mover muda só o sítio, e a escala continua a caber na
+  área útil (verificações `MovedViewKeepsScale` em `tests/test_sheets.py`, «folha_arrastar_mantem_escala» e
+  «folha_vista_unica_movida_mantem_escala» no gui_smoke).
+
+## 0.587.0 — 2026-11-14
+
+**Mais rápido a selecionar; as janelas abrem sem saltar.** Medido com a «Casa de teste completa» (116 elementos).
+
+- **Selecionar:** o elemento aparece escolhido no 3D logo a seguir ao clique, e o painel de Propriedades preenche-se
+  um instante depois (antes, o 3D esperava que o painel acabasse). O painel faz-se cerca de 30% mais depressa: as
+  linhas entram nos grupos fechados e abrem-se todas no fim.
+- **Primeiro clique em cada tipo de elemento:** já não volta a ler do disco os modelos de propriedades IFC (eram 100 a
+  300 ms). Passam a ser lidos em segundo plano enquanto a página inicial está aberta.
+- **Fita «Modificar | Paredes»:** os ícones são guardados prontos; passar de uma parede para uma porta já não os volta
+  a preparar a todos.
+- **Janelas de configuração** (Editar tipo, Estilos de vista, Estilo de cotas…): são postas no centro antes de
+  aparecerem e não mudam de sítio depois. Antes, duas partes do programa centravam-nas uma a seguir à outra e a
+  janela saltava ao abrir.
+
+## 0.586.0 — 2026-11-14
+
+- **Menus do rodapé abrem para cima** (as duas linhas: Nível de detalhe, Estilo, Sol, Região de recorte, Ocultar/isolar,
+  Orientação, Unidades, Pavimento…): ficam logo acima do botão, nunca tapados pela barra do Windows.
+
+## 0.585.0 — 2026-11-13
+
+**Visibilidade como no Revit e o rodapé em duas linhas.**
+
+- **Rodapé em duas linhas:** por baixo da vista (da largura dela) a barra de controlo da vista — Escala, Nível de
+  detalhe, Estilo, Caminho do sol, Render, Recortar vista, Exibir região de recorte, Ocultar/isolar, Revelar
+  elementos ocultos, Orientação, Grelha, Unidades e os navegadores; na linha de baixo ficam o CTE, o passo da
+  ferramenta, o pavimento e as Medidas.
+- **H oculta na vista** (também Ctrl+H): os elementos selecionados, ou o símbolo de corte, alçado ou pormenor
+  clicado na planta. Fica guardado com essa vista e **não sai na impressão** (folhas, PDF); as outras vistas não
+  mudam. **Shift+H** isola (temporário). **Alt+H** revela. A Deslocar (Pan) deixou de ter letra.
+- **Revelar elementos ocultos** (a lâmpada): o que está oculto aparece a magenta, com o aviso no rodapé; selecione e
+  Alt+H para o voltar a mostrar.
+- **Recortar vista / Exibir região de recorte** (plantas): liga e desliga o recorte sem perder a região; o retângulo
+  desenhado na planta (não no papel); «Ajustar região de recorte» por dois cliques; «Repor à volta do modelo».
+- **Caminho do sol e Sombras** nas vistas 3D: anel N/E/S/O e os arcos do sol (solstícios e equinócios) no local do
+  projeto; sombras ligadas só nessa vista.
+
+## 0.584.0 — 2026-11-13
+
+**Servidor MCP: as falhas do teste DU Restaurante (outro computador com Windows).**
+
+- **B1 — Windows:** com o programa no WSL, a configuração gerada («Ligação à IA ▸ Instalar») chama o `wsl.exe` do
+  Windows com a distribuição e o utilizador certos (`wsl.exe -d Ubuntu-24.04 -u root -e env PYTHONPATH=… python -m
+  arqbim.mcp`); o ficheiro do Claude Desktop é o do Windows.
+- **B2 — sem falhas silenciosas:** uma chave fora de `params`, ou que o tipo de elemento não aceita, dá erro com a
+  lista das que aceita; o mesmo para qualquer argumento desconhecido ou de tipo errado (esquemas com
+  `additionalProperties: false`, verificados antes de correr).
+- **B3 — cobertura num nível próprio:** sem paredes nesse nível, assenta nas paredes do nível de baixo que chegam
+  até ele (antes ficava 2,80 m acima da cota do nível). Também na janela. `params.eave` dá a cota à mão; a resposta
+  diz a cota.
+- **B4 — ambientes:** `query class=IfcSpace` (ou `room`) e `summary` listam-nos, com nome, número, nível e área.
+- **B5 — resposta de `create room`:** o nome do ambiente, o número e a área.
+- **B6 — ambientes sobrepostos:** recusado, com o ambiente que já lá está e a sua área.
+- **B7 — `fields` em texto:** «id name storey» é lido palavra a palavra.
+- **B8 — níveis:** `edit` muda o nome, a cota (`z`) e o nível ativo (`active`); `delete` apaga um nível vazio.
+- **B9 — modelo por gravar:** ao parar o servidor, fica uma cópia em `~/.arqsynth/mcp_por_gravar.ifc`, e o `summary`
+  da sessão seguinte indica-a.
+- **Caminhos do Windows:** `file open/save` aceita `D:\obra\casa.ifc` (lido como `/mnt/d/obra/casa.ifc` no WSL).
+- **Janela ligada:** a IA já pode abrir ou começar um modelo na janela, desde que o modelo aberto não tenha
+  alterações por gravar (com alterações: recusado, com a indicação de gravar primeiro).
+- Testes: `tests/test_mcp.py` (McpDuRestaurante, test_install_wsl, test_windows_path); «ligacao_ia_abre_modelo» no
+  gui_smoke.
+
 ## 0.583.0 — 2026-11-13
 
 **Grelha de perfis (gridshell) como elementos BIM.**

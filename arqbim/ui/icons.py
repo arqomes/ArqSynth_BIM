@@ -1,5 +1,7 @@
 """Toolbar icons drawn in code (no image files to ship or license)."""
 
+import math
+
 import numpy as np
 from PySide6 import QtCore, QtGui
 
@@ -2508,36 +2510,68 @@ def zoom_icon():
     return theme.icon(pm)
 
 
+def _head(p, tip, ux, uy, size=5.0):
+    """A filled arrow head at `tip`, pointing along (ux, uy)."""
+    nx, ny = -uy, ux
+    base = (tip[0] - ux * size, tip[1] - uy * size)
+    p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(*tip),
+                                   QtCore.QPointF(base[0] + nx * size * 0.6, base[1] + ny * size * 0.6),
+                                   QtCore.QPointF(base[0] - nx * size * 0.6, base[1] - ny * size * 0.6)]))
+
+
+# (0.589, the owner: «vários ícones de navegação são muito semelhantes, precisam diferenciar») — four lenses in a row
+# could not be told apart at 20 px: now only the Zoom tool is a lens; each other its own shape.
+
 def zoom_all_icon():
-    """Zoom all: the lens over a whole frame."""
+    """Zoom all: the whole model (a block) with four arrows out to the view's corners."""
     pm, p = _canvas()
-    pen = _pen(BLUE, 1.6)
-    p.setPen(pen)
-    p.drawRect(QtCore.QRectF(2, 2, 28, 28))
-    _lens(p, 13, 13, 7)
+    p.setPen(_pen(INK, 1.4))
+    p.setBrush(QtGui.QColor("#d3dce2"))
+    p.drawRect(QtCore.QRectF(11, 11, 10, 10))
+    p.setBrush(BLUE)
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        a = (16 + sx * 7, 16 + sy * 7)
+        tip = (16 + sx * 13.5, 16 + sy * 13.5)
+        p.setPen(_pen(BLUE, 2.2))
+        p.drawLine(QtCore.QPointF(*a), QtCore.QPointF(tip[0] - sx * 2, tip[1] - sy * 2))
+        p.setPen(_pen(BLUE, 1.0))
+        _head(p, tip, sx * 0.7071, sy * 0.7071, 6.0)
     p.end()
     return theme.icon(pm)
 
 
 def zoom_window_icon():
-    """Zoom window: the lens over a dashed box."""
+    """Zoom window: a dashed box being dragged open by the mouse's arrow at its corner."""
     pm, p = _canvas()
-    pen = _pen(BLUE, 1.6)
-    pen.setDashPattern([3, 2])
+    p.setBrush(QtGui.QColor(31, 95, 214, 50))
+    pen = _pen(BLUE, 2.0)
+    pen.setDashPattern([2.2, 1.6])
     p.setPen(pen)
-    p.drawRect(QtCore.QRectF(3, 3, 18, 15))
-    _lens(p, 16, 16, 7)
+    p.drawRect(QtCore.QRectF(3, 3, 19, 16))
+    arrow = QtGui.QPolygonF([QtCore.QPointF(*xy) for xy in
+                             [(20, 17), (20, 30), (23.2, 26.8), (25.8, 31.5), (28, 30.4), (25.6, 25.8), (30, 25.8)]])
+    p.setPen(_pen(INK, 1.5))
+    p.setBrush(QtGui.QColor("white"))
+    p.drawPolygon(arrow)
     p.end()
     return theme.icon(pm)
 
 
 def zoom_selection_icon():
-    """Zoom to the selection: the lens over a selected (blue) block."""
+    """Zoom to the selection: a selected (blue) block with its grips, framed by a viewfinder's four corners."""
     pm, p = _canvas()
     p.setPen(_pen(BLUE, 1.4))
     p.setBrush(QtGui.QColor("#bcd3f5"))
-    p.drawRect(QtCore.QRectF(4, 5, 13, 11))
-    _lens(p, 16, 16, 7)
+    p.drawRect(QtCore.QRectF(10, 11, 12, 10))
+    p.setBrush(QtGui.QColor("white"))
+    for x, y in ((10, 11), (22, 11), (22, 21), (10, 21)):
+        p.drawRect(QtCore.QRectF(x - 1.8, y - 1.8, 3.6, 3.6))
+    p.setPen(_pen(INK, 2.4))
+    p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        cx, cy = 16 + sx * 13, 16 + sy * 12
+        p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(cx - sx * 0, cy - sy * 7), QtCore.QPointF(cx, cy),
+                                        QtCore.QPointF(cx - sx * 7, cy)]))
     p.end()
     return theme.icon(pm)
 
@@ -2856,6 +2890,123 @@ def detail_level_icon(level="fine"):
     p.setPen(_pen(INK, 1.6))
     p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
     p.drawRect(box)
+    p.end()
+    return theme.icon(pm)
+
+
+def sun_path_icon(on=False):
+    """(0.585) The view control bar's sun path, as Revit's: the sun over an arc (yellow when its path or shadows are
+    on)."""
+    pm, p = _canvas()
+    p.setPen(_pen(QtGui.QColor("#5b6b80"), 1.3))
+    p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    p.drawArc(QtCore.QRectF(3, 10, 26, 30), 20 * 16, 140 * 16)
+    p.drawLine(QtCore.QPointF(2, 28), QtCore.QPointF(30, 28))
+    sun = QtGui.QColor("#f2b01e" if on else "#c9b98a")
+    p.setPen(_pen(sun.darker(130), 1.4))
+    for k in range(8):
+        a = math.radians(k * 45)
+        p.drawLine(QtCore.QPointF(16 + 6.5 * math.cos(a), 13 + 6.5 * math.sin(a)),
+                   QtCore.QPointF(16 + 9 * math.cos(a), 13 + 9 * math.sin(a)))
+    p.setBrush(sun)
+    p.drawEllipse(QtCore.QPointF(16, 13), 4.5, 4.5)
+    p.end()
+    return theme.icon(pm)
+
+
+def shadows_icon(on=False):
+    """(0.590) The view control bar's Shadows on / off, as Revit's: a block standing on the ground and its shadow
+    falling away from a small sun — the shadow dark and the sun yellow when on, both pale when off."""
+    pm, p = _canvas()
+    p.setPen(QtCore.Qt.PenStyle.NoPen)
+    p.setBrush(QtGui.QColor("#3c4654" if on else "#c4c9cf"))
+    p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(*xy) for xy in ((16, 27), (29, 27), (24, 20), (16, 20))]))
+    p.setPen(_pen(INK, 1.4))
+    p.setBrush(QtGui.QColor("#e6e1d6"))
+    p.drawRect(QtCore.QRectF(8, 13, 9, 14))
+    p.setPen(_pen(QtGui.QColor("#5b6b80"), 1.2))
+    p.drawLine(QtCore.QPointF(2, 27.5), QtCore.QPointF(30, 27.5))
+    sun = QtGui.QColor("#f2b01e" if on else "#d6cfb6")
+    p.setPen(_pen(sun.darker(130), 1.2))
+    p.setBrush(sun)
+    p.drawEllipse(QtCore.QPointF(6, 6), 3.6, 3.6)
+    if not on:                                           # (off: struck through)
+        p.setPen(_pen(QtGui.QColor("#c0392b"), 1.8))
+        p.drawLine(QtCore.QPointF(3, 29), QtCore.QPointF(29, 3))
+    p.end()
+    return theme.icon(pm)
+
+
+def render_teapot_icon():
+    """(0.585) The view control bar's Render, as Revit's teapot."""
+    pm, p = _canvas()
+    p.setPen(_pen(INK, 1.4))
+    p.setBrush(QtGui.QColor("#9cc0f5"))
+    p.drawEllipse(QtCore.QRectF(8, 12, 16, 13))
+    p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    p.drawArc(QtCore.QRectF(21, 13, 8, 8), -90 * 16, 180 * 16)                # (the handle)
+    p.drawLine(QtCore.QPointF(9, 17), QtCore.QPointF(3, 12))                     # (the spout)
+    p.setBrush(QtGui.QColor("#5b6b80"))
+    p.drawEllipse(QtCore.QPointF(16, 10.5), 2.2, 1.6)                            # (the lid's knob)
+    p.drawLine(QtCore.QPointF(10, 26), QtCore.QPointF(22, 26))
+    p.end()
+    return theme.icon(pm)
+
+
+def crop_view_icon(on=False):
+    """(0.585) Recortar vista: the crop's two corners over a drawing (blue when it crops)."""
+    pm, p = _canvas()
+    p.setPen(_pen(QtGui.QColor("#9aa5b4"), 1.0))
+    for y in (11, 16, 21):
+        p.drawLine(QtCore.QPointF(10, y), QtCore.QPointF(23, y))
+    p.setPen(_pen(QtGui.QColor("#2f6fd6") if on else INK, 2.0))
+    p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(8, 3), QtCore.QPointF(8, 24), QtCore.QPointF(29, 24)]))
+    p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(3, 8), QtCore.QPointF(24, 8), QtCore.QPointF(24, 29)]))
+    p.end()
+    return theme.icon(pm)
+
+
+def crop_region_icon(on=False):
+    """(0.585) Exibir região de recorte: a dashed rectangle with its grips."""
+    pm, p = _canvas()
+    pen = _pen(QtGui.QColor("#2f6fd6") if on else INK, 1.5)
+    pen.setStyle(QtCore.Qt.PenStyle.DashLine)
+    p.setPen(pen)
+    p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    p.drawRect(QtCore.QRectF(5, 7, 22, 18))
+    p.setPen(_pen(INK, 1.0))
+    p.setBrush(QtGui.QColor("#ffffff"))
+    for x, y in ((16, 7), (16, 25), (5, 16), (27, 16)):
+        p.drawEllipse(QtCore.QPointF(x, y), 2.0, 2.0)
+    p.end()
+    return theme.icon(pm)
+
+
+def hide_isolate_icon():
+    """(0.585) Ocultar / isolar, as Revit's sunglasses."""
+    pm, p = _canvas()
+    p.setPen(_pen(INK, 1.4))
+    p.setBrush(QtGui.QColor("#3a4a5e"))
+    p.drawRoundedRect(QtCore.QRectF(4, 12, 10, 8), 3, 3)
+    p.drawRoundedRect(QtCore.QRectF(18, 12, 10, 8), 3, 3)
+    p.drawLine(QtCore.QPointF(14, 14), QtCore.QPointF(18, 14))
+    p.drawLine(QtCore.QPointF(4, 14), QtCore.QPointF(2, 11))
+    p.drawLine(QtCore.QPointF(28, 14), QtCore.QPointF(30, 11))
+    p.end()
+    return theme.icon(pm)
+
+
+def reveal_hidden_icon(on=False):
+    """(0.585) Revelar elementos ocultos, as Revit's light bulb (magenta when on)."""
+    pm, p = _canvas()
+    glass = QtGui.QColor("#d42ad4" if on else "#ffe9a8")
+    p.setPen(_pen(INK, 1.4))
+    p.setBrush(glass)
+    p.drawEllipse(QtCore.QRectF(9, 3, 14, 15))
+    p.setBrush(QtGui.QColor("#9aa5b4"))
+    p.drawRect(QtCore.QRectF(12.5, 18, 7, 7))
+    p.drawLine(QtCore.QPointF(12.5, 21), QtCore.QPointF(19.5, 21))
+    p.drawLine(QtCore.QPointF(14, 28), QtCore.QPointF(18, 28))
     p.end()
     return theme.icon(pm)
 

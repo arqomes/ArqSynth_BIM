@@ -2115,25 +2115,23 @@ def _position_camera(a):
 
 
 def _look_around(a):
-    _eye(a, 16, 18, 8)
-    path = QtGui.QPainterPath()
-    rect = QtCore.QRectF(4, 3, 24, 8)
-    path.arcMoveTo(rect, 200)
-    path.arcTo(rect, 200, -220)
-    a.path(path, None, "blue", 1.4)
-    a.poly([(26.6, 5.0), (29.2, 8.4), (25.2, 8.6)], "blue", "blue", 0.6)
+    """(0.589) The eye with an arrow to each side — it turns where it stands (the arc over it read as the Orbit's)."""
+    _eye(a, 16, 12, 9)
+    a.arrow((13, 25), (2, 25), "blue", 2.0, 0.42)
+    a.arrow((19, 25), (30, 25), "blue", 2.0, 0.42)
 
 
 def _walk(a):
+    """(0.589) Footprints in paper with an ink outline — the dark ones vanished on the dark footer."""
     for k, (x, y, rot) in enumerate(((10, 24, -12), (19, 15, 8), (12, 7, -12))):
         path = QtGui.QPainterPath()
-        path.addEllipse(QtCore.QPointF(x, y), 2.4, 4.0)
-        path.addEllipse(QtCore.QPointF(x, y + 5.6), 1.7, 1.7)
+        path.addEllipse(QtCore.QPointF(x, y), 2.6, 4.2)
+        path.addEllipse(QtCore.QPointF(x, y + 5.8), 1.9, 1.9)
         t = QtGui.QTransform()
         t.translate(x, y)
         t.rotate(rot)
         t.translate(-x, -y)
-        a.path(t.map(path), "ink" if k % 2 == 0 else "detail", None)
+        a.path(t.map(path), "paper" if k % 2 == 0 else "blue", "ink", 1.0)
 
 
 def _panels(a):
@@ -2587,7 +2585,15 @@ def pixmap(name):
     return _PIXMAPS[name]
 
 
+_ICONS = {}
+
+
 def icon(name):
-    """The command's icon in the theme in use (theme.icon: its dark one made when wanted), or None."""
-    pm = pixmap(name)
-    return theme.icon(pm) if pm is not None else None
+    """The command's icon in the theme in use (theme.icon: its dark one made when wanted), or None. (0.587) Kept by
+    name and theme: theme.icon reads the whole picture to know it — each button, each time the ribbon was made (a
+    click from a wall to a door made it again: 20 ms)."""
+    key = (name, theme.is_dark())
+    if key not in _ICONS:
+        pm = pixmap(name)
+        _ICONS[key] = theme.icon(pm) if pm is not None else None
+    return _ICONS[key]

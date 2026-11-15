@@ -74,6 +74,7 @@ class DimensionTool(_PointTool):
         self._last = None            # the string placed last (continued, when «Continuar a cadeia»)
         self._walls = None           # (the storey's walls' lines, kept while the model is the same)
         self._replacing, self._replacing_style = [], None    # (0.402) a string being edited: put back in its place
+        self._edit_at = None         # (0.595) its line's point, kept while its witness lines are edited
 
     # ------------------------------------------------------------ settings
 
@@ -128,6 +129,8 @@ class DimensionTool(_PointTool):
     def hint(self):
         if self.viewport.current_view() is None:
             return t("hint.dimension.view")
+        if self._replacing:
+            return t("hint.dimension.add_refs")
         if self.kind == "angular":
             step = 0 if self._vertex is None else 1 if self._a is None else 2 if self._b is None else 3
             return t("hint.dimension.angle_{}".format(step))
@@ -229,6 +232,19 @@ class DimensionTool(_PointTool):
                                                                            t("dimref.grid", g=axis.tag))))
         found = points + [r for _d, r in sorted(lines, key=lambda c: c[0])] + \
             [r for _d, r in sorted(others, key=lambda c: c[0])] + edges
+        if self._replacing:                  # (0.595) editing a string: its own witness lines are there to take away
+            own = []
+            for r in self._refs:
+                if r.seg is None:
+                    continue
+                a, b = (np.asarray(q, dtype=float) for q in r.seg)
+                ab = b - a
+                s = float(np.clip((on - a) @ ab / max(float(ab @ ab), 1e-12), 0.0, 1.0))
+                gap = float(np.linalg.norm(a + ab * s - on))
+                if gap <= reach:
+                    own.append((gap, r))
+            taken = [r for _g, r in sorted(own, key=lambda c: c[0])]
+            return taken + [r for r in found if self._fits(r) and self._taken_at(r) is None], p
         return [r for r in found if self._fits(r)], p
 
     def _jambs(self, guid, w, local, reach, p, level):
@@ -272,31 +288,123 @@ class DimensionTool(_PointTool):
     def references_at(self, x, y):
         """(0.402) The references under the mouse, whatever string is being made (the Select tool's witness grips)."""
         kept, self._refs = self._refs, []
+        editing, self._replacing = self._replacing, []
         try:
             return self._candidates(x, y)[0]
         finally:
             self._refs = kept
+            self._replacing = editing
 
     def add_to(self, dims):
-        """(0.402, Revit's «Editar linhas de chamada») A string's references taken again: each click on a reference adds
-        one, a click in an empty place puts the string back (its line where clicked) — one undo step."""
+        """(0.402, 0.595 as Revit's «Editar linhas de chamada») A string's references taken again — its witness lines lit
+        blue —: each click on a reference adds a witness line to it (the string goes on, or a piece is cut in two), a
+        click on one of its witness lines takes it away (its two pieces become one); each click one undo step, the
+        string's line where it was. Esc, the right button or a click in an empty place ends (the string chosen)."""
         from ..model import dim_edit
         plane = self.viewport.view_plane()
         if plane is None or not dims:
             return False
-        _along, across = dim_edit.line_normal(self.doc, dims[0], plane)
         self._restart()
         self._last = None
         self.kind = "aligned"
-        for point, users in dim_edit.witness_points(self.doc, dims):
-            d, k = users[0]
-            ref = d.refs[k]
-            self._refs.append(Ref(np.asarray(point, dtype=float), across.copy(), ref[0] if ref else None,
-                                  ref[3] if ref is not None and len(ref) > 3 else None, None, ""))
         self._replacing = list(dims)
         self._replacing_style = dims[0].style
+        self._edit_at = np.asarray(dims_model.line_point(self.doc, dims[0]), dtype=float)
+        self._edit_refs()
         self.host.set_hint(t("hint.dimension.add_refs"))
         return True
+
+    def editing(self):
+        """(0.595) The string whose witness lines are being edited ([] when none)."""
+        return [d for d in self._replacing if d in self.doc.dimensions]
+
+    def _edit_refs(self):
+        """The string edited's witness lines as references (lit blue: from the point measured to the line)."""
+        from ..model import dim_edit
+        dims = self.editing()
+        plane = self.viewport.view_plane()
+        self._refs = []
+        if not dims or plane is None:
+            return
+        _along, across = dim_edit.line_normal(self.doc, dims[0], plane)
+        found = dim_edit.witness_points(self.doc, dims)
+        for k, (point, users) in enumerate(found):
+            d, e = users[0]
+            ref = d.refs[e]
+            seen = dim_edit.witness_line(self.doc, dims, k, plane)
+            seg = (seen[0], seen[1]) if seen is not None else None
+            self._refs.append(Ref(np.asarray(point, dtype=float), across.copy(), ref[0] if ref else None,
+                                  ref[3] if ref is not None and len(ref) > 3 else None, seg, t("dimref.remove")))
+            self._refs[-1].hung = ref
+
+    def _taken_at(self, ref):
+        """(0.595) The index of the string edited's witness line at `ref`'s place (along the string), or None."""
+        if not self._replacing or not self._refs:
+            return None
+        d, _aligned = self._direction(self._refs, self._edit_at)
+        if d is None:
+            return None
+        s = float(ref.point @ d)
+        for k, r in enumerate(self._refs):
+            if abs(float(r.point @ d) - s) < MIN_LENGTH / 2:
+                return k
+        return None
+
+    def _edit_click(self, cand):
+        """(0.595) A click while editing a string's witness lines: on one of its witness lines, it goes; on another
+        reference, it is added. The string made again at once (one undo step)."""
+        from ..model import dim_edit
+        k = self._taken_at(cand)
+        refs = list(self._refs)
+        if k is not None:
+            if len(refs) <= 2:
+                self.host.message(t("info.dim_ref_last"), warning=True)
+                return
+            del refs[k]
+        else:
+            refs.append(cand)
+        view = self.editing()[0].view
+        new = self._string(refs, self._edit_at, view)
+        if not new:
+            return
+        for nd, (r0, r1) in zip(new, self._pairs(refs)):        # (the witness lines kept: hung as they were)
+            nd.refs = [getattr(r0, "hung", None) or self._hang(r0), getattr(r1, "hung", None) or self._hang(r1)]
+            nd.at_ref = dims_model.hang_line(self.doc, nd.refs, self._edit_at)
+        string = dim_edit.edit_string(self.doc, self.editing(), new, t("cmd.dim_refs"))
+        self._replacing = list(string)
+        self._edit_refs()
+        self.host.message(t("info.dim_ref_removed" if k is not None else "info.dim_ref_added", n=len(string)))
+        self._cands = []
+        self.viewport.clear_overlays()
+
+    def _pairs(self, refs):
+        """The references of a string side by side, in the order _string makes its pieces: [(r0, r1)]."""
+        d, _aligned = self._direction(refs, self._edit_at)
+        order = sorted(refs, key=lambda r: float(r.point @ d))
+        kept = []
+        for r in order:
+            if kept and abs(float((r.point - kept[-1].point) @ d)) < MIN_LENGTH:
+                continue
+            kept.append(r)
+        return list(zip(kept, kept[1:]))
+
+    def _end_edit(self):
+        """(0.595) Editing a string's witness lines ended: back to Select, the string chosen."""
+        string = self.editing()
+        self._replacing, self._replacing_style = [], None
+        self._restart()
+        self.host.message(t("info.dim_refs_done"))
+        if hasattr(self.host, "set_tool"):
+            self.host.set_tool("select")
+        if string:
+            self.viewport.select_dimensions(set(string))
+
+    def escape(self):
+        """(0.595) Esc while editing a string's witness lines ends it (as Revit's); else the tool's usual Esc."""
+        if self.editing():
+            self._end_edit()
+            return True
+        return False
 
     # ------------------------------------------------------------ the string
 
@@ -386,7 +494,17 @@ class DimensionTool(_PointTool):
         view = self.viewport.current_view()
         refs = list(self._refs)
         values = ""
-        if len(refs) >= 2 or (refs and cand is not None and self.kind != "angular"):
+        if self._replacing:                     # (0.595) the string as the click would leave it, on its own line
+            trial = refs
+            if cand is not None:
+                k = self._taken_at(cand)
+                trial = [r for j, r in enumerate(refs) if j != k] if k is not None else refs + [cand]
+            dims = self._string(trial, self._edit_at, view) if len(trial) >= 2 else []
+            if dims:
+                lines, values = self._preview_lines(dims)
+                segs += lines
+                colours += [PREVIEW] * len(lines)
+        elif len(refs) >= 2 or (refs and cand is not None and self.kind != "angular"):
             trial = refs + ([cand] if cand is not None and len(refs) < 2 else [])
             dims = self._string(trial, self._mouse, view)
             if dims:
@@ -511,6 +629,9 @@ class DimensionTool(_PointTool):
 
     def pointer_down(self, x, y, button, modifiers):
         if button == RIGHT:
+            if self.editing():                  # (0.595: editing a string's witness lines — ended, as Esc)
+                self._end_edit()
+                return
             self.cancel()
             return
         if button != LEFT:
@@ -518,6 +639,15 @@ class DimensionTool(_PointTool):
         view = self.viewport.current_view()
         if view is None or self.viewport.view_plane() is None:
             self.host.message(t("hint.dimension.view"))
+            return
+        if self.editing():                      # (0.595) a witness line added or taken away; an empty place: done
+            if not self._cands or self._mouse is None:
+                self.pointer_move(x, y, modifiers)
+            cand = self._cands[self._k] if self._cands else None
+            if cand is None:
+                self._end_edit()
+            else:
+                self._edit_click(cand)
             return
         if self.kind == "angular":
             p, snap = self._pick(x, y)
@@ -610,4 +740,5 @@ class DimensionTool(_PointTool):
         self._restart()
         self._last = None
         self._replacing, self._replacing_style = [], None
+        self._edit_at = None
         self.host.set_hint(self.hint())

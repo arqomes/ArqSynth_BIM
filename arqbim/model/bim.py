@@ -1870,7 +1870,7 @@ def add_vertical_opening(doc, host, a, b):
     return doc.execute(IfcCommand(t("cmd.vertical_opening"), action, changed=[host])).result
 
 
-def roof_bearing(doc, outline, storey=None):
+def roof_bearing(doc, outline, storey=None, _below=False):
     """(0.275) What a roof over `outline` rests on: (the highest top of the storey's walls that touch it, the
     thickest of those along its edge — what its underside sits on) — (None, 0.0) when no wall touches it."""
     from shapely.geometry import LinearRing, Polygon
@@ -1895,6 +1895,14 @@ def roof_bearing(doc, outline, storey=None):
             if box.intersects(edge):
                 widths.append(float(doc.ifc.wall_params(g)[2] if kind == "wall"
                                     else doc.ifc.curved_wall_params(g)[5]))
+    if not tops and storey and not _below:            # (0.584) a roof on a storey of its own (its level the top of
+        levels = doc.ifc.storeys()                   # the walls under it, as Revit's «Roof» level): those walls
+        level = next((z for g, _n, z in levels if g == storey), None)
+        under = [(z, g) for g, _n, z in levels if level is not None and z < level - 1e-6]
+        if under:
+            top, wall = roof_bearing(doc, outline, max(under)[1], _below=True)
+            if top is not None and top >= level - 0.30:
+                return top, wall
     return (max(tops), max(widths, default=0.0)) if tops else (None, 0.0)
 
 

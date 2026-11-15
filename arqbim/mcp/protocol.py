@@ -79,6 +79,7 @@ class Server:
             raise _Invalid("arguments must be an object")
         handler = self.tools[name][3]
         try:
+            check(arguments, self.tools[name][2])
             with contextlib.redirect_stdout(sys.stderr):    # (stdout is the protocol's)
                 text = handler(arguments)
             if isinstance(text, dict):                      # (0.543) a picture with it: the AI sees the result
@@ -120,6 +121,34 @@ class Server:
 
 class _Invalid(Exception):
     pass
+
+
+_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict}
+
+
+def check(arguments, schema):
+    """(0.584) The arguments against the tool's input schema, before it runs: a key it does not know (where the
+    schema says additionalProperties false), a required one missing, a value of the wrong kind — a ToolError that
+    names it, never a call that runs and quietly leaves it out (a «storey» outside «params» put everything on the
+    active storey, said back as done)."""
+    props = schema.get("properties") or {}
+    if schema.get("additionalProperties") is False:
+        unknown = [k for k in arguments if k not in props]
+        if unknown:
+            raise ToolError("unknown argument{} {} (this tool takes: {})".format(
+                "s" if len(unknown) > 1 else "", ", ".join(unknown), ", ".join(props)))
+    missing = [k for k in schema.get("required") or () if arguments.get(k) is None]
+    if missing:
+        raise ToolError("missing: {}".format(", ".join(missing)))
+    for key, value in arguments.items():
+        wanted = (props.get(key) or {}).get("type")
+        if value is None or wanted is None:
+            continue
+        kinds = wanted if isinstance(wanted, list) else [wanted]
+        ok = any(isinstance(value, _TYPES[k]) and not (k in ("integer", "number") and isinstance(value, bool))
+                 for k in kinds if k in _TYPES)
+        if not ok:
+            raise ToolError("{} must be {}".format(key, " or ".join(kinds)))
 
 
 def _error(mid, code, message):
