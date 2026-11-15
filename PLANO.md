@@ -1215,6 +1215,12 @@ mostram o tipo; a superfície paramétrica, o piso (acabamento), os móveis e ou
    tipo do catálogo no cabeçalho (só mostrado). Ficam sem tipo, se o dono os quiser: elevador, calha, nicho, terreno,
    ambientes e os aparelhos de catálogo (trocá-los no lugar pede refazer o corpo).
 
+### Estrutura fluida — desempenho como o Hestia (pedido do dono, 2026-11-15)
+«Uma das razões porque o ArqSynth não tem performance é a estrutura do programa, e não somente a linguagem.» Estudo,
+linha de base e fases em `docs/PLANO-ESTRUTURA-FLUIDA.md`. Feito na 0.597: a régua (`core/perf.py`, benchmark
+«Edições», `scripts/sonda_janela.py`) e o começo da Fase 1 (painéis depois da imagem, exteriores e cortes estruturais
+sem varrer). Edições do dia a dia 2 a 4× mais rápidas. Próximos passos na secção 4-B desse documento: a malha da parede
+sem o OpenCascade, a moldura da parede sem triangular, a vista sem refazer as marcas.
 ### Aprender com o Hestia (pedido do dono do projeto, 2026-11-06)
 «Encontrei um clone do Revit que está com boa performance e gráfico muito interessante… gostei de poder simplesmente
 selecionar e pegar qualquer elemento e arrastar para reposicionar. Gostei da verificação de acordo com a legislação, mas

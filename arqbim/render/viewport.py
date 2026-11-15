@@ -6014,3 +6014,11 @@ class Viewport:
             self.select_dimensions(dims)
         if anns != self.selected_annotations:
             self.select_annotations(anns)
+
+
+# (0.597) what the 3D view does after an edit, timed while Document.execute records it (core/perf.py)
+from ..core import perf as _perf  # noqa: E402
+
+_perf.instrument(Viewport, [n for n in vars(Viewport) if n.startswith("_show_")] + [
+    "apply_storey_view", "_update_seams", "show_object", "_recheck_sheets", "_place_sun", "_split_classes",
+    "_split_by_phase", "_remove_view", "materials_changed"], "vista.")

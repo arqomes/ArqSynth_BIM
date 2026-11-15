@@ -228,6 +228,8 @@ def measure(path, frames=60):
         canvas.draw()
         r["group_edit_ms"] = (now() - t) * 1000
 
+    r["edits"] = edits(doc, vp, canvas, single[0] if single else None)
+
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, "copia.ifc")
         t = now()
@@ -238,6 +240,53 @@ def measure(path, frames=60):
     r["open_500mb_s"] = r["open_s"] / max(r["size_mb"], 1e-9) * 500      # straight-line estimate
     r["reopen_500mb_s"] = r["reopen_s"] / max(r["size_mb"], 1e-9) * 500
     return r
+
+
+def edits(doc, vp, canvas, wall, repeats=5):
+    """(0.597) The everyday edits, each up to the new image, with the time of each step (core/perf.py): the median of
+    `repeats` (the first one not counted) and the steps of the last one. {name: {"ms", "draw_ms", "steps": [...]}}."""
+    from arqbim.core import perf
+    walls = [o.id for o in doc.objects.values() if o.is_bim and doc.ifc.kind_of(o.id) == "wall"]
+    windows = [o.id for o in doc.objects.values() if o.is_bim and doc.ifc.kind_of(o.id) == "window"]
+    door = catalog.OPENING_BY_KEY["porta_80"]
+    out = {}
+
+    def run(name, fn):
+        times, draws, rec = [], [], None
+        for k in range(repeats + 1):
+            canvas.draw()
+            t = now()
+            fn(k)
+            t1 = now()
+            canvas.draw()
+            t2 = now()
+            if k:
+                times.append(t2 - t)
+                draws.append(t2 - t1)
+                rec = perf.last
+        out[name] = {"ms": float(np.median(times)) * 1000, "draw_ms": float(np.median(draws)) * 1000,
+                     "steps": [(n, round(ms, 1), c) for n, ms, c in rec.top(12)] if rec else []}
+
+    if wall:
+        made = []
+
+        def put_door(k):
+            frame = bim.wall_frame(doc, wall)
+            made.append(bim.add_opening(doc, wall, door, frame, 1.0 + 1.0 * k, -1))
+        run("Pôr uma porta numa parede", put_door)
+        run("Desfazer / refazer", lambda k: (doc.redo() if k % 2 else doc.undo()))
+        run("Alongar a parede (pega da ponta)", lambda k: bim.resize_wall(doc, wall, at_end=0.05))
+        run("Mover a parede 10 cm", lambda k: bim.transform_objects(
+            doc, [wall], translation((0.1 if k % 2 == 0 else -0.1, 0.0, 0.0)), "Mover"))
+    if windows:
+        win = windows[len(windows) // 2]
+        run("Mover uma janela ao longo da parede", lambda k: bim.move_filling(
+            doc, win, s=1.0 + 0.1 * (k % 2)))
+    if walls:
+        target = walls[len(walls) // 3]
+        run("Mudar o tipo de uma parede", lambda k: bim.set_type(
+            doc, target, catalog.BY_KEY["parede_alv_15" if k % 2 == 0 else "parede_alv_20"]))
+    return out
 
 
 def start_up(vp, canvas):
@@ -465,6 +514,15 @@ def report(r, generation_s=None):
         "| Memória (pico) | — | {} MB | |".format(n(r["memory_mb"], "{:.0f}")),
         "",
     ]
+    if r.get("edits"):                                   # (0.597) the everyday edits, step by step
+        lines += ["### Edições, do clique à imagem (meta < {} ms)".format(int(TARGETS["regen_ms"])), "",
+                  "| Edição | Total | Imagem | | Passos mais lentos (ms) |", "|---|---|---|---|---|"]
+        for name, e in r["edits"].items():
+            steps = " · ".join("{} {}{}".format(s, n(ms, "{:.0f}"), "" if c == 1 else " ×{}".format(c))
+                               for s, ms, c in e["steps"][:8] if ms >= 1.0)
+            lines.append("| {} | {} ms | {} ms | {} | {} |".format(
+                name, n(e["ms"], "{:.0f}"), n(e["draw_ms"], "{:.0f}"), verdict(e["ms"], TARGETS["regen_ms"]), steps))
+        lines.append("")
     path = os.path.join(OUT, "resultados.md")
     header = "" if os.path.exists(path) else (
         "# Benchmark do ArqBIM\n\nMetas das instruções (secção 6): abrir um IFC de 500 MB < 20 s; navegação a 60 fps; "

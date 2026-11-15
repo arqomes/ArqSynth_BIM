@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.597.0 — 2026-11-15
+
+- **Primeiro passo da «estrutura fluida»: cada edição fica 2 a 4 vezes mais rápida.** O dono: «uma das razões porque
+  o ArqSynth não tem performance é a estrutura do programa». Estudou-se o Hestia e escreveu-se o plano em
+  `docs/PLANO-ESTRUTURA-FLUIDA.md`.
+  - **A régua (Fase 0).** `arqbim/core/perf.py` cronometra cada passo de uma edição: o comando, cada «follow», a
+    triangulação, cada painel. A secção «Edições» do `scripts/benchmark.py` usa-o, e o novo
+    `scripts/sonda_janela.py` mede na janela real com os painéis. Com `ARQSYNTH_PERF=1`, o rodapé mostra os passos
+    mais lentos da última edição.
+  - **Painéis depois da imagem.** As Propriedades e o Navegador refazem-se logo depois da imagem nova, e não antes.
+    Os olhos e cadeados do Navegador só se repintam quando uma marca muda.
+  - **Paredes exteriores.** A planta de cada parede fica guardada até uma edição a mudar. As janelas só se
+    reorientam nas paredes mexidas ou nas que mudaram de lado.
+  - **Cortes da estrutura nas paredes.** Cada piso é visto uma vez, e não uma vez por parede (edições de grupo:
+    362 → 21 ms).
+  - **Números** (janela real, edifício de 3 241 elementos):
+
+    | Edição | Antes | Agora |
+    |---|---|---|
+    | Pôr uma porta | 305 ms | 100 ms |
+    | Desfazer | 266 ms | 71 ms |
+    | Alongar uma parede | 319 ms | 107 ms |
+    | Mover uma parede | 414 ms | 207 ms |
+
+    O que sobra é sobretudo a triangulação do OpenCascade. Os próximos passos estão no plano.
+  - **Testes.** Novo `tests/test_perf.py`. Bateria sem janela: 1 212 testes, todos passam. Bateria da janela: 676
+    verificações, das quais falham 2 (`copiar_porta_na_parede`, `rodar_copiar_em_serie`), que já falhavam na 0.596.
+    Nota: na bateria completa, o `room_tag_flow` rebenta desde a 0.596 (as etiquetas somem depois do zoom, só
+    depois dos percursos anteriores; sozinho passa). Isso cortava as últimas ~90 verificações, que se correram à
+    parte com ele saltado.
 ## 0.596.0 — 2026-11-15
 
 - **Cadeias de cotas desalinhadas voltam a ficar numa só linha.** O dono mandou uma captura com uma cadeia cujo

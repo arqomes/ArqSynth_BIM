@@ -507,6 +507,19 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
     def discard(self):
         self.file.discard_transaction()
         self.created = self.made = self.removed_storeys = None
+        self.forget_room_parts()
+
+    def forget_room_parts(self, guids=None):
+        """(0.597) The walls' footprints kept for the storeys' rooms (ifc_data._storey_rooms) let go — of these
+        elements (an edit changed them), or all (an undo, a redo, a transaction thrown away)."""
+        parts = self.__dict__.get("_room_parts")
+        if not parts:
+            return
+        if guids is None:
+            parts.clear()
+            return
+        for g in guids:
+            parts.pop(g, None)
 
     def touched_storeys(self, changed=()):
         """The storeys where this transaction changed, made or removed something (0.99)."""
@@ -520,9 +533,11 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
 
     def undo(self):
         self.file.undo()
+        self.forget_room_parts()
 
     def redo(self):
         self.file.redo()
+        self.forget_room_parts()
 
     # ------------------------------------------------------------ structure
 
@@ -2661,3 +2676,11 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         info["ifc_data"] = self.ifc_data(guid)                         # (0.266) its standard set, all of it
         info["ifc_type_data"] = self.ifc_type_data(guid)               # (0.430) …and its type's, to go back to
         return info
+
+
+# (0.597) each follow-up of an edit timed while Document.execute records it (core/perf.py; nothing changes otherwise)
+from ..core import perf as _perf  # noqa: E402
+
+_perf.instrument(IfcModel, [n for n in dir(IfcModel) if n.startswith("follow_")] + [
+    "replicate_typical", "external_storeys", "update_external", "orient_windows", "fill_ifc_data", "update_spaces",
+    "triangulate", "last_changes", "begin", "end"], "ifc.")

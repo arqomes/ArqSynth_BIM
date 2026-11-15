@@ -8893,16 +8893,30 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ state
 
     def _on_document_changed(self, changed=None, removed=None):
+        if os.environ.get("ARQSYNTH_PERF") and not self.doc.loading:
+            # (0.597) the measuring rule (docs/PLANO-ESTRUTURA-FLUIDA.md): the last edit's slowest steps in the status
+            # bar — read once the edit is over (core/perf.py closes its record after every listener)
+            QtCore.QTimer.singleShot(0, lambda: _perf.last is not None and self.statusBar().showMessage(
+                _perf.last.text(), 15000))
         self._refresh_types()                               # (the project's types, 0.87)
         self.act_undo.setEnabled(self.doc.can_undo())
         self.act_redo.setEnabled(self.doc.can_redo())
         self._update_title()
-        self._refresh_properties()
+        self._properties_after_change(changed, removed)
         self._refresh_storeys()
         if not self.doc.loading:
-            controls.refresh(self.doc, None if changed is None else list(changed) + list(removed or ()))
-            self._apply_controls()
-        self._refresh_tree(changed, removed)
+            touched = None if changed is None else [i for i in list(changed) + list(removed or ()) if isinstance(i, str)]
+            before = None if touched is None else {i: controls.flags_of(self.doc, i) for i in touched}
+            controls.refresh(self.doc, touched)
+            # (0.597) the navigator's eyes and padlocks put on the views and painted again only when a flag changed —
+            # not on every edit (50–70 ms in a building of 3 000 elements): any flag of what it touched, an element
+            # isolated, or flags somewhere and elements come or gone (a category's state is its members')
+            if touched is None or self._isolated is not None or before != {
+                    i: controls.flags_of(self.doc, i) for i in touched} or (
+                    getattr(self.doc, "_controls", None) and (removed or set(touched) - getattr(self, "_known_controls", set()))):
+                self._apply_controls()
+            self._known_controls = set(self.doc.objects)
+        self._refresh_tree_soon(changed, removed)
         if hasattr(self, "library_panel") and not self.doc.loading:
             self.library_panel.mark_stale()                 # (0.466: the project's components, again)
         self._refresh_schedules(changed, removed)
@@ -10378,6 +10392,32 @@ class MainWindow(QtWidgets.QMainWindow):
             return False
         return True
 
+    def _refresh_tree_soon(self, changed=None, removed=None):
+        """(0.597, docs/PLANO-ESTRUTURA-FLUIDA.md) The Project navigator brought up to date right after the 3D view's next
+        image, not before it (a door put in: its list made again, 50 ms in a building of 3 000 elements, held the
+        image back). Several changes before then: one refresh, with all they touched (None: everything)."""
+        due = getattr(self, "_tree_due", None)
+        if due is None:
+            due = self._tree_due = {"changed": set(), "removed": set()}
+            self.viewport.after_next_draw(lambda: QtCore.QTimer.singleShot(0, self._flush_tree))
+            QtCore.QTimer.singleShot(PROPS_LATEST_MS, self._flush_tree)   # (no image coming: a sheet, the start page)
+        if changed is None or due["changed"] is None:
+            due["changed"] = None
+        else:
+            due["changed"] |= set(changed)
+        due["removed"] |= set(removed or ())
+
+    def _flush_tree(self):
+        due, self._tree_due = getattr(self, "_tree_due", None), None
+        if due is not None:
+            self._refresh_tree(due["changed"], due["removed"])
+
+    def _properties_after_change(self, changed, removed):
+        """(0.597) After an edit: the Properties shown again after the next image (_refresh_properties_soon), not
+        before it (80–90 ms that held the image back). Always: what an element shows may come from others (a roof's
+        tiles, a wall's type) — read before then (its editors, its rows), made at that moment."""
+        self._refresh_properties_soon()
+
     def _refresh_tree(self, changed=None, removed=None):
         """changed / removed: what the last document change touched (None: look at everything)."""
         if not hasattr(self, "tree_panel"):
@@ -11249,3 +11289,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self._refresh_vcb()
             return True
         return False
+
+
+# (0.597) what the window does after an edit, timed while Document.execute records it (core/perf.py)
+from ..core import perf as _perf  # noqa: E402
+
+_perf.instrument(MainWindow, [
+    "_refresh_types", "_refresh_properties", "_refresh_storeys", "_refresh_tree", "_refresh_schedules",
+    "_refresh_sheet", "_refresh_rule", "_apply_controls", "_update_title", "_check_reservations", "_sync_context_bar",
+    "_refresh_tables_panel"], "janela.")

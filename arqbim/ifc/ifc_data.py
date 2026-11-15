@@ -360,16 +360,29 @@ class IfcDataMixin:
         from ..core.roof_blocks import polygons
         from ..core.walls import footprint
         bodies, walls = [], {}
+        # (0.597) each straight wall's footprint and side points kept until an edit changes it (IfcCommand.do lets go
+        # of those it changed: IfcModel.forget_room_parts; all of them at an undo / redo)
+        parts = self.__dict__.setdefault("_room_parts", {})
         for g in self.storey_elements(storey):
             kind = self.kind_of(g)
-            if kind == "wall":
+            if kind == "wall" and g in parts:
+                body, sides = parts[g]
+                bodies.append(body)
+                walls[g] = sides
+            elif kind == "wall":
                 length, _h, thickness = self.wall_params(g)
                 m = self.placement(g)
                 start_cut, end_cut = self.wall_cuts(self.by_guid(g))
-                bodies.append(Polygon([tuple((m @ np.array((x, y, 0.0, 1.0)))[:2])
-                                       for x, y in footprint(length, thickness, start_cut, end_cut)]))
-                walls[g] = [tuple(tuple((m @ np.array((length * f, s * (thickness / 2 + SIDE_GAP), 0.0, 1.0)))
-                                        [:2]) for s in (1, -1)) for f in (0.25, 0.5, 0.75)]
+                # (0.597) the footprint's corners and the six points beside its faces put in place in one product
+                corners = [(x, y) for x, y in footprint(length, thickness, start_cut, end_cut)]
+                side = thickness / 2 + SIDE_GAP
+                local = np.array(corners + [(length * f, s * side) for f in (0.25, 0.5, 0.75) for s in (1, -1)], float)
+                placed = local @ m[:2, :2].T + m[:2, 3]
+                n = len(corners)
+                bodies.append(Polygon(placed[:n]))
+                pts = [tuple(p) for p in placed[n:].tolist()]
+                walls[g] = [(pts[i], pts[i + 1]) for i in range(0, 6, 2)]
+                parts[g] = (bodies[-1], walls[g])
             elif kind == "curved_wall":
                 bodies += [Polygon(p) for p in self.curved_wall_band(g) if len(p) >= 3]
                 walls[g] = self.wall_sides(g)
@@ -395,13 +408,15 @@ class IfcDataMixin:
         shapely.prepare(rooms)
         return rooms, walls
 
-    def update_external(self, storeys, rooms_of=None):
+    def update_external(self, storeys, rooms_of=None, flipped=None):
         """IsExternal of the walls (straight, curved, curtain) of these storeys: outside when, somewhere along it,
         one of its sides is not in a room the storey's walls and columns ring (a garden wall alone: outside) — and
         of their doors and windows, their wall's. What the user wrote by hand kept. Returns how many changed.
-        rooms_of: (0.297) a dict given the storeys' rooms found."""
+        rooms_of: (0.297) a dict given the storeys' rooms found. flipped: (0.597) a set given the walls whose
+        IsExternal it wrote."""
         import shapely
         changed = 0
+        seen = self.__dict__.setdefault("_external_sides", {})     # wall -> its points beside it in a room, last time
         for storey in storeys:
             if self.by_guid(storey) is None:
                 continue
@@ -417,11 +432,30 @@ class IfcDataMixin:
             for g, sides in walls.items():
                 outside = not sides or any(not (inside(a) and inside(b)) for a, b in sides)
                 e = self.by_guid(g)
-                changed += self._derive(e, {"IsExternal": outside})
+                wrote = self._derive(e, {"IsExternal": outside})
+                changed += wrote
+                if flipped is not None:
+                    # (0.597) its windows to be turned again: it went in or out, or a room came or went beside it
+                    beside = tuple(inside(p) for pair in sides for p in pair)
+                    if wrote or seen.get(g) != beside:
+                        flipped.add(g)
+                    seen[g] = beside
                 for rel in getattr(e, "HasOpenings", None) or ():
                     for fill in rel.RelatedOpeningElement.HasFillings or ():
                         changed += self._derive(fill.RelatedBuildingElement, {"IsExternal": outside})
         return changed
+
+    def windows_in(self, walls):
+        """(0.597) The GlobalIds of the windows in these walls (through their openings)."""
+        out = []
+        for g in walls:
+            e = self.by_guid(g) if isinstance(g, str) else None
+            for rel in getattr(e, "HasOpenings", None) or ():
+                for fill in rel.RelatedOpeningElement.HasFillings or ():
+                    w = fill.RelatedBuildingElement
+                    if w.is_a("IfcWindow") and w.GlobalId not in out:
+                        out.append(w.GlobalId)
+        return out
 
     def orient_windows(self, guids, lang="pt", rooms_of=None):
         """(0.297) These windows, where their wall is outside (its IsExternal), turned with their outer side — where

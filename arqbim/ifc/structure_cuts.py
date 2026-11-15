@@ -70,6 +70,21 @@ class StructureCutMixin:
                 out.add(g)
         return out
 
+    def _any_pieces_near(self, walls):
+        """(0.597) Whether any of these walls has pieces near it (_pieces_near) — each storey looked at once, not once
+        per wall (a group's 180 walls changed: 360 ms of the same storeys gone through again and again)."""
+        storeys = {}
+        for w in walls:
+            if self.structure_cuts(w):
+                return True
+            storey = self.storey_of(w)
+            if storey not in storeys:
+                storeys[storey] = bool(storey) and any(self._is_structure(self.by_guid(g))
+                                                       for g in self.storey_elements(storey))
+            if storeys[storey]:
+                return True
+        return False
+
     def _walls_near(self, piece):
         storey = self.storey_of(piece)
         return [g for g in (self.storey_elements(storey) if storey else ()) if self._cuttable_wall(g)]
@@ -138,7 +153,7 @@ class StructureCutMixin:
             elif self._is_structure(e):
                 pieces.append(g)
                 self.__dict__.get("_structure_meshes", {}).pop(g, None)
-        if not pieces and not any(w for w in walls if self._pieces_near(w)):
+        if not pieces and not self._any_pieces_near(walls):
             return []
         for p in pieces:
             for w in self._walls_near(p) + self._walls_cut_by(p):

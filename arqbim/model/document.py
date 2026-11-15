@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..core import perf
 from ..core.mesh import PolyMesh, TriMesh
 from ..i18n import lang
 
@@ -445,7 +446,8 @@ class IfcCommand(Command):
         if not self._ran:
             doc.ifc.begin()
             try:
-                self.result = self.action(doc.ifc)
+                with perf.step("comando"):             # (0.597: the command's own work, before the follow-ups)
+                    self.result = self.action(doc.ifc)
                 # what it made on a typical floor goes on its equal storeys too, in this same step (0.90)
                 self.changed += [g for g in doc.ifc.replicate_typical() if g not in self.changed]
                 # the carpentry of the roofs it changed made again under them (0.276)
@@ -491,14 +493,20 @@ class IfcCommand(Command):
                 # …and the profiles along the walls it changed, round their rooms, cut at their doors (0.174)
                 self.changed += [g for g in doc.ifc.follow_profiles(self.changed) if g not in self.changed]
                 # whether the walls of the storeys where walls changed are on the outside, their doors too (0.267)
-                storeys, rooms = (doc.ifc.external_storeys(self.changed) if self.plan else set()), {}
+                doc.ifc.forget_room_parts(list(self.changed) + list(doc.ifc.made or ()))   # (0.597: their footprints)
+                storeys, rooms, flipped = (doc.ifc.external_storeys(self.changed) if self.plan else set()), {}, set()
                 if storeys:
-                    doc.ifc.update_external(storeys, rooms)
+                    doc.ifc.update_external(storeys, rooms, flipped)
                 # (0.297) the windows it made, and those of those storeys, turned with their peitoril to the outside
+                # — (0.597) those of the storeys whose wall it changed or whose wall went in or out, not every window
+                # of the storey (144 in a storey of 36 flats: 40 ms on every edit)
                 windows = [g for g in doc.ifc.made or () if doc.ifc.by_guid(g) is not None
                            and doc.ifc.by_guid(g).is_a("IfcWindow")]
-                windows += [g for s in storeys for g in doc.ifc.storey_elements(s)
-                            if g not in windows and doc.ifc.by_guid(g).is_a("IfcWindow")]
+                if storeys:
+                    walls = flipped | {g for g in self.changed if isinstance(g, str)}
+                    windows += [g for g in doc.ifc.windows_in(walls) if g not in windows]
+                    windows += [g for g in self.changed if isinstance(g, str) and g not in windows
+                                and doc.ifc.by_guid(g) is not None and doc.ifc.by_guid(g).is_a("IfcWindow")]
                 for g in doc.ifc.orient_windows(windows, lang(), rooms) if windows else ():
                     self.changed += [h for h in (g, doc.ifc.host_wall(g)) if h and h not in self.changed]
                 # what the program knows of the elements it made or changed, in their standard IFC sets (0.266)
@@ -516,7 +524,8 @@ class IfcCommand(Command):
             doc._drop(o.id)
         for o in self.add_sketches:
             doc._put(o.copy())
-        doc._sync_ifc(changed=self.changed, delta=doc.ifc.last_changes())
+        with perf.step("sincronizar (triangular)"):
+            doc._sync_ifc(changed=self.changed, delta=doc.ifc.last_changes())
         self._touch(doc)
 
     def undo(self, doc):
@@ -603,6 +612,13 @@ class Document:
                 keeping = dim_locks.snapshot(self)
             except Exception:
                 keeping = None
+        started = perf.begin(getattr(cmd, "label", "") or type(cmd).__name__)    # (0.597: each step timed)
+        try:
+            return self._execute(cmd, keeping)
+        finally:
+            perf.end(started)
+
+    def _execute(self, cmd, keeping):
         with self.ifc.remembering():                    # (0.225: what one edit asks again and again, once)
             cmd.do(self)
             follow = self._follow_curves()              # (0.395: the surfaces made of the lines it changed)
@@ -674,23 +690,31 @@ class Document:
     def undo(self):
         if not self._undo:
             return None
-        with self.ifc.remembering():
-            cmd = self._undo.pop()
-            cmd.undo(self)
-            self._redo.append(cmd)
-            self.modified = True
-            self._notify()
+        started = perf.begin("Desfazer")
+        try:
+            with self.ifc.remembering():
+                cmd = self._undo.pop()
+                cmd.undo(self)
+                self._redo.append(cmd)
+                self.modified = True
+                self._notify()
+        finally:
+            perf.end(started)
         return cmd
 
     def redo(self):
         if not self._redo:
             return None
-        with self.ifc.remembering():
-            cmd = self._redo.pop()
-            cmd.do(self)
-            self._undo.append(cmd)
-            self.modified = True
-            self._notify()
+        started = perf.begin("Refazer")
+        try:
+            with self.ifc.remembering():
+                cmd = self._redo.pop()
+                cmd.do(self)
+                self._undo.append(cmd)
+                self.modified = True
+                self._notify()
+        finally:
+            perf.end(started)
         return cmd
 
     def last_command(self):
@@ -1770,8 +1794,13 @@ class Document:
         self._tell(changed, removed)
 
     def _tell(self, changed, removed):
+        if not perf.recording():
+            for fn in self._listeners:
+                fn(changed, removed)
+            return
         for fn in self._listeners:
-            fn(changed, removed)
+            with perf.step("ouvinte " + perf.listener_name(fn)):     # (0.597)
+                fn(changed, removed)
 
 
 # ---------------------------------------------------------------- opening a file
