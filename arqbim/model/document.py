@@ -444,6 +444,7 @@ class IfcCommand(Command):
 
     def do(self, doc):
         if not self._ran:
+            doc._remember_shapes(self.changed)         # (0.598: those that only move are not made again)
             doc.ifc.begin()
             try:
                 with perf.step("comando"):             # (0.597: the command's own work, before the follow-ups)
@@ -519,6 +520,7 @@ class IfcCommand(Command):
             doc.ifc.end()
             self._ran = True
         else:
+            doc._remember_shapes(self.changed)
             doc.ifc.redo()
         for o in self.remove_sketches:
             doc._drop(o.id)
@@ -529,6 +531,7 @@ class IfcCommand(Command):
         self._touch(doc)
 
     def undo(self, doc):
+        doc._remember_shapes(self.changed)
         doc.ifc.undo()
         for o in self.add_sketches:
             doc._drop(o.id)
@@ -1776,6 +1779,21 @@ class Document:
             storey = storeys[guid] if storeys is not None and guid in storeys else self.ifc.storey_of(guid)
             self._put(BimObject(guid, e.Name or e.is_a(), e.is_a(), mesh, storey))
         self._check_active_storey()
+
+    def _remember_shapes(self, guids):
+        """(0.598) Before an IFC change: the shapes shown of the elements it will change kept by the IFC side with
+        what they are made from (IfcModel.remember_shapes) — a door that only goes along with its wall is then put
+        where it goes, not made again by the geometry kernel."""
+        if self.loading or not hasattr(self.ifc, "remember_shapes"):
+            return
+        meshes = {}
+        for g in guids:
+            obj = self.objects.get(g) if isinstance(g, str) else None
+            if obj is not None and obj.is_bim and isinstance(obj.mesh, TriMesh):
+                meshes[g] = obj.mesh
+        if meshes:
+            with perf.step("lembrar formas"):
+                self.ifc.remember_shapes(meshes)
 
     def _check_active_storey(self):
         # the active storey may have been removed (undo of "new storey", another file...): lowest one

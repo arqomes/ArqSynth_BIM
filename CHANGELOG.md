@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.598.0 — 2026-11-15
+
+- **Estrutura fluida, 2.º passo: as formas simples deixam de passar pelo OpenCascade e o que não mudou não se
+  refaz.** Segue o plano em `docs/PLANO-ESTRUTURA-FLUIDA.md` (secção 4-C).
+  - **O que as medições mostraram.** Uma parede simples custa só ~5 ms no OpenCascade. O que pesava: cada vão a mais
+    na parede (+5 ms) e as portas e janelas (10–20 ms cada), refeitas sempre que a parede se mexia.
+  - **Formas próprias** (`arqbim/ifc/quick_mesh.py`). A parede reta, a laje, o pilar retangular e a sapata, com os
+    seus vãos, são calculados pelo programa (com o `manifold3d`, já instalado). O resto continua no OpenCascade.
+  - **Memória de formas.** Cada entidade IFC tem agora um número de versão, que muda quando é editada e volta atrás
+    ao desfazer. Enquanto as peças de um elemento não mudam, a forma dele só é posta no sítio novo. Uma porta que
+    acompanha a parede, um desfazer ou um refazer já não recalculam nada.
+  - **Biblioteca de formas.** Uma porta nova do mesmo tipo e medida de outra já feita reutiliza a forma dela. O
+    mesmo para a cópia de uma parede.
+  - **Corrigido de caminho.** Uma janela copiada com a parede aparecia toda de uma cor (vidro igual ao caixilho):
+    os estilos das peças não eram copiados.
+  - **Números** (janela real, edifício de 3 241 elementos):
+
+    | Edição | 0.596 | 0.597 | 0.598 |
+    |---|---|---|---|
+    | Pôr uma porta | 305 ms | 100 ms | 57 ms |
+    | Desfazer | 266 ms | 71 ms | 36 ms |
+    | Alongar uma parede | 319 ms | 107 ms | 98 ms |
+    | Mover uma parede | 414 ms | 207 ms | 108 ms |
+    | Mover uma janela de um grupo (180 cópias) | 4 571 ms | 4 302 ms | 3 226 ms |
+
+  - **Segurança.** `ARQSYNTH_KERNEL_ONLY=1` volta a fazer tudo no OpenCascade. `ARQSYNTH_CHECK_SHAPES=<ficheiro>`
+    refaz no OpenCascade cada forma própria ou lembrada e regista as diferenças. As duas baterias correram com essa
+    verificação: zero diferenças.
+  - **Testes.** Novo `tests/test_quick_mesh.py` (12). Bateria sem janela: 1 227 testes; com a verificação ligada só
+    falham 3 dos novos, que contam chamadas ao kernel e passam a ser saltados nesse modo. Bateria da janela: 676
+    verificações, falham as mesmas 2 da 0.596 (`copiar_porta_na_parede`, `rodar_copiar_em_serie`); o `room_tag_flow`
+    continua saltado (rebenta desde a 0.596).
 ## 0.597.0 — 2026-11-15
 
 - **Primeiro passo da «estrutura fluida»: cada edição fica 2 a 4 vezes mais rápida.** O dono: «uma das razões porque

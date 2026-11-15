@@ -8,7 +8,9 @@ one IfcOpenShell transaction, so file.undo()/redo() stay in step with the
 program's own undo stack.
 """
 
+import collections
 import contextlib
+import hashlib
 import importlib
 import logging
 import math
@@ -35,6 +37,7 @@ from ..core import classify  # noqa: E402
 from ..core import roof_tiles as core_tiles  # noqa: E402
 from ..core.mesh import planar_union  # noqa: E402
 from . import catalog  # noqa: E402
+from . import quick_mesh  # noqa: E402
 from .edit import LEGACY_PARAM_PSET, PARAM_PSET, EditMixin, profile_size  # noqa: E402
 from .groups import GroupMixin  # noqa: E402
 from .typical import TypicalMixin  # noqa: E402
@@ -86,6 +89,17 @@ from .structure_cuts import StructureCutMixin  # noqa: E402
 
 HISTORY_SIZE = 100000          # keep IFC undo history as long as the program's
 FEW_ELEMENTS = 12              # up to this many, triangulate one by one (no thread pool to start)
+# (0.598) the simple shapes made here and the shapes remembered (ifc/quick_mesh.py, IfcModel._shape_recall); with
+# ARQSYNTH_KERNEL_ONLY set, every shape by the geometry kernel as before (to compare, to look into a doubt)
+QUICK_SHAPES = not os.environ.get("ARQSYNTH_KERNEL_ONLY")
+MEMO_MOST = 2000               # more elements than this at once (a file opened): none looked up
+SHAPES_KEPT = 4                # an element's last shapes remembered (an undo, a redo; those of an edit under way)
+LIB_MOST = 64                  # more elements than this to make at once: not looked up by what they are made of
+LIB_KEPT = 1024                # the shapes kept by what they are made of (a door's type and size…)
+_ENTITY_NUMBER = re.compile(r"#(\d+)")
+# (tests) a file's path: every shape remembered is also made again and compared — a line written there for each one
+# that is not the same solid (nothing written: the memory never gave a stale shape)
+CHECK_SHAPES = os.environ.get("ARQSYNTH_CHECK_SHAPES")
 _VOID_NAME = {"pt": "vão", "en": "opening"}
 _PILE_NAME = {"pt": "estaca", "en": "pile"}
 
@@ -501,8 +515,57 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         self.removed_storeys = set()  #  rooms there are found again, 0.99)
 
     def end(self):
+        t = getattr(self.file, "transaction", None)
         self.file.end_transaction()
         self.created = self.made = self.removed_storeys = None
+        if t is not None:
+            self._stamp_done(t)
+
+    # (0.598) Each IFC entity's «version»: a number that changes whenever a transaction creates, edits or deletes
+    # it (or edits it by deleting what it pointed at) — back to what it was when the transaction is undone. While
+    # the entities an element's shape is made from keep their numbers, its shape is the same (_shape_key): the
+    # «cache por (elemento, versão)» of docs/PLANO-ESTRUTURA-FLUIDA.md. Every change of the file goes through a
+    # transaction (begin / end, undo, redo: here only), as _change_key already takes for granted.
+
+    @staticmethod
+    def _touched_by(transaction):
+        """The ids of the entities a transaction's operations changed."""
+        out = set()
+        for op in transaction.operations:
+            action = op.get("action")
+            if action == "edit":
+                out.add(op["id"])
+            elif action == "create":
+                out.add(op["value"]["id"])
+            elif action == "delete":
+                out.add(op["value"]["id"])
+                out.update(op.get("inverses") or ())
+            elif action == "batch_delete":
+                out.update(op.get("inverses") or ())
+        return out
+
+    def _stamp_done(self, transaction):
+        """A transaction ended: what it touched gets a new number; the old ones kept on it, for its undoing."""
+        stamps = self.__dict__.setdefault("_stamps", {})
+        n = self.__dict__["_stamp_n"] = self.__dict__.get("_stamp_n", 0) + 1
+        before = {}
+        for i in self._touched_by(transaction):
+            before[i] = stamps.get(i, 0)
+            stamps[i] = n
+        transaction.arq_stamps = (n, before)
+
+    def _stamp_moved(self, transaction, undone):
+        """A transaction undone (its entities' numbers as before it) or done again (as after it)."""
+        stamps = self.__dict__.setdefault("_stamps", {})
+        kept = getattr(transaction, "arq_stamps", None)
+        if kept is None:                                # (not ended here: all it touched, new numbers)
+            n = self.__dict__["_stamp_n"] = self.__dict__.get("_stamp_n", 0) + 1
+            for i in self._touched_by(transaction):
+                stamps[i] = n
+            return
+        n, before = kept
+        for i, old in before.items():
+            stamps[i] = old if undone else n
 
     def discard(self):
         self.file.discard_transaction()
@@ -532,11 +595,17 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         return out
 
     def undo(self):
+        t = self.file.history[-1] if self.file.history else None
         self.file.undo()
+        if t is not None:
+            self._stamp_moved(t, undone=True)
         self.forget_room_parts()
 
     def redo(self):
+        t = self.file.future[-1] if self.file.future else None
         self.file.redo()
+        if t is not None:
+            self._stamp_moved(t, undone=False)
         self.forget_room_parts()
 
     # ------------------------------------------------------------ structure
@@ -962,6 +1031,16 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         if product.Representation is not None:
             new.Representation = ifcopenshell.util.element.copy_deep(
                 self.file, product.Representation, exclude=["IfcGeometricRepresentationContext", "IfcRepresentationMap"])
+            # (0.598) its pieces' own styles too (they point at the pieces: the deep copy does not follow them) — a
+            # copied window was shown all in one colour, its glass as its frame
+            for old_rep, new_rep in zip(product.Representation.Representations, new.Representation.Representations):
+                if len(old_rep.Items or ()) != len(new_rep.Items or ()):
+                    continue
+                for old_item, new_item in zip(old_rep.Items, new_rep.Items):
+                    if old_item.is_a() != new_item.is_a() or old_item.id() == new_item.id():
+                        continue
+                    for styled in getattr(old_item, "StyledByItem", None) or ():
+                        self.file.createIfcStyledItem(new_item, styled.Styles, styled.Name)
         self._leave_copied_groups(new)
         self.copy_map[product.GlobalId] = new.GlobalId
         return new
@@ -1866,19 +1945,58 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             e.is_a("IfcRoof") and self._params(e).get("Elemento") == "organic_roof") or (  # bars, glass, supports;
             e.is_a("IfcFurniture") and self._params(e).get("Elemento") == "loose")} \
             if colours is not None else set()                                          # 0.440: loose furniture)
+        # (0.598, docs/PLANO-ESTRUTURA-FLUIDA.md) an edit's elements: those whose shape in their own frame is as it
+        # was when last made (a door that went along with its wall, an element looked at again) are not made again
+        # — put where they are now (_shape_recall); the others, when they are simple (a wall with its openings, a
+        # slab…), made here (ifc/quick_mesh.py), not by the kernel
+        memo = QUICK_SHAPES and guids is not None and len(elements) <= MEMO_MOST
+        keys, made_of = {}, {}
+        if memo:
+            rest = []
+            by_content = len(elements) <= LIB_MOST
+            for e in elements:
+                g = e.GlobalId
+                key = keys[g] = self._shape_key(e)
+                hit, how = self._shape_recall(e, key, g in painted), "lembrada"
+                if hit is None and by_content and key is not None:
+                    # …or one made before from the same things (a door of the same type and size, a copy's wall)
+                    made_of[g] = key if key[0] == "t" else self._shape_key(e, text=True)
+                    found = self._shape_lib_get(e, made_of[g], g in joined, g in painted)
+                    if found is not None:
+                        hit, how = found[:3], "biblioteca"
+                        self._shape_keep(e, key, found[0], found[1], found[2], found[3])
+                if hit is None:
+                    rest.append(e)
+                    continue
+                out[g] = (hit[0], hit[1])
+                if g in painted and hit[2] is not None:
+                    colours[g] = hit[2]
+                if CHECK_SHAPES:
+                    self._check_shape(e, hit, g in joined, g in painted, how)
+            elements = rest
+            if not elements:
+                return out
         if len(elements) <= FEW_ELEMENTS:
             settings = self._settings()
             for e in elements:
-                try:
-                    shape = ifcopenshell.geom.create_shape(settings, e)
-                except RuntimeError:
-                    continue                    # no geometry the kernel can make (as the iterator skips it)
-                verts = np.array(shape.geometry.verts, dtype=float).reshape(-1, 3) - self.origin
-                tris = np.array(shape.geometry.faces, dtype=np.int64).reshape(-1, 3)
-                if len(tris):
-                    out[e.GlobalId] = planar_union(verts, tris) if e.GlobalId in joined else (verts, tris)
-                    if e.GlobalId in painted:
-                        colours[e.GlobalId] = _triangle_colours(shape.geometry, len(tris))
+                g = e.GlobalId
+                made = None
+                if QUICK_SHAPES and g not in joined and g not in painted:
+                    made = quick_mesh.quick_mesh(e, self._placement_si, self.unit_scale)
+                cols = None
+                if made is not None and CHECK_SHAPES:
+                    self._check_shape(e, made + (None,), False, False, "propria")
+                if made is None:
+                    made = self._kernel_mesh(settings, e, g in joined, g in painted)
+                    if made is None:
+                        continue                # no geometry the kernel can make (as the iterator skips it)
+                    cols, made = made[2], made[:2]
+                out[g] = made
+                if g in painted:
+                    colours[g] = cols
+                if memo:
+                    self._shape_keep(e, keys.get(g), made[0], made[1], cols, colours is not None)
+                    self._shape_lib_put(e, made_of.get(g), g in joined, made[0], made[1], cols, colours is not None)
             return out
         it = ifcopenshell.geom.iterator(self._settings(), self.file, max(1, os.cpu_count() or 1), include=elements)
         if it.initialize():
@@ -1908,6 +2026,185 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             if chunk is not None and pending:
                 chunk(pending)
         return out
+
+    def _kernel_mesh(self, settings, e, joined=False, painted=False):
+        """One element's shape by the geometry kernel: (vertices, triangles, its triangles' colours or None) in the
+        program's coordinates; None when the kernel makes nothing of it."""
+        try:
+            shape = ifcopenshell.geom.create_shape(settings, e)
+        except RuntimeError:
+            return None
+        verts = np.array(shape.geometry.verts, dtype=float).reshape(-1, 3) - self.origin
+        tris = np.array(shape.geometry.faces, dtype=np.int64).reshape(-1, 3)
+        if not len(tris):
+            return None
+        cols = _triangle_colours(shape.geometry, len(tris)) if painted else None
+        if joined:
+            verts, tris = planar_union(verts, tris)
+        return verts, tris, cols
+
+    def _check_shape(self, e, got, joined, painted, how):
+        """(tests: ARQSYNTH_CHECK_SHAPES) A shape remembered or made here against the kernel's, made now: a line in
+        that file when they are not the same solid, or not in the same colours."""
+        ref = self._kernel_mesh(self._settings(), e, joined, painted)
+        why = ""
+        if ref is None:
+            why = "o kernel não dá nada"
+        else:
+            same, why = quick_mesh.same_solid((got[0], got[1]), (ref[0], ref[1]), closed=how == "propria")
+            if same and painted:
+                mine = None if got[2] is None else {tuple(c) for c in np.round(np.asarray(got[2], float), 3).tolist()}
+                theirs = None if ref[2] is None else {tuple(c) for c in np.round(np.asarray(ref[2], float), 3).tolist()}
+                if mine != theirs:
+                    same, why = False, "cores {} != {}".format(mine, theirs)
+            if same:
+                return
+        with open(CHECK_SHAPES, "a", encoding="utf-8") as fh:
+            fh.write("{} {} {} {}: {}\n".format(how, e.is_a(), e.GlobalId, e.Name, why))
+
+    # ------------------------------------------------------------ the shapes remembered (0.598)
+
+    def _shape_key(self, e, text=False):
+        """Everything an element's shape and its pieces' colours are made from, but where it is — its body's
+        entities, its openings' (and where they are in it), its pieces' styles, its material's: while it is the
+        same, the element's shape in its own frame is the same. None: not to be remembered (no body, an element
+        made of others).
+
+        Between edits ("s", …): each entity by its number and its version (_stamp_done) — cheap, this element's
+        alone. During an edit (the versions not yet given: a wall measured before and after its door moves), or
+        when `text`: ("t", a hash of the entities' text, their numbers taken out) — dearer, and the same for every
+        element made of the same things (a door of the same type and size: _shape_lib)."""
+        rep = e.Representation
+        if rep is None or getattr(e, "IsDecomposedBy", None):
+            return None
+        f = self.file
+        live = text or getattr(f, "transaction", None) is not None
+        stamps = self.__dict__.setdefault("_stamps", {})
+        parts = [e.is_a()] if live else []
+
+        def add(entities):
+            if live:
+                parts.extend(x.to_string() for x in entities)
+            else:
+                for x in entities:
+                    i = x.id()
+                    parts.append(i)
+                    parts.append(stamps.get(i, 0))
+
+        try:
+            sub = f.traverse(rep)
+            add(sub)
+            inv = None
+            for attr, other in (("HasOpenings", "RelatedOpeningElement"), ("HasProjections", "RelatedFeatureElement")):
+                for rel in getattr(e, attr, None) or ():
+                    o = getattr(rel, other)
+                    if getattr(o, "HasOpenings", None):
+                        return None
+                    if inv is None:
+                        inv = np.linalg.inv(self._placement_si(e))
+                    parts.append(attr)
+                    parts.extend((np.round(inv @ self._placement_si(o), 8) + 0.0).ravel().tolist())
+                    if o.Representation is not None:
+                        add(f.traverse(o.Representation))
+            for x in sub:                                   # its pieces' own styles (what points at them)
+                if x.is_a("IfcRepresentationItem"):
+                    for styled in getattr(x, "StyledByItem", None) or ():
+                        add(f.traverse(styled))
+            for aspect in getattr(rep, "HasShapeAspects", None) or ():
+                add(f.traverse(aspect))
+            material = ifcopenshell.util.element.get_material(e, should_skip_usage=False)
+            if material is not None:
+                found = f.traverse(material)
+                add(found)
+                for y in found:
+                    if y.is_a("IfcMaterial"):
+                        for shown in y.HasRepresentation or ():
+                            add(f.traverse(shown))
+        except (RuntimeError, AttributeError, TypeError):
+            return None
+        if live:
+            # the entities' numbers by the order they come in: the same text for the same things under other numbers
+            order = {}
+            body = _ENTITY_NUMBER.sub(lambda m: "#%d" % order.setdefault(m.group(1), len(order)),
+                                      "\n".join(map(str, parts)))
+            return ("t", hashlib.blake2b(body.encode("utf-8", "replace"), digest_size=16).digest())
+        parts.extend(np.round(np.asarray(self.origin, dtype=float), 9).tolist())
+        return ("s", tuple(parts))
+
+    def _shape_lib_get(self, e, key, joined, coloured):
+        """(0.598) A shape made before from the same things as this element's (its «t» key: a door of the same type
+        and size, a copy's wall), put where the element is: (vertices, triangles, colours, colours known) — None
+        when there is none."""
+        lib = self.__dict__.get("_shape_lib")
+        kept = lib.get((key, joined)) if lib and key is not None else None
+        if kept is None or (coloured and not kept[3]):
+            return None
+        lib.move_to_end((key, joined))
+        local, tris, cols, known = kept
+        m = self._placement_si(e)
+        if abs(np.linalg.det(m[:3, :3]) - 1.0) > 1e-9:
+            return None
+        return local @ m[:3, :3].T + m[:3, 3], tris, cols, known
+
+    def _shape_lib_put(self, e, key, joined, verts, tris, cols, colours_known):
+        """A shape just made kept by what it is made of (in its element's own frame) — the last LIB_KEPT."""
+        if key is None:
+            return
+        m = self._placement_si(e)
+        if abs(np.linalg.det(m[:3, :3]) - 1.0) > 1e-9:
+            return
+        lib = self.__dict__.setdefault("_shape_lib", collections.OrderedDict())
+        lib[(key, joined)] = ((np.asarray(verts, dtype=float) - m[:3, 3]) @ m[:3, :3], tris, cols,
+                              bool(colours_known))
+        lib.move_to_end((key, joined))
+        while len(lib) > LIB_KEPT:
+            lib.popitem(last=False)
+
+    def _shape_recall(self, e, key, coloured):
+        """An element's shape as remembered for `key`, put where the element is now: (vertices, triangles, colours
+        or None); None when it is not remembered (or its colours are wanted and were not kept)."""
+        if key is None:
+            return None
+        for kept in self.__dict__.get("_shapes", {}).get(e.GlobalId, ()):
+            if kept[0] != key or (coloured and not kept[5]):
+                continue
+            _key, verts, tris, cols, then, _known = kept
+            now = self._placement_si(e)
+            if np.allclose(now, then, rtol=0.0, atol=1e-12):
+                return verts, tris, cols                    # (where it was: the very same)
+            move = now @ np.linalg.inv(then)
+            if abs(np.linalg.det(move[:3, :3]) - 1.0) > 1e-9:
+                return None                                 # (mirrored, scaled: made again)
+            return verts @ move[:3, :3].T + move[:3, 3], tris, cols
+        return None
+
+    def _shape_keep(self, e, key, verts, tris, cols, colours_known):
+        """An element's shape as it was just made (or as it is shown), kept under `key` (None: found now) with where
+        the element is — its last SHAPES_KEPT ones (an undo, a redo: back to one of them)."""
+        if key is None:
+            key = self._shape_key(e)
+            if key is None:
+                return
+        memo = self.__dict__.setdefault("_shapes", {})
+        kept = [k for k in memo.get(e.GlobalId, ()) if k[0] != key]
+        kept.insert(0, (key, verts, tris, cols, self._placement_si(e).copy(), bool(colours_known)))
+        memo[e.GlobalId] = kept[:SHAPES_KEPT]
+
+    def remember_shapes(self, meshes):
+        """(0.598) Before an edit: the shapes shown of the elements it is about to change ({GlobalId: TriMesh}) kept
+        as they are, with what they were made from (_shape_key) — those that only move, or are not really changed,
+        are then not made again by the kernel (triangulate)."""
+        if not QUICK_SHAPES or len(meshes) > MEMO_MOST:
+            return
+        memo = self.__dict__.setdefault("_shapes", {})
+        for guid, mesh in meshes.items():
+            e = self.by_guid(guid)
+            if e is None or mesh is None or not len(mesh.tris):
+                continue
+            key = self._shape_key(e)
+            if key is None or any(k[0] == key and k[5] for k in memo.get(guid, ())):
+                continue
+            self._shape_keep(e, key, mesh.verts, mesh.tris, mesh.colors, True)
 
     def _direct_mesh(self, e):
         """(vertices, triangles) of an element whose body is only IfcTriangulatedFaceSets placed as they are (no

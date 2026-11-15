@@ -154,5 +154,40 @@ Janela real, edifício médio (0.596 → 0.597):
    tipo mudado em todas as cópias de um grupo: 924 ms (todos os pisos).
 4. **Vista:** `_show_view_marks` + `apply_storey_view` refazem 20 ms em cada edição sem nada ter mudado nelas.
 
-## 5. Ordem recomendada
-Fase 0 → Fase 1 (passos 1, 4, 3, 2, 5, por ordem de ganho provável) → medir → Fase 2 → medir → decidir a Fase 3 com o dono.
+## 4-C. Feito na 0.598 (H1 + H2: as formas simples são nossas; cache por elemento e versão)
+
+Medir primeiro mudou o alvo: a parede simples custa só ~5 ms no OpenCascade. O que pesava era (a) cada vão a mais na
+parede (+5 ms cada), (b) as portas e janelas (10–20 ms cada, muitas peças) refeitas sempre que a parede se mexia.
+
+- **Formas próprias** (`ifc/quick_mesh.py`): o elemento cujo corpo é um prisma (parede reta, laje, pilar retangular,
+  sapata…) com os vãos (caixas, contornos, malhas dos cortes da estrutura) é feito com o `manifold3d` em números de 64
+  bits. O que não é simples (arcos, várias peças, cores por peça) continua no kernel.
+- **Versão por entidade** (`IfcModel._stamp_done`): cada entidade IFC tem um número que muda quando uma transação a
+  cria, edita ou apaga, e volta atrás ao desfazer.
+- **Memória de formas** (`_shape_key` / `_shape_recall` / `remember_shapes`): enquanto as entidades de que a forma é
+  feita (corpo, vãos e onde estão, estilos das peças, material) mantêm a versão, a forma não se refaz: põe-se onde o
+  elemento está agora. Uma porta que acompanha a parede, um desfazer, um refazer: zero kernel.
+- **Biblioteca por conteúdo** (`_shape_lib_get`): uma forma nova feita das mesmas coisas que outra já feita (porta do
+  mesmo tipo e medida, cópia de uma parede) reutiliza-a.
+- **Segurança:** `ARQSYNTH_KERNEL_ONLY=1` desliga tudo isto. `ARQSYNTH_CHECK_SHAPES=<ficheiro>` refaz no kernel cada
+  forma própria, lembrada ou da biblioteca e escreve uma linha por cada diferença; as duas baterias correm com isto
+  ligado e o ficheiro tem de ficar vazio.
+- **De caminho:** uma janela copiada perdia as cores das peças (os estilos não eram copiados): corrigido.
+
+Armadilhas encontradas pela verificação (para quem mexer aqui):
+- `manifold3d.CrossSection` guarda números de 32 bits (0,2 m → 0,200000003): os prismas fazem-se com `Mesh64`.
+- Um corte que devia ficar à face (pilar da altura da parede) mas cujos números passaram por uma matriz deixa uma
+  «pele» sem espessura: cada corte cresce 1 nm para todos os lados (`GROW`).
+
+Janela real, edifício médio: pôr uma porta 305 → 100 → **57 ms**; desfazer 266 → 71 → **36 ms**; mover uma parede
+414 → 207 → **108 ms**; mover uma janela de um grupo 4 571 → 4 302 → **3 226 ms**.
+
+## 5. Próximos passos (por peso, medido na 0.598)
+1. **`update_external` (45–56 ms)** em cada edição que mexe uma parede em planta: `kind_of` e `placement` de todos os
+   elementos do piso, mais a união com shapely. Guardar por piso e refazer só à volta da parede mexida.
+2. **Vista: 20–25 ms em cada edição** (`apply_storey_view` + `_show_view_marks`) sem nada ter mudado nelas.
+3. **Edições de grupo (3–7 s):** o comando faz cópia a cópia (1,4–4 s em Python/IFC); `show_object` 360–720× e
+   `update_external` em todos os pisos. Aplicar a edição uma vez e repetir o resultado nas cópias (as formas já saem
+   da biblioteca).
+4. **Selecionar (55 ms + 84 ms depois):** o painel de Propriedades reconstrói tudo; atualizar só os valores.
+5. **Fase 2** (rascunho já, exato depois, processo de cálculo) e **Fase 3** (modelo próprio; só com o dono).
