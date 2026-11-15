@@ -6128,6 +6128,16 @@ _STRINGS = {
     "props.dim_open": ("Abrir…", "Open…"),
     "props.dim_refs": ("Referências", "References"),
     "props.dim_add": ("Editar linhas de chamada…", "Edit witness lines…"),
+    # (0.596) a string whose pieces drifted apart, put in line
+    "act.dim_align": ("Alinhar a cadeia", "Line the string up"),
+    "tip.dim_align": ("Põe todas as cotas da cadeia na mesma linha (a da primeira). Arrastar a linha também as alinha "
+                      "onde a largar.",
+                      "Puts every piece of the string on one line (the first one's). Dragging the line also lines "
+                      "them up where you let go."),
+    "cmd.dim_align": ("Alinhar a cadeia", "Line the string up"),
+    "info.dim_aligned": ("{n} cotas na mesma linha. Ctrl+Z desfaz.", "{n} dimensions on one line. Ctrl+Z undoes."),
+    "info.dim_aligned_already": ("As cotas desta cadeia já estão na mesma linha.",
+                                 "This string's dimensions are on one line already."),
     # (0.595) the owner: continue a string, lock a piece, move its parts
     "props.dim_lock": ("Bloqueada (cadeado)", "Locked (padlock)"),
     "cmd.dim_lock": ("Bloquear a cota", "Lock the dimension"),

@@ -85,14 +85,41 @@ def line_normal(doc, dim, plane):
     return along, across
 
 
-def move_line(doc, dims, delta, plane, label):
-    """The string's line moved by `delta` (3D) across itself — all its pieces together."""
+def move_line(doc, dims, delta, plane, label, base=None):
+    """The string's line moved by `delta` (3D) across itself — all its pieces together. (0.596) With `base` (the point
+    taken), every piece goes onto the one line through base + delta — a string whose pieces had drifted apart (each one
+    hung on its own element, one of them moved) is put in line again, as Revit's always is — and all hang on one
+    element (dimensions.string_hold)."""
+    delta = np.asarray(delta, dtype=float)
+    _along, across = line_normal(doc, dims[0], plane)
+    target = None if base is None else float((np.asarray(base, dtype=float) + delta) @ across)
+    hold = dims_model.string_hold(doc, dims)
     changes = []
     for d in dims:
-        _along, across = line_normal(doc, d, plane)
-        at = dims_model.line_point(doc, d) + across * float(np.asarray(delta, dtype=float) @ across)
-        changes.append((d, {"at": at, "at_ref": dims_model.hang_line(doc, d.refs, at)}))
+        point = dims_model.line_point(doc, d)
+        if target is None:
+            at = point + across * float(delta @ across)
+        else:
+            at = point + across * (target - float(point @ across))
+        changes.append((d, {"at": at, "at_ref": dims_model.hang_line(doc, [hold], at) if hold else None}))
     doc.execute(ChangeDimensions(changes, label))
+
+
+def align_line(doc, dims, plane, label):
+    """(0.596) The string's pieces put on one line — its first piece's (along the string) —, hung on one element."""
+    along, across = line_normal(doc, dims[0], plane)
+    first = min(dims, key=lambda d: min(float(p @ along) for p in dims_model.ends(doc, d)))
+    base = dims_model.line_point(doc, first)
+    move_line(doc, dims, np.zeros(3), plane, label, base=base)
+
+
+def misaligned(doc, dims, plane):
+    """(0.596) Whether the string's pieces are not all on one line."""
+    if len(dims) < 2:
+        return False
+    _along, across = line_normal(doc, dims[0], plane)
+    places = [float(dims_model.line_point(doc, d) @ across) for d in dims]
+    return max(places) - min(places) > 1e-4
 
 
 def move_text(doc, dim, shift2, label):

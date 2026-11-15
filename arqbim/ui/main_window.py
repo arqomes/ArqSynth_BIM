@@ -640,6 +640,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_dim_add = self._action(t("act.dim_add"), lambda: self.dimension_add_references())
         self.act_dim_witness = self._action(t("act.dim_witness"), lambda: self.dimension_remove_witness())
         self.act_dim_text_back = self._action(t("act.dim_text_back"), lambda: self.dimension_text_back())
+        self.act_dim_align = self._action(t("act.dim_align"), lambda: self.dimension_align())     # (0.596)
+        self.act_dim_align.setToolTip(t("tip.dim_align"))
         for act, tip in ((self.act_dim_eq, "tip.dim_eq"), (self.act_dim_text, "tip.dim_text"),
                          (self.act_dim_add, "tip.dim_add"), (self.act_dim_witness, "tip.dim_witness")):
             act.setToolTip(t(tip))
@@ -2727,7 +2729,8 @@ class MainWindow(QtWidgets.QMainWindow):
             dims = [d for d in self.viewport.selected_dims if d in self.doc.dimensions]
             self.act_dim_eq.setText(t("act.dim_eq_off" if dims and all(d.eq for d in dims) else "act.dim_eq"))
             items += [("separator",), ("text", t("ctx.dims_selected", n=len(dims))),
-                      ("action", self.act_dim_eq), ("action", self.act_dim_text), ("action", self.act_dim_add)]
+                      ("action", self.act_dim_eq), ("action", self.act_dim_text), ("action", self.act_dim_add),
+                      ("action", self.act_dim_align)]
         return items
 
     def _selection_actions(self, counts):
@@ -5413,6 +5416,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.act_dim_witness.setEnabled(self._witness_clicked is not None)
             self.act_dim_eq.setText(t("act.dim_eq_off" if all(d.eq for d in dims) else "act.dim_eq"))
             menu.addActions([self.act_dim_witness, self.act_dim_add, self.act_dim_eq, self.act_dim_text])
+            menu.addAction(self.act_dim_align)                    # (0.596: a string drifted apart put in line)
             if any(dims_model.text_shift(d) is not None for d in dims):
                 menu.addAction(self.act_dim_text_back)
             menu.addSeparator()
@@ -6347,6 +6351,20 @@ class MainWindow(QtWidgets.QMainWindow):
         self.set_tool("dimension")
         if self.tool.add_to(string):
             self.message(t("hint.dimension.add_refs"))
+
+    def dimension_align(self):
+        """(0.596) The chosen string's pieces on one line (its first piece's), hung on one element — one undo step."""
+        from ..model import dim_edit
+        string, plane = self._chosen_string(), self.viewport.view_plane()
+        if not string or plane is None:
+            self.message(t("info.dim_pick"), warning=True)
+            return
+        if not dim_edit.misaligned(self.doc, string, plane):
+            self.message(t("info.dim_aligned_already"))
+            return
+        dim_edit.align_line(self.doc, string, plane, t("cmd.dim_align"))
+        self.message(t("info.dim_aligned", n=len(string)))
+        self.viewport.select_dimensions({d for d in string if d in self.doc.dimensions})
 
     def dimension_remove_witness(self):
         """Revit's «Apagar linha de chamada»: the witness line right-clicked taken away — its two pieces made one."""

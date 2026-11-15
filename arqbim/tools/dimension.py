@@ -369,7 +369,14 @@ class DimensionTool(_PointTool):
             return
         for nd, (r0, r1) in zip(new, self._pairs(refs)):        # (the witness lines kept: hung as they were)
             nd.refs = [getattr(r0, "hung", None) or self._hang(r0), getattr(r1, "hung", None) or self._hang(r1)]
-            nd.at_ref = dims_model.hang_line(self.doc, nd.refs, self._edit_at)
+        # (0.596) on the line of the string's pieces kept, hung as they are
+        old = self.editing()
+        keep_ref = old[0].at_ref if old and old[0].at_ref is not None else None
+        if keep_ref is None:
+            self._hold_line(new, self._edit_at)
+        else:
+            for nd in new:
+                nd.at_ref = (keep_ref[0], np.asarray(keep_ref[1], dtype=float).copy())
         string = dim_edit.edit_string(self.doc, self.editing(), new, t("cmd.dim_refs"))
         self._replacing = list(string)
         self._edit_refs()
@@ -454,7 +461,14 @@ class DimensionTool(_PointTool):
                                             at_ref=dims_model.hang_line(self.doc, refs_, mouse),
                                             direction=None if aligned else np.asarray(d, dtype=float),
                                             style=self.style, chain=chain))
+        self._hold_line(out, mouse)
         return out
+
+    def _hold_line(self, dims, at):
+        """(0.596) A string's pieces' line all hung on one element (dimensions.string_hold): they stay in line."""
+        hold = dims_model.string_hold(self.doc, dims)
+        for nd in dims:
+            nd.at_ref = dims_model.hang_line(self.doc, [hold], at) if hold else None
 
     def _hang(self, ref):
         if ref.guid is None:
@@ -597,7 +611,9 @@ class DimensionTool(_PointTool):
         at = origin + u * at2[0] + v * at2[1]
         refs = [last.refs[1], self._hang(ref)]
         return dims_model.Dimension(last.view, np.asarray(last.b, dtype=float), np.asarray(ref.point, dtype=float),
-                                    at, refs, at_ref=dims_model.hang_line(self.doc, refs, at), style=last.style,
+                                    at, refs, at_ref=(last.at_ref[0], np.asarray(last.at_ref[1], dtype=float).copy())
+                                    if last.at_ref is not None else dims_model.hang_line(self.doc, refs, at),
+                                    style=last.style,
                                     direction=last.direction, chain=last.chain)
 
     def _value(self, length, unit=False):

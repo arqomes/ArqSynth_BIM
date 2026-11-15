@@ -1225,11 +1225,12 @@ class SelectTool(Tool):
             if best is not None and abs(best - at) < tol:
                 move.target = move.target + move.across * (best - at)
                 tip = t("snap.dim_line")
-            shift = move.across * float((move.target - move.base) @ move.across)
-            for d in move.dims:                          # (the string's line where it will go)
+            place = float(move.target @ move.across)
+            for d in move.dims:                          # (the string's line where it will go: (0.596) one line)
                 a, b = dims_model.ends(self.doc, d)
-                _p1, _p2, l1, l2, _len = dims_model.placed(a, b, dims_model.line_point(self.doc, d), origin, u, v,
-                                                           d.direction)
+                point = dims_model.line_point(self.doc, d)
+                _p1, _p2, l1, l2, _len = dims_model.placed(a, b, point, origin, u, v, d.direction)
+                shift = move.across * (place - float(point @ move.across))
                 segs += [to3(l1) + shift, to3(l2) + shift]
         self.viewport.show_polygon([], segments=segs + guides,
                                    colors=[PREVIEW] * len(segs) + [DIM_GUIDE] * len(guides))
@@ -1247,7 +1248,8 @@ class SelectTool(Tool):
         plane = self.viewport.view_plane()
         delta = move.target - move.base
         if move.kind == "line":
-            dim_edit.move_line(self.doc, move.dims, delta, plane, t("cmd.dim_move_line"))
+            # (0.596) all its pieces onto the line where it was let go — a string drifted apart is in line again
+            dim_edit.move_line(self.doc, move.dims, delta, plane, t("cmd.dim_move_line"), base=move.base)
             self.host.message(t("info.dim_line_moved"))
         elif move.kind == "text":
             origin, u, v, _n = plane                     # (0.405: its middle where it was dropped, from its line's)

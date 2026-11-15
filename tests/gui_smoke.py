@@ -10565,6 +10565,19 @@ def dim_parts_flow():
     gaps = dims_model.gaps_of(first)
     gapped = gaps is not None and any(g is not None and abs(g - 1.0) < 0.05 for g in gaps)
     shot("595_cota_ponta_da_chamada.png")
+    # (0.596) one piece's line drifted 1 m off: Alinhar a cadeia — one line again
+    from arqbim.model import dim_edit
+    plane = vp.view_plane()
+    drift = next(d for d in doc.dimensions if d is not first)
+    doc.execute(dim_edit.ChangeDimensions([(drift, {"at": dims_model.line_point(doc, drift) +
+                                                    np.array((-1.0, 0.0, 0.0)), "at_ref": None})], "Desvio"))
+    vp.select_dimensions(set(doc.dimensions))
+    pump(300)
+    apart = dim_edit.misaligned(doc, list(doc.dimensions), plane)
+    win.act_dim_align.trigger()
+    pump(400)
+    lined = apart and not dim_edit.misaligned(doc, list(doc.dimensions), plane)
+    gapped = gapped and lined
     # in the south elevation: a dimension's grips and padlock
     up = dims_model.Dimension(("elevation", "S"), np.array((6.1, -0.1, 0.0)), np.array((6.1, -0.1, 2.0)),
                               np.array((7.5, -0.1, 1.0)), direction=np.array((0.0, 0.0, 1.0)))
@@ -10589,7 +10602,8 @@ def dim_parts_flow():
     check("cotas_continuar_bloquear_ajustar",
           grips and editing and three and lit and two and back and locked and along and undone and gapped and elevation,
           "pegas={} editar={} tres={} acesa={} duas={} voltou={} cadeado={} foi_junto={} desfeito={} ponta={} "
-          "alcado={} {}".format(grips, editing, three, lit, two, back, locked, along, undone, gapped, elevation,
+          "alcado={} alinhada={} {}".format(grips, editing, three, lit, two, back, locked, along, undone, gapped,
+                                                  elevation, lined,
                                 sorted(dims_text(d) for d in doc.dimensions if d.view[0] == "plan")))
 
 

@@ -496,6 +496,7 @@ def _string(doc, view, row, along, outward, line, z, tag, style, through=None):
     through the point `through`."""
     chain = dims_model.new_chain()
     out = []
+    pieces = []
     for (s0, p0, g0, k0), (s1, p1, g1, k1) in zip(row, row[1:]):
         a, b = np.array((p0[0], p0[1], z)), np.array((p1[0], p1[1], z))
         if through is not None:
@@ -505,6 +506,10 @@ def _string(doc, view, row, along, outward, line, z, tag, style, through=None):
             mid = along * (s0 + s1) / 2 + outward * line
         at = np.array((mid[0], mid[1], z))
         refs = [dim_refs.hang(doc, g0, a, k0), dim_refs.hang(doc, g1, b, k1)]
-        out.append(dims_model.Dimension(view, a, b, at, refs, tag, dims_model.hang_line(doc, refs, at),
+        pieces.append((a, b, at, refs))
+    hold = dims_model.string_hold(doc, [r for _a, _b, _at, refs in pieces for r in refs])   # (0.596: one line)
+    for a, b, at, refs in pieces:
+        out.append(dims_model.Dimension(view, a, b, at, refs, tag,
+                                        dims_model.hang_line(doc, [hold], at) if hold else None,
                                         direction=np.array((along[0], along[1], 0.0)), style=style, chain=chain))
     return out

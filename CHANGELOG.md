@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.596.0 — 2026-11-15
+
+- **Cadeias de cotas desalinhadas voltam a ficar numa só linha.** O dono mandou uma captura com uma cadeia cujo
+  primeiro troço estava numa linha e os outros dois noutra: «ainda não descobri como corrigir as linhas de cotas
+  desalinhadas».
+  - **A causa.** Cada troço prendia a linha da cota ao elemento da sua primeira ponta: um à parede, outros à janela.
+    Quando um desses elementos se movia, só a linha dos seus troços ia atrás, e a cadeia partia-se em duas.
+  - **Corrigir as que já estão partidas.** Há duas formas:
+    - Arrastar a linha da cadeia (ou o losango dela) põe agora todos os troços na linha onde a largar. Antes, cada
+      troço andava o mesmo e o desnível ficava.
+    - O novo comando **Alinhar a cadeia** (botão direito na cota, ou a barra de contexto) põe-nos todos na linha do
+      primeiro troço, num só passo de desfazer.
+  - **Para não voltar a acontecer.** As cadeias novas prendem a linha toda a um só elemento: uma parede da cadeia, de
+    preferência (`dimensions.string_hold`). Vale para as cotas automáticas, a ferramenta Cota, «Continuar a cadeia» e
+    Editar linhas de chamada. Ao alinhar ou arrastar uma cadeia antiga, ela passa também a ficar presa a um só
+    elemento.
+  - **Testes.** `test_string_lined_up` (test_ifc). No gui_smoke, `dim_parts_flow` desalinha um troço e usa Alinhar a
+    cadeia.
+
 ## 0.595.0 — 2026-11-15
 
 - **Editar as cotas como no Revit: continuar, bloquear, ajustar.** O dono, com uma planta cotada: «ainda não tenho

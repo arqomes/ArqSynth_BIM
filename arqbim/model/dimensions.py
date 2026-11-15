@@ -464,6 +464,19 @@ def line_point(doc, dim):
     return np.asarray(dim.at, dtype=float)
 
 
+def string_hold(doc, dims_or_refs):
+    """(0.596) The one reference a dimension string's line hangs on — all its pieces on it, so that they stay in one
+    line when elements move (until 0.595 each piece hung on the element of its own first end: a window moved took its
+    pieces' line along, the others' stayed). A wall's first (walls move least, and with their openings), else the first
+    element's; None (the line stays where it was put). Dimensions or refs."""
+    refs = []
+    for item in dims_or_refs:
+        refs += list(item.refs) if hasattr(item, "refs") else [item]
+    refs = [r for r in refs if r is not None and doc.get(r[0]) is not None]
+    walls = [r for r in refs if getattr(doc.get(r[0]), "ifc_class", None) in ("IfcWall", "IfcWallStandardCase")]
+    return (walls or refs or [None])[0]
+
+
 def hang_line(doc, refs, at):
     """The line's point hung on the element of the first end that hangs on one, or None."""
     ref = next((r for r in refs if r is not None), None)

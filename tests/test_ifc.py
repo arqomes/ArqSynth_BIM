@@ -11939,6 +11939,27 @@ class DimensionLocksAndWitnessLines(unittest.TestCase):
         self.assertAlmostEqual(float(doc.ifc.wall_axis(w[3])[0][1]), 12.0)
         self.assertEqual(doc.undo_mark(), steps)
 
+    def test_string_lined_up(self):
+        """0.596 (the owner: «ainda não descobri como corrigir as linhas de cotas desalinhadas»): a string whose second
+        piece's line drifted 1 m off (hung on another element) — Alinhar a cadeia: both on the first one's line, hung on
+        one wall; the line dragged from a piece: all where it was let go; a wall moved across — still in line."""
+        from arqbim.model import dim_edit
+        doc, s = self.doc, self.string
+        doc.execute(dim_edit.ChangeDimensions([(s[1], {"at": np.array((-2.0, 5.0, 0.0)), "at_ref": None})], "Desvio"))
+        self.assertTrue(dim_edit.misaligned(doc, s, self.plane))
+        dim_edit.align_line(doc, s, self.plane, "Alinhar")
+        self.assertFalse(dim_edit.misaligned(doc, s, self.plane))
+        self.assertAlmostEqual(float(self.dims.line_point(doc, s[1])[0]), -1.0)
+        self.assertEqual(len({d.at_ref[0] for d in s}), 1)
+        doc.undo()
+        self.assertTrue(dim_edit.misaligned(doc, s, self.plane))
+        dim_edit.move_line(doc, s, np.array((-0.5, 0.0, 0.0)), self.plane, "Linha", base=np.array((-2.0, 5.0, 0.0)))
+        self.assertTrue(all(abs(float(self.dims.line_point(doc, d)[0]) + 2.5) < 1e-9 for d in s))
+        m = np.eye(4)
+        m[0, 3] = 0.7                                                  # (the walls moved along x: the line goes along)
+        bim.transform_objects(doc, list(self.walls), m, "Mover")
+        self.assertFalse(dim_edit.misaligned(doc, s, self.plane))
+
     def test_gaps_and_file(self):
         from arqbim.core import dim_layout
         from arqbim.model import dim_edit
