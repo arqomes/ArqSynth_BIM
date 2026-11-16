@@ -5813,6 +5813,27 @@ _STRINGS = {
     "circuit.why.current": ("corrente acima do disjuntor", "current above the breaker"),
     "circuit.why.points": ("pontos a mais para o tipo", "too many points for the type"),
     "circuit.why.section": ("secção pequena para o disjuntor", "section too small for the breaker"),
+    # (0.618) the voltage drop, «Dimensionar circuitos»
+    "circuit.why.drop": ("queda de tensão acima do limite", "voltage drop over its limit"),
+    "sched.col.drop": ("Queda de tensão", "Voltage drop"),
+    "act.size_circuits": ("Dimensionar circuitos", "Size the circuits"),
+    "rib.short.size_circuits": ("Dimensionar", "Size"),
+    "tip.size_circuits": ("Dá a cada circuito o disjuntor para a sua corrente e a secção de cabo para esse disjuntor "
+                          "e para a queda de tensão (3 % na iluminação, 5 % nos outros usos). Um passo de Ctrl+Z.",
+                          "Gives each circuit the breaker for its current and the cable section for that breaker and "
+                          "its voltage drop (3 % lighting, 5 % other uses). One undo step."),
+    "cmd.size_circuits": ("Dimensionar circuitos", "Size the circuits"),
+    "info.size_circuits": ("Circuitos dimensionados: {n} mudaram de disjuntor ou de secção. Veja a tabela «Circuitos: "
+                           "quadro de cargas».",
+                           "Circuits sized: {n} changed breaker or section. See the table «Circuits: load schedule»."),
+    "info.size_circuits_unrouted": ("{n} sem canalizações: use «Ligar ao quadro» para a queda de tensão se medir.",
+                                    "{n} with no conduits: use «Route to the board» for the voltage drop to be "
+                                    "measured."),
+    "info.size_circuits_failing": ("{n} ainda com problemas (pontos a mais, ou queda de tensão sem secção que chegue).",
+                                   "{n} still with problems (too many points, or no section enough for the drop)."),
+    "info.size_circuits_none": ("Não há circuitos. Ponha os pontos e use «Propor a instalação elétrica».",
+                                "There are no circuits. Place the points and use «Propose the electrical "
+                                "installation»."),
     "sched.cat.circuits": ("Circuitos: quadro de cargas", "Circuits: load schedule"),
     "sched.count_circuits": ("{n} circuitos", "{n} circuits"),
     "sched.col.circuit_type": ("Tipo", "Type"),

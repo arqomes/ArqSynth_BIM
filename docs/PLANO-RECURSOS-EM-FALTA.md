@@ -271,7 +271,8 @@ cabo e a proteção de cada circuito e verificar as regras das instalações de 
 
 Fonte: RTIEBT (Portaria 949-A/2006). Valores «a confirmar». Cabo Verde: por decidir.
 
-1. **Dimensionar os circuitos** (um botão):
+1. ~~**Dimensionar os circuitos**~~ (0.618.0: a queda de tensão e o botão; sem o modo de instalação dos cabos)
+   (um botão):
    - a secção do cabo e o disjuntor de cada circuito (a corrente de serviço ≤ a nominal ≤ a admissível pelo modo de
      instalação);
    - a queda de tensão pelo comprimento real das canalizações desenhadas;

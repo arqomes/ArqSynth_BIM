@@ -25,6 +25,38 @@ POWERS = {"light": 100.0, "outlet": 300.0, "outlet_double": 400.0, "outlet_count
           "switch": 0.0, "switch_two_way": 0.0, "junction_box": 0.0, "board": 0.0, "equipment": 2000.0}
 LOADS = ("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcJunctionBox", "IfcUnitaryEquipment",
          "IfcElectricAppliance")                                                    # (appliances: 0.198)
+# (0.618) the voltage drop (RTIEBT, secção 525 — VALUES TO CONFIRM): copper's resistivity at its working temperature
+# (Ω·mm²/m), the most allowed from the board to the farthest point (% of 230 V): lighting 3, the other uses 5
+RESISTIVITY = 0.0225
+DROP_LIMITS = {"lighting": 3.0}
+DROP_ELSE = 5.0
+BREAKERS = (6.0, 10.0, 16.0, 20.0, 25.0, 32.0, 40.0, 50.0, 63.0)        # A: the usual ones
+SECTIONS = (1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0)                       # mm²
+
+
+def voltage_drop(current, length, section):
+    """(0.618) % of 230 V lost along a single-phase copper circuit `length` m long (there and back: 2 ρ L I / S) —
+    all its current taken to its far end (on the safe side: its points are along it)."""
+    if section <= 0:
+        return 0.0
+    return 2.0 * RESISTIVITY * float(length) * float(current) / float(section) / VOLTAGE * 100.0
+
+
+def drop_limit(kind):
+    return DROP_LIMITS.get(kind, DROP_ELSE)
+
+
+def sized(kind, current, length):
+    """(0.618) (breaker A, section mm²) for a circuit of this type, current and length: its type's usual breaker, or
+    the next that takes its current; the least section for that breaker, or the next that keeps the voltage drop
+    within its limit."""
+    usual = TYPES.get(kind, TYPES["outlets"])[0]
+    breaker = next((b for b in BREAKERS if b >= max(usual, current) - 1e-9), BREAKERS[-1])
+    section = min_section(breaker)
+    for s in SECTIONS:
+        if s + 1e-9 >= section and voltage_drop(current, length, s) <= drop_limit(kind) + 1e-9:
+            return breaker, s
+    return breaker, SECTIONS[-1]
 
 
 class CircuitMixin:
@@ -144,9 +176,23 @@ class CircuitMixin:
         if section + 1e-9 < min_section(breaker):
             why.append("section")
         conduit = self.conduit_length(guid) if hasattr(self, "conduit_length") else 0.0     # (0.146)
+        # (0.618) the voltage drop along its conduits (None: not routed yet — nothing to measure)
+        drop = voltage_drop(current, conduit, section) if conduit > 1e-6 else None
+        if drop is not None and drop > drop_limit(kind) + 1e-9:
+            why.append("drop")
         return {"name": c.Name or "", "kind": kind, "board": p.get("Quadro") or "", "breaker": breaker,
                 "section": section, "points": len(loads), "power": power, "current": current, "ok": not why,
-                "why": why, "conduit": conduit}
+                "why": why, "conduit": conduit, "drop": drop, "drop_limit": drop_limit(kind)}
+
+    def size_circuit(self, guid):
+        """(0.618) The circuit's breaker and section as `sized` has them for its current and its conduits' length.
+        Returns (breaker, section) when they changed, else None."""
+        r = self.circuit_report(guid)
+        breaker, section = sized(r["kind"], r["current"], r["conduit"])
+        if abs(breaker - r["breaker"]) < 1e-9 and abs(section - r["section"]) < 1e-9:
+            return None
+        self.edit_circuit(guid, breaker=breaker, section=section)
+        return breaker, section
 
 
 def min_section(breaker):

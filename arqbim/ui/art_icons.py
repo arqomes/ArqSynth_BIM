@@ -1400,6 +1400,14 @@ def _electrical_check(a):
     _check(a, 23, 22, 6)
 
 
+def _size_circuits(a):
+    """(0.618) «Dimensionar circuitos»: the bolt and three cables, each thicker than the last."""
+    _bolt(a, 9, 14, 10)
+    for k, width in enumerate((1.0, 1.8, 2.8)):
+        y = 12 + k * 6
+        a.line((18, y), (29, y), "ink", width)
+
+
 # ------------------------------------------------------------ Inserir (Revit's Insert)
 
 def _cad_sheet(a, x, y, w, h):
@@ -2557,7 +2565,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "remove_water_proposal": _remove_water_proposal, "electrical": _electrical, "conduit": _conduit,
          "light": _light, "new_circuit": _new_circuit, "route_circuits": _route_circuits,
          "electrical_proposal": _electrical_proposal, "remove_electrical_proposal": _remove_electrical_proposal,
-         "electrical_check": _electrical_check,
+         "electrical_check": _electrical_check, "size_circuits": _size_circuits,
          "cad_link": _cad_link, "cloud_link": _cloud_link, "cad_links": _cad_links, "cloud_links": _cloud_links,
          "import_image": _import_image, "import_model": _import_model, "images": _images,
          "import_components": _import_components, "terrain_points": _terrain_points, "terrain_dxf": _terrain_dxf,

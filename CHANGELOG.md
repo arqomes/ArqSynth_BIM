@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.618.0 — 2026-11-16
+
+- **Elétrica: queda de tensão e «Dimensionar circuitos»** (capítulo G, passo 1, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`). O quadro de cargas já verificava a corrente, o disjuntor, os pontos por circuito
+  e a secção mínima (desde a 0.144).
+  - **Queda de tensão.** Cada circuito já ligado ao quadro («Ligar ao quadro») tem a sua queda de tensão, pelo
+    comprimento real das canalizações desenhadas: aparece na tabela «Circuitos: quadro de cargas» (coluna nova
+    **Queda de tensão**) e, se passar o limite — 3 % na iluminação, 5 % nos outros usos —, a verificação diz «queda de
+    tensão acima do limite». Conta-se toda a corrente até ao fim do circuito (do lado da segurança).
+  - **Instalações ▸ Dimensionar circuitos:** dá a cada circuito o disjuntor para a sua corrente (pelo menos o
+    habitual do seu tipo) e a menor secção de cabo que serve esse disjuntor e a queda de tensão. Um passo de Ctrl+Z.
+  - Valores marcados para confirmar nas RTIEBT.
+  - Ainda não: os volumes das casas de banho, o diferencial e o esquema unifilar.
+- **Lista única dos valores a confirmar:** `docs/VALORES-A-CONFIRMAR.md` junta todos os números escritos de memória
+  desde a 0.608 (REH, λ dos materiais, Uw das janelas, SCIE, DR 23/95, queda de tensão, códigos LER), com o diploma
+  onde se conferem e o sítio onde se mudam.
+- Testes: `tests/test_electrical_sizing.py` (novo) e o percurso `circuits_size_flow` na janela real.
+
 ## 0.617.0 — 2026-11-16
 
 - **Águas: caudais e diâmetros** (capítulo F, passos 1 e 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). As redes de água

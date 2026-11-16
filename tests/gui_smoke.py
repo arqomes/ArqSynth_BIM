@@ -999,6 +999,7 @@ def bim_flow():
     envelope_flow()                   # (0.610, 0.611)
     design_options_flow()             # (0.615)
     water_size_flow()                 # (0.617)
+    circuits_size_flow()              # (0.618)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13535,6 +13536,31 @@ def water_size_flow():
           "proposta={} propriedades={} entrada={} lento={} de_novo={} {}".format(
               sized, shown, button is not None, slow, again, [(r["dn"], round(r["velocity"], 2)) for r in rows][:4]))
     vp.set_selection(set())
+
+
+def circuits_size_flow():
+    """0.618 — Instalações ▸ Dimensionar circuitos: three outlets wired to their board, the cable made far too thin by
+    hand («queda de tensão acima do limite» in the load schedule); the button: 16 A and 2,5 mm² again, the table's
+    «Queda de tensão» within 5 %."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import schedules as S
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((6.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+    B.add_point(doc, (5.5, 0.1), "board", 0.0)
+    circuit = B.add_circuit(doc, [B.add_point(doc, (float(x), 0.1), "outlet", 0.0) for x in (1, 2, 3)])
+    B.route_circuits(doc)
+    B.edit_circuit(doc, circuit, breaker=6.0, section=0.1)
+    pump(200)
+    before = S.rows(doc, "circuits")[0]["check"]
+    win.ribbon_item("size_circuits").trigger()
+    pump(400)
+    row = S.rows(doc, "circuits")[0]
+    check("circuitos_dimensionados", "queda de tensão" in before and row["check"] == "OK" and row["breaker"] == 16.0
+          and row["section"] == 2.5 and row["drop"] is not None and row["drop"] < 5.0,
+          "antes={!r} depois={!r} {} A {} mm² {:.2f} %".format(before, row["check"], row["breaker"], row["section"],
+                                                             row["drop"] or 0.0))
 
 
 def clashes_flow():

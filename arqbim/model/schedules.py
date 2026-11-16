@@ -58,7 +58,7 @@ CATEGORIES = {
     "finishes": (("IfcSpace",), ("number", "name", "storey", "floor", "walls", "ceiling", "area")),
     # (0.144) the load schedule: the circuits (not elements: groups of them)
     "circuits": ((), ("name", "circuit_type", "board", "points", "power", "current", "breaker", "section", "conduit",
-                      "check")),
+                      "drop", "check")),                                     # (0.618: the voltage drop)
     # (0.147) the electrical quantities: the points of each kind, the conduits' metres of each type, the circuits
     "electrical": ((), ("item", "count", "metres")),
     # (0.194) the keynotes used (the legend for the sheets): their code, text, how many elements carry each
@@ -92,7 +92,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "bolt_shear": "{:.1f} kN", "bolt_tension": "{:.1f} kN", "weld_use": "{:.0f} %",       # (0.520)
          "open_area": "{:.0f} %",                                                            # (0.544)
          "tonnes": "{:.2f} t",                                                               # (0.607: the waste)
-         "qa": "{:.2f} l/s", "qc": "{:.2f} l/s", "velocity": "{:.2f} m/s", "head_loss": "{:.3f} m/m"}   # (0.617)
+         "qa": "{:.2f} l/s", "qc": "{:.2f} l/s", "velocity": "{:.2f} m/s", "head_loss": "{:.3f} m/m",   # (0.617)
+         "drop": "{:.1f} %"}                                                                 # (0.618)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
 EDITABLE = {"name": ("name", None), "length": ("length", ("wall",)), "height": ("height", ("wall",))}
@@ -569,7 +570,7 @@ def circuit_rows(doc):
                     "type": t("circuit." + r["kind"]), "board": board.name if board is not None else "",
                     "storey": "", "points": r["points"], "power": r["power"], "current": r["current"],
                     "breaker": r["breaker"], "section": r["section"], "conduit": r.get("conduit") or None,
-                    "check": check})
+                    "drop": r.get("drop"), "check": check})                  # (0.618: its voltage drop, %)
     return out
 
 

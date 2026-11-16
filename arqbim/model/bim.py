@@ -1417,6 +1417,27 @@ def edit_circuit(doc, guid, **changes):
     doc.schedules_changed()
 
 
+def size_circuits(doc, circuits=None):
+    """(0.618) «Dimensionar circuitos»: each circuit (None: all) given the breaker for its current — its type's usual
+    one at least — and the least section for that breaker that keeps its voltage drop within its limit (ifc/
+    circuits.sized). One undo step. Returns [(circuit, breaker, section)] of those changed."""
+    guids = [g for g, _n in doc.ifc.circuits() if circuits is None or g in circuits]
+
+    def action(ifc):
+        out = []
+        for g in guids:
+            found = ifc.size_circuit(g)
+            if found is not None:
+                out.append((g, found[0], found[1]))
+        return out
+
+    if not guids:
+        return []
+    made = doc.execute(IfcCommand(t("cmd.size_circuits"), action)).result
+    doc.schedules_changed()
+    return made
+
+
 def remove_circuit(doc, guid):
     """(0.144) The circuit goes; its points stay, in none. One undo step."""
     points = doc.ifc.circuit_points(guid)

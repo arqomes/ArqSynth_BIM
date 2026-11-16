@@ -839,6 +839,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_clashes.setToolTip(t("tip.clashes"))
         self.act_electrical_check = self._action(t("act.electrical_check"), lambda: self.electrical_check())  # (0.147)
         self.act_electrical_check.setToolTip(t("tip.electrical_check"))
+        self.act_size_circuits = self._action(t("act.size_circuits"), lambda: self.size_circuits(),       # (0.618)
+                                              icon=icons.electrical_icon())
+        self.act_size_circuits.setToolTip(t("tip.size_circuits"))
         self.act_electrical_proposal = self._action(t("act.electrical_proposal"), lambda: self.electrical_proposal(),
                                                     icon=icons.electrical_icon())                      # (0.145)
         self.act_electrical_proposal.setToolTip(t("tip.electrical_proposal"))
@@ -5830,6 +5833,23 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog.exec()
         self._clash_dialog = None
         return dialog.found
+
+    def size_circuits(self):
+        """(0.618) Instalações ▸ Dimensionar circuitos: each circuit's breaker by its current, its cable's section by
+        its breaker and its voltage drop (along its conduits). One undo step."""
+        if not self.doc.ifc.circuits():
+            self.message(t("info.size_circuits_none"), warning=True, action=self.act_electrical_proposal)
+            return []
+        made = bim.size_circuits(self.doc)
+        unrouted = sum(1 for g, _n in self.doc.ifc.circuits() if self.doc.ifc.circuit_report(g)["drop"] is None)
+        failing = sum(1 for g, _n in self.doc.ifc.circuits() if not self.doc.ifc.circuit_report(g)["ok"])
+        said = t("info.size_circuits", n=len(made))
+        if unrouted:
+            said += " " + t("info.size_circuits_unrouted", n=unrouted)
+        if failing:
+            said += " " + t("info.size_circuits_failing", n=failing)
+        self.message(said, warning=bool(failing))
+        return made
 
     def electrical_check(self):
         """Verificar a instalação elétrica (0.147): the active storey's problems in a list; a double-click selects
