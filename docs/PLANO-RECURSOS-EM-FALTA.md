@@ -64,8 +64,8 @@ elemento, depois de desenhado. Falta que o desenho de alterações seja tão rá
    desenha a seguir fica com essa fase. Ao abrir a vista «Existente», o botão passa sozinho a Existente: o
    levantamento desenha-se aí sem pensar nisso. Um projeto sem fases não mostra o botão até se usar a primeira.
 2. ~~**Ferramenta Demolir (o martelo)**~~ (0.605.0: Modelagem ▸ Geometria e Gerenciar ▸ Projeto; o troço marca-se
-   a arrastar, não com dois cliques — um gesto, como o dono prefere desde a 0.380; o menu do botão direito fica por
-   fazer), em Modelagem e no menu do botão direito:
+   a arrastar, não com dois cliques — um gesto, como o dono prefere desde a 0.380; o menu do botão direito veio na
+   0.619.0), em Modelagem e no menu do botão direito:
    - um clique num elemento → A demolir (amarelo); outro clique → volta a Existente;
    - numa parede, dois cliques marcam só um troço: a parede divide-se e o troço fica A demolir;
    - Esc sai, como todas as ferramentas.
@@ -150,17 +150,23 @@ acústica é do especialista: o programa avisa e prepara os dados.
 
 Fonte: RRAE (DL 129/2002, alterado pelo DL 96/2008); método simplificado da EN ISO 12354. Valores «a confirmar».
 
-1. **O isolamento de cada parede e laje.**
+1. ~~**O isolamento de cada parede e laje.**~~ (0.620.0: escrito no `AcousticRating`; o escrito à mão e o do tipo
+   mandam; a parede leve do catálogo com 44 dB. Restos: as paredes duplas contam só a massa total; coberturas)
    - Rw estimado pela massa (a lei da massa, a partir da massa volúmica e da espessura das camadas — os mesmos
      materiais da térmica).
    - Para as paredes leves (gesso cartonado, wood frame), o valor do catálogo do tipo.
    - Nas Propriedades: «Rw ≈ 52 dB».
-2. **As separações sozinhas.** Pelo leitor dos fogos: entre fogos, entre fogo e zona comum, entre fogo e comércio ou
+2. ~~**As separações sozinhas.**~~ (0.620.0: paredes e lajes, com os dB exigidos na legenda; no ecrã e no papel.
+   Restos: os 40 dB da caixa de escada com elevador; a zona sensível/mista escolhe-se no passo 4) Pelo leitor dos fogos: entre fogos, entre fogo e zona comum, entre fogo e comércio ou
    garagem, fachada. **Colorir por ▸ Separações acústicas** pinta cada parede e laje pela exigência.
-3. **Entre fogos (sons aéreos).** O isolamento entre dois compartimentos (DnT,w), com o volume do compartimento
+3. ~~**Entre fogos (sons aéreos).**~~ (0.621.0: pacote «RRAE» no Verificador, paredes e lajes; transmissões
+   marginais por um valor único de 3 dB, não caminho a caminho; Corrigir muda o tipo da parede; a contra-parede e o
+   teto falso ficam como conselho no «Porquê») O isolamento entre dois compartimentos (DnT,w), com o volume do compartimento
    recetor e as transmissões marginais pelo método simplificado, comparado com o mínimo. Cada falha com as opções:
    parede dupla, contra-fachada, mais massa.
-4. **Fachada.** O Rw da parede e o das janelas (vidro e caixilho do Caixilho Studio, caixa de estore, entradas de ar)
+4. ~~**Fachada.**~~ (0.622.0: Rw da janela pelo vidro, fachada por compartimento no pacote «RRAE», zona nas
+   Definições da verificação — não na Localização, para ficar ao lado das zonas climáticas. Restos: caixa de estore,
+   entradas de ar, coberturas inclinadas, acréscimo das fachadas muito envidraçadas) O Rw da parede e o das janelas (vidro e caixilho do Caixilho Studio, caixa de estore, entradas de ar)
    juntos pela área de cada um → D2m,nT,w, comparado com o exigido pela zona (sensível ou mista, escolhida uma vez na
    Localização).
 5. **Pavimentos (sons de percussão).** Laje + revestimento (pavimento flutuante, manta) → L'nT,w estimado contra o
@@ -308,7 +314,9 @@ Fonte: Manual ITED (4.ª edição). Valores «a confirmar».
 
 **Para quê.** Um engenheiro só assina com números em que confia. Hoje o cálculo é pré-dimensionamento, e diz-se.
 
-1. **Casos de validação.**
+1. ~~**Casos de validação.**~~ (0.619.0: nove casos — vigas, consolas, contínua, tirante, pórtico de três rótulas,
+   laje apoiada nos quatro lados — e o relatório em Analisar ▸ Relatório de validação…. Restos: o pilar esbelto, a
+   treliça e o edifício de exemplo com sismo)
    - Quinze casos com resposta conhecida, de livro ou de normas: viga apoiada, consola, pórtico, laje apoiada nos
      quatro lados, pilar esbelto, treliça, um edifício de exemplo com sismo.
    - Cada um corre na bateria de testes e compara-se com a resposta, com a tolerância escrita.

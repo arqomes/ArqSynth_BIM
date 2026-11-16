@@ -411,9 +411,8 @@ def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look
     coloured = {}
     if rule and owners:
         try:
-            if tuple(rule) == rules_model.ENVELOPE:         # (0.610: by the rooms round them, not a property)
-                from . import thermal_envelope
-                values = thermal_envelope.classify(doc, set(cut_ids))
+            if tuple(rule) in rules_model.READ_FROM_ROOMS:  # (0.610: by the rooms round them, not a property)
+                values = rules_model.read_from_rooms(doc, rule, set(cut_ids))
             else:
                 values = doc.ifc.property_values(cut_ids, rule)
         except RuntimeError:

@@ -92,6 +92,16 @@ STRINGS = {
                               "This result has no single fix: see «Why» for the options."),
     "verify.fix.wall_type": ("Passar a parede para o tipo «{name}» (U = {u} W/m²K)",
                              "Change the wall to the type «{name}» (U = {u} W/m²K)"),
+    "verify.fix.wall_sound": ("Passar a parede para o tipo «{name}» (Rw ≈ {rw} dB)",                  # (0.621)
+                              "Change the wall to the type «{name}» (Rw ≈ {rw} dB)"),
+    "verify.m.rw": ("isolamento sonoro Rw", "sound reduction index Rw"),
+    "verify.m.d2mntw": ("isolamento sonoro da fachada D2m,nT,w (estimado)", "façade sound insulation D2m,nT,w (estimated)"),
+    "verify.settings.acoustic_zone": ("Zona acústica (RRAE)", "Acoustic zone (RRAE)"),                  # (0.622)
+    "verify.settings.acoustic_tip": ("Do mapa de ruído do município (Regulamento Geral do Ruído): numa zona mista a fachada "
+                                     "dos quartos e salas tem de isolar mais do que numa zona sensível.",
+                                     "From the town's noise map: in a mixed zone the façade of bedrooms and living "
+                                     "rooms has to insulate more than in a sensitive one."),
+    "verify.m.dntw": ("isolamento a sons aéreos DnT,w (estimado)", "airborne sound insulation DnT,w (estimated)"),
     "verify.m.ponte_termica": ("U da ponte térmica ÷ U da parede", "thermal bridge's U ÷ wall's U"),   # (0.612)
     "verify.m.resistencia_fogo": ("resistência ao fogo", "fire resistance"),                            # (0.614)
     "verify.m.velocidade": ("velocidade da água", "water velocity"),                                    # (0.617)

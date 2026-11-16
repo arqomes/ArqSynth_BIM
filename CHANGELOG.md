@@ -1,5 +1,94 @@
 # Changelog
 
+## 0.622.0 — 2026-11-16
+
+- **Acústica: a fachada com as janelas** (capítulo C, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Rw de cada janela, sozinho.** Cada janela fica com o seu isolamento sonoro estimado pelo vidro do Caixilho
+    Studio: vidro simples 27 dB, vidro duplo 31 dB, mais espesso (ou laminado, triplo) 34 dB. Nas Propriedades da
+    janela, em Dados IFC, **Isolamento acústico: «Rw ≈ 31 dB»**. Tem o valor do fabricante? Escreva-o por cima
+    («Rw 36 dB»).
+  - **A fachada de cada quarto e sala no Verificador** (pacote «RRAE»): o programa junta o Rw das paredes exteriores
+    e o das janelas e portas que nelas estão, pela área de cada um — a parte mais fraca manda —, e compara o
+    **D2m,nT,w** com o mínimo: 33 dB em zona mista, 28 dB em zona sensível.
+    - «Sala (Fogo A): isolamento sonoro da fachada D2m,nT,w (estimado) 31 dB — mínimo 33 dB».
+    - O «Porquê» diz o que fazer: quase sempre é a janela (vidro mais espesso ou laminado, batente em vez de correr,
+      caixa de estore isolada).
+  - **A zona escolhe-se uma vez:** Verificação ▸ Regulamentos do projeto… ▸ **Zona acústica (RRAE)** (mista ou
+    sensível, do mapa de ruído do município). Sem escolha conta como mista, a mais exigente.
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 8): os mínimos da fachada e o Rw das janelas.
+  - Ainda não: a caixa de estore e as entradas de ar (contam como parede), o acréscimo das fachadas muito
+    envidraçadas, as coberturas inclinadas; os sons de percussão são o passo 5.
+- Testes: `tests/test_acoustics.py` (24 testes) e a verificação `rrae_fachada` na janela real.
+
+## 0.621.0 — 2026-11-16
+
+- **Acústica: o isolamento entre fogos no Verificador** (capítulo C, passo 3, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Pacote novo «RRAE»** (Portugal): cada parede e laje que separa um quarto ou uma zona de estar de outro fogo, de
+    uma zona comum, de uma garagem coletiva ou de comércio/serviços é comparada com o mínimo (50, 48, 50 e 58 dB).
+    O programa estima o **DnT,w** a partir do Rw do elemento (o que está nas Propriedades), menos 3 dB pelas
+    transmissões marginais, com o volume do compartimento que se protege e a área da separação.
+    - Uma parede de alvenaria de 20 cm entre dois fogos: «DnT,w (estimado) 44 dB — mínimo 50 dB».
+    - **Corrigir** (um clique, um Ctrl+Z): passa a parede para o tipo do catálogo que chega lá, da espessura mais
+      próxima — sem mexer em paredes resistentes, que são do engenheiro.
+    - Tem o valor de um ensaio? Escreva-o em Isolamento acústico: é esse que conta.
+    - O que está a demolir não conta; numa moradia (um só fogo) nada se exige entre compartimentos.
+  - **Tipo novo no catálogo:** «Parede dupla 15+15 com lã mineral 4 cm (entre fogos)» (Rw ≈ 54 dB).
+  - **Paredes duplas com lã mineral na caixa de ar** isolam mais do que a massa diz: o programa soma 2 dB (com
+    poliestireno na caixa, nada).
+  - Os dB da legenda de «Colorir por ▸ Separações acústicas» passam a vir do pacote RRAE: mudar o valor no editor de
+    regulamentos muda os dois.
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 8): os mínimos do RRAE, os 3 dB das transmissões
+    marginais, os 2 dB da caixa de ar com lã.
+  - Ainda não: a fachada com as janelas (passo 4) e os sons de percussão (passo 5).
+- Testes: `tests/test_acoustics.py` (19 testes) e a verificação `rrae_corrigir` na janela real.
+
+## 0.620.0 — 2026-11-16
+
+- **Acústica: o isolamento sonoro de cada parede e laje** (capítulo C, passos 1 e 2, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`). O projeto de acústica é do especialista: o programa avisa cedo e prepara os dados.
+  - **Rw de cada parede e laje, sozinho.** Ao desenhar, cada parede e laje fica com o seu índice de isolamento sonoro
+    estimado pela massa (as mesmas camadas e materiais da térmica): nas Propriedades, em Dados IFC, **Isolamento
+    acústico: «Rw ≈ 46 dB»** (a azul, como tudo o que o programa preenche). Parar o rato em cima diz de onde vem
+    («Estimativa pela massa: 220 kg por m²»). Muda sozinho quando se muda o tipo ou as camadas.
+    - Parede de alvenaria de 20 cm: 46 dB; de 15 cm: 41 dB; dupla 15+11: 51 dB; laje de betão de 15 cm: 54 dB.
+    - A parede leve do catálogo («Parede drywall 10 cm») traz o valor habitual de ensaio (44 dB): a massa sozinha
+      diria muito menos.
+    - **Tem o valor de um ensaio? Escreva-o por cima** (por exemplo «Rw 52 dB»): o programa não lhe volta a tocar. O
+      que já estava escrito à mão em projetos antigos fica como está. O valor escrito no tipo vale para todas as
+      paredes desse tipo.
+    - Vai no IFC (`AcousticRating` de `Pset_WallCommon` / `Pset_SlabCommon`), para quem recebe o modelo.
+  - **Separações acústicas, sozinhas.** **Colorir por ▸ Separações acústicas (RRAE)** pinta cada parede e laje pela
+    exigência, lida dos ambientes de cada lado e dos fogos (não se desenha nada à parte): entre fogos (DnT,w ≥ 50 dB),
+    com zona comum (48), com garagem coletiva (50), com comércio ou serviços (58), com o exterior (D2m,nT,w ≥ 33;
+    28 em zona sensível). Protegem-se os quartos e as zonas de estar; dentro do mesmo fogo nada se exige. Também nas
+    plantas no papel (Colorir por, na vista), com a legenda.
+    - As lajes: pelos ambientes de cima e de baixo (um quarto por cima de uma loja: 58 dB).
+  - Valores escritos de memória, por confirmar: estão em `docs/VALORES-A-CONFIRMAR.md` (ponto 8).
+  - Ainda não: a comparação com o exigido (o DnT,w entre compartimentos, com o volume e as transmissões marginais), a
+    fachada com as janelas e os sons de percussão — os passos 3 a 5.
+- Testes: `tests/test_acoustics.py` (novo, 13 testes) e o percurso `sound_flow` na janela real.
+
+## 0.619.0 — 2026-11-16
+
+- **Relatório de validação do cálculo estrutural** (capítulo I, passo 1, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  **Analisar ▸ Relatório de validação…** corre nove casos com resposta conhecida no motor de cálculo do programa (o
+  mesmo que «Analisar» usa) e compara-os com as fórmulas exatas da Resistência dos Materiais. Grava um PDF (ou HTML)
+  que o engenheiro pode anexar à memória de cálculo: em cada caso, a fórmula, o valor exato, o valor do programa e a
+  diferença em percentagem.
+  - Os casos: viga simplesmente apoiada, consola com carga uniforme, consola com carga na ponta, viga biencastrada,
+    viga encastrada e apoiada, viga contínua de dois vãos, tirante à tração, pórtico de três rótulas e laje quadrada
+    apoiada nos quatro lados.
+  - Os resultados de hoje: nas barras a diferença é 0,000 % (momentos, reações e flechas); na laje, calculada por uma
+    malha de triângulos de 16 × 16, 0,3 % na flecha e 1,5 % no momento (tolerância escrita no relatório: 0,5 % nas
+    barras, 2 % na laje).
+  - Os nove casos correm na bateria de testes: se uma mudança no cálculo estragar um resultado, a bateria falha.
+  - Ainda não: o pilar esbelto, a treliça e o edifício de exemplo com sismo (o plano pedia quinze casos).
+- **Demolir no menu do botão direito** (resto do capítulo A, passo 2). Com elementos selecionados, o botão direito
+  mostra **Demolir (ou voltar a existente)** e **Fase da seleção ▸** (Existente / Novo / A demolir / Temporário). Um
+  elemento novo não se «demole»: apaga-se — o programa diz quantos ficaram de fora.
+- Testes: `tests/test_structure_validation.py` (novo), o percurso `validation_flow` e a verificação
+  `demolir_no_menu_do_botao_direito` na janela real.
+
 ## 0.618.0 — 2026-11-16
 
 - **Elétrica: queda de tensão e «Dimensionar circuitos»** (capítulo G, passo 1, de

@@ -773,9 +773,130 @@ def _layered(extra=None):
            "contactos_cimento_cal": lambda ctx, s: contacts(ctx, s.id, mat.cement_on_lime),
            "u": lambda ctx, s: thermal_u(ctx, s.id),                                        # (0.609: the REH)
            "ponte_termica": lambda ctx, s: bridge_ratio(ctx, s.id),                         # (0.612)
-           "resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)}                      # (0.614: the SCIE)
+           "resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id),                      # (0.614: the SCIE)
+           "rw": lambda ctx, s: sound_rw(ctx, s.id),                                        # (0.620: the RRAE)
+           "dntw": lambda ctx, s: sound_dntw(ctx, s.id, s.props.get("separacao"))}          # (0.621)
     out.update(extra or {})
     return out
+
+
+ROOM_HEIGHT = 2.6       # m: a room's height where nothing is over it yet (to have its volume)
+
+
+def sound_read(ctx):
+    """(0.621) What the RRAE asks of each wall, slab and roof (model/sound_separations.read), read once per check —
+    {} with no rooms."""
+    def make():
+        if not ctx.facts.rooms:
+            return {}
+        from ..model import sound_separations
+        try:
+            return sound_separations.read(ctx.doc)
+        except Exception:                               # noqa: BLE001 (a storey that cannot be read: nothing asked)
+            return {}
+    return ctx.keep(("sound_read",), make)
+
+
+def sound_kind(ctx, guid):
+    """(0.621) The most demanding separation a wall or slab is ("dwellings", "common", "garage", "commerce",
+    "facade"), or None."""
+    from ..model import sound_separations
+    return sound_separations._worst({kind for kind, _room, _shared in sound_read(ctx).get(guid) or ()})
+
+
+def facade_parts(ctx, room_guid):
+    """(0.622) What a room has to the outside, seen from inside: [(area m², Rw dB or None)] — each outer wall less its
+    windows and doors, each window and door in them, a slab with nothing over it — [] with none. (A roof is not
+    counted: the slab or ceiling under it is.)"""
+    def index():                                        # {room: [(element, the area shared)]}, once per check
+        out = {}
+        for guid, found in sound_read(ctx).items():
+            for kind, room, shared in found:
+                if kind == "facade" and room is not None and shared:
+                    out.setdefault(room, []).append((guid, float(shared)))
+        return out
+
+    def make():
+        ifc = ctx.doc.ifc
+        s = ifc.unit_scale
+        walls, parts = {}, []
+        for guid, shared in ctx.keep(("facade_index",), index).get(room_guid, ()):
+            cls = getattr(ctx.doc.get(guid), "ifc_class", "")
+            if cls == "IfcSlab":
+                parts.append((shared, sound_rw(ctx, guid)))
+            elif cls != "IfcRoof":
+                walls[guid] = shared
+        if not walls and not parts:
+            return []
+        openings = []
+        glazed = {w.guid for w, _g in room_windows(ctx, room_guid)}
+        sides = ctx.facts.sides or {}
+        doors = {d.guid for d in ctx.facts.doors
+                 if set(sides.get(d.guid, (0, 0))) == {room_guid, None}}          # (to the outside, glazed or not)
+        for guid in glazed | doors:
+            e = ifc.by_guid(guid)
+            host = ifc.host_wall(guid) if e is not None else None
+            if host not in walls:
+                continue
+            found = ifc.sound_reduction(e)
+            openings.append((float(e.OverallWidth or 0.0) * s * float(e.OverallHeight or 0.0) * s,
+                             found[0] if found is not None else None, host))
+        for guid, gross in walls.items():
+            holes = sum(area for area, _rw, host in openings if host == guid)
+            parts.append((max(gross - holes, 0.0), sound_rw(ctx, guid)))
+        return parts + [(area, rw) for area, rw, _host in openings]
+    return ctx.keep(("facade", room_guid), make)
+
+
+def facade_d2m(ctx, room_guid):
+    """(0.622) A room's façade's D2m,nT,w (dB), estimated: the Rw of its outer walls and their windows together, by
+    the area of each (core/acoustics.composite), with the room's volume and the façade's area (d2mntw). None with no
+    façade or a part whose Rw is not known."""
+    from ..core import acoustics
+    room = ctx.facts.rooms.get(room_guid)
+    parts = facade_parts(ctx, room_guid) if room is not None else []
+    if not parts:
+        return None
+    height = _height_measure(ctx, room, 0.8) or ROOM_HEIGHT
+    value = acoustics.d2mntw(acoustics.composite(parts), float(room.area) * height, sum(a for a, _rw in parts))
+    return round(value, 1) if value is not None else None
+
+
+def sound_protected(ctx, room_guid):
+    """(0.622) Is this a room the RRAE protects from the street's noise: a bedroom or a living area of a dwelling,
+    with a façade?"""
+    from ..model.sound_separations import RECEIVERS
+    room = ctx.facts.rooms.get(room_guid)
+    return bool(room is not None and room.use in RECEIVERS and room_guid in ctx.facts.of_room
+                and facade_parts(ctx, room_guid))
+
+
+def sound_dntw(ctx, guid, kind=None):
+    """(0.621) The least DnT,w (dB) a wall or slab gives the rooms it protects (those of this kind of separation, all
+    when None; the façade is not of this measure): its Rw less the flanking paths' share, with the room's volume and
+    the area shared (core/acoustics.dntw). None when its Rw is not known or it protects nothing."""
+    from ..core import acoustics
+    rw = sound_rw(ctx, guid)
+    if rw is None:
+        return None
+    values = []
+    for what, room_guid, shared in sound_read(ctx).get(guid) or ():
+        if what == "facade" or (kind is not None and what != kind):
+            continue
+        room = ctx.facts.rooms.get(room_guid)
+        if room is None:
+            continue
+        height = _height_measure(ctx, room, 0.8) or ROOM_HEIGHT
+        values.append(acoustics.dntw(rw, float(room.area) * height, shared))
+    return round(min(values), 1) if values else None
+
+
+def sound_rw(ctx, guid):
+    """(0.620) A wall's or slab's weighted sound reduction index Rw (dB) — written by hand, its type's, the
+    catalogue's or estimated by its mass (ifc_data.sound_reduction) —, or None when not known."""
+    e = ctx.doc.ifc.by_guid(guid)
+    found = ctx.doc.ifc.sound_reduction(e) if e is not None and hasattr(ctx.doc.ifc, "sound_reduction") else None
+    return found[0] if found is not None else None
 
 
 def thermal_u(ctx, guid):
@@ -833,6 +954,7 @@ def _use_area(ctx, d, keys):
 MEASURES = {
     "room": {
         "area_util": lambda ctx, s: float(_room(ctx, s).area),
+        "d2mntw": lambda ctx, s: facade_d2m(ctx, s.id),                                           # (0.622: the RRAE)
         "pe_direito_min": lambda ctx, s: _height_measure(ctx, _room(ctx, s), 1.0),
         "pe_direito_80": lambda ctx, s: _height_measure(ctx, _room(ctx, s), 0.8),
         "circulo_inscrito": _room_shape("circulo_inscrito"),          # (0.419)

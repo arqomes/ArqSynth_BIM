@@ -808,6 +808,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_verify_settings = self._action(t("act.verify_settings"), lambda: self.verify_settings())  # (0.417)
         self.act_verify_panel = self._action(t("act.verify_panel"), lambda: self.show_verify_panel())      # (0.418)
         self.act_design_options = self._action(t("act.design_options"), lambda: self.show_design_options())  # (0.615)
+        self.act_structure_validation = self._action(t("act.structure_validation"),                         # (0.619)
+                                                     lambda: self.structure_validation())
+        self.act_structure_validation.setToolTip(t("tip.structure_validation"))
         self.act_verify_sheet = self._action(t("act.verify_sheet"), lambda: self.verify_sheet())          # (0.425)
         self.act_rules_editor = self._action(t("act.rules_editor"), lambda: self.rules_editor())          # (0.426)
         self.act_check_ids = self._action(t("act.check_ids"), lambda: self.check_ids())
@@ -5229,6 +5232,21 @@ class MainWindow(QtWidgets.QMainWindow):
             said += " " + t("info.phase_started")
         self.message(said)
 
+    def demolish_selection(self):
+        """(0.619) The right button's «Demolir»: what is selected to demolish (what is to demolish already: back to
+        existing) — the new elements among it left as they are (they are deleted, not demolished). One undo step."""
+        ids = [i for i in self.viewport.selection if self.doc.get(i) is not None and self.doc.get(i).is_bim]
+        old = [i for i in ids if self.doc.status_of(i) != "NEW"]
+        if not old:
+            self.message(t("err.demolish_new_all") if ids else t("info.select_first"), warning=True)
+            return None
+        status = bim.demolish(self.doc, old)
+        said = t("info.demolish_n" if status == "DEMOLISH" else "info.undemolish_n", n=len(old))
+        if len(old) < len(ids):
+            said += " " + t("info.demolish_new_left", n=len(ids) - len(old))
+        self.message(said)
+        return status
+
     # ------------------------------------------------------------ coordination notes (BCF)
 
     def new_note(self, title=None, description=""):
@@ -5558,6 +5576,10 @@ class MainWindow(QtWidgets.QMainWindow):
                            (t("act.same_category_view"), lambda: self.select_same("view", by="class"))):
             act = menu.addAction(text, slot)
             act.setEnabled(has)
+        if has:                                         # (0.619) the phases, where the hand is: Demolir, Fase ▸
+            menu.addSeparator()
+            menu.addAction(t("act.demolish_selection"), lambda: self.demolish_selection())
+            menu.addMenu(self.phase_menu)
         menu.addSeparator()
         menu.addAction(self.act_element_hatches)        # (0.331, as Revit's «Override graphics in view ▸ by element»)
         menu.addAction(self.act_reset_patterns)         # (0.332)
@@ -6377,9 +6399,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if tuple(key) == rules_model.EC3:                  # (0.517) the steel's use by Eurocode 3: analysed
             from ..model import steel_analysis
             read = lambda: steel_analysis.bands(doc, ids)  # noqa: E731
-        elif tuple(key) == rules_model.ENVELOPE:           # (0.610) the thermal envelope: by the rooms on each side
-            from ..model import thermal_envelope
-            read = lambda: thermal_envelope.classify(doc, ids)  # noqa: E731
+        elif tuple(key) in rules_model.READ_FROM_ROOMS:    # (0.610, 0.620) by the rooms on each side
+            read = lambda: rules_model.read_from_rooms(doc, key, ids)  # noqa: E731
         else:
             read = lambda: doc.ifc.property_values(ids, key)  # noqa: E731
         try:
@@ -6408,7 +6429,7 @@ class MainWindow(QtWidgets.QMainWindow):
         """The elements changed while coloured by a rule: their values read again (only theirs)."""
         if getattr(self, "rule", None) is None or self.doc.loading:
             return
-        if changed is None or tuple(self.rule) in (rules_model.EC3, rules_model.ENVELOPE):   # (0.517: the whole steel
+        if changed is None or tuple(self.rule) in (rules_model.EC3,) + rules_model.READ_FROM_ROOMS:   # (0.517: the steel
             self.apply_rule(self.rule)                    # analysed again; 0.610: a wall moved changes its neighbours')
             return
         ids = [i for i in changed if self.doc.get(i) is not None and self.doc.get(i).is_bim]
@@ -7599,6 +7620,35 @@ class MainWindow(QtWidgets.QMainWindow):
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self.message(t("info.calc_report_saved", f=os.path.basename(path)))
+        return path
+
+    def structure_validation(self, path=None):
+        """(0.619) Analisar ▸ Relatório de validação…: the solver's textbook cases worked out now and set beside their
+        exact answers, as an HTML page or a PDF (by the file's extension). Returns its path, or None."""
+        from ..model import structure_validation as validation
+        self.tool.cancel()
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, t("report.save"), os.path.join(_documents_dir(), t("valid.title") + ".pdf"),
+                "PDF (*.pdf);;HTML (*.html)")
+            if not path:
+                return None
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            found = validation.cases()
+            page = validation.report_html(__version__)
+            if path.lower().endswith(".pdf"):
+                from .report_pdf import html_to_pdf
+                html_to_pdf(page, path)
+            else:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(page)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        worst = max(c["worst"] for c in found)
+        self.message(t("info.validation", f=os.path.basename(path), n=len(found),
+                       d="{:.2f}".format(worst).replace(".", decimal_sep())),
+                     warning=not validation.passed(found))
         return path
 
     def steel_report(self, path=None):

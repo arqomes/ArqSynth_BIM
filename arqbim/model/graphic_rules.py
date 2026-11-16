@@ -9,8 +9,13 @@ from ..i18n import t
 STATUS = ("status",)                      # the phase (IFC Status): Portuguese renovation drawings' colours
 EC3 = ("ec3",)                            # (0.517) the steel pieces by how much of their resistance they use
 ENVELOPE = ("envelope",)                  # (0.610) the thermal envelope (model/thermal_envelope.py)
+SOUND = ("sound",)                        # (0.620) the sound separations (model/sound_separations.py)
 RULES = (("class",), ("type",), ("storey",), ("material",), ("external",), ("fire",), STATUS, EC3,
-         ENVELOPE)                                                                                   # then ("pset", …)
+         ENVELOPE, SOUND)                                                                            # then ("pset", …)
+# (0.620) the sound separations' colours: the most demanding the warmest
+SOUND_COLOURS = (("commerce", "#b07aa1"), ("dwellings", "#e15759"), ("garage", "#f28e2b"), ("common", "#edc948"),
+                 ("facade", "#4e79a7"))
+READ_FROM_ROOMS = (ENVELOPE, SOUND)       # (not a property of the file: read from the rooms round each element)
 # (0.610) the envelope's colours, as the REH's marking plans: outside red, a non-useful space blue, the ground brown
 ENVELOPE_COLOURS = (("exterior", "#e15759"), ("enu", "#4e79a7"), ("ground", "#9c755f"))
 # (0.517) the bands of use, as an engineer's results are coloured: green, yellow, orange, red past 100 %
@@ -22,6 +27,20 @@ YES, NO = "#e15759", "#4e79a7"            # true / false (outside / inside): war
 # phases, as in a renovation drawing ("amarelos e vermelhos"): to build red, to demolish yellow
 PHASE_COLOURS = {"NEW": "#e03131", "DEMOLISH": "#f2c200", "EXISTING": "#7d7d7d", "TEMPORARY": "#3a7bd5"}
 PHASE_ORDER = ("EXISTING", "DEMOLISH", "NEW", "TEMPORARY")
+
+
+def read_from_rooms(doc, key, ids=None):
+    """(0.620) {GlobalId: value} of a rule read from the rooms round each element (READ_FROM_ROOMS): the thermal
+    envelope, the sound separations."""
+    if tuple(key) == ENVELOPE:
+        from . import thermal_envelope
+        return thermal_envelope.classify(doc, ids)
+    from . import sound_separations
+    return sound_separations.classify(doc, ids)
+
+
+def _own_colours(key):
+    return ENVELOPE_COLOURS if key == ENVELOPE else SOUND_COLOURS if key == SOUND else None
 
 
 def rule_label(key):
@@ -45,6 +64,12 @@ def value_label(value, key=None):
         return t("rules.ec3." + value)
     if key == ENVELOPE:                                 # (0.610)
         return t("rules.envelope." + (value or "none"))
+    if key == SOUND:                                    # (0.620) with what is asked, in dB
+        from . import sound_separations as sound
+        if value is None:
+            return t("rules.sound.none")
+        asked = sound.required()
+        return t("rules.sound." + value, db=asked[value], low=asked["facade_sensitive"])
     if value is None:
         return t("rules.no_value")
     if isinstance(value, bool):
@@ -65,8 +90,8 @@ def legend(values, key=None):
         lines = [(value_label(v, key), PHASE_COLOURS[v], sorted(groups[v])) for v in PHASE_ORDER if v in groups]
     elif key == EC3:                                    # (0.517) the bands in their order, their own colours
         lines = [(value_label(b, key), c, sorted(groups[b])) for b, _l, c in EC3_BANDS if b in groups]
-    elif key == ENVELOPE:                               # (0.610) the envelope's kinds, their own colours
-        lines = [(value_label(k, key), c, sorted(groups[k])) for k, c in ENVELOPE_COLOURS if k in groups]
+    elif _own_colours(key) is not None:                 # (0.610, 0.620) their kinds in order, their own colours
+        lines = [(value_label(k, key), c, sorted(groups[k])) for k, c in _own_colours(key) if k in groups]
     else:
         if all(isinstance(v, bool) for v in present) and present:
             colours = {True: YES, False: NO}
@@ -87,8 +112,8 @@ def cut_colours(values, key):
     keeps its hatch, as in a renovation drawing; with other rules, every element with a value."""
     if key == STATUS:
         return {g: PHASE_COLOURS[v] for g, v in values.items() if v in ("NEW", "DEMOLISH", "TEMPORARY")}
-    if key == ENVELOPE:                                 # (0.610) what is not part of it keeps its hatch
-        colours_ = dict(ENVELOPE_COLOURS)
+    if _own_colours(key) is not None:                   # (0.610) what is not part of it keeps its hatch
+        colours_ = dict(_own_colours(key))
         return {g: colours_[v] for g, v in values.items() if v in colours_}
     return {g: c for _label, c, guids in legend(values, key) if c != NO_VALUE for g in guids}
 

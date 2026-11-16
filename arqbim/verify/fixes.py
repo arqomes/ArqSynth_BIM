@@ -4,7 +4,8 @@ what it will do before it is done, and is one undo step:
     found = fix_for(doc, finding)      -> (words, do()) or None
 
 Fixes so far: a wall whose U is over the REH's highest → the catalogue's wall type that passes, of the nearest
-thickness (the ETICS or the cavity wall with insulation)."""
+thickness (the ETICS or the cavity wall with insulation); (0.621) a wall short of the RRAE's DnT,w → the catalogue's
+wall type that reaches it."""
 
 from ..i18n import lang, t
 from ..ifc import catalog
@@ -45,6 +46,61 @@ def _wall_u(doc, finding):
         bim.set_type(doc, guid, spec)
 
     return t("verify.fix.wall_type", name=name, u="{:.2f}".format(u).replace(".", ",")), do
+
+
+def spec_rw(spec):
+    """(0.621) A wall type's Rw (dB) as the program estimates it (ifc_data.sound_reduction): the catalogue's tested
+    value, else by its mass — two heavy leaves with wool between them a little more. None when a layer has no
+    density."""
+    from ..core import acoustics
+    if spec.key in catalog.SOUND:
+        return float(catalog.SOUND[spec.key])
+    masses = []
+    for key, thickness in spec.layers or ():
+        material = catalog.MATERIALS.get(key)
+        if material is None or not material.density or thickness <= 0:
+            return None
+        masses.append((thickness * material.density, thickness, material.name_pt))
+    rw = acoustics.mass_law(sum(m for m, _t, _n in masses))
+    if rw is None:
+        return None
+    for k, (_m, thickness, name) in enumerate(masses):
+        if thickness >= acoustics.CAVITY - 1e-9 and acoustics.absorbent(name) and \
+                sum(m for m, _t, _n in masses[:k]) >= acoustics.LEAF and \
+                sum(m for m, _t, _n in masses[k + 1:]) >= acoustics.LEAF:
+            rw += acoustics.CAVITY_BONUS
+            break
+    return float(int(round(rw)))
+
+
+def _wall_sound(doc, finding):
+    """(0.621) A wall between dwellings (or against a common area, a garage, a shop) short of the RRAE's DnT,w: the
+    catalogue's wall type that reaches it, of the nearest thickness — not a load-bearing one (that is the
+    engineer's)."""
+    guid = finding.subject.id
+    if finding.limit is None or finding.value is None or doc.get(guid) is None:
+        return None
+    e = doc.ifc.by_guid(guid)
+    now = doc.ifc.sound_reduction(e) if e is not None else None
+    if now is None:
+        return None
+    needed = now[0] + float(finding.limit) - float(finding.value)
+    try:
+        thickness = doc.ifc.wall_params(guid)[2]
+    except (ValueError, TypeError, AttributeError, RuntimeError, KeyError):
+        return None
+    passing = [(s, spec_rw(s)) for s in catalog.types() if s.kind == "wall" and not catalog.load_bearing_wall(s)]
+    passing = [(s, rw) for s, rw in passing if rw is not None and rw >= needed - 1e-9]
+    if not passing:
+        return None
+    spec, rw = min(passing, key=lambda p: (abs(p[0].thickness - thickness), -p[1]))
+    name = spec.name_pt if lang() == "pt" else spec.name_en
+
+    def do():
+        from ..model import bim
+        bim.set_type(doc, guid, spec)
+
+    return t("verify.fix.wall_sound", name=name, rw="{:.0f}".format(rw)), do
 
 
 def _fire(doc, finding):
@@ -92,6 +148,8 @@ def fix_for(doc, finding):
     rule = finding.rule
     if finding.status == "fail" and rule.measure == "u" and finding.subject.kind == "wall":
         return _wall_u(doc, finding)
+    if finding.status == "fail" and rule.measure == "dntw" and finding.subject.kind == "wall":      # (0.621)
+        return _wall_sound(doc, finding)
     if finding.status == "fail" and rule.measure == "velocidade" and finding.subject.kind == "pipe":
         return _pipe(doc, finding)
     # (0.614) a fire resistance short or not given: the one asked for, recorded

@@ -396,9 +396,18 @@ class Portugal(unittest.TestCase):
         self.assertEqual(sorted(failed), ["PT-DL163-3.3.4", "PT-DL163-4.9.1-compartimentos",
                                           "PT-DL163-4.9.1-entrada", "PT-RGEU-68"])
         self.assertEqual(len(failed["PT-DL163-4.9.1-compartimentos"]), 3)
-        # (0.423; 0.609: the REH; 0.614: the SCIE; 0.617: the DR 23/95 — Portugal's packs grow: these at least, all PT's)
+        # (0.423; 0.609: the REH; 0.614: the SCIE; 0.617: the DR 23/95; 0.621: the RRAE — Portugal's packs grow: these
+        # at least, all PT's)
         own = {p.id for p, own in result.packs if own}
-        self.assertTrue({"PT-RGEU", "PT-DL163", "PT-REH", "PT-SCIE", "PT-DR23-95", "PLANO", "MODELO"} <= own, own)
+        self.assertTrue({"PT-RGEU", "PT-DL163", "PT-REH", "PT-SCIE", "PT-DR23-95", "PT-RRAE", "PLANO", "MODELO"} <= own,
+                        own)
+        # (0.622) its façades: the living room's — two windows and the entrance door in its outer walls — just over
+        # the RRAE's 33 dB; the bedrooms' a little more
+        facades = {f.subject.name: f for f in result.findings if f.rule.id == "PT-RRAE-D2m-fachada"}
+        self.assertEqual(len(facades), 3)
+        self.assertTrue(all(f.status == "ok" for f in facades.values()), [f.value for f in facades.values()])
+        living = next(f for name, f in facades.items() if name.startswith("Sala"))
+        self.assertLess(living.value, min(f.value for name, f in facades.items() if not name.startswith("Sala")))
         self.assertTrue(all(i.startswith("PT-") or i in ("PLANO", "MODELO") for i in own), own)
         self.assertEqual({p.id for p, own in result.packs if not own}, {"BOAS-PRATICAS"})      # (0.422)
         passed = {f.rule.id for f in result.findings if f.status == "ok"}

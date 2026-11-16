@@ -2546,9 +2546,15 @@ class TypeDataIfc(unittest.TestCase):
         name, rows = bim.type_data(doc, spec)
         self.assertEqual(name, "Pset_WallCommon")
         self.assertEqual({r[0]: r[3] for r in rows}["LoadBearing"], True)
+        # (0.620) the sound insulation: the program's estimate by the wall's mass on each wall, until its type says
+        # its own — then the type's holds (the walls' estimate taken away); the type's cleared: the estimate back
+        from arqbim.ifc.ifc_data import own_values
+        self.assertEqual(own_values(doc.ifc.by_guid(a), "Pset_WallCommon")["AcousticRating"], "Rw ≈ 46 dB")
         bim.set_type_property(doc, spec, "AcousticRating", "Rw 45")
+        self.assertNotIn("AcousticRating", own_values(doc.ifc.by_guid(a), "Pset_WallCommon"))
+        self.assertEqual(ue.get_psets(doc.ifc.by_guid(a))["Pset_WallCommon"]["AcousticRating"], "Rw 45")
         bim.set_type_property(doc, spec, "AcousticRating", None)
-        self.assertNotIn("AcousticRating", ue.get_psets(doc.ifc.by_guid(a))["Pset_WallCommon"])
+        self.assertEqual(ue.get_psets(doc.ifc.by_guid(a))["Pset_WallCommon"]["AcousticRating"], "Rw ≈ 46 dB")
         _name, fresh = bim.type_data(doc, catalog.BY_KEY["parede_dry_10"])        # (not in the project)
         self.assertTrue(fresh and all(r[3] is None for r in fresh))
         self.assertEqual(doc.ifc.validate(express_rules=True), [])

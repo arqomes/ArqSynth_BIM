@@ -1000,6 +1000,8 @@ def bim_flow():
     design_options_flow()             # (0.615)
     water_size_flow()                 # (0.617)
     circuits_size_flow()              # (0.618)
+    validation_flow()                 # (0.619)
+    sound_flow()                      # (0.620)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13563,6 +13565,148 @@ def circuits_size_flow():
                                                              row["drop"] or 0.0))
 
 
+def validation_flow():
+    """0.619 — Analisar ▸ Relatório de validação…: the solver's nine textbook cases as a PDF (and an HTML page), the
+    message with how many and the largest difference."""
+    pdf_path = os.path.join(OUT, "619_validacao.pdf")
+    html_path = os.path.join(OUT, "619_validacao.html")
+    for path in (pdf_path, html_path):
+        if os.path.exists(path):
+            os.remove(path)
+    win.structure_validation(pdf_path)
+    pump(300)
+    win.structure_validation(html_path)
+    pump(200)
+    with open(html_path, encoding="utf-8") as f:
+        page = f.read()
+    check("relatorio_de_validacao", os.path.getsize(pdf_path) > 5000 and "9. Laje quadrada" in page
+          and "todos os casos dentro da tolerância" in page and win.ribbon_item("structure_validation") is not None,
+          "pdf={} bytes".format(os.path.getsize(pdf_path)))
+
+
+def sound_flow():
+    """0.620 — the sound insulation: two flats and a shop in a row. A wall selected: «Isolamento acústico: Rw ≈ 46 dB»
+    in its IFC data (the program's, in blue; its tip says by its mass); written by hand («Rw 55 dB»): kept. The
+    Graphic rules panel's «Separações acústicas (RRAE)»: the wall between the flats red, the shop's violet, the legend
+    with the decibels asked. Captured: 620_acustica.png, 620_acustica_propriedades.png."""
+    from arqbim.i18n import t as tr
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import graphic_rules as R
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    corners = [np.array(p) for p in ((0.0, 0, 0), (12.0, 0, 0), (12.0, 6, 0), (0.0, 6, 0))]
+    loop = B.add_wall_loop(doc, corners, spec)
+    first = B.add_wall(doc, np.array((4.0, 0, 0)), np.array((4.0, 6, 0)), spec)
+    second = B.add_wall(doc, np.array((8.0, 0, 0)), np.array((8.0, 6, 0)), spec)
+    B.add_room(doc, (2.0, 3.0), "Sala")
+    B.add_room(doc, (6.0, 3.0), "Quarto")
+    shop = B.add_room(doc, (10.0, 3.0), "Loja")
+    B.set_room_use(doc, [shop], "comercio")
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(200)
+    win.set_tool("select")
+    vp.set_selection({first})
+    pump(400)
+    edit = win.props.editors.get(("ifc", "AcousticRating"))
+    text = edit.text() if edit is not None else None
+    shown = text == "Rw ≈ 46 dB" and "220 kg" in edit.toolTip()
+    it = QtWidgets.QTreeWidgetItemIterator(win.props.tree)
+    while it.value():
+        if it.value().text(0) == tr("props.ifc_data", pset="Pset_WallCommon"):
+            win.props.tree.scrollToItem(it.value(), QtWidgets.QAbstractItemView.ScrollHint.PositionAtTop)
+            break
+        it += 1
+    pump(200)
+    shot("620_acustica_propriedades.png")
+    if edit is not None:
+        edit.setText("Rw 55 dB")
+        edit.editingFinished.emit()
+        pump(400)
+    by_hand = _psets_of(first).get("Pset_WallCommon", {}).get("AcousticRating") == "Rw 55 dB" \
+        and doc.ifc.sound_reduction(doc.ifc.by_guid(first)) == (55.0, "manual")
+    check("rw_nas_propriedades", shown and by_hand, "mostrado={} a_mao={} texto={}".format(shown, by_hand, text))
+    vp.set_selection(set())
+    win.apply_rule(R.SOUND)
+    pump(600)
+    shot("620_acustica.png")
+    labels = [win.rules_panel.legend.topLevelItem(k).text(0) for k in range(win.rules_panel.legend.topLevelItemCount())]
+    colours = (vp.colours.get(first), vp.colours.get(second))
+    check("separacoes_acusticas", colours == ("#e15759", "#b07aa1")
+          and any("Entre fogos" in x and "50 dB" in x for x in labels)
+          and any("Com comércio" in x and "58 dB" in x for x in labels)
+          and any("Com o exterior" in x for x in labels), "{} {}".format(labels, colours))
+    win.apply_rule(None)
+    pump(200)
+    # the plan's own «Colorir por ▸ Separações acústicas»: what is cut in the separations' colours
+    win._edit_view("view_rule", ("plan", doc.active_storey), R.SOUND)
+    pump(600)
+    shot("620_acustica_planta.png")
+    parts = set(vp._hatch_parts)
+    check("separacoes_na_planta", first in parts and second in parts, len(parts))
+    win._edit_view("view_rule", ("plan", doc.active_storey), None)
+    pump(200)
+    # (0.621) the RRAE in the Verifier — a third flat in place of the shop: the first wall has a tested value written by
+    # hand (55 dB) and passes; the second (20 cm of masonry between two dwellings) falls short: «Corrigir» gives it
+    # the double wall with mineral wool
+    from arqbim.verify import project as vproject
+    B.set_room_use(doc, [shop], "sala")
+    settings = dict(vproject.settings(doc))
+    settings.update(country="PT")
+    doc.ifc.set_verify_settings(settings)
+    doc.revision = getattr(doc, "revision", 0) + 1
+    win.ribbon_item("verify_panel").trigger()
+    pump(900)
+    panel = win.verify_panel
+    item = None
+    for k in range(panel.tree.topLevelItemCount()):
+        top = panel.tree.topLevelItem(k)
+        for j in range(top.childCount()):
+            if "Sons aéreos entre fogos (parede)" in top.child(j).text(0):
+                item = item or top.child(j)
+    guid = None
+    if item is not None:
+        panel.tree.setCurrentItem(item)
+        pump(200)
+        guid = panel.current().subject.id if panel.current() is not None else None
+    can = panel.fix_button.isEnabled()
+    words = panel.fix_button.toolTip()
+    shot("621_rrae_corrigir.png")
+    if can:
+        QtTest.QTest.mouseClick(panel.fix_button, Qt.MouseButton.LeftButton)
+        pump(600)
+    rw = doc.ifc.sound_reduction(doc.ifc.by_guid(guid)) if guid else None
+    check("rrae_corrigir", item is not None and guid == second and can and rw == (54.0, "mass"),
+          "linha={} parede_certa={} botão={} Rw={} dica={}".format(item is not None, guid == second, can, rw, words))
+    # (0.622) the façade: a window in the living room's outer wall — «Rw ≈ 31 dB» by its glazing in its Properties; the
+    # Verifier's «Isolamento sonoro da fachada» for the bedrooms and living rooms; the zone in the settings' dialog
+    from arqbim.ui.verify_settings import VerifySettings
+    south = next(g for g in loop if all(abs(p[1]) < 0.2 for p in doc.ifc.wall_axis(g)[:2]))
+    window = B.add_opening(doc, south, catalog.OPENING_BY_KEY["janela_120"], B.wall_frame(doc, south), 2.0, 1)
+    pump(300)
+    vp.set_selection({window})
+    pump(400)
+    edit = win.props.editors.get(("ifc", "AcousticRating"))
+    glass = (edit.text(), "vidro" in edit.toolTip()) if edit is not None else None
+    vp.set_selection(set())
+    pump(900)
+    from arqbim.verify import check as vcheck
+    found = [f for f in vcheck.check(doc, vproject.settings(doc)).findings if f.rule.id == "PT-RRAE-D2m-fachada"]
+    values = sorted(f.value for f in found if f.value is not None)
+    dialog = VerifySettings(win, vproject.settings(doc), 3.0)
+    zones = [dialog.acoustic.itemText(k) for k in range(dialog.acoustic.count())]
+    dialog.acoustic.setCurrentIndex(dialog.acoustic.findData("sensivel"))
+    chosen = dialog.values().get("acoustic_zone")
+    dialog.deleteLater()
+    shot("622_fachada.png")
+    check("rrae_fachada", glass == ("Rw ≈ 31 dB", True) and len(found) == 3 and all(f.status == "ok" for f in found)
+          and values[0] < values[-1] - 0.5 and chosen == "sensivel" and any("sensível" in z for z in zones),
+          "janela={} fachadas={} zonas={} escolhida={}".format(glass, values, zones, chosen))
+
+
 def clashes_flow():
     """0.149–0.150 — BIM ▸ Detetar conflitos…: a pipe through a beam; Procurar: one clash, «Novo»; «Ver» selects the
     two; «Aprovar»: «Aprovado»; «Criar nota BCF»: a note with the two elements; «Relatório…»: the HTML page."""
@@ -25091,6 +25235,21 @@ def demolish_flow():
     check("demolir_desfazer", len(walls) == 1 and doc.status_of(wall) == "EXISTING", len(walls))
     key(Qt.Key.Key_Escape)
     pump(100)
+    # (0.619) the right button's menu on a selection: «Demolir (ou voltar a existente)» and «Fase da seleção ▸»
+    vp.set_selection({wall})
+    pump(200)
+    win.selection_menu(200, 200)
+    pump(200)
+    menu = win._selection_menu
+    texts = [a.text() for a in menu.actions()]
+    action = next((a for a in menu.actions() if a.text() == "Demolir (ou voltar a existente)"), None)
+    menu.close()
+    if action is not None:
+        action.trigger()
+    pump(300)
+    check("demolir_no_menu_do_botao_direito", action is not None and "Fase da seleção" in texts
+          and doc.status_of(wall) == "DEMOLISH", "{} {}".format(texts[:8], doc.status_of(wall)))
+    vp.set_selection(set())
 
 
 def phase_gaps_flow():

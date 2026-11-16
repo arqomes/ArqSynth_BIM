@@ -2614,6 +2614,15 @@ _STRINGS = {
     "rules.envelope.enu": ("Em contacto com espaço não útil", "In contact with a non-useful space"),
     "rules.envelope.ground": ("Em contacto com o solo", "In contact with the ground"),
     "rules.envelope.none": ("Fora da envolvente", "Not part of the envelope"),
+    # (0.620) the sound separations, with what the RRAE asks of each
+    "rules.sound": ("Separações acústicas (RRAE)", "Sound separations (RRAE)"),
+    "rules.sound.commerce": ("Com comércio ou serviços — DnT,w ≥ {db} dB", "Against a shop or office — DnT,w ≥ {db} dB"),
+    "rules.sound.dwellings": ("Entre fogos — DnT,w ≥ {db} dB", "Between dwellings — DnT,w ≥ {db} dB"),
+    "rules.sound.garage": ("Com garagem coletiva — DnT,w ≥ {db} dB", "Against a shared garage — DnT,w ≥ {db} dB"),
+    "rules.sound.common": ("Com zona comum — DnT,w ≥ {db} dB", "Against a common area — DnT,w ≥ {db} dB"),
+    "rules.sound.facade": ("Com o exterior — D2m,nT,w ≥ {db} dB ({low} dB em zona sensível)",
+                           "Against the outside — D2m,nT,w ≥ {db} dB ({low} dB in a sensitive zone)"),
+    "rules.sound.none": ("Sem exigência acústica", "Nothing asked"),
     "rules.none": ("Nada (cores normais)", "Nothing (usual colours)"),
     "rules.other": ("Outra propriedade…", "Another property…"),
     "rules.class": ("Classe IFC", "IFC class"),
@@ -4836,6 +4845,85 @@ _STRINGS = {
     "info.trim_extend": ("«{name}» vai até «{b}» (ligada se a encontra). Ctrl+Z desfaz.",
                          "“{name}” goes to “{b}” (joined where it meets it). Ctrl+Z undoes."),
     "rib.small.trim_extend": ("Aparar a um limite", "Trim to boundary"),
+    # (0.619) the structural solver's validation
+    "act.structure_validation": ("Relatório de validação…", "Validation report…"),
+    "tip.structure_validation": ("Os casos de livro (vigas, consola, pórtico, tirante) calculados pelo motor do "
+                                 "programa e postos ao lado das respostas exatas — para anexar à memória de cálculo.",
+                                 "The textbook cases worked out by the program's solver beside their exact answers."),
+    "valid.title": ("Relatório de validação do cálculo estrutural", "Validation report of the structural solver"),
+    "valid.intro": ("ArqSynth BIM {version}. {n} casos com resposta conhecida, calculados pelo motor de barras do "
+                    "programa (o mesmo que «Analisar» usa) e comparados com as fórmulas exatas da Resistência dos "
+                    "Materiais. Tolerância: {tol} % nas barras; {plate} % na laje (calculada por uma malha de "
+                    "triângulos, que se aproxima da resposta exata à medida que a malha é mais fina).",
+                    "ArqSynth BIM {version}. {n} cases with a known answer, worked out by the program's bar solver "
+                    "(the one «Analyse» uses) and compared with the exact formulas. Tolerance: {tol} % for the bars; "
+                    "{plate} % for the slab (a mesh of triangles: nearer the answer as it gets finer)."),
+    "valid.case.plate": ("9. Laje quadrada apoiada nos quatro lados, carga uniforme (cascas)",
+                         "9. Square slab simply supported on four sides, UDL (shells)"),
+    "valid.what.plate": ("Timoshenko: flecha ao centro = 0,00406 qa⁴/D; momento ao centro = 0,0368 (1+ν) qa². Lado 4 m, "
+                         "espessura 0,20 m, ν = 0,2, q = 10 kN/m², malha de 16 × 16.",
+                         "Timoshenko: centre deflection = 0.00406 qa⁴/D; centre moment = 0.0368 (1+ν) qa². Side 4 m, "
+                         "thickness 0.20 m, ν = 0.2, q = 10 kN/m², a 16 × 16 mesh."),
+    "valid.q.deflection_plate": ("Flecha ao centro", "Centre deflection"),
+    "valid.q.m_plate": ("Momento ao centro", "Centre moment"),
+    "valid.verdict_ok": ("Resultado: todos os casos dentro da tolerância.", "Result: every case within tolerance."),
+    "valid.verdict_fail": ("Resultado: HÁ CASOS FORA DA TOLERÂNCIA — não use o cálculo sem os ver.",
+                           "Result: THERE ARE CASES OUT OF TOLERANCE — do not use the analysis without seeing them."),
+    "valid.data": ("Dados comuns: E = {e} GPa; secção {b} × {h} m; carga distribuída {q} kN/m; vão {span} m; carga "
+                   "pontual {p} kN.",
+                   "Common data: E = {e} GPa; section {b} × {h} m; distributed load {q} kN/m; span {span} m; point "
+                   "load {p} kN."),
+    "valid.col.quantity": ("Grandeza", "Quantity"), "valid.col.unit": ("Unidade", "Unit"),
+    "valid.col.expected": ("Exato", "Exact"), "valid.col.obtained": ("Programa", "Program"),
+    "valid.col.difference": ("Diferença", "Difference"),
+    "valid.case.simply_supported": ("1. Viga simplesmente apoiada, carga uniforme", "1. Simply supported beam, UDL"),
+    "valid.what.simply_supported": ("M = qL²/8; R = qL/2; flecha = 5qL⁴/(384EI).", "M = qL²/8; R = qL/2; δ = 5qL⁴/(384EI)."),
+    "valid.case.cantilever": ("2. Consola, carga uniforme", "2. Cantilever, UDL"),
+    "valid.what.cantilever": ("M = −qL²/2 no encastramento; R = qL; flecha na ponta = qL⁴/(8EI).",
+                              "M = −qL²/2 at the support; R = qL; tip deflection = qL⁴/(8EI)."),
+    "valid.case.cantilever_point": ("3. Consola, carga pontual na ponta", "3. Cantilever, point load at the tip"),
+    "valid.what.cantilever_point": ("M = −PL; flecha na ponta = PL³/(3EI).", "M = −PL; tip deflection = PL³/(3EI)."),
+    "valid.case.fixed_fixed": ("4. Viga biencastrada, carga uniforme", "4. Fixed-fixed beam, UDL"),
+    "valid.what.fixed_fixed": ("M = −qL²/12 nos apoios; M = qL²/24 a meio; flecha = qL⁴/(384EI).",
+                               "M = −qL²/12 at the supports; M = qL²/24 mid-span; δ = qL⁴/(384EI)."),
+    "valid.case.propped": ("5. Viga encastrada e apoiada, carga uniforme", "5. Propped cantilever, UDL"),
+    "valid.what.propped": ("M = −qL²/8 no encastramento; M máximo no vão = 9qL²/128; reação no apoio = 3qL/8.",
+                           "M = −qL²/8 at the fixed end; largest span M = 9qL²/128; prop reaction = 3qL/8."),
+    "valid.case.two_spans": ("6. Viga contínua de dois vãos iguais, carga uniforme",
+                             "6. Continuous beam of two equal spans, UDL"),
+    "valid.what.two_spans": ("M = −qL²/8 no apoio central; M máximo no vão = 9qL²/128; reações 0,375 qL e 1,25 qL.",
+                             "M = −qL²/8 at the middle support; span M = 9qL²/128; reactions 0.375 qL and 1.25 qL."),
+    "valid.case.tie": ("7. Tirante à tração", "7. Tie in tension"),
+    "valid.what.tie": ("N = P; alongamento = PL/(EA).", "N = P; stretch = PL/(EA)."),
+    "valid.case.portal": ("8. Pórtico encastrado com força horizontal no topo",
+                          "8. Fixed-base portal frame pushed sideways at its top"),
+    "valid.what.portal": ("Com k = (Iv/L)/(Ip/h): M na base = Hh(3k+1)/(2(6k+1)); M no nó = Hh·3k/(2(6k+1)); corte em "
+                          "cada pilar = H/2. H = 30 kN, h = 3 m, L = 6 m; barras sem deformação axial.",
+                          "With k = (Ib/L)/(Ic/h): base M = Hh(3k+1)/(2(6k+1)); knee M = Hh·3k/(2(6k+1)); shear in "
+                          "each column = H/2. H = 30 kN, h = 3 m, L = 6 m; no axial deformation."),
+    "valid.q.m_span": ("Momento máximo no vão", "Largest span moment"),
+    "valid.q.m_fixed": ("Momento no encastramento", "Moment at the fixed end"),
+    "valid.q.m_support": ("Momento no apoio central", "Moment at the middle support"),
+    "valid.q.reaction": ("Reação vertical", "Vertical reaction"),
+    "valid.q.reaction_prop": ("Reação no apoio simples", "Reaction at the prop"),
+    "valid.q.reaction_middle": ("Reação no apoio central", "Reaction at the middle support"),
+    "valid.q.reaction_end": ("Reação no apoio de extremidade", "Reaction at the end support"),
+    "valid.q.deflection": ("Flecha a meio vão", "Mid-span deflection"),
+    "valid.q.tip": ("Flecha na ponta", "Tip deflection"),
+    "valid.q.axial": ("Esforço axial", "Axial force"), "valid.q.stretch": ("Alongamento", "Stretch"),
+    "valid.q.m_foot": ("Momento na base do pilar", "Moment at the column's foot"),
+    "valid.q.m_knee": ("Momento no nó pilar–viga", "Moment at the knee"),
+    "valid.q.shear_column": ("Corte no pilar", "Shear in the column"),
+    "valid.limits": ("O que este relatório não cobre", "What this report does not cover"),
+    "valid.limits_text": ("Valida o motor linear elástico de barras e as cascas das lajes num caso simples. Não "
+                          "valida: as cargas que o programa tira do modelo (áreas de influência, vento, sismo), as "
+                          "lajes reais com vigas e pilares, as verificações pelos Eurocódigos nem as armaduras. Para essas, compare um projeto com outro "
+                          "programa de cálculo. O sismo é pelo método das forças laterais (sem análise modal).",
+                          "It validates the linear elastic bar solver. It does not validate: the loads the program "
+                          "takes from the model, the slabs as shells, the Eurocode checks or the reinforcement. For "
+                          "those, compare a project with another analysis program. Earthquake: lateral force method."),
+    "info.validation": ("Relatório de validação gravado em {f}: {n} casos, maior diferença {d} %.",
+                        "Validation report saved to {f}: {n} cases, largest difference {d} %."),
     # (0.617) the water supply's sizing (DR 23/95)
     "act.size_water": ("Dimensionar águas", "Size the water pipes"),
     "rib.short.size_water": ("Dimensionar", "Size"),
@@ -4966,6 +5054,16 @@ _STRINGS = {
                           "type (red in the changes). Ctrl+Z undoes."),
     "info.wall_up": ("«{name}» a demolir; o vão fecha-se com parede nova. Ctrl+Z desfaz.",
                      "“{name}” to demolish; its opening closed with a new wall. Ctrl+Z undoes."),
+    # (0.619) the right button's «Demolir»
+    "act.demolish_selection": ("Demolir (ou voltar a existente)", "Demolish (or back to existing)"),
+    "info.demolish_n": ("{n} elemento(s) a demolir, com as portas e janelas que têm. Ctrl+Z desfaz.",
+                        "{n} element(s) to demolish, with their doors and windows. Ctrl+Z undoes."),
+    "info.undemolish_n": ("{n} elemento(s) voltam a existente. Ctrl+Z desfaz.",
+                          "{n} element(s) back to existing. Ctrl+Z undoes."),
+    "info.demolish_new_left": ("{n} novo(s) ficaram como estavam (um elemento novo apaga-se).",
+                               "{n} new one(s) left as they were (a new element is deleted)."),
+    "err.demolish_new_all": ("Os elementos selecionados são novos: um elemento novo não se demole, apaga-se (Delete).",
+                             "The selected elements are new: a new element is not demolished, it is deleted."),
     "err.demolish_new": ("«{name}» é novo: um elemento novo não se demole, apaga-se (Delete).",
                          "“{name}” is new: a new element is not demolished, it is deleted (Delete)."),
     # split a wall, trim / extend to a corner (0.104)
@@ -5202,6 +5300,21 @@ _STRINGS = {
                        "Written by hand: the program leaves it (clear it to have the automatic value back)."),
     "ifcdata.type": ("Do tipo: vale para todos os elementos deste tipo.", "The type's: it holds for every element of "
                      "this type."),
+    # (0.620) where an estimated sound reduction index comes from
+    "ifcdata.rw_mass": ("Estimativa pela massa: {m} kg por m² (lei da massa). Vale para paredes e lajes maciças; "
+                        "se tiver o valor de um ensaio, escreva-o aqui (por exemplo «Rw 52 dB»).",
+                        "Estimated by its mass: {m} kg per m² (the mass law). It holds for solid walls and slabs; "
+                        "if you have a tested value, write it here (for instance «Rw 52 dB»)."),
+    "ifcdata.rw_glass": ("Estimativa pelo vidro (simples, duplo ou mais espesso) de uma janela bem vedada. Uma janela de "
+                         "correr isola menos; se tiver o valor do ensaio do fabricante, escreva-o aqui (por exemplo "
+                         "«Rw 34 dB»).",
+                         "Estimated by its glazing (single, double or thicker) for a window with good seals. A sliding "
+                         "window does worse; if you have the maker's tested value, write it here (for instance "
+                         "«Rw 34 dB»)."),
+    "ifcdata.rw_catalog": ("Valor habitual de ensaio para esta parede leve do catálogo (a massa, {m} kg por m², "
+                           "diria muito menos). A confirmar no relatório de ensaio do fabricante.",
+                           "The usual tested value for this light wall of the catalogue (its mass, {m} kg per m², "
+                           "would say far less). To confirm in the maker's test report."),
     # what the IFC data still miss (0.273)
     "act.missing_data": ("Dados IFC em falta…", "IFC data missing…"),
     "tip.missing_data": ("Antes de entregar: por classe e propriedade, quantos elementos ainda não têm valor; um "

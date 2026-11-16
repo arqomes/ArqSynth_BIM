@@ -2409,7 +2409,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             elif kind == "material":
                 material = _main_material(e)
                 value = material.Name if material is not None else None
-            elif kind in ("ec3", "envelope"):              # (0.517, 0.610: an analysis's, not the file's)
+            elif kind in ("ec3", "envelope", "sound"):              # (0.517, 0.610: an analysis's, not the file's)
                 value = None
             else:
                 psets = ifcopenshell.util.element.get_psets(e)
@@ -3161,6 +3161,10 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         info["psets"] = ifcopenshell.util.element.get_psets(e)
         info["ifc_data"] = self.ifc_data(guid)                         # (0.266) its standard set, all of it
         info["ifc_type_data"] = self.ifc_type_data(guid)               # (0.430) …and its type's, to go back to
+        if e.is_a("IfcWall") or e.is_a("IfcSlab") or e.is_a("IfcWindow"):   # (0.620, 0.622) where its Rw comes from
+            found = self.sound_reduction(e)
+            if found is not None:
+                info["sound"] = (found[0], found[1], None if e.is_a("IfcWindow") else self.surface_mass(e))
         return info
 
 

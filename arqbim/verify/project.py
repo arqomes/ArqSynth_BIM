@@ -20,8 +20,12 @@ CLIMATE_WINTER = {"": ("(por escolher)", "(to choose)"), "I1": ("I1 — inverno 
                   "I2": ("I2 — inverno moderado", "I2 — moderate winter"), "I3": ("I3 — inverno severo", "I3 — harsh winter")}
 CLIMATE_SUMMER = {"": ("(por escolher)", "(to choose)"), "V1": ("V1 — verão ameno", "V1 — mild summer"),
                   "V2": ("V2 — verão moderado", "V2 — moderate summer"), "V3": ("V3 — verão quente", "V3 — hot summer")}
+# (0.622) the RRAE's zones (Regulamento Geral do Ruído: the town's noise map) — the façade's least insulation
+ACOUSTIC_ZONES = {"": ("(por escolher: conta como mista)", "(to choose: counts as mixed)"),
+                  "mista": ("Zona mista (ou não classificada)", "Mixed zone (or not classified)"),
+                  "sensivel": ("Zona sensível", "Sensitive zone")}
 DEFAULTS = {"country": None, "packs": None, "building_use": "habitacao", "work": "nova", "height": None, "on": True,
-            "climate_winter": "", "climate_summer": ""}
+            "climate_winter": "", "climate_summer": "", "acoustic_zone": ""}
 
 
 def countries():

@@ -2883,7 +2883,11 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         scale = doc.ifc.unit_scale
         standard = info.get("ifc_data")
         if standard is not None and kind is not None:      # (0.266) its standard set: every property, in place
-            self._ifc_data_rows(guid, standard, scale, info.get("ifc_type_data") or {})
+            notes = {}
+            sound = info.get("sound")
+            if sound is not None and sound[1] in ("mass", "catalog", "glass"):   # (0.620) where the Rw comes from
+                notes["AcousticRating"] = t("ifcdata.rw_" + sound[1], m="{:.0f}".format(sound[2] or 0.0))
+            self._ifc_data_rows(guid, standard, scale, info.get("ifc_type_data") or {}, notes)
         for pset_name, props in sorted(info["psets"].items()):
             if pset_name in _INTERNAL_PSETS or (standard is not None and kind is not None
                                                 and pset_name == standard[0]):
@@ -2921,7 +2925,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self.editors["add_property"] = button
         self.tree.setCurrentItem(None)
 
-    def _ifc_data_rows(self, guid, standard, scale, of_type=None):
+    def _ifc_data_rows(self, guid, standard, scale, of_type=None, notes=None):
         """(0.266) The element's standard IFC set (Pset_…Common), every property of it: the ones set and the empty
         ones, each with its editor — a yes / no / "—" list, a list of the enumeration's values, a text, a number or a
         length (m). "—" or an empty field: not set (the program's value back, if it has one). Its words in
@@ -2935,6 +2939,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             label = t("ifcprop." + prop) if has("ifcprop." + prop) else prop
             item = self._row(label, "", group)
             tip = "{}.{}".format(pset_name, prop) + ("\n" + t("ifcdata." + how) if how else "")
+            if how == "auto" and (notes or {}).get(prop):               # (0.620: how the program got it)
+                tip += "\n" + notes[prop]
             item.setToolTip(0, tip)
             if how in ("auto", "type"):
                 item.setForeground(0, QtGui.QBrush(theme.colour("link" if how == "auto" else "muted")))

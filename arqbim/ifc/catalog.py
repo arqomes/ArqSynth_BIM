@@ -393,6 +393,12 @@ TYPES = (
     TypeSpec("parede_etics_6", "wall", "Parede alvenaria 20 cm com ETICS 6 cm", "Masonry wall 20 cm with ETICS 6 cm",
              layers=(("etics", 0.008), ("eps", 0.06), ("bloco", 0.20), ("reboco", 0.015)),
              functions=("finish1", "thermal", "structure", "finish1")),
+    # (0.621) the usual wall between dwellings: two leaves with mineral wool in the cavity (Rw about 54 dB: the RRAE's
+    # 50 dB between dwellings, as built)
+    TypeSpec("parede_dupla_la", "wall", "Parede dupla 15+15 com lã mineral 4 cm (entre fogos)",
+             "Cavity wall 15+15 with mineral wool 4 cm (between dwellings)",
+             layers=(("reboco", 0.015), ("bloco", 0.15), ("la", 0.04), ("bloco", 0.15), ("reboco", 0.015)),
+             functions=("finish1", "structure", "thermal", "substrate", "finish1")),
     # (0.342) load-bearing reinforced concrete walls (core.ec2.wall): all their thickness the structure
     TypeSpec("parede_betao_15", "wall", "Parede de betão armado 15 cm", "Reinforced concrete wall 15 cm",
              layers=(("concreto", 0.15),), functions=("structure",)),
@@ -526,6 +532,25 @@ GENERATION = 0                 # (0.315) counts each set_project: what was made 
 LAYERED = ("wall", "slab", "footing", "roof")          # made of layers; the others of a section (a profile)
 KINDS = ("wall", "slab", "roof", "column", "beam", "member", "footing", "pile", "pipe", "duct", "conduit")
 # (0.495: member — a brace, a purlin, another steel member)
+
+
+# (0.620) the catalogue's light double walls with their sound reduction index Rw (dB): what a test of such a wall
+# gives (one 12,5 mm board each side of 75 mm studs with mineral wool), far above what its mass alone says
+# (core/acoustics.mass_law) — a usual value, written from memory: to confirm in the maker's test report
+SOUND = {"parede_dry_10": 44.0}
+
+
+def tested_rw(name, thicknesses):
+    """(0.620) The Rw (dB) of the catalogue's type of this name — while its layers are still the catalogue's (their
+    thicknesses, in metres) —, or None."""
+    for key, rw in SOUND.items():
+        spec = _STARTER.get(key)
+        if spec is None or name not in (spec.name_pt, spec.name_en):
+            continue
+        if len(thicknesses) == len(spec.layers) and \
+                all(abs(float(a) - b) < 1e-4 for a, (_m, b) in zip(thicknesses, spec.layers)):
+            return rw
+    return None
 
 
 def types():

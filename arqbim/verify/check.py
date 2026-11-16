@@ -106,7 +106,11 @@ def subjects(ctx):
             props={"use": r.use, "external": r.external, "common": uses.is_common(r.use),
                    "typology": d.typology if d else None, "in_dwelling": d is not None,
                    "building_use": building_use, "bedroom_rank": ranks.get(g),
-                   "outside": model_checks.outside(r)}))                  # (0.431: a balcony need not be closed)
+                   "outside": model_checks.outside(r),                    # (0.431: a balcony need not be closed)
+                   # (0.622) the RRAE's façade: a bedroom or living area with a façade; the zone chosen in the
+                   # settings (none chosen: mixed, the more demanding)
+                   "protegido_ruido": ms.sound_protected(ctx, g),
+                   "zona_acustica": settings.get("acoustic_zone") or "mista"}))
     sides = facts.sides or dw.door_sides(facts.rooms.values(), facts.doors)
     for door in facts.doors:
         a, b = sides.get(door.guid, (None, None))
@@ -190,6 +194,8 @@ def subjects(ctx):
                  "zona_inverno": settings.get("climate_winter") or "", "zona_verao": settings.get("climate_summer") or "",
                  "a_demolir": ctx.doc.status_of(obj.id) == "DEMOLISH",
                  "categoria_risco": risk}                                   # (0.614: the SCIE)
+        if kind in ("wall", "slab"):                    # (0.621) what the RRAE asks of it, by the rooms on its sides
+            props["separacao"] = ms.sound_kind(ctx, obj.id) or ""
         if kind == "wall":
             props["exterior"] = _is_external(e)
             props["estrutural"] = _load_bearing(e)
@@ -357,6 +363,8 @@ def number(value, unit):
         return "—"
     if unit == "min":                                   # (0.614: a fire resistance, in whole minutes)
         return "{:.0f} min".format(float(value))
+    if unit == "dB":                                    # (0.620: a sound insulation, in whole decibels)
+        return "{:.0f} dB".format(float(value))
     if unit == "m/s":                                   # (0.617: a velocity)
         return "{:.2f} m/s".format(float(value)).replace(".", decimal_sep())
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())

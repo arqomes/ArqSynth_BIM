@@ -141,3 +141,54 @@ Conferir na **Lista Europeia de Resíduos** (Decisão 2014/955/UE), capítulo 17
 | Isolamentos | 17 06 04 |
 | Gesso | 17 08 02 |
 | Outros (mistura) | 17 09 04 |
+
+## 8. Acústica — RRAE e a estimativa do Rw (`arqbim/model/sound_separations.py`, `arqbim/core/acoustics.py`)
+
+Conferir no **RRAE** (DL 129/2002, na redação do DL 96/2008), artigo 5.º (edifícios habitacionais e mistos). A
+proteger: quartos e zonas de estar dos fogos.
+
+| Separação | Índice | Valor |
+|---|---|---|
+| Entre fogos | DnT,w mínimo | 50 dB |
+| Com zona de circulação comum | DnT,w mínimo | 48 dB |
+| Com garagem de parqueamento (coletiva) | DnT,w mínimo | 50 dB |
+| Com comércio, indústria, serviços ou diversão | DnT,w mínimo | 58 dB |
+| Com o exterior (fachada), zona mista | D2m,nT,w mínimo | 33 dB |
+| Com o exterior (fachada), zona sensível | D2m,nT,w mínimo | 28 dB |
+
+Os quatro mínimos entre compartimentos estão no pacote «RRAE» (`arqbim/regulamentos/PT/rrae.json`, mudam-se no editor de
+regulamentos), e os dois da fachada também (regra «Isolamento sonoro da fachada», pela zona acústica escolhida nas
+Definições da verificação).
+
+O programa ainda **não** aplica: os 40 dB do caminho de circulação vertical com elevador; o acréscimo de 3 dB nas
+fachadas com muita área de envidraçado; os sons de percussão (L'nT,w ≤ 60 dB; ≤ 50 dB sob comércio) — vêm com os
+passos seguintes do capítulo C.
+
+A estimativa do Rw de uma parede ou laje maciça pela massa por m² (m'), em `core/acoustics.py`:
+
+| Massa | Fórmula | Fonte a conferir |
+|---|---|---|
+| m' ≥ 150 kg/m² | Rw = 37,5 lg m' − 42 | EN ISO 12354-1, anexo B |
+| m' < 150 kg/m² | Rw = 16,6 lg m' + 5 (nunca mais do que a de cima aos 150) | prática corrente (lei da massa das paredes simples leves) |
+
+O cálculo entre compartimentos (0.621, `core/acoustics.py`):
+
+| O quê | Valor | Fonte a conferir |
+|---|---|---|
+| Transmissões marginais (R'w = Rw − K) | K = 3 dB | EN ISO 12354-1, método simplificado: 2 a 4 dB em junções rígidas entre elementos pesados de massa semelhante; mais com paredes ou lajes leves aos lados |
+| DnT,w = R'w + 10 lg(0,32 V / S) | T0 = 0,5 s | EN ISO 12354-1 |
+| Parede dupla com lã mineral na caixa de ar (≥ 3 cm, panos ≥ 80 kg/m²) | + 2 dB sobre a lei da massa | prática corrente; com poliestireno na caixa, nada |
+| Altura do compartimento sem laje por cima | 2,60 m | só para o volume |
+
+A fachada (0.622, `core/acoustics.py`):
+
+| O quê | Valor | Fonte a conferir |
+|---|---|---|
+| Janela de vidro simples (até 10 mm) | Rw 27 dB | catálogos de fabricantes; EN 12758 para o vidro |
+| Janela de vidro duplo (até 30 mm, 4/16/4) | Rw 31 dB | idem |
+| Janela de vidro mais espesso, laminado ou triplo | Rw 34 dB | idem |
+| Porta exterior não envidraçada (maciça, com vedantes) | Rw 28 dB | idem |
+| D2m,nT,w = R'w + 10 lg(V / 3S), fachada plana (ΔLfs = 0), sem transmissões marginais | — | EN ISO 12354-3 |
+
+Valor de ensaio habitual da parede leve do catálogo (`catalog.SOUND`): «Parede drywall 10 cm» (uma placa de 12,5 mm
+de cada lado, montantes de 75 mm com lã mineral) → **Rw 44 dB**. Conferir no relatório de ensaio do fabricante.

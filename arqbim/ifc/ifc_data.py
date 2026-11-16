@@ -17,9 +17,12 @@ import ifcopenshell.util.element
 import ifcopenshell.util.pset
 import numpy as np
 
+from ..core import acoustics
 from .edit import PARAM_PSET, _MISSING, _own_param
 
 api = ifcopenshell.api
+# (0.620) those whose sound insulation the program estimates — by their mass; (0.622) a window by its glazing
+SOUND_CLASSES = ("IfcWall", "IfcSlab", "IfcWindow")
 MANUAL = "DadosManuais"
 SHOWN_ELSEWHERE = {"Status"}        # (the phase: its own editor in the Properties)
 WALL_LIKE = ("wall", "curved_wall", "curtain_wall")
@@ -138,6 +141,19 @@ def _conductivity(material):
     return float(spec.conductivity) if spec is not None and spec.conductivity else None
 
 
+def _density(material):
+    """(0.620) A material's density (kg/m³, Pset_MaterialCommon.MassDensity), or None — without one in the file, the
+    library's for a material of that name (as its λ: _conductivity)."""
+    if material is None:
+        return None
+    value = ifcopenshell.util.element.get_psets(material).get("Pset_MaterialCommon", {}).get("MassDensity")
+    if isinstance(value, (int, float)) and value > 0:
+        return float(value)
+    from .catalog import material_by_name
+    spec = material_by_name(getattr(material, "Name", None))
+    return float(spec.density) if spec is not None and spec.density else None
+
+
 def _occurrence_class(type_class):
     """IfcWallType -> IfcWall (a type's elements' class, whose standard set it shares)."""
     return type_class[:-4] if type_class.endswith("Type") else type_class
@@ -183,7 +199,96 @@ class IfcDataMixin:
             out["ThermalTransmittance"] = self.thermal_transmittance(element)
         elif element.is_a("IfcWindow"):                                   # (0.613) a window's Uw, estimated
             out["ThermalTransmittance"] = self.window_u(element)
+        if any(element.is_a(cls) for cls in SOUND_CLASSES):               # (0.620) its Rw, estimated by its mass
+            name = common_pset(element.is_a())
+            own = own_values(element, name).get("AcousticRating") if name else None
+            if own is None or acoustics.is_estimate(own):                 # (what was written by hand: kept)
+                found = self.sound_reduction(element, own=False)
+                # its type's own value holds for it: the element's estimate taken away
+                out["AcousticRating"] = acoustics.label(found[0]) if found is not None and found[1] != "type" \
+                    else None
         return out
+
+    def surface_mass(self, element):
+        """(0.620) The mass per square metre (kg/m²) of a wall, slab or roof of layers — Σ thickness × density —, or
+        None (not of layers, or a layer's material without a density)."""
+        material = ifcopenshell.util.element.get_material(element, should_skip_usage=True)
+        if material is None or not material.is_a("IfcMaterialLayerSet") or not material.MaterialLayers:
+            return None
+        mass = 0.0
+        for layer in material.MaterialLayers:
+            density = _density(layer.Material)
+            if not density or not layer.LayerThickness:
+                return None
+            mass += float(layer.LayerThickness) * self.unit_scale * density
+        return mass
+
+    def sound_reduction(self, element, own=True):
+        """(0.620) The weighted sound reduction index Rw (dB) of a wall or slab and where it comes from: (Rw, how) —
+        how "manual" (its own AcousticRating, written by hand: the number in it), "type" (its type's), "catalog" (the
+        catalogue's tested value for a light wall of that type) or "mass" (estimated by its mass per square metre:
+        core/acoustics.mass_law) — or None when not known. own False: not what is written on the element itself."""
+        name = common_pset(element.is_a())
+        if name is not None:
+            mine = own_values(element, name).get("AcousticRating") if own else None
+            by_hand = mine is not None and (not acoustics.is_estimate(mine)
+                                            or name + ".AcousticRating" in self.manual_data(element))
+            if by_hand and acoustics.read(mine) is not None:
+                return acoustics.read(mine), "manual"
+            type_ = _type_of(element)
+            typed = own_values(type_, name).get("AcousticRating") if type_ is not None else None
+            if acoustics.read(typed) is not None:
+                return acoustics.read(typed), "type"
+        if element.is_a("IfcWindow") or element.is_a("IfcDoor"):          # (0.622) by its glazing ("glass"), a door
+            return self._opening_sound(element)                           # not glazed a usual value ("door")
+        material = ifcopenshell.util.element.get_material(element, should_skip_usage=True)
+        if material is not None and material.is_a("IfcMaterialLayerSet"):
+            from .catalog import tested_rw
+            type_ = _type_of(element)
+            tested = tested_rw(type_.Name if type_ is not None else None,
+                               [float(layer.LayerThickness or 0.0) * self.unit_scale
+                                for layer in material.MaterialLayers])
+            if tested is not None:
+                return float(tested), "catalog"
+        rw = acoustics.mass_law(self.surface_mass(element))
+        if rw is not None and self._absorbent_cavity(material):            # (0.621) two heavy leaves, wool between
+            rw += acoustics.CAVITY_BONUS
+        return (float(int(round(rw))), "mass") if rw is not None else None
+
+    def _opening_sound(self, element):
+        """(0.622) A window's or door's Rw estimated: (Rw, "glass") by its glazing's thickness when it is mostly glass
+        (core/acoustics.window_rw), (Rw, "door") for a door that is not; None for a window of another program."""
+        from ..core import joinery
+        try:
+            design = self.opening_design(element)
+        except Exception:                                   # noqa: BLE001 (a window from another program)
+            design = None
+        if design is None:
+            return (acoustics.DOOR_RW, "door") if element.is_a("IfcDoor") else None
+        s = self.unit_scale
+        width, height = float(element.OverallWidth or 0.0) * s, float(element.OverallHeight or 0.0) * s
+        try:
+            glazed = joinery.glazing_fraction(design, width, height) if width > 0 and height > 0 else 0.0
+        except Exception:                                   # noqa: BLE001
+            glazed = 0.0
+        if element.is_a("IfcDoor") and glazed < 0.3:
+            return acoustics.DOOR_RW, "door"
+        rw = acoustics.window_rw(getattr(design, "glass", None))
+        return (rw, "glass") if rw is not None else None
+
+    def _absorbent_cavity(self, material):
+        """(0.621) Is this a double wall with a sound-absorbing cavity: a layer of mineral wool (core/acoustics
+        .absorbent) at least CAVITY thick with a heavy leaf (LEAF kg/m² or more) on each side?"""
+        layers = list(material.MaterialLayers or ()) if material is not None and \
+            material.is_a("IfcMaterialLayerSet") else []
+        s = self.unit_scale
+        masses = [float(layer.LayerThickness or 0.0) * s * (_density(layer.Material) or 0.0) for layer in layers]
+        for k, layer in enumerate(layers):
+            if float(layer.LayerThickness or 0.0) * s >= acoustics.CAVITY - 1e-9 and \
+                    acoustics.absorbent(getattr(layer.Material, "Name", None)) and \
+                    sum(masses[:k]) >= acoustics.LEAF and sum(masses[k + 1:]) >= acoustics.LEAF:
+                return True
+        return False
 
     def window_u(self, element):
         """(0.613) A window's Uw (W/(m²·K)) estimated from its design (core/window_thermal.py), or None."""
@@ -277,6 +382,8 @@ class IfcDataMixin:
                         prop not in self.auto_properties(e):
                     self.set_property(e.GlobalId, pset_name, prop, None)
                 changed.append(e.GlobalId)
+        if prop == "AcousticRating":                    # (0.620) the type's own value: its elements' estimates give
+            self.fill_ifc_data(changed)                 # way to it (or come back when it is taken away)
         return changed
 
     def fill_ifc_data(self, guids):
@@ -553,6 +660,11 @@ class IfcDataMixin:
             out.add("IsExternal")
         if any(element.is_a(cls) for cls, _flow in FLOW):
             out.add("ThermalTransmittance")                         # (0.272)
+        if any(element.is_a(cls) for cls in SOUND_CLASSES):         # (0.620) unless written by hand before it was so
+            name = common_pset(element.is_a())
+            own = own_values(element, name).get("AcousticRating") if name else None
+            if own is None or acoustics.is_estimate(own):
+                out.add("AcousticRating")
         return out
 
     # ------------------------------------------------------------ what is missing (0.273)

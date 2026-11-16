@@ -1,0 +1,87 @@
+{
+  "id": "PT-RRAE",
+  "country": "PT",
+  "short": "RRAE",
+  "title": "Requisitos acústicos dos edifícios — sons aéreos: fachada e entre compartimentos (edifícios habitacionais e mistos)",
+  "instrument": "Decreto-Lei n.º 129/2002, de 11 de maio, na redação do Decreto-Lei n.º 96/2008, de 9 de junho (Regulamento dos Requisitos Acústicos dos Edifícios), artigo 5.º",
+  "published": "2008-06-09",
+  "source": "VALORES POR CONFIRMAR no Diário da República (RRAE, artigo 5.º, n.º 1, alíneas a), b), c) e d)). Escritos de memória em 2026-11-16, sem o texto oficial à frente.",
+  "status": "em_vigor",
+  "fallback": [],
+  "notes": "Uma estimativa para avisar cedo: o projeto de condicionamento acústico é do especialista. As separações leem-se dos ambientes de cada lado (os fogos vêm das portas). A proteger: quartos e zonas de estar. O DnT,w estima-se do Rw do elemento («Isolamento acústico» nas Propriedades: escrito à mão, do tipo ou estimado pela massa), menos 5 dB pelas transmissões marginais, mais 10 lg(0,32 V/S) — V o volume do compartimento recetor, S a área da separação. A fachada (D2m,nT,w): o Rw das paredes exteriores e o das janelas (estimado pelo vidro, ou o escrito nas Propriedades) juntos pela área de cada um, mais 10 lg(V/3S); sem zona escolhida conta como mista. Ainda não: os sons de percussão (L'nT,w), o acréscimo de 3 dB das fachadas muito envidraçadas, os 40 dB do caminho de circulação vertical com elevador. O que está a demolir não conta.",
+  "rules": [
+    {
+      "id": "PT-RRAE-D2m-fachada", "topic": "acustica.fachada", "article": "art. 5.º, n.º 1, al. a)",
+      "title": "Isolamento sonoro da fachada (quartos e zonas de estar)",
+      "text": "Entre o exterior do edifício e quartos ou zonas de estar dos fogos, o índice de isolamento sonoro a sons de condução aérea D2m,nT,w não pode ser inferior a 33 dB em zonas mistas (ou ainda não classificadas) nem a 28 dB em zonas sensíveis.",
+      "subject": "room", "where": {"protegido_ruido": true},
+      "measure": "d2mntw", "min_table": {"by": "zona_acustica", "values": {"mista": 33, "sensivel": 28}},
+      "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "O que manda é quase sempre a janela: vidro mais espesso ou laminado (6/16/4, 44.2/16/6), caixilho de batente em vez de correr, caixa de estore isolada, entradas de ar com atenuação. Se tiver o valor de ensaio da janela, escreva-o nas Propriedades dela, em Isolamento acústico (por exemplo «Rw 36 dB»). A zona (mista ou sensível) escolhe-se nas Definições da verificação."
+    },
+    {
+      "id": "PT-RRAE-DnTw-fogos-parede", "topic": "acustica.aereos.entre_fogos", "article": "art. 5.º, n.º 1, al. b)",
+      "title": "Sons aéreos entre fogos (parede)",
+      "text": "Entre compartimentos de um fogo, como locais emissores, e quartos ou zonas de estar de outro fogo, como locais recetores, o índice de isolamento sonoro a sons de condução aérea DnT,w não pode ser inferior a 50 dB.",
+      "subject": "wall", "where": {"separacao": "dwellings", "a_demolir": false},
+      "measure": "dntw", "min": 50, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Mais massa (betão armado de 20 cm, alvenaria maciça) ou parede dupla com caixa de ar e lã mineral; ou uma contra-parede de gesso cartonado com lã mineral de um dos lados. Se tiver o valor de um ensaio da parede, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-fogos-laje", "topic": "acustica.aereos.entre_fogos", "article": "art. 5.º, n.º 1, al. b)",
+      "title": "Sons aéreos entre fogos (laje)",
+      "text": "Entre compartimentos de um fogo, como locais emissores, e quartos ou zonas de estar de outro fogo, como locais recetores, o índice de isolamento sonoro a sons de condução aérea DnT,w não pode ser inferior a 50 dB.",
+      "subject": "slab", "where": {"separacao": "dwellings", "a_demolir": false},
+      "measure": "dntw", "min": 50, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Laje mais espessa (betão de 20 cm) ou teto falso de gesso cartonado com lã mineral por baixo. Se tiver o valor de um ensaio, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-comum-parede", "topic": "acustica.aereos.zona_comum", "article": "art. 5.º, n.º 1, al. c)",
+      "title": "Sons aéreos entre zona comum e fogo (parede)",
+      "text": "Entre locais de circulação comum do edifício, como locais emissores, e quartos ou zonas de estar dos fogos, como locais recetores, o índice DnT,w não pode ser inferior a 48 dB.",
+      "subject": "wall", "where": {"separacao": "common", "a_demolir": false},
+      "measure": "dntw", "min": 48, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Mais massa ou parede dupla com lã mineral; evitar quartos encostados à caixa de escada. Se tiver o valor de um ensaio da parede, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-comum-laje", "topic": "acustica.aereos.zona_comum", "article": "art. 5.º, n.º 1, al. c)",
+      "title": "Sons aéreos entre zona comum e fogo (laje)",
+      "text": "Entre locais de circulação comum do edifício, como locais emissores, e quartos ou zonas de estar dos fogos, como locais recetores, o índice DnT,w não pode ser inferior a 48 dB.",
+      "subject": "slab", "where": {"separacao": "common", "a_demolir": false},
+      "measure": "dntw", "min": 48, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Laje mais espessa ou teto falso com lã mineral. Se tiver o valor de um ensaio, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-garagem-parede", "topic": "acustica.aereos.garagem", "article": "art. 5.º, n.º 1, al. c)",
+      "title": "Sons aéreos entre garagem coletiva e fogo (parede)",
+      "text": "Quando o local emissor for uma garagem de parqueamento automóvel, o índice DnT,w para os quartos ou zonas de estar dos fogos não pode ser inferior a 50 dB.",
+      "subject": "wall", "where": {"separacao": "garage", "a_demolir": false},
+      "measure": "dntw", "min": 50, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Mais massa (betão armado de 20 cm) ou parede dupla com lã mineral. Se tiver o valor de um ensaio da parede, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-garagem-laje", "topic": "acustica.aereos.garagem", "article": "art. 5.º, n.º 1, al. c)",
+      "title": "Sons aéreos entre garagem coletiva e fogo (laje)",
+      "text": "Quando o local emissor for uma garagem de parqueamento automóvel, o índice DnT,w para os quartos ou zonas de estar dos fogos não pode ser inferior a 50 dB.",
+      "subject": "slab", "where": {"separacao": "garage", "a_demolir": false},
+      "measure": "dntw", "min": 50, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Laje mais espessa (betão de 20 cm) ou teto falso com lã mineral na garagem. Se tiver o valor de um ensaio, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-comercio-parede", "topic": "acustica.aereos.comercio", "article": "art. 5.º, n.º 1, al. d)",
+      "title": "Sons aéreos entre comércio ou serviços e fogo (parede)",
+      "text": "Entre locais do edifício destinados a comércio, indústria, serviços ou diversão, como locais emissores, e quartos ou zonas de estar dos fogos, como locais recetores, o índice DnT,w não pode ser inferior a 58 dB.",
+      "subject": "wall", "where": {"separacao": "commerce", "a_demolir": false},
+      "measure": "dntw", "min": 58, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Parede dupla pesada com caixa de ar e lã mineral, ou betão armado de 25 cm com contra-parede. Se tiver o valor de um ensaio da parede, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-DnTw-comercio-laje", "topic": "acustica.aereos.comercio", "article": "art. 5.º, n.º 1, al. d)",
+      "title": "Sons aéreos entre comércio ou serviços e fogo (laje)",
+      "text": "Entre locais do edifício destinados a comércio, indústria, serviços ou diversão, como locais emissores, e quartos ou zonas de estar dos fogos, como locais recetores, o índice DnT,w não pode ser inferior a 58 dB.",
+      "subject": "slab", "where": {"separacao": "commerce", "a_demolir": false},
+      "measure": "dntw", "min": 58, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Laje de betão de 25 cm ou mais, com teto falso de gesso cartonado e lã mineral na loja. Se tiver o valor de um ensaio, escreva-o em Propriedades ▸ Isolamento acústico."
+    }
+  ]
+}

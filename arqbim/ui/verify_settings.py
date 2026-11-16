@@ -48,6 +48,12 @@ class VerifySettings(QtWidgets.QDialog):
             combo.setToolTip(t("verify.settings.climate_tip"))
         form.addRow(t("verify.settings.climate_winter"), self.winter)
         form.addRow(t("verify.settings.climate_summer"), self.summer)
+        self.acoustic = QtWidgets.QComboBox()             # (0.622) the RRAE's zone: the façade's least insulation
+        for k in project.ACOUSTIC_ZONES:
+            self.acoustic.addItem(project.label(project.ACOUSTIC_ZONES, k, language), k)
+        self.acoustic.setCurrentIndex(max(0, self.acoustic.findData(settings.get("acoustic_zone") or "")))
+        self.acoustic.setToolTip(t("verify.settings.acoustic_tip"))
+        form.addRow(t("verify.settings.acoustic_zone"), self.acoustic)
         self.height = QtWidgets.QLineEdit("" if settings.get("height") is None else
                                           "{:.2f}".format(settings["height"]).replace(".", decimal_sep()))
         self.height.setPlaceholderText(t("verify.settings.height_auto", h=check_mod.number(auto_height, "m")))
@@ -218,6 +224,7 @@ class VerifySettings(QtWidgets.QDialog):
                 "good_practice": self.good_practice.isChecked(), "pdm": self.plan(),
                 "model_warnings": self.model_warnings.isChecked(),                  # (0.431)
                 "climate_winter": self.winter.currentData() or "",                  # (0.609)
+                "acoustic_zone": self.acoustic.currentData() or "",                 # (0.622)
                 "climate_summer": self.summer.currentData() or ""}
 
 

@@ -1664,6 +1664,16 @@ def _steel_report(a):
             (24, 26.5), (24, 20.5), (20, 20.5)], "steel")
 
 
+def _structure_validation(a):
+    """(0.619) The validation report: a page and a tick over a beam's moment diagram."""
+    _report(a, 3, 3)
+    a.line((18, 22), (30, 22), "ink", 1.2)
+    path = QtGui.QPainterPath(QtCore.QPointF(18, 22))
+    path.quadTo(24, 31, 30, 22)
+    a.path(path, None, "blue", 1.2)
+    _check(a, 25, 12, 5)
+
+
 def _verify_panel(a):
     a.poly([(4, 3), (24, 3), (24, 29), (4, 29)], "paper")
     for k in range(3):
@@ -2576,6 +2586,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "analyse": _analyse, "analytical": _analytical, "actions": _actions, "show_analytical": _show_analytical,
          "moments": _moments, "verify_ec2": _verify_ec2, "rebar_schedule": _rebar_schedule,
          "structure_quantities": _structure_quantities, "calc_report": _calc_report, "steel_report": _steel_report,
+         "structure_validation": _structure_validation,                                     # (0.619)
          "verify_panel": _verify_panel, "verify_settings": _verify_settings, "verify_sheet": _verify_sheet,
          "rules_editor": _rules_editor, "check_ifc": _check_ifc, "check_ids": _check_ids,
          "missing_data": _missing_data,
