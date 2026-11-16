@@ -7403,7 +7403,8 @@ class ImagesOnPaper(unittest.TestCase):
         other = images.placed("cima.png", "/tmp/cima.png", (400, 400), (0.0, 0.0), storey=upper)
         doc.execute(ImagesChange([], [seen, hidden, other], "Imagens"))
         plan = drawings.plan(doc, storey, "Planta")
-        self.assertEqual([entry[1] for entry in plan.images], ["/tmp/planta_antiga.png"])
+        self.assertEqual([os.path.normcase(entry[1]) for entry in plan.images],      # (0.603: on Windows, C:\tmp\…)
+                         [os.path.normcase(os.path.abspath("/tmp/planta_antiga.png"))])
         corners, _path, opacity, kept = plan.images[0]
         np.testing.assert_allclose(kept, corners)                                  # (not cropped: all of it)
         np.testing.assert_allclose(corners, seen.corners())
@@ -10670,8 +10671,9 @@ class GltfExport(unittest.TestCase):
         index of refraction; standing on the floor (its lowest point at 0), its middle over the origin."""
         import importlib.util
         import zipfile
-        if importlib.util.find_spec("pxr") is None:
-            self.skipTest("usd-core not installed")
+        from arqbim import libraries
+        if not libraries.usable(libraries.LIBRARIES["usdz"][0]):                                         # (0.603: or blocked on Windows)
+            self.skipTest("usd-core not installed or blocked")
         from pxr import Usd, UsdGeom, UsdShade
         from arqbim.i18n import t
         from arqbim.model import gltf_export, usdz_export
@@ -10736,6 +10738,9 @@ class GltfExport(unittest.TestCase):
         in SketchUp's SKP, read back with OpenSKP: a group an element, named, tagged «Storey - Paredes», its data in the
         «ArqSynth» dictionary; the faces whole (fewer than the triangles), the same area; inches inside, so the room's
         size in metres when read."""
+        from arqbim import libraries
+        if not libraries.usable("rhino3dm") or not libraries.usable("openskp"):                     # (0.603: or blocked on Windows)
+            self.skipTest("rhino3dm / openskp not installed or blocked")
         import openskp
         import rhino3dm
         from arqbim.i18n import t
@@ -10807,6 +10812,9 @@ class GltfExport(unittest.TestCase):
         in millimetres the size of a scale model (52 mm). Then into a new project: as a component where it was in the
         file — a type with a face set a material, each styled in its colour (the glass see-through), a copy there in
         those colours —; as a sketch: its faces whole, the same area."""
+        from arqbim import libraries
+        if not libraries.usable("rhino3dm") or not libraries.usable("openskp"):                     # (0.603: or blocked on Windows)
+            self.skipTest("rhino3dm / openskp not installed or blocked")
         from arqbim.model import cad3d_export, gltf_export, mesh_export, mesh_import
         doc = Document()
         spec = catalog.BY_KEY["parede_alv_20"]
@@ -10917,6 +10925,9 @@ sys.exit(0 if f.Write(sys.argv[1], 7) else 1)
         """0.351: a Rhino file in millimetres with a block placed twice (a box of a material, one moved 2 m and turned)
         and a surface saved without its mesh: the two copies read where they are, in metres, in the material's colour,
         the surface counted as left out."""
+        from arqbim import libraries
+        if not libraries.usable("rhino3dm"):                     # (0.603: or blocked on Windows)
+            self.skipTest("rhino3dm not installed or blocked")
         import subprocess
         import sys
         from arqbim.model import mesh_import

@@ -206,6 +206,9 @@ class RenderLook(unittest.TestCase):
     under: red high, blue low (the picture the right way up)."""
 
     def test_scene_and_render(self):
+        from arqbim import libraries
+        if not libraries.usable("mitsuba"):                     # (0.603: or blocked on Windows)
+            self.skipTest("mitsuba not installed or blocked")
         import json
         import subprocess
         from arqbim.model import render_scene

@@ -462,6 +462,9 @@ class RealisticRender(unittest.TestCase):
         np.testing.assert_allclose(cleaned[:, 50:], noisy[:, 50:], rtol=1e-5)               # (…the glass)
 
     def test_render(self):
+        from arqbim import libraries
+        if not libraries.usable("mitsuba"):                     # (0.603: or blocked on Windows)
+            self.skipTest("mitsuba not installed or blocked")
         import subprocess
         import tempfile
         from arqbim.model import render_scene

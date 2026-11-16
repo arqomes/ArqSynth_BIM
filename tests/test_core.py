@@ -903,8 +903,9 @@ class PointClouds(unittest.TestCase):
         import importlib.util
         import tempfile
         from arqbim.core import pointcloud
-        if importlib.util.find_spec("laspy") is None or importlib.util.find_spec("pye57") is None:
-            self.skipTest("laspy / pye57 not installed")
+        from arqbim import libraries
+        if not libraries.usable("laspy") or not libraries.usable("pye57"):       # (0.603: or blocked on Windows)
+            self.skipTest("laspy / pye57 not installed or blocked")
         import laspy
         import pye57
         xyz = np.array([(100001.0, 200002.0, 3.0), (99999.5, 200000.0, 0.01), (100000.0, 200000.0, 0.0)])
@@ -6469,8 +6470,9 @@ class Panorama(unittest.TestCase):
         import importlib.util
         import json
         import tempfile
-        if importlib.util.find_spec("mitsuba") is None:
-            self.skipTest("Mitsuba 3 not installed")
+        from arqbim import libraries
+        if not libraries.usable("mitsuba"):                                       # (0.603: or blocked on Windows)
+            self.skipTest("Mitsuba 3 not installed or blocked")
         from arqbim.model.render_scene import RenderScene
         from arqbim.render import path_tracer
         from PySide6 import QtGui

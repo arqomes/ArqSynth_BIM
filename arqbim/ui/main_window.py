@@ -15,6 +15,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from rendercanvas.qt import QRenderWidget
 
 from .. import __version__
+from .. import libraries
 from ..core import curves as core_curves
 from ..core import units as units_core
 from ..core.units import format_angle, format_length, parse_length, parse_lengths
@@ -6778,7 +6779,11 @@ class MainWindow(QtWidgets.QMainWindow):
         path = os.path.abspath(path)
         cloud = self.run_busy(lambda: cloud_model.cloud_of(path), t("clouds.reading", f=name))
         if cloud is None or not len(cloud):
-            self.message(t("err.cloud_read", f=name), warning=True)
+            what = {".laz": "laz", ".e57": "e57"}.get(os.path.splitext(name)[1].lower())
+            if what and not libraries.usable(libraries.LIBRARIES[what][0]):     # (0.603: blocked on Windows)
+                self.message(libraries.text(what), warning=True)
+            else:
+                self.message(t("err.cloud_read", f=name), warning=True)
             return None
         lo, hi = cloud.bounds()
         span = float((np.asarray(hi) - np.asarray(lo))[:2].max())
@@ -7720,6 +7725,10 @@ class MainWindow(QtWidgets.QMainWindow):
             return None
         except OSError as exc:
             self.message(t("err.model3d", f=file_name, e=exc), warning=True)
+            return None
+        except ImportError:                                 # (0.603: openskp / rhino3dm missing, or blocked on Windows)
+            what = "3dm" if file_name.lower().endswith(".3dm") else "skp"
+            self.message(libraries.text(what), warning=True)
             return None
         if how is None:
             answer = self._import_model_dialog(model)
@@ -8974,6 +8983,20 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.doc.get(i) is not None and self.doc.get(i).is_bim for i in changed)):
             self._refresh_tables_panel()
 
+    def _render_usable(self):
+        """(0.603) Can the realistic render run here? Mitsuba not installed: the Linux set-up's message; installed but
+        blocked (Windows' Smart App Control): which, and to open by WSL. On Windows the first time it is tried in a
+        separate process (a few seconds, with the busy window)."""
+        if not libraries.installed("mitsuba"):
+            self.message(t("info.render_missing"), warning=True)
+            return False
+        if libraries.on_windows() and "mitsuba" not in libraries._USABLE:
+            self.run_busy(lambda: libraries.usable("mitsuba"), t("lib.checking"))
+        if not libraries.usable("mitsuba"):
+            self.message(libraries.text("render"), warning=True)
+            return False
+        return True
+
     def run_busy(self, fn, label):
         """Run fn() in a worker thread; the window keeps drawing, with a progress window (no
         clicks meanwhile) if it takes more than 0,4 s. Returns its result (or raises its error)."""
@@ -9211,8 +9234,8 @@ class MainWindow(QtWidgets.QMainWindow):
         except ValueError:
             self.message(t("info.pdf_empty"), warning=True)
             return None
-        except ImportError:                                 # (0.371: usd-core not installed)
-            self.message(t("err.usd_missing"), warning=True)
+        except ImportError:                                 # (0.371: usd-core not installed; 0.603: or blocked)
+            self.message(libraries.text(kind if kind in ("usdz", "skp", "3dm") else "usdz"), warning=True)
             return None
         except OSError:
             self.message(t("err.image_write", f=os.path.basename(path)), warning=True)
@@ -9708,7 +9731,6 @@ class MainWindow(QtWidgets.QMainWindow):
         None: its view style's), `exposure` EV over the automatic, its grain filtered out or not — all asked when no
         width is given —, in a process of its own: its window (ui/render_dialog) shows the picture getting finer.
         Returns the window, or None."""
-        import importlib.util
         import tempfile
         from ..core import sun as core_sun
         from ..model import render_scene
@@ -9718,8 +9740,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if current is not None and current[0] == "sheet":
             self.message(t("info.image_sheet"), action=self.act_sheets_pdf)
             return None
-        if importlib.util.find_spec("mitsuba") is None:
-            self.message(t("info.render_missing"), warning=True)
+        if not self._render_usable():
             return None
         vp = self.viewport
         if self.tool is not None and self.tool.name not in QUIET_TOOLS:
@@ -9775,7 +9796,6 @@ class MainWindow(QtWidgets.QMainWindow):
         inside a room, at eye height —, looking (level) where it looks; asked its name, size and quality when no width
         is given. Its picture is kept beside the project (model/panoramas.py), and it goes to the ArqSynth
         Presentation as a 360° point on the plans of its storey. Returns the render's window, or None."""
-        import importlib.util
         import tempfile
         from ..model import panoramas as panoramas_model
         from ..model import render_scene
@@ -9789,8 +9809,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if not self.doc.path:
             self.message(t("info.panorama_save"), warning=True, action=self.act_save)
             return None
-        if importlib.util.find_spec("mitsuba") is None:
-            self.message(t("info.render_missing"), warning=True)
+        if not self._render_usable():
             return None
         if self.tool is not None and self.tool.name not in QUIET_TOOLS:
             self.set_tool("select")

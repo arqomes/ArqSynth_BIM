@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.603.0 — 2026-11-16
+
+- **Correções encontradas na análise «satisfaz um arquiteto e engenheiro?»** (capítulo J de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`, o plano novo dos recursos que faltam).
+  - **Funções que não funcionam no arranque pelo Windows dizem porquê.** O Smart App Control do Windows bloqueia
+    algumas bibliotecas: o render realista e o panorama 360°, gravar em USDZ, ler e gravar ficheiros do Rhino e as
+    nuvens de pontos LAZ e E57. Antes aparecia «não está instalada», um erro técnico («DLL load failed») ou nada. Agora
+    a mensagem diz qual é a função, que biblioteca está bloqueada, e que se abre o programa pelo «ArqSynth BIM.bat»
+    (Linux do Windows) para a usar. Na primeira vez que se pede o render pelo Windows, o programa leva alguns
+    segundos a ver se ele pode correr («A ver se o render realista pode correr neste arranque…»). No Linux do Windows
+    nada muda.
+  - **Textos pequenos nos desenhos feitos sem ecrã, no Windows.** Quando o programa desenha sem janela (os desenhos
+    pedidos pela IA, os testes) não encontrava as fontes do Windows e os textos muito pequenos ficavam em branco — por
+    exemplo o «‹Dono de obra›» cinzento de um campo vazio do carimbo. Passa a usar a pasta das fontes do sistema. Na
+    janela do programa já estava bem.
+  - **Testes.** Os testes do render, do USDZ, do Rhino, do SketchUp e das nuvens LAZ/E57 saltam, com o motivo, quando
+    a biblioteca não carrega (antes falhavam no Windows). O teste das imagens no papel aceita o caminho à maneira do
+    Windows. Novo `tests/test_libraries.py`.
+
 ## 0.602.0 — 2026-11-16
 
 - **O programa corre diretamente no Windows, e a planta deixa de refazer o que não mudou.** O dono, depois de

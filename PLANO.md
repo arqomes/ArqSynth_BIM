@@ -2039,6 +2039,42 @@ Ordem proposta: 1 → 2 → 3 (é aqui que já se usa a sério) → 4 → 7 → 
 captura e passos de teste para o dono. Por decidir com o dono antes de começar: (a) se o resultado deve mesmo ser
 uma Superfície paramétrica (proposta acima) ou um elemento próprio «Forma orgânica»; (b) a ordem dos passos.
 
+### Os recursos que faltam ao arquiteto e ao engenheiro (pedido do dono do projeto, 2026-11-16)
+«Faça planos para adicionar os recursos que faltam e devem ser simples de manejar e intuitivos.» Saiu da análise
+«satisfaz um arquiteto e engenheiro?» feita sobre a 0.602. O plano inteiro, com os passos de cada capítulo, está em
+**docs/PLANO-RECURSOS-EM-FALTA.md**. Começa por um «contrato da simplicidade»:
+- não perguntar nada para começar (deduzir do que está desenhado);
+- um botão por especialidade na aba Analisar;
+- tudo no rodapé e no painel do Verificador;
+- cores de um clique na vista e o resultado nas Propriedades;
+- «Corrigir» quando a resposta é única;
+- regras em JSON «a confirmar»;
+- menos de 50 ms por edição.
+
+Capítulos, pela ordem proposta:
+1. ~~**J** — correções pequenas: o carimbo no Windows, um teste com caminho do Linux, as bibliotecas bloqueadas no
+   Windows (também o USDZ).~~ (0.603.0)
+2. **A** — fases de obra: acabar o que existe desde a 0.45 (fase com que se desenha, ferramenta Demolir, vãos novos em
+   paredes existentes, quadros e medições por fase).
+3. **B** — térmica pelo REH (materiais térmicos, zona climática, envolvente desenhada sozinha, vãos, pontes térmicas,
+   requisitos e ficha).
+4. **D** — incêndio pela SCIE (categoria de risco, resistência ao fogo, caminhos de evacuação, equipamentos, ficha de
+   segurança).
+5. **C** — acústica pelo RRAE (Rw pela massa, separações, fachada, percussão).
+6. **E** — variantes de projeto.
+7. **F** — dimensionamento das águas, esgotos e pluviais (DR 23/95).
+8. **G** — elétrica pelas RTIEBT (cabos, proteções, volumes das casas de banho, unifilar).
+9. **I** — estrutura: casos de validação, exportar e comparar noutro programa, EC7 completo, análise modal do EC8,
+   EC5.
+10. **H** — ITED.
+
+Por decidir com o dono antes de começar:
+- a ordem;
+- os regulamentos equivalentes de Cabo Verde;
+- a estimativa da classe energética;
+- o engenheiro parceiro para validar a estrutura;
+- o caminho para as bibliotecas bloqueadas no Windows.
+
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

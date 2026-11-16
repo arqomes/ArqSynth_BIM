@@ -7850,6 +7850,21 @@ _STRINGS = {
                             "Augmented reality USDZ, iPhone and iPad (*.usdz)"),
     "err.usd_missing": ("Para gravar em USDZ é preciso a biblioteca usd-core, que não está instalada.",
                         "Saving as USDZ needs the usd-core library, which is not installed."),
+    # (0.603) a command whose library does not load (arqbim/libraries.py)
+    "lib.blocked": ("{what} não funciona no arranque pelo Windows: o Smart App Control do Windows bloqueia a "
+                    "biblioteca {lib}. Para usar, abra o programa pelo «ArqSynth BIM.bat» (Linux do Windows).",
+                    "{what} does not work when opened on Windows: Windows' Smart App Control blocks the {lib} "
+                    "library. To use it, open the program by «ArqSynth BIM.bat» (the Linux of Windows)."),
+    "lib.missing": ("{what} precisa da biblioteca {lib}, que não está instalada.",
+                    "{what} needs the {lib} library, which is not installed."),
+    "lib.checking": ("A ver se o render realista pode correr neste arranque…",
+                     "Checking whether the realistic render can run here…"),
+    "lib.what.render": ("O render realista", "The realistic render"),
+    "lib.what.usdz": ("Gravar em USDZ", "Saving as USDZ"),
+    "lib.what.skp": ("Ler e gravar ficheiros do SketchUp", "Reading and saving SketchUp files"),
+    "lib.what.3dm": ("Ler e gravar ficheiros do Rhino", "Reading and saving Rhino files"),
+    "lib.what.laz": ("Ler nuvens de pontos LAZ", "Reading LAZ point clouds"),
+    "lib.what.e57": ("Ler nuvens de pontos E57", "Reading E57 point clouds"),
     "model3d.scale": ("A escala da maqueta (em milímetros):", "The scale model's scale (in millimetres):"),
     # (0.351) 3D models brought in
     "act.import_model": ("Importar modelo 3D…", "Import 3D model…"),
