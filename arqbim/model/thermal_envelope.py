@@ -6,6 +6,8 @@ verify/reader.py), never drawn apart:
 - "enu": a useful room on one side, a non-useful space on the other (espaço não útil: a garage, a common staircase,
   a store outside the dwelling) — its heat loss reduced by the REH's btr;
 - "ground": a slab on the ground (the lowest storey's, at its level);
+- (0.626) a slab between storeys: "exterior" with a useful room on one side and nothing on the other (a terrace over a
+  room, a room over an open passage), "enu" between a useful room and a non-useful space (a room over a garage);
 - None: not part of it (between two useful rooms, between two non-useful spaces).
 
 A project with no rooms yet: its walls by IsExternal (outside or not), its roofs outside. The roofs are always on the
@@ -44,6 +46,47 @@ def _rooms_by_storey(facts):
             poly = shapely.make_valid(poly)
         shapely.prepare(poly)
         out.setdefault(room.storey, []).append((g, poly))
+    return out
+
+
+OVERLAP = 0.5                               # m²: two rooms one over the other share at least this much of a slab
+
+
+def slab_sides(o, levels, rooms):
+    """(0.626) What a slab (or roof) has over and under it: [(the room over it or None, the room under it or None, the
+    area in plan they share within its box, m²)] — None: no room there (the outside, or the ground). levels: the
+    storeys [(level, GlobalId)] in order; rooms: _rooms_by_storey. [] for a slab on the ground with no room over it."""
+    import shapely
+    bounds = o.mesh.bounds() if getattr(o, "mesh", None) is not None else None
+    if bounds is None:
+        return []
+    lo, hi = np.asarray(bounds[0], dtype=float), np.asarray(bounds[1], dtype=float)
+    roof = o.ifc_class == "IfcRoof"
+    upper = None if roof else min((s for s in levels if abs(s[0] - hi[2]) < 0.6),
+                                  key=lambda s: abs(s[0] - hi[2]), default=None)
+    ceiling = upper[0] if upper is not None else float(lo[2])
+    lower = max((s for s in levels if s[0] < ceiling - 1.0), default=None)
+    box = shapely.box(float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1]))
+    above = [(r, poly.intersection(box)) for r, poly in rooms.get(upper[1], [])] if upper is not None else []
+    above = [(r, part) for r, part in above if not part.is_empty and part.area >= OVERLAP]
+    below = [(r, poly.intersection(box)) for r, poly in rooms.get(lower[1], [])] if lower is not None else []
+    below = [(r, part) for r, part in below if not part.is_empty and part.area >= OVERLAP]
+    out = []
+    for under, part in below:
+        covered = []
+        for over, top in above:
+            shared = part.intersection(top)
+            if not shared.is_empty and shared.area >= OVERLAP:
+                covered.append(top)
+                out.append((over, under, float(shared.area)))
+        bare = part.difference(shapely.unary_union(covered)).area if covered else part.area
+        if bare > max(1.0, 0.3 * part.area):                # (nothing over it)
+            out.append((None, under, float(bare)))
+    for over, part in above:                                # (a room with nothing under it)
+        under_it = [low for _r, low in below if not part.intersection(low).is_empty]
+        bare = part.difference(shapely.unary_union(under_it)).area if under_it else part.area
+        if bare > max(1.0, 0.3 * part.area):
+            out.append((over, None, float(bare)))
     return out
 
 
@@ -86,6 +129,8 @@ def classify(doc, ids=None):
             out[g] = "exterior" if value else None
     levels = {g: z for g, _n, z in doc.storeys()}
     low = min(levels.values()) if levels else 0.0
+    ordered = sorted((float(z), g) for g, z in levels.items())
+    rooms = _rooms_by_storey(facts) if facts.rooms else {}
     for o in objs:
         if o.ifc_class == "IfcRoof":
             out[o.id] = "exterior"
@@ -94,4 +139,14 @@ def classify(doc, ids=None):
             top = float(np.asarray(o.mesh.bounds()[1])[2])
             if level is not None and abs(level - low) < 1e-6 and abs(top - level) < 0.35:
                 out[o.id] = "ground"
+            elif rooms:                                     # (0.626) between storeys: by the rooms over and under it
+                found = set()
+                for over, under in ((a, b) for a, b, _area in slab_sides(o, ordered, rooms)):
+                    kinds = {_room_kind(facts, over) if over is not None else "outside",
+                             _room_kind(facts, under) if under is not None else "outside"}
+                    if "useful" in kinds and "outside" in kinds:
+                        found.add("exterior")               # (a terrace over a room, a room over an open passage)
+                    elif "useful" in kinds and "enu" in kinds:
+                        found.add("enu")                    # (a room over a garage)
+                out[o.id] = "exterior" if "exterior" in found else "enu" if "enu" in found else None
     return out

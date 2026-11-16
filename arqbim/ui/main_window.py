@@ -460,6 +460,7 @@ class MainWindow(QtWidgets.QMainWindow):
         vpanel.on_except, vpanel.on_settings = self.verify_exception, lambda: self.verify_settings()
         vpanel.on_other = lambda name: self.ribbon_item(name).trigger()
         vpanel.on_sheet = lambda: self.verify_sheet()                   # (0.425)
+        vpanel.on_fixed = lambda n, rule: self.message(t("verify.panel.fixed_msg", n=n, rule=rule))     # (0.626)
         self.verifier.on_panel = self.show_verify_panel
         self.verifier.on_result = lambda result: vpanel.show_result(self.doc, result)
         self.panels_menu.addAction(vpanel.toggleViewAction())

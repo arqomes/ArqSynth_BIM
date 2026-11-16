@@ -31,6 +31,7 @@ class VerifyPanel(QtWidgets.QDockWidget):
         self.on_settings = None         # fn()
         self.on_other = None            # fn(name): another of the program's checks
         self.on_sheet = None            # fn(): (0.425) the verification sheet
+        self.on_fixed = None            # fn(how many, the rule's title): (0.626) «Corrigir todos» done
         self.result, self.doc = None, None
         self._findings = {}
         body = QtWidgets.QWidget()
@@ -51,6 +52,10 @@ class VerifyPanel(QtWidgets.QDockWidget):
         # (0.611) «Corrigir»: when the finding has one answer (verify/fixes.py) — its words on the button's tip
         self.fix_button = QtWidgets.QPushButton(t("verify.panel.fix"))
         self.fix_button.clicked.connect(lambda: self._act("fix"))
+        # (0.626) «Corrigir todos»: the same fix for every result of the rule selected — one undo step
+        self.fix_all_button = QtWidgets.QPushButton(t("verify.panel.fix_all", n=0))
+        self.fix_all_button.clicked.connect(lambda: self._act("fix_all"))
+        self.fix_all_button.setVisible(False)
         self.settings_button = QtWidgets.QPushButton(t("verify.menu.settings"))
         self.settings_button.clicked.connect(lambda: self.on_settings and self.on_settings())
         self.other_button = QtWidgets.QPushButton(t("verify.panel.other"))
@@ -61,8 +66,8 @@ class VerifyPanel(QtWidgets.QDockWidget):
         self.sheet_button = QtWidgets.QPushButton(t("verify.panel.sheet"))          # (0.425)
         self.sheet_button.setToolTip(t("tip.verify_sheet"))
         self.sheet_button.clicked.connect(lambda: self.on_sheet and self.on_sheet())
-        for w in (self.filter, self.group, self.fix_button, self.why_button, self.except_button, self.settings_button,
-                  self.sheet_button, self.other_button):
+        for w in (self.filter, self.group, self.fix_button, self.fix_all_button, self.why_button, self.except_button,
+                  self.settings_button, self.sheet_button, self.other_button):
             row.addWidget(w)
         row.addStretch(1)
         layout.addLayout(row)
@@ -173,6 +178,19 @@ class VerifyPanel(QtWidgets.QDockWidget):
         found = self._fix(f)
         self.fix_button.setEnabled(found is not None)
         self.fix_button.setToolTip(found[0] if found is not None else t("verify.panel.fix_none"))
+        alike = self._fixable_alike(f) if found is not None else []
+        self.fix_all_button.setVisible(len(alike) > 1)      # (0.626: only when there is more than this one)
+        self.fix_all_button.setText(t("verify.panel.fix_all", n=len(alike)))
+        self.fix_all_button.setToolTip(t("verify.panel.fix_all_tip", rule=f.rule.title) if f is not None else "")
+
+    def _fixable_alike(self, f):
+        """(0.626) The results of the same rule as `f` that have a one-click fix (those not excepted, failing or not
+        known), `f` first."""
+        if f is None:
+            return []
+        same = [x for x in self._findings.values() if x.rule.id == f.rule.id and x is not f
+                and x.status in ("fail", "unknown") and not x.excepted]
+        return [x for x in [f] + same if self._fix(x) is not None]
 
     def _fix(self, f):
         """(0.611) The finding's one-click fix (words, do()) or None."""
@@ -199,6 +217,19 @@ class VerifyPanel(QtWidgets.QDockWidget):
             if found is not None:
                 found[1]()
             return
+        if what == "fix_all":                               # (0.626) every result of its rule, one undo step
+            alike = self._fixable_alike(f)
+            mark = self.doc.undo_mark()
+            done = 0
+            for x in alike:
+                found = self._fix(x)                        # (asked again: the fixes before it may have settled it)
+                if found is not None:
+                    found[1]()
+                    done += 1
+            self.doc.join_since(mark, t("verify.panel.fix_all_done", n=done, rule=f.rule.title))
+            if self.on_fixed is not None:
+                self.on_fixed(done, f.rule.title)
+            return
         if what == "why" and self.on_why is not None:
             self.on_why(f)
         elif what == "except" and self.on_except is not None:
@@ -221,6 +252,9 @@ class VerifyPanel(QtWidgets.QDockWidget):
         found = self._fix(f)
         if found is not None:                               # (0.611)
             menu.addAction(t("verify.panel.fix") + ": " + found[0], lambda: self._act("fix", f))
+            alike = self._fixable_alike(f)                  # (0.626)
+            if len(alike) > 1:
+                menu.addAction(t("verify.panel.fix_all", n=len(alike)), lambda: self._act("fix_all", f))
         menu.addAction(t("verify.strip.why"), lambda: self._act("why", f))
         if f.status == "fail":
             menu.addAction(t("verify.panel.unexcept") if f.excepted else t("verify.panel.except"),

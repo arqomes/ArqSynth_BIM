@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.626.0 — 2026-11-16
+
+- **Verificação: «Corrigir todos»** (capítulo D, passo 2 — «aplicar o exigido de uma vez» —, e vale para todas as
+  regras com correção). Ao selecionar um resultado que tem **Corrigir**, se houver mais resultados da mesma regra
+  com correção aparece ao lado o botão **Corrigir todos (N)**: aplica a todos, e **um só Ctrl+Z desfaz tudo**. Também
+  no menu do botão direito sobre o resultado.
+  - Exemplos: a resistência ao fogo exigida escrita em todos os tipos de pilar; o tipo de parede que cumpre o U em
+    todas as paredes exteriores; o diâmetro certo em todos os tubos de água.
+- **Envolvente térmica: as lajes entre pisos** (resto do capítulo B, passo 3). «Colorir por ▸ Envolvente térmica»
+  passa a classificar também as lajes pelos ambientes de cima e de baixo: um terraço por cima de uma sala, ou uma
+  sala por cima de uma passagem aberta — **exterior** (vermelho); uma sala por cima de uma garagem — **espaço não
+  útil** (azul); entre dois compartimentos úteis — fora da envolvente.
+- **Render realista no Windows:** quando o Windows bloqueia uma peça do motor de render a meio (aconteceu com o
+  vidro e a água), a janela do render diz por palavras o que se passa e como contornar (abrir pelo «ArqSynth
+  BIM.bat»), em vez do erro da biblioteca.
+- Testes: `tests/test_thermal.py` (lajes na envolvente), `tests/test_libraries.py` (peça bloqueada) e a verificação
+  `corrigir_todos` na janela real.
+
 ## 0.625.0 — 2026-11-16
 
 - **Caminhos de evacuação: por vista e no papel** (resto do capítulo D, passo 3).

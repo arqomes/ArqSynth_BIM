@@ -239,6 +239,8 @@ class RenderLook(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         done = subprocess.run(path_tracer.command(npz, out, 40, 40, 8), cwd=root, capture_output=True, text=True,
                               timeout=300, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+        if done.returncode != 0 and libraries.blocked(done.stderr):          # (0.626: Windows blocked a plugin of it)
+            self.skipTest("a Mitsuba plugin is blocked by Windows")
         self.assertEqual(done.returncode, 0, done.stderr[-800:])
         image = QtGui.QImage(out)
         high, low = QtGui.QColor(image.pixel(20, 12)), QtGui.QColor(image.pixel(20, 28))
@@ -253,6 +255,8 @@ class RenderLook(unittest.TestCase):
             scene.save(npz)
             done = subprocess.run(path_tracer.command(npz, out, 16, 16, 2), cwd=root, capture_output=True, text=True,
                                   timeout=300, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+            if done.returncode != 0 and libraries.blocked(done.stderr):      # (0.626: its glass plugin, say)
+                self.skipTest("a Mitsuba plugin is blocked by Windows")
             self.assertEqual(done.returncode, 0, (kind, done.stderr[-800:]))
 
 

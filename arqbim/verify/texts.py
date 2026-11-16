@@ -88,6 +88,14 @@ STRINGS = {
     "verify.m.pano_exterior_duplo": ("pano exterior da parede dupla", "double wall's outer leaf"),
     "verify.m.camada_estanque": ("camada estanque contra a humidade do terreno", "damp-proof layer"),
     "verify.panel.fix": ("Corrigir", "Fix"),                                                      # (0.611)
+    "verify.panel.fix_all": ("Corrigir todos ({n})", "Fix all ({n})"),                            # (0.626)
+    "verify.panel.fix_all_tip": ("Aplica a mesma correção a todos os resultados de «{rule}» que a têm. Um só Ctrl+Z "
+                                 "desfaz tudo.",
+                                 "Applies the same fix to every result of «{rule}» that has one. One Ctrl+Z undoes it "
+                                 "all."),
+    "verify.panel.fix_all_done": ("Corrigir todos: {rule} ({n})", "Fix all: {rule} ({n})"),
+    "verify.panel.fixed_msg": ("{n} correção(ões) feita(s) em «{rule}» (Ctrl+Z desfaz todas).",
+                               "{n} fix(es) made in «{rule}» (Ctrl+Z undoes them all)."),
     "verify.panel.fix_none": ("Este resultado não tem uma correção única: veja «Porquê» para as opções.",
                               "This result has no single fix: see «Why» for the options."),
     "verify.fix.wall_type": ("Passar a parede para o tipo «{name}» (U = {u} W/m²K)",

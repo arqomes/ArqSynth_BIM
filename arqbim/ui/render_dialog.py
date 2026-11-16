@@ -262,8 +262,13 @@ class RenderWindow(QtWidgets.QDialog):
         elif self.stopped:
             self.status.setText(t("render.stopped", n=int(self.state.get("done", 0)), of=int(self.state.get("of", 0))))
         else:
-            said = bytes(self.process.readAll()).decode("utf-8", "replace").strip().splitlines()
-            self.status.setText(t("render.failed", e=said[-1] if said else code))
+            said = bytes(self.process.readAll()).decode("utf-8", "replace").strip()
+            from .. import libraries
+            if libraries.blocked(said):                    # (0.626) Windows blocked a part of the library: in words
+                self.status.setText(libraries.text("render"))
+            else:
+                lines = said.splitlines()
+                self.status.setText(t("render.failed", e=lines[-1] if lines else code))
 
     def stop(self):
         """The render ended where it got: its picture so far kept."""

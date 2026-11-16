@@ -25483,6 +25483,34 @@ def envelope_flow():
     u = doc.ifc.thermal_transmittance(doc.ifc.by_guid(guid)) if guid else None
     check("reh_corrigir", item is not None and can and u is not None and u < 0.60,
           "linha={} botão={} U={}".format(item is not None, can, u))
+    # (0.626) «Corrigir todos»: the other outer walls still fail — one of them selected, the button says how many; a
+    # click fixes them all; one Ctrl+Z brings them all back
+    pump(900)
+    item = None
+    for k in range(panel.tree.topLevelItemCount()):
+        top = panel.tree.topLevelItem(k)
+        for j in range(top.childCount()):
+            if "U máximo das paredes exteriores" in top.child(j).text(0):
+                item = item or top.child(j)
+    words, shown = "", False
+    if item is not None:
+        panel.tree.setCurrentItem(item)
+        pump(200)
+        panel._buttons()
+        words, shown = panel.fix_all_button.text(), panel.fix_all_button.isVisibleTo(panel)
+    outer = [o.id for o in doc.objects.values() if o.ifc_class == "IfcWall" and o.id != inner]
+    us = lambda: sorted(round(doc.ifc.thermal_transmittance(doc.ifc.by_guid(g)), 2) for g in outer)   # noqa: E731
+    before = us()
+    if shown:
+        QtTest.QTest.mouseClick(panel.fix_all_button, Qt.MouseButton.LeftButton)
+        pump(700)
+    fixed = us()
+    doc.undo()
+    pump(500)
+    undone = us()
+    shot("626_corrigir_todos.png")
+    check("corrigir_todos", shown and words == "Corrigir todos (3)" and max(fixed) < 0.60 and undone == before
+          and max(before) > 1.0, "botão={} «{}» antes={} depois={} desfeito={}".format(shown, words, before, fixed, undone))
 
 
 def design_options_flow():

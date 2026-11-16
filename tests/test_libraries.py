@@ -37,6 +37,15 @@ class Libraries(unittest.TestCase):
                 self.assertFalse(libraries.usable("json"))               # (once a session)
                 self.assertEqual(run.call_count, 1)
 
+    def test_blocked_part(self):
+        """0.626: a library that loads but has a part Windows blocks when it is first used (a Mitsuba plugin)."""
+        said = ('RuntimeError: [PluginManager] Error while loading plugin "…\\dielectric.dll": An Application Control '
+                'policy has blocked this file.')
+        self.assertTrue(libraries.blocked(said))
+        self.assertTrue(libraries.blocked("ImportError: DLL load failed while importing _core"))
+        self.assertFalse(libraries.blocked("ValueError: the scene has no camera"))
+        self.assertFalse(libraries.blocked(None))
+
     def test_text(self):
         with mock.patch.object(libraries, "on_windows", return_value=True), \
                 mock.patch.object(libraries, "installed", return_value=True):

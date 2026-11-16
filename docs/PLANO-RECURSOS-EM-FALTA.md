@@ -107,8 +107,8 @@ para os materiais. Tudo «a confirmar» com o texto publicado.
    pelo concelho e pela altitude quando houver as tabelas oficiais, com o dono) O concelho escolhe-se numa lista na Localização (que já existe), e a altitude
    lê-se no terreno. Daí saem a zona de inverno (I1–I3) e a de verão (V1–V3), escritas no rodapé da análise
    térmica.
-3. ~~**A envolvente desenhada sozinha.**~~ (0.610.0: paredes, coberturas e lajes térreas; faltam as lajes sobre espaço
-   não útil e o btr; uma parede só com uma cor)
+3. ~~**A envolvente desenhada sozinha.**~~ (0.610.0: paredes, coberturas e lajes térreas; 0.626.0: as lajes entre
+   pisos — sobre garagem, sobre o exterior, terraços; falta o btr; uma parede só com uma cor)
    - Os ambientes dividem-se em úteis (aquecidos) e não úteis (garagem, arrumos, desvão, caixa de escada comum),
      pelo uso que o Verificador já percebe.
    - Cada parede, laje e cobertura classifica-se como exterior, interior com espaço não útil (com o seu coeficiente
@@ -194,7 +194,8 @@ Fonte: DL 220/2008 (alterado pelos DL 224/2015 e 95/2019) e RT-SCIE (Portaria 15
    - O efetivo pelos índices de ocupação por m² de cada uso.
    - Daí a categoria (1.ª a 4.ª), no rodapé e nas Propriedades do edifício, com o porquê.
 2. **Resistência ao fogo.** (0.614.0: a estrutura — pilares, vigas, lajes, paredes resistentes — e o Corrigir no tipo;
-   faltam a compartimentação, as portas EI e a regra gráfica)
+   0.626.0: «Corrigir todos» aplica o exigido a todos os tipos de uma vez; a regra gráfica «Resistência ao fogo» já
+   existia; faltam a compartimentação e as portas EI)
    - A exigida a cada elemento (estrutura R, paredes e lajes de compartimentação REI, portas EI), comparada com a
      `FireRating` que já existe no IFC.
    - **Colorir por ▸ Resistência ao fogo** para a planta de compartimentação.

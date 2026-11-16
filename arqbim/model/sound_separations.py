@@ -164,51 +164,23 @@ def read_all(doc, ids=None):
                         found[(kind, room)] = _shared_wall(ifc, g, polys[room])
             out[g] = [(kind, room, shared) for (kind, room), shared in found.items()]
     # the slabs and roofs: the rooms above against the rooms below, where they share its plan
-    levels = sorted(((z, g) for g, _n, z in doc.storeys()))
+    from .thermal_envelope import slab_sides
+    levels = sorted(((float(z), g) for g, _n, z in doc.storeys()))
     steps = {}
     for o in objs:
-        roof = o.ifc_class == "IfcRoof"
-        if not roof and o.ifc_class != "IfcSlab":
+        if o.ifc_class not in ("IfcRoof", "IfcSlab"):
             continue
-        bounds = o.mesh.bounds() if o.mesh is not None else None
-        if bounds is None:
-            continue
-        lo, hi = np.asarray(bounds[0], dtype=float), np.asarray(bounds[1], dtype=float)
-        upper = None if roof else min((s for s in levels if abs(s[0] - hi[2]) < 0.6),
-                                      key=lambda s: abs(s[0] - hi[2]), default=None)
-        ceiling = upper[0] if upper is not None else float(lo[2])
-        lower = max((s for s in levels if s[0] < ceiling - 1.0), default=None)
-        if lower is None:                                   # (on the ground: nobody under it)
-            continue
-        box = shapely.box(float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1]))
-        above = [(r, poly) for r, poly in rooms.get(upper[1], [])] if upper is not None else []
         found = {}
-
-        def add(kind, room, area):
-            if (kind, room) not in found or area > (found[(kind, room)] or 0.0):
-                found[(kind, room)] = area
-
-        for under, poly in rooms.get(lower[1], []):
-            part = poly.intersection(box)
-            if part.is_empty or part.area < OVERLAP:
+        for over, under, area in slab_sides(o, levels, rooms):
+            if under is None:                               # (a room with nothing under it: no one to protect there)
                 continue
             below = _side(facts, under, many)
-            covered = []
-            for over, top in above:
-                shared = part.intersection(top)
-                if shared.is_empty or shared.area < OVERLAP:
-                    continue
-                covered.append(top)
-                up = _side(facts, over, many)
-                for kind, room in _receivers(up, below, over, under):
-                    add(kind, room, float(shared.area))
-                heard = _asked(below, up)                   # (0.623) footsteps over a bedroom or living room
-                if heard is not None and heard != "facade":
-                    steps.setdefault(o.id, []).append(("common" if heard == "garage" else heard, under, over,
-                                                       float(shared.area)))
-            bare = part.difference(shapely.unary_union(covered)).area if covered else part.area
-            if bare > max(1.0, 0.3 * part.area):            # (nothing over it: the outside)
-                for kind, room in _receivers(OUT, below, None, under):
-                    add(kind, room, float(bare))
+            up = _side(facts, over, many) if over is not None else OUT
+            for kind, room in _receivers(up, below, over, under):
+                if (kind, room) not in found or area > (found[(kind, room)] or 0.0):
+                    found[(kind, room)] = area
+            heard = _asked(below, up) if over is not None else None    # (0.623) footsteps over a bedroom or living room
+            if heard is not None and heard != "facade":
+                steps.setdefault(o.id, []).append(("common" if heard == "garage" else heard, under, over, area))
         out[o.id] = [(kind, room, shared) for (kind, room), shared in found.items()]
     return out, steps

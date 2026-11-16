@@ -58,6 +58,16 @@ def usable(module):
     return ok
 
 
+BLOCKED_WORDS = ("Application Control policy has blocked", "DLL load failed")
+
+
+def blocked(said):
+    """(0.626) Does what a library's process said (its error text) tell that Windows blocked one of its parts — one
+    that loads only when it is used (a Mitsuba plugin for glass, loaded at the first glass), after the library itself
+    was found usable?"""
+    return any(words in (said or "") for words in BLOCKED_WORDS)
+
+
 def text(what):
     """The message for a command whose library does not load: on Windows, installed → blocked (open by WSL);
     otherwise not installed."""

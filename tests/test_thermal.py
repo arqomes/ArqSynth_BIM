@@ -179,5 +179,40 @@ class Envelope(unittest.TestCase):
         self.assertIn("colour:#4e79a7", keys)
 
 
+class EnvelopeSlabs(unittest.TestCase):
+    """0.626: the slabs between storeys in the thermal envelope, by the rooms over and under them — a terrace over a
+    room on the outside, a room over a garage in contact with a non-useful space, a floor between two rooms of the
+    house not part of it."""
+
+    def _two_storeys(self, under, over):
+        from arqbim.model import thermal_envelope
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        corners = ((0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0))
+        bim.add_wall_loop(doc, [np.array((x, y, 0.0)) for x, y in corners], spec)
+        low = bim.add_room(doc, (3.0, 2.5), under[0])
+        if under[1]:
+            bim.set_room_use(doc, [low], under[1])
+        bim.add_slab(doc, np.array((0.0, 0.0, 0.0)), 6.0, 5.0, catalog.BY_KEY["laje_15"])
+        upper = bim.add_storey(doc, "Piso 1", 3.0)
+        floor = bim.add_slab(doc, np.array((0.0, 0.0, 3.0)), 6.0, 5.0, catalog.BY_KEY["laje_15"], storey=upper)
+        if over is not None:
+            bim.add_wall_loop(doc, [np.array((x, y, 3.0)) for x, y in corners], spec, storey=upper)
+            bim.add_room(doc, (3.0, 2.5), over, storey=upper)
+        return thermal_envelope.classify(doc)[floor]
+
+    def test_terrace_over_a_room(self):
+        self.assertEqual(self._two_storeys(("Sala", None), None), "exterior")
+
+    def test_room_over_a_garage(self):
+        self.assertEqual(self._two_storeys(("Garagem", "garagem"), "Quarto"), "enu")
+
+    def test_between_two_rooms(self):
+        self.assertIsNone(self._two_storeys(("Sala", None), "Quarto"))
+
+    def test_over_a_garage_with_nothing_above(self):
+        self.assertIsNone(self._two_storeys(("Garagem", "garagem"), None))  # (a garage's own roof: not the envelope)
+
+
 if __name__ == "__main__":
     unittest.main()

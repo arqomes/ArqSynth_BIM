@@ -10,7 +10,7 @@
 
 import os as _os
 
-__version__ = "0.625.0"
+__version__ = "0.626.0"
 
 # (0.603) Without a screen (the "offscreen" platform: the MCP's drawings, the realistic render's helper, the tests) Qt
 # on Windows finds no fonts of its own and small texts come out blank — a title block's grey «‹Dono de obra›» at 4 px.
