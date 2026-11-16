@@ -118,6 +118,18 @@ def read(doc, ids=None):
     """{GlobalId: [(what is asked, the room protected, the area shared with it in m² or None)]} of the walls, slabs
     and roofs among `ids` (all when None) — [] where nothing is asked. No rooms yet: an outer wall («facade», no
     room)."""
+    return read_all(doc, ids)[0]
+
+
+def impact(doc, ids=None):
+    """(0.623) The floors that have to keep footsteps from the room under them: {slab GlobalId: [(what is asked —
+    "dwellings", "common" or "commerce", by what is over it —, the room protected under it, the room over it, the area
+    they share in m²)]} — only the slabs with some."""
+    return read_all(doc, ids)[1]
+
+
+def read_all(doc, ids=None):
+    """(read(), impact()) read together: the same rooms, the same slabs."""
     import shapely
     from ..verify import reader
     from .thermal_envelope import _rooms_by_storey
@@ -130,7 +142,7 @@ def read(doc, ids=None):
         external = ifc.property_values(list(walls), ("external",)) if walls else {}
         for g, value in external.items():
             out[g] = [("facade", None, None)] if value else []
-        return out
+        return out, {}
     many = len(facts.dwellings) >= 2
     rooms = _rooms_by_storey(facts)
     for storey in {o.storey for o in walls.values() if o.storey}:
@@ -153,6 +165,7 @@ def read(doc, ids=None):
             out[g] = [(kind, room, shared) for (kind, room), shared in found.items()]
     # the slabs and roofs: the rooms above against the rooms below, where they share its plan
     levels = sorted(((z, g) for g, _n, z in doc.storeys()))
+    steps = {}
     for o in objs:
         roof = o.ifc_class == "IfcRoof"
         if not roof and o.ifc_class != "IfcSlab":
@@ -186,11 +199,16 @@ def read(doc, ids=None):
                 if shared.is_empty or shared.area < OVERLAP:
                     continue
                 covered.append(top)
-                for kind, room in _receivers(_side(facts, over, many), below, over, under):
+                up = _side(facts, over, many)
+                for kind, room in _receivers(up, below, over, under):
                     add(kind, room, float(shared.area))
+                heard = _asked(below, up)                   # (0.623) footsteps over a bedroom or living room
+                if heard is not None and heard != "facade":
+                    steps.setdefault(o.id, []).append(("common" if heard == "garage" else heard, under, over,
+                                                       float(shared.area)))
             bare = part.difference(shapely.unary_union(covered)).area if covered else part.area
             if bare > max(1.0, 0.3 * part.area):            # (nothing over it: the outside)
                 for kind, room in _receivers(OUT, below, None, under):
                     add(kind, room, float(bare))
         out[o.id] = [(kind, room, shared) for (kind, room), shared in found.items()]
-    return out
+    return out, steps

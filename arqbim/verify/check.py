@@ -196,6 +196,8 @@ def subjects(ctx):
                  "categoria_risco": risk}                                   # (0.614: the SCIE)
         if kind in ("wall", "slab"):                    # (0.621) what the RRAE asks of it, by the rooms on its sides
             props["separacao"] = ms.sound_kind(ctx, obj.id) or ""
+        if kind == "slab":                              # (0.623) …and footsteps over a bedroom or living room
+            props["percussao"] = ms.impact_kind(ctx, obj.id) or ""
         if kind == "wall":
             props["exterior"] = _is_external(e)
             props["estrutural"] = _load_bearing(e)

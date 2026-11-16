@@ -13705,6 +13705,29 @@ def sound_flow():
     check("rrae_fachada", glass == ("Rw ≈ 31 dB", True) and len(found) == 3 and all(f.status == "ok" for f in found)
           and values[0] < values[-1] - 0.5 and chosen == "sensivel" and any("sensível" in z for z in zones),
           "janela={} fachadas={} zonas={} escolhida={}".format(glass, values, zones, chosen))
+    # (0.623) the acoustic sheet in the Tables panel: «Acústica: verificação (RRAE)» — the walls between the dwellings
+    # (DnT,w) and the rooms' façades (D2m,nT,w), each with what is asked and «Cumpre» / «Não cumpre»
+    win.set_module("quantities")
+    pump(400)
+    tables = win.tables_panel
+    item = tables.item_for("sound")
+    shown, cells = 0, []
+    if item is not None:
+        tables.tree.setCurrentItem(item)
+        tables._open(item)
+        pump(500)
+        table = win.schedules_panel.table
+        shown = table.rowCount() if win.table_shown() else 0
+        cells = [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                 if table.item(r, c) is not None]
+    shot("623_tabela_acustica.png")
+    check("tabela_acustica", item is not None and shown >= 5 and any("DnT,w" in x for x in cells)
+          and any("D2m,nT,w" in x for x in cells) and any(x in ("Cumpre", "Não cumpre") for x in cells),
+          "linhas={} células={}".format(shown, cells[:24]))
+    key(Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
+    pump(200)
+    win.set_module("project")
+    pump(200)
 
 
 def clashes_flow():

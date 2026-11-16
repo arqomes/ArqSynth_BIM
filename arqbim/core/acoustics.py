@@ -123,6 +123,47 @@ def d2mntw(rw, volume=None, area=None, flanking=FACADE_FLANKING):
     return float(rw) - float(flanking) + gain
 
 
+# (0.623) footsteps: the impact sound level under a bare, solid floor by its mass — Ln,w,eq = 164 − 35 lg m' (EN ISO
+# 12354-2, annex B) — less what is laid on it takes away (ΔLw), plus the paths round it (K), for the room's volume:
+#     L'nT,w = Ln,w,eq − ΔLw + K − 10 lg(0,032 V)
+# The less, the better. ΔLw by what the floor's materials are called — usual values, all to confirm.
+IMPACT_FLANKING = 2.0                       # dB
+IMPACT_COVERINGS = (                        # (words in a material's name, ΔLw dB): the first that fits
+    (("manta acustica", "manta resiliente", "membrana acustica", "betonilha flutuante", "floating screed",
+      "acoustic underlay", "resilient layer", "resiliente"), 22.0),      # a floating screed on a resilient layer
+    (("alcatifa", "carpet", "moquete"), 22.0),
+    (("flutuante", "floating", "laminado", "laminate"), 17.0),           # a floating wood or laminate floor
+    (("cortica", "cork"), 15.0),
+    (("vinil", "vinyl", "linoleo", "linoleum"), 8.0),
+)
+
+
+def impact_bare(mass):
+    """(0.623) Ln,w,eq (dB) under a bare solid floor of `mass` kg/m²; None without a mass."""
+    return 164.0 - 35.0 * math.log10(mass) if mass and mass > 0 else None
+
+
+def impact_improvement(names):
+    """(0.623) ΔLw (dB) of what is laid on a floor, by its materials' names: the best of them; 0 with none known."""
+    best = 0.0
+    for name in names or ():
+        plain = _plain(name)
+        for words, value in IMPACT_COVERINGS:
+            if any(word in plain for word in words):
+                best = max(best, value)
+                break
+    return best
+
+
+def lntw(mass, improvement=0.0, volume=None, flanking=IMPACT_FLANKING):
+    """(0.623) The standardised impact sound level L'nT,w (dB) in the room under a floor; None without its mass."""
+    bare = impact_bare(mass)
+    if bare is None:
+        return None
+    room = 10.0 * math.log10(0.032 * volume) if volume and volume > 0 else 0.0
+    return bare - float(improvement or 0.0) + float(flanking) - room
+
+
 def label(rw):
     """«Rw ≈ 46 dB»: what the program writes in an element's AcousticRating."""
     return "Rw ≈ {} dB".format(int(round(rw)))

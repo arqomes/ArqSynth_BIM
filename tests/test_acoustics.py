@@ -315,7 +315,7 @@ class BetweenRooms(unittest.TestCase):
         asked = sound_separations.required()
         self.assertEqual((asked["dwellings"], asked["common"], asked["garage"], asked["commerce"]), (50, 48, 50, 58))
         pack = rules.find("PT-RRAE")
-        self.assertEqual(len(pack.rules), 9)
+        self.assertEqual(len(pack.rules), 11)
         self.assertTrue(all(not getattr(r, "confirmed", False) for r in pack.rules))            # (to confirm)
         for rule in (r for r in pack.rules if r.measure == "dntw"):         # (the defaults: the pack's own)
             self.assertEqual(sound_separations.REQUIRED[rule.where["separacao"]], rule.limit["min"])
@@ -414,6 +414,135 @@ class Facade(unittest.TestCase):
         label = graphic_rules.value_label("facade", graphic_rules.SOUND)
         self.assertIn("33 dB", label)
         self.assertIn("28 dB", label)
+
+
+class Footsteps(unittest.TestCase):
+    """0.623: the impact sound under a floor — a living room of one dwelling over a bedroom of another: a bare 15 cm
+    concrete slab lets far too much through; a floating floor in the room above: within the RRAE's 60 dB."""
+
+    def _stacked(self, above="Sala", use=None):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)]
+        bim.add_wall_loop(doc, [np.array((x, y, 0.0)) for x, y in corners], spec)
+        under = bim.add_room(doc, (3.0, 2.5), "Quarto")
+        upper = bim.add_storey(doc, "Piso 1", 3.0)
+        bim.add_wall_loop(doc, [np.array((x, y, 3.0)) for x, y in corners], spec, storey=upper)
+        over = bim.add_room(doc, (3.0, 2.5), above, storey=upper)
+        if use is not None:
+            bim.set_room_use(doc, [over], use)
+        floor = bim.add_slab(doc, np.array((0.0, 0.0, 3.0)), 6.0, 5.0, catalog.BY_KEY["laje_15"], storey=upper)
+        bim.set_room_dwelling(doc, [under], "Fogo A")
+        if use is None:
+            bim.set_room_dwelling(doc, [over], "Fogo B")
+        return doc, floor, under, over
+
+    def _findings(self, doc):
+        from arqbim.verify import check, project
+        s = dict(project.settings(doc))
+        s.update(country="PT")
+        doc.ifc.set_verify_settings(s)
+        result = check.check(doc, project.settings(doc), force=True)
+        return [f for f in result.findings if f.rule.measure == "lntw"]
+
+    def test_formulas(self):
+        self.assertAlmostEqual(acoustics.impact_bare(360.0), 164.0 - 35.0 * math.log10(360.0))      # (74,5 dB)
+        self.assertIsNone(acoustics.impact_bare(0.0))
+        self.assertEqual(acoustics.impact_improvement(["Betão", "Porcelânico"]), 0.0)
+        self.assertEqual(acoustics.impact_improvement(["Soalho flutuante"]), 17.0)
+        self.assertEqual(acoustics.impact_improvement(["Betonilha", "Manta acústica 5 mm"]), 22.0)
+        self.assertEqual(acoustics.impact_improvement(["alcatifa_placas"]), 22.0)
+        self.assertEqual(acoustics.impact_improvement(["Vinílico em réguas", "Cortiça"]), 15.0)   # (the best)
+        bare = acoustics.lntw(360.0, 0.0, 1.0 / 0.032)                       # (0,032 V = 1: nothing for the room)
+        self.assertAlmostEqual(bare, acoustics.impact_bare(360.0) + acoustics.IMPACT_FLANKING)
+        self.assertLess(acoustics.lntw(360.0, 0.0, 60.0), bare)             # (a bigger room: quieter)
+        self.assertAlmostEqual(acoustics.lntw(360.0, 22.0, 60.0), acoustics.lntw(360.0, 0.0, 60.0) - 22.0)
+        self.assertIsNone(acoustics.lntw(None))
+
+    def test_one_dwelling_over_another(self):
+        from arqbim.model import sound_separations
+        doc, floor, under, over = self._stacked()
+        steps = sound_separations.impact(doc)
+        self.assertEqual(list(steps), [floor])
+        kind, protected, source, shared = steps[floor][0]
+        self.assertEqual((kind, protected, source), ("dwellings", under, over))
+        self.assertAlmostEqual(shared, 5.8 * 4.8, delta=0.5)
+        found = self._findings(doc)
+        self.assertEqual([(f.rule.id, f.subject.id, f.status, f.limit) for f in found],
+                         [("PT-RRAE-LnTw-fogos", floor, "fail", 60.0)])
+        self.assertGreater(found[0].value, 68.0)                            # (a bare slab: about 72 dB)
+        bim.set_room(doc, over, finishes={"FloorCovering": "Soalho flutuante de carvalho"})
+        after = self._findings(doc)
+        self.assertEqual(after[0].status, "ok")
+        self.assertAlmostEqual(after[0].value, found[0].value - 17.0, places=1)
+
+    def test_shop_over_a_bedroom(self):
+        doc, floor, _under, over = self._stacked("Loja", "comercio")
+        found = self._findings(doc)
+        self.assertEqual([(f.rule.id, f.status, f.limit) for f in found], [("PT-RRAE-LnTw-comercio", "fail", 50.0)])
+        bim.set_room(doc, over, finishes={"FloorCovering": "Betonilha flutuante sobre manta acústica"})
+        self.assertLess(self._findings(doc)[0].value, found[0].value - 20.0)
+
+    def test_same_dwelling_and_roof(self):
+        doc, floor, under, over = self._stacked()
+        bim.set_room_dwelling(doc, [over], "Fogo A")                       # (a duplex: its own footsteps)
+        self.assertEqual(self._findings(doc), [])
+        from arqbim.model import sound_separations
+        self.assertEqual(sound_separations.impact(doc), {})
+
+
+class Sheet(unittest.TestCase):
+    """0.623: the acoustic sheet as a table — a line for each thing the RRAE asks, with the Verifier's own numbers."""
+
+    def test_table(self):
+        from arqbim.model import schedules, sound_table
+        doc, first, second = BetweenRooms()._flats(third="comercio")
+        found = schedules.rows(doc, "sound")
+        self.assertIs(found, sound_table.rows(doc))                         # (kept until the document changes)
+        self.assertEqual(schedules.counts(doc)["sound"], len(found))
+        self.assertIn("sound", schedules.ORDER)
+        by = {}
+        for r in found:
+            by.setdefault(r["index"], []).append(r)
+        self.assertEqual(len(by["DnT,w"]), 3)                               # (two rooms by the first wall, one by the second)
+        between = [r for r in by["DnT,w"] if r["guid"] == first]
+        self.assertEqual({r["required_db"] for r in between}, {"≥ 50 dB"})
+        self.assertTrue(all(r["rw"] == 46.0 and r["status"] == "Não cumpre" for r in between))
+        shop = next(r for r in by["DnT,w"] if r["guid"] == second)
+        self.assertEqual((shop["required_db"], shop["separation"]), ("≥ 58 dB", "Sons aéreos: com comércio ou serviços"))
+        self.assertEqual(len(by["D2m,nT,w"]), 2)                            # (the two flats' rooms; not the shop)
+        self.assertTrue(all(r["status"] == "Cumpre" and r["required_db"] == "≥ 33 dB" for r in by["D2m,nT,w"]))
+        self.assertEqual(schedules.UNITS["value_db"].format(found[0]["value_db"])[-2:], "dB")
+        bim.set_property(doc, first, "Pset_WallCommon", "AcousticRating", "Rw 60 dB")
+        again = schedules.rows(doc, "sound")
+        self.assertIsNot(again, found)
+        self.assertTrue(all(r["status"] == "Cumpre" for r in again if r["guid"] == first))
+
+    def test_footsteps_in_the_table(self):
+        from arqbim.model import schedules
+        doc, floor, under, _over = Footsteps()._stacked()
+        found = [r for r in schedules.rows(doc, "sound") if r["index"] == "L'nT,w"]
+        self.assertEqual(len(found), 1)
+        self.assertEqual((found[0]["guid"], found[0]["required_db"], found[0]["status"]), (floor, "≤ 60 dB", "Não cumpre"))
+        self.assertIn("Quarto", found[0]["protected"])
+
+    def test_sensitive_zone(self):
+        from arqbim.model import schedules
+        from arqbim.verify import project
+        doc, _first, _second = BetweenRooms()._flats()
+        s = dict(project.settings(doc))
+        s.update(country="PT", acoustic_zone="sensivel")
+        doc.ifc.set_verify_settings(s)
+        doc.revision = getattr(doc, "revision", 0) + 1
+        facades = [r for r in schedules.rows(doc, "sound") if r["index"] == "D2m,nT,w"]
+        self.assertTrue(facades and all(r["required_db"] == "≥ 28 dB" for r in facades))
+
+    def test_empty(self):
+        from arqbim.model import schedules
+        doc = Document()
+        self.assertEqual(schedules.rows(doc, "sound"), [])
+        wall(doc, "parede_alv_20")
+        self.assertEqual(schedules.rows(doc, "sound"), [])                  # (no rooms: nothing known)
 
 
 if __name__ == "__main__":

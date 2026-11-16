@@ -2,13 +2,13 @@
   "id": "PT-RRAE",
   "country": "PT",
   "short": "RRAE",
-  "title": "Requisitos acústicos dos edifícios — sons aéreos: fachada e entre compartimentos (edifícios habitacionais e mistos)",
+  "title": "Requisitos acústicos dos edifícios — fachada, sons aéreos entre compartimentos e sons de percussão (edifícios habitacionais e mistos)",
   "instrument": "Decreto-Lei n.º 129/2002, de 11 de maio, na redação do Decreto-Lei n.º 96/2008, de 9 de junho (Regulamento dos Requisitos Acústicos dos Edifícios), artigo 5.º",
   "published": "2008-06-09",
-  "source": "VALORES POR CONFIRMAR no Diário da República (RRAE, artigo 5.º, n.º 1, alíneas a), b), c) e d)). Escritos de memória em 2026-11-16, sem o texto oficial à frente.",
+  "source": "VALORES POR CONFIRMAR no Diário da República (RRAE, artigo 5.º, n.º 1, alíneas a) a f)). Escritos de memória em 2026-11-16, sem o texto oficial à frente.",
   "status": "em_vigor",
   "fallback": [],
-  "notes": "Uma estimativa para avisar cedo: o projeto de condicionamento acústico é do especialista. As separações leem-se dos ambientes de cada lado (os fogos vêm das portas). A proteger: quartos e zonas de estar. O DnT,w estima-se do Rw do elemento («Isolamento acústico» nas Propriedades: escrito à mão, do tipo ou estimado pela massa), menos 5 dB pelas transmissões marginais, mais 10 lg(0,32 V/S) — V o volume do compartimento recetor, S a área da separação. A fachada (D2m,nT,w): o Rw das paredes exteriores e o das janelas (estimado pelo vidro, ou o escrito nas Propriedades) juntos pela área de cada um, mais 10 lg(V/3S); sem zona escolhida conta como mista. Ainda não: os sons de percussão (L'nT,w), o acréscimo de 3 dB das fachadas muito envidraçadas, os 40 dB do caminho de circulação vertical com elevador. O que está a demolir não conta.",
+  "notes": "Uma estimativa para avisar cedo: o projeto de condicionamento acústico é do especialista. As separações leem-se dos ambientes de cada lado (os fogos vêm das portas). A proteger: quartos e zonas de estar. O DnT,w estima-se do Rw do elemento («Isolamento acústico» nas Propriedades: escrito à mão, do tipo ou estimado pela massa), menos 5 dB pelas transmissões marginais, mais 10 lg(0,32 V/S) — V o volume do compartimento recetor, S a área da separação. A fachada (D2m,nT,w): o Rw das paredes exteriores e o das janelas (estimado pelo vidro, ou o escrito nas Propriedades) juntos pela área de cada um, mais 10 lg(V/3S); sem zona escolhida conta como mista. Os sons de percussão (L'nT,w): 164 − 35 lg(massa da laje), menos o que o pavimento de cima tira (pelo nome dos materiais), mais 2 dB pelas transmissões marginais, menos 10 lg(0,032 V). Ainda não: o acréscimo de 3 dB das fachadas muito envidraçadas, os 40 dB do caminho de circulação vertical com elevador. O que está a demolir não conta.",
   "rules": [
     {
       "id": "PT-RRAE-D2m-fachada", "topic": "acustica.fachada", "article": "art. 5.º, n.º 1, al. a)",
@@ -82,6 +82,22 @@
       "subject": "slab", "where": {"separacao": "commerce", "a_demolir": false},
       "measure": "dntw", "min": 58, "unit": "dB", "severity": "error", "confirmed": false,
       "fix": "Laje de betão de 25 cm ou mais, com teto falso de gesso cartonado e lã mineral na loja. Se tiver o valor de um ensaio, escreva-o em Propriedades ▸ Isolamento acústico."
+    },
+    {
+      "id": "PT-RRAE-LnTw-fogos", "topic": "acustica.percussao.entre_fogos", "article": "art. 5.º, n.º 1, al. e)",
+      "title": "Sons de percussão vindos de outro fogo ou de zona comum (laje)",
+      "text": "No interior dos quartos ou zonas de estar dos fogos, como locais recetores, o índice de isolamento sonoro a sons de percussão L'nT,w, proveniente de uma percussão normalizada sobre pavimentos dos outros fogos ou de locais de circulação comum do edifício, não pode ser superior a 60 dB.",
+      "subject": "slab", "where": {"percussao": ["dwellings", "common"], "a_demolir": false},
+      "measure": "lntw", "max": 60, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Uma laje nua não chega: ponha por cima um pavimento flutuante — betonilha sobre manta acústica (resiliente), ou um soalho/laminado flutuante, ou alcatifa. O programa lê os nomes dos materiais da laje e do acabamento do piso do compartimento de cima («manta acústica», «flutuante», «alcatifa», «cortiça», «vinílico»)."
+    },
+    {
+      "id": "PT-RRAE-LnTw-comercio", "topic": "acustica.percussao.comercio", "article": "art. 5.º, n.º 1, al. f)",
+      "title": "Sons de percussão vindos de comércio ou serviços (laje)",
+      "text": "No interior dos quartos ou zonas de estar dos fogos, como locais recetores, o índice L'nT,w proveniente de uma percussão normalizada sobre pavimentos de locais do edifício destinados a comércio, indústria, serviços ou diversão não pode ser superior a 50 dB.",
+      "subject": "slab", "where": {"percussao": "commerce", "a_demolir": false},
+      "measure": "lntw", "max": 50, "unit": "dB", "severity": "error", "confirmed": false,
+      "fix": "Betonilha flutuante sobre manta acústica no pavimento do comércio e, se não chegar, teto falso com lã mineral no fogo de baixo."
     }
   ]
 }

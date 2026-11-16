@@ -161,8 +161,7 @@ regulamentos), e os dois da fachada também (regra «Isolamento sonoro da fachad
 Definições da verificação).
 
 O programa ainda **não** aplica: os 40 dB do caminho de circulação vertical com elevador; o acréscimo de 3 dB nas
-fachadas com muita área de envidraçado; os sons de percussão (L'nT,w ≤ 60 dB; ≤ 50 dB sob comércio) — vêm com os
-passos seguintes do capítulo C.
+fachadas com muita área de envidraçado.
 
 A estimativa do Rw de uma parede ou laje maciça pela massa por m² (m'), em `core/acoustics.py`:
 
@@ -189,6 +188,21 @@ A fachada (0.622, `core/acoustics.py`):
 | Janela de vidro mais espesso, laminado ou triplo | Rw 34 dB | idem |
 | Porta exterior não envidraçada (maciça, com vedantes) | Rw 28 dB | idem |
 | D2m,nT,w = R'w + 10 lg(V / 3S), fachada plana (ΔLfs = 0), sem transmissões marginais | — | EN ISO 12354-3 |
+
+Os sons de percussão (0.623, pacote «RRAE» e `core/acoustics.py`):
+
+| O quê | Valor | Fonte a conferir |
+|---|---|---|
+| L'nT,w máximo vindo de outro fogo ou de zona comum | 60 dB | RRAE, art. 5.º, n.º 1, al. e) |
+| L'nT,w máximo vindo de comércio, indústria, serviços ou diversão | 50 dB | RRAE, art. 5.º, n.º 1, al. f) |
+| Laje maciça nua | Ln,w,eq = 164 − 35 lg m' | EN ISO 12354-2, anexo B (100 a 600 kg/m²) |
+| Transmissões marginais | K = 2 dB | EN ISO 12354-2 (tabela de 0 a 6 dB pelas massas) |
+| L'nT,w = Ln,w,eq − ΔLw + K − 10 lg(0,032 V) | — | EN ISO 12354-2 |
+| Betonilha flutuante sobre manta acústica (resiliente) | ΔLw = 22 dB | catálogos de fabricantes |
+| Alcatifa | ΔLw = 22 dB | idem |
+| Soalho ou laminado flutuante | ΔLw = 17 dB | idem |
+| Cortiça | ΔLw = 15 dB | idem |
+| Vinílico, linóleo | ΔLw = 8 dB | idem |
 
 Valor de ensaio habitual da parede leve do catálogo (`catalog.SOUND`): «Parede drywall 10 cm» (uma placa de 12,5 mm
 de cada lado, montantes de 75 mm com lã mineral) → **Rw 44 dB**. Conferir no relatório de ensaio do fabricante.

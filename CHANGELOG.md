@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.623.0 — 2026-11-16
+
+- **Acústica: sons de percussão e a ficha acústica** (capítulo C, passo 5, de `docs/PLANO-RECURSOS-EM-FALTA.md` — o
+  capítulo da acústica fica completo).
+  - **Passos por cima de quartos e salas** (pacote «RRAE» do Verificador): cada laje que tem por cima outro fogo, uma
+    zona comum ou um comércio e por baixo um quarto ou uma sala é verificada: **L'nT,w** estimado contra o máximo
+    (60 dB; 50 dB por baixo de comércio ou serviços).
+    - Conta a massa da laje (uma laje de betão de 15 cm nua dá cerca de 72 dB: não chega) e o que está por cima.
+    - **O pavimento de cima lê-se sozinho**, pelo nome dos materiais: das camadas da laje, do «Acabamento do piso» do
+      compartimento de cima e dos acabamentos de piso lá postos. «Manta acústica» ou «betonilha flutuante» tiram
+      22 dB, «alcatifa» 22, «flutuante» ou «laminado» 17, «cortiça» 15, «vinílico» 8.
+    - Exemplo: escrever «Soalho flutuante» no Acabamento do piso da sala de cima faz a laje passar.
+    - Dentro do mesmo fogo (um duplex) nada se exige.
+  - **Tabelas ▸ Regulamentos ▸ Acústica: verificação (RRAE)** — a ficha acústica: uma linha por cada exigência (cada
+    parede e laje de separação e o compartimento que protege, cada fachada de quarto ou sala, cada pavimento), com o
+    Rw do elemento, o índice estimado (DnT,w, D2m,nT,w ou L'nT,w), o exigido e **Cumpre / Não cumpre**. Exporta para
+    Excel e PDF e põe-se numa folha, como as outras tabelas. Os números são os mesmos do Verificador.
+  - **Os índices passam a decibéis inteiros, arredondados para o lado da segurança** (um «33 dB» que afinal era 32,6
+    já não aparece a falhar contra 33).
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 8): os máximos de percussão, a fórmula da laje nua,
+    os ganhos de cada pavimento.
+  - Ainda não: tetos falsos (contam para os sons aéreos e de percussão), lajes aligeiradas (a fórmula é para lajes
+    maciças).
+- Testes: `tests/test_acoustics.py` (32 testes) e a verificação `tabela_acustica` na janela real.
+
 ## 0.622.0 — 2026-11-16
 
 - **Acústica: a fachada com as janelas** (capítulo C, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

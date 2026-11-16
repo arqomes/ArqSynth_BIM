@@ -775,7 +775,8 @@ def _layered(extra=None):
            "ponte_termica": lambda ctx, s: bridge_ratio(ctx, s.id),                         # (0.612)
            "resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id),                      # (0.614: the SCIE)
            "rw": lambda ctx, s: sound_rw(ctx, s.id),                                        # (0.620: the RRAE)
-           "dntw": lambda ctx, s: sound_dntw(ctx, s.id, s.props.get("separacao"))}          # (0.621)
+           "dntw": lambda ctx, s: sound_dntw(ctx, s.id, s.props.get("separacao")),          # (0.621)
+           "lntw": lambda ctx, s: sound_lntw(ctx, s.id, s.props.get("percussao"))}          # (0.623)
     out.update(extra or {})
     return out
 
@@ -783,18 +784,74 @@ def _layered(extra=None):
 ROOM_HEIGHT = 2.6       # m: a room's height where nothing is over it yet (to have its volume)
 
 
-def sound_read(ctx):
-    """(0.621) What the RRAE asks of each wall, slab and roof (model/sound_separations.read), read once per check —
-    {} with no rooms."""
+def sound_all(ctx):
+    """(0.621, 0.623) What the RRAE asks of each wall, slab and roof, and of the floors over bedrooms and living rooms
+    (model/sound_separations.read_all), read once per check — ({}, {}) with no rooms."""
     def make():
         if not ctx.facts.rooms:
-            return {}
+            return {}, {}
         from ..model import sound_separations
         try:
-            return sound_separations.read(ctx.doc)
+            return sound_separations.read_all(ctx.doc)
         except Exception:                               # noqa: BLE001 (a storey that cannot be read: nothing asked)
-            return {}
-    return ctx.keep(("sound_read",), make)
+            return {}, {}
+    return ctx.keep(("sound_all",), make)
+
+
+def sound_read(ctx):
+    """(0.621) What the RRAE asks of each wall, slab and roof against airborne sound: {GlobalId: [(what, the room
+    protected, the area shared)]}."""
+    return sound_all(ctx)[0]
+
+
+def impact_kind(ctx, guid):
+    """(0.623) What a floor has over a bedroom or living room it has to keep footsteps from: "commerce" (a shop, an
+    office: the more demanding), "dwellings" (another dwelling), "common" (a common area) — or None."""
+    kinds = {kind for kind, _under, _over, _shared in sound_all(ctx)[1].get(guid) or ()}
+    return next((k for k in ("commerce", "dwellings", "common") if k in kinds), None)
+
+
+def floor_names(ctx, slab_guid, room_above):
+    """(0.623) The names of what a floor is made of and of what is laid on it in the room over it: the slab's own
+    layers, the room's «Acabamento do piso», the floor finishes laid in it."""
+    from shapely.geometry import Point
+    names = list(ctx.doc.ifc.material_names(slab_guid))
+    info = ctx.facts.infos.get(room_above) or {}
+    names.append((info.get("finishes") or {}).get("FloorCovering") or "")
+    room = ctx.facts.rooms.get(room_above)
+    if room is not None:
+        poly = _poly(room)
+        x0, y0, x1, y1 = poly.bounds
+        for obj, lo, hi in ctx.near(x0, y0, x1, y1, ("IfcCovering",), room.storey):
+            if hi[2] - lo[2] < 0.2 and poly.contains(Point(float(lo[0] + hi[0]) / 2, float(lo[1] + hi[1]) / 2)):
+                names += ctx.doc.ifc.material_names(obj.id)
+                from ..ifc.edit import _own_param       # (the finish laid: «alcatifa_placas», «vinilico_reguas»…)
+                e = ctx.doc.ifc.by_guid(obj.id)
+                names.append(str((_own_param(e, "Acabamento") if e is not None else "") or ""))
+    return [n for n in names if n]
+
+
+def sound_lntw(ctx, guid, kind=None):
+    """(0.623) The loudest footsteps L'nT,w (dB) a floor lets into the bedrooms and living rooms under it — those under
+    a shop or office when kind is "commerce", else those under another dwelling or a common area: by the slab's mass,
+    what is laid on it and the room's volume (core/acoustics.lntw). None when its mass is not known or it has no such
+    room under it."""
+    from ..core import acoustics
+    e = ctx.doc.ifc.by_guid(guid)
+    mass = ctx.doc.ifc.surface_mass(e) if e is not None and hasattr(ctx.doc.ifc, "surface_mass") else None
+    if mass is None:
+        return None
+    values = []
+    for what, under, over, _shared in sound_all(ctx)[1].get(guid) or ():
+        if (what == "commerce") != (kind == "commerce"):
+            continue
+        room = ctx.facts.rooms.get(under)
+        if room is None:
+            continue
+        height = _height_measure(ctx, room, 0.8) or ROOM_HEIGHT
+        better = acoustics.impact_improvement(floor_names(ctx, guid, over))
+        values.append(acoustics.lntw(mass, better, float(room.area) * height))
+    return float(np.ceil(max(values) - 1e-9)) if values else None            # (whole decibels, on the safe side)
 
 
 def sound_kind(ctx, guid):
@@ -859,7 +916,7 @@ def facade_d2m(ctx, room_guid):
         return None
     height = _height_measure(ctx, room, 0.8) or ROOM_HEIGHT
     value = acoustics.d2mntw(acoustics.composite(parts), float(room.area) * height, sum(a for a, _rw in parts))
-    return round(value, 1) if value is not None else None
+    return float(np.floor(value + 1e-9)) if value is not None else None      # (whole decibels, on the safe side)
 
 
 def sound_protected(ctx, room_guid):
@@ -888,7 +945,7 @@ def sound_dntw(ctx, guid, kind=None):
             continue
         height = _height_measure(ctx, room, 0.8) or ROOM_HEIGHT
         values.append(acoustics.dntw(rw, float(room.area) * height, shared))
-    return round(min(values), 1) if values else None
+    return float(np.floor(min(values) + 1e-9)) if values else None           # (whole decibels, on the safe side)
 
 
 def sound_rw(ctx, guid):

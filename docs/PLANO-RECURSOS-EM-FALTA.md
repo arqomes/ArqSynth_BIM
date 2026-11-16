@@ -169,7 +169,9 @@ Fonte: RRAE (DL 129/2002, alterado pelo DL 96/2008); método simplificado da EN 
    entradas de ar, coberturas inclinadas, acréscimo das fachadas muito envidraçadas) O Rw da parede e o das janelas (vidro e caixilho do Caixilho Studio, caixa de estore, entradas de ar)
    juntos pela área de cada um → D2m,nT,w, comparado com o exigido pela zona (sensível ou mista, escolhida uma vez na
    Localização).
-5. **Pavimentos (sons de percussão).** Laje + revestimento (pavimento flutuante, manta) → L'nT,w estimado contra o
+5. ~~**Pavimentos (sons de percussão).**~~ (0.623.0: regras de percussão no pacote «RRAE»; o pavimento lido pelo
+   nome dos materiais; a ficha é a tabela «Acústica: verificação (RRAE)», que exporta para XLSX e PDF. Restos: tetos
+   falsos, lajes aligeiradas) Laje + revestimento (pavimento flutuante, manta) → L'nT,w estimado contra o
    máximo. Ficha acústica PDF/XLSX.
 
 Por decidir com o dono: se Cabo Verde tem exigências acústicas a seguir.

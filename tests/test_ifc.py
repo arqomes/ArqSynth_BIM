@@ -10940,8 +10940,11 @@ sys.exit(0 if f.Write(sys.argv[1], 7) else 1)
         from arqbim.model import mesh_import
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "blocos.3dm")
-            made = subprocess.run([sys.executable, "-c", self.BLOCKS_3DM, path], capture_output=True, text=True,
-                                  timeout=120)
+            for _attempt in range(5):               # (0.623: rhino3dm's own crash, one time in three on Windows —
+                made = subprocess.run([sys.executable, "-c", self.BLOCKS_3DM, path], capture_output=True, text=True,
+                                      timeout=120)     # only the file to read is being made here: made again)
+                if made.returncode == 0:
+                    break
             self.assertEqual(made.returncode, 0, made.stderr[-2000:])
             model = mesh_import.read(path)
         self.assertEqual(model.skipped, 1)
