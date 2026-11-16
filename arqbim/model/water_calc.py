@@ -130,6 +130,7 @@ def _network(doc, system, members):
     inside = set(members)
     links = {g: [] for g in members}                    # element -> [(neighbour guid or None, is fixture)]
     fixtures = {}                                       # fixture guid -> the member it hangs from
+    taps = {}                                           # (0.633) fixture guid -> the height of its connection
     free = set()                                        # the members with a free port
     for g in members:
         for port in _ports(ifc.by_guid(g)):
@@ -142,6 +143,7 @@ def _network(doc, system, members):
                 links[g].append((owner.GlobalId, False))
             else:
                 fixtures.setdefault(owner.GlobalId, g)
+                taps.setdefault(owner.GlobalId, float(ifc._placement_si(other)[2, 3]))
                 links[g].append((owner.GlobalId, True))
     net = {"system": system, "pipes": {}, "fixtures": {}, "entry": None, "why": ""}
     segments = {g for g in members if ifc.by_guid(g).is_a("IfcPipeSegment")}
@@ -205,11 +207,59 @@ def _network(doc, system, members):
         else:
             loss[g] = before
         net["pipes"][g] = row
-    for fixture, at in fixtures.items():
-        obj = doc.get(fixture)
-        z = float(obj.mesh.bounds()[0][2]) if obj is not None and obj.mesh is not None else z_entry
-        net["fixtures"][fixture] = {"flow": flows[fixture], "loss": loss.get(at, 0.0), "rise": z - z_entry}
+    for fixture, at in fixtures.items():                 # (0.633: its rise to its connection, not to its floor)
+        net["fixtures"][fixture] = {"flow": flows[fixture], "loss": loss.get(at, 0.0),
+                                    "rise": float(taps.get(fixture, z_entry)) - float(z_entry)}
     return net
+
+
+# (0.633) the pressure the water arrives with (VALUES TO CONFIRM): the supply's at the network's entry when the project
+# says none — a usual one, to be asked of the water company —, and a metre of water in kPa
+SUPPLY = 300.0                      # kPa
+KPA_PER_METRE = 9.81
+
+
+def supply_of(doc):
+    """The pressure (kPa) at the networks' entry: the project's (the Verifier's settings, «water_pressure»), else
+    SUPPLY."""
+    from ..verify import project
+    try:
+        value = project.settings(doc).get("water_pressure")
+    except Exception:                                       # noqa: BLE001
+        value = None
+    return float(value) if isinstance(value, (int, float)) and value > 0 else SUPPLY
+
+
+def pressures(doc, supply=None):
+    """(0.633) The pressure the water reaches each fixture with: [{"guid", "name", "system", "loss" (m of head lost
+    along the pipes, fittings counted), "rise" (m it is above the entry), "pressure" (kPa)}] — a fixture on the cold
+    and the hot network: a line each —, the least first. The supply's pressure less what the pipes take and the
+    height: p = supply − 9,81 · (loss + rise)."""
+    supply = supply_of(doc) if supply is None else float(supply)
+    out = []
+    for net in networks(doc):
+        for guid, f in net["fixtures"].items():
+            obj = doc.get(guid)
+            out.append({"guid": guid, "name": getattr(obj, "name", "") or "", "system": net["system"],
+                        "loss": f["loss"], "rise": f["rise"],
+                        "pressure": supply - KPA_PER_METRE * (f["loss"] + f["rise"])})
+    return sorted(out, key=lambda r: (r["pressure"], r["name"]))
+
+
+def pressure_rows(doc):
+    """«Águas: pressão nos aparelhos» — a line a fixture and network, the worst first: dicts with "guid", "kind"
+    "water_pressure", "name", "system_name", "head_loss_m" (m), "rise_m" (m), "pressure" (kPa), "status"."""
+    from ..i18n import lang, t
+    from ..ifc.systems import SYSTEMS as names
+    out = []
+    for r in pressures(doc):
+        label = names[r["system"]][2][0 if lang() == "pt" else 1]
+        status = t("water.pressure_low") if r["pressure"] < ws.P_MIN - 1e-9 else \
+            t("water.pressure_high") if r["pressure"] > ws.P_MAX + 1e-9 else t("water.ok")
+        out.append({"guid": r["guid"], "kind": "water_pressure", "name": r["name"], "type": label, "storey": "",
+                    "system_name": label, "head_loss_m": r["loss"], "rise_m": r["rise"], "pressure": r["pressure"],
+                    "status": status})
+    return out
 
 
 def _free_point(ifc, entry):

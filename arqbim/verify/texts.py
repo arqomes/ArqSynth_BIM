@@ -118,6 +118,13 @@ STRINGS = {
     "verify.m.resistencia_fogo": ("resistência ao fogo", "fire resistance"),                            # (0.614)
     "verify.m.velocidade": ("velocidade da água", "water velocity"),                                    # (0.617)
     "verify.kind.pipe": ("Tubo", "Pipe"),
+    "verify.kind.fixture": ("Aparelho", "Fixture"),                                                  # (0.633)
+    "verify.m.pressao": ("pressão da água no aparelho", "water pressure at the fixture"),
+    "verify.settings.water_pressure": ("Pressão da rede de água à entrada (kPa)", "Water supply's pressure (kPa)"),
+    "verify.settings.water_pressure_tip": ("A pressão que a entidade gestora garante à entrada do prédio. Vazio: o "
+                                           "programa usa 300 kPa (cerca de 3 bar).",
+                                           "The pressure the water company gives at the building's entry. Empty: "
+                                           "the program takes 300 kPa (about 3 bar)."),
     "verify.kind.gutter": ("Calha", "Gutter"),                                                       # (0.631)
     "verify.m.uso_caleira": ("água da cobertura na caleira, da sua capacidade", "roof water in the gutter, of what it carries"),
     "verify.m.tubos_queda": ("tubos de queda", "downpipes"),

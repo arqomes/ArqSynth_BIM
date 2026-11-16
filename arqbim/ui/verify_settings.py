@@ -60,6 +60,11 @@ class VerifySettings(QtWidgets.QDialog):
         self.rain.setCurrentIndex(max(0, self.rain.findData(settings.get("rain_region") or "")))
         self.rain.setToolTip(t("verify.settings.rain_tip"))
         form.addRow(t("verify.settings.rain_region"), self.rain)
+        self.pressure = QtWidgets.QLineEdit("" if not settings.get("water_pressure") else
+                                            "{:.0f}".format(settings["water_pressure"]))      # (0.633)
+        self.pressure.setPlaceholderText("300")
+        self.pressure.setToolTip(t("verify.settings.water_pressure_tip"))
+        form.addRow(t("verify.settings.water_pressure"), self.pressure)
         self.height = QtWidgets.QLineEdit("" if settings.get("height") is None else
                                           "{:.2f}".format(settings["height"]).replace(".", decimal_sep()))
         self.height.setPlaceholderText(t("verify.settings.height_auto", h=check_mod.number(auto_height, "m")))
@@ -221,6 +226,15 @@ class VerifySettings(QtWidgets.QDialog):
             item.setToolTip(0, "{}\n{}".format(pack.instrument, pack.source))
             self.packs.addTopLevelItem(item)
 
+    def _pressure(self):
+        """(0.633) The supply's pressure typed (kPa), or None (empty, or not a number above 0)."""
+        text = self.pressure.text().strip().replace(",", ".")
+        try:
+            value = float(text)
+        except ValueError:
+            return None
+        return value if value > 0 else None
+
     def values(self):
         from ..core.units import parse_length
         text = self.height.text().strip()
@@ -232,6 +246,7 @@ class VerifySettings(QtWidgets.QDialog):
                 "climate_winter": self.winter.currentData() or "",                  # (0.609)
                 "acoustic_zone": self.acoustic.currentData() or "",                 # (0.622)
                 "rain_region": self.rain.currentData() or "",                       # (0.631)
+                "water_pressure": self._pressure(),                                 # (0.633)
                 "climate_summer": self.summer.currentData() or ""}
 
 

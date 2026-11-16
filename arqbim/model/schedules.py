@@ -70,6 +70,8 @@ CATEGORIES = {
     "water": ((), ("name", "system_name", "fixtures_n", "qa", "qc", "dn", "velocity", "head_loss", "status")),
     # (0.623) the acoustic sheet: what the RRAE asks of walls, floors and façades, with the estimates
     "sound": ((), ("name", "separation", "protected", "rw", "index", "value_db", "required_db", "status")),
+    # (0.633) the water's pressure at each fixture, the worst first
+    "water_pressure": ((), ("name", "system_name", "head_loss_m", "rise_m", "pressure", "status")),
     # (0.631) the rainwater: a line a gutter (the roof it drains, its flow, what it carries, its downpipes)
     "rain": ((), ("name", "roof_area", "rain_flow", "gutter_cap", "pipes", "status")),
     # (0.627) the thermal sheet: the envelope's elements with their areas and U's
@@ -81,9 +83,12 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "water", "rain", "thermal", "sound", "keynotes", "phases", "rcd",
+         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "rain", "thermal", "sound", "keynotes", "phases", "rcd",
          "options", "other")
 ROOMS = ("rooms", "finishes")
+# (0.633) the tables read from the rooms and the Verifier's settings (a zone, a region, a pressure), not only from the
+# elements listed: brought up to date at any change of the document
+READ_FROM_SETTINGS = ("thermal", "sound", "rain", "water_pressure")
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
 SUMMED = {"length", "area", "volume", "power", "conduit", "metres", "projected", "pieces", "tiles", "cut", "caps",
@@ -103,7 +108,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "drop": "{:.1f} %",                                                                 # (0.618)
          "rw": "{:.0f} dB", "value_db": "{:.0f} dB",                                         # (0.623)
          "u": "{:.2f} W/m²K",                                                                # (0.627)
-         "roof_area": "{:.2f} m²", "rain_flow": "{:.2f} l/s", "gutter_cap": "{:.2f} l/s"}    # (0.631)
+         "roof_area": "{:.2f} m²", "rain_flow": "{:.2f} l/s", "gutter_cap": "{:.2f} l/s",    # (0.631)
+         "head_loss_m": "{:.2f} m", "rise_m": "{:.2f} m", "pressure": "{:.0f} kPa"}          # (0.633)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
 EDITABLE = {"name": ("name", None), "length": ("length", ("wall",)), "height": ("height", ("wall",))}
@@ -215,6 +221,7 @@ def counts(doc):
     out["thermal"] = len(thermal_table.rows(doc))
     from . import rain_calc                            # (0.631)
     out["rain"] = len(rain_calc.gutters(doc))
+    out["water_pressure"] = sum(len(net["fixtures"]) for net in water_calc.networks(doc))   # (0.633)
     return out
 
 
@@ -622,6 +629,9 @@ def rows(doc, category, all_options=False):
     if category == "water":                            # (0.617)
         from . import water_calc
         return water_calc.rows(doc)
+    if category == "water_pressure":                   # (0.633)
+        from . import water_calc
+        return water_calc.pressure_rows(doc)
     if category == "rain":                             # (0.631)
         from . import rain_calc
         return rain_calc.rows(doc)

@@ -8,7 +8,7 @@
   "source": "VALORES POR CONFIRMAR no Diário da República (art. 94.º: velocidades entre 0,5 e 2,0 m/s; Anexo IV: caudais instantâneos; Anexo V: caudais de cálculo). Escritos de memória em 2026-11-16.",
   "status": "em_vigor",
   "fallback": [],
-  "notes": "Só as redes prediais de água fria e quente, nos troços que alimentam aparelhos. O caudal de cada troço vem das ligações do modelo (aparelho → tubo → tê → tubo principal) a partir da entrada da rede; a velocidade, do diâmetro interior do tubo. «Instalações ▸ Dimensionar águas» escolhe os diâmetros. Águas pluviais (0.631): cada calha recebe a área em planta das águas da cobertura que caem para ela; o caudal sai da intensidade da chuva da região pluviométrica escolhida nas Definições da verificação (sem escolha: região A); a capacidade da caleira e dos tubos de queda, das fórmulas da EN 12056-3. As calhas que se juntam nas esquinas partilham os tubos de queda.",
+  "notes": "Só as redes prediais de água fria e quente, nos troços que alimentam aparelhos. O caudal de cada troço vem das ligações do modelo (aparelho → tubo → tê → tubo principal) a partir da entrada da rede; a velocidade, do diâmetro interior do tubo. «Instalações ▸ Dimensionar águas» escolhe os diâmetros. A pressão em cada aparelho (0.633): a da rede à entrada (a das Definições da verificação; sem ela, 300 kPa) menos a perda de carga nos tubos até lá e o desnível. Águas pluviais (0.631): cada calha recebe a área em planta das águas da cobertura que caem para ela; o caudal sai da intensidade da chuva da região pluviométrica escolhida nas Definições da verificação (sem escolha: região A); a capacidade da caleira e dos tubos de queda, das fórmulas da EN 12056-3. As calhas que se juntam nas esquinas partilham os tubos de queda.",
   "rules": [
     {
       "id": "PT-DR23-95-94-max", "topic": "aguas.velocidade_max", "article": "art. 94.º",
@@ -41,6 +41,22 @@
       "subject": "gutter", "where": {"a_demolir": false, "tem_agua": true},
       "measure": "tubos_queda", "min": "tubos_necessarios", "unit": "", "severity": "error", "confirmed": false,
       "fix": "Ponha tubos de queda nas pontas da calha (Propriedades da calha ▸ Tubos de queda: Ambos)."
+    },
+    {
+      "id": "PT-DR23-95-87-pressao-min", "topic": "aguas.pressao_min", "article": "art. 87.º",
+      "title": "Pressão mínima da água nos aparelhos (50 kPa)",
+      "text": "As pressões de serviço nos dispositivos de utilização devem situar-se entre 50 kPa e 600 kPa, sendo recomendável, por razões de conforto e durabilidade dos materiais, que se mantenham entre 150 kPa e 300 kPa.",
+      "subject": "fixture", "where": {"a_demolir": false},
+      "measure": "pressao", "min": 50, "unit": "kPa", "severity": "error", "confirmed": false,
+      "fix": "Tubos de diâmetro maior no caminho até ao aparelho (menos perda de carga), ou um grupo de pressão. Confirme a pressão da rede em Verificação ▸ Regulamentos do projeto… ▸ Pressão da rede de água à entrada."
+    },
+    {
+      "id": "PT-DR23-95-87-pressao-max", "topic": "aguas.pressao_max", "article": "art. 87.º",
+      "title": "Pressão máxima da água nos aparelhos (600 kPa)",
+      "text": "As pressões de serviço nos dispositivos de utilização não devem exceder 600 kPa.",
+      "subject": "fixture", "where": {"a_demolir": false},
+      "measure": "pressao", "max": 600, "unit": "kPa", "severity": "error", "confirmed": false,
+      "fix": "Uma válvula redutora de pressão à entrada."
     }
   ]
 }

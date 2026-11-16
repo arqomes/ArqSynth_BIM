@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.633.0 — 2026-11-16
+
+- **Águas: a pressão em cada aparelho** (resto do capítulo F, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - O programa calcula a pressão com que a água chega a cada aparelho: a da rede à entrada, menos o que se perde
+    nos tubos até lá (com os acessórios), menos (ou mais) o desnível entre a entrada e a ligação do aparelho.
+  - **A pressão da rede** escreve-se em Verificação ▸ Regulamentos do projeto… ▸ **Pressão da rede de água à
+    entrada (kPa)** — a que a entidade gestora garante. Vazio: o programa usa 300 kPa (cerca de 3 bar).
+  - **Tabelas ▸ Instalações ▸ Águas: pressão nos aparelhos:** uma linha por aparelho e rede (fria, quente), **o mais
+    desfavorável primeiro**, com a perda nos tubos, o desnível, a pressão e o estado.
+  - **No Verificador (pacote «DR 23/95»):** pressão mínima de 50 kPa e máxima de 600 kPa em cada aparelho.
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 5).
+- **Corrigido: tabelas que não se atualizavam ao mudar as definições.** Com uma tabela aberta que depende das
+  Definições da verificação ou dos ambientes (térmica, acústica, águas pluviais, pressão), mudar a zona, a região ou
+  a pressão não refazia a tabela até à mudança seguinte no modelo. Passam a acompanhar qualquer mudança.
+- Testes: `tests/test_water.py` (3 testes novos) e o percurso `water_pressure_flow` na janela real.
+
 ## 0.632.0 — 2026-11-16
 
 - **Incêndio: os dados do modelo para a ficha de segurança** (capítulo D, passo 5, de

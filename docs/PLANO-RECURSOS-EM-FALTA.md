@@ -260,8 +260,8 @@ Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores �
    - Em cada troço: o caudal acumulado e o caudal de cálculo com o coeficiente de simultaneidade, escritos nas
      Propriedades do tubo.
 2. **Dimensionar a água** (um botão): (0.617.0: os diâmetros pela velocidade, a tabela, o pacote DR 23/95 e o
-   Corrigir; faltam a pressão no aparelho mais desfavorável, as etiquetas DN na planta e as curvas e tês a
-   acompanhar o diâmetro)
+   Corrigir; 0.633.0: a pressão em cada aparelho, o mais desfavorável primeiro, com a pressão da rede nas Definições
+   da verificação; faltam as etiquetas DN na planta e as curvas e tês a acompanhar o diâmetro)
    - escolhe o diâmetro de cada troço para a velocidade ficar entre os limites;
    - calcula as perdas de carga e a pressão no aparelho mais desfavorável;
    - **Colorir por ▸ Diâmetro** e etiquetas DN postas sozinhas na planta;

@@ -76,7 +76,7 @@ def subjects(ctx):
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
            "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": [],
-           "pipe": [], "gutter": []}
+           "pipe": [], "gutter": [], "fixture": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -244,6 +244,22 @@ def subjects(ctx):
                                           props={"rede": net["system"], "building_use": building_use,
                                                  "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH",
                                                  "velocidade": row["v"]}))
+    # (0.633) the fixtures on the water networks: the pressure the water reaches each with (its least, cold or hot)
+    try:
+        reached = water_calc.pressures(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        reached = []
+    worst = {}
+    for r in reached:
+        if r["guid"] not in worst or r["pressure"] < worst[r["guid"]]:
+            worst[r["guid"]] = r["pressure"]
+    for guid, pressure in worst.items():
+        obj = ctx.doc.get(guid)
+        if obj is None:
+            continue
+        out["fixture"].append(ms.Subject("fixture", guid, obj.name or t("verify.kind.fixture"), [guid], obj.storey,
+                                         props={"building_use": building_use, "pressao": pressure,
+                                                "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH"}))
     # (0.631) the rainwater's gutters: the roof's water against their section and their run's downpipes
     from ..model import rain_calc
     try:
@@ -392,6 +408,8 @@ def number(value, unit):
         return "{:.0f} min".format(float(value))
     if unit == "dB":                                    # (0.620: a sound insulation, in whole decibels)
         return "{:.0f} dB".format(float(value))
+    if unit == "kPa":                                   # (0.633: a pressure)
+        return "{:.0f} kPa".format(float(value))
     if unit == "m/s":                                   # (0.617: a velocity)
         return "{:.2f} m/s".format(float(value)).replace(".", decimal_sep())
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())

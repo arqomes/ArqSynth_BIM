@@ -5062,6 +5062,12 @@ _STRINGS = {
     "sched.cat.sound": ("Acústica: verificação (RRAE)", "Acoustics: check (RRAE)"),
     # (0.631) the rainwater
     "sched.cat.rain": ("Águas pluviais: caleiras e tubos de queda", "Rainwater: gutters and downpipes"),
+    # (0.633) the water's pressure at the fixtures
+    "sched.cat.water_pressure": ("Águas: pressão nos aparelhos", "Water: pressure at the fixtures"),
+    "sched.col.head_loss_m": ("Perda nos tubos", "Lost in the pipes"), "sched.col.rise_m": ("Desnível", "Rise"),
+    "sched.col.pressure": ("Pressão", "Pressure"),
+    "water.pressure_low": ("pressão baixa (< 50 kPa)", "low pressure (< 50 kPa)"),
+    "water.pressure_high": ("pressão alta (> 600 kPa)", "high pressure (> 600 kPa)"),
     "sched.col.roof_area": ("Cobertura servida", "Roof drained"), "sched.col.rain_flow": ("Caudal da chuva", "Rain's flow"),
     "sched.col.gutter_cap": ("Capacidade da caleira", "Gutter carries"),
     "sched.col.pipes": ("Tubos de queda", "Downpipes"),

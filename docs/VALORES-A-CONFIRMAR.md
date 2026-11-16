@@ -121,6 +121,14 @@ Outros valores do cálculo (prática corrente, não do regulamento): perda de ca
 0,000134 nos plásticos); acessórios contados como 20 % de comprimento a mais; diâmetro interior dos tubos multicamada
 Ø16 → 12 mm, Ø20 → 16, Ø25 → 20, Ø32 → 26, Ø40 → 32.
 
+Pressão nos aparelhos (0.633, `arqbim/model/water_calc.py` e regras «pressão» do pacote DR 23/95):
+
+| O quê | Valor | Fonte a conferir |
+|---|---|---|
+| Pressão mínima num aparelho | 50 kPa | DR 23/95, art. 87.º |
+| Pressão máxima num aparelho | 600 kPa | DR 23/95, art. 87.º |
+| Pressão da rede à entrada, quando o projeto não a diz | 300 kPa | valor habitual do programa: pedir à entidade gestora |
+
 Águas pluviais (0.631, `arqbim/core/rainwater.py`; regras «pluviais» do pacote DR 23/95):
 
 | O quê | Valor | Fonte a conferir |

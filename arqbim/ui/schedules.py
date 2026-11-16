@@ -364,7 +364,8 @@ class SchedulesPanel(QtWidgets.QWidget):
             return False
         return changed is None or self._stale or bool(removed) or any(i in self._shown for i in changed) \
             or any(self.doc.get(i) is not None and self.doc.get(i).is_bim for i in changed) \
-            or VIEWS_CHANGED in changed                     # (the project's own schedules changed, 0.131)
+            or VIEWS_CHANGED in changed \
+            or self.category.currentData() in schedules.READ_FROM_SETTINGS     # (0.131; 0.633: a setting changed)
 
     def mark_stale(self):
         self._stale = True

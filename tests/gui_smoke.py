@@ -1006,6 +1006,7 @@ def bim_flow():
     bath_volumes_flow()               # (0.628)
     unifilar_flow()                   # (0.629)
     rain_flow()                       # (0.631)
+    water_pressure_flow()             # (0.633)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13974,6 +13975,62 @@ def rain_flow():
     dialog.deleteLater()
     check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
           and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
+
+def water_pressure_flow():
+    """0.633 — the water's pressure at the fixtures: a bathroom with its water proposed. The Tables panel's «Águas:
+    pressão nos aparelhos»: a line a fixture and network, the worst first, in kPa, «OK»; the supply's pressure typed
+    in the settings' dialog (20 kPa): «pressão baixa» and the Verifier's rule failing."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.ui.verify_settings import VerifySettings
+    from arqbim.verify import check as vcheck
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    corners = [np.array(p) for p in ((0.0, 0, 0), (3.0, 0, 0), (3.0, 2.5, 0), (0.0, 2.5, 0))]
+    B.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_15"])
+    B.add_room(doc, (1.5, 1.2), "WC")
+    for x, kind in ((0.6, "wc"), (1.6, "basin"), (2.5, "shower")):
+        B.add_fixture(doc, np.array((x, 0.08, 0.0)), kind, 0.0)
+    B.apply_water_proposal(doc, B.propose_water(doc))
+    pump(400)
+
+    def table_cells():
+        win.set_module("quantities")
+        pump(400)
+        tables = win.tables_panel
+        entry = tables.item_for("water_pressure")
+        if entry is None:
+            return []
+        tables.tree.setCurrentItem(entry)
+        tables._open(entry)
+        pump(500)
+        table = win.schedules_panel.table
+        return [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                if table.item(r, c) is not None]
+
+    cells = table_cells()
+    shot("633_pressao.png")
+    check("tabela_pressao", sum(1 for x in cells if x.endswith(" kPa")) == 5 and cells.count("OK") == 5,
+          cells[:12])
+    dialog = VerifySettings(win, vproject.settings(doc), 3.0)
+    dialog.pressure.setText("20")
+    values = dialog.values()
+    dialog.deleteLater()
+    settings = dict(vproject.settings(doc))
+    settings.update(country="PT", water_pressure=values.get("water_pressure"))
+    B.set_verify_settings(doc, settings)                # (as the window's dialog does: one undo step, the tables told)
+    pump(600)
+    low = [f for f in vcheck.check(doc, vproject.settings(doc)).findings
+           if f.rule.id == "PT-DR23-95-87-pressao-min" and f.status == "fail"]
+    cells = table_cells()
+    check("pressao_baixa", values.get("water_pressure") == 20.0 and len(low) == 3
+          and sum(1 for x in cells if x.startswith("pressão baixa")) == 5, "falhas={} {}".format(len(low), cells[:12]))
+    key(Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
+    pump(200)
+    win.set_module("project")
+    pump(200)
 
 
 def clashes_flow():

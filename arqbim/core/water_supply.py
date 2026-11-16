@@ -14,6 +14,9 @@ VALUES TO CONFIRM against the published text (written from memory, 2026-11-16) �
 FLOWS = {"wc": 0.10, "basin": 0.10, "bidet": 0.10, "shower": 0.15, "bath": 0.25, "kitchen_sink": 0.20,
          "washing_machine": 0.20, "dishwasher": 0.15}
 FLOW_ELSE = 0.15
+# (0.633) the pressure at a fixture (kPa): the least and the most the regulation allows (DR 23/95, art. 87.º: 50 to
+# 600 kPa; 150 to 300 recommended) — to confirm
+P_MIN, P_MAX = 50.0, 600.0
 V_MIN, V_MAX = 0.5, 2.0             # m/s
 # Flamant's b by the material's IFC category
 FLAMANT = {"plastic": 0.000134, "copper": 0.000152, "steel": 0.00023, "metal": 0.00023}

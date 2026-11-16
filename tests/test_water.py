@@ -128,5 +128,55 @@ class Network(unittest.TestCase):
         self.assertFalse([o for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcPipeSegment"])
 
 
+class Pressure(unittest.TestCase):
+    """0.633: the pressure the water reaches each fixture with — the supply's less what the pipes take and the height —
+    against the DR 23/95's 50 to 600 kPa."""
+
+    def _findings(self, doc, pressure=None):
+        from arqbim.verify import check, project
+        s = dict(project.settings(doc))
+        s.update(country="PT", water_pressure=pressure)
+        doc.ifc.set_verify_settings(s)
+        result = check.check(doc, project.settings(doc), force=True)
+        return [f for f in result.findings if f.rule.measure == "pressao"]
+
+    def test_pressures(self):
+        doc, (wc, basin, shower) = bathroom()
+        found = water_calc.pressures(doc)
+        self.assertEqual(len(found), 3 + 2)                                 # (three on the cold water, two on the hot)
+        self.assertEqual(water_calc.supply_of(doc), water_calc.SUPPLY)
+        for r in found:
+            expected = water_calc.SUPPLY - water_calc.KPA_PER_METRE * (r["loss"] + r["rise"])
+            self.assertAlmostEqual(r["pressure"], expected)
+            self.assertGreater(r["loss"], 0.0)                              # (something is always lost on the way)
+            self.assertLess(abs(r["rise"]), 3.0)                            # (its connection, a little above or
+            self.assertTrue(250.0 < r["pressure"] < 330.0, r)               # under the entry: within a storey)
+        self.assertEqual([r["pressure"] for r in found], sorted(r["pressure"] for r in found))   # (the worst first)
+        lower = water_calc.pressures(doc, 100.0)
+        self.assertAlmostEqual(found[0]["pressure"] - lower[0]["pressure"], 200.0)
+
+    def test_table(self):
+        doc, _fixtures = bathroom()
+        rows = schedules.rows(doc, "water_pressure")
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(schedules.counts(doc)["water_pressure"], 5)
+        self.assertTrue(all(r["status"] == "OK" for r in rows))
+        self.assertTrue(schedules.text_of("pressure", rows[0]["pressure"]).endswith(" kPa"))
+        self.assertIn("water_pressure", schedules.ORDER)
+
+    def test_verifier(self):
+        doc, (wc, basin, shower) = bathroom()
+        found = self._findings(doc)
+        low = [f for f in found if f.rule.id == "PT-DR23-95-87-pressao-min"]
+        self.assertEqual({f.subject.id for f in low}, {wc, basin, shower})  # (a fixture once: its least, cold or hot)
+        self.assertTrue(all(f.status == "ok" and f.limit == 50.0 for f in low))
+        short = [f for f in self._findings(doc, 20.0) if f.rule.id == "PT-DR23-95-87-pressao-min"]
+        self.assertTrue(short and all(f.status == "fail" for f in short))   # (a supply of 20 kPa: not enough)
+        self.assertTrue(all(r["status"].startswith("pressão baixa") for r in schedules.rows(doc, "water_pressure")))
+        high = [f for f in self._findings(doc, 900.0) if f.rule.id == "PT-DR23-95-87-pressao-max"]
+        self.assertTrue(high and all(f.status == "fail" and f.limit == 600.0 for f in high))
+        from arqbim.verify import check
+        self.assertEqual(check.number(123.4, "kPa"), "123 kPa")
+
 if __name__ == "__main__":
     unittest.main()
