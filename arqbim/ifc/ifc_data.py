@@ -126,11 +126,16 @@ def own_values(element, pset_name):
 
 
 def _conductivity(material):
-    """A material's thermal conductivity λ (W/(m·K), Pset_MaterialThermal), or None."""
+    """A material's thermal conductivity λ (W/(m·K), Pset_MaterialThermal), or None. (0.608) Without one in the file,
+    the library's for a material of that name (one made before the catalogue had it)."""
     if material is None:
         return None
     value = ifcopenshell.util.element.get_psets(material).get("Pset_MaterialThermal", {}).get("ThermalConductivity")
-    return float(value) if isinstance(value, (int, float)) and value > 0 else None
+    if isinstance(value, (int, float)) and value > 0:
+        return float(value)
+    from .catalog import material_by_name
+    spec = material_by_name(getattr(material, "Name", None))
+    return float(spec.conductivity) if spec is not None and spec.conductivity else None
 
 
 def _occurrence_class(type_class):

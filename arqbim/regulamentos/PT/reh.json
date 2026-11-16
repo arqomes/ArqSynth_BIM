@@ -1,0 +1,32 @@
+{
+  "id": "PT-REH",
+  "country": "PT",
+  "short": "REH",
+  "title": "Desempenho energético dos edifícios de habitação — requisitos da envolvente",
+  "instrument": "Decreto-Lei n.º 101-D/2020, de 7 de dezembro; Portaria n.º 138-I/2021, de 1 de julho (requisitos); Despacho das zonas climáticas",
+  "published": "2021-07-01",
+  "source": "VALORES POR CONFIRMAR no Diário da República (Portaria 138-I/2021, tabela dos coeficientes de transmissão térmica máximos da zona corrente, Portugal continental). Escritos de memória em 2026-11-16, sem o texto oficial à frente.",
+  "status": "em_vigor",
+  "fallback": [],
+  "notes": "Só a zona corrente das paredes exteriores e das coberturas, em Portugal continental. A zona climática escolhe-se nas Definições da verificação; sem ela as regras ficam por verificar. O U é o das camadas do elemento (EN ISO 6946), sem pontes térmicas. As paredes e coberturas a demolir não contam.",
+  "rules": [
+    {
+      "id": "PT-REH-U-paredes", "topic": "termica.u_paredes", "article": "Portaria 138-I/2021 — U máximo (zona corrente)",
+      "title": "U máximo das paredes exteriores",
+      "text": "O coeficiente de transmissão térmica da zona corrente dos elementos opacos verticais em contacto com o exterior não pode ser superior ao valor máximo da zona climática de inverno.",
+      "subject": "wall", "where": {"exterior": true, "a_demolir": false},
+      "measure": "u", "max_table": {"by": "zona_inverno", "values": {"I1": 0.70, "I2": 0.60, "I3": 0.50}},
+      "unit": "W/m2K", "severity": "error", "confirmed": false,
+      "fix": "Isolamento térmico pelo exterior (ETICS de 6 cm dá cerca de 0,43) ou parede dupla com isolamento na caixa de ar (XPS de 4 cm dá cerca de 0,50) — tipos «Parede alvenaria 20 cm com ETICS 6 cm» e «Parede dupla 15+11 com XPS 4 cm» do catálogo."
+    },
+    {
+      "id": "PT-REH-U-coberturas", "topic": "termica.u_coberturas", "article": "Portaria 138-I/2021 — U máximo (zona corrente)",
+      "title": "U máximo das coberturas",
+      "text": "O coeficiente de transmissão térmica da zona corrente dos elementos opacos horizontais em contacto com o exterior (coberturas) não pode ser superior ao valor máximo da zona climática de inverno.",
+      "subject": "roof", "where": {"a_demolir": false},
+      "measure": "u", "max_table": {"by": "zona_inverno", "values": {"I1": 0.50, "I2": 0.45, "I3": 0.40}},
+      "unit": "W/m2K", "severity": "error", "confirmed": false,
+      "fix": "Isolamento térmico na cobertura (XPS de 8 a 10 cm numa cobertura invertida, lã mineral de 10 a 12 cm no desvão)."
+    }
+  ]
+}

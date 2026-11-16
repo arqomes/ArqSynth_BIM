@@ -16,6 +16,9 @@ from . import uses
 
 PROBE = 0.20                # m past a door's wall faces where the rooms on its two sides are looked for
 OVERLAP = 1.0               # m²: storeys of a house overlapping this much in plan are one dwelling
+# (0.611) rooms that alone make no dwelling — a garage beside the house, a store, a shop (a room not known yet, «outro»,
+# still may)
+NOT_DWELLING = ("garagem", "arrumos", "comercio", "servicos", "varanda", "patio")
 
 
 @dataclass
@@ -180,6 +183,8 @@ def find(rooms, doors, language="pt", enclosure=None):
             main = max(set(manual), key=manual.count)
             for g in gs:
                 named.setdefault(by_guid[g].manual or main, []).append(g)
+        elif all(by_guid[g].use in NOT_DWELLING for g in gs):
+            continue                                 # (0.611) a garage, a store, a shop on its own: no dwelling
         else:
             auto.append(gs)
 

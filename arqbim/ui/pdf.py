@@ -211,6 +211,9 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         _angles(painter, drawing.angles, to_page, scale, dpmm, dim_pen, style)
     if getattr(drawing, "slope_fills", None):         # their legend, in its lower left corner (0.201)
         _slope_legend(painter, to_page(lo), dpmm, {band for band, _parts in drawing.slope_fills})
+    if getattr(drawing, "phase_legend", None):        # (0.607) the phases' colours: outside its lower right corner
+        right, low = to_page(np.array((hi[0], lo[1]))), 6.0 * dpmm
+        _phase_legend(painter, (right[0] + low, right[1]), dpmm, drawing.phase_legend)
     if label:
         bottom = cy + (hi[1] - lo[1]) * 1000.0 / scale / 2
         if getattr(drawing, "marks", None):           # (under the heads of the marks at its bottom, 0.121)
@@ -561,28 +564,59 @@ def slope_band_texts():
 
 def _slope_legend(painter, corner, dpmm, bands):
     """(0.201) The slope colours' legend: a white box over the drawing's lower left corner (painter units), its
-    title and a row per band — those in it."""
+    title and a row per band — those in it. Returns its height (mm)."""
     from ..core.terrain import SLOPE_BANDS
     texts = slope_band_texts()
-    rows = [k for k in range(len(SLOPE_BANDS)) if k in bands]
+    rows = [(SLOPE_BANDS[k][1], texts[k]) for k in range(len(SLOPE_BANDS)) if k in bands]
+    return _colour_legend(painter, corner, dpmm, t("slope.legend"), rows)
+
+
+def _phase_legend(painter, corner, dpmm, phases):
+    """(0.607) A renovation's colours, as the Portuguese drawings of changes have them: a row per phase in it."""
+    from ..model.graphic_rules import PHASE_COLOURS
+    # (what stays is drawn with its own hatch on paper, not in a colour: a hatched sample)
+    rows = [("hatch" if p == "EXISTING" else PHASE_COLOURS[p], t("legend.phase." + p.lower()))
+            for p in phases if p in PHASE_COLOURS]
+    return _colour_legend(painter, corner, dpmm, t("legend.phases"), rows, width=LEGEND_W + 8.0)
+
+
+def _colour_legend(painter, corner, dpmm, title, rows, width=LEGEND_W):
+    """(0.607, the slopes' of 0.201 made general) A white box whose lower left corner is `corner` (painter units): its
+    title, then a row a colour [(colour, text)]. Returns its height (mm)."""
     height = LEGEND_ROW * (len(rows) + 1) + 1.0
     x0, y1 = float(corner[0]) / dpmm, float(corner[1]) / dpmm
     y0 = y1 - height
     frame = QtGui.QPen(QtGui.QColor("black"), 0.13 * dpmm)
     painter.setPen(frame)
     painter.setBrush(WHITE)
-    painter.drawRect(QtCore.QRectF(x0 * dpmm, y0 * dpmm, LEGEND_W * dpmm, height * dpmm))
+    painter.drawRect(QtCore.QRectF(x0 * dpmm, y0 * dpmm, width * dpmm, height * dpmm))
     painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-    _text(painter, dpmm, x0 + 1.5, y0 + 0.5, LEGEND_W - 2.0, LEGEND_ROW, t("slope.legend"), LEGEND_TEXT / 0.3528,
-          bold=True)
-    for k, band in enumerate(rows):
+    _text(painter, dpmm, x0 + 1.5, y0 + 0.5, width - 2.0, LEGEND_ROW, title, LEGEND_TEXT / 0.3528, bold=True)
+    for k, (colour, text) in enumerate(rows):
         y = y0 + LEGEND_ROW * (k + 1) + 0.5
-        colour = QtGui.QColor(SLOPE_BANDS[band][1])
         painter.setPen(frame)
-        painter.setBrush(colour)
-        painter.drawRect(QtCore.QRectF((x0 + 1.5) * dpmm, (y + 0.6) * dpmm, 4.0 * dpmm, (LEGEND_ROW - 1.2) * dpmm))
+        box = QtCore.QRectF((x0 + 1.5) * dpmm, (y + 0.6) * dpmm, 4.0 * dpmm, (LEGEND_ROW - 1.2) * dpmm)
+        if colour == "hatch":                         # (0.607) a sample of a hatch: thin diagonals
+            painter.setBrush(WHITE)
+            painter.drawRect(box)
+            painter.save()
+            painter.setClipRect(box)
+            painter.setPen(QtGui.QPen(QtGui.QColor("black"), 0.09 * dpmm))
+            step = 0.8 * dpmm
+            k = -box.height()
+            while k < box.width():
+                painter.drawLine(QtCore.QPointF(box.left() + k, box.bottom()),
+                                 QtCore.QPointF(box.left() + k + box.height(), box.top()))
+                k += step
+            painter.restore()
+            painter.setPen(frame)
+            painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        else:
+            painter.setBrush(QtGui.QColor(colour))
+        painter.drawRect(box)
         painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        _text(painter, dpmm, x0 + 7.0, y, LEGEND_W - 8.0, LEGEND_ROW, texts[band], LEGEND_TEXT / 0.3528)
+        _text(painter, dpmm, x0 + 7.0, y, width - 8.0, LEGEND_ROW, text, LEGEND_TEXT / 0.3528)
+    return height
 
 
 def _rooms(painter, rooms, to_page, dpmm, gstyle=None):

@@ -48,6 +48,9 @@ class VerifyPanel(QtWidgets.QDockWidget):
         self.why_button.clicked.connect(lambda: self._act("why"))
         self.except_button = QtWidgets.QPushButton(t("verify.panel.except"))
         self.except_button.clicked.connect(lambda: self._act("except"))
+        # (0.611) «Corrigir»: when the finding has one answer (verify/fixes.py) — its words on the button's tip
+        self.fix_button = QtWidgets.QPushButton(t("verify.panel.fix"))
+        self.fix_button.clicked.connect(lambda: self._act("fix"))
         self.settings_button = QtWidgets.QPushButton(t("verify.menu.settings"))
         self.settings_button.clicked.connect(lambda: self.on_settings and self.on_settings())
         self.other_button = QtWidgets.QPushButton(t("verify.panel.other"))
@@ -58,7 +61,7 @@ class VerifyPanel(QtWidgets.QDockWidget):
         self.sheet_button = QtWidgets.QPushButton(t("verify.panel.sheet"))          # (0.425)
         self.sheet_button.setToolTip(t("tip.verify_sheet"))
         self.sheet_button.clicked.connect(lambda: self.on_sheet and self.on_sheet())
-        for w in (self.filter, self.group, self.why_button, self.except_button, self.settings_button,
+        for w in (self.filter, self.group, self.fix_button, self.why_button, self.except_button, self.settings_button,
                   self.sheet_button, self.other_button):
             row.addWidget(w)
         row.addStretch(1)
@@ -167,6 +170,19 @@ class VerifyPanel(QtWidgets.QDockWidget):
         self.except_button.setEnabled(f is not None and f.status == "fail")
         self.except_button.setText(t("verify.panel.unexcept") if f is not None and f.excepted
                                    else t("verify.panel.except"))
+        found = self._fix(f)
+        self.fix_button.setEnabled(found is not None)
+        self.fix_button.setToolTip(found[0] if found is not None else t("verify.panel.fix_none"))
+
+    def _fix(self, f):
+        """(0.611) The finding's one-click fix (words, do()) or None."""
+        if f is None or self.doc is None or f.excepted:
+            return None
+        from ..verify import fixes
+        try:
+            return fixes.fix_for(self.doc, f)
+        except Exception:                                   # noqa: BLE001 (the model being read: none)
+            return None
 
     def _clicked(self, item, _column=0):
         f = self._findings.get(item.data(0, KEY))
@@ -177,6 +193,11 @@ class VerifyPanel(QtWidgets.QDockWidget):
     def _act(self, what, finding=None):
         f = finding or self.current()
         if f is None:
+            return
+        if what == "fix":                                   # (0.611) one undo step
+            found = self._fix(f)
+            if found is not None:
+                found[1]()
             return
         if what == "why" and self.on_why is not None:
             self.on_why(f)
@@ -197,6 +218,9 @@ class VerifyPanel(QtWidgets.QDockWidget):
             return
         menu = QtWidgets.QMenu(self)
         menu.addAction(t("verify.strip.goto"), lambda: self.on_goto and self.on_goto(f))
+        found = self._fix(f)
+        if found is not None:                               # (0.611)
+            menu.addAction(t("verify.panel.fix") + ": " + found[0], lambda: self._act("fix", f))
         menu.addAction(t("verify.strip.why"), lambda: self._act("why", f))
         if f.status == "fail":
             menu.addAction(t("verify.panel.unexcept") if f.excepted else t("verify.panel.except"),

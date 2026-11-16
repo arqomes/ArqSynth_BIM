@@ -2,6 +2,7 @@ from .align import AlignTool
 from .arc import ArcTool
 from .architecture import ElevatorTool, GutterTool, SeparatorTool
 from .freehand import BezierTool, FreehandTool
+from .demolish import DemolishTool                   # (0.605)
 from .curtain_wall import CurtainWallTool
 from .bim_draw import BeamTool, ColumnTool, ConduitTool, DuctTool, FootingTool, GridTool, PipeTool, WallTool
 from .cabinet import CabinetTool
@@ -72,4 +73,4 @@ ALL_TOOLS = (SelectTool, LineTool, RectangleTool, PushPullTool, MoveTool, Rotate
              NicheTool, FlooringTool, GutterTool, ElevatorTool, SeparatorTool, PerforatedPanelTool,
              PaintTool, ParamSurfaceTool, ExteriorDimsTool, InteriorDimsTool, WorkPlaneTool, LotTool, RipadoTool,
              LooseFurnitureTool, RipadoScreenTool, RoomNeedTool, SteelMemberTool, SteelShedTool, SteelTrussTool,
-             SteelStairTool, OrganicPointsTool, CoveringTool, CoveringLayoutTool)
+             SteelStairTool, OrganicPointsTool, CoveringTool, CoveringLayoutTool, DemolishTool)

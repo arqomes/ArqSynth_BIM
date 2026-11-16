@@ -180,7 +180,10 @@ def subjects(ctx):
         if e is None:
             continue
         props = {"building_use": building_use, "work": work, "intervencao": "sim" if work != "nova" else "nao",
-                 "tem_lote": lot is not None}                       # (0.424)
+                 "tem_lote": lot is not None,                       # (0.424)
+                 # (0.609) the REH: the project's climatic zones; what is demolished is not checked
+                 "zona_inverno": settings.get("climate_winter") or "", "zona_verao": settings.get("climate_summer") or "",
+                 "a_demolir": ctx.doc.status_of(obj.id) == "DEMOLISH"}
         if kind == "wall":
             props["exterior"] = _is_external(e)
         elif kind == "slab":
@@ -239,8 +242,10 @@ _KEPT = weakref.WeakKeyDictionary()     # document -> (its IFC, key, Result) —
 
 
 def _elements(doc):
-    """Whether there are stairs, ramps or railings to check (a project with no rooms yet may have them)."""
-    return any(getattr(o, "ifc_class", "") in ("IfcStair", "IfcRamp", "IfcRailing") for o in doc.objects.values())
+    """Whether there are stairs, ramps or railings to check (a project with no rooms yet may have them) — (0.609) or
+    walls, slabs and roofs (their materials, their U)."""
+    return any(getattr(o, "ifc_class", "") in ("IfcStair", "IfcRamp", "IfcRailing", "IfcWall", "IfcWallStandardCase",
+                                                "IfcSlab", "IfcRoof") for o in doc.objects.values())
 
 
 def check(doc, settings=None, all_packs=None, default_country=None, force=False):
@@ -292,7 +297,8 @@ def number(value, unit):
     if value is None:
         return "—"
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())
-    return {"m": text + " m", "m2": text + " m²", "%": text + " %"}.get(unit, text)
+    return {"m": text + " m", "m2": text + " m²", "%": text + " %",
+            "W/m2K": text + " W/m²K"}.get(unit, text)                      # (0.609: a U)
 
 
 def message(finding, packs_by_id=None):

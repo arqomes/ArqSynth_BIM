@@ -770,9 +770,17 @@ def _layered(extra=None):
     from . import materials as mat
     out = {"contactos_galvanicos": lambda ctx, s: contacts(ctx, s.id, mat.galvanic),
            "contactos_eps_betume": lambda ctx, s: contacts(ctx, s.id, mat.eps_bitumen),
-           "contactos_cimento_cal": lambda ctx, s: contacts(ctx, s.id, mat.cement_on_lime)}
+           "contactos_cimento_cal": lambda ctx, s: contacts(ctx, s.id, mat.cement_on_lime),
+           "u": lambda ctx, s: thermal_u(ctx, s.id)}                                        # (0.609: the REH)
     out.update(extra or {})
     return out
+
+
+def thermal_u(ctx, guid):
+    """(0.609) An element's U (W/(m²·K)) by its layers (ifc_data.thermal_transmittance), or None (not of layers, or a
+    layer's material without λ)."""
+    e = ctx.doc.ifc.by_guid(guid)
+    return ctx.doc.ifc.thermal_transmittance(e) if e is not None else None
 
 
 def _room(ctx, subject):

@@ -76,15 +76,23 @@ def read_material(m):
                                 conductivity, **graphics)
 
 
+def _same_value(a, b):
+    """(0.608) Two densities / conductivities the same (both none, or within a hair): the catalogue's first materials
+    have theirs since 0.608 — one made with them is not «changed by the project»."""
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(float(a) - float(b)) <= 1e-6 * max(1.0, abs(float(b)))
+
+
 def materials(ifc):
     """The project's materials that are not the catalogue's, or that the project changed: [MaterialSpec]."""
     out = []
     for m in ifc.file.by_type("IfcMaterial"):
         spec = read_material(m)
         start = catalog._STARTER_MATERIALS.get(spec.key)
-        if start is not None and spec.category == start.category and spec.density is None and \
-                spec.conductivity is None and all(abs(a - b) < 1e-3 for a, b in zip(spec.color, start.color)) \
-                and spec.graphics() == start.graphics():
+        if start is not None and spec.category == start.category and _same_value(spec.density, start.density) and \
+                _same_value(spec.conductivity, start.conductivity) and \
+                all(abs(a - b) < 1e-3 for a, b in zip(spec.color, start.color)) and spec.graphics() == start.graphics():
             continue
         out.append(spec)
     return out

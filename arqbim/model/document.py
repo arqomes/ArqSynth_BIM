@@ -425,9 +425,15 @@ class IfcCommand(Command):
     optional sketches removed/added in the same step (e.g. Classify turns a
     sketch volume into a wall)."""
 
-    def __init__(self, label, action, remove_sketches=(), add_sketches=(), changed=(), touched=(), plan=True):
+    def __init__(self, label, action, remove_sketches=(), add_sketches=(), changed=(), touched=(), plan=True,
+                 keep_phase=False, copies=False):
         self.label, self.action = label, action
         self.plan = plan               # (0.267) False: nothing moves in the plan (a height…): rooms ring as they did
+        # (0.604) an edit of what is there (split, merge, trim…): what it makes keeps the phase it was made from — the
+        # drawing phase is for what is drawn or copied
+        self.keep_phase = keep_phase
+        self.copies = copies           # (0.606) a copy (Copy, Mirror-copy, Paste): what it makes is new — the phase drawn
+        #                                with, not its source's
         self.remove_sketches = [o.copy() for o in remove_sketches]
         self.add_sketches = [o.copy() for o in add_sketches]
         self.changed = list(changed)   # existing elements whose shape changes (e.g. a wall that gets a door)
@@ -510,6 +516,9 @@ class IfcCommand(Command):
                                 and doc.ifc.by_guid(g) is not None and doc.ifc.by_guid(g).is_a("IfcWindow")]
                 for g in doc.ifc.orient_windows(windows, lang(), rooms) if windows else ():
                     self.changed += [h for h in (g, doc.ifc.host_wall(g)) if h and h not in self.changed]
+                # (0.603) what it made takes the phase being drawn with (the footer's «A desenhar»)
+                if getattr(doc, "drawing_phase", None) and not self.keep_phase:
+                    doc.ifc.phase_born(doc.drawing_phase, copies=self.copies)
                 # what the program knows of the elements it made or changed, in their standard IFC sets (0.266)
                 doc.ifc.fill_ifc_data(list(self.changed) + list(doc.ifc.made or ()))
                 # the rooms of the storeys it changed found again from their walls (0.99)
@@ -548,6 +557,8 @@ class Document:
         self.objects = {}           # id -> SketchObject | BimObject
         self.guides = {}            # id -> Guide
         self.active_storey = None   # GlobalId of the storey being drawn on (the work level)
+        # (0.603) the phase what is drawn gets ("EXISTING", "NEW", "TEMPORARY"); None: the project has no phases yet
+        self.drawing_phase = None
         self._no_geometry = set()   # elements the geometry kernel gave nothing for (not retried every change)
         self.cache_hits = 0         # shapes read from the geometry cache at the last opening
         self.loading = False        # shown from the geometry cache, IFC still being read: nothing to edit yet
@@ -1438,6 +1449,8 @@ class Document:
         self.path = path
         self.active_storey = None
         self.loading = False
+        # (0.603) a project with phases draws new things as «Novo»; one without, with none (until the first is given)
+        self.drawing_phase = "NEW" if getattr(ifc_model, "has_phases", lambda: False)() else None
         side = sidecar_path(path) if path else None
         with _reading_sidecar():                    # (0.255: parsed once for all its parts)
             self.sections, self.last_section = _read_sections(side, ifc_model.origin) if path else ([], None)

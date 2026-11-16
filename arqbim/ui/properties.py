@@ -2815,6 +2815,16 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         if info.get("can_status"):
             self._begin(t("props.g.phase"))
             self._phase_editor(info.get("status"), guid)
+            # (0.606) an existing door or window (or one to demolish) in a renovation: «Emparedar» — the opening closed
+            # with a new wall, the door to demolish
+            if kind in ("door", "window") and info.get("status") in ("EXISTING", "DEMOLISH") \
+                    and getattr(doc, "drawing_phase", None) is not None:
+                item = self._row(t("props.wall_up"), "")
+                button = QtWidgets.QPushButton(t("props.wall_up_button"))
+                button.setToolTip(t("props.wall_up_tip"))
+                button.clicked.connect(lambda _c=False: self._emit("wall_up", guid, None))
+                self.tree.setItemWidget(item, 1, button)
+                self.editors["wall_up"] = button
 
         self._begin(t("props.g.ifc"))
         from ..model import keynotes                       # (0.194) its keynote (its type's: all of them have it)

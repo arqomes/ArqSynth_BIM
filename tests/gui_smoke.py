@@ -1470,7 +1470,13 @@ def phases_flow():
     """Phases (Phase 4, step 5): a wall to demolish (BIM ▸ Phase of the selection); the renovation
     templates made at once; the proposal plan hides it, the changes plan shows it yellow."""
     from arqbim.model import graphic_rules as rules
-    wall = next(o.id for o in objects() if o.is_bim and o.ifc_class == "IfcWall")
+    wall = next((o.id for o in objects() if o.is_bim and o.ifc_class == "IfcWall"), None)
+    if wall is None:                                                 # (0.603: run alone — ARQBIM_GUI_ONLY=phases_flow)
+        from arqbim.ifc import catalog
+        from arqbim.model import bim as bim_actions
+        wall = bim_actions.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)),
+                                    catalog.BY_KEY["parede_alv_20"])
+        pump(300)
     storey = doc.get(wall).storey or doc.storeys()[0][0]
     vp.set_selection({wall})
     pump(200)
@@ -1479,6 +1485,14 @@ def phases_flow():
     combo = win.props.editors.get("status")
     check("fase_demolir", doc.status_of(wall) == "DEMOLISH" and combo is not None
           and combo.currentText() == "A demolir", None if combo is None else combo.currentText())
+    # (0.603) the first phase given: the footer's «A desenhar: Novo»; Existente chosen in its menu
+    shown = win.act_phase_button.isVisible() and win.phase_button.text() == "A desenhar: Novo"
+    existing = next(a for a in win.phase_button.menu().actions() if a.data() == "EXISTING")
+    existing.trigger()
+    pump(100)
+    check("fase_com_que_se_desenha", shown and doc.drawing_phase == "EXISTING"
+          and win.phase_button.text() == "A desenhar: Existente", "{} {}".format(shown, win.phase_button.text()))
+    win.set_drawing_phase("NEW")
 
     def fill_in():
         dialog = getattr(win, "_templates_dialog", None)
@@ -1507,13 +1521,23 @@ def phases_flow():
     yellow = vp.colours.get(wall) == rules.PHASE_COLOURS["DEMOLISH"]
     check("fases_proposta_e_alteracoes", len(names) == 3 and hidden and yellow and vp.is_shown(doc.get(wall)),
           "{} escondida={} amarela={}".format(names, hidden, yellow))
+    # (0.603) the plan given the «Existente» template: one draws the survey (Existente); back to «Alterações»: Novo
+    survey = next((tpl for tpl in doc.templates if tpl.phases == "existing"), None)
+    win.template_action("assign", ("plan", storey), survey.uid if survey else None)
+    pump(400)
+    in_survey = doc.drawing_phase
+    win.template_action("assign", ("plan", storey), changes.uid if changes else None)
+    pump(400)
+    check("fase_pela_vista_existente", in_survey == "EXISTING" and doc.drawing_phase == "NEW",
+          "{} → {}".format(in_survey, doc.drawing_phase))
     key(Qt.Key.Key_F8)
     pump(300)
-    for _ in range(4):                                               # the assignments, the templates, the phase
+    for _ in range(6):                                               # the 4 assignments, the templates, the phase
         key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     pump(400)
-    check("fases_desfazer", doc.status_of(wall) is None and doc.templates == [] and vp.colours == {},
-          "{} {}".format(doc.status_of(wall), len(doc.templates)))
+    check("fases_desfazer", doc.status_of(wall) is None and doc.templates == [] and vp.colours == {}
+          and doc.drawing_phase is None and not win.act_phase_button.isVisible(),     # (0.603: no phases: no button)
+          "{} {} {}".format(doc.status_of(wall), len(doc.templates), doc.drawing_phase))
 
 
 def notes_flow():
@@ -23237,9 +23261,12 @@ def render_flow():
     draft render: its window shows the picture getting finer, the render runs apart (the window answers meanwhile),
     done — seen from the view's camera: the slab's top light where the view shows it, the ground darker —; saved as
     PNG; Stop on a second one ends its process at once, its picture so far kept."""
+    from arqbim import libraries
     from arqbim.ifc import catalog
     from arqbim.model import bim as bim_actions
     from arqbim.ui import ribbon
+    if not libraries.usable("mitsuba"):              # (0.603: blocked on Windows — the command says so, nothing to see)
+        return
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(400)
     corners = [np.array(p) for p in ((0.0, 0.0, 0.0), (6.0, 0.0, 0.0), (6.0, 4.0, 0.0), (0.0, 4.0, 0.0))]
@@ -24941,6 +24968,192 @@ def rules_editor_flow():
     ok = seen.get("limit") == 20 and seen.get("yours") and before == "CTE ✗ 2 ⚠ 1" and after == "CTE ✗ 3 ⚠ 1" \
         and seen.get("made") == ["AO-CTE"] and seen.get("angola") and back == before
     check("editor_regulamentos", ok, "{} | antes={} depois={} reposto={}".format(seen, before, after, back))
+
+
+def demolish_flow():
+    """0.605 — Demolir (the hammer, Modelagem ▸ Geometria): in a plan, a click on a wall → to demolish (yellow with the
+    phases' rule), the footer's «A desenhar: Novo» shown; a click again → existing; dragged from 2 m to 5 m along it →
+    only that stretch (the wall in three, the middle one to demolish); Ctrl+Z puts the wall back whole. Captured:
+    605_demolir.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    wall = B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((8.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(200)
+    win.set_tool("demolish")
+    pump(200)
+    move(at(np.array((6.5, 0.0, 2.8))), 3)
+    pump(100)
+    click()
+    pump(300)
+    first = doc.status_of(wall)
+    footer = win.act_phase_button.isVisible() and win.phase_button.text() == "A desenhar: Novo"
+    move(at(np.array((6.5, 0.0, 2.8))), 2)
+    click()
+    pump(300)
+    back = doc.status_of(wall)
+    check("demolir_clique", first == "DEMOLISH" and back == "EXISTING" and footer,
+          "{} → {} rodapé={}".format(first, back, footer))
+    move(at(np.array((2.0, 0.0, 2.8))), 2)
+    press()
+    move(at(np.array((3.5, 0.0, 2.8))), 3)
+    move(at(np.array((5.0, 0.0, 2.8))), 3)
+    pump(150)
+    shot("605_demolir.png")
+    release()
+    pump(400)
+    walls = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class in ("IfcWall", "IfcWallStandardCase")]
+    yellow = [g for g in walls if doc.status_of(g) == "DEMOLISH"]
+    length = doc.ifc.wall_params(yellow[0])[0] if len(yellow) == 1 else 0.0
+    check("demolir_troco", len(walls) == 3 and len(yellow) == 1 and abs(length - 3.0) < 0.3,
+          "paredes={} amarelas={} troço={:.2f}".format(len(walls), len(yellow), length))
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class in ("IfcWall", "IfcWallStandardCase")]
+    check("demolir_desfazer", len(walls) == 1 and doc.status_of(wall) == "EXISTING", len(walls))
+    key(Qt.Key.Key_Escape)
+    pump(100)
+
+
+def phase_gaps_flow():
+    """0.606 — a new door in an existing wall, on screen: the «Alterações» plan shows the piece of wall it takes out in
+    yellow; the «Existente» plan shows the wall whole, without the door. Captured: 606_alteracoes.png,
+    606_existente.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import view_templates as templates_model
+    from arqbim.model.graphic_rules import PHASE_COLOURS
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    wall = B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((6.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+    B.set_status(doc, [wall], "EXISTING")
+    door = B.add_opening(doc, wall, catalog.OPENING_BY_KEY["porta_80"], B.wall_frame(doc, wall), 2.0, -1)
+    existing, _proposal, changes = templates_model.phase_templates(lambda k: {"existing": "Existente",
+                                                                              "changes": "Alterações"}.get(k, k))
+    doc.templates = [existing, changes]
+    storey = doc.active_storey
+    win.template_action("assign", ("plan", storey), changes.uid)
+    win.open_view("plan", storey)
+    pump(500)
+    vp.zoom_extents()
+    pump(400)
+    shot("606_alteracoes.png")
+    yellow = [o for o, _a in vp._hatch_parts.items() if isinstance(o, str) and o.startswith("phase_gap:")]
+    win.template_action("assign", ("plan", storey), existing.uid)
+    pump(500)
+    shot("606_existente.png")
+    whole = not [o for o in vp._hatch_parts if isinstance(o, str) and o.startswith("phase_gap:")] \
+        and not vp.is_shown(doc.get(door))
+    check("fases_vao_novo_em_parede_existente", len(yellow) == 1 and whole and doc.status_of(door) == "NEW",
+          "amarelo={} inteira={}".format(len(yellow), whole))
+    # (0.606) an existing window walled up from its Properties: «Emparedar»
+    window = B.add_opening(doc, wall, catalog.OPENING_BY_KEY["janela_120"], B.wall_frame(doc, wall), 4.5, 1)
+    B.set_status(doc, [window], "EXISTING")
+    win.template_action("assign", ("plan", storey), changes.uid)
+    vp.set_selection({window})
+    pump(400)
+    button = win.props.editors.get("wall_up")
+    if button is not None:
+        QtTest.QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    pump(500)
+    walls = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class in ("IfcWall", "IfcWallStandardCase")]
+    infill = [g for g in walls if doc.status_of(g) == "NEW"]
+    vp.set_selection(set())
+    pump(300)
+    shot("606_emparedar.png")
+    red = bool(infill) and vp.colours.get(infill[0]) == PHASE_COLOURS["NEW"]
+    check("fases_emparedar", button is not None and doc.status_of(window) == "DEMOLISH" and len(infill) == 1 and red,
+          "botão={} janela={} novas={} vermelha={}".format(button is not None, doc.status_of(window), len(infill), red))
+    # (0.607) the renovation's tables in the Tables panel: the changes, the demolition's waste
+    win.set_module("quantities")
+    pump(400)
+    panel = win.tables_panel
+    rows = {}
+    for category in ("phases", "rcd"):
+        item = panel.item_for(category)
+        if item is not None:
+            panel.tree.setCurrentItem(item)
+            panel._open(item)
+            pump(400)
+            rows[category] = win.schedules_panel.table.rowCount() if win.table_shown() else 0
+    shot("607_residuos.png")
+    check("fases_tabelas", rows.get("phases", 0) >= 4 and rows.get("rcd", 0) >= 2, rows)
+    key(Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
+    pump(200)
+    win.set_module("project")
+    pump(200)
+
+
+def envelope_flow():
+    """0.610 — the thermal envelope by itself: a living room and a garage; the Graphic rules panel's «Envolvente
+    térmica (REH)»: the outer walls of the living room red, the wall to the garage blue, the legend with them; in the
+    plan too. Captured: 610_envolvente.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import graphic_rules as R
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    corners = [np.array(p) for p in ((0.0, 0, 0), (10.0, 0, 0), (10.0, 6, 0), (0.0, 6, 0))]
+    B.add_wall_loop(doc, corners, spec)
+    inner = B.add_wall(doc, np.array((6.0, 0, 0)), np.array((6.0, 6, 0)), spec)
+    B.add_room(doc, (3.0, 3.0), "Sala")
+    garage = B.add_room(doc, (8.0, 3.0), "Garagem")
+    B.set_room_use(doc, [garage], "garagem")
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(200)
+    win.apply_rule(R.ENVELOPE)
+    pump(600)
+    shot("610_envolvente.png")
+    labels = [win.rules_panel.legend.topLevelItem(k).text(0) for k in range(win.rules_panel.legend.topLevelItemCount())]
+    blue = vp.colours.get(inner) == "#4e79a7"
+    check("envolvente_termica", blue and "Em contacto com o exterior" in labels
+          and "Em contacto com espaço não útil" in labels, "{} azul={}".format(labels, blue))
+    win.apply_rule(None)
+    pump(200)
+    # the plan's own «Colorir por ▸ Envolvente térmica»: what is cut in the envelope's colours (the marking plan)
+    win._edit_view("view_rule", ("plan", doc.active_storey), R.ENVELOPE)
+    pump(600)
+    shot("610_envolvente_planta.png")
+    parts = set(vp._hatch_parts)
+    check("envolvente_na_planta", inner in parts, len(parts))
+    win._edit_view("view_rule", ("plan", doc.active_storey), None)
+    pump(200)
+    # (0.609, 0.611) the REH in the Verifier: the zone I2; a 20 cm masonry outer wall fails its U; «Corrigir» in the
+    # panel: the ETICS type
+    from arqbim.verify import project as vproject
+    settings = dict(vproject.settings(doc))
+    settings.update(country="PT", climate_winter="I2")
+    doc.ifc.set_verify_settings(settings)
+    doc.revision = getattr(doc, "revision", 0) + 1
+    win.ribbon_item("verify_panel").trigger()
+    pump(900)
+    panel = win.verify_panel
+    item = None
+    for k in range(panel.tree.topLevelItemCount()):
+        top = panel.tree.topLevelItem(k)
+        for j in range(top.childCount()):
+            if "U máximo das paredes exteriores" in top.child(j).text(0):
+                item = item or top.child(j)
+    guid = None
+    if item is not None:
+        panel.tree.setCurrentItem(item)
+        pump(200)
+        guid = panel.current().subject.id if panel.current() is not None else None
+    can = panel.fix_button.isEnabled()
+    shot("611_corrigir.png")
+    if can:
+        QtTest.QTest.mouseClick(panel.fix_button, Qt.MouseButton.LeftButton)
+        pump(600)
+    u = doc.ifc.thermal_transmittance(doc.ifc.by_guid(guid)) if guid else None
+    check("reh_corrigir", item is not None and can and u is not None and u < 0.60,
+          "linha={} botão={} U={}".format(item is not None, can, u))
 
 
 def drag_elements_flow():

@@ -2919,10 +2919,15 @@ class Viewport:
         settings = self.doc.view_settings(view)
         look = self.doc.view_style(self.cut_style) if self.cut_style and hasattr(self.doc, "view_style") else None
         objects = [o for o in self.shown_objects() if o.is_bim]
+        # (0.606) a renovation's plan: the pieces new doors take out of existing walls (a door's phase changes them,
+        # not its shape)
+        gaps = drawings.phase_gaps(self.doc, objects, n, offset, settings.rule, settings.hidden_phases) \
+            if self.plan else []
         key = (tuple(view), tuple(np.round(n, 6)), round(offset, 6), settings.detail, settings.rule, look,
                settings.scale, catalog.GENERATION, repr(getattr(self.doc, "graphic_style", None)),
                tuple(sorted((settings.elements or {}).items())),             # (0.331: its hatches by element)
-               frozenset((o.id, id(o.mesh)) for o in objects))
+               frozenset((o.id, id(o.mesh)) for o in objects),
+               tuple((owner, np.round(ring, 4).tobytes()) for ring, owner in gaps))
         if key != self._hatch_key:
             again = self._hatch_key is not None and self._hatch_key[:-1] == key[:-1]   # (the same view, edited)
             self._hatch_key = key
@@ -2940,7 +2945,8 @@ class Viewport:
             if kept is None or kept["of"] != (key[:-1], id(self.doc)):
                 kept = self.__dict__["_cut_kept"] = {"of": (key[:-1], id(self.doc)), "fills": {}, "build": {}}
             fills, own, whose = drawings.cut_fills(self.doc, objects, n, offset, origin, u, v, settings.rule,
-                                                   settings.detail, look, settings.elements, cache=kept["fills"])
+                                                   settings.detail, look, settings.elements, cache=kept["fills"],
+                                                   hidden_phases=settings.hidden_phases if self.plan else None)
             gstyle = styles_model.clean(getattr(self.doc, "graphic_style", None))
             self._hatch_parts = cut_hatches.build(fills, whose, own, gstyle, settings.scale or HATCH_SCALE,
                                                   origin, u, v, n * HATCH_DEPTH, cache=kept["build"])
@@ -3777,7 +3783,8 @@ class Viewport:
         active = self.doc.active_storey
         doors = [i for i, batch in self.bim.where.items()
                  if isinstance(batch.key, tuple) and batch.key[2] == SYMBOL and batch.key[0] in (active, None)
-                 and batch.key[1] not in self.hidden_classes]
+                 and batch.key[1] not in self.hidden_classes
+                 and (batch.key[3] is None or batch.key[3] not in self.hidden_phases)]     # (0.606: a phase hidden)
         found = self.doc.plan_symbols(doors) if doors else {}
         if not found:
             return

@@ -208,6 +208,62 @@ def _ask_ifc(doc, method, guids, **options):
         return {}
 
 
+PHASE_GAP = "phase_gap:"       # (0.606) a fill's owner: the piece of an existing wall a new door or window takes out
+
+
+def phase_gaps(doc, objects, normal, offset, rule=None, hidden_phases=()):
+    """(0.606) In a renovation's plan, the pieces of existing walls (or walls with no phase) that new doors and windows
+    take out, where the plane cuts them — [(ring (4, 3) on the plane, owner)]:
+
+    - the view hides what is new («Existente»): the piece as the wall's own (owner: the wall) — the wall drawn whole,
+      as it is before the works;
+    - the view colours by phase («Alterações»): the piece to demolish, yellow (owner: PHASE_GAP + the door's id).
+
+    Nothing in a project with no phases, in a section, or in any other view."""
+    n = np.asarray(normal, dtype=float)
+    ifc = getattr(doc, "ifc", None)
+    if getattr(doc, "drawing_phase", None) is None or abs(float(n[2])) < 0.99 or ifc is None \
+            or not hasattr(ifc, "opening_gaps"):
+        return []
+    whole = "NEW" in (hidden_phases or ())
+    coloured = tuple(rule or ()) == rules_model.STATUS
+    if not whole and not coloured:
+        return []
+    z = float(offset) / float(n[2])                             # (the plane: p · n = offset)
+    walls = [o.id for o in objects if o.ifc_class in ("IfcWall", "IfcWallStandardCase")]
+    try:
+        gaps = ifc.opening_gaps(walls)
+    except RuntimeError:                                        # (the IFC still being read)
+        return []
+    out = []
+    for wall, filling, corners, z0, z1 in gaps:
+        if not z0 + 1e-6 < z < z1 - 1e-6 or doc.status_of(filling) != "NEW" or doc.status_of(wall) == "NEW":
+            continue
+        ring = np.array(corners, dtype=float)
+        ring[:, 2] = z
+        out.append((ring, wall if whole else PHASE_GAP + filling))
+    return out
+
+
+def phase_legend(doc, objects, rule, drawing):
+    """(0.607) A drawing coloured by phase («Alterações»): the phases in it, in PHASE_ORDER, for the legend on paper
+    (drawing.phase_legend) — to demolish too when new doors take pieces out of existing walls."""
+    if tuple(rule or ()) != rules_model.STATUS:
+        return
+    found = {doc.status_of(o.id) or "EXISTING" for o in objects if getattr(o, "is_bim", False)}
+    if any(h == "colour:" + rules_model.PHASE_COLOURS["DEMOLISH"] for _r, h in getattr(drawing, "fills", ())):
+        found.add("DEMOLISH")
+    drawing.phase_legend = [p for p in rules_model.PHASE_ORDER if p in found]
+
+
+def _with_gaps(doc, objects, n, offset, origin, u, v, rule, hidden_phases, cut, owners, cut3d):
+    """(0.606) phase_gaps added to what is cut (the lists changed)."""
+    for ring, owner in phase_gaps(doc, objects, n, offset, rule, hidden_phases):
+        cut3d.append(ring)
+        cut += drawing2d.oriented([drawing2d.flatten(ring, origin, u, v)])
+        owners.append(owner)
+
+
 def _shown(doc, obj, settings):
     """Is this element in a view with these settings (its template: classes and phases hidden)?"""
     if obj.ifc_class in settings.hidden:
@@ -221,7 +277,7 @@ def _shown(doc, obj, settings):
 
 @material_looks.one_pass()                      # (0.352: each wall's layers read once)
 def _draw(doc, objects, normal, offset, origin, u, v, title, hidden=True, rule=None, detail="fine", look=None,
-          elements=None, covers=()):
+          elements=None, covers=(), hidden_phases=None):
     """hidden: leave out the edges that something in front hides (the drawing is seen along `normal`).
     covers (0.444): outlines of what covers the walls' jambs but is not among `objects` (a plan's doors drawn by their
     symbols: their linings' pieces) — no finish turned round them.
@@ -303,6 +359,8 @@ def _draw(doc, objects, normal, offset, origin, u, v, title, hidden=True, rule=N
     # (0.359) a plan's doors by their pieces, each its own outline and hatch — not merged into one mass; (0.444) their
     # linings cover the jambs (no finish turned round them)
     pieces, _piece_owners = door_pieces(doc, objects, n, origin, u, v, detail)
+    if hidden_phases is not None:                   # (0.606: a renovation's plan — the doors taken out of the walls)
+        _with_gaps(doc, objects, n, offset, origin, u, v, rule, hidden_phases, cut, owners, cut3d)
     fills, hatches, cut_patterns, whose = _fills(doc, cut, cut3d, owners, origin, u, v, rule, detail, look, elements,
                                                  [ring for ring, _h in pieces] + list(covers))
     # (0.320) each material's parts as one (a thin line only where the material changes), and one thick line round
@@ -335,7 +393,8 @@ def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look
     its category's and its materials', one hatch for all of it. (0.444) In a plan, the walls' finishes turned round
     their free ends and their openings' jambs (cut_joins._wrap_ends) — covers: the doors drawn by their pieces
     (door_pieces' outlines), which cover the jambs they line."""
-    cut_ids = sorted(set(owners))                                   # (of what is cut only)
+    cut_ids = sorted({o for o in owners if not o.startswith(PHASE_GAP)})     # (of what is cut only; 0.606: not
+    demolished = rules_model.PHASE_COLOURS["DEMOLISH"]                       #  the pieces new doors take out)
     category = {} if look is None or look.cut == "material" else {"own": False}   # (0.315: the category's hatches)
     hatches = _ask_ifc(doc, "hatches", cut_ids, **category) if owners else {}
     # (0.320: of one layer too — a concrete wall's thickness —, for the joins)
@@ -349,7 +408,11 @@ def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look
     coloured = {}
     if rule and owners:
         try:
-            values = doc.ifc.property_values(cut_ids, rule)
+            if tuple(rule) == rules_model.ENVELOPE:         # (0.610: by the rooms round them, not a property)
+                from . import thermal_envelope
+                values = thermal_envelope.classify(doc, set(cut_ids))
+            else:
+                values = doc.ifc.property_values(cut_ids, rule)
         except RuntimeError:
             values = {}
         coloured = rules_model.cut_colours(values, tuple(rule))
@@ -365,7 +428,9 @@ def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look
             overrides[owner] = (ELEMENT_CUT + repr((mine[1], mine[0])), (mine[1], mine[0]))
     fills, mine, rounds = [], {}, {}
     for ring, ring2d, owner in zip(cut3d, cut, owners):
-        if owner in coloured:
+        if owner.startswith(PHASE_GAP):                             # (0.606: what a new door takes out: to demolish)
+            mine.setdefault(owner, []).append((ring2d, "colour:" + demolished))
+        elif owner in coloured:
             mine.setdefault(owner, []).append((ring2d, "colour:" + coloured[owner]))
         elif owner in overrides:
             mine.setdefault(owner, []).append((ring2d, overrides[owner][0]))
@@ -440,7 +505,7 @@ def _drawn_by_pieces(doc, obj, normal):
 
 
 def cut_fills(doc, objects, normal, offset, origin, u, v, rule=None, detail="fine", look=None, elements=None,
-              cache=None):
+              cache=None, hidden_phases=None):
     """(0.317) What a plane cuts of some elements, filled as a drawing fills it (_fills) — for the plans and sections on
     screen: (fills [(outline (N, 2), hatch)], {hatch: the material's own (background, foreground)}, each fill's
     element). (0.359) A plan's doors by their pieces (door_pieces)."""
@@ -473,6 +538,8 @@ def cut_fills(doc, objects, normal, offset, origin, u, v, rule=None, detail="fin
         owners += [obj.id] * len(rings)
         cut3d += rings
     pieces, piece_owners = door_pieces(doc, objects, n, origin, u, v, detail)
+    if hidden_phases is not None:                   # (0.606: a renovation's plan — the doors taken out of the walls)
+        _with_gaps(doc, objects, n, offset, origin, u, v, rule, hidden_phases, cut, owners, cut3d)
     fills, _hatches, patterns, whose = _fills(doc, cut, cut3d, owners, origin, u, v, rule, detail, look, elements,
                                               [ring for ring, _h in pieces],
                                               join_cache=None if cache is None else cache.setdefault("join", {}))
@@ -779,7 +846,9 @@ def plan(doc, storey, title, cut_height=None, underlay=True):
         if symbols else []
     drawing = _draw(doc, [o for o in objects if o.id not in symbols], np.array((0.0, 0.0, -1.0)),
                     -(level + cut_height), origin, u, v, title, rule=settings.rule, detail=settings.detail,
-                    look=drawn_look(doc, settings), elements=settings.elements, covers=[r for r, _h in lined])
+                    look=drawn_look(doc, settings), elements=settings.elements, covers=[r for r, _h in lined],
+                    hidden_phases=settings.hidden_phases)
+    phase_legend(doc, objects, settings.rule, drawing)          # (0.607: the phases' colours, on paper)
     if symbols:
         drawing.symbols = drawing2d.flatten(np.concatenate(list(symbols.values())), origin, u, v)
     drawing = _add_dimensions(doc, drawing, ("plan", storey), origin, u, v)
@@ -1150,6 +1219,7 @@ def section(doc, point, normal, title, view=None):
     up = np.array((0.0, 0.0, 1.0))
     drawing = _draw(doc, objects, n, offset, origin, right, up, title, rule=settings.rule, detail=settings.detail,
                     look=drawn_look(doc, settings), elements=settings.elements)
+    phase_legend(doc, objects, settings.rule, drawing)          # (0.607)
     drawing.symbols = opening_signs(doc, objects, n, offset, origin, right, up, drawing._occluders)   # (0.292)
     drawing.levels = marks_model.level_marks(doc)                   # (its storeys' levels, 0.121)
     if settings.levels and len(settings.levels) == 2:               # (0.464: their ends where a hand put them)

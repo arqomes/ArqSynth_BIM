@@ -1,5 +1,149 @@
 # Changelog
 
+## 0.611.0 — 2026-11-16
+
+- **«Corrigir» no Verificador** (o contrato da simplicidade do plano, §0.6: quando a resposta é única, um clique).
+  - No painel **Verificação** há um botão **Corrigir** (e a mesma linha no menu do botão direito de cada resultado).
+    Fica ativo quando o resultado escolhido tem uma correção única; a dica do botão diz o que vai fazer antes de o
+    fazer. Um passo de Ctrl+Z.
+  - **Primeira correção:** uma parede exterior com U acima do máximo do REH passa para o tipo do catálogo que
+    cumpre, com a espessura mais parecida — por exemplo, «Passar a parede para o tipo “Parede alvenaria 20 cm com
+    ETICS 6 cm” (U = 0,43 W/m²K)».
+  - Os outros resultados mostram, na dica, que não têm correção única e que o «Porquê» dá as opções.
+  - **Corrigido** (visto ao fazer): numa casa com garagem sem porta para a casa, o Verificador tratava a garagem
+    como um fogo à parte («Fogo B, T0») e mostrava regras do RGEU que não se lhe aplicam. Agora uma garagem, uns
+    arrumos, uma loja, um escritório, uma varanda ou um pátio sozinhos não fazem um fogo.
+  - Testes: `tests/test_thermal.py` e o percurso `envelope_flow` (611_corrigir.png).
+
+## 0.610.0 — 2026-11-16
+
+- **Térmica, passo 3: a envolvente desenhada sozinha** (capítulo B de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Regra gráfica nova «Envolvente térmica (REH)»**, no painel Regras gráficas e em **Colorir por** das
+    Propriedades de uma vista. Cada parede, cobertura e laje térrea fica com a cor do que é:
+    - **vermelho**, em contacto com o exterior (um ambiente útil de um lado, a rua, um jardim ou uma varanda do
+      outro);
+    - **azul**, em contacto com espaço não útil (uma garagem, um espaço comum, uns arrumos fora do fogo);
+    - **castanho**, em contacto com o solo (as lajes térreas);
+    - sem cor, fora da envolvente (entre dois ambientes úteis, ou a parede de uma garagem para a rua).
+  - Não se desenha nada à parte: vem dos ambientes e do seu uso (o mesmo que o Verificador percebe). Para mudar,
+    corrija o uso do ambiente. Num projeto ainda sem ambientes, as paredes contam pelo «exterior / interior».
+  - Numa planta com **Colorir por ▸ Envolvente térmica** o que é cortado sai com estas cores, no ecrã e no papel —
+    as **plantas de marcação da envolvente** do projeto de comportamento térmico.
+  - Ainda não: uma parede que passa por um ambiente útil e por uma garagem fica toda com a cor mais exigente (é um só
+    elemento — divida-a para a marcar em partes); as lajes entre pisos sobre espaço não útil.
+  - Testes: `tests/test_thermal.py` e o percurso `envelope_flow` na janela real (610_*.png).
+
+## 0.609.0 — 2026-11-16
+
+- **Térmica, passos 2 e 6 (primeira parte): o REH no Verificador** (capítulo B de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Zona climática do projeto.** Em **Analisar ▸ Definições da verificação** há duas linhas novas: **Zona climática
+    de inverno (REH)** (I1, I2, I3) e **de verão** (V1, V2, V3). Ficam gravadas no projeto.
+  - **Pacote novo «REH»** (Portugal), a vigiar como os outros: o **U máximo das paredes exteriores** e das
+    **coberturas**, pela zona de inverno. Cada parede que falha aparece no rodapé e no painel Verificação, por
+    exemplo: «Parede 2: U 1,61 W/m²K — REH: máximo 0,60 W/m²K (valor a confirmar)», com a sugestão de correção (os
+    tipos isolados do catálogo da 0.608).
+  - **Os valores máximos estão marcados «a confirmar»**: foram escritos sem o texto oficial à frente (Portaria
+    138-I/2021). Antes de os usar num licenciamento, confira-os no Diário da República e marque-os como conferidos
+    no editor de regulamentos (Analisar ▸ Regulamentos).
+  - Sem zona escolhida, estas regras ficam por verificar (nada falha). O que está a demolir não conta.
+  - **A verificação passa a correr também em projetos só com paredes, lajes ou coberturas** (antes precisava de
+    ambientes, escadas ou rampas): os materiais incompatíveis e as paredes sobrepostas também se veem logo.
+  - Ainda não: a zona pelo concelho e pela altitude, sem perguntar (precisa das tabelas oficiais), e a envolvente
+    desenhada sozinha (passo 3).
+  - Testes: `tests/test_thermal.py`.
+
+## 0.608.0 — 2026-11-16
+
+- **Térmica, passo 1: o U das paredes, sempre** (capítulo B de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Os materiais de base do catálogo têm agora condutibilidade térmica (λ) e massa volúmica**: reboco, bloco
+    cerâmico, placa de gesso, lã mineral, betão, madeira, alumínio, vidro, pedra, telha, fibrocimento… — valores
+    correntes em Portugal (LNEC, ITE 50; no bloco cerâmico, o λ equivalente), a confirmar pelo arquiteto no editor de
+    materiais. Antes só os materiais da biblioteca os tinham, e uma parede de alvenaria do catálogo ficava **sem U**.
+  - O U aparece nas Propriedades de cada parede, laje e cobertura (Dados IFC ▸ «Transmissão térmica U»), calculado
+    pelas camadas (EN ISO 6946). Exemplos: alvenaria de 20 cm, 1,61 W/m²K; betão de 20 cm, 3,70 W/m²K.
+  - **Projetos antigos**: os materiais gravados antes desta versão não têm λ no ficheiro; o programa vai buscá-lo à
+    biblioteca pelo nome, e o U aparece também.
+  - **Duas paredes exteriores isoladas novas no catálogo**: «Parede dupla 15+11 com XPS 4 cm» (U ≈ 0,50) e «Parede
+    alvenaria 20 cm com ETICS 6 cm» (U ≈ 0,43) — as soluções correntes que cumprem o REH.
+  - A tabela de resíduos de demolição (0.607) usa estas massas volúmicas.
+  - Testes: `tests/test_thermal.py` (novo).
+
+## 0.607.0 — 2026-11-16
+
+- **Quadros e medições por fase** (capítulo A, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md` — o capítulo das
+  fases fica completo).
+  - **Tabela «Quadro de alterações (existente, a demolir, novo)»**, no painel Tabelas, num projeto com fases: por
+    categoria (paredes, lajes, coberturas, pilares, portas, janelas, outros), uma linha por fase com a quantidade, o
+    comprimento (paredes), a área e o volume; e as linhas **Antes da obra** (existente + a demolir) e **Depois da
+    obra** (existente + novo). O que não tem fase conta como existente.
+  - **Tabela «Resíduos de demolição (RCD, códigos LER)»**: o volume e o peso do que se demole, por código da Lista
+    Europeia de Resíduos (capítulo 17): betão 17 01 01, tijolos 17 01 02, cerâmicos 17 01 03, rebocos e argamassas
+    17 01 07, madeira, vidro, plástico, metais, isolamentos, gesso e mistura 17 09 04. Cada camada de uma parede conta
+    pela sua espessura (o tijolo e os rebocos em linhas diferentes). Também conta o pedaço de parede existente que uma
+    porta ou janela nova tira. É a estimativa que o Plano de Prevenção e Gestão de RCD pede. O volume é o construído
+    (sem empolamento); o peso usa a massa volúmica do material da biblioteca, ou a da sua família.
+  - As duas tabelas exportam para Excel, CSV e o JSON do KazaFix Cost como as outras, e podem ir para as folhas.
+  - **Legenda das fases no papel.** Uma planta, corte ou alçado com a regra das fases («Alterações») leva no PDF e
+    nas folhas a legenda «Alterações»: Existente (a manter) com traços, A demolir a amarelo, A construir a vermelho
+    (só as que há no desenho), fora do desenho, no canto de baixo à direita.
+  - Testes: `tests/test_phases.py` (as tabelas, a legenda).
+
+## 0.606.0 — 2026-11-16
+
+- **Vãos em paredes existentes, sozinhos** (capítulo A, passo 3, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Porta ou janela nova numa parede existente.** Na planta com o modelo **«Alterações»** (amarelos e vermelhos), o
+    pedaço de parede que o vão novo tira aparece **a amarelo**, como se desenha em Portugal — no ecrã e no papel
+    (PDF, folhas). Não é preciso desenhar nada.
+  - Na planta com o modelo **«Existente»**, a porta nova não aparece (nem o arco) e **a parede aparece inteira**, como
+    estava antes da obra, com a sua trama e as suas camadas.
+  - **Emparedar.** Nas Propriedades de uma porta ou janela existente (ou a demolir), num projeto com fases, há um
+    botão **Emparedar**: a porta ou janela fica a demolir e o vão fecha-se com uma **parede nova** do mesmo tipo da
+    parede onde está, à largura e à altura do vão (uma janela, a partir do peitoril). Nas alterações vê-se a
+    vermelho; na proposta, a parede fechada. Um passo de Ctrl+Z.
+  - **Corrigido** (de 0.604): o pedaço de um tubo existente que um ramal divide passava a «Novo»; agora o que nasce
+    já com fase fica com ela — só as cópias (Copiar, Espelhar com cópia, Colar) ficam com a fase com que se desenha.
+  - Ainda não: o mesmo nos alçados e cortes (só nas plantas), e uma parede existente aberta para uma janela maior.
+  - Testes: `tests/test_phases.py` e o percurso `phase_gaps_flow` na janela real (capturas 606_*.png).
+
+## 0.605.0 — 2026-11-16
+
+- **Ferramenta Demolir — o martelo do Revit** (capítulo A, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Está em
+  **Modelagem ▸ Geometria** e em **Gerenciar ▸ Projeto**, ao lado das Fases.
+  - **Um clique** num elemento existente (ou ainda sem fase) põe-no **a demolir** — amarelo na regra das fases — com
+    as portas e janelas que tem. **Outro clique** devolve-o a existente.
+  - **Arrastar ao longo de uma parede** marca **só esse troço**: enquanto arrasta, vê o troço com a medida («Demolir
+    2,99 m»); ao largar, a parede divide-se nas duas pontas, o troço fica a demolir e o resto fica como estava. Perto
+    de uma ponta (menos do que o comprimento mínimo de uma parede), o troço vai até ela.
+  - **Um elemento novo não se demole**: apaga-se. A ferramenta diz isso por cima do elemento antes do clique, e
+    avisa se clicar.
+  - Antes de cada clique, a dica junto ao rato diz o que vai acontecer. Esc ou o botão direito: Selecionar. Um
+    passo de Ctrl+Z por clique ou por troço.
+  - Se o projeto ainda não tinha fases, a primeira demolição liga o «A desenhar: Novo» do rodapé (0.604).
+  - Testes: `tests/test_phases.py` e o percurso `demolish_flow` na janela real (clique, segundo clique, arrasto
+    de 2 m a 5 m, Ctrl+Z).
+
+## 0.604.0 — 2026-11-16
+
+- **Fases de obra: a fase com que se desenha, no rodapé** (capítulo A, passo 1, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`). As fases existem desde a 0.45, mas davam-se à mão a cada elemento, depois de
+  desenhado.
+  - **«A desenhar: Novo ▾»** aparece no rodapé, ao lado dos botões da vista, logo que o projeto tem a primeira fase.
+    O que se desenha a seguir fica com essa fase: Existente, Novo ou Temporário, cada uma com o quadrado da sua cor.
+    Um projeto sem fases não mostra o botão nem muda nada.
+  - **A primeira fase.** Ao dar a primeira fase (BIM ▸ Fase da seleção, ou a linha Fase das Propriedades), o rodapé
+    passa a «A desenhar: Novo» e a mensagem explica como desenhar o existente. Desfeita essa primeira fase (Ctrl+Z), o
+    projeto volta a não ter fases e o botão desaparece.
+  - **A vista escolhe por si.** Numa vista com o modelo «Existente» (Situação existente) o rodapé passa sozinho a
+    «Existente»: o levantamento desenha-se aí sem pensar nisso. Ao voltar a outra vista, passa outra vez a «Novo» —
+    a não ser que o tenha mudado à mão.
+  - **O que acompanha.** Uma porta ou janela nova numa parede existente fica Nova. O que se copia fica com a fase com
+    que se desenha (como no Revit). As partes que o programa refaz sozinho num elemento existente — o reboco, as
+    armaduras, as chapas de uma ligação — ficam com a fase desse elemento. Num piso tipo, as cópias também. Dividir,
+    juntar ou aparar uma parede não é construir: as partes ficam com a fase que a parede tinha.
+  - Ao abrir um projeto que já tem fases, o rodapé começa em «Novo». A escolha não se guarda no projeto.
+  - Testes: `tests/test_phases.py` (novo) e o percurso das fases na janela real (`phases_flow`, que agora também
+    corre sozinho). O percurso do render salta quando o motor está bloqueado (Windows).
+
 ## 0.603.0 — 2026-11-16
 
 - **Correções encontradas na análise «satisfaz um arquiteto e engenheiro?»** (capítulo J de

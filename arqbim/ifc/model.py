@@ -1812,6 +1812,21 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             operations = list(transaction.operations)
         except (AttributeError, IndexError, TypeError):
             return None
+        return self._changes_of(operations, undone)
+
+    def born_now(self):
+        """(0.603) GlobalIds of the displayable elements made so far in the transaction still open (empty when none
+        is, or the IFC library does not record it)."""
+        transaction = getattr(self.file, "transaction", None)
+        try:
+            operations = list(transaction.operations) if transaction is not None else []
+        except (AttributeError, TypeError):
+            return set()
+        found = self._changes_of(operations, False) if operations else None
+        return set(found[0]) if found else set()
+
+    def _changes_of(self, operations, undone):
+        """(made, gone) of a transaction's operations — last_changes's — or None when one is not recorded."""
         types = self._element_types()
         kind = {}                 # entity id -> class, for the entities the transaction made or removed
         before, now = {}, {}      # entity id -> GlobalId before / after the transaction
@@ -2394,7 +2409,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             elif kind == "material":
                 material = _main_material(e)
                 value = material.Name if material is not None else None
-            elif kind == "ec3":                            # (0.517: an analysis's, not the file's — the window's)
+            elif kind in ("ec3", "envelope"):              # (0.517, 0.610: an analysis's, not the file's)
                 value = None
             else:
                 psets = ifcopenshell.util.element.get_psets(e)
@@ -2463,6 +2478,130 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                 api.pset.edit_pset(self.file, pset=pset, properties={"Status": value})
             done += 1
         return done
+
+    def has_phases(self):
+        """(0.603) Does any element have a phase (a Status of a Pset_…Common that means one)? Read once, on opening:
+        a project with none shows no phase in the footer until the first is given."""
+        for cls in ("IfcPropertyEnumeratedValue", "IfcPropertySingleValue"):
+            for prop in self.file.by_type(cls):
+                if prop.Name != "Status":
+                    continue
+                if prop.is_a("IfcPropertyEnumeratedValue"):
+                    values = [getattr(v, "wrappedValue", v) for v in prop.EnumerationValues or ()]
+                else:
+                    values = [getattr(prop.NominalValue, "wrappedValue", None)]
+                if any(_status(v) for v in values):
+                    return True
+        return False
+
+    # (0.603) what never takes a phase, though IFC lets it: the rooms, the openings, the drawings' annotations
+    NO_PHASE = ("IfcSpace", "IfcOpeningElement", "IfcAnnotation", "IfcGrid", "IfcVirtualElement")
+
+    def phase_born(self, phase, copies=False):
+        """(0.603) The phase the elements made in the open transaction get — the one being drawn with
+        (Document.drawing_phase). A part of an element not made now — its covering (a plaster laid again), an
+        aggregated part (its rebars, a connection's plates) — takes that element's phase instead (an existing wall's
+        plaster made again stays existing; without a phase, none). (0.606) One made already with a phase — a piece of
+        an existing pipe a branch splits off — keeps it, but in a copy (copies: the Copy, Mirror-copy, Paste…), where
+        what is copied is new, as in Revit. Returns the GlobalIds given one."""
+        if not phase:
+            return []
+        born = self.born_now()
+        done = []
+        for guid in sorted(born):
+            e = self.by_guid(guid)
+            if e is None or e.is_a() in self.NO_PHASE or _status_pset(e.is_a()) is None:
+                continue
+            host = self._phase_host(e)
+            value = phase
+            now = self.property_values([guid], ("status",)).get(guid)
+            if host is not None and host.GlobalId not in born:
+                value = self.property_values([host.GlobalId], ("status",)).get(host.GlobalId)
+                if value is None:
+                    continue
+            elif now is not None and not copies:
+                continue
+            if now != value:
+                self.set_status([guid], value)
+            done.append(guid)
+        return done
+
+    def opening_gaps(self, wall_guids):
+        """(0.606) What the doors and windows take out of these walls, for a renovation's plans: [(wall, filling,
+        corners (4, 3) of the gap in plan at its foot, z of its foot, z of its head)] — the opening's box within the
+        wall's thickness (an opening's own box often goes past the faces)."""
+        out = []
+        for guid in wall_guids:
+            wall = self.by_guid(guid)
+            if wall is None or not getattr(wall, "HasOpenings", None):
+                continue
+            try:
+                m = self._placement_si(wall)
+                wlo, whi = self._local_aabb(wall, m)
+            except (RuntimeError, ValueError, TypeError, AttributeError):
+                continue
+            for rel in wall.HasOpenings:
+                opening = rel.RelatedOpeningElement
+                fills = [f.RelatedBuildingElement for f in opening.HasFillings or ()]
+                if not fills:
+                    continue
+                try:
+                    lo, hi = self._local_aabb(opening, m)
+                except (RuntimeError, ValueError, TypeError, AttributeError):
+                    continue
+                y0, y1 = max(float(lo[1]), float(wlo[1])), min(float(hi[1]), float(whi[1]))
+                if y1 - y0 < 1e-6 or hi[0] - lo[0] < 1e-6:
+                    continue
+                local = np.array([(lo[0], y0, lo[2], 1.0), (hi[0], y0, lo[2], 1.0), (hi[0], y1, lo[2], 1.0),
+                                  (lo[0], y1, lo[2], 1.0)], dtype=float)
+                corners = (m @ local.T).T[:, :3]
+                head = (m @ np.array((lo[0], y0, hi[2], 1.0)))[2]
+                out.append((guid, fills[0].GlobalId, corners, float(corners[:, 2].min()), float(head)))
+        return out
+
+    def material_fractions(self, guid):
+        """(0.607) What an element is made of, for the demolition's waste: [(material name, its IFC category, the part
+        of the element's volume)] — a layer set by its layers' thicknesses, a constituent set by its fractions (equal
+        when not given), a profile set or one material whole; [] when it says none."""
+        e = self.by_guid(guid)
+        if e is None:
+            return []
+        material = ifcopenshell.util.element.get_material(e, should_skip_usage=True)
+        if material is None:
+            return []
+
+        def named(m):
+            return (getattr(m, "Name", None) or "", getattr(m, "Category", None) or "")
+
+        if material.is_a("IfcMaterialLayerSet"):
+            layers = [(lay.Material, float(lay.LayerThickness or 0.0)) for lay in material.MaterialLayers or ()
+                      if lay.Material is not None]
+            total = sum(th for _m, th in layers)
+            return [(*named(m), th / total) for m, th in layers if th > 0] if total > 0 else []
+        if material.is_a("IfcMaterialConstituentSet"):
+            parts = [(c.Material, c.Fraction) for c in material.MaterialConstituents or () if c.Material is not None]
+            given = [f for _m, f in parts if f]
+            if parts and len(given) == len(parts) and sum(given) > 0:
+                return [(*named(m), float(f) / sum(given)) for m, f in parts]
+            return [(*named(m), 1.0 / len(parts)) for m, _f in parts]
+        if material.is_a("IfcMaterialProfileSet"):
+            found = [p.Material for p in material.MaterialProfiles or () if p.Material is not None]
+            return [(*named(found[0]), 1.0)] if found else []
+        if material.is_a("IfcMaterialList"):
+            found = list(material.Materials or ())
+            return [(*named(m), 1.0 / len(found)) for m in found] if found else []
+        return [(*named(material), 1.0)] if material.is_a("IfcMaterial") else []
+
+    @staticmethod
+    def _phase_host(e):
+        """(0.603) The element a part belongs to, for its phase: the one a covering covers, the whole an aggregated
+        part is of (not a storey or a building)."""
+        for rel in getattr(e, "CoversElements", None) or ():
+            return rel.RelatingBuildingElement
+        whole = ifcopenshell.util.element.get_aggregate(e)
+        if whole is not None and not whole.is_a("IfcSpatialElement") and not whole.is_a("IfcProject"):
+            return whole
+        return None
 
     # (0.524) the Project navigator's controls (as Blender's Outliner): flags kept in the pset «ArqSynth_Controlo»,
     # only those switched on (a pset with none is taken away)

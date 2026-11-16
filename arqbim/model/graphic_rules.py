@@ -8,7 +8,11 @@ from ..i18n import t
 
 STATUS = ("status",)                      # the phase (IFC Status): Portuguese renovation drawings' colours
 EC3 = ("ec3",)                            # (0.517) the steel pieces by how much of their resistance they use
-RULES = (("class",), ("type",), ("storey",), ("material",), ("external",), ("fire",), STATUS, EC3)  # then ("pset", …)
+ENVELOPE = ("envelope",)                  # (0.610) the thermal envelope (model/thermal_envelope.py)
+RULES = (("class",), ("type",), ("storey",), ("material",), ("external",), ("fire",), STATUS, EC3,
+         ENVELOPE)                                                                                   # then ("pset", …)
+# (0.610) the envelope's colours, as the REH's marking plans: outside red, a non-useful space blue, the ground brown
+ENVELOPE_COLOURS = (("exterior", "#e15759"), ("enu", "#4e79a7"), ("ground", "#9c755f"))
 # (0.517) the bands of use, as an engineer's results are coloured: green, yellow, orange, red past 100 %
 EC3_BANDS = (("low", 0.5, "#59a14f"), ("mid", 0.8, "#c9b73a"), ("high", 1.0, "#f28e2b"), ("over", None, "#e15759"))
 PALETTE = ("#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#edc948", "#76b7b2", "#ff9da7",
@@ -39,6 +43,8 @@ def value_label(value, key=None):
         return t("phase." + value.lower())
     if key == EC3 and value is not None:
         return t("rules.ec3." + value)
+    if key == ENVELOPE:                                 # (0.610)
+        return t("rules.envelope." + (value or "none"))
     if value is None:
         return t("rules.no_value")
     if isinstance(value, bool):
@@ -59,6 +65,8 @@ def legend(values, key=None):
         lines = [(value_label(v, key), PHASE_COLOURS[v], sorted(groups[v])) for v in PHASE_ORDER if v in groups]
     elif key == EC3:                                    # (0.517) the bands in their order, their own colours
         lines = [(value_label(b, key), c, sorted(groups[b])) for b, _l, c in EC3_BANDS if b in groups]
+    elif key == ENVELOPE:                               # (0.610) the envelope's kinds, their own colours
+        lines = [(value_label(k, key), c, sorted(groups[k])) for k, c in ENVELOPE_COLOURS if k in groups]
     else:
         if all(isinstance(v, bool) for v in present) and present:
             colours = {True: YES, False: NO}
@@ -69,7 +77,7 @@ def legend(values, key=None):
                        key=lambda line: line[0].lower())
     if None in groups:          # (no phase: an existing element that stays — the same grey)
         lines.append((t("props.no_phase"), PHASE_COLOURS["EXISTING"], sorted(groups[None])) if key == STATUS
-                     else (value_label(None), NO_VALUE, sorted(groups[None])))
+                     else (value_label(None, key), NO_VALUE, sorted(groups[None])))
     return lines
 
 
@@ -79,6 +87,9 @@ def cut_colours(values, key):
     keeps its hatch, as in a renovation drawing; with other rules, every element with a value."""
     if key == STATUS:
         return {g: PHASE_COLOURS[v] for g, v in values.items() if v in ("NEW", "DEMOLISH", "TEMPORARY")}
+    if key == ENVELOPE:                                 # (0.610) what is not part of it keeps its hatch
+        colours_ = dict(ENVELOPE_COLOURS)
+        return {g: colours_[v] for g, v in values.items() if v in colours_}
     return {g: c for _label, c, guids in legend(values, key) if c != NO_VALUE for g in guids}
 
 

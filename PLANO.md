@@ -2054,8 +2054,8 @@ uma Superfície paramétrica (proposta acima) ou um elemento próprio «Forma or
 Capítulos, pela ordem proposta:
 1. ~~**J** — correções pequenas: o carimbo no Windows, um teste com caminho do Linux, as bibliotecas bloqueadas no
    Windows (também o USDZ).~~ (0.603.0)
-2. **A** — fases de obra: acabar o que existe desde a 0.45 (fase com que se desenha, ferramenta Demolir, vãos novos em
-   paredes existentes, quadros e medições por fase).
+2. ~~**A** — fases de obra: acabar o que existe desde a 0.45 (fase com que se desenha, ferramenta Demolir, vãos novos em
+   paredes existentes, quadros e medições por fase).~~ (0.604–0.607; restos no documento do plano)
 3. **B** — térmica pelo REH (materiais térmicos, zona climática, envolvente desenhada sozinha, vãos, pontes térmicas,
    requisitos e ficha).
 4. **D** — incêndio pela SCIE (categoria de risco, resistência ao fogo, caminhos de evacuação, equipamentos, ficha de

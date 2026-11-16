@@ -59,19 +59,25 @@ clique a clique para o dono.
 **Para quê.** Em Portugal grande parte dos projetos são alterações e reabilitação. Hoje dá-se a fase à mão a cada
 elemento, depois de desenhado. Falta que o desenho de alterações seja tão rápido como o de obra nova.
 
-1. **A fase com que se desenha, no rodapé.** Um botão «A desenhar: Novo ▾» (Existente / Novo / Temporário). O que se
+1. ~~**A fase com que se desenha, no rodapé.**~~ (0.604.0; a escolha não se guarda no projeto — ao abrir começa em
+   «Novo»; dividir/juntar/aparar mantém a fase) Um botão «A desenhar: Novo ▾» (Existente / Novo / Temporário). O que se
    desenha a seguir fica com essa fase. Ao abrir a vista «Existente», o botão passa sozinho a Existente: o
    levantamento desenha-se aí sem pensar nisso. Um projeto sem fases não mostra o botão até se usar a primeira.
-2. **Ferramenta Demolir (o martelo)**, em Modelagem e no menu do botão direito:
+2. ~~**Ferramenta Demolir (o martelo)**~~ (0.605.0: Modelagem ▸ Geometria e Gerenciar ▸ Projeto; o troço marca-se
+   a arrastar, não com dois cliques — um gesto, como o dono prefere desde a 0.380; o menu do botão direito fica por
+   fazer), em Modelagem e no menu do botão direito:
    - um clique num elemento → A demolir (amarelo); outro clique → volta a Existente;
    - numa parede, dois cliques marcam só um troço: a parede divide-se e o troço fica A demolir;
    - Esc sai, como todas as ferramentas.
-3. **Vãos em paredes existentes, sozinhos.**
+3. ~~**Vãos em paredes existentes, sozinhos.**~~ (0.606.0: nas plantas, no ecrã e no papel; Emparedar nas
+   Propriedades da porta/janela. Restos: os alçados e cortes; alargar um vão existente)
    - Uma porta ou janela nova numa parede existente fica Nova (vermelho), e o pedaço de parede que sai aparece a
      amarelo na planta e no alçado, sem desenhar nada.
    - Uma porta existente marcada A demolir deixa o vão a fechar: um clique em **Emparedar** põe lá a parede nova
      (vermelho), com as camadas da parede onde está.
-4. **Quadros e medições por fase.**
+4. ~~**Quadros e medições por fase.**~~ (0.607.0: Quadro de alterações, Resíduos de demolição por código LER — a
+   mais do plano —, legenda das fases no papel. O Verificador a olhar só para a proposta e o nível de intervenção do
+   CTE ficam por fazer)
    - O quadro de áreas existente / proposta (para o licenciamento).
    - As medições do que se demole (m² de parede, m³ de entulho por material) e do que se constrói, nas Tabelas e no
      JSON do KazaFix Cost.
@@ -93,13 +99,16 @@ perito qualificado: o programa prepara os dados, não o substitui.
 Fonte: DL 101-D/2020 e Portaria 138-I/2021 (requisitos), Despacho com as zonas climáticas; valores da ITE 50 do LNEC
 para os materiais. Tudo «a confirmar» com o texto publicado.
 
-1. **Materiais térmicos.** Cada material da biblioteca ganha condutibilidade (λ), massa volúmica e calor específico
+1. ~~**Materiais térmicos.**~~ (0.608.0: λ e massa nos materiais de base; os projetos antigos pela biblioteca; duas
+   paredes isoladas novas no catálogo — faltam lajes e coberturas isoladas) Cada material da biblioteca ganha condutibilidade (λ), massa volúmica e calor específico
    (já se lê `Pset_MaterialThermal`, 0.272). Os materiais de origem vêm preenchidos com os valores da ITE 50. Nas
    Propriedades de cada parede, laje e cobertura: «U = 0,38 W/m²K», sempre visível.
-2. **A zona climática sem perguntar.** O concelho escolhe-se numa lista na Localização (que já existe), e a altitude
+2. **A zona climática sem perguntar.** (0.609.0, primeira parte: a zona escolhe-se nas Definições da verificação;
+   pelo concelho e pela altitude quando houver as tabelas oficiais, com o dono) O concelho escolhe-se numa lista na Localização (que já existe), e a altitude
    lê-se no terreno. Daí saem a zona de inverno (I1–I3) e a de verão (V1–V3), escritas no rodapé da análise
    térmica.
-3. **A envolvente desenhada sozinha.**
+3. ~~**A envolvente desenhada sozinha.**~~ (0.610.0: paredes, coberturas e lajes térreas; faltam as lajes sobre espaço
+   não útil e o btr; uma parede só com uma cor)
    - Os ambientes dividem-se em úteis (aquecidos) e não úteis (garagem, arrumos, desvão, caixa de escada comum),
      pelo uso que o Verificador já percebe.
    - Cada parede, laje e cobertura classifica-se como exterior, interior com espaço não útil (com o seu coeficiente
@@ -116,7 +125,9 @@ para os materiais. Tudo «a confirmar» com o texto publicado.
      corrente (o máximo é o dobro). Na vista, um contorno laranja nas que falham, com «Corrigir: isolar pelo
      exterior».
    - Lineares: os valores de ψ da tabela por defeito, por tipo de ligação, contados pelo comprimento real no modelo.
-6. **Os requisitos no Verificador (pacote «REH»).**
+6. **Os requisitos no Verificador (pacote «REH»).** (0.609.0, primeira parte: U máximo das paredes exteriores e das
+   coberturas, valores a confirmar; 0.611.0: o «Corrigir» das paredes; faltam o fator solar, o U de referência e a
+   ficha)
    - U máximo por zona e por elemento, fator solar máximo, U de referência.
    - Cada falha com **Corrigir**: a espessura de isolamento que chega, calculada; ou a janela seguinte que cumpre.
    - Ficha PDF/XLSX: quadro dos U, das áreas, das orientações, e as plantas de marcação.

@@ -1,0 +1,132 @@
+"""0.608– — the thermal behaviour (chapter B of docs/PLANO-RECURSOS-EM-FALTA.md): the materials' λ, the walls' U."""
+
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
+
+import ifcopenshell.util.element as ue  # noqa: E402
+
+from arqbim.ifc import catalog  # noqa: E402
+from arqbim.model import bim  # noqa: E402
+from arqbim.model.document import Document  # noqa: E402
+
+
+def wall_u(doc, key):
+    g = bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY[key])
+    return g, doc.ifc.thermal_transmittance(doc.ifc.by_guid(g))
+
+
+class Materials(unittest.TestCase):
+    """0.608: every material a catalogue type is made of has its λ and density; the walls have their U."""
+
+    def test_types_have_their_data(self):
+        for spec in catalog.types():
+            for key, _t in spec.layers or ():
+                material = catalog.MATERIALS.get(key)
+                self.assertIsNotNone(material, key)
+                self.assertTrue(material.conductivity and material.density, "{} em {}".format(key, spec.key))
+
+    def test_u_of_walls(self):
+        doc = Document()
+        # 1 / (Rsi 0,13 + Rse 0,04 + 2 × 0,02/1,30 + 0,16/0,38)
+        self.assertAlmostEqual(wall_u(doc, "parede_alv_20")[1], 1.0 / (0.17 + 0.04 / 1.30 + 0.16 / 0.38), places=2)
+        self.assertLess(wall_u(doc, "parede_dupla_xps")[1], 0.52)
+        self.assertLess(wall_u(doc, "parede_etics_6")[1], 0.45)
+
+    def test_old_project_without_data(self):
+        """A project whose materials were written before the catalogue had their λ: the library's, by name."""
+        doc = Document()
+        g, u = wall_u(doc, "parede_alv_20")
+        material = ue.get_material(doc.ifc.by_guid(g), should_skip_usage=True)
+        for layer in material.MaterialLayers:
+            for name, pset in list(ue.get_psets(layer.Material).items()):
+                if name == "Pset_MaterialThermal":
+                    doc.ifc.file.remove(doc.ifc.file.by_id(pset["id"]))
+        self.assertAlmostEqual(doc.ifc.thermal_transmittance(doc.ifc.by_guid(g)), u, places=3)
+
+
+class Reh(unittest.TestCase):
+    """0.609: the REH's highest U of the outer walls in the Verifier — by the winter zone chosen in its settings; no
+    zone, not checked; a wall to demolish, not checked; the values to confirm."""
+
+    def _findings(self, doc, zone):
+        from arqbim.verify import check, project
+        s = dict(project.settings(doc))
+        s.update(country="PT", climate_winter=zone)
+        doc.ifc.set_verify_settings(s)
+        result = check.check(doc, project.settings(doc), force=True)
+        return [f for f in result.findings if f.rule.pack == "PT-REH"]
+
+    def test_walls(self):
+        doc = Document()
+        corners = [np.array(p) for p in ((0.0, 0, 0), (6.0, 0, 0), (6.0, 4, 0), (0.0, 4, 0))]
+        walls = bim.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_20"])
+        self.assertFalse([f for f in self._findings(doc, "") if f.failed])          # (no zone: nothing failing)
+        found = self._findings(doc, "I2")
+        self.assertEqual(len([f for f in found if f.failed]), 4)
+        self.assertFalse(found[0].rule.confirmed)                                   # (values to confirm)
+        self.assertAlmostEqual(found[0].limit, 0.60)
+        bim.demolish(doc, [walls[1]])
+        failing = {f.subject.id for f in self._findings(doc, "I2") if f.failed}
+        self.assertNotIn(walls[1], failing)                                         # (to demolish: not checked)
+        # (0.611) «Corrigir»: the wall to a catalogue type that passes, of the nearest thickness; one undo step
+        from arqbim.verify import fixes
+        f = next(f for f in self._findings(doc, "I2") if f.failed and f.subject.id == walls[0])
+        words, do = fixes.fix_for(doc, f)
+        self.assertIn("ETICS", words)                                              # (20 cm masonry: the ETICS one)
+        do()
+        self.assertLess(doc.ifc.thermal_transmittance(doc.ifc.by_guid(walls[0])), 0.60)
+        self.assertNotIn(walls[0], {g.subject.id for g in self._findings(doc, "I2") if g.failed})
+        self.assertAlmostEqual(fixes.spec_u(catalog.BY_KEY["parede_alv_20"]), 1.608, places=2)
+
+
+class Envelope(unittest.TestCase):
+    """0.610: the thermal envelope by itself — a living room and a garage side by side: the walls round the living
+    room on the outside, the wall between them in contact with a non-useful space, the garage's own outer wall not part
+    of it; the roofs outside; no rooms: IsExternal."""
+
+    def test_house_with_garage(self):
+        from arqbim.model import drawings, graphic_rules, thermal_envelope
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        corners = [np.array(p) for p in ((0.0, 0, 0), (10.0, 0, 0), (10.0, 6, 0), (0.0, 6, 0))]
+        loop = bim.add_wall_loop(doc, corners, spec)
+        before = thermal_envelope.classify(doc)
+        self.assertTrue(all(before[g] == "exterior" for g in loop))       # (no rooms: by IsExternal)
+        inner = bim.add_wall(doc, np.array((6.0, 0, 0)), np.array((6.0, 6, 0)), spec)
+        bim.add_room(doc, (3.0, 3.0), "Sala")
+        garage = bim.add_room(doc, (8.0, 3.0), "Garagem")
+        bim.set_room_use(doc, [garage], "garagem")
+        found = thermal_envelope.classify(doc)
+        self.assertEqual(found[inner], "enu")
+        from arqbim.verify import reader
+        facts = reader.read(doc)
+        self.assertEqual(len(facts.dwellings), 1)                          # (0.611: the garage alone is no dwelling)
+        self.assertNotIn(garage, facts.of_room)
+        east = next(g for g in loop if min(abs(p[0] - 10.0) for p in doc.ifc.wall_axis(g)[:2]) < 0.2
+                    and abs(doc.ifc.wall_axis(g)[0][0] - doc.ifc.wall_axis(g)[1][0]) < 0.2)
+        west = next(g for g in loop if min(abs(p[0]) for p in doc.ifc.wall_axis(g)[:2]) < 0.2
+                    and abs(doc.ifc.wall_axis(g)[0][0] - doc.ifc.wall_axis(g)[1][0]) < 0.2)
+        self.assertIsNone(found[east])                                      # (the garage's to the outside)
+        self.assertEqual(found[west], "exterior")
+        lines = graphic_rules.legend(found, graphic_rules.ENVELOPE)
+        self.assertEqual([c for _l, c, _g in lines][:2], ["#e15759", "#4e79a7"])
+        # (the plan on paper, coloured by it: the outer walls red, the one to the garage blue)
+        storey = doc.active_storey
+        from arqbim.model import view_templates as templates_model
+        tpl = templates_model.ViewTemplate("Envolvente", rule=graphic_rules.ENVELOPE)
+        doc.templates = [tpl]
+        doc.view_templates = {("plan", storey): tpl.uid}
+        plan = drawings.plan(doc, storey, "Envolvente")
+        keys = {h for _r, h in plan.fills}
+        self.assertIn("colour:#e15759", keys)
+        self.assertIn("colour:#4e79a7", keys)
+
+
+if __name__ == "__main__":
+    unittest.main()

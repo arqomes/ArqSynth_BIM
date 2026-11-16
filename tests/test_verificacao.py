@@ -396,7 +396,8 @@ class Portugal(unittest.TestCase):
         self.assertEqual(sorted(failed), ["PT-DL163-3.3.4", "PT-DL163-4.9.1-compartimentos",
                                           "PT-DL163-4.9.1-entrada", "PT-RGEU-68"])
         self.assertEqual(len(failed["PT-DL163-4.9.1-compartimentos"]), 3)
-        self.assertEqual({p.id for p, own in result.packs if own}, {"PT-RGEU", "PT-DL163", "PLANO", "MODELO"})   # (0.423)
+        self.assertEqual({p.id for p, own in result.packs if own},
+                         {"PT-RGEU", "PT-DL163", "PT-REH", "PLANO", "MODELO"})   # (0.423; 0.609: the REH)
         self.assertEqual({p.id for p, own in result.packs if not own}, {"BOAS-PRATICAS"})      # (0.422)
         passed = {f.rule.id for f in result.findings if f.status == "ok"}
         self.assertTrue({"PT-RGEU-66-sala", "PT-RGEU-66-quartos", "PT-RGEU-67", "PT-RGEU-71-area", "PT-RGEU-72",

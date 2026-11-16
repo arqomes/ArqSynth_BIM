@@ -47,7 +47,8 @@ PANELS = {
     # Create
     "modeling": (("select", ("select",)),
                  ("clipboard", (("copy_clip", "paste", "paste_storeys"),)),            # (0.326, Revit's Clipboard)
-                 ("geometry", (("wall_joins", "join_geometry", "unjoin_geometry"),)),
+                 # (0.605) Demolish beside them, as Revit's Modify ▸ Geometry
+                 ("geometry", (("wall_joins", "join_geometry", "unjoin_geometry"), "demolish")),
                  ("modify", ("move", "copy", "rotate", "mirror", ("align", "offset", "scale"),
                              ("trim_extend", "corner_walls", "split_wall"), ("split_gap", "array", "delete"))),
                  # (0.412) the work plane beside the curves
@@ -149,7 +150,7 @@ PANELS = {
              ("mouse", (("mouse_sketchup", "mouse_revit"),))),
     # (0.482) as Revit's Manage: Settings (types, materials, patterns), the project's place and phases, then ours
     "manage": (("types", ("types", "materials", "patterns", "type_lists")),
-               ("project", ("site_location", "phase")),
+               ("project", ("site_location", "phase", "demolish")),           # (0.605)
                ("storeys", ("storey_new", ("storey_up", "storey_down", "only_active"), ("repeat", "typical"))),
                ("components", ("component_make", "import_model", ("component_edit", "component_close",
                                                                   "import_components"))),

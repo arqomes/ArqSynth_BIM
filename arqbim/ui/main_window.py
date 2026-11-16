@@ -980,7 +980,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 "steel_member": "",                                   # (0.495)
                 "steel_shed": "",                                     # (0.499)
                 "steel_truss": "",                                    # (0.507)
-                "steel_stair": ""}                                    # (0.509)
+                "steel_stair": "",                                    # (0.509)
+                "demolish": ""}                                       # (0.605, Revit's hammer)
         for name in self.tools:
             key = keys[name]
             shown = ("Espaço" if lang() == "pt" else "Space") if key == "Space" else key
@@ -1720,6 +1721,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.style_button.menu().aboutToShow.connect(self._fill_style_menu)
         self._fill_style_menu()
         self._build_view_buttons(bar)                   # (0.585: sun, render, crop, hide, reveal)
+        self._build_phase_button(bar)                   # (0.603: the phase being drawn with)
         bar.addSeparator()
         self.orientation_button = self._footer_button(bar, "orientation", t("tip.foot.orientation"),
                                                       icon=icons.orientation_icon())
@@ -1826,6 +1828,72 @@ class MainWindow(QtWidgets.QMainWindow):
         menu = self.hide_button.menu()
         menu.addSeparator()
         menu.addAction(self.act_reveal_mode)
+
+    # (0.603) the phases one draws with, in the footer (chapter A of docs/PLANO-RECURSOS-EM-FALTA.md)
+    DRAWING_PHASES = ("EXISTING", "NEW", "TEMPORARY")
+
+    def _build_phase_button(self, bar):
+        """(0.603) «A desenhar: Novo ▾» — the phase what is drawn next gets (Existente, Novo, Temporário), a square of
+        its colour beside it. Shown only once the project has phases (Document.drawing_phase)."""
+        from ..model import graphic_rules
+        self._phase_icons = {}
+        for value, colour in graphic_rules.PHASE_COLOURS.items():
+            pix = QtGui.QPixmap(12, 12)
+            pix.fill(QtGui.QColor(colour))
+            self._phase_icons[value] = QtGui.QIcon(pix)
+        button = QtWidgets.QToolButton(bar)
+        button.setObjectName("footer_phase")
+        button.setAutoRaise(True)
+        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        button.setToolTip(t("tip.foot.phase"))
+        menu = QtWidgets.QMenu(button)
+        group = QtGui.QActionGroup(menu)
+        for value in self.DRAWING_PHASES:
+            act = menu.addAction(self._phase_icons[value], t("phase." + value.lower()),
+                                 lambda v=value: self.set_drawing_phase(v))
+            act.setData(value)
+            act.setCheckable(True)
+            group.addAction(act)
+        button.setMenu(menu)
+        self.phase_button = button
+        self.act_phase_button = bar.addWidget(button)
+        self.act_phase_button.setVisible(False)
+
+    def set_drawing_phase(self, phase, auto=False):
+        """(0.603) The phase what is drawn next gets: "EXISTING", "NEW", "TEMPORARY" (None: none — a project with no
+        phases). auto: set by the view shown (a «Situação existente» view draws existing), not by the user."""
+        self.doc.drawing_phase = phase if phase in self.DRAWING_PHASES else None
+        self._phase_auto = bool(auto)
+        self._sync_phase_button()
+
+    def _sync_phase_button(self):
+        """(0.603) The footer's phase as the document's: shown only when the project has phases."""
+        if not hasattr(self, "phase_button"):
+            return
+        phase = self.doc.drawing_phase
+        self.act_phase_button.setVisible(phase is not None)
+        if phase is None:
+            return
+        self.phase_button.setIcon(self._phase_icons[phase])
+        self.phase_button.setText(t("foot.phase", phase=t("foot.phase." + phase.lower())))
+        for act in self.phase_button.menu().actions():
+            if act.isCheckable():
+                act.setChecked(act.data() == phase)
+
+    def _phase_for_view(self, view):
+        """(0.603) Opening a view of the survey («Situação existente») draws existing; leaving it, new again — unless
+        the user chose the phase themselves meanwhile."""
+        if self.doc.drawing_phase is None or view is None:
+            return
+        shows = self.doc.view_settings(view).phases
+        if (view, shows) == getattr(self, "_phase_view", None):     # (only when the view changes: the user's choice
+            return                                                  #  in it stays)
+        self._phase_view = (view, shows)
+        if shows == "existing" and self.doc.drawing_phase != "EXISTING":
+            self.set_drawing_phase("EXISTING", auto=True)
+        elif shows != "existing" and self.doc.drawing_phase == "EXISTING" and getattr(self, "_phase_auto", False):
+            self.set_drawing_phase("NEW", auto=True)
 
     def _build_view_control(self, nav):
         """(0.585, the owner: «o rodapé precisa de 2 níveis… o CTE na linha de baixo») The footer in two rows: under
@@ -2229,6 +2297,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_reveal_mode.setIcon(self._reveal_icons[self.reveal_hidden])
         if hasattr(self, "reveal_label"):
             self.reveal_label.setVisible(self.reveal_hidden)
+        self._phase_for_view(view)                      # (0.603: a survey view draws existing)
+        self._sync_phase_button()
 
     def set_units(self, unit, remember=True):
         """(0.186) The footer's Units: lengths shown in m, cm or mm — the Measurements box, the temporary
@@ -5095,8 +5165,13 @@ class MainWindow(QtWidgets.QMainWindow):
         if not ids:
             self.message(t("info.select_first"), warning=True)
             return
+        first = self.doc.drawing_phase is None
         n = bim.set_status(self.doc, ids, status)
-        self.message(t("info.status", n=n, phase=t("phase." + status.lower()) if status else t("props.no_phase")))
+        said = t("info.status", n=n, phase=t("phase." + status.lower()) if status else t("props.no_phase"))
+        if first and self.doc.drawing_phase is not None:  # (0.603) the first phase: the footer says what comes next
+            self._sync_phase_button()
+            said += " " + t("info.phase_started")
+        self.message(said)
 
     # ------------------------------------------------------------ coordination notes (BCF)
 
@@ -6206,6 +6281,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if tuple(key) == rules_model.EC3:                  # (0.517) the steel's use by Eurocode 3: analysed
             from ..model import steel_analysis
             read = lambda: steel_analysis.bands(doc, ids)  # noqa: E731
+        elif tuple(key) == rules_model.ENVELOPE:           # (0.610) the thermal envelope: by the rooms on each side
+            from ..model import thermal_envelope
+            read = lambda: thermal_envelope.classify(doc, ids)  # noqa: E731
         else:
             read = lambda: doc.ifc.property_values(ids, key)  # noqa: E731
         try:
@@ -6234,8 +6312,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """The elements changed while coloured by a rule: their values read again (only theirs)."""
         if getattr(self, "rule", None) is None or self.doc.loading:
             return
-        if changed is None or tuple(self.rule) == rules_model.EC3:     # (0.517: the whole steel analysed again —
-            self.apply_rule(self.rule)                                 # one piece changes all the forces)
+        if changed is None or tuple(self.rule) in (rules_model.EC3, rules_model.ENVELOPE):   # (0.517: the whole steel
+            self.apply_rule(self.rule)                    # analysed again; 0.610: a wall moved changes its neighbours')
             return
         ids = [i for i in changed if self.doc.get(i) is not None and self.doc.get(i).is_bim]
         gone = [i for i in removed or () if i in self._rule_values]
@@ -8336,6 +8414,10 @@ class MainWindow(QtWidgets.QMainWindow):
                 bim.flip_door(doc, guid, hinge=action == "flip_hinge", side=action == "flip_side")
             elif action == "status":
                 self.set_phase(value, [guid])
+            elif action == "wall_up":                       # (0.606) «Emparedar»
+                name = doc.get(guid).name if doc.get(guid) is not None else ""
+                bim.wall_up(doc, guid)
+                self.message(t("info.wall_up", name=name))
             elif action == "pset":
                 pset, prop, v = value
                 bim.set_property(doc, guid, pset, prop, v)
@@ -8911,6 +8993,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_undo.setEnabled(self.doc.can_undo())
         self.act_redo.setEnabled(self.doc.can_redo())
         self._update_title()
+        self._sync_phase_button()                           # (0.603: the first phase given, or undone)
         self._properties_after_change(changed, removed)
         self._refresh_storeys()
         if not self.doc.loading:

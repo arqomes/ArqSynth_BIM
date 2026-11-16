@@ -2573,11 +2573,12 @@ class ThermalTransmittanceIfc(unittest.TestCase):
                 {"IfcWall": "Pset_WallCommon", "IfcSlab": "Pset_SlabCommon", "IfcRoof": "Pset_RoofCommon"}[
                     doc.ifc.by_guid(g).is_a()], {}).get("ThermalTransmittance")
 
-        self.assertIsNone(u(wall))
+        # (0.608: the catalogue's materials have their λ — plaster 1,30, block 0,38 — the wall its U at once)
+        self.assertAlmostEqual(u(wall), round(1 / (0.13 + 2 * 0.02 / 1.30 + 0.16 / 0.38 + 0.04), 3), places=6)
         for key, conductivity in (("reboco", 0.80),):
             old = catalog.MATERIALS[key]
             bim.save_material(doc, dataclasses.replace(old, conductivity=conductivity), old)
-        self.assertIsNone(u(wall))
+        self.assertAlmostEqual(u(wall), round(1 / (0.13 + 2 * 0.02 / 0.80 + 0.16 / 0.38 + 0.04), 3), places=6)
         old = catalog.MATERIALS["bloco"]
         bim.save_material(doc, dataclasses.replace(old, conductivity=0.35), old)
         expected = 1 / (0.13 + 2 * 0.02 / 0.80 + 0.16 / 0.35 + 0.04)

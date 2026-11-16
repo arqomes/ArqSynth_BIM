@@ -38,6 +38,16 @@ class VerifySettings(QtWidgets.QDialog):
             self.work.addItem(project.label(project.WORKS, key, language), key)
         self.work.setCurrentIndex(max(0, self.work.findData(settings.get("work"))))
         form.addRow(t("verify.settings.work"), self.work)
+        # (0.609) the REH's climatic zones: the U and the solar factors the thermal rules ask for depend on them
+        self.winter, self.summer = QtWidgets.QComboBox(), QtWidgets.QComboBox()
+        for combo, table, key in ((self.winter, project.CLIMATE_WINTER, "climate_winter"),
+                                  (self.summer, project.CLIMATE_SUMMER, "climate_summer")):
+            for k in table:
+                combo.addItem(project.label(table, k, language), k)
+            combo.setCurrentIndex(max(0, combo.findData(settings.get(key) or "")))
+            combo.setToolTip(t("verify.settings.climate_tip"))
+        form.addRow(t("verify.settings.climate_winter"), self.winter)
+        form.addRow(t("verify.settings.climate_summer"), self.summer)
         self.height = QtWidgets.QLineEdit("" if settings.get("height") is None else
                                           "{:.2f}".format(settings["height"]).replace(".", decimal_sep()))
         self.height.setPlaceholderText(t("verify.settings.height_auto", h=check_mod.number(auto_height, "m")))
@@ -206,7 +216,9 @@ class VerifySettings(QtWidgets.QDialog):
         return {"country": self.country.currentData(), "building_use": self.use.currentData(),
                 "work": self.work.currentData(), "height": height, "packs": None, "on": True,
                 "good_practice": self.good_practice.isChecked(), "pdm": self.plan(),
-                "model_warnings": self.model_warnings.isChecked()}                  # (0.431)
+                "model_warnings": self.model_warnings.isChecked(),                  # (0.431)
+                "climate_winter": self.winter.currentData() or "",                  # (0.609)
+                "climate_summer": self.summer.currentData() or ""}
 
 
 def ask(parent, settings, auto_height, lot=None, summary=None):

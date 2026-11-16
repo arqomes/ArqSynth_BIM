@@ -63,18 +63,21 @@ CATEGORIES = {
     "electrical": ((), ("item", "count", "metres")),
     # (0.194) the keynotes used (the legend for the sheets): their code, text, how many elements carry each
     "keynotes": ((), ("code", "keynote_text", "count")),
+    # (0.607) a renovation: what exists, is demolished, is new — and the demolition's waste by its LER code
+    "phases": ((), ("category_name", "phase_name", "count", "length", "area", "volume")),
+    "rcd": ((), ("ler", "waste_name", "volume", "tonnes")),
     "other": (None, ("name", "class", "type", "storey", "volume")),
 }
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "keynotes", "other")
+         "rooms", "finishes", "circuits", "electrical", "keynotes", "phases", "rcd", "other")
 ROOMS = ("rooms", "finishes")
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
 SUMMED = {"length", "area", "volume", "power", "conduit", "metres", "projected", "pieces", "tiles", "cut", "caps",
           "panels", "holes",                                                                   # (0.544)
-          "weight", "paint", *EDGES}
+          "weight", "paint", "tonnes", *EDGES}
 UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "section": "{:g} mm²",   # (0.144)
          "conduit": "{:.2f} m", "metres": "{:.2f} m",                                        # (its conduits, 0.146)
          "weight": "{:.0f} kg",                                                              # (tiles, 0.279)
@@ -83,7 +86,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "n_ed": "{:.1f} kN", "m_ed": "{:.1f} kN·m", "v_ed": "{:.1f} kN",                   # (0.516: EC3)
          "deflection": "{:.0f} %", "utilisation": "{:.0f} %",
          "bolt_shear": "{:.1f} kN", "bolt_tension": "{:.1f} kN", "weld_use": "{:.0f} %",       # (0.520)
-         "open_area": "{:.0f} %"}                                                            # (0.544)
+         "open_area": "{:.0f} %",                                                            # (0.544)
+         "tonnes": "{:.2f} t"}                                                               # (0.607: the waste)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
 EDITABLE = {"name": ("name", None), "length": ("length", ("wall",)), "height": ("height", ("wall",))}
@@ -182,6 +186,9 @@ def counts(doc):
     out["steel_joints"] = _connections_count(doc)      # (0.520)
     out["electrical"] = len(electrical_rows(doc))
     out["keynotes"] = len(keynote_rows(doc))
+    from . import phase_tables                         # (0.607: only in a project with phases)
+    out["phases"] = len(phase_tables.phase_rows(doc)) if phase_tables.has_phases(doc) else 0
+    out["rcd"] = len(phase_tables.waste_rows(doc)) if phase_tables.has_phases(doc) else 0
     return out
 
 
@@ -585,6 +592,9 @@ def rows(doc, category):
         return electrical_rows(doc)
     if category == "keynotes":
         return keynote_rows(doc)
+    if category in ("phases", "rcd"):                  # (0.607)
+        from . import phase_tables
+        return phase_tables.phase_rows(doc) if category == "phases" else phase_tables.waste_rows(doc)
     if category == "carpentry":                        # (0.277)
         return carpentry_rows(doc)
     if category == "tiles":                            # (0.279)

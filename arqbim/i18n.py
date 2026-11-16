@@ -467,6 +467,34 @@ _STRINGS = {
     "sched.col.gables": ("Empenas", "Gable edges"),
     "sched.col.tops": ("Remates no alto", "Top edges"),
     "sched.cat.columns": ("Pilares", "Columns"),
+    # (0.607) a renovation's tables
+    "sched.cat.phases": ("Quadro de alterações (existente, a demolir, novo)", "Changes (existing, to demolish, new)"),
+    "sched.cat.rcd": ("Resíduos de demolição (RCD, códigos LER)", "Demolition waste (EWC codes)"),
+    "sched.col.category_name": ("Categoria", "Category"),
+    "sched.col.phase_name": ("Fase", "Phase"),
+    "sched.col.ler": ("Código LER", "EWC code"),
+    "sched.col.waste_name": ("Resíduo", "Waste"),
+    "sched.col.tonnes": ("Peso", "Weight"),
+    "legend.phases": ("Alterações", "Changes"),
+    "legend.phase.existing": ("Existente (a manter)", "Existing (kept)"),
+    "legend.phase.demolish": ("A demolir", "To demolish"),
+    "legend.phase.new": ("A construir", "To build"),
+    "legend.phase.temporary": ("Temporário", "Temporary"),
+    "phase.before_total": ("Antes da obra (existente + a demolir)", "Before the works (existing + to demolish)"),
+    "phase.after_total": ("Depois da obra (existente + novo)", "After the works (existing + new)"),
+    "ler.concrete": ("Betão", "Concrete"),
+    "ler.brick": ("Tijolos", "Bricks"),
+    "ler.ceramic": ("Ladrilhos, telhas e materiais cerâmicos", "Tiles and ceramics"),
+    "ler.mixed_mineral": ("Misturas de betão, tijolos, ladrilhos e materiais cerâmicos (rebocos, argamassas)",
+                          "Mixtures of concrete, bricks, tiles and ceramics (renders, mortars)"),
+    "ler.wood": ("Madeira", "Wood"), "ler.glass": ("Vidro", "Glass"), "ler.plastic": ("Plástico", "Plastic"),
+    "ler.bitumen": ("Misturas betuminosas", "Bituminous mixtures"),
+    "ler.copper": ("Cobre, bronze e latão", "Copper, bronze, brass"), "ler.aluminium": ("Alumínio", "Aluminium"),
+    "ler.zinc": ("Zinco", "Zinc"), "ler.steel": ("Ferro e aço", "Iron and steel"),
+    "ler.stone": ("Solos e rochas", "Soil and stones"),
+    "ler.insulation": ("Materiais de isolamento", "Insulation materials"),
+    "ler.gypsum": ("Materiais à base de gesso", "Gypsum-based materials"),
+    "ler.mixed": ("Mistura de resíduos de construção e demolição", "Mixed construction and demolition waste"),
     # (0.500) the steel structure's lists
     "sched.cat.steel": ("Estrutura metálica: lista de material", "Steel structure: bill of materials"),
     "sched.cat.bolts": ("Estrutura metálica: parafusos", "Steel structure: bolts"),
@@ -639,6 +667,7 @@ _STRINGS = {
     "tables.group.openings": ("Portas e janelas", "Doors and windows"),
     "tables.group.services": ("Instalações", "Services"),
     "tables.group.notes": ("Anotações", "Annotations"),
+    "tables.group.renovation": ("Reabilitação (fases)", "Renovation (phases)"),         # (0.607)
     "info.table_deleted": ("Tabela apagada. Ctrl+Z desfaz.", "Schedule deleted. Ctrl+Z undoes."),
     # (0.478) a table of the project's as a spreadsheet: cells, merges, borders, formulas
     "grid.total_n": ("Total: {n}", "Total: {n}"),
@@ -2191,6 +2220,18 @@ _STRINGS = {
     "cmd.control_no_render": ("Renderizar ou não", "Render or not"),
     "cmd.control_no_print": ("Imprimir ou não", "Print or not"),
     "info.status": ("{n} elemento(s): {phase}.", "{n} element(s): {phase}."),
+    # (0.603) the phase being drawn with, in the footer
+    "info.phase_started": ("O projeto tem fases: o que desenhar a seguir fica «Novo» — para desenhar o existente, "
+                           "escolha «Existente» no rodapé ou abra a vista «Existente».",
+                           "The project has phases: what you draw next is «New» — to draw what exists, choose "
+                           "«Existing» in the footer or open the «Existing» view."),
+    "foot.phase": ("A desenhar: {phase}", "Drawing: {phase}"),
+    "foot.phase.existing": ("Existente", "Existing"), "foot.phase.new": ("Novo", "New"),
+    "foot.phase.temporary": ("Temporário", "Temporary"),
+    "tip.foot.phase": ("A fase com que se desenha: o que fizer a seguir fica Existente, Novo ou Temporário. "
+                       "Numa vista da situação existente passa sozinha a Existente.",
+                       "The phase you draw with: what you make next is Existing, New or Temporary. In a view of "
+                       "the existing situation it turns to Existing by itself."),
     "info.select_first": ("Selecione primeiro os elementos.", "Select the elements first."),
     "rules.status": ("Fase (alterações)", "Phase (renovation)"),
     "tpl.phases": ("Fases que se veem", "Phases shown"),
@@ -2564,6 +2605,12 @@ _STRINGS = {
     "rules.ec3.mid": ("50 a 80 %", "50 to 80 %"),
     "rules.ec3.high": ("80 a 100 %", "80 to 100 %"),
     "rules.ec3.over": ("mais de 100 % (excede)", "over 100 % (fails)"),
+    # (0.610) the thermal envelope
+    "rules.envelope": ("Envolvente térmica (REH)", "Thermal envelope (REH)"),
+    "rules.envelope.exterior": ("Em contacto com o exterior", "In contact with the outside"),
+    "rules.envelope.enu": ("Em contacto com espaço não útil", "In contact with a non-useful space"),
+    "rules.envelope.ground": ("Em contacto com o solo", "In contact with the ground"),
+    "rules.envelope.none": ("Fora da envolvente", "Not part of the envelope"),
     "rules.none": ("Nada (cores normais)", "Nothing (usual colours)"),
     "rules.other": ("Outra propriedade…", "Another property…"),
     "rules.class": ("Classe IFC", "IFC class"),
@@ -4786,6 +4833,41 @@ _STRINGS = {
     "info.trim_extend": ("«{name}» vai até «{b}» (ligada se a encontra). Ctrl+Z desfaz.",
                          "“{name}” goes to “{b}” (joined where it meets it). Ctrl+Z undoes."),
     "rib.small.trim_extend": ("Aparar a um limite", "Trim to boundary"),
+    # (0.605) Demolish, as Revit's hammer
+    "tool.demolish": ("Demolir", "Demolish"),
+    "cmd.demolish": ("Demolir", "Demolish"),
+    "cmd.undemolish": ("Voltar a existente", "Back to existing"),
+    "cmd.demolish_part": ("Demolir um troço de parede", "Demolish a stretch of wall"),
+    "hint.demolish": ("Clique num elemento existente para o demolir (amarelo), ou arraste ao longo de uma parede para "
+                      "demolir só esse troço. Clique num a demolir para voltar a existente. Esc: Selecionar.",
+                      "Click an existing element to demolish it (yellow), or drag along a wall to demolish only that "
+                      "stretch. Click one to demolish to bring it back to existing. Esc: Select."),
+    "keys.demolish": ("Clique: demolir  ·  arrastar numa parede: só esse troço  ·  clique de novo: volta  ·  "
+                      "Esc: Selecionar",
+                      "Click: demolish  ·  drag on a wall: only that stretch  ·  click again: back  ·  Esc: Select"),
+    "tip.demolish": ("Clique: a demolir", "Click: to demolish"),
+    "tip.demolish_wall": ("Clique: demolir a parede  ·  arraste ao longo dela: só esse troço",
+                          "Click: demolish the wall  ·  drag along it: only that stretch"),
+    "tip.demolish_back": ("Clique: volta a existente", "Click: back to existing"),
+    "tip.demolish_new": ("É novo: não se demole — apague-o (Delete)", "It is new: not demolished — delete it"),
+    "tip.demolish_part": ("Demolir {d}", "Demolish {d}"),
+    "info.demolish": ("«{name}» a demolir (com as portas e janelas que tem). Ctrl+Z desfaz.",
+                      "“{name}” to demolish (with its doors and windows). Ctrl+Z undoes."),
+    "info.undemolish": ("«{name}» volta a existente. Ctrl+Z desfaz.", "“{name}” back to existing. Ctrl+Z undoes."),
+    "info.demolish_part": ("Troço de {d} de «{name}» a demolir; o resto da parede fica como estava. Ctrl+Z desfaz.",
+                           "A {d} stretch of “{name}” to demolish; the rest of the wall stays as it was. "
+                           "Ctrl+Z undoes."),
+    # (0.606) «Emparedar» a door or a window
+    "props.wall_up": ("Fechar o vão", "Close the opening"),
+    "props.wall_up_button": ("Emparedar", "Wall up"),
+    "props.wall_up_tip": ("A porta ou janela fica a demolir e o vão fecha-se com uma parede nova do tipo desta parede "
+                          "(vermelho nas alterações). Ctrl+Z desfaz.",
+                          "The door or window is to demolish and its opening is closed with a new wall of this wall's "
+                          "type (red in the changes). Ctrl+Z undoes."),
+    "info.wall_up": ("«{name}» a demolir; o vão fecha-se com parede nova. Ctrl+Z desfaz.",
+                     "“{name}” to demolish; its opening closed with a new wall. Ctrl+Z undoes."),
+    "err.demolish_new": ("«{name}» é novo: um elemento novo não se demole, apaga-se (Delete).",
+                         "“{name}” is new: a new element is not demolished, it is deleted (Delete)."),
     # split a wall, trim / extend to a corner (0.104)
     "cmd.split_wall": ("Dividir parede", "Split wall"),
     "cmd.corner_walls": ("Aparar ao canto", "Trim to corner"),

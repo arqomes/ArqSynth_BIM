@@ -87,6 +87,12 @@ STRINGS = {
     "verify.m.contactos_cimento_cal": ("cimento contra alvenaria antiga ou cal", "cement against old masonry or lime"),
     "verify.m.pano_exterior_duplo": ("pano exterior da parede dupla", "double wall's outer leaf"),
     "verify.m.camada_estanque": ("camada estanque contra a humidade do terreno", "damp-proof layer"),
+    "verify.panel.fix": ("Corrigir", "Fix"),                                                      # (0.611)
+    "verify.panel.fix_none": ("Este resultado não tem uma correção única: veja «Porquê» para as opções.",
+                              "This result has no single fix: see «Why» for the options."),
+    "verify.fix.wall_type": ("Passar a parede para o tipo «{name}» (U = {u} W/m²K)",
+                             "Change the wall to the type «{name}» (U = {u} W/m²K)"),
+    "verify.m.u": ("U (transmissão térmica)", "U (thermal transmittance)"),                       # (0.609)
     "verify.settings.good_practice": ("Boas práticas (onde a lei não diz nada)",
                                       "Good practice (where the law says nothing)"),
     # (0.421)
@@ -131,6 +137,15 @@ STRINGS = {
     "verify.settings.no_country": ("(nenhum — sem verificação)", "(none — no verification)"),
     "verify.settings.use": ("Uso do edifício", "Building use"),
     "verify.settings.work": ("Tipo de obra", "Kind of work"),
+    # (0.609) the REH's climatic zones
+    "verify.settings.climate_winter": ("Zona climática de inverno (REH)", "Winter climatic zone (REH)"),
+    "verify.settings.climate_summer": ("Zona climática de verão (REH)", "Summer climatic zone (REH)"),
+    "verify.settings.climate_tip": ("A zona do concelho e da altitude da obra, como o Despacho das zonas climáticas a "
+                                    "dá. As regras térmicas (U máximo das paredes e coberturas) usam-na; sem ela, ficam "
+                                    "por verificar.",
+                                    "The zone of the site's municipality and altitude, as the climatic zones' Despacho "
+                                    "gives it. The thermal rules (the walls' and roofs' highest U) use it; without it they "
+                                    "are not checked."),
     "verify.settings.height": ("Altura do edifício (m)", "Building height (m)"),
     "verify.settings.height_auto": ("automática ({h})", "automatic ({h})"),
     "verify.settings.packs": ("Regulamentos verificados", "Regulations checked"),

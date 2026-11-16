@@ -502,6 +502,17 @@ def _split_wall(a):
     a.line3((3.0, 1, -0.6), (3.0, 1, 3.8), "blue", 1.2, dash=[3, 2])
 
 
+def _demolish(a):
+    """(0.605) Revit's hammer over a wall whose middle is to demolish (yellow, its outline dashed)."""
+    a.box(0, 0, 0, 2.0, 1, 3, "wall")
+    a.box(2.0, 0, 0, 2.0, 1, 3, ("#fbe9a6", "#f2c94c", "#d9a91e"))
+    a.box(4.0, 0, 0, 2.0, 1, 3, "wall")
+    a.line3((2.0, 1, 0), (2.0, 1, 3), "red", 1.0, dash=[2, 2])
+    a.line3((4.0, 1, 0), (4.0, 1, 3), "red", 1.0, dash=[2, 2])
+    a.poly([(17, 2), (29, 2), (29, 8), (17, 8)], "ink", "ink", 0.6)          # (the hammer's head…)
+    a.poly([(21.5, 8), (24.5, 8), (24.5, 22), (21.5, 22)], "wood", "ink", 0.8)   # (…and its handle)
+
+
 def _split_gap(a):
     a.box(0, 0, 0, 2.4, 1, 3, "wall")
     a.box(3.6, 0, 0, 2.4, 1, 3, "wall")
@@ -2496,6 +2507,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "join_geometry": _join_geometry, "unjoin_geometry": _unjoin_geometry, "align": _align, "offset": _offset,
          "scale": _scale, "trim_extend": _trim_extend, "corner_walls": _corner_walls, "split_wall": _split_wall,
          "split_gap": _split_gap, "array": _array, "delete": _delete, "freehand": _freehand, "bezier": _bezier,
+         "demolish": _demolish,                                                         # (0.605)
          "classify": _classify, "materials": _materials,
          # Arquitetura
          "caixilho": _caixilho, "roof_profile": _roof_profile, "gutter": _gutter, "drain": _drain,

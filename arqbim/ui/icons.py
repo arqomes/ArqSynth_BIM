@@ -3193,7 +3193,8 @@ TOOL_ICONS = {"select": select_icon, "line": line_icon, "rectangle": rectangle_i
               "covering_layout": paint_icon,                                            # (0.565)
               "dim_exterior": dimension_facades_icon,                                   # (0.399)
               "dim_interior": dimension_rooms_icon,                                     # (0.400)
-              "lot": lot_icon}                                                          # (0.423)
+              "lot": lot_icon,                                                          # (0.423)
+              "demolish": split_wall_icon}             # (0.605; the ribbon's own drawing, art_icons._demolish)
 
 # (0.535) the tools drawn as Revit's pictures (ui/art_icons) take them everywhere — the ribbon, the menus, the Help,
 # the Properties' header — the older drawings stay for the others

@@ -297,7 +297,7 @@ def mirror_objects(doc, obj_ids, a, b, copy=False):
 
     remove = [] if copy else sketches
     cmd = doc.execute(IfcCommand(t("cmd.mirror"), action, remove_sketches=remove, add_sketches=mirrored,
-                                 changed=changed))
+                                 changed=changed, copies=copy))         # (0.606: a copy is new)
     return [o.id for o in mirrored] + cmd.result, left_out
 
 
@@ -4423,8 +4423,9 @@ def remove_storey(doc, guid):
 # ---------------------------------------------------------------- editing IFC elements
 
 def _edit(doc, action, changed, label="cmd.edit", plan=True):
-    """One undo step; (0.267) plan False: nothing moves in the plan (a height): outside / inside not looked at."""
-    return doc.execute(IfcCommand(t(label), action, changed=changed, plan=plan)).result
+    """One undo step; (0.267) plan False: nothing moves in the plan (a height): outside / inside not looked at.
+    (0.604) An edit of what is there: the parts it makes (a wall split in two…) keep their phase."""
+    return doc.execute(IfcCommand(t(label), action, changed=changed, plan=plan, keep_phase=True)).result
 
 
 def _fillings(doc, guid):
@@ -5360,7 +5361,131 @@ def set_status(doc, guids, status):
     """The phase of elements (IFC Status: "EXISTING", "NEW", "DEMOLISH", "TEMPORARY"; None
     clears it), one undo step; their shapes are not made again. Returns how many got it."""
     gs = [g for guid in guids for g in _and_copies(doc, guid)]
-    return doc.execute(IfcCommand(t("cmd.status"), lambda ifc: ifc.set_status(gs, status), touched=gs)).result
+    return doc.execute(_StatusCommand(t("cmd.status"), lambda ifc: ifc.set_status(gs, status), touched=gs,
+                                      status=status)).result
+
+
+class _StatusCommand(IfcCommand):
+    """(0.603) Giving phases: the first one a project gets turns on the phase being drawn with («Novo»); undone, and
+    the project has no phases again, it goes off (the footer's «A desenhar» with it)."""
+
+    def __init__(self, label, action, touched=(), status=None, changed=()):
+        super().__init__(label, action, touched=touched, changed=changed, keep_phase=True)
+        self.status, self.started = status, False
+
+    def do(self, doc):
+        super().do(doc)
+        if self.status and self.result and doc.drawing_phase is None:
+            doc.drawing_phase, self.started = "NEW", True
+
+    def undo(self, doc):
+        super().undo(doc)
+        if self.started and not doc.ifc.has_phases():
+            doc.drawing_phase = None
+
+
+def _hosted(ifc, guid):
+    """(0.605) The doors and windows in a wall (what goes when it is demolished)."""
+    e = ifc.by_guid(guid)
+    return [f.RelatedBuildingElement.GlobalId for rel in (getattr(e, "HasOpenings", None) or ())
+            for f in (rel.RelatedOpeningElement.HasFillings or ())] if e is not None else []
+
+
+def demolish(doc, guids):
+    """(0.605) The Demolish tool's click (Revit's hammer): what exists — or has no phase yet — goes to demolish, with the
+    doors and windows in it; what is to demolish comes back to existing. A new element is not demolished (it is
+    deleted): refused (ValueError "demolish_new"). One undo step. Returns the phase given."""
+    guids = [g for g in guids if doc.get(g) is not None]
+    if not guids:
+        return None
+    now = doc.status_of(guids[0])
+    if now == "NEW":
+        raise ValueError("demolish_new")
+    status = "EXISTING" if now == "DEMOLISH" else "DEMOLISH"
+    gs = [g for guid in guids for g in _and_copies(doc, guid)]
+    gs += [h for g in list(gs) for h in _hosted(doc.ifc, g)
+           if doc.status_of(h) in (now, None) and h not in gs]
+    doc.execute(_StatusCommand(t("cmd.demolish" if status == "DEMOLISH" else "cmd.undemolish"),
+                               lambda ifc: ifc.set_status(gs, status), touched=gs, status=status))
+    return status
+
+
+def _wall_spec_of(doc, wall):
+    """(0.606) The catalogue's (or the project's) type a wall is of — by its type's name —, else one of its thickness."""
+    import ifcopenshell.util.element as ue
+    e = doc.ifc.by_guid(wall)
+    found = ue.get_type(e) if e is not None else None
+    type_name = found.Name if found is not None else None
+    spec = next((s for s in catalog.types() if s.kind == "wall" and type_name
+                 and type_name in (getattr(s, "name_pt", None), getattr(s, "name_en", None))), None)
+    return spec if spec is not None else wall_spec_for(doc.ifc.wall_axis(wall)[2])
+
+
+def wall_up(doc, guid):
+    """(0.606) «Emparedar»: an existing door or window (or one to demolish) goes to demolish and its opening is closed
+    with a new wall of its wall's type, as long and high as the opening (a window's from its sill), in the wall's line.
+    One undo step. Returns the new wall's GlobalId."""
+    ifc = doc.ifc
+    e = ifc.by_guid(guid)
+    if e is None or not getattr(e, "FillsVoids", None):
+        raise ValueError("not_editable")
+    opening = e.FillsVoids[0].RelatingOpeningElement
+    host = opening.VoidsElements[0].RelatingBuildingElement.GlobalId
+    m = ifc._placement_si(ifc.by_guid(host))
+    lo, hi = ifc._local_aabb(opening, m)
+    start, end, _t = ifc.wall_axis(host)
+    length = ifc.wall_params(host)[0]
+    d = horizontal_dir(start, end)
+    x0, x1 = max(0.0, float(lo[0])), min(length, float(hi[0]))
+    foot = float((m @ np.array((x0, 0.0, lo[2], 1.0)))[2])
+    a = np.array((*(np.asarray(start, float)[:2] + d[:2] * x0), foot))
+    b = np.array((*(np.asarray(start, float)[:2] + d[:2] * x1), foot))
+    spec = _wall_spec_of(doc, host)
+    storey = getattr(doc.get(host), "storey", None)
+    mark = doc.undo_mark()
+    if doc.status_of(guid) != "DEMOLISH":
+        demolish(doc, [guid])
+    new = add_wall(doc, a, b, spec, height=float(hi[2] - lo[2]), storey=storey)
+    if doc.status_of(new) != "NEW":
+        set_status(doc, [new], "NEW")
+    doc.join_since(mark)
+    return new
+
+
+def demolish_part(doc, guid, s0, s1):
+    """(0.605) Only a stretch of a straight wall demolished — from s0 to s1 m along it (Demolish dragged along it): the
+    wall split there (at none of its ends nearer than a wall's least length), the stretch to demolish with the doors and
+    windows in it, the rest as the wall was (existing if it had no phase). One undo step. Returns the stretch's
+    GlobalId. Refused (ValueError) where a split would cut a door, or the stretch is too short."""
+    from ..ifc.wall_edit import MIN_SIZE
+    length = doc.ifc.wall_params(guid)[0]
+    a, b = sorted((max(0.0, float(s0)), min(length, float(s1))))
+    if b - a < MIN_SIZE:
+        raise ValueError("too_small")
+    if a < MIN_SIZE:                                 # (so near an end: from the end)
+        a = 0.0
+    if length - b < MIN_SIZE:
+        b = length
+    if a == 0.0 and b == length:
+        demolish(doc, [guid])
+        return guid
+    was = doc.status_of(guid) or "EXISTING"
+    if was == "NEW":
+        raise ValueError("demolish_new")
+
+    def action(ifc):
+        middle, parts = guid, [guid]
+        if a > 0.0:
+            middle = ifc.split_wall(guid, a)
+            parts.append(middle)
+        if b < length:
+            parts.append(ifc.split_wall(middle, b - a))
+        ifc.set_status([p for p in parts if p != middle], was)
+        ifc.set_status([middle] + _hosted(ifc, middle), "DEMOLISH")
+        return middle
+
+    return doc.execute(_StatusCommand(t("cmd.demolish_part"), action, touched=[guid], status="DEMOLISH",
+                                      changed=[guid])).result
 
 
 def _hinges_away(ifc, guid, point):
@@ -5900,7 +6025,7 @@ def copy_objects(doc, obj_ids, matrices, label, storeys=None):
                         ifc._set_params(ifc.by_guid(copy), {"Papel": None})
                 ifc.remap_ties(ifc.copy_map)                # (a copied beam: between the copied columns, 0.94)
             return out
-        cmd = doc.execute(IfcCommand(label, action, add_sketches=new_sketches))
+        cmd = doc.execute(IfcCommand(label, action, add_sketches=new_sketches, copies=True))   # (0.606: new)
         return cmd.result + [o.id for o in new_sketches]
     if new_sketches:
         doc.execute(ReplaceObjects([], new_sketches, label))
@@ -5943,7 +6068,7 @@ def copy_filling(doc, guid, deltas):
                     out.append(new.GlobalId)
         return out
 
-    return doc.execute(IfcCommand(t("cmd.copy"), action, changed=walls)).result
+    return doc.execute(IfcCommand(t("cmd.copy"), action, changed=walls, copies=True)).result     # (0.606)
 
 
 def slide_filling(doc, guid, delta):

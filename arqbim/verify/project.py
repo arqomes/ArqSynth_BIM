@@ -15,7 +15,13 @@ WORKS = {"nova": ("Obra nova", "New building"),
          "II": ("Intervenção — nível II (5 % < Q ≤ 25 %)", "Intervention — level II"),
          "III": ("Intervenção — nível III (25 % < Q ≤ 50 %)", "Intervention — level III"),
          "IV": ("Intervenção — nível IV (Q > 50 %)", "Intervention — level IV")}
-DEFAULTS = {"country": None, "packs": None, "building_use": "habitacao", "work": "nova", "height": None, "on": True}
+# (0.609) the REH's climatic zones (DL 101-D/2020 and its Despacho): winter I1–I3, summer V1–V3 — chosen in the settings
+CLIMATE_WINTER = {"": ("(por escolher)", "(to choose)"), "I1": ("I1 — inverno ameno", "I1 — mild winter"),
+                  "I2": ("I2 — inverno moderado", "I2 — moderate winter"), "I3": ("I3 — inverno severo", "I3 — harsh winter")}
+CLIMATE_SUMMER = {"": ("(por escolher)", "(to choose)"), "V1": ("V1 — verão ameno", "V1 — mild summer"),
+                  "V2": ("V2 — verão moderado", "V2 — moderate summer"), "V3": ("V3 — verão quente", "V3 — hot summer")}
+DEFAULTS = {"country": None, "packs": None, "building_use": "habitacao", "work": "nova", "height": None, "on": True,
+            "climate_winter": "", "climate_summer": ""}
 
 
 def countries():

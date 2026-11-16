@@ -179,6 +179,36 @@ for _key, _pt, _en, _rgb in (("tinta_branca", "Tinta branca", "White paint", (0.
                              ("tinta_azul", "Tinta azul-acinzentado", "Grey-blue paint", (0.47, 0.58, 0.68)),
                              ("tinta_vermelha", "Tinta vermelho-escuro", "Dark red paint", (0.62, 0.17, 0.16))):
     MATERIALS[_key] = MaterialSpec(_key, _pt, _en, "paint", _rgb)
+# (0.608) the catalogue's first materials with their density (kg/m³) and thermal conductivity λ (W/(m·K)) — the usual
+# Portuguese values (LNEC, ITE 50; a hollow clay block its equivalent λ), to confirm by the architect — so that a wall
+# or slab of them has its U (ifc_data.thermal_transmittance) and the demolition's waste its weight
+THERMAL = {"reboco": (1900.0, 1.30), "bloco": (900.0, 0.38), "gesso": (750.0, 0.25), "la": (40.0, 0.040),
+           "concreto": (2400.0, 2.00), "pvc": (1390.0, 0.17), "aco": (7850.0, 50.0), "inox": (7900.0, 17.0),
+           "aco_preto": (7850.0, 50.0), "madeira": (550.0, 0.15), "aluminio": (2700.0, 160.0),
+           "vidro": (2500.0, 1.00), "vidro_fosco": (2500.0, 1.00), "azulejo": (2300.0, 1.30),
+           "pedra": (2500.0, 2.30), "argamassa_junta": (1700.0, 1.30), "cola_cimenticia": (1500.0, 1.00),
+           "microcimento": (2000.0, 1.40), "hpl": (1350.0, 0.30), "solo": (1800.0, 2.00), "a400": (7850.0, 50.0),
+           "a500": (7850.0, 50.0), "melamina": (650.0, 0.14), "bancada": (2700.0, 2.80),
+           "lacado_branco": (750.0, 0.14), "lacado_cinza": (750.0, 0.14), "lacado_preto": (750.0, 0.14),
+           "carvalho": (700.0, 0.18), "nogueira": (650.0, 0.18), "cobre": (8900.0, 380.0), "telha": (1900.0, 1.00),
+           "fibrocimento": (1800.0, 0.60)}
+for _key, (_rho, _lam) in THERMAL.items():
+    if _key in MATERIALS:
+        MATERIALS[_key] = replace(MATERIALS[_key], density=MATERIALS[_key].density or _rho,
+                                  conductivity=MATERIALS[_key].conductivity or _lam)
+
+
+def material_by_name(name):
+    """(0.608) The library's material of this name (Portuguese or English, or its key), or None — a project's
+    IfcMaterial made before its data was in the catalogue."""
+    if not name:
+        return None
+    for spec in MATERIALS.values():
+        if name in (spec.name_pt, spec.name_en, spec.key):
+            return spec
+    return None
+
+
 # (0.314) the graphics the catalogue's materials start with: the tiles' joints, the stone's courses, the roof tiles'
 # rows on their surface; the glass clear
 for _key, _changes in (("azulejo", {"surface_fg": ("tile_15", "#8d979d")}),
@@ -354,6 +384,13 @@ TYPES = (
              layers=(("reboco", 0.02), ("bloco", 0.16), ("reboco", 0.02))),
     TypeSpec("parede_dry_10", "wall", "Parede drywall 10 cm", "Drywall 10 cm",
              layers=(("gesso", 0.0125), ("la", 0.075), ("gesso", 0.0125))),
+    # (0.608) the usual insulated outer walls in Portugal (U about 0,50 and 0,43 W/m²K: the REH's)
+    TypeSpec("parede_dupla_xps", "wall", "Parede dupla 15+11 com XPS 4 cm", "Cavity wall 15+11 with XPS 4 cm",
+             layers=(("reboco", 0.02), ("bloco", 0.15), ("xps", 0.04), ("tijolo_11", 0.11), ("reboco", 0.015)),
+             functions=("finish1", "structure", "thermal", "substrate", "finish1")),
+    TypeSpec("parede_etics_6", "wall", "Parede alvenaria 20 cm com ETICS 6 cm", "Masonry wall 20 cm with ETICS 6 cm",
+             layers=(("etics", 0.008), ("eps", 0.06), ("bloco", 0.20), ("reboco", 0.015)),
+             functions=("finish1", "thermal", "structure", "finish1")),
     # (0.342) load-bearing reinforced concrete walls (core.ec2.wall): all their thickness the structure
     TypeSpec("parede_betao_15", "wall", "Parede de betão armado 15 cm", "Reinforced concrete wall 15 cm",
              layers=(("concreto", 0.15),), functions=("structure",)),

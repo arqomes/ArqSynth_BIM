@@ -18,7 +18,8 @@ GROUPS = (("quantities", ("walls", "slabs", "roofs", "columns", "carpentry", "ti
           ("rooms", ("rooms", "finishes")),
           ("openings", ("doors", "windows")),
           ("services", ("circuits", "electrical")),
-          ("notes", ("keynotes",)))
+          ("notes", ("keynotes",)),
+          ("renovation", ("phases", "rcd")))               # (0.607: only in a project with phases)
 
 
 class TablesPanel(QtWidgets.QDockWidget):
@@ -190,7 +191,10 @@ class TablesPanel(QtWidgets.QDockWidget):
             mine.addChild(leaf)
             current = leaf if keep == "def:" + d.uid else current
         mine.setExpanded(True)
+        from ..model import phase_tables
         for group, keys in GROUPS:
+            if group == "renovation" and not phase_tables.has_phases(doc):
+                continue
             top = QtWidgets.QTreeWidgetItem([t("tables.group." + group)])
             top.setData(0, REF, None)
             top.setFlags(top.flags() & ~QtCore.Qt.ItemFlag.ItemIsSelectable)
