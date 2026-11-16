@@ -772,7 +772,8 @@ def _layered(extra=None):
            "contactos_eps_betume": lambda ctx, s: contacts(ctx, s.id, mat.eps_bitumen),
            "contactos_cimento_cal": lambda ctx, s: contacts(ctx, s.id, mat.cement_on_lime),
            "u": lambda ctx, s: thermal_u(ctx, s.id),                                        # (0.609: the REH)
-           "ponte_termica": lambda ctx, s: bridge_ratio(ctx, s.id)}                         # (0.612)
+           "ponte_termica": lambda ctx, s: bridge_ratio(ctx, s.id),                         # (0.612)
+           "resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)}                      # (0.614: the SCIE)
     out.update(extra or {})
     return out
 
@@ -782,6 +783,17 @@ def thermal_u(ctx, guid):
     layer's material without λ)."""
     e = ctx.doc.ifc.by_guid(guid)
     return ctx.doc.ifc.thermal_transmittance(e) if e is not None else None
+
+
+def fire_minutes(ctx, guid):
+    """(0.614) An element's fire resistance in minutes, read from its FireRating («REI 60», «R90», «EI 30», «60»): the
+    number in it; None when it has none (not known — the rule then says so)."""
+    import re
+    value = ctx.doc.ifc.property_values([guid], ("fire",)).get(guid)
+    if value is None:
+        return None
+    found = re.findall(r"\d+", str(value))
+    return float(found[0]) if found else None
 
 
 def bridge_ratio(ctx, guid):
@@ -839,6 +851,9 @@ MEASURES = {
     "wall": _layered(extra={"pano_exterior_duplo": lambda ctx, s: outer_leaf(ctx, s.id)}),     # (0.422)
     "slab": _layered(extra={"camada_estanque": lambda ctx, s: damp_course(ctx, s.id)}),
     "roof": _layered(),
+    # (0.614) the structure's pieces, for the SCIE's fire resistance
+    "column": {"resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)},
+    "beam": {"resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)},
     "window": {                                                                                    # (0.420)
         "afastamento_fronteiro": lambda ctx, s: front_obstacle(ctx, s.id)[0],     # (None: nothing in front)
         "altura_fronteira": lambda ctx, s: front_obstacle(ctx, s.id)[1],

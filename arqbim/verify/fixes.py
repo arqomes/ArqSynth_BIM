@@ -47,11 +47,36 @@ def _wall_u(doc, finding):
     return t("verify.fix.wall_type", name=name, u="{:.2f}".format(u).replace(".", ",")), do
 
 
+def _fire(doc, finding):
+    """(0.614) The fire resistance the SCIE asks for written on the element's type — all its elements have it — (or on
+    the element, with no type): R for a column or a beam, REI for a slab or a wall."""
+    import ifcopenshell.util.element as ue
+    from ..model import bim
+    guid = finding.subject.id
+    if finding.limit is None or doc.get(guid) is None:
+        return None
+    value = "{} {:.0f}".format("R" if finding.subject.kind in ("column", "beam") else "REI", float(finding.limit))
+    e = doc.ifc.by_guid(guid)
+    type_ = ue.get_type(e) if e is not None else None
+    if type_ is not None:
+        def do():
+            bim.set_type_entity_property(doc, type_.GlobalId, "FireRating", value)
+        return t("verify.fix.fire_type", value=value, name=type_.Name or ""), do
+    pset = "Pset_{}Common".format(e.is_a()[3:])
+
+    def do_one():
+        bim.set_property(doc, guid, pset, "FireRating", value)
+    return t("verify.fix.fire_element", value=value), do_one
+
+
 def fix_for(doc, finding):
     """(words saying what it does, do()) for a failing finding with one answer, else None."""
-    if finding is None or finding.status != "fail":
+    if finding is None:
         return None
     rule = finding.rule
-    if rule.measure == "u" and finding.subject.kind == "wall":
+    if finding.status == "fail" and rule.measure == "u" and finding.subject.kind == "wall":
         return _wall_u(doc, finding)
+    # (0.614) a fire resistance short or not given: the one asked for, recorded
+    if rule.measure == "resistencia_fogo" and finding.status in ("fail", "unknown"):
+        return _fire(doc, finding)
     return None

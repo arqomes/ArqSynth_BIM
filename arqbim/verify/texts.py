@@ -93,6 +93,16 @@ STRINGS = {
     "verify.fix.wall_type": ("Passar a parede para o tipo «{name}» (U = {u} W/m²K)",
                              "Change the wall to the type «{name}» (U = {u} W/m²K)"),
     "verify.m.ponte_termica": ("U da ponte térmica ÷ U da parede", "thermal bridge's U ÷ wall's U"),   # (0.612)
+    "verify.m.resistencia_fogo": ("resistência ao fogo", "fire resistance"),                            # (0.614)
+    "verify.kind.column": ("Pilar", "Column"), "verify.kind.beam": ("Viga", "Beam"),
+    "verify.fix.fire_type": ("Registar «{value}» como resistência ao fogo do tipo «{name}» (todos os seus elementos) — "
+                             "confirme que a solução construtiva a garante",
+                             "Record «{value}» as the fire resistance of the type «{name}» (all its elements) — make "
+                             "sure the construction gives it"),
+    "verify.fix.fire_element": ("Registar «{value}» como resistência ao fogo deste elemento — confirme que a solução "
+                                "construtiva a garante",
+                                "Record «{value}» as this element's fire resistance — make sure the construction "
+                                "gives it"),
     "verify.m.u": ("U (transmissão térmica)", "U (thermal transmittance)"),                       # (0.609)
     "verify.settings.good_practice": ("Boas práticas (onde a lei não diz nada)",
                                       "Good practice (where the law says nothing)"),

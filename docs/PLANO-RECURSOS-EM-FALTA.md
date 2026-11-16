@@ -116,7 +116,8 @@ para os materiais. Tudo «a confirmar» com o texto publicado.
    - **Colorir por ▸ Envolvente térmica** dá as plantas e cortes de marcação: exterior a vermelho, com espaço não útil
      a azul, solo a castanho, com a legenda.
    - O arquiteto corrige um ambiente pelo uso; não há nada a desenhar à parte.
-4. **Os vãos envidraçados.**
+4. **Os vãos envidraçados.** (0.613.0, primeira parte: o Uw estimado pelo desenho; faltam o fator solar, as
+   proteções, a orientação, os sombreamentos e as regras)
    - O Uw de cada janela sai do Caixilho Studio (perfil + vidro).
    - Também o fator solar do vidro e da proteção (estore, portada), a orientação (pelo norte do projeto) e as
      palas, palas laterais e obstruções, medidas no modelo.
@@ -178,12 +179,14 @@ respeitar as distâncias de evacuação, as larguras das saídas e a compartimen
 Fonte: DL 220/2008 (alterado pelos DL 224/2015 e 95/2019) e RT-SCIE (Portaria 1532/2008, alterada pela Portaria
 135/2020). Valores «a confirmar».
 
-1. **Utilização-tipo e categoria de risco, sem perguntar.**
+1. **Utilização-tipo e categoria de risco, sem perguntar.** (0.614.0, a UT I — habitação — pela altura e pelos pisos
+   abaixo; faltam as outras UT, pelo efetivo)
    - A utilização-tipo (I habitacional, II estacionamento, III administrativo, …) sai do uso dos ambientes.
    - A altura da UT medida como o regulamento a define.
    - O efetivo pelos índices de ocupação por m² de cada uso.
    - Daí a categoria (1.ª a 4.ª), no rodapé e nas Propriedades do edifício, com o porquê.
-2. **Resistência ao fogo.**
+2. **Resistência ao fogo.** (0.614.0: a estrutura — pilares, vigas, lajes, paredes resistentes — e o Corrigir no tipo;
+   faltam a compartimentação, as portas EI e a regra gráfica)
    - A exigida a cada elemento (estrutura R, paredes e lajes de compartimentação REI, portas EI), comparada com a
      `FireRating` que já existe no IFC.
    - **Colorir por ▸ Resistência ao fogo** para a planta de compartimentação.

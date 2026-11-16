@@ -75,7 +75,7 @@ def subjects(ctx):
     building_use = settings.get("building_use", "habitacao")
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
-           "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": []}
+           "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -171,9 +171,13 @@ def subjects(ctx):
     except Exception:                                   # noqa: BLE001
         storey_levels, lowest = {}, set()
     work = settings.get("work", "nova")
+    risk = risk_category(building_use, storey_levels)                # (0.614: the SCIE's)
+    out["building"][0].props["categoria_risco"] = risk
     for obj in list(ctx.doc.objects.values()):
         cls = getattr(obj, "ifc_class", "")
-        kind = "wall" if cls in ("IfcWall", "IfcWallStandardCase") else {"IfcSlab": "slab", "IfcRoof": "roof"}.get(cls)
+        kind = "wall" if cls in ("IfcWall", "IfcWallStandardCase") else {"IfcSlab": "slab", "IfcRoof": "roof",
+                                                                          "IfcColumn": "column",
+                                                                          "IfcBeam": "beam"}.get(cls)
         if kind is None or getattr(obj, "mesh", None) is None:
             continue
         e = ctx.doc.ifc.by_guid(obj.id)
@@ -183,9 +187,11 @@ def subjects(ctx):
                  "tem_lote": lot is not None,                       # (0.424)
                  # (0.609) the REH: the project's climatic zones; what is demolished is not checked
                  "zona_inverno": settings.get("climate_winter") or "", "zona_verao": settings.get("climate_summer") or "",
-                 "a_demolir": ctx.doc.status_of(obj.id) == "DEMOLISH"}
+                 "a_demolir": ctx.doc.status_of(obj.id) == "DEMOLISH",
+                 "categoria_risco": risk}                                   # (0.614: the SCIE)
         if kind == "wall":
             props["exterior"] = _is_external(e)
+            props["estrutural"] = _load_bearing(e)
         elif kind == "slab":
             lo, hi = (np.asarray(c, dtype=float) for c in obj.mesh.bounds())
             level = storey_levels.get(obj.storey)
@@ -211,6 +217,34 @@ def subjects(ctx):
                                                "tem_lote": lot is not None}))          # (0.424)
     out["element"] = model_checks.subjects(ctx, building_use)       # (0.431: the elements repeated in one place)
     return out
+
+
+def risk_category(building_use, levels):
+    """(0.614) The SCIE's risk category of a dwelling building (utilização-tipo I): "1"…"4" by its height — the level
+    of its highest storey over the reference plane (the storey at 0, the access the firemen have) — and the storeys
+    below that plane (DL 220/2008, its table of the UT I: up to 9 m and 1 below, 28 m and 3, 50 m and 5, more).
+    "" for another use (their categories go by how many people, not done yet). Values to confirm (regulamentos/PT)."""
+    if building_use != "habitacao" or not levels:
+        return ""
+    zs = list(levels.values()) if isinstance(levels, dict) else list(levels)
+    height = max([z for z in zs if z >= -1e-6] or [0.0])
+    below = sum(1 for z in zs if z < -0.5)
+    for k, (h, b) in enumerate(((9.0, 1), (28.0, 3), (50.0, 5)), 1):
+        if height <= h + 1e-6 and below <= b:
+            return str(k)
+    return "4"
+
+
+def _load_bearing(e):
+    """(0.614) A wall's Pset_WallCommon.LoadBearing."""
+    for rel in getattr(e, "IsDefinedBy", None) or ():
+        if rel.is_a("IfcRelDefinesByProperties"):
+            pset = rel.RelatingPropertyDefinition
+            if pset.is_a("IfcPropertySet") and pset.Name == "Pset_WallCommon":
+                for prop in pset.HasProperties or ():
+                    if prop.Name == "LoadBearing" and prop.is_a("IfcPropertySingleValue"):
+                        return bool(prop.NominalValue.wrappedValue) if prop.NominalValue is not None else False
+    return False
 
 
 def _is_external(e):
@@ -296,6 +330,8 @@ def steps(doc, settings=None, all_packs=None, default_country=None, force=False)
 def number(value, unit):
     if value is None:
         return "—"
+    if unit == "min":                                   # (0.614: a fire resistance, in whole minutes)
+        return "{:.0f} min".format(float(value))
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())
     return {"m": text + " m", "m2": text + " m²", "%": text + " %",
             "W/m2K": text + " W/m²K",                                      # (0.609: a U)

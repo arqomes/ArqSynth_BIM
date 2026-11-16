@@ -85,6 +85,30 @@ class Reh(unittest.TestCase):
         self.assertAlmostEqual(fixes.spec_u(catalog.BY_KEY["parede_alv_20"]), 1.608, places=2)
 
 
+class Windows(unittest.TestCase):
+    """0.613: a window's Uw estimated from its design — a double-glazed aluminium window 1,20 × 1,20 between its
+    glass's Ug (2,8) and its frame's Uf (3,4) plus its edges; single glass worse; written in its Pset_WindowCommon."""
+
+    def test_uw(self):
+        import dataclasses
+        import ifcopenshell.util.element as ue
+        from arqbim.core import joinery, window_thermal
+        doc = Document()
+        w = bim.add_wall(doc, np.array((0.0, 0, 0)), np.array((5.0, 0, 0)), catalog.BY_KEY["parede_alv_20"])
+        win = bim.add_opening(doc, w, catalog.OPENING_BY_KEY["janela_120"], bim.wall_frame(doc, w), 2.0, 1)
+        e = doc.ifc.by_guid(win)
+        uw = doc.ifc.window_u(e)
+        self.assertTrue(2.8 < uw < 3.6, uw)
+        self.assertAlmostEqual(ue.get_psets(e)["Pset_WindowCommon"]["ThermalTransmittance"], uw, places=3)
+        design = doc.ifc.opening_design(e)
+        single = window_thermal.uw(dataclasses.replace(design, glass=0.006), 1.2, 1.2, "aluminium")[0]
+        self.assertGreater(single, uw + 1.0)
+        pvc = window_thermal.uw(design, 1.2, 1.2, "plastic")[0]
+        self.assertLess(pvc, uw)
+        self.assertIsNone(window_thermal.uw(joinery.Design(rows=(joinery.Row((joinery.Cell("fixed", "panel"),)),)),
+                                            1.0, 1.0, "aluminium"))
+
+
 class Bridges(unittest.TestCase):
     """0.612: a 20 × 20 cm concrete column in an outer wall — with ETICS in front of it its U about 0,79 (1,9 times the
     wall's: passes), in a plain 20 cm masonry wall about 3,7 (2,3 times: fails the REH's twice)."""

@@ -181,7 +181,25 @@ class IfcDataMixin:
                 out["IsExternal"] = outside
         if any(element.is_a(cls) for cls, _flow in FLOW):                # (0.272) U by its layers, if it can be
             out["ThermalTransmittance"] = self.thermal_transmittance(element)
+        elif element.is_a("IfcWindow"):                                   # (0.613) a window's Uw, estimated
+            out["ThermalTransmittance"] = self.window_u(element)
         return out
+
+    def window_u(self, element):
+        """(0.613) A window's Uw (W/(m²·K)) estimated from its design (core/window_thermal.py), or None."""
+        from ..core import window_thermal
+        from .catalog import MATERIALS
+        try:
+            design = self.opening_design(element)
+        except Exception:                                   # noqa: BLE001 (a window from another program)
+            return None
+        if design is None:
+            return None
+        s = self.unit_scale
+        width, height = float(element.OverallWidth or 0.0) * s, float(element.OverallHeight or 0.0) * s
+        frame = MATERIALS.get(design.frame_material)
+        found = window_thermal.uw(design, width, height, frame.category if frame is not None else None)
+        return found[0] if found is not None else None
 
     def thermal_transmittance(self, element):
         """(0.272) U (W/m²·K) of a wall, roof or slab of layers, as EN ISO 6946 has it for plane layers:

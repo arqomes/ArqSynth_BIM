@@ -1,0 +1,50 @@
+{
+  "id": "PT-SCIE",
+  "country": "PT",
+  "short": "SCIE",
+  "title": "Segurança contra incêndio em edifícios — resistência ao fogo da estrutura (UT I, habitação)",
+  "instrument": "Decreto-Lei n.º 220/2008, de 12 de novembro (alterado pelos DL 224/2015 e 95/2019); Portaria n.º 1532/2008, de 29 de dezembro (RT-SCIE, alterada pela Portaria 135/2020)",
+  "published": "2008-11-12",
+  "source": "VALORES POR CONFIRMAR no Diário da República (RT-SCIE, resistência ao fogo padrão mínima dos elementos estruturais por categoria de risco; categorias da UT I pela altura e pelos pisos abaixo do plano de referência). Escritos de memória em 2026-11-16.",
+  "status": "em_vigor",
+  "fallback": [],
+  "notes": "Só a utilização-tipo I (habitação). A categoria de risco sai da altura (o piso mais alto acima do piso à cota 0, o plano de referência) e dos pisos abaixo dele. A resistência ao fogo lê-se da propriedade «Resistência ao fogo» (FireRating) de cada elemento ou do seu tipo; sem ela, o resultado fica por medir. O que está a demolir não conta.",
+  "rules": [
+    {
+      "id": "PT-SCIE-R-pilares", "topic": "fogo.estrutura.pilares", "article": "RT-SCIE — resistência ao fogo dos elementos estruturais",
+      "title": "Resistência ao fogo dos pilares",
+      "text": "Os elementos estruturais devem garantir a resistência ao fogo padrão mínima da categoria de risco da utilização-tipo (UT I: 1.ª R 30, 2.ª R 60, 3.ª R 90, 4.ª R 120).",
+      "subject": "column", "where": {"a_demolir": false},
+      "measure": "resistencia_fogo", "min_table": {"by": "categoria_risco", "values": {"1": 30, "2": 60, "3": 90, "4": 120}},
+      "unit": "min", "severity": "error", "confirmed": false,
+      "fix": "Dê ao tipo de pilar a sua resistência ao fogo (Propriedades ▸ Editar tipo ▸ Resistência ao fogo): um pilar de betão armado de 20 × 20 cm com recobrimento de 25 mm costuma dar R 60."
+    },
+    {
+      "id": "PT-SCIE-R-vigas", "topic": "fogo.estrutura.vigas", "article": "RT-SCIE — resistência ao fogo dos elementos estruturais",
+      "title": "Resistência ao fogo das vigas",
+      "text": "Os elementos estruturais devem garantir a resistência ao fogo padrão mínima da categoria de risco da utilização-tipo (UT I: 1.ª R 30, 2.ª R 60, 3.ª R 90, 4.ª R 120).",
+      "subject": "beam", "where": {"a_demolir": false},
+      "measure": "resistencia_fogo", "min_table": {"by": "categoria_risco", "values": {"1": 30, "2": 60, "3": 90, "4": 120}},
+      "unit": "min", "severity": "error", "confirmed": false,
+      "fix": "Dê ao tipo de viga a sua resistência ao fogo (Propriedades ▸ Editar tipo ▸ Resistência ao fogo); uma viga metálica pede proteção (pintura intumescente ou placas)."
+    },
+    {
+      "id": "PT-SCIE-REI-lajes", "topic": "fogo.estrutura.lajes", "article": "RT-SCIE — resistência ao fogo dos elementos estruturais",
+      "title": "Resistência ao fogo das lajes",
+      "text": "Os elementos estruturais com função de suporte e de compartimentação (lajes) devem garantir REI da categoria de risco (UT I: 1.ª REI 30, 2.ª REI 60, 3.ª REI 90, 4.ª REI 120).",
+      "subject": "slab", "where": {"a_demolir": false},
+      "measure": "resistencia_fogo", "min_table": {"by": "categoria_risco", "values": {"1": 30, "2": 60, "3": 90, "4": 120}},
+      "unit": "min", "severity": "error", "confirmed": false,
+      "fix": "Dê ao tipo de laje a sua resistência ao fogo (Editar tipo ▸ Resistência ao fogo)."
+    },
+    {
+      "id": "PT-SCIE-REI-paredes-resistentes", "topic": "fogo.estrutura.paredes", "article": "RT-SCIE — resistência ao fogo dos elementos estruturais",
+      "title": "Resistência ao fogo das paredes resistentes",
+      "text": "As paredes com função de suporte devem garantir a resistência ao fogo da categoria de risco (UT I: 1.ª REI 30, 2.ª REI 60, 3.ª REI 90, 4.ª REI 120).",
+      "subject": "wall", "where": {"estrutural": true, "a_demolir": false},
+      "measure": "resistencia_fogo", "min_table": {"by": "categoria_risco", "values": {"1": 30, "2": 60, "3": 90, "4": 120}},
+      "unit": "min", "severity": "error", "confirmed": false,
+      "fix": "Dê ao tipo de parede a sua resistência ao fogo (Editar tipo ▸ Resistência ao fogo)."
+    }
+  ]
+}

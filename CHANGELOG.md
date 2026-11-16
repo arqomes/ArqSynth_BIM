@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.614.0 — 2026-11-16
+
+- **Segurança contra incêndio, passos 1 e 2: categoria de risco e resistência ao fogo da estrutura** (capítulo D
+  de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Categoria de risco sem perguntar** (habitação, utilização-tipo I): pela altura do edifício (o piso mais alto
+    acima do piso à cota 0) e pelos pisos abaixo dele — 1.ª até 9 m e 1 piso abaixo, 2.ª até 28 m e 3, 3.ª até 50 m e
+    5, 4.ª acima.
+  - **Pacote novo «SCIE»** (Portugal) no Verificador: a resistência ao fogo dos **pilares e vigas** (R) e das **lajes
+    e paredes resistentes** (REI) pela categoria — 30, 60, 90 ou 120 minutos —, lida da «Resistência ao fogo» de
+    cada elemento ou do seu tipo.
+  - Sem resistência dada, o resultado fica «por medir» (filtro «Por medir» do painel Verificação). O **Corrigir**
+    regista no tipo a resistência exigida («R 30», «REI 60»…), para todos os seus elementos, e lembra que a solução
+    construtiva tem de a garantir.
+  - Valores marcados «a confirmar», como os do REH.
+  - **Rodapé mais curto:** com três ou mais regulamentos, o indicador do Verificador mostra o país («Portugal ✗ 3 ⚠
+    1») e a lista vai na dica. Cabo Verde continua a mostrar «CTE».
+  - Ainda não: as outras utilizações-tipo, os caminhos de evacuação, os equipamentos e a ficha de segurança.
+  - Testes: `tests/test_fire.py` (novo), `tests/test_verificacao.py`.
+
+## 0.613.0 — 2026-11-16
+
+- **Térmica, passo 4 (primeira parte): o Uw das janelas** (capítulo B de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - Cada janela tem agora o seu **Uw estimado** nas Propriedades (Dados IFC ▸ «Transmissão térmica U», no
+    Pset_WindowCommon), calculado pelo método simplificado da EN ISO 10077-1 a partir do desenho do Caixilho Studio: a
+    área de vidro e a de caixilho, o vidro pela espessura (simples 5,8; duplo 2,8; triplo 1,8 W/m²K), o caixilho pelo
+    material (alumínio com corte térmico 3,4; PVC 1,8; madeira 2,0; aço 5,9) e o espaçador à volta de cada vidro.
+  - Exemplo: a «Janela 120×120» de alumínio com vidro duplo dá 3,37 W/m²K; a 150×120, 3,29 (mais vidro, menos
+    caixilho).
+  - **São estimativas.** Quando tiver o Uw declarado pelo fabricante, escreva-o à mão na janela: o programa guarda
+    esse valor e deixa de o estimar.
+  - Ainda não: o fator solar, as proteções (estores, portadas), a orientação e os sombreamentos, e as regras do REH
+    para os vãos.
+  - Testes: `tests/test_thermal.py`.
+
 ## 0.612.0 — 2026-11-16
 
 - **Térmica, passo 5: pontes térmicas planas** (capítulo B de `docs/PLANO-RECURSOS-EM-FALTA.md`).
