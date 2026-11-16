@@ -217,7 +217,7 @@ Por decidir com o dono:
 **Para quê.** Mostrar ao cliente duas ou três soluções (a cozinha aberta ou fechada, a escada reta ou em L) sem
 copiar o projeto inteiro.
 
-1. **Painel Variantes**, em Gerenciar.
+1. ~~**Painel Variantes**, em Gerenciar.~~ (0.615.0; feito antes de D3 e C, que esperam valores oficiais)
    - Cria-se um conjunto («Cozinha») com as opções A, B, C.
    - Enquanto uma opção está ativa (o seu nome no rodapé, a cor de fundo da vista muda ligeiramente), o que se
      desenha fica nela.

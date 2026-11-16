@@ -1,0 +1,76 @@
+"""0.615 — design options (chapter E of docs/PLANO-RECURSOS-EM-FALTA.md): sets of options, the main one shown, the one
+being edited instead, what is drawn going in it, accepting one."""
+
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
+
+from arqbim.ifc import catalog  # noqa: E402
+from arqbim.model import bim, drawings  # noqa: E402
+from arqbim.model import design_options as opts  # noqa: E402
+from arqbim.model.document import Document, read_file  # noqa: E402
+
+WALL = catalog.BY_KEY["parede_alv_15"]
+
+
+def wall(doc, x0, y0, x1, y1):
+    return bim.add_wall(doc, np.array((x0, y0, 0.0)), np.array((x1, y1, 0.0)), WALL)
+
+
+class Options(unittest.TestCase):
+
+    def test_kitchen_open_or_closed(self):
+        doc = Document()
+        a = wall(doc, 0, 2, 3, 2)                               # (A: a wall closing the kitchen)
+        made = opts.new_set(doc, "Cozinha", elements=[a])
+        option_a, option_b = made
+        sets = opts.sets(doc)
+        self.assertEqual([(n, m) for _g, n, m, _e in sets["Cozinha"]], [("A", True), ("B", False)])
+        self.assertEqual(opts.hidden(doc), set())               # (A main: shown; B empty)
+        doc.active_option = option_b                            # (B edited: drawn into it)
+        b = wall(doc, 0, 3, 2, 3)
+        self.assertEqual(opts.option_of(doc, b), ("Cozinha", option_b))
+        self.assertEqual(opts.hidden(doc), {a})                 # (B shown instead of A)
+        doc.active_option = None
+        self.assertEqual(opts.hidden(doc), {b})                 # (back to A)
+        settings = doc.view_settings(("plan", doc.active_storey))    # (on paper too: B left out, A drawn)
+        self.assertFalse(drawings._shown(doc, doc.get(b), settings))
+        self.assertTrue(drawings._shown(doc, doc.get(a), settings))
+        opts.make_main(doc, option_b)
+        self.assertEqual(opts.hidden(doc), {a})
+        with tempfile.TemporaryDirectory() as tmp:              # (kept in the IFC)
+            path = os.path.join(tmp, "variantes.ifc")
+            doc.save(path)
+            again = Document()
+            again.show_file(read_file(path))
+            self.assertEqual(sorted(n for _g, n, _m, _e in opts.sets(again)["Cozinha"]), ["A", "B"])
+        n = opts.accept(doc, option_b)
+        self.assertEqual(n, 1)
+        self.assertIsNone(doc.get(a))
+        self.assertIsNotNone(doc.get(b))
+        self.assertEqual(opts.sets(doc), {})
+        doc.undo()                                              # (one step: A back, the set back)
+        self.assertIsNotNone(doc.get(a))
+        self.assertIn("Cozinha", opts.sets(doc))
+
+    def test_put_and_take_out(self):
+        doc = Document()
+        a, b = wall(doc, 0, 0, 3, 0), wall(doc, 0, 4, 3, 4)
+        option_a, option_b = opts.new_set(doc, "Escada")
+        opts.put_in(doc, [a], option_a)
+        opts.put_in(doc, [a, b], option_b)                      # (a moves from A to B)
+        self.assertEqual(opts.option_of(doc, a), ("Escada", option_b))
+        opts.take_out(doc, [a])
+        self.assertIsNone(opts.option_of(doc, a))
+        with self.assertRaises(ValueError):
+            opts.new_set(doc, "Escada")                         # (a set of that name exists)
+
+
+if __name__ == "__main__":
+    unittest.main()

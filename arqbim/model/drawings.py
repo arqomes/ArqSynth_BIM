@@ -272,6 +272,9 @@ def _shown(doc, obj, settings):
         return False
     if controls.has(doc, obj.id, "no_print"):
         return False                                    # (0.524: the navigator's printer off)
+    from . import design_options                        # (0.615) another design option than the one shown
+    if obj.id in design_options.hidden(doc):
+        return False
     return not settings.hidden_phases or (doc.status_of(obj.id) or "") not in settings.hidden_phases
 
 

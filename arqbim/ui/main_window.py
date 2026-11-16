@@ -463,6 +463,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.verifier.on_panel = self.show_verify_panel
         self.verifier.on_result = lambda result: vpanel.show_result(self.doc, result)
         self.panels_menu.addAction(vpanel.toggleViewAction())
+        from . import options_panel                                     # (0.615) the design options
+        self.options_panel = options_panel.dock(self)
+        self.panels_menu.addAction(self.options_panel.toggleViewAction())
         self.doc.subscribe(lambda changed, removed: self.verifier.changed())
         self.viewport.selection_listeners.append(lambda ids: self._refresh_properties_soon())         # (0.587)
         self.props.pending = self._flush_properties
@@ -804,6 +807,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_worktop = self._action(t("act.worktop"), lambda: self.add_worktop(), icon=icons.worktop_icon())    # (0.170)
         self.act_verify_settings = self._action(t("act.verify_settings"), lambda: self.verify_settings())  # (0.417)
         self.act_verify_panel = self._action(t("act.verify_panel"), lambda: self.show_verify_panel())      # (0.418)
+        self.act_design_options = self._action(t("act.design_options"), lambda: self.show_design_options())  # (0.615)
         self.act_verify_sheet = self._action(t("act.verify_sheet"), lambda: self.verify_sheet())          # (0.425)
         self.act_rules_editor = self._action(t("act.rules_editor"), lambda: self.rules_editor())          # (0.426)
         self.act_check_ids = self._action(t("act.check_ids"), lambda: self.check_ids())
@@ -1859,6 +1863,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self.phase_button = button
         self.act_phase_button = bar.addWidget(button)
         self.act_phase_button.setVisible(False)
+        # (0.615) «A editar a variante: Cozinha — B ✕» while a design option is edited: a click ends it
+        option = QtWidgets.QToolButton(bar)
+        option.setObjectName("footer_option")
+        option.setAutoRaise(True)
+        option.setToolTip(t("options.footer_tip"))
+        option.setStyleSheet("QToolButton#footer_option { color: #d42ad4; font-weight: 700; }")
+        option.clicked.connect(lambda _c=False: self.edit_option(None))
+        self.option_button = option
+        self.act_option_button = bar.addWidget(option)
+        self.act_option_button.setVisible(False)
 
     def set_drawing_phase(self, phase, auto=False):
         """(0.603) The phase what is drawn next gets: "EXISTING", "NEW", "TEMPORARY" (None: none — a project with no
@@ -4104,6 +4118,42 @@ class MainWindow(QtWidgets.QMainWindow):
             bim.set_lot_fronts(self.doc, fronts)
         self.verifier.run()
         return merged
+
+    # ------------------------------------------------------------ design options (0.615)
+
+    def show_design_options(self):
+        """Gerenciar ▸ Variantes: the panel of the project's design options."""
+        self.options_panel.show()
+        self.options_panel.raise_()
+        self.options_panel.refresh()
+
+    def edit_option(self, option):
+        """A design option being edited (its GlobalId): shown instead of its set's main one, what is drawn goes in it,
+        the footer says so; None: back to the main options."""
+        from ..model import design_options
+        self.doc.active_option = option
+        self._sync_options()
+        self.options_panel.refresh()
+        if option:
+            self.message(t("options.info_edit", name=design_options.option_name(self.doc, option)))
+
+    def _sync_options(self):
+        """The design options not shown hidden in the views; the footer's «A editar a variante» as the document is."""
+        if not hasattr(self, "viewport"):
+            return
+        from ..model import design_options
+        if self.doc.active_option and not design_options.set_of_option(self.doc, self.doc.active_option):
+            self.doc.active_option = None              # (its set accepted, or undone)
+        self.viewport.set_option_hidden(design_options.hidden(self.doc))
+        button = getattr(self, "option_button", None)
+        if button is not None:
+            editing = self.doc.active_option
+            self.act_option_button.setVisible(bool(editing))
+            if editing:
+                button.setText(t("options.footer", name=design_options.option_name(self.doc, editing)))
+        panel = getattr(self, "options_panel", None)
+        if panel is not None and panel.isVisible():
+            panel.refresh()
 
     def show_verify_panel(self):
         """(0.418) The Verification panel shown (in front of the panels beside it), the check as it is now."""
@@ -8994,6 +9044,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_redo.setEnabled(self.doc.can_redo())
         self._update_title()
         self._sync_phase_button()                           # (0.603: the first phase given, or undone)
+        self._sync_options()                                # (0.615: the design options not shown, hidden)
         self._properties_after_change(changed, removed)
         self._refresh_storeys()
         if not self.doc.loading:

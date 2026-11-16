@@ -519,6 +519,10 @@ class IfcCommand(Command):
                 # (0.603) what it made takes the phase being drawn with (the footer's «A desenhar»)
                 if getattr(doc, "drawing_phase", None) and not self.keep_phase:
                     doc.ifc.phase_born(doc.drawing_phase, copies=self.copies)
+                # (0.615) …and goes in the design option being edited
+                if getattr(doc, "active_option", None) and hasattr(doc.ifc, "born_now"):
+                    from . import design_options
+                    design_options.drawn_into(doc.ifc, doc.active_option, doc.ifc.born_now())
                 # what the program knows of the elements it made or changed, in their standard IFC sets (0.266)
                 doc.ifc.fill_ifc_data(list(self.changed) + list(doc.ifc.made or ()))
                 # the rooms of the storeys it changed found again from their walls (0.99)
@@ -559,6 +563,7 @@ class Document:
         self.active_storey = None   # GlobalId of the storey being drawn on (the work level)
         # (0.603) the phase what is drawn gets ("EXISTING", "NEW", "TEMPORARY"); None: the project has no phases yet
         self.drawing_phase = None
+        self.active_option = None   # (0.615) the design option being edited (its GlobalId): what is drawn goes in it
         self._no_geometry = set()   # elements the geometry kernel gave nothing for (not retried every change)
         self.cache_hits = 0         # shapes read from the geometry cache at the last opening
         self.loading = False        # shown from the geometry cache, IFC still being read: nothing to edit yet
@@ -1451,6 +1456,7 @@ class Document:
         self.loading = False
         # (0.603) a project with phases draws new things as «Novo»; one without, with none (until the first is given)
         self.drawing_phase = "NEW" if getattr(ifc_model, "has_phases", lambda: False)() else None
+        self.active_option = None                   # (0.615)
         side = sidecar_path(path) if path else None
         with _reading_sidecar():                    # (0.255: parsed once for all its parts)
             self.sections, self.last_section = _read_sections(side, ifc_model.origin) if path else ([], None)

@@ -275,11 +275,13 @@ _KEPT = weakref.WeakKeyDictionary()     # document -> (its IFC, key, Result) —
 #                                         IFC, not by id(): a new document may have an old one's id and revision
 
 
-def _elements(doc):
+def _elements(doc, circulation=False):
     """Whether there are stairs, ramps or railings to check (a project with no rooms yet may have them) — (0.609) or
-    walls, slabs and roofs (their materials, their U)."""
-    return any(getattr(o, "ifc_class", "") in ("IfcStair", "IfcRamp", "IfcRailing", "IfcWall", "IfcWallStandardCase",
-                                                "IfcSlab", "IfcRoof") for o in doc.objects.values())
+    walls, slabs, roofs, columns and beams (their U, their fire resistance); circulation: only the first."""
+    classes = ("IfcStair", "IfcRamp", "IfcRailing") if circulation else \
+        ("IfcStair", "IfcRamp", "IfcRailing", "IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcColumn",
+         "IfcBeam")
+    return any(getattr(o, "ifc_class", "") in classes for o in doc.objects.values())
 
 
 def check(doc, settings=None, all_packs=None, default_country=None, force=False):
@@ -307,7 +309,14 @@ def steps(doc, settings=None, all_packs=None, default_country=None, force=False)
     rules = project.active_rules(settings, all_packs)
     ctx = ms.Context(doc, facts, settings)
     from . import urban
-    something = facts.rooms or _elements(doc) or project.plan_values(settings) or urban.lot_info(ctx) is not None
+    lot_or_plan = project.plan_values(settings) or urban.lot_info(ctx) is not None
+    something = facts.rooms or _elements(doc) or lot_or_plan
+    if not (facts.rooms or _elements(doc, circulation=True) or lot_or_plan):
+        # (0.614) only walls, slabs and roofs, no rooms yet (a drawing being started): only what is about the elements
+        # themselves — their U, their fire resistance —, not the rooms' and facades' rules (they would warn of a
+        # «facade» 1 m from another while the plan is being drawn)
+        rules = [r for r in rules if (r.topic or "").startswith(("termica.", "fogo."))
+                 or r.pack in (project.MODEL_PACK, "BOAS-PRATICAS")]          # (the model's own, the materials')
     findings = []
     if rules and something:
         found = subjects(ctx)

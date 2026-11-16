@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.615.0 — 2026-11-16
+
+- **Variantes de projeto, como as do Revit** (capítulo E de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Gerenciar ▸ Variantes** abre o painel (na coluna da direita, num separador ao lado das Propriedades).
+    **Novo conjunto…** cria, por exemplo, «Cozinha» com as opções **A**
+    (a principal ★) e **B**; o que estava selecionado entra na A.
+  - Escolha uma opção e clique em **Editar esta opção**: ela aparece no lugar da principal e **o que desenhar a
+    seguir entra nela**. No rodapé fica «A editar a variante: Cozinha — B ✕»; um clique aí volta às principais.
+  - **As vistas e as folhas mostram a opção principal** de cada conjunto; as outras ficam escondidas.
+  - **Pôr a seleção na opção**, **Tirar a seleção das opções**, **Tornar principal ★**, **Nova opção**.
+  - **Aceitar esta opção**: fica ela, os elementos das outras opções do conjunto são apagados e o conjunto acaba
+    (um Ctrl+Z desfaz tudo).
+  - No IFC, cada opção é um grupo (`IfcGroup` «Variante») com os seus elementos: os outros programas veem-nas.
+  - Ainda não: as áreas e as tabelas por opção, e as cenas do Presentation por opção.
+- **Corrigido** (de 0.609): num desenho só com paredes, ainda sem ambientes, o Verificador passava a avisar regras
+  dos ambientes e das fachadas (por exemplo «afastamento à fachada oposta» entre duas paredes a 1 m). Agora, sem
+  ambientes, só correm as regras sobre os próprios elementos — U, resistência ao fogo, materiais incompatíveis,
+  paredes sobrepostas.
+- Testes: `tests/test_options.py` (novo) e o percurso `design_options_flow` na janela real (615_variantes.png).
+
 ## 0.614.0 — 2026-11-16
 
 - **Segurança contra incêndio, passos 1 e 2: categoria de risco e resistência ao fogo da estrutura** (capítulo D

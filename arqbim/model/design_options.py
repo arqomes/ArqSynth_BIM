@@ -1,0 +1,191 @@
+"""(0.615) Design options (chapter E of docs/PLANO-RECURSOS-EM-FALTA.md), as Revit's: a set («Cozinha») of options («A —
+aberta», «B — fechada»), each the elements that make it; the main option of each set is the one the views show, the
+others are hidden — but the option being edited, which is shown instead of its set's main one. What is drawn while an
+option is being edited goes in it. «Aceitar» keeps one option: the set's other options' elements are deleted and the set
+goes, its elements staying as ordinary ones.
+
+In the IFC: an IfcGroup an option (ObjectType «Variante»), its elements assigned to it (IfcRelAssignsToGroup), its set's
+name and whether it is the main one in its ArqSynth_Parametros — other programs see the groups and all the elements."""
+
+import ifcopenshell.api as api
+
+from ..i18n import t
+from .document import IfcCommand
+
+KIND = "Variante"
+SET, MAIN = "Conjunto", "Principal"
+
+
+def _groups(ifc):
+    return [g for g in ifc.file.by_type("IfcGroup") if (g.ObjectType or "") == KIND]
+
+
+def _members(group):
+    return [e.GlobalId for rel in getattr(group, "IsGroupedBy", None) or () for e in rel.RelatedObjects or ()
+            if getattr(e, "GlobalId", None)]
+
+
+def sets(doc):
+    """{set name: [(option GlobalId, its name, main?, [its elements' GlobalIds])]} — each set's options in the order
+    they were made."""
+    out = {}
+    try:
+        groups = _groups(doc.ifc)
+    except (AttributeError, RuntimeError):
+        return {}
+    for g in groups:
+        p = doc.ifc._params(g)
+        out.setdefault(p.get(SET) or "", []).append((g.GlobalId, g.Name or "", bool(p.get(MAIN)), _members(g)))
+    return out
+
+
+_HIDDEN = {}                    # id(doc) -> (its IFC, revision, active option, the hidden set)
+
+
+def hidden(doc):
+    """The elements no view shows: those of each set's options other than its main one — or, in the set of the option
+    being edited, other than that one. Kept until the document changes."""
+    key = (id(getattr(doc, "ifc", None)), getattr(doc, "revision", 0), getattr(doc, "active_option", None))
+    kept = _HIDDEN.get(id(doc))
+    if kept is not None and kept[0] == key:
+        return kept[1]
+    out = set()
+    active = getattr(doc, "active_option", None)
+    for options in sets(doc).values():
+        shown = active if any(g == active for g, _n, _m, _e in options) else \
+            next((g for g, _n, main, _e in options if main), options[0][0] if options else None)
+        for g, _n, _m, elements in options:
+            if g != shown:
+                out.update(elements)
+    _HIDDEN[id(doc)] = (key, out)
+    return out
+
+
+def set_of_option(doc, option):
+    """The name of the set an option (its GlobalId) is in, or None."""
+    return next((name for name, opts in sets(doc).items() if any(g == option for g, *_r in opts)), None)
+
+
+def option_name(doc, option):
+    """«Cozinha — B»: an option's set and name, for the footer."""
+    for name, opts in sets(doc).items():
+        for g, n, _m, _e in opts:
+            if g == option:
+                return "{} — {}".format(name, n)
+    return ""
+
+
+def option_of(doc, guid):
+    """(set name, option GlobalId) an element is in, or None."""
+    for name, options in sets(doc).items():
+        for g, _n, _m, elements in options:
+            if guid in elements:
+                return name, g
+    return None
+
+
+def _new_group(ifc, set_name, option_name, main):
+    group = api.root.create_entity(ifc.file, ifc_class="IfcGroup", name=option_name)
+    group.ObjectType = KIND
+    ifc._set_params(group, {SET: set_name, MAIN: bool(main)})
+    return group
+
+
+def new_set(doc, set_name, names=None, elements=()):
+    """A set of options («Cozinha»), its options named (default «A», «B»), the first the main one; `elements` put in the
+    main one. One undo step. Returns the options' GlobalIds."""
+    names = list(names or (t("options.default_a"), t("options.default_b")))
+    if not set_name or set_name in sets(doc):
+        raise ValueError("option_set_name")
+
+    def action(ifc):
+        made = [_new_group(ifc, set_name, n, k == 0) for k, n in enumerate(names)]
+        if elements:
+            _assign(ifc, made[0], elements)
+        return [g.GlobalId for g in made]
+
+    return doc.execute(IfcCommand(t("cmd.option_set"), action, touched=list(elements))).result
+
+
+def new_option(doc, set_name, name):
+    """One more option in a set. Returns its GlobalId."""
+    if set_name not in sets(doc):
+        raise ValueError("option_set_name")
+    return doc.execute(IfcCommand(t("cmd.option_new"), lambda ifc: _new_group(ifc, set_name, name, False).GlobalId)
+                       ).result
+
+
+def _assign(ifc, group, guids):
+    """Elements into an option — out of any other option they were in."""
+    elements = [ifc.by_guid(g) for g in guids]
+    elements = [e for e in elements if e is not None]
+    for e in elements:
+        for rel in list(getattr(e, "HasAssignments", None) or ()):
+            if rel.is_a("IfcRelAssignsToGroup") and (rel.RelatingGroup.ObjectType or "") == KIND:
+                api.group.unassign_group(ifc.file, products=[e], group=rel.RelatingGroup)
+    if elements:
+        api.group.assign_group(ifc.file, products=elements, group=group)
+
+
+def put_in(doc, guids, option):
+    """Elements into an option (one undo step)."""
+    guids = [g for g in guids if doc.get(g) is not None]
+    doc.execute(IfcCommand(t("cmd.option_put"), lambda ifc: _assign(ifc, ifc.by_guid(option), guids), touched=guids))
+
+
+def take_out(doc, guids):
+    """Elements out of their option: ordinary ones again (one undo step)."""
+    def action(ifc):
+        for g in guids:
+            e = ifc.by_guid(g)
+            for rel in list(getattr(e, "HasAssignments", None) or ()) if e is not None else ():
+                if rel.is_a("IfcRelAssignsToGroup") and (rel.RelatingGroup.ObjectType or "") == KIND:
+                    api.group.unassign_group(ifc.file, products=[e], group=rel.RelatingGroup)
+    doc.execute(IfcCommand(t("cmd.option_out"), action, touched=list(guids)))
+
+
+def make_main(doc, option):
+    """The option its set's main one (shown by every view)."""
+    found = next(((name, opts) for name, opts in sets(doc).items() if any(g == option for g, *_r in opts)), None)
+    if found is None:
+        return
+
+    def action(ifc):
+        for g, *_r in found[1]:
+            ifc._set_params(ifc.by_guid(g), {MAIN: g == option})
+    doc.execute(IfcCommand(t("cmd.option_main"), action))
+
+
+def accept(doc, option):
+    """«Aceitar»: this option stays — its elements ordinary ones —, the set's other options' elements deleted, the set
+    gone. One undo step. Returns how many elements were deleted."""
+    from . import bim
+    found = next(((name, opts) for name, opts in sets(doc).items() if any(g == option for g, *_r in opts)), None)
+    if found is None:
+        return 0
+    others = [e for g, _n, _m, elements in found[1] if g != option for e in elements if doc.get(e) is not None]
+    mark = doc.undo_mark()
+    if others:
+        bim.delete(doc, others)
+
+    def action(ifc):
+        for g, *_r in found[1]:
+            group = ifc.by_guid(g)
+            if group is not None:
+                api.group.remove_group(ifc.file, group=group)
+    doc.execute(IfcCommand(t("cmd.option_accept"), action))
+    doc.join_since(mark)
+    if getattr(doc, "active_option", None) in [g for g, *_r in found[1]]:
+        doc.active_option = None
+    return len(others)
+
+
+def drawn_into(ifc, option, born):
+    """(IfcCommand) What a command made while an option was being edited goes in it."""
+    group = ifc.by_guid(option)
+    if group is None:
+        return
+    keep = [g for g in born if ifc.by_guid(g) is not None
+            and not ifc.by_guid(g).is_a("IfcSpace") and not ifc.by_guid(g).is_a("IfcOpeningElement")]
+    if keep:
+        _assign(ifc, group, keep)

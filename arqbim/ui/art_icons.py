@@ -513,6 +513,17 @@ def _demolish(a):
     a.poly([(21.5, 8), (24.5, 8), (24.5, 22), (21.5, 22)], "wood", "ink", 0.8)   # (…and its handle)
 
 
+def _design_options(a):
+    """(0.615) Two alternatives side by side: the same room, a wall here (A, the main one, starred) or there (B)."""
+    for x0, inner, fill in ((3, 10.5, "new"), (17, 22.5, "concrete")):
+        a.poly([(x0, 8), (x0 + 12, 8), (x0 + 12, 22), (x0, 22)], fill, "ink", 1.2)
+        a.line((inner, 8), (inner, 22), "ink", 1.6)
+    a.poly([(9, 1.5), (10.2, 4.3), (13, 4.5), (10.8, 6.3), (11.6, 9), (9, 7.4), (6.4, 9), (7.2, 6.3), (5, 4.5),
+            (7.8, 4.3)], "yellow", "ink", 0.6)
+    a.line((3, 27), (15, 27), "blue", 1.6)
+    a.line((17, 27), (29, 27), "detail", 1.0, dash=[2, 2])
+
+
 def _split_gap(a):
     a.box(0, 0, 0, 2.4, 1, 3, "wall")
     a.box(3.6, 0, 0, 2.4, 1, 3, "wall")
@@ -2508,6 +2519,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "scale": _scale, "trim_extend": _trim_extend, "corner_walls": _corner_walls, "split_wall": _split_wall,
          "split_gap": _split_gap, "array": _array, "delete": _delete, "freehand": _freehand, "bezier": _bezier,
          "demolish": _demolish,                                                         # (0.605)
+         "design_options": _design_options,                                             # (0.615)
          "classify": _classify, "materials": _materials,
          # Arquitetura
          "caixilho": _caixilho, "roof_profile": _roof_profile, "gutter": _gutter, "drain": _drain,

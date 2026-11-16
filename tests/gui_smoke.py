@@ -993,6 +993,11 @@ def bim_flow():
     team_flow()
     panels_fit_flow()                 # (0.476)
     complete_house_flow()             # (0.394: the «Casa do Farol», all the program's parts in one house)
+    # (0.605–0.615: each its own new project — after those that use the house)
+    demolish_flow()                   # (0.605)
+    phase_gaps_flow()                 # (0.606, 0.607)
+    envelope_flow()                   # (0.610, 0.611)
+    design_options_flow()             # (0.615)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -1512,7 +1517,7 @@ def phases_flow():
     changes = next((tpl for tpl in doc.templates if tpl.rule == ("status",)), None)
     win.set_active_storey(storey)
     win.template_action("assign", ("plan", storey), proposal.uid if proposal else None)
-    key(Qt.Key.Key_F4)
+    win.open_view("plan", storey)                    # (0.615: not F4 — with the plan open already it goes to 3D)
     pump(600)
     hidden = not vp.is_shown(doc.get(wall))
     win.template_action("assign", ("plan", storey), changes.uid if changes else None)
@@ -25154,6 +25159,56 @@ def envelope_flow():
     u = doc.ifc.thermal_transmittance(doc.ifc.by_guid(guid)) if guid else None
     check("reh_corrigir", item is not None and can and u is not None and u < 0.60,
           "linha={} botão={} U={}".format(item is not None, can, u))
+
+
+def design_options_flow():
+    """0.615 — Gerenciar ▸ Variantes: a wall selected, «Novo conjunto…» «Cozinha» (A main with the wall, B empty); B
+    chosen, «Editar esta opção»: A's wall hidden, the footer «A editar a variante: Cozinha — B ✕»; a wall drawn goes in
+    B; the footer clicked: back to A (B's wall hidden). Captured: 615_variantes.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import design_options as O
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    a = B.add_wall(doc, np.array((0.0, 2.0, 0.0)), np.array((3.0, 2.0, 0.0)), catalog.BY_KEY["parede_alv_15"])
+    vp.set_selection({a})
+    pump(200)
+    win.ribbon_item("design_options").trigger()
+    pump(300)
+    panel = win.options_panel
+
+    def answer():
+        box = next((w for w in QtWidgets.QApplication.topLevelWidgets()
+                    if isinstance(w, QtWidgets.QInputDialog) and w.isVisible()), None)
+        if box is None:
+            QtCore.QTimer.singleShot(100, answer)
+            return
+        box.setTextValue("Cozinha")
+        box.accept()
+
+    QtCore.QTimer.singleShot(150, answer)
+    QtTest.QTest.mouseClick(panel.buttons["new_set"], Qt.MouseButton.LeftButton)
+    pump(400)
+    sets = O.sets(doc)
+    option_b = sets.get("Cozinha", [(None,)] * 2)[1][0]
+    top = panel.tree.topLevelItem(0)
+    if top is not None and top.childCount() > 1:
+        panel.tree.setCurrentItem(top.child(1))
+    QtTest.QTest.mouseClick(panel.buttons["edit"], Qt.MouseButton.LeftButton)
+    pump(400)
+    editing = doc.active_option == option_b and win.act_option_button.isVisible() and \
+        win.option_button.text() == "A editar a variante: Cozinha — B ✕" and not vp.is_shown(doc.get(a))
+    b = B.add_wall(doc, np.array((0.0, 3.0, 0.0)), np.array((2.0, 3.0, 0.0)), catalog.BY_KEY["parede_alv_15"])
+    pump(300)
+    shot("615_variantes.png")
+    into_b = O.option_of(doc, b) == ("Cozinha", option_b)
+    QtTest.QTest.mouseClick(win.option_button, Qt.MouseButton.LeftButton)
+    pump(400)
+    back = doc.active_option is None and vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
+    check("variantes", "Cozinha" in sets and editing and into_b and back,
+          "conjuntos={} a_editar={} em_B={} voltou={}".format(list(sets), editing, into_b, back))
+    panel.hide()
+    pump(100)
 
 
 def drag_elements_flow():

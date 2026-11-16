@@ -3723,12 +3723,22 @@ class Viewport:
             self.set_selection(self.selection - self.locked_ids)
         return self._apply_hidden()
 
+    def set_option_hidden(self, ids):
+        """(0.615) The elements of the design options not shown (model/design_options.hidden). Returns how many
+        changed."""
+        ids = {i for i in ids if isinstance(i, str)}
+        if ids == getattr(self, "_options_hidden", set()):
+            return 0
+        self._options_hidden = ids
+        return self._apply_hidden()
+
     def _apply_hidden(self):
         """What is hidden one by one: the Presentation's layers, the navigator's eyes (and its cameras in the Realistic
-        style) together."""
+        style) together — (0.615) and the design options not shown (never «revealed»: they are another design)."""
         hidden = set(getattr(self, "_flag_hidden", ())) | {i for i in self.view_hide if not i.startswith("mark:")}
         revealed = hidden - set(getattr(self, "_layers_hidden", ())) if self.reveal_hidden else set()
-        ids = set(getattr(self, "_layers_hidden", ())) | (set() if self.reveal_hidden else hidden)
+        ids = set(getattr(self, "_layers_hidden", ())) | (set() if self.reveal_hidden else hidden) | \
+            set(getattr(self, "_options_hidden", ()))
         if self._texturing:
             ids |= set(getattr(self, "_no_render", ()))
         changed = (ids ^ self.hidden_ids) | (revealed ^ self.revealed)

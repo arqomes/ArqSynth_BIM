@@ -150,7 +150,7 @@ PANELS = {
              ("mouse", (("mouse_sketchup", "mouse_revit"),))),
     # (0.482) as Revit's Manage: Settings (types, materials, patterns), the project's place and phases, then ours
     "manage": (("types", ("types", "materials", "patterns", "type_lists")),
-               ("project", ("site_location", "phase", "demolish")),           # (0.605)
+               ("project", ("site_location", "phase", "demolish", "design_options")),   # (0.605, 0.615)
                ("storeys", ("storey_new", ("storey_up", "storey_down", "only_active"), ("repeat", "typical"))),
                ("components", ("component_make", "import_model", ("component_edit", "component_close",
                                                                   "import_components"))),
