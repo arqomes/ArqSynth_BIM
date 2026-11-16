@@ -75,6 +75,12 @@ def option_name(doc, option):
     return ""
 
 
+def not_main(doc):
+    """(0.616) The elements of the options that are not their set's main one — left out of the schedules, as Revit's
+    (what is built is the main design)."""
+    return {e for options in sets(doc).values() for _g, _n, main, elements in options if not main for e in elements}
+
+
 def option_of(doc, guid):
     """(set name, option GlobalId) an element is in, or None."""
     for name, options in sets(doc).items():
@@ -178,6 +184,39 @@ def accept(doc, option):
     if getattr(doc, "active_option", None) in [g for g, *_r in found[1]]:
         doc.active_option = None
     return len(others)
+
+
+def compare_rows(doc):
+    """(0.616) «Variantes: comparação» — a line an option, by set: "set_name", "option_name" (★ the main one), "count",
+    "length" (of its walls), "area" (its walls' faces and its slabs'), "volume", "guids" — what each would take to
+    build, side by side."""
+    from . import schedules
+    out = []
+    try:
+        by_guid = {}
+        for category in ("walls", "slabs", "roofs", "columns", "doors", "windows", "other"):
+            for r in schedules.rows(doc, category, all_options=True):
+                by_guid[r["guid"]] = (category, r)
+    except RuntimeError:                                  # (the IFC still being read)
+        return []
+    for name, options in sorted(sets(doc).items()):
+        for g, option, main, elements in options:
+            line = {"guid": None, "kind": "option", "set_name": name, "type": name, "name": option, "storey": "",
+                    "option_name": ("★ " if main else "") + option, "count": 0, "length": None, "area": None,
+                    "volume": None, "guids": list(elements)}
+            for e in elements:
+                found = by_guid.get(e)
+                if found is None:
+                    continue
+                category, r = found
+                line["count"] += 1
+                for column in ("length", "area", "volume"):
+                    value = r.get(column)
+                    if value is None or (column == "length" and category != "walls"):
+                        continue
+                    line[column] = (line[column] or 0.0) + float(value)
+            out.append(line)
+    return out
 
 
 def drawn_into(ifc, option, born):

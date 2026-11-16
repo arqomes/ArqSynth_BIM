@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.616.0 — 2026-11-16
+
+- **Comparar variantes** (capítulo E, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Tabela nova «Variantes: comparação»** (painel Tabelas ▸ Variantes, num projeto com variantes): uma linha por
+    opção de cada conjunto, com o número de elementos, o comprimento das paredes, a área e o volume — o que cada
+    solução pede para construir, lado a lado. Exporta para Excel e para o KazaFix Cost como as outras.
+  - **Corrigido: as tabelas contam só a opção principal**, como no Revit. Antes, as paredes, lajes, portas… de todas
+    as opções entravam nas tabelas e nas medições, como se se construíssem todas.
+  - Testes: `tests/test_options.py`.
+
 ## 0.615.0 — 2026-11-16
 
 - **Variantes de projeto, como as do Revit** (capítulo E de `docs/PLANO-RECURSOS-EM-FALTA.md`).

@@ -19,7 +19,8 @@ GROUPS = (("quantities", ("walls", "slabs", "roofs", "columns", "carpentry", "ti
           ("openings", ("doors", "windows")),
           ("services", ("circuits", "electrical")),
           ("notes", ("keynotes",)),
-          ("renovation", ("phases", "rcd")))               # (0.607: only in a project with phases)
+          ("renovation", ("phases", "rcd")),               # (0.607: only in a project with phases)
+          ("options", ("options",)))                       # (0.616: only with design options)
 
 
 class TablesPanel(QtWidgets.QDockWidget):
@@ -194,6 +195,8 @@ class TablesPanel(QtWidgets.QDockWidget):
         from ..model import phase_tables
         for group, keys in GROUPS:
             if group == "renovation" and not phase_tables.has_phases(doc):
+                continue
+            if group == "options" and not counts.get("options"):
                 continue
             top = QtWidgets.QTreeWidgetItem([t("tables.group." + group)])
             top.setData(0, REF, None)

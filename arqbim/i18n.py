@@ -668,6 +668,9 @@ _STRINGS = {
     "tables.group.services": ("Instalações", "Services"),
     "tables.group.notes": ("Anotações", "Annotations"),
     "tables.group.renovation": ("Reabilitação (fases)", "Renovation (phases)"),         # (0.607)
+    "tables.group.options": ("Variantes", "Design options"),                            # (0.616)
+    "sched.cat.options": ("Variantes: comparação", "Design options compared"),
+    "sched.col.set_name": ("Conjunto", "Set"), "sched.col.option_name": ("Opção", "Option"),
     "info.table_deleted": ("Tabela apagada. Ctrl+Z desfaz.", "Schedule deleted. Ctrl+Z undoes."),
     # (0.478) a table of the project's as a spreadsheet: cells, merges, borders, formulas
     "grid.total_n": ("Total: {n}", "Total: {n}"),

@@ -59,6 +59,26 @@ class Options(unittest.TestCase):
         self.assertIsNotNone(doc.get(a))
         self.assertIn("Cozinha", opts.sets(doc))
 
+    def test_tables(self):
+        """0.616: the walls' schedule counts the main option only (as Revit's); «Variantes: comparação» each option's
+        quantities side by side."""
+        from arqbim.model import schedules
+        doc = Document()
+        common = wall(doc, 0, 0, 6, 0)
+        a = wall(doc, 0, 2, 3, 2)
+        option_a, option_b = opts.new_set(doc, "Cozinha", elements=[a])
+        doc.active_option = option_b
+        b1, b2 = wall(doc, 0, 3, 2, 3), wall(doc, 2, 3, 2, 5)
+        doc.active_option = None
+        walls = {r["guid"] for r in schedules.rows(doc, "walls")}
+        self.assertEqual(walls, {common, a})                      # (B's not built: not counted)
+        compare = {r["option_name"]: r for r in schedules.rows(doc, "options")}
+        self.assertEqual(compare["★ A"]["count"], 1)
+        self.assertEqual(compare["B"]["count"], 2)
+        self.assertAlmostEqual(compare["B"]["length"], 4.0, delta=0.3)
+        self.assertEqual(set(compare["B"]["guids"]), {b1, b2})
+        self.assertGreater(schedules.counts(doc)["options"], 0)
+
     def test_put_and_take_out(self):
         doc = Document()
         a, b = wall(doc, 0, 0, 3, 0), wall(doc, 0, 4, 3, 4)

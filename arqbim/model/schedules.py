@@ -66,12 +66,14 @@ CATEGORIES = {
     # (0.607) a renovation: what exists, is demolished, is new — and the demolition's waste by its LER code
     "phases": ((), ("category_name", "phase_name", "count", "length", "area", "volume")),
     "rcd": ((), ("ler", "waste_name", "volume", "tonnes")),
+    # (0.616) the design options side by side
+    "options": ((), ("set_name", "option_name", "count", "length", "area", "volume")),
     "other": (None, ("name", "class", "type", "storey", "volume")),
 }
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "keynotes", "phases", "rcd", "other")
+         "rooms", "finishes", "circuits", "electrical", "keynotes", "phases", "rcd", "options", "other")
 ROOMS = ("rooms", "finishes")
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
@@ -189,6 +191,8 @@ def counts(doc):
     from . import phase_tables                         # (0.607: only in a project with phases)
     out["phases"] = len(phase_tables.phase_rows(doc)) if phase_tables.has_phases(doc) else 0
     out["rcd"] = len(phase_tables.waste_rows(doc)) if phase_tables.has_phases(doc) else 0
+    from . import design_options                       # (0.616)
+    out["options"] = sum(len(v) for v in design_options.sets(doc).values())
     return out
 
 
@@ -581,9 +585,10 @@ def room_rows(doc):
     return out
 
 
-def rows(doc, category):
+def rows(doc, category, all_options=False):
     """The category's elements: dicts with "guid", the columns and "kind", ordered by storey
-    (lowest first), type and name."""
+    (lowest first), type and name. (0.616) Not those of the design options that are not main (all_options: them
+    too — the options' comparison)."""
     if category in ROOMS:
         return room_rows(doc)
     if category == "circuits":
@@ -592,6 +597,9 @@ def rows(doc, category):
         return electrical_rows(doc)
     if category == "keynotes":
         return keynote_rows(doc)
+    if category == "options":                          # (0.616)
+        from . import design_options
+        return design_options.compare_rows(doc)
     if category in ("phases", "rcd"):                  # (0.607)
         from . import phase_tables
         return phase_tables.phase_rows(doc) if category == "phases" else phase_tables.waste_rows(doc)
@@ -618,6 +626,11 @@ def rows(doc, category):
     if category == "steel_joints":                     # (0.520)
         return steel_joint_rows(doc)
     objs =[o for o in doc.objects.values() if o.is_bim and category_of(o.ifc_class) == category]
+    if not all_options:
+        from . import design_options
+        other = design_options.not_main(doc) if getattr(doc, "ifc", None) is not None else set()
+        if other:
+            objs = [o for o in objs if o.id not in other]
     info = doc.ifc.schedule_info([o.id for o in objs])
     levels = {name: z for _g, name, z in doc.storeys()}
     out = []
