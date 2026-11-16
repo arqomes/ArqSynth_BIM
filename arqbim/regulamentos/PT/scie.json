@@ -8,7 +8,7 @@
   "source": "VALORES POR CONFIRMAR no Diário da República (RT-SCIE, resistência ao fogo padrão mínima dos elementos estruturais por categoria de risco; categorias da UT I pela altura e pelos pisos abaixo do plano de referência). Escritos de memória em 2026-11-16.",
   "status": "em_vigor",
   "fallback": [],
-  "notes": "Só a utilização-tipo I (habitação). A categoria de risco sai da altura (o piso mais alto acima do piso à cota 0, o plano de referência) e dos pisos abaixo dele. A resistência ao fogo lê-se da propriedade «Resistência ao fogo» (FireRating) de cada elemento ou do seu tipo; sem ela, o resultado fica por medir. O que está a demolir não conta.",
+  "notes": "Só a utilização-tipo I (habitação). A categoria de risco sai da altura (o piso mais alto acima do piso à cota 0, o plano de referência) e dos pisos abaixo dele. A resistência ao fogo lê-se da propriedade «Resistência ao fogo» (FireRating) de cada elemento ou do seu tipo; sem ela, o resultado fica por medir. O que está a demolir não conta. A distância até à saída (0.624) mede-se do canto mais afastado de cada compartimento, pelas portas, até uma porta para o exterior — ou até às escadas, nos pisos sem saída própria; verifica-se nos compartimentos que não são de um fogo (zonas comuns, comércio, serviços, garagem): no interior dos fogos o caminho desenha-se mas nada se exige.",
   "rules": [
     {
       "id": "PT-SCIE-R-pilares", "topic": "fogo.estrutura.pilares", "article": "RT-SCIE — resistência ao fogo dos elementos estruturais",
@@ -45,6 +45,15 @@
       "measure": "resistencia_fogo", "min_table": {"by": "categoria_risco", "values": {"1": 30, "2": 60, "3": 90, "4": 120}},
       "unit": "min", "severity": "error", "confirmed": false,
       "fix": "Dê ao tipo de parede a sua resistência ao fogo (Editar tipo ▸ Resistência ao fogo)."
+    },
+    {
+      "id": "PT-SCIE-distancia-saida", "topic": "fogo.evacuacao.distancia", "article": "RT-SCIE, art. 57.º — distâncias a percorrer nos locais",
+      "title": "Distância a percorrer até à saída",
+      "text": "A distância máxima a percorrer nos locais de permanência até ser atingida a saída mais próxima, para o exterior ou para uma via de evacuação protegida, deve ser de 15 m nos pontos em impasse e de 30 m nos pontos com acesso a saídas distintas.",
+      "subject": "room", "where": {"in_dwelling": false, "outside": false},
+      "measure": "distancia_saida", "max_table": {"by": "saidas", "values": {"uma": 15, "varias": 30}},
+      "unit": "m", "severity": "error", "confirmed": false,
+      "fix": "Abra outra saída (com duas saídas distintas o limite passa de 15 m para 30 m), aproxime a porta do fundo do compartimento ou divida-o. Veja o caminho na planta: Analisar ▸ Caminhos de evacuação."
     }
   ]
 }

@@ -811,6 +811,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_structure_validation = self._action(t("act.structure_validation"),                         # (0.619)
                                                      lambda: self.structure_validation())
         self.act_structure_validation.setToolTip(t("tip.structure_validation"))
+        self.act_escape_routes = self._action(t("act.escape_routes"),                                       # (0.624)
+                                              lambda: self.show_escape_routes(self.act_escape_routes.isChecked()),
+                                              checkable=True)
+        self.act_escape_routes.setToolTip(t("tip.escape_routes"))
         self.act_verify_sheet = self._action(t("act.verify_sheet"), lambda: self.verify_sheet())          # (0.425)
         self.act_rules_editor = self._action(t("act.rules_editor"), lambda: self.rules_editor())          # (0.426)
         self.act_check_ids = self._action(t("act.check_ids"), lambda: self.check_ids())
@@ -7621,6 +7625,26 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QApplication.restoreOverrideCursor()
         self.message(t("info.calc_report_saved", f=os.path.basename(path)))
         return path
+
+    def show_escape_routes(self, on=True):
+        """(0.624) Analisar ▸ Caminhos de evacuação: the ways out drawn in the views (from each room's farthest
+        corner, through the doors, to its way out), with their lengths; said how many and the longest."""
+        from ..model import escape_routes
+        on = bool(on)
+        self.act_escape_routes.setChecked(on)
+        self.viewport.set_escape_routes(on)
+        if not on:
+            return
+        found = list(escape_routes.routes(self.doc).values())
+        ways = [r for r in found if r.length is not None]
+        if not found:
+            self.message(t("info.escape_no_rooms"), warning=True)
+            return
+        limits = escape_routes.limits(self.doc)
+        over = sum(1 for r in ways if r.room in limits and r.length > limits[r.room] + 1e-6)
+        longest = "{:.1f}".format(max((r.length for r in ways), default=0.0)).replace(".", decimal_sep())
+        self.message(t("info.escape_routes", n=len(ways), m=longest, none=len(found) - len(ways), over=over),
+                     warning=bool(over or len(found) != len(ways)))
 
     def structure_validation(self, path=None):
         """(0.619) Analisar ▸ Relatório de validação…: the solver's textbook cases worked out now and set beside their

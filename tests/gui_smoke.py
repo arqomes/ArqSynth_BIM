@@ -1002,6 +1002,7 @@ def bim_flow():
     circuits_size_flow()              # (0.618)
     validation_flow()                 # (0.619)
     sound_flow()                      # (0.620)
+    escape_flow()                     # (0.624)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13728,6 +13729,64 @@ def sound_flow():
     pump(200)
     win.set_module("project")
     pump(200)
+
+
+def escape_flow():
+    """0.624 — Analisar ▸ Caminhos de evacuação: a shop 20 m deep with its door at one end and a flat beside it. The
+    ways out drawn in the plan — the shop's in red (over the 15 m of a dead end), the flat's in green —, each with its
+    length; a second door at the shop's other end: its way green and shorter, made again by itself; the Verifier's
+    «Distância a percorrer até à saída»; the button off: nothing drawn. Captured: 624_evacuacao.png."""
+    import pygfx as gfx
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import escape_routes
+    from arqbim.render import viewport as V
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    loop = B.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0, 0), (26.0, 0, 0), (26.0, 6, 0), (0.0, 6, 0))], spec)
+    B.add_wall(doc, np.array((20.0, 0, 0)), np.array((20.0, 6, 0)), spec)
+    south = next(g for g in loop if all(abs(p[1]) < 0.2 for p in doc.ifc.wall_axis(g)[:2]))
+    frame = B.wall_frame(doc, south)
+    B.add_opening(doc, south, catalog.OPENING_BY_KEY["porta_90"], frame, 1.5, 1)
+    B.add_opening(doc, south, catalog.OPENING_BY_KEY["porta_90"], frame, 23.0, 1)
+    shop = B.add_room(doc, (10.0, 3.0), "Loja")
+    B.set_room_use(doc, [shop], "comercio")
+    flat = B.add_room(doc, (23.0, 3.0), "Sala")
+    settings = dict(vproject.settings(doc))
+    settings.update(country="PT")
+    doc.ifc.set_verify_settings(settings)
+    doc.revision = getattr(doc, "revision", 0) + 1
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(200)
+    item = win.ribbon_item("escape_routes")
+    item.trigger()
+    pump(600)
+    shot("624_evacuacao.png")
+
+    def drawn():
+        lines = [w for w in getattr(vp, "_escape_objects", ()) if isinstance(w, gfx.Line)]
+        texts = [w for w in getattr(vp, "_escape_objects", ()) if isinstance(w, gfx.Text)]
+        colours = sorted(gfx.Color(w.material.color).hex for w in lines)
+        return len(lines), len(texts), colours
+
+    first = drawn()
+    before = escape_routes.routes(doc)[shop].length
+    red, green = gfx.Color(V.ESCAPE_FAIL).hex, gfx.Color(V.ESCAPE_COLOR).hex
+    check("caminhos_de_evacuacao", item.isChecked() and first[1] == 2 and first[2] == sorted((red, green))
+          and before > 18.0 and escape_routes.routes(doc)[flat].length < 8.0, "{} loja={}".format(first, before))
+    B.add_opening(doc, south, catalog.OPENING_BY_KEY["porta_90"], B.wall_frame(doc, south), 18.5, 1)
+    pump(600)
+    shot("624_evacuacao_duas_saidas.png")
+    second = drawn()
+    after = escape_routes.routes(doc)[shop].length
+    check("caminhos_refazem_se", second[1] == 2 and second[2] == [green] and after < 12.0, "{} loja={}".format(second, after))
+    item.trigger()
+    pump(300)
+    check("caminhos_desligados", not item.isChecked() and not getattr(vp, "_escape_objects", ()), drawn())
 
 
 def clashes_flow():

@@ -199,7 +199,9 @@ Fonte: DL 220/2008 (alterado pelos DL 224/2015 e 95/2019) e RT-SCIE (Portaria 15
      `FireRating` que já existe no IFC.
    - **Colorir por ▸ Resistência ao fogo** para a planta de compartimentação.
    - Um botão **Aplicar o exigido aos tipos** preenche de uma vez o que falta.
-3. **Caminhos de evacuação desenhados sozinhos.**
+3. **Caminhos de evacuação desenhados sozinhos.** (0.624.0: Analisar ▸ Caminhos de evacuação — do ponto mais
+   afastado de cada compartimento à saída, com a distância; a regra dos 15 / 30 m fora dos fogos; vermelho o que
+   falha; refaz-se sozinho. Faltam: no papel, as unidades de passagem, o sentido das portas, as saídas pelo efetivo)
    - De cada ambiente até à saída, pelas portas (o mesmo grafo que já liga os fogos), desenhados na planta como
      linhas com a distância escrita.
    - Impasses e distâncias máximas comparadas com o regulamento; número de saídas pelo efetivo.

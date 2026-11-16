@@ -1674,6 +1674,16 @@ def _structure_validation(a):
     _check(a, 25, 12, 5)
 
 
+def _escape_routes(a):
+    """(0.624) The ways out: a room in plan, a dashed way from its far corner to the door, an arrow out."""
+    a.poly([(4, 5), (28, 5), (28, 27), (19, 27), (19, 25), (26, 25), (26, 7), (6, 7), (6, 25), (12, 25), (12, 27),
+            (4, 27)], "wall")
+    for p, q in (((23, 10), (20, 14)), ((18.5, 16), (16.5, 19)), ((15.8, 21), (15.5, 24))):
+        a.line(p, q, "green", 1.6)
+    a.line((15.5, 24), (15.5, 30), "green", 1.6)
+    a.poly([(12.6, 28), (15.5, 31.5), (18.4, 28)], "green", "green", 0.6)
+
+
 def _verify_panel(a):
     a.poly([(4, 3), (24, 3), (24, 29), (4, 29)], "paper")
     for k in range(3):
@@ -2587,6 +2597,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "moments": _moments, "verify_ec2": _verify_ec2, "rebar_schedule": _rebar_schedule,
          "structure_quantities": _structure_quantities, "calc_report": _calc_report, "steel_report": _steel_report,
          "structure_validation": _structure_validation,                                     # (0.619)
+         "escape_routes": _escape_routes,                                                   # (0.624)
          "verify_panel": _verify_panel, "verify_settings": _verify_settings, "verify_sheet": _verify_sheet,
          "rules_editor": _rules_editor, "check_ifc": _check_ifc, "check_ids": _check_ids,
          "missing_data": _missing_data,

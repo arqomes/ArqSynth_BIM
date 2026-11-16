@@ -4847,6 +4847,21 @@ _STRINGS = {
     "rib.small.trim_extend": ("Aparar a um limite", "Trim to boundary"),
     # (0.619) the structural solver's validation
     "act.structure_validation": ("Relatório de validação…", "Validation report…"),
+    # (0.624) the ways out
+    "act.escape_routes": ("Caminhos de evacuação", "Ways out"),
+    "tip.escape_routes": ("Desenha, de cada compartimento, o caminho a pé mais curto até à saída — pelas portas, do "
+                          "canto mais afastado — com a distância escrita. A vermelho os que passam o máximo do "
+                          "regulamento de incêndio. Refaz-se sozinho quando se mexe numa parede ou numa porta.",
+                          "Draws, from each room, the shortest way on foot to the way out — through the doors, from "
+                          "its farthest corner — with its length. In red those longer than the fire rules allow. "
+                          "Made again by itself when a wall or a door changes."),
+    "info.escape_routes": ("Caminhos de evacuação: {n} compartimento(s), o mais longo com {m} m; {none} sem saída; "
+                           "{over} acima do máximo.",
+                           "Ways out: {n} room(s), the longest {m} m; {none} with no way out; {over} over the most "
+                           "allowed."),
+    "info.escape_no_rooms": ("Ainda não há ambientes: ponha os ambientes (Arquitetura ▸ Ambiente e área) para ver os "
+                             "caminhos de evacuação.",
+                             "No rooms yet: place the rooms to see the ways out."),
     "tip.structure_validation": ("Os casos de livro (vigas, consola, pórtico, tirante) calculados pelo motor do "
                                  "programa e postos ao lado das respostas exatas — para anexar à memória de cálculo.",
                                  "The textbook cases worked out by the program's solver beside their exact answers."),

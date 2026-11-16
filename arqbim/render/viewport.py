@@ -127,6 +127,7 @@ ROOM_SELECTED = (0.31, 0.55, 0.95, 0.40)
 ROOM_FAIL = (0.88, 0.25, 0.22, 0.38)        # (0.417) a room the Verifier finds failing a rule (an error)
 ROOM_WARN = (0.95, 0.66, 0.15, 0.35)        # …or a warning
 ROOM_LINE = "#b9a96a"
+ESCAPE_COLOR, ESCAPE_FAIL = "#2f9e44", "#e03131"      # (0.624) the ways out: within what is asked, too long
 ROOM_LIFT = 0.003
 ROOM_AREA = "{:.2f} m²"
 TEXT_DARK, TEXT_LIGHT = "#141414", "#ffffff"     # (0.592) a text's ink on a light / a dark ground (no halo)
@@ -1842,6 +1843,72 @@ class Viewport:
             self.scene.add(wobj)
         self._clip(*[w.material for w in self._room_objects])
         self.redraw()
+
+    def set_escape_routes(self, on):
+        """(0.624) The ways out drawn (model/escape_routes.py): from each room's farthest corner to its way out, with
+        its length — a plan's: its storey's; in 3D: every storey's."""
+        if bool(on) != getattr(self, "escape_on", False):
+            self.escape_on = bool(on)
+            self._show_escape_routes()
+            self.redraw()
+
+    def _show_escape_routes(self):
+        """(0.624) The ways out as lines over everything, their length written where each starts; red where longer
+        than the fire rules allow (escape_routes.limits). Made again only when the ways or the view changed."""
+        on = getattr(self, "escape_on", False) and not self.doc.loading
+        found, limits = {}, {}
+        if on:
+            from ..model import escape_routes
+            try:
+                found, limits = escape_routes.routes(self.doc), escape_routes.limits(self.doc)
+            except Exception:                               # noqa: BLE001 (the plan is drawn without them)
+                found = {}
+        only = self.doc.active_storey if (self.plan or self.only_active_storey) else None
+        state = (on, id(found), only, tuple(sorted(limits.items())), views_canvas.DARK, id(self.doc))
+        if state == getattr(self, "_escape_state", None) and \
+                all(w.parent is not None for w in getattr(self, "_escape_objects", ())):
+            return
+        self._escape_state = state
+        for wobj in getattr(self, "_escape_objects", ()):
+            self.scene.remove(wobj)
+        self._escape_objects = []
+        if not found:
+            return
+        levels = {g: float(z) for g, _n, z in self.doc.storeys()}
+        overlay = dict(depth_test=False, depth_write=False, render_queue=OVERLAY_QUEUE)
+        lines = {ESCAPE_COLOR: [], ESCAPE_FAIL: []}
+        starts = {ESCAPE_COLOR: [], ESCAPE_FAIL: []}
+        for route in found.values():
+            if not route.points or route.length is None or (only is not None and route.storey != only):
+                continue
+            z = levels.get(route.storey, 0.0) + 0.05
+            pts = [np.array((x, y, z)) for x, y in route.points]
+            most = limits.get(route.room)
+            colour = ESCAPE_FAIL if most is not None and route.length > most + 1e-6 else ESCAPE_COLOR
+            lines[colour] += [p for a, b in zip(pts, pts[1:]) for p in (a, b)]
+            starts[colour].append(pts[0])
+            label = gfx.Text(text="{:.1f} m".format(route.length).replace(".", decimal_sep()), font_size=12,
+                             screen_space=True, anchor="bottom-center",
+                             material=_mat(gfx.TextMaterial, color=colour, outline_color="#ffffff",
+                                           outline_thickness=0.3, **overlay))
+            walked, half = 0.0, route.length / 2.0         # (its length written half-way along it)
+            at = pts[0]
+            for a, b in zip(pts, pts[1:]):
+                step = float(np.linalg.norm(b - a))
+                if walked + step >= half and step > 1e-9:
+                    at = a + (b - a) * ((half - walked) / step)
+                    break
+                walked += step
+            label.local.position = tuple(float(v) for v in at)
+            self._escape_objects.append(label)
+        for colour, segs in lines.items():
+            if segs:
+                self._escape_objects.append(gfx.Line(gfx.Geometry(positions=_f32(segs)), _mat(
+                    gfx.LineSegmentMaterial, thickness=2.5, color=colour, aa=True, dash_pattern=(6, 3), **overlay)))
+                self._escape_objects.append(gfx.Points(gfx.Geometry(positions=_f32(starts[colour])),
+                                                       _mat(gfx.PointsMaterial, size=8, color=colour, **overlay)))
+        for wobj in self._escape_objects:
+            self.scene.add(wobj)
 
     def set_verify_marks(self, marks):
         """(0.417) {room GlobalId: "fail" | "warn"}: the rooms the Verifier finds failing, tinted on the plan."""
@@ -3643,6 +3710,7 @@ class Viewport:
         self._show_grid()
         self._show_lot()
         self._show_rooms()
+        self._show_escape_routes()                 # (0.624)
         self._show_images()
         self._show_cad()
         self._show_clouds()

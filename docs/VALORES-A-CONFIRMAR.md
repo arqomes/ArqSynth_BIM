@@ -85,6 +85,17 @@ Resistência ao fogo da estrutura (pilares e vigas R; lajes e paredes resistente
 Por conferir também: como se mede a altura da utilização-tipo (o programa usa a cota do piso mais alto acima do piso à
 cota 0).
 
+Distância a percorrer até à saída (0.624, regra «Distância a percorrer até à saída»; RT-SCIE, art. 57.º):
+
+| Situação | Máximo |
+|---|---|
+| Uma só saída (ponto em impasse) | 15 m |
+| Saídas distintas | 30 m |
+
+Por conferir também: a que compartimentos se aplica (o programa verifica os que não são de um fogo — zonas comuns,
+comércio, serviços, garagem — e não exige nada no interior dos fogos); os valores próprios das vias horizontais de
+evacuação e de cada utilização-tipo; se a distância se conta até à escada ou até à porta da caixa de escada.
+
 ## 5. Águas — DR 23/95 (pacote «DR 23/95» e `arqbim/core/water_supply.py`)
 
 Conferir no **Decreto Regulamentar n.º 23/95**: art. 94.º (velocidades), Anexo IV (caudais instantâneos) e Anexo V

@@ -784,6 +784,24 @@ def _layered(extra=None):
 ROOM_HEIGHT = 2.6       # m: a room's height where nothing is over it yet (to have its volume)
 
 
+def escape_route(ctx, room_guid):
+    """(0.624) A room's way out (model/escape_routes.Route), or None."""
+    def make():
+        from ..model import escape_routes
+        try:
+            return escape_routes.routes(ctx.doc)
+        except Exception:                               # noqa: BLE001
+            return {}
+    return ctx.keep(("escape",), make).get(room_guid)
+
+
+def escape_distance(ctx, room_guid):
+    """(0.624) The length (m) of the way on foot from a room's farthest corner to its way out — a door to the outside,
+    the stairs on a storey with none —, or None when it has none."""
+    route = escape_route(ctx, room_guid)
+    return float(route.length) if route is not None and route.length is not None else None
+
+
 def sound_all(ctx):
     """(0.621, 0.623) What the RRAE asks of each wall, slab and roof, and of the floors over bedrooms and living rooms
     (model/sound_separations.read_all), read once per check — ({}, {}) with no rooms."""
@@ -1012,6 +1030,7 @@ MEASURES = {
     "room": {
         "area_util": lambda ctx, s: float(_room(ctx, s).area),
         "d2mntw": lambda ctx, s: facade_d2m(ctx, s.id),                                           # (0.622: the RRAE)
+        "distancia_saida": lambda ctx, s: escape_distance(ctx, s.id),                             # (0.624: the SCIE)
         "pe_direito_min": lambda ctx, s: _height_measure(ctx, _room(ctx, s), 1.0),
         "pe_direito_80": lambda ctx, s: _height_measure(ctx, _room(ctx, s), 0.8),
         "circulo_inscrito": _room_shape("circulo_inscrito"),          # (0.419)

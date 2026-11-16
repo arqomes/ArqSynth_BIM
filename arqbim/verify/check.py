@@ -110,7 +110,9 @@ def subjects(ctx):
                    # (0.622) the RRAE's façade: a bedroom or living area with a façade; the zone chosen in the
                    # settings (none chosen: mixed, the more demanding)
                    "protegido_ruido": ms.sound_protected(ctx, g),
-                   "zona_acustica": settings.get("acoustic_zone") or "mista"}))
+                   "zona_acustica": settings.get("acoustic_zone") or "mista",
+                   # (0.624) the SCIE's way out: with one way out (a dead end) or several
+                   "saidas": _ways(ctx, g)}))
     sides = facts.sides or dw.door_sides(facts.rooms.values(), facts.doors)
     for door in facts.doors:
         a, b = sides.get(door.guid, (None, None))
@@ -297,6 +299,11 @@ def _locator(facts):
 
 _KEPT = weakref.WeakKeyDictionary()     # document -> (its IFC, key, Result) — (0.424) by the document itself and its
 #                                         IFC, not by id(): a new document may have an old one's id and revision
+
+
+def _ways(ctx, room_guid):
+    from ..model import escape_routes
+    return escape_routes.ways(ms.escape_route(ctx, room_guid))
 
 
 def _elements(doc, circulation=False):

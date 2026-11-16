@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.624.0 — 2026-11-16
+
+- **Incêndio: caminhos de evacuação, desenhados sozinhos** (capítulo D, passo 3, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Analisar ▸ Caminhos de evacuação** (liga e desliga): em cada compartimento, o programa desenha o caminho a pé
+    mais curto desde o ponto mais afastado até à saída, com a distância escrita a meio («10,4 m»). Vai pelas portas,
+    contorna as esquinas, atravessa os corredores mesmo que ainda não sejam um ambiente.
+    - A saída é uma porta para o exterior; num piso sem porta para o exterior (um andar, uma cave), são as escadas.
+    - **Mexe-se numa parede ou numa porta e os caminhos refazem-se.**
+    - Na planta veem-se os do piso; no 3D, os de todos os pisos.
+    - A mensagem diz quantos são, o mais longo, os compartimentos sem saída (sem porta) e os que passam o máximo.
+  - **No Verificador (pacote «SCIE»):** «Distância a percorrer até à saída» — 15 m com uma só saída (impasse), 30 m com
+    saídas distintas —, nos compartimentos que não são de um fogo (zonas comuns, comércio, serviços, garagem). Os que
+    falham ficam a **vermelho** na planta. No interior dos fogos o caminho desenha-se (a verde) mas nada se exige.
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 4).
+  - Ainda não: os caminhos no papel (folhas), as larguras em unidades de passagem, o sentido de abertura das portas, o
+    número de saídas pelo efetivo.
+- Testes: `tests/test_escape.py` (novo, 8 testes) e o percurso `escape_flow` na janela real.
+
 ## 0.623.0 — 2026-11-16
 
 - **Acústica: sons de percussão e a ficha acústica** (capítulo C, passo 5, de `docs/PLANO-RECURSOS-EM-FALTA.md` — o
