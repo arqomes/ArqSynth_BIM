@@ -76,7 +76,7 @@ def subjects(ctx):
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
            "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": [],
-           "pipe": []}
+           "pipe": [], "gutter": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -244,6 +244,22 @@ def subjects(ctx):
                                           props={"rede": net["system"], "building_use": building_use,
                                                  "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH",
                                                  "velocidade": row["v"]}))
+    # (0.631) the rainwater's gutters: the roof's water against their section and their run's downpipes
+    from ..model import rain_calc
+    try:
+        gutters = rain_calc.gutters(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        gutters = []
+    for g in gutters:
+        obj = ctx.doc.get(g["guid"])
+        if obj is None:
+            continue
+        out["gutter"].append(ms.Subject(
+            "gutter", g["guid"], obj.name or t("verify.kind.gutter"), [g["guid"]], obj.storey,
+            props={"building_use": building_use, "a_demolir": ctx.doc.status_of(g["guid"]) == "DEMOLISH",
+                   "tem_agua": g["run_flow"] > 1e-9,
+                   "uso_caleira": 100.0 * g["flow"] / g["capacity"] if g["capacity"] > 0 else None,
+                   "tubos_queda": float(g["run_downpipes"]), "tubos_necessarios": float(g["run_needed"])}))
     return out
 
 

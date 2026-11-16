@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.631.0 — 2026-11-16
+
+- **Águas pluviais: caleiras e tubos de queda verificados sozinhos** (capítulo F, passo 5, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`). As calhas e os tubos de queda já se desenhavam; agora o programa diz se chegam.
+  - **A água de cada calha.** Cada calha recebe a área (em planta) das águas da cobertura que caem para ela — lida do
+    telhado, não se preenche nada. Num telhado de quatro águas, as quatro calhas somam a planta inteira da cobertura.
+  - **O caudal da chuva** sai da região pluviométrica do DR 23/95, escolhida em Verificação ▸ Regulamentos do
+    projeto… ▸ **Região pluviométrica** (sem escolha conta como A, a maior parte do continente).
+  - **Tabelas ▸ Instalações ▸ Águas pluviais: caleiras e tubos de queda:** uma linha por calha com a cobertura
+    servida, o caudal, a capacidade da caleira, os tubos de queda («2 (precisa de 1)») e o estado.
+  - **No Verificador (pacote «DR 23/95»):** «Caleira com secção para a água da cobertura» e «Tubos de queda para a água
+    das caleiras». As calhas que se juntam nas esquinas contam como uma só volta e partilham os tubos de queda.
+    **Corrigir** põe um tubo de queda em cada ponta da calha.
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 5): a curva da chuva de cada região e as fórmulas de
+    capacidade.
+  - Ainda não: coberturas planas (ralos), a inclinação da caleira, o diâmetro dos tubos de queda à escolha (são de
+    8 cm), a memória descritiva das redes.
+- **Corrigido: resultados de um projeto fechado a aparecerem noutro.** O cálculo das águas (0.617) e as variantes
+  (0.615) guardavam o que tinham calculado identificando o projeto de uma forma que, raramente, podia coincidir com a
+  de um projeto novo — e esse recebia as redes de água (ou os elementos escondidos) do anterior. Passou a haver uma só
+  maneira, segura, de guardar resultados (pelo próprio projeto e pelo seu modelo), usada também nas tabelas da
+  acústica e da térmica, nos caminhos de evacuação e nas águas pluviais — onde um «Novo» podia, em teoria, mostrar
+  os resultados do projeto anterior.
+- Testes: `tests/test_rainwater.py` (novo, 7 testes), `tests/test_kept.py` (novo, 5 testes) e o percurso `rain_flow`
+  na janela real.
+
 ## 0.630.0 — 2026-11-16
 
 - **Elétrica: a ficha eletrotécnica** (capítulo G, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

@@ -1065,6 +1065,11 @@ MEASURES = {
     # (0.614) the structure's pieces, for the SCIE's fire resistance
     # (0.617) a water pipe's velocity (worked out with its network: kept on the subject)
     "pipe": {"velocidade": lambda ctx, s: s.props.get("velocidade")},
+    # (0.631) a rainwater gutter (model/rain_calc.py): how much of its section the roof's water takes (%), its run's
+    # downpipes and how many the run's water asks for
+    "gutter": {"uso_caleira": lambda ctx, s: s.props.get("uso_caleira"),
+               "tubos_queda": lambda ctx, s: s.props.get("tubos_queda"),
+               "tubos_necessarios": lambda ctx, s: s.props.get("tubos_necessarios")},
     "column": {"resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)},
     "beam": {"resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)},
     "window": {                                                                                    # (0.420)

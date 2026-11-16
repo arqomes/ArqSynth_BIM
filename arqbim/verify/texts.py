@@ -118,6 +118,16 @@ STRINGS = {
     "verify.m.resistencia_fogo": ("resistência ao fogo", "fire resistance"),                            # (0.614)
     "verify.m.velocidade": ("velocidade da água", "water velocity"),                                    # (0.617)
     "verify.kind.pipe": ("Tubo", "Pipe"),
+    "verify.kind.gutter": ("Calha", "Gutter"),                                                       # (0.631)
+    "verify.m.uso_caleira": ("água da cobertura na caleira, da sua capacidade", "roof water in the gutter, of what it carries"),
+    "verify.m.tubos_queda": ("tubos de queda", "downpipes"),
+    "verify.m.tubos_necessarios": ("tubos de queda necessários", "downpipes needed"),
+    "verify.fix.downpipes": ("Pôr um tubo de queda em cada ponta desta calha", "Put a downpipe at each end of this gutter"),
+    "verify.settings.rain_region": ("Região pluviométrica (DR 23/95)", "Rainfall region (DR 23/95)"),
+    "verify.settings.rain_tip": ("Do mapa das regiões pluviométricas do regulamento: dela sai a intensidade da chuva "
+                                 "com que se verificam as caleiras e os tubos de queda.",
+                                 "From the regulation's map of rainfall regions: it gives the rain the gutters and "
+                                 "downpipes are checked for."),
     "verify.fix.pipe": ("Passar o tubo para Ø{d} (o diâmetro do seu caudal de cálculo)",
                         "Change the pipe to Ø{d} (the diameter for its design flow)"),
     "verify.kind.column": ("Pilar", "Column"), "verify.kind.beam": ("Viga", "Beam"),

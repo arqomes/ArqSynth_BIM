@@ -24,8 +24,13 @@ CLIMATE_SUMMER = {"": ("(por escolher)", "(to choose)"), "V1": ("V1 — verão a
 ACOUSTIC_ZONES = {"": ("(por escolher: conta como mista)", "(to choose: counts as mixed)"),
                   "mista": ("Zona mista (ou não classificada)", "Mixed zone (or not classified)"),
                   "sensivel": ("Zona sensível", "Sensitive zone")}
+# (0.631) the DR 23/95's rainfall regions (its Anexo IX): the rain the gutters and downpipes are checked for
+RAIN_REGIONS = {"": ("(por escolher: conta como A)", "(to choose: counts as A)"),
+                "A": ("Região A (a maior parte do continente)", "Region A (most of the mainland)"),
+                "B": ("Região B (interior norte)", "Region B (the northern interior)"),
+                "C": ("Região C (zonas de montanha e ilhas)", "Region C (the mountains and the islands)")}
 DEFAULTS = {"country": None, "packs": None, "building_use": "habitacao", "work": "nova", "height": None, "on": True,
-            "climate_winter": "", "climate_summer": "", "acoustic_zone": ""}
+            "climate_winter": "", "climate_summer": "", "acoustic_zone": "", "rain_region": ""}
 
 
 def countries():

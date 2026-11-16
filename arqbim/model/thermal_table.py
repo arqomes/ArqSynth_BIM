@@ -10,9 +10,10 @@ The U's are the ones in the Properties (ifc_data.thermal_transmittance, window_u
 — or written by hand). Read once per state of the document."""
 
 import math
-import weakref
 
-_KEPT = weakref.WeakKeyDictionary()         # document -> ((revision, language, zone), rows)
+from .kept import Kept
+
+_KEPT = Kept()                              # its rows, for a language and a zone, until the document changes
 KINDS = {"exterior": 0, "enu": 1, "ground": 2}
 
 
@@ -57,10 +58,10 @@ def rows(doc):
     except Exception:                                       # noqa: BLE001 (no IFC yet)
         settings = {}
     zone = settings.get("climate_winter") or ""
-    key = (getattr(doc, "revision", 0), lang(), zone)
-    kept = _KEPT.get(doc)
-    if kept is not None and kept[0] == key:
-        return kept[1]
+    key = (lang(), zone)
+    kept = _KEPT.get(doc, key)
+    if kept is not Kept.MISS:
+        return kept
     out = []
     try:
         envelope = thermal_envelope.classify(doc)
@@ -114,11 +115,7 @@ def rows(doc):
                     "area": float(e.OverallWidth or 0.0) * scale * float(e.OverallHeight or 0.0) * scale,
                     "facing": facing(outward, letters), "u": written if written is not None else u,
                     "u_max": "—", "status": ""})
-    try:
-        _KEPT[doc] = (key, out)
-    except TypeError:
-        pass
-    return out
+    return _KEPT.put(doc, out, key)
 
 
 def _type_name(element):

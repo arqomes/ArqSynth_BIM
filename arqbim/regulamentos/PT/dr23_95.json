@@ -2,13 +2,13 @@
   "id": "PT-DR23-95",
   "country": "PT",
   "short": "DR 23/95",
-  "title": "Sistemas prediais de distribuição de água — velocidades de escoamento",
+  "title": "Sistemas prediais de distribuição de água e de drenagem de águas pluviais",
   "instrument": "Decreto Regulamentar n.º 23/95, de 23 de agosto (Regulamento Geral dos Sistemas Públicos e Prediais de Distribuição de Água e de Drenagem de Águas Residuais)",
   "published": "1995-08-23",
   "source": "VALORES POR CONFIRMAR no Diário da República (art. 94.º: velocidades entre 0,5 e 2,0 m/s; Anexo IV: caudais instantâneos; Anexo V: caudais de cálculo). Escritos de memória em 2026-11-16.",
   "status": "em_vigor",
   "fallback": [],
-  "notes": "Só as redes prediais de água fria e quente, nos troços que alimentam aparelhos. O caudal de cada troço vem das ligações do modelo (aparelho → tubo → tê → tubo principal) a partir da entrada da rede; a velocidade, do diâmetro interior do tubo. «Instalações ▸ Dimensionar águas» escolhe os diâmetros.",
+  "notes": "Só as redes prediais de água fria e quente, nos troços que alimentam aparelhos. O caudal de cada troço vem das ligações do modelo (aparelho → tubo → tê → tubo principal) a partir da entrada da rede; a velocidade, do diâmetro interior do tubo. «Instalações ▸ Dimensionar águas» escolhe os diâmetros. Águas pluviais (0.631): cada calha recebe a área em planta das águas da cobertura que caem para ela; o caudal sai da intensidade da chuva da região pluviométrica escolhida nas Definições da verificação (sem escolha: região A); a capacidade da caleira e dos tubos de queda, das fórmulas da EN 12056-3. As calhas que se juntam nas esquinas partilham os tubos de queda.",
   "rules": [
     {
       "id": "PT-DR23-95-94-max", "topic": "aguas.velocidade_max", "article": "art. 94.º",
@@ -25,6 +25,22 @@
       "subject": "pipe", "where": {"a_demolir": false},
       "measure": "velocidade", "min": 0.5, "unit": "m/s", "severity": "warning", "confirmed": false,
       "fix": "Um tubo de diâmetro menor («Dimensionar águas» escolhe-o)."
+    },
+    {
+      "id": "PT-DR23-95-pluviais-caleira", "topic": "aguas.pluviais.caleira", "article": "título V (águas pluviais) — caleiras e algerozes",
+      "title": "Caleira com secção para a água da cobertura",
+      "text": "As caleiras e os algerozes devem ter secção para escoar o caudal de cálculo da área de cobertura que servem (precipitação com período de retorno de 5 anos e duração de 5 minutos da região pluviométrica), sem transbordar.",
+      "subject": "gutter", "where": {"a_demolir": false},
+      "measure": "uso_caleira", "max": 100, "unit": "%", "severity": "error", "confirmed": false,
+      "fix": "Uma caleira de caixa em vez de meia-cana (leva mais do dobro), ou dividir a água por duas caleiras."
+    },
+    {
+      "id": "PT-DR23-95-pluviais-tubos", "topic": "aguas.pluviais.tubos_queda", "article": "título V (águas pluviais) — tubos de queda",
+      "title": "Tubos de queda para a água das caleiras",
+      "text": "Cada conjunto de caleiras deve descarregar em tubos de queda em número e diâmetro suficientes para o caudal de cálculo que recebe.",
+      "subject": "gutter", "where": {"a_demolir": false, "tem_agua": true},
+      "measure": "tubos_queda", "min": "tubos_necessarios", "unit": "", "severity": "error", "confirmed": false,
+      "fix": "Ponha tubos de queda nas pontas da calha (Propriedades da calha ▸ Tubos de queda: Ambos)."
     }
   ]
 }

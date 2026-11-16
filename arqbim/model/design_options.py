@@ -11,6 +11,7 @@ import ifcopenshell.api as api
 
 from ..i18n import t
 from .document import IfcCommand
+from .kept import Kept
 
 KIND = "Variante"
 SET, MAIN = "Conjunto", "Principal"
@@ -39,16 +40,16 @@ def sets(doc):
     return out
 
 
-_HIDDEN = {}                    # id(doc) -> (its IFC, revision, active option, the hidden set)
+_HIDDEN = Kept()                # the hidden set, for an option being edited, until the document changes (0.631)
 
 
 def hidden(doc):
     """The elements no view shows: those of each set's options other than its main one — or, in the set of the option
     being edited, other than that one. Kept until the document changes."""
-    key = (id(getattr(doc, "ifc", None)), getattr(doc, "revision", 0), getattr(doc, "active_option", None))
-    kept = _HIDDEN.get(id(doc))
-    if kept is not None and kept[0] == key:
-        return kept[1]
+    key = getattr(doc, "active_option", None)
+    kept = _HIDDEN.get(doc, key)
+    if kept is not Kept.MISS:
+        return kept
     out = set()
     active = getattr(doc, "active_option", None)
     for options in sets(doc).values():
@@ -57,8 +58,7 @@ def hidden(doc):
         for g, _n, _m, elements in options:
             if g != shown:
                 out.update(elements)
-    _HIDDEN[id(doc)] = (key, out)
-    return out
+    return _HIDDEN.put(doc, out, key)
 
 
 def set_of_option(doc, option):

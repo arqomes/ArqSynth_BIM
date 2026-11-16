@@ -70,6 +70,8 @@ CATEGORIES = {
     "water": ((), ("name", "system_name", "fixtures_n", "qa", "qc", "dn", "velocity", "head_loss", "status")),
     # (0.623) the acoustic sheet: what the RRAE asks of walls, floors and façades, with the estimates
     "sound": ((), ("name", "separation", "protected", "rw", "index", "value_db", "required_db", "status")),
+    # (0.631) the rainwater: a line a gutter (the roof it drains, its flow, what it carries, its downpipes)
+    "rain": ((), ("name", "roof_area", "rain_flow", "gutter_cap", "pipes", "status")),
     # (0.627) the thermal sheet: the envelope's elements with their areas and U's
     "thermal": ((), ("name", "element", "type", "envelope", "area", "facing", "u", "u_max", "status")),
     # (0.616) the design options side by side
@@ -79,7 +81,7 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "water", "thermal", "sound", "keynotes", "phases", "rcd",
+         "rooms", "finishes", "circuits", "electrical", "water", "rain", "thermal", "sound", "keynotes", "phases", "rcd",
          "options", "other")
 ROOMS = ("rooms", "finishes")
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
@@ -100,7 +102,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "qa": "{:.2f} l/s", "qc": "{:.2f} l/s", "velocity": "{:.2f} m/s", "head_loss": "{:.3f} m/m",   # (0.617)
          "drop": "{:.1f} %",                                                                 # (0.618)
          "rw": "{:.0f} dB", "value_db": "{:.0f} dB",                                         # (0.623)
-         "u": "{:.2f} W/m²K"}                                                                # (0.627)
+         "u": "{:.2f} W/m²K",                                                                # (0.627)
+         "roof_area": "{:.2f} m²", "rain_flow": "{:.2f} l/s", "gutter_cap": "{:.2f} l/s"}    # (0.631)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
 EDITABLE = {"name": ("name", None), "length": ("length", ("wall",)), "height": ("height", ("wall",))}
@@ -210,6 +213,8 @@ def counts(doc):
     out["sound"] = len(sound_table.rows(doc))
     from . import thermal_table                        # (0.627)
     out["thermal"] = len(thermal_table.rows(doc))
+    from . import rain_calc                            # (0.631)
+    out["rain"] = len(rain_calc.gutters(doc))
     return out
 
 
@@ -617,6 +622,9 @@ def rows(doc, category, all_options=False):
     if category == "water":                            # (0.617)
         from . import water_calc
         return water_calc.rows(doc)
+    if category == "rain":                             # (0.631)
+        from . import rain_calc
+        return rain_calc.rows(doc)
     if category == "thermal":                          # (0.627)
         from . import thermal_table
         return thermal_table.rows(doc)

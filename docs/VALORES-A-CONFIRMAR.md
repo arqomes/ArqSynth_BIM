@@ -121,6 +121,21 @@ Outros valores do cálculo (prática corrente, não do regulamento): perda de ca
 0,000134 nos plásticos); acessórios contados como 20 % de comprimento a mais; diâmetro interior dos tubos multicamada
 Ø16 → 12 mm, Ø20 → 16, Ø25 → 20, Ø32 → 26, Ø40 → 32.
 
+Águas pluviais (0.631, `arqbim/core/rainwater.py`; regras «pluviais» do pacote DR 23/95):
+
+| O quê | Valor | Fonte a conferir |
+|---|---|---|
+| Intensidade da chuva, região A | I = 259,26 · t^(−0,562) mm/h (T = 5 anos) | DR 23/95, Anexo IX |
+| Região B / região C | 0,8 × / 1,2 × a da região A | idem |
+| Duração da chuva | 5 minutos (dá 105 mm/h na região A) | idem |
+| Coeficiente de escoamento da cobertura | 1,0 | idem |
+| Caleira meia-cana, em nível | Q = 0,9 × 2,78·10⁻⁵ × A^1,25 l/s (A em mm²) | EN 12056-3 |
+| Caleira de outra secção | Q = 0,9 × 3,48·10⁻⁵ × A^1,25 l/s | EN 12056-3 |
+| Tubo de queda (Wyly–Eaton) | Q = 2,5·10⁻⁴ × k^(−1/6) × d^(8/3) × f^(5/3) l/s, k = 0,25 mm, f = 0,33 | EN 12056-3 |
+
+Por conferir também: que concelhos são de cada região; as dimensões das calhas do programa (15 × 10 cm) e o tubo de
+queda de 8 cm.
+
 ## 6. Elétrica — queda de tensão (`arqbim/ifc/circuits.py`)
 
 Conferir nas **RTIEBT** (Portaria 949-A/2006), secção 525.

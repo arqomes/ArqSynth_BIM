@@ -16,12 +16,15 @@ with no free end, is not worked out («sem entrada»)."""
 import ifcopenshell.util.element as ue
 
 from ..core import water_supply as ws
+from .kept import Kept
 
 SYSTEMS = ("cold", "hot")
 ENTRY = "Entrada"                   # a pipe's parameter: "start" | "end" — the water comes in by that end of it
 # a pipe's inner diameter (mm) by its nominal outer one (mm): multilayer / PEX — else 80 % of it
 INNER = {16: 12.0, 20: 16.0, 25: 20.0, 32: 26.0, 40: 32.0, 50: 40.8, 63: 51.4}
-_KEPT = {}
+# (0.631) what was worked out last (model/kept.py: by the document itself and its IFC, not by id(doc) — an address is
+# used again by a new document, whose revision may be the same: a new project took the networks of one already closed)
+_KEPT = Kept()
 
 
 def inner_diameter(outer):
@@ -99,10 +102,9 @@ def networks(doc):
     """[{"system", "pipes": {guid: {...}}, "fixtures": {guid: {...}}, "entry": (pipe guid, port index) or None,
     "why": "" | "no_entry" | "ring"}] — every cold / hot water network of the model."""
     ifc = doc.ifc
-    key = (id(ifc), getattr(doc, "revision", 0))
-    kept = _KEPT.get(id(doc))
-    if kept is not None and kept[0] == key:
-        return kept[1]
+    kept = _KEPT.get(doc)
+    if kept is not Kept.MISS:
+        return kept
     out = []
     try:
         seen = set()
@@ -120,8 +122,7 @@ def networks(doc):
             out.append(_network(doc, system, members))
     except RuntimeError:                                  # (the IFC still being read)
         return []
-    _KEPT[id(doc)] = (key, out)
-    return out
+    return _KEPT.put(doc, out)
 
 
 def _network(doc, system, members):

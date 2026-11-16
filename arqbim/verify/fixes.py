@@ -141,6 +141,23 @@ def _pipe(doc, finding):
     return t("verify.fix.pipe", d="{:.0f}".format(spec.profile[0] * 1000.0)), do
 
 
+def _downpipes(doc, finding):
+    """(0.631) A run of gutters with too few downpipes (or none): this gutter given one at each end — when it has not
+    both already."""
+    from ..model import bim
+    guid = finding.subject.id
+    try:
+        now = doc.ifc.gutter_downpipes(guid)
+    except Exception:                                   # noqa: BLE001
+        return None
+    if now == "ambos":
+        return None
+
+    def do():
+        bim.set_gutter(doc, guid, downpipes="ambos")
+    return t("verify.fix.downpipes"), do
+
+
 def fix_for(doc, finding):
     """(words saying what it does, do()) for a failing finding with one answer, else None."""
     if finding is None:
@@ -150,6 +167,8 @@ def fix_for(doc, finding):
         return _wall_u(doc, finding)
     if finding.status == "fail" and rule.measure == "dntw" and finding.subject.kind == "wall":      # (0.621)
         return _wall_sound(doc, finding)
+    if finding.status == "fail" and rule.measure == "tubos_queda" and finding.subject.kind == "gutter":   # (0.631)
+        return _downpipes(doc, finding)
     if finding.status == "fail" and rule.measure == "velocidade" and finding.subject.kind == "pipe":
         return _pipe(doc, finding)
     # (0.614) a fire resistance short or not given: the one asked for, recorded

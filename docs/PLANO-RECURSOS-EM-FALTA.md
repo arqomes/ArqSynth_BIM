@@ -270,7 +270,9 @@ Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores �
    - Caudais de descarga, ramais pelo aparelho, tubos de queda pela taxa de ocupação, coletores pela inclinação e
      pelo enchimento.
    - Os mesmos botões e cores.
-5. **Águas pluviais.**
+5. **Águas pluviais.** (0.631.0: a área de cada calha lida do telhado, o caudal pela região pluviométrica, a
+   capacidade de caleiras e tubos de queda, a tabela, as regras e o Corrigir; faltam as coberturas planas, o diâmetro
+   dos tubos à escolha e a memória descritiva)
    - A área de cada água da cobertura (já se conhece) × a intensidade da chuva da região → as caleiras (a calha
      meia-cana da 0.432 já existe) e os tubos de queda.
    - A memória descritiva e de cálculo das redes em PDF, com os quadros por troço.

@@ -1005,6 +1005,7 @@ def bim_flow():
     escape_flow()                     # (0.624)
     bath_volumes_flow()               # (0.628)
     unifilar_flow()                   # (0.629)
+    rain_flow()                       # (0.631)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13896,6 +13897,71 @@ def unifilar_flow():
     check("ficha_eletrotecnica", os.path.getsize(pdf_path) > 5000 and "C4" in page and "Quantidades" in page
           and "Potência a contratar" in page and win.ribbon_item("electrical_sheet") is not None,
           "pdf={} bytes".format(os.path.getsize(pdf_path)))
+
+def rain_flow():
+    """0.631 — the rainwater: a hipped roof with a gutter along each eave and no downpipe. The Tables panel's «Águas
+    pluviais: caleiras e tubos de queda»: a line a gutter, «sem tubo de queda»; the Verifier's «Tubos de queda para a
+    água das caleiras» fails, «Corrigir» puts a downpipe at each end of the gutter: all four pass (one run round the
+    building). The region in the settings' dialog. Captured: 631_pluviais.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import rain_calc
+    from arqbim.ui.verify_settings import VerifySettings
+    from arqbim.verify import check as vcheck
+    from arqbim.verify import fixes as vfixes
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    for a, b in (((0, 0), (10, 0)), ((10, 0), (10, 6)), ((10, 6), (0, 6)), ((0, 6), (0, 0))):
+        B.add_wall(doc, np.array(a + (0.0,), dtype=float), np.array(b + (0.0,), dtype=float), spec, height=3.0)
+    roof = B.add_roof(doc, [(-0.1, -0.1), (10.1, -0.1), (10.1, 6.1), (-0.1, 6.1)],
+                      next(s for s in catalog.types() if s.kind == "roof"))
+    for a, b, out in B.roof_eaves(doc, roof):
+        B.add_gutter(doc, a, b, out, shape="meia_cana")
+    settings = dict(vproject.settings(doc))
+    settings.update(country="PT")
+    doc.ifc.set_verify_settings(settings)
+    doc.revision = getattr(doc, "revision", 0) + 1
+    pump(400)
+    win.set_module("quantities")
+    pump(400)
+    tables = win.tables_panel
+    entry = tables.item_for("rain")
+    lines, cells = 0, []
+    if entry is not None:
+        tables.tree.setCurrentItem(entry)
+        tables._open(entry)
+        pump(500)
+        table = win.schedules_panel.table
+        lines = table.rowCount() if win.table_shown() else 0
+        cells = [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                 if table.item(r, c) is not None]
+    shot("631_pluviais.png")
+    areas = sum(g["area"] for g in rain_calc.gutters(doc))
+    check("tabela_pluviais", entry is not None and lines == 4 and "sem tubo de queda" in cells
+          and any(x.endswith("l/s") for x in cells) and abs(areas - 11.2 * 7.2) < 0.5,
+          "linhas={} área={:.2f} células={}".format(lines, areas, cells[:12]))
+    key(Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
+    pump(200)
+    win.set_module("project")
+    pump(200)
+    failing = [f for f in vcheck.check(doc, vproject.settings(doc)).findings
+               if f.rule.id == "PT-DR23-95-pluviais-tubos" and f.status == "fail"]
+    fix = vfixes.fix_for(doc, failing[0]) if failing else None
+    if fix is not None:
+        fix[1]()
+        pump(500)
+    after = [f.status for f in vcheck.check(doc, vproject.settings(doc)).findings
+             if f.rule.id == "PT-DR23-95-pluviais-tubos"]
+    dialog = VerifySettings(win, vproject.settings(doc), 3.0)
+    regions = dialog.rain.count()
+    dialog.rain.setCurrentIndex(dialog.rain.findData("C"))
+    chosen = dialog.values().get("rain_region")
+    dialog.deleteLater()
+    check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
+          and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
 
 def clashes_flow():
     """0.149–0.150 — BIM ▸ Detetar conflitos…: a pipe through a beam; Procurar: one clash, «Novo»; «Ver» selects the

@@ -54,6 +54,12 @@ class VerifySettings(QtWidgets.QDialog):
         self.acoustic.setCurrentIndex(max(0, self.acoustic.findData(settings.get("acoustic_zone") or "")))
         self.acoustic.setToolTip(t("verify.settings.acoustic_tip"))
         form.addRow(t("verify.settings.acoustic_zone"), self.acoustic)
+        self.rain = QtWidgets.QComboBox()                 # (0.631) the rain the gutters are checked for
+        for k in project.RAIN_REGIONS:
+            self.rain.addItem(project.label(project.RAIN_REGIONS, k, language), k)
+        self.rain.setCurrentIndex(max(0, self.rain.findData(settings.get("rain_region") or "")))
+        self.rain.setToolTip(t("verify.settings.rain_tip"))
+        form.addRow(t("verify.settings.rain_region"), self.rain)
         self.height = QtWidgets.QLineEdit("" if settings.get("height") is None else
                                           "{:.2f}".format(settings["height"]).replace(".", decimal_sep()))
         self.height.setPlaceholderText(t("verify.settings.height_auto", h=check_mod.number(auto_height, "m")))
@@ -225,6 +231,7 @@ class VerifySettings(QtWidgets.QDialog):
                 "model_warnings": self.model_warnings.isChecked(),                  # (0.431)
                 "climate_winter": self.winter.currentData() or "",                  # (0.609)
                 "acoustic_zone": self.acoustic.currentData() or "",                 # (0.622)
+                "rain_region": self.rain.currentData() or "",                       # (0.631)
                 "climate_summer": self.summer.currentData() or ""}
 
 

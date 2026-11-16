@@ -4988,6 +4988,15 @@ _STRINGS = {
     "sched.col.head_loss": ("Perda de carga", "Head loss"),
     # (0.623) the acoustic sheet
     "sched.cat.sound": ("Acústica: verificação (RRAE)", "Acoustics: check (RRAE)"),
+    # (0.631) the rainwater
+    "sched.cat.rain": ("Águas pluviais: caleiras e tubos de queda", "Rainwater: gutters and downpipes"),
+    "sched.col.roof_area": ("Cobertura servida", "Roof drained"), "sched.col.rain_flow": ("Caudal da chuva", "Rain's flow"),
+    "sched.col.gutter_cap": ("Capacidade da caleira", "Gutter carries"),
+    "sched.col.pipes": ("Tubos de queda", "Downpipes"),
+    "rain.pipes": ("{n} (precisa de {need})", "{n} (needs {need})"),
+    "rain.small_gutter": ("caleira pequena para esta água", "gutter too small for this water"),
+    "rain.few_pipes": ("faltam tubos de queda", "too few downpipes"),
+    "rain.no_pipes": ("sem tubo de queda", "no downpipe"),
     # (0.627) the thermal sheet
     "sched.cat.thermal": ("Térmica: envolvente (REH)", "Thermal: envelope (REH)"),
     "sched.col.element": ("Elemento", "Element"), "sched.col.envelope": ("Envolvente", "Envelope"),

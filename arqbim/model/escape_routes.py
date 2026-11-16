@@ -10,16 +10,17 @@ once per state of the document."""
 
 import heapq
 import math
-import weakref
 from dataclasses import dataclass, field
 
 import numpy as np
+
+from .kept import Kept
 
 STEPS = (0.12, 0.2, 0.3, 0.45, 0.65)        # m from a door's middle, across it: the first that is inside the room
 STAIR_REACH = 2.5                           # m: a stair's middle this near a room is reached from it
 MANY = 60                                   # corners: a room with more is simplified before its corners are joined
 SPACING, MOST_STARTS = 0.75, 240            # m between the points along a room's walls a way may start from; how many
-_KEPT = weakref.WeakKeyDictionary()         # document -> (revision, {room GlobalId: Route})
+_KEPT = Kept()                              # {room GlobalId: Route}, until the document changes (model/kept.py)
 
 
 @dataclass
@@ -122,21 +123,16 @@ def _stairs(doc):
 
 def routes(doc):
     """{room GlobalId: Route} of the rooms that are inside (not a balcony, a courtyard)."""
-    revision = getattr(doc, "revision", 0)
     kept = _KEPT.get(doc)
-    if kept is not None and kept[0] == revision:
-        return kept[1]
+    if kept is not Kept.MISS:
+        return kept
     from ..verify import reader
     try:
         facts = reader.read(doc)
     except RuntimeError:                                    # (the IFC still being read)
         return {}
     out = _routes(doc, facts) if facts.rooms else {}
-    try:
-        _KEPT[doc] = (revision, out)
-    except TypeError:
-        pass
-    return out
+    return _KEPT.put(doc, out)
 
 
 RULE = "distancia_saida"                    # the Verifier's measure of a way out's length

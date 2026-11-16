@@ -10,9 +10,10 @@ asked beside it —
 The numbers are the Verifier's own measures (verify/measures.py): the table and the Verifier never disagree. It lists
 what there is whatever the country's packs chosen. Read once per state of the document."""
 
-import weakref
 
-_KEPT = weakref.WeakKeyDictionary()         # document -> ((revision, language, zone), rows)
+from .kept import Kept
+
+_KEPT = Kept()                              # its rows, for a language and a zone, until the document changes
 
 
 def _name(doc, guid, fallback=""):
@@ -42,10 +43,10 @@ def rows(doc):
     except Exception:                                       # noqa: BLE001 (no IFC yet)
         settings = {}
     zone = settings.get("acoustic_zone") or "mista"
-    key = (getattr(doc, "revision", 0), lang(), zone)
-    kept = _KEPT.get(doc)
-    if kept is not None and kept[0] == key:
-        return kept[1]
+    key = (lang(), zone)
+    kept = _KEPT.get(doc, key)
+    if kept is not Kept.MISS:
+        return kept
     out = []
     try:
         facts = reader.read(doc)
@@ -90,8 +91,7 @@ def rows(doc):
                     value = ms.sound_lntw(ctx, guid, "commerce" if commerce else None)
                     bound = asked["impact_commerce"] if commerce else asked["impact"]
                     line(guid, "impact_" + kind, rooms_under[0], None, "L'nT,w", value, bound, False)
-    _KEPT[doc] = (key, out)
-    return out
+    return _KEPT.put(doc, out, key)
 
 
 def _one_room(ctx, guid, kind, room_guid):
