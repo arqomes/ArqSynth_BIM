@@ -1690,6 +1690,16 @@ def _electrical_sheet(a):
     a.poly([(26, 13), (20.5, 22), (24.5, 22), (22, 30), (29.5, 19.5), (25.5, 19.5), (28, 13)], "yellow", "ink", 0.8)
 
 
+def _fire_sheet(a):
+    """(0.632) The fire safety data: a page with a flame over it."""
+    _report(a, 3, 3)
+    path = QtGui.QPainterPath(QtCore.QPointF(25, 12))
+    path.cubicTo(31, 18, 31, 25, 25, 30)
+    path.cubicTo(19, 26, 19, 21, 22.5, 18)
+    path.cubicTo(23, 21, 25, 20, 25, 12)
+    a.path(path, "red", "ink", 0.8)
+
+
 def _verify_panel(a):
     a.poly([(4, 3), (24, 3), (24, 29), (4, 29)], "paper")
     for k in range(3):
@@ -2605,6 +2615,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "structure_validation": _structure_validation,                                     # (0.619)
          "escape_routes": _escape_routes,                                                   # (0.624)
          "electrical_sheet": _electrical_sheet,                                             # (0.630)
+         "fire_sheet": _fire_sheet,                                                         # (0.632)
          "verify_panel": _verify_panel, "verify_settings": _verify_settings, "verify_sheet": _verify_sheet,
          "rules_editor": _rules_editor, "check_ifc": _check_ifc, "check_ids": _check_ids,
          "missing_data": _missing_data,

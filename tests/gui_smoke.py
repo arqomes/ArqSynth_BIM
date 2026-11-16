@@ -13805,7 +13805,20 @@ def escape_flow():
     pump(300)
     check("caminhos_desligados", not item.isChecked() and not getattr(vp, "_escape_objects", ())
           and not doc.view_settings(plan_view).escape and win.drawing_key("plan", doc.active_storey) != key_on, drawn())
-
+    # (0.632) Analisar ▸ Dados para a ficha de segurança…: the category, the structure, the ways out as a PDF and a page
+    pdf_path, html_path = os.path.join(OUT, "632_seguranca.pdf"), os.path.join(OUT, "632_seguranca.html")
+    for path in (pdf_path, html_path):
+        if os.path.exists(path):
+            os.remove(path)
+    win.fire_sheet(pdf_path)
+    pump(300)
+    win.fire_sheet(html_path)
+    pump(200)
+    with open(html_path, encoding="utf-8") as f:
+        page = f.read()
+    check("dados_ficha_de_seguranca", os.path.getsize(pdf_path) > 5000 and "1.ª categoria" in page
+          and "Caminhos de evacuação" in page and "Loja" in page and "30 m" in page
+          and win.ribbon_item("fire_sheet") is not None, "pdf={} bytes".format(os.path.getsize(pdf_path)))
 
 def bath_volumes_flow():
     """0.628 — the bathrooms' electrical volumes: a bathroom with a bath and a socket 30 cm beside it. The plan draws,

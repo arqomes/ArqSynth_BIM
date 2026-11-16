@@ -32,6 +32,7 @@ class Route:
     exit: str = None                        # the GlobalId of the door or stair it ends at
     kind: str = None                        # "door" | "stair"
     exits: int = 0                          # how many ways out can be reached from the room
+    reach: tuple = ()                       # (0.632) …which: ((GlobalId, "door" | "stair"), …)
 
 
 def _reflex(ring):
@@ -256,8 +257,8 @@ def _routes(doc, facts):
         for b, _step in others:
             group[root(a)] = root(b)
     reached = {}
-    for index, (guid, _kind, _end) in exits.items():
-        reached.setdefault(root(index), set()).add(guid)
+    for index, (guid, kind, _end) in exits.items():
+        reached.setdefault(root(index), set()).add((guid, kind))
     out = {}
     for g, room in facts.rooms.items():
         if g not in areas or room.external:
@@ -285,5 +286,6 @@ def _routes(doc, facts):
         guid, kind, end = exits[last]
         if end != points[-1]:
             points.append(end)
-        out[g] = Route(g, room.storey, points, round(metres, 2), guid, kind, len(reached.get(root(last), ())))
+        ways_out = tuple(sorted(reached.get(root(last), ())))
+        out[g] = Route(g, room.storey, points, round(metres, 2), guid, kind, len(ways_out), ways_out)
     return out

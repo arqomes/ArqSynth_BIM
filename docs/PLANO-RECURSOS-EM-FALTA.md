@@ -214,7 +214,9 @@ Fonte: DL 220/2008 (alterado pelos DL 224/2015 e 95/2019) e RT-SCIE (Portaria 15
    - extintores, sinalização e iluminação de emergência, deteção, botões de alarme, bocas de incêndio;
    - classes IFC `IfcFireSuppressionTerminal`, `IfcAlarm`, `IfcSensor`, `IfcLightFixture` (emergência);
    - símbolos normalizados na planta.
-5. **Peças de SCIE.** Modelo de vista «Segurança contra incêndio» (compartimentos coloridos, caminhos, símbolos,
+5. **Peças de SCIE.** (0.632.0: Analisar ▸ Dados para a ficha de segurança… — categoria, estrutura e caminhos de
+   evacuação num PDF, para preencher o impresso; a planta com os caminhos já se imprime desde a 0.625. Faltam o
+   impresso oficial da ANEPC, por combinar com o dono, e o modelo de vista «Segurança contra incêndio») Modelo de vista «Segurança contra incêndio» (compartimentos coloridos, caminhos, símbolos,
    legenda) e a **ficha de segurança** da 1.ª categoria preenchida a partir do modelo, em PDF.
 6. **Acessos dos bombeiros** (vias, fachadas acessíveis, pontos de penetração), medidos no lote do Verificador
    (0.423).

@@ -113,7 +113,7 @@ PANELS = {
     "analyze": (("analysis", ("analyse", ("analytical", "actions", "show_analytical"), ("moments", "verify_ec2"))),
                 ("documents", (("rebar_schedule", "structure_quantities", "calc_report"), "steel_report",
                                "structure_validation")),                             # (0.521; 0.619: the validation)
-                ("check", ("verify_panel", "escape_routes", ("verify_settings", "verify_sheet", "rules_editor"),
+                ("check", ("verify_panel", "escape_routes", "fire_sheet", ("verify_settings", "verify_sheet", "rules_editor"),
                            ("check_ifc", "check_ids", "missing_data")))),               # (0.425, 0.426)
     "massing": (("select", ("select",)),
                 ("image", ("import_image", "calibrate_image")),

@@ -4849,6 +4849,78 @@ _STRINGS = {
     "act.structure_validation": ("Relatório de validação…", "Validation report…"),
     # (0.624) the ways out
     "act.escape_routes": ("Caminhos de evacuação", "Ways out"),
+    # (0.632) fire safety: the model's data for the safety sheet
+    "act.fire_sheet": ("Dados para a ficha de segurança…", "Data for the fire safety sheet…"),
+    "tip.fire_sheet": ("Um documento (PDF ou HTML) com o que o modelo já sabe para a ficha de segurança contra "
+                       "incêndio: utilização-tipo e categoria de risco, resistência ao fogo da estrutura e caminhos de "
+                       "evacuação. Não é o impresso oficial: são os dados para o preencher.",
+                       "A document (PDF or HTML) with what the model already knows for the fire safety sheet: use-type "
+                       "and risk category, the structure's fire resistance and the ways out. Not the official form: "
+                       "the data to fill it in."),
+    "info.fire_sheet": ("Dados para a ficha de segurança gravados em {f}.", "Fire safety data saved to {f}."),
+    "info.fire_sheet_none": ("Ainda não há o que dizer: desenhe a estrutura ou ponha os ambientes.",
+                             "Nothing to say yet: draw the structure or place the rooms."),
+    "fsheet.title": ("Segurança contra incêndio: dados do modelo", "Fire safety: the model's data"),
+    "fsheet.intro": ("Projeto: {project}. ArqSynth BIM {version}. Lido do modelo como está: pisos, elementos, "
+                     "ambientes e portas.",
+                     "Project: {project}. ArqSynth BIM {version}. Read from the model as it is: storeys, elements, "
+                     "rooms and doors."),
+    "fsheet.not_official": ("Este documento não é a ficha de segurança oficial: junta os dados do modelo para a "
+                            "preencher. Os valores do regulamento estão por confirmar.",
+                            "This document is not the official safety sheet: it gathers the model's data to fill it "
+                            "in. The regulation's values are to confirm."),
+    "fsheet.building": ("Edifício", "Building"),
+    "fsheet.row.use": ("Utilização-tipo", "Use-type"), "fsheet.row.height": ("Altura (piso mais alto acima do plano "
+                                                                             "de referência)",
+                                                                             "Height (highest storey over the "
+                                                                             "reference plane)"),
+    "fsheet.row.storeys": ("Pisos", "Storeys"), "fsheet.row.category": ("Categoria de risco", "Risk category"),
+    "fsheet.use.habitacao": ("I — Habitacional", "I — Dwellings"),
+    "fsheet.use.comercio": ("VIII — Comercial (categoria pelo efetivo: por fazer)", "VIII — Shops"),
+    "fsheet.use.misto": ("Mista: habitação e comércio (categoria por utilização-tipo: por fazer)", "Mixed"),
+    "fsheet.below": ("{n} abaixo do plano de referência", "{n} below the reference plane"),
+    "fsheet.category": ("{n}.ª categoria", "category {n}"),
+    "fsheet.category_none": ("por determinar (só a habitação está feita)", "not worked out (dwellings only so far)"),
+    "fsheet.category_why": ("A categoria sai da altura e dos pisos abaixo do plano de referência (o piso à cota 0): "
+                            "até 9 m e 1 piso abaixo, 1.ª; até 28 m e 3, 2.ª; até 50 m e 5, 3.ª; mais, 4.ª.",
+                            "The category goes by the height and the storeys below the reference plane (the storey at "
+                            "level 0): up to 9 m and 1 below, 1st; 28 m and 3, 2nd; 50 m and 5, 3rd; more, 4th."),
+    "fsheet.structure": ("Resistência ao fogo da estrutura", "The structure's fire resistance"),
+    "fsheet.col.kind": ("Elementos", "Elements"), "fsheet.col.count": ("Quantos", "How many"),
+    "fsheet.col.asked": ("Exigido", "Asked"), "fsheet.col.enough": ("Cumprem", "Enough"),
+    "fsheet.col.short": ("Abaixo", "Short"), "fsheet.col.none": ("Sem valor", "No value"),
+    "fsheet.kind.column": ("Pilares", "Columns"), "fsheet.kind.beam": ("Vigas", "Beams"),
+    "fsheet.kind.slab": ("Lajes", "Slabs"), "fsheet.kind.wall": ("Paredes resistentes", "Load-bearing walls"),
+    "fsheet.structure_note": ("A resistência lê-se da propriedade «Resistência ao fogo» de cada elemento ou do seu "
+                              "tipo. «Sem valor»: ainda não foi escrita — na Verificação, «Corrigir todos» regista o "
+                              "exigido em todos os tipos; confirme que a solução construtiva o garante.",
+                              "The resistance is read from each element's (or its type's) «Fire rating». «No value»: "
+                              "not written yet — in the Verifier, «Fix all» records what is asked on every type; make "
+                              "sure the construction gives it."),
+    "fsheet.routes": ("Caminhos de evacuação", "Ways out"),
+    "fsheet.exits": ("{storey}: {doors} saída(s) para o exterior, {stairs} escada(s) como saída do piso.",
+                     "{storey}: {doors} way(s) out to the outside, {stairs} stair(s) as the storey's way out."),
+    "fsheet.col.storey": ("Piso", "Storey"), "fsheet.col.room": ("Compartimento", "Room"),
+    "fsheet.col.distance": ("Distância até à saída", "Distance to the way out"),
+    "fsheet.col.ways": ("Saídas", "Ways out"), "fsheet.col.most": ("Máximo", "Most"),
+    "fsheet.col.check": ("Verificação", "Check"),
+    "fsheet.no_way": ("sem saída (sem porta)", "no way out (no door)"),
+    "fsheet.routes_note": ("A distância mede-se do ponto mais afastado do compartimento, pelas portas, até uma porta "
+                           "para o exterior (ou até às escadas, num piso sem ela). O máximo aplica-se aos "
+                           "compartimentos que não são de um fogo; «—»: nada se exige. Para as ver na planta: Analisar "
+                           "▸ Caminhos de evacuação.",
+                           "The distance is measured from the room's farthest point, through the doors, to a door to "
+                           "the outside (or to the stairs, on a storey without one). The most applies to rooms that "
+                           "are in no dwelling; «—»: nothing asked. To see them in the plan: Analyse ▸ Ways out."),
+    "fsheet.missing": ("O que este documento não tem", "What this document does not have"),
+    "fsheet.missing_text": ("As outras utilizações-tipo e o efetivo; a compartimentação e as portas corta-fogo; a "
+                            "reação ao fogo dos materiais; os equipamentos (extintores, sinalização, iluminação de "
+                            "emergência, deteção); as larguras em unidades de passagem; os acessos dos bombeiros. O "
+                            "projeto ou a ficha de segurança são do técnico responsável.",
+                            "The other use-types and the number of people; compartments and fire doors; the "
+                            "materials' reaction to fire; the equipment (extinguishers, signs, emergency lighting, "
+                            "detection); the widths in passage units; the firemen's access. The project or the "
+                            "safety sheet is the responsible professional's."),
     "props.view_escape": ("Caminhos de evacuação", "Ways out"),
     "tip.escape_routes": ("Desenha, de cada compartimento, o caminho a pé mais curto até à saída — pelas portas, do "
                           "canto mais afastado — com a distância escrita. A vermelho os que passam o máximo do "

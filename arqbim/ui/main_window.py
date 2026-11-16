@@ -816,6 +816,8 @@ class MainWindow(QtWidgets.QMainWindow):
                                               lambda: self.show_escape_routes(self.act_escape_routes.isChecked()),
                                               checkable=True)
         self.act_escape_routes.setToolTip(t("tip.escape_routes"))
+        self.act_fire_sheet = self._action(t("act.fire_sheet"), lambda: self.fire_sheet())                  # (0.632)
+        self.act_fire_sheet.setToolTip(t("tip.fire_sheet"))
         self.act_verify_sheet = self._action(t("act.verify_sheet"), lambda: self.verify_sheet())          # (0.425)
         self.act_rules_editor = self._action(t("act.rules_editor"), lambda: self.rules_editor())          # (0.426)
         self.act_check_ids = self._action(t("act.check_ids"), lambda: self.check_ids())
@@ -7660,6 +7662,38 @@ class MainWindow(QtWidgets.QMainWindow):
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self.message(t("info.calc_report_saved", f=os.path.basename(path)))
+        return path
+
+    def fire_sheet(self, path=None):
+        """(0.632) Analisar ▸ Dados para a ficha de segurança…: what the model knows for the fire safety sheet (the
+        risk category, the structure's fire resistance, the ways out) as an HTML page or a PDF (by the file's
+        extension). Returns its path, or None."""
+        from ..model import fire_sheet as sheet
+        self.tool.cancel()
+        try:
+            page = sheet.report_html(self.doc, __version__)
+        except RuntimeError:                               # (the IFC still being read)
+            page = None
+        if page is None:
+            self.message(t("info.fire_sheet_none"), warning=True)
+            return None
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, t("report.save"), os.path.join(_documents_dir(), t("fsheet.title").replace(":", " —") + ".pdf"),
+                "PDF (*.pdf);;HTML (*.html)")
+            if not path:
+                return None
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            if path.lower().endswith(".pdf"):
+                from .report_pdf import html_to_pdf
+                html_to_pdf(page, path)
+            else:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(page)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.message(t("info.fire_sheet", f=os.path.basename(path)))
         return path
 
     def show_escape_routes(self, on=True):

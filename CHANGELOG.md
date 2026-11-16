@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.632.0 — 2026-11-16
+
+- **Incêndio: os dados do modelo para a ficha de segurança** (capítulo D, passo 5, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`). **Analisar ▸ Dados para a ficha de segurança…** grava um PDF (ou HTML) com o que
+  o modelo já sabe:
+  - **Edifício:** a utilização-tipo, a altura, os pisos e a **categoria de risco**, com o porquê;
+  - **Resistência ao fogo da estrutura:** pilares, vigas, lajes e paredes resistentes — quantos são, o exigido (R 30,
+    REI 60…), quantos cumprem, quantos ficam abaixo e quantos ainda não têm valor escrito;
+  - **Caminhos de evacuação:** em cada piso as saídas para o exterior e as escadas; em cada compartimento a distância
+    até à saída, as saídas que alcança, o máximo (onde se exige) e Cumpre / Não cumpre; os compartimentos sem porta
+    aparecem como «sem saída»;
+  - no fim, **o que o documento não tem** (equipamentos, compartimentação, reação ao fogo, unidades de passagem…).
+  - **Não é o impresso oficial:** são os dados para o preencher — está escrito no topo do documento. O modelo oficial
+    da ANEPC fica por combinar.
+- Testes: `tests/test_fire_sheet.py` (novo, 6 testes) e a verificação `dados_ficha_de_seguranca` na janela real.
+
 ## 0.631.0 — 2026-11-16
 
 - **Águas pluviais: caleiras e tubos de queda verificados sozinhos** (capítulo F, passo 5, de
