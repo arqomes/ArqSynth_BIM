@@ -25511,6 +25511,29 @@ def envelope_flow():
     shot("626_corrigir_todos.png")
     check("corrigir_todos", shown and words == "Corrigir todos (3)" and max(fixed) < 0.60 and undone == before
           and max(before) > 1.0, "botão={} «{}» antes={} depois={} desfeito={}".format(shown, words, before, fixed, undone))
+    # (0.627) the thermal sheet in the Tables panel: «Térmica: envolvente (REH)» — the envelope's walls with their
+    # areas, their U and the highest U of the zone, «Cumpre» / «Não cumpre»
+    win.set_module("quantities")
+    pump(400)
+    tables = win.tables_panel
+    entry = tables.item_for("thermal")
+    lines, cells = 0, []
+    if entry is not None:
+        tables.tree.setCurrentItem(entry)
+        tables._open(entry)
+        pump(500)
+        table = win.schedules_panel.table
+        lines = table.rowCount() if win.table_shown() else 0
+        cells = [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                 if table.item(r, c) is not None]
+    shot("627_tabela_termica.png")
+    check("tabela_termica", entry is not None and lines >= 4 and "≤ 0,60" in cells and "Não cumpre" in cells
+          and "Cumpre" in cells and any("espaço não útil" in x for x in cells) and any("W/m²K" in x for x in cells),
+          "linhas={} células={}".format(lines, cells[:20]))
+    key(Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
+    pump(200)
+    win.set_module("project")
+    pump(200)
 
 
 def design_options_flow():

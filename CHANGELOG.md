@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.627.0 — 2026-11-16
+
+- **Térmica: o quadro da envolvente** (capítulo B, passo 6 — a ficha —, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  **Tabelas ▸ Regulamentos ▸ Térmica: envolvente (REH)**: uma linha por cada elemento da envolvente térmica, como o
+  quadro que o licenciamento pede —
+  - cada **parede, cobertura e pavimento** da envolvente (em contacto com o exterior, com espaço não útil ou com o
+    solo — a mesma leitura do «Colorir por ▸ Envolvente térmica»), com o tipo, a **área** e o **U**;
+  - cada **vão envidraçado** para o exterior, com a área, a **orientação** (N, NE, E… — o norte é o da planta) e o Uw;
+  - com a zona climática de inverno escolhida (Verificação ▸ Regulamentos do projeto…), o **U máximo** ao lado de
+    cada parede exterior e cobertura e **Cumpre / Não cumpre**.
+  - Exporta para Excel e PDF e põe-se numa folha, como as outras tabelas.
+  - Ainda não: o fator solar e as proteções dos vãos, as pontes térmicas lineares, o U de referência.
+- **Modelos da suite (Arquivo Modelo) no Windows:** dois programas a gravar modelos ao mesmo tempo podiam, raramente,
+  dar «acesso negado» (o ficheiro de cadeado acabado de largar por um ficava recusado ao outro por um instante). O
+  programa passa a esperar por ele; e ler as definições nesse instante já não as dá como vazias.
+- Testes: `tests/test_thermal.py` (a tabela, a orientação) e a verificação `tabela_termica` na janela real.
+
 ## 0.626.0 — 2026-11-16
 
 - **Verificação: «Corrigir todos»** (capítulo D, passo 2 — «aplicar o exigido de uma vez» —, e vale para todas as

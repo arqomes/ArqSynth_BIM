@@ -129,7 +129,8 @@ para os materiais. Tudo «a confirmar» com o texto publicado.
    - Lineares: os valores de ψ da tabela por defeito, por tipo de ligação, contados pelo comprimento real no modelo.
 6. **Os requisitos no Verificador (pacote «REH»).** (0.609.0, primeira parte: U máximo das paredes exteriores e das
    coberturas, valores a confirmar; 0.611.0: o «Corrigir» das paredes; faltam o fator solar, o U de referência e a
-   ficha)
+   ficha; 0.627.0: a ficha como tabela «Térmica: envolvente (REH)» — áreas, U, U máximo, orientação dos vãos —,
+   exportável; faltam as plantas de marcação juntas no mesmo PDF)
    - U máximo por zona e por elemento, fator solar máximo, U de referência.
    - Cada falha com **Corrigir**: a espessura de isolamento que chega, calculada; ou a janela seguinte que cumpre.
    - Ficha PDF/XLSX: quadro dos U, das áreas, das orientações, e as plantas de marcação.

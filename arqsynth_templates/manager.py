@@ -187,7 +187,9 @@ class _Lock:
                 os.write(fd, str(os.getpid()).encode())
                 os.close(fd)
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):
+                # (PermissionError: on Windows a lock file another program has just removed is «delete pending» for an
+                # instant — creating it then is refused, not «exists»: waited for like a lock held)
                 try:
                     if time.time() - os.path.getmtime(self.path) > LOCK_STALE:
                         os.remove(self.path)
@@ -455,12 +457,16 @@ class TemplateManager:
 
     def read_settings(self):
         """settings.json as a dict ({} when it is not there or broken — the factory then)."""
-        try:
-            with open(self.settings_path, encoding="utf-8-sig") as f:
-                data = json.load(f)
-            return data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
-            return {}
+        for attempt in range(10):
+            try:
+                with open(self.settings_path, encoding="utf-8-sig") as f:
+                    data = json.load(f)
+                return data if isinstance(data, dict) else {}
+            except PermissionError:                         # (Windows: being put in place by another program: again
+                time.sleep(0.03)                            # — read as empty, the others' defaults would be lost)
+            except (OSError, ValueError):
+                return {}
+        return {}
 
     def _change_settings(self, change):
         with _Lock(self.settings_path + ".lock"):

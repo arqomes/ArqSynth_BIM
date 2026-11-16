@@ -214,5 +214,76 @@ class EnvelopeSlabs(unittest.TestCase):
         self.assertIsNone(self._two_storeys(("Garagem", "garagem"), None))  # (a garage's own roof: not the envelope)
 
 
+class Sheet(unittest.TestCase):
+    """0.627: the thermal sheet as a table — the envelope's walls and slabs and the windows to the outside, with their
+    areas, their U's and the REH's highest U for the zone chosen."""
+
+    def _house(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        corners = [np.array(p) for p in ((0.0, 0, 0), (10.0, 0, 0), (10.0, 6, 0), (0.0, 6, 0))]
+        loop = bim.add_wall_loop(doc, corners, spec)
+        inner = bim.add_wall(doc, np.array((6.0, 0, 0)), np.array((6.0, 6, 0)), spec)
+        bim.add_room(doc, (3.0, 3.0), "Sala")
+        garage = bim.add_room(doc, (8.0, 3.0), "Garagem")
+        bim.set_room_use(doc, [garage], "garagem")
+        slab = bim.add_slab(doc, np.array((0.0, 0.0, 0.0)), 10.0, 6.0, catalog.BY_KEY["laje_15"])
+        south = next(g for g in loop if all(abs(p[1]) < 0.2 for p in doc.ifc.wall_axis(g)[:2]))
+        west = next(g for g in loop if all(abs(p[0]) < 0.2 for p in doc.ifc.wall_axis(g)[:2]))
+        frame = bim.wall_frame(doc, south)
+        window = bim.add_opening(doc, south, catalog.OPENING_BY_KEY["janela_120"], frame, 2.0, 1)
+        side = bim.add_opening(doc, west, catalog.OPENING_BY_KEY["janela_120"], bim.wall_frame(doc, west), 3.0, 1)
+        return doc, loop, inner, slab, window, side
+
+    def test_facing(self):
+        from arqbim.model import thermal_table
+        letters = ("N", "E", "S", "O")
+        self.assertEqual(thermal_table.facing((0.0, 1.0), letters), "N")
+        self.assertEqual(thermal_table.facing((1.0, 0.0), letters), "E")
+        self.assertEqual(thermal_table.facing((0.0, -1.0), letters), "S")
+        self.assertEqual(thermal_table.facing((-1.0, 0.0), letters), "O")
+        self.assertEqual(thermal_table.facing((1.0, 1.0), letters), "NE")
+        self.assertEqual(thermal_table.facing((-1.0, -1.0), letters), "SO")
+        self.assertEqual(thermal_table.facing((0.0, 0.0), letters), "")
+
+    def test_table(self):
+        from arqbim.model import schedules, thermal_table
+        from arqbim.verify import project
+        doc, loop, inner, slab, window, side = self._house()
+        found = schedules.rows(doc, "thermal")
+        self.assertIs(found, thermal_table.rows(doc))                       # (kept until the document changes)
+        self.assertEqual(schedules.counts(doc)["thermal"], len(found))
+        by = {r["guid"]: r for r in found}
+        self.assertEqual(by[inner]["envelope"], "Em contacto com espaço não útil")
+        self.assertEqual(by[slab]["envelope"], "Em contacto com o solo")
+        self.assertEqual(by[slab]["element"], "Pavimento")
+        outer = [by[g] for g in loop if g in by]
+        self.assertGreaterEqual(len(outer), 3)                              # (the garage's own east wall: not in it)
+        self.assertTrue(all(r["element"] == "Parede" and r["u_max"] == "—" and r["status"] == "" for r in outer))
+        self.assertTrue(all(abs(r["u"] - 1.61) < 0.02 and r["area"] > 5.0 for r in outer))
+        self.assertEqual((by[window]["element"], by[window]["facing"]), ("Vão envidraçado", "S"))
+        self.assertEqual(by[side]["facing"], "O")
+        self.assertAlmostEqual(by[window]["area"], 1.44, places=2)
+        self.assertTrue(2.8 < by[window]["u"] < 3.6)
+        # the winter zone chosen: the highest U beside each outer wall, and whether it passes
+        s = dict(project.settings(doc))
+        s.update(country="PT", climate_winter="I2")
+        doc.ifc.set_verify_settings(s)
+        doc.revision = getattr(doc, "revision", 0) + 1
+        again = {r["guid"]: r for r in schedules.rows(doc, "thermal")}
+        walls = [again[g] for g in loop if g in again and again[g]["envelope"] == "Em contacto com o exterior"]
+        self.assertTrue(walls and all(r["u_max"] == "≤ 0,60" and r["status"] == "Não cumpre" for r in walls))
+        self.assertEqual((again[inner]["u_max"], again[inner]["status"]), ("—", ""))   # (no rule for it yet)
+        bim.set_type(doc, walls[0]["guid"], catalog.BY_KEY["parede_etics_6"])
+        fixed = {r["guid"]: r for r in schedules.rows(doc, "thermal")}[walls[0]["guid"]]
+        self.assertEqual(fixed["status"], "Cumpre")
+        self.assertEqual(thermal_table.limits("I2"), {"wall": 0.60, "roof": 0.45})
+        self.assertEqual(thermal_table.limits(""), {})
+
+    def test_empty(self):
+        from arqbim.model import schedules
+        self.assertEqual(schedules.rows(Document(), "thermal"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

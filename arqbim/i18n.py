@@ -4988,6 +4988,13 @@ _STRINGS = {
     "sched.col.head_loss": ("Perda de carga", "Head loss"),
     # (0.623) the acoustic sheet
     "sched.cat.sound": ("Acústica: verificação (RRAE)", "Acoustics: check (RRAE)"),
+    # (0.627) the thermal sheet
+    "sched.cat.thermal": ("Térmica: envolvente (REH)", "Thermal: envelope (REH)"),
+    "sched.col.element": ("Elemento", "Element"), "sched.col.envelope": ("Envolvente", "Envelope"),
+    "sched.col.facing": ("Orientação", "Facing"), "sched.col.u": ("U", "U"),
+    "sched.col.u_max": ("U máximo", "Highest U"),
+    "thermal.element.wall": ("Parede", "Wall"), "thermal.element.roof": ("Cobertura", "Roof"),
+    "thermal.element.slab": ("Pavimento", "Floor"), "thermal.element.window": ("Vão envidraçado", "Glazed opening"),
     "tables.group.regulations": ("Regulamentos", "Regulations"),
     "sched.col.separation": ("O quê", "What"), "sched.col.protected": ("Compartimento protegido", "Room protected"),
     "sched.col.rw": ("Rw do elemento", "Element's Rw"), "sched.col.index": ("Índice", "Index"),
