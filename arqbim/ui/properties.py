@@ -1444,6 +1444,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                     self._text_editor(t("props.view_crop_axis", axis="XY"[axis]), "{}; {}".format(_coord(lo), _coord(hi)),
                                       ("view_crop", axis), view, parse=_parse_span)
             self._check_row(t("props.view_slopes"), "view_slopes", view, s.slopes)         # (0.201: on paper too)
+            self._check_row(t("props.view_escape"), "view_escape", view, s.escape)         # (0.624: the ways out)
         if kind in ("plan", "section", "elevation"):
             self._choice_combo(t("props.view_detail"), "view_detail", view,
                                [(t("props.view_detail." + k), k) for k in DETAILS], s.detail)

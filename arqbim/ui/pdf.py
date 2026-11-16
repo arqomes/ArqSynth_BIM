@@ -193,6 +193,8 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         _grids(painter, drawing.grids, to_page, dpmm)
     if getattr(drawing, "rooms", None):
         _rooms(painter, drawing.rooms, to_page, dpmm, gstyle)
+    if getattr(drawing, "escape", None):              # the ways out, their lengths (0.624)
+        _escape(painter, drawing.escape, to_page, dpmm)
     if getattr(drawing, "annotations", None):
         _annotations(painter, drawing.annotations, to_page, dpmm, pen, gstyle)
     if getattr(drawing, "marks", None):
@@ -846,6 +848,47 @@ def _dimensions(painter, dims, to_page, scale, dpmm, pen_mm, style=None):
     type says (the same as on screen, in SVG and in DXF)."""
     from ..core import dim_layout
     paint_layout(painter, dim_layout.of_drawing(dims, style or {}, scale / 1000.0, pen_mm), to_page, dpmm)
+
+
+ESCAPE_COLOURS = ("#2f9e44", "#e03131")     # (0.624) a way out within what is asked, too long — as on screen
+
+
+def _escape(painter, routes, to_page, dpmm):
+    """(0.624) A plan's ways out: each a dashed line from its room's farthest point to the way out, an arrow at its
+    end, its length written half-way — green, red where longer than the fire rules allow; their size on the paper."""
+    painter.save()
+    for points, text, over in routes:
+        colour = QtGui.QColor(ESCAPE_COLOURS[1 if over else 0])
+        page = np.asarray(to_page(np.asarray(points, dtype=float)), dtype=float)
+        line = QtGui.QPen(colour, 0.35 * dpmm)
+        line.setStyle(QtCore.Qt.PenStyle.CustomDashLine)
+        line.setDashPattern([6.0, 3.0])
+        line.setCapStyle(QtCore.Qt.PenCapStyle.FlatCap)
+        painter.setPen(line)
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.drawPolyline(_polygon(page))
+        if len(page) >= 2:                              # the arrow at the way out
+            a, b = page[-2], page[-1]
+            d = b - a
+            n = float(np.hypot(*d))
+            if n > 1e-6:
+                d = d / n
+                side = np.array((-d[1], d[0]))
+                size = 2.2 * dpmm
+                painter.setPen(QtGui.QPen(colour, 0.2 * dpmm))
+                painter.setBrush(colour)
+                painter.drawPolygon(_polygon([b, b - d * size + side * size * 0.4, b - d * size - side * size * 0.4]))
+        steps = np.hypot(*(page[1:] - page[:-1]).T) if len(page) >= 2 else np.zeros(0)
+        half, walked, at = float(steps.sum()) / 2.0, 0.0, page[0]
+        for (a, b), step in zip(zip(page, page[1:]), steps):
+            if walked + step >= half and step > 1e-9:
+                at = a + (b - a) * ((half - walked) / step)
+                break
+            walked += step
+        x, y = float(at[0]) / dpmm, float(at[1]) / dpmm
+        _text(painter, dpmm, x - 20.0, y - 4.2, 40.0, 3.6, text, 2.5 / 0.3528, bold=True,
+              align=QtCore.Qt.AlignmentFlag.AlignHCenter, colour=colour.name())
+    painter.restore()
 
 
 def _polygon(ring):

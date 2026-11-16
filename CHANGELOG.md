@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.625.0 — 2026-11-16
+
+- **Caminhos de evacuação: por vista e no papel** (resto do capítulo D, passo 3).
+  - **Cada vista guarda os seus.** «Analisar ▸ Caminhos de evacuação» liga-os na vista que está aberta e fica
+    guardado com ela (e com o projeto): abrir o 3D não os mostra, voltar à planta mostra-os de novo. Um Ctrl+Z
+    desfaz. Também nas **Propriedades da planta**, a caixa **Caminhos de evacuação**.
+  - **Nas folhas e no PDF:** a planta com os caminhos ligados imprime-os — tracejado verde (vermelho os que passam o
+    máximo), uma seta na saída e a distância escrita a meio. É a planta de evacuação pronta para a folha.
+- Testes: `tests/test_escape.py` (10 testes) e a verificação `caminhos_da_vista` na janela real.
+
 ## 0.624.0 — 2026-11-16
 
 - **Incêndio: caminhos de evacuação, desenhados sozinhos** (capítulo D, passo 3, de

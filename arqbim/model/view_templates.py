@@ -136,6 +136,7 @@ class Settings:
     crop_rect: tuple = None              # (0.585) the crop region kept, applied or not
     shadows: bool = False                # (0.585) a 3D view's shadows on, whatever its style says (0.590: any view's)
     sun_path: bool = False               # (0.585) a 3D view's sun path drawn round the model
+    escape: bool = False                 # (0.624) the ways out drawn (model/escape_routes.py), on screen and paper
     display: dict = field(default_factory=lambda: dict(DISPLAY_DEFAULTS))     # (0.590) display_of
     display_by_template: bool = False    # (0.590) its display (and shadows) its template's
 
@@ -153,7 +154,8 @@ PLAN_FIELDS = ("depth", "underlay", "crop", "detail")
 NOTE_FIELDS = ("labels", "levels")      # (0.238; 0.464: the levels' ends)
 ELEMENT_FIELDS = ("elements",)           # (0.331)
 SHOW_FIELDS = ("hide", "crop_off", "crop_shown", "shadows", "sun_path",    # (0.585: the view control bar's)
-               "display")                                                  # (0.590: the graphic display options)
+               "display",                                                  # (0.590: the graphic display options)
+               "escape")                                                   # (0.624: the ways out)
 OWN_FIELDS = ("cut_height", "hidden", "rule", "scale", "phases") + LOOK_FIELDS + PLAN_FIELDS + NOTE_FIELDS + \
     ELEMENT_FIELDS + SHOW_FIELDS
 
@@ -178,7 +180,7 @@ def settings_of(template, own=None):
     crop_off = bool(own.get("crop_off", False))
     shown = dict(hide=frozenset(own.get("hide") or ()), crop_off=crop_off, crop_shown=bool(own.get("crop_shown", False)),
                  crop_rect=look[7], shadows=bool(own.get("shadows", False)), sun_path=bool(own.get("sun_path", False)),
-                 display=display_of(own.get("display")))
+                 display=display_of(own.get("display")), escape=bool(own.get("escape", False)))
     if template is not None and getattr(template, "display", None) is not None:      # (0.590: the template's)
         shown.update(display=display_of(template.display), shadows=bool(template.display.get("shadows", False)),
                      display_by_template=True)
@@ -281,7 +283,7 @@ def own_from_dict(data):
             kept = sorted({str(h) for h in hide if isinstance(h, str) and 0 < len(h) <= 200})
             if kept:
                 own["hide"] = kept
-        for key in ("crop_off", "crop_shown", "shadows", "sun_path"):
+        for key in ("crop_off", "crop_shown", "shadows", "sun_path", "escape"):
             if data.get(key) is True:
                 own[key] = True
         display = display_kept(data.get("display")) if isinstance(data.get("display"), dict) else None     # (0.590)

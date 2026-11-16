@@ -13784,9 +13784,23 @@ def escape_flow():
     second = drawn()
     after = escape_routes.routes(doc)[shop].length
     check("caminhos_refazem_se", second[1] == 2 and second[2] == [green] and after < 12.0, "{} loja={}".format(second, after))
+    # (the view's own: kept with it — its «Caminhos de evacuação» in its Properties; the 3D view has its own switch)
+    plan_view = ("plan", doc.active_storey)
+    kept = doc.view_settings(plan_view).escape
+    from arqbim.model import drawings as D
+    on_paper = len(D.plan(doc, doc.active_storey, "Planta").escape)
+    win.open_view("3d", None)
+    pump(500)
+    in_3d = (item.isChecked(), drawn()[1])
+    win.open_view("plan", doc.active_storey)
+    pump(500)
+    back = (item.isChecked(), drawn()[1])
+    check("caminhos_da_vista", kept and on_paper == 2 and in_3d == (False, 0) and back == (True, 2),
+          "guardado={} papel={} 3d={} planta={}".format(kept, on_paper, in_3d, back))
     item.trigger()
     pump(300)
-    check("caminhos_desligados", not item.isChecked() and not getattr(vp, "_escape_objects", ()), drawn())
+    check("caminhos_desligados", not item.isChecked() and not getattr(vp, "_escape_objects", ())
+          and not doc.view_settings(plan_view).escape, drawn())
 
 
 def clashes_flow():

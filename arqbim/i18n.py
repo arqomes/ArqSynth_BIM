@@ -4849,6 +4849,7 @@ _STRINGS = {
     "act.structure_validation": ("Relatório de validação…", "Validation report…"),
     # (0.624) the ways out
     "act.escape_routes": ("Caminhos de evacuação", "Ways out"),
+    "props.view_escape": ("Caminhos de evacuação", "Ways out"),
     "tip.escape_routes": ("Desenha, de cada compartimento, o caminho a pé mais curto até à saída — pelas portas, do "
                           "canto mais afastado — com a distância escrita. A vermelho os que passam o máximo do "
                           "regulamento de incêndio. Refaz-se sozinho quando se mexe numa parede ou numa porta.",

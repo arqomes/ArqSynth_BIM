@@ -194,5 +194,60 @@ class Rule(unittest.TestCase):
         self.assertIsNotNone(escape_routes.routes(doc)[shop].length)
 
 
+class OnPaper(unittest.TestCase):
+    """The ways out are a view's own: kept with it, drawn in its plan on paper."""
+
+    def test_view_property_and_plan(self):
+        from arqbim.model import drawings, view_templates
+        doc = Document()
+        loop = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0, 0), (20.0, 0, 0), (20.0, 6, 0), (0.0, 6, 0))],
+                                 SPEC)
+        door(doc, along(doc, loop, 1, 0.0), 1.5, "porta_90")
+        shop = bim.add_room(doc, (10.0, 3.0), "Loja")
+        bim.set_room_use(doc, [shop], "comercio")
+        storey = doc.active_storey
+        view = ("plan", storey)
+        self.assertFalse(doc.view_settings(view).escape)
+        self.assertEqual(drawings.plan(doc, storey, "Planta").escape, [])
+        self.assertTrue(doc.set_view_props(view, escape=True))
+        self.assertTrue(doc.view_settings(view).escape)
+        kept = view_templates.own_from_dict(view_templates.own_to_dict(doc.view_props[view]))
+        self.assertIs(kept.get("escape"), True)                             # (saved with the project)
+        found = drawings.plan(doc, storey, "Planta").escape
+        self.assertEqual(len(found), 1)
+        points, text, over = found[0]
+        self.assertEqual(len(points), len(escape_routes.routes(doc)[shop].points))
+        self.assertTrue(text.endswith(" m") and "," in text)
+        self.assertFalse(over)                                              # (no country chosen: nothing asked)
+        from arqbim.verify import project
+        s = dict(project.settings(doc))
+        s.update(country="PT")
+        doc.ifc.set_verify_settings(s)
+        doc.revision = getattr(doc, "revision", 0) + 1
+        self.assertTrue(drawings.plan(doc, storey, "Planta").escape[0][2])  # (Portugal: over the 15 m)
+        self.assertTrue(doc.set_view_props(view, escape=False))
+        self.assertNotIn("escape", doc.view_props.get(view, {}))
+        self.assertEqual(drawings.plan(doc, storey, "Planta").escape, [])
+
+    def test_printed(self):
+        from PySide6 import QtCore, QtGui, QtWidgets
+        from arqbim.model import drawings
+        from arqbim.ui import pdf
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        self.assertIsNotNone(app)
+        image = QtGui.QImage(400, 300, QtGui.QImage.Format.Format_RGB32)
+        image.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(image)
+        to_page = lambda pts: np.asarray(pts, dtype=float) * 20.0 + 20.0      # noqa: E731
+        pdf._escape(painter, [([(0.0, 0.0), (10.0, 0.0), (10.0, 8.0)], "18,0 m", True),
+                              ([(0.0, 10.0), (15.0, 10.0)], "15,0 m", False)], to_page, 4.0)
+        painter.end()
+        red, green = QtGui.QColor(pdf.ESCAPE_COLOURS[1]), QtGui.QColor(pdf.ESCAPE_COLOURS[0])
+        seen = {image.pixelColor(x, y).name() for x in range(0, 400, 1) for y in (20, 220)}
+        self.assertIn(red.name(), seen)                                     # (the long one, along y = 0)
+        self.assertIn(green.name(), seen)                                   # (the other, along y = 10)
+        self.assertIsNotNone(drawings.escape_lines)
+
+
 if __name__ == "__main__":
     unittest.main()

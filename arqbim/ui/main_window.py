@@ -2117,6 +2117,9 @@ class MainWindow(QtWidgets.QMainWindow):
         except (AttributeError, RuntimeError, TypeError):
             site = None
         self.viewport.set_display(s.display)                            # (0.590: its graphic display options)
+        self.viewport.set_escape_routes(s.escape)                       # (0.624: its ways out)
+        if hasattr(self, "act_escape_routes"):
+            self.act_escape_routes.setChecked(bool(s.escape))
         self.viewport.set_sun(shadows=s.shadows, path=s.sun_path and in_3d,      # (0.590: shadows in any view)
                               site=site if site != self.viewport.sun_site else None)
         if hasattr(self, "reveal_label"):
@@ -7627,12 +7630,17 @@ class MainWindow(QtWidgets.QMainWindow):
         return path
 
     def show_escape_routes(self, on=True):
-        """(0.624) Analisar ▸ Caminhos de evacuação: the ways out drawn in the views (from each room's farthest
-        corner, through the doors, to its way out), with their lengths; said how many and the longest."""
+        """(0.624) Analisar ▸ Caminhos de evacuação: the ways out drawn in the view shown (from each room's farthest
+        point, through the doors, to its way out), with their lengths — kept with the view (its property «escape»: on
+        its sheets too), one undo step; said how many and the longest."""
         from ..model import escape_routes
         on = bool(on)
-        self.act_escape_routes.setChecked(on)
-        self.viewport.set_escape_routes(on)
+        view = self._footer_view()
+        if view is None:                                   # (a sheet shown: nothing to draw them in)
+            self.act_escape_routes.setChecked(False)
+            return
+        self.doc.set_view_props(view if view[0] != "3d" or self._view_exists(view) else self._live_3d(), escape=on)
+        self._apply_shown()
         if not on:
             return
         found = list(escape_routes.routes(self.doc).values())
@@ -8856,9 +8864,9 @@ class MainWindow(QtWidgets.QMainWindow):
         field = {"view_cut": "cut_height", "view_scale": "scale", "view_phases": "phases", "view_rule": "rule",
                  "view_hidden": "hidden", "view_style": "style", "view_edges": "edges", "view_grid": "grid",
                  "view_axonometric": "axonometric", "view_depth": "depth", "view_underlay": "underlay",
-                 "view_detail": "detail", "view_slopes": "slopes"}[action]
+                 "view_detail": "detail", "view_slopes": "slopes", "view_escape": "escape"}[action]
         defaults = {"phases": "all", "style": "shaded", "edges": True, "grid": True, "axonometric": False,
-                    "depth": 0.0, "detail": "fine", "slopes": False}
+                    "depth": 0.0, "detail": "fine", "slopes": False, "escape": False}
         if field == "cut_height":
             value = round(value, 3)
         elif field in defaults and value == defaults[field] and not (field == "style" and view[0] != "3d"):

@@ -875,6 +875,7 @@ def plan(doc, storey, title, cut_height=None, underlay=True):
     if settings.slopes:                                                             # (0.201)
         drawing.slope_fills = terrain_slope_fills([o for o in objects if o.ifc_class == TERRAIN_CLASS],
                                                   level + cut_height)
+    drawing.escape = escape_lines(doc, storey) if getattr(settings, "escape", False) else []     # (0.624)
     if settings.crop is not None:
         drawing = crop(drawing, settings.crop)
     if underlay and settings.underlay in ("below", "above"):
@@ -1112,6 +1113,26 @@ def underlay_lines(doc, storey, bounds=None):
     return lines
 
 
+def escape_lines(doc, storey):
+    """(0.624) A storey's ways out for its plan (model/escape_routes.py): [([(x, y)…] from the room's farthest point to
+    its way out, its length written — «12,4 m» —, whether it is longer than the fire rules checked allow)]."""
+    from ..i18n import decimal_sep
+    from . import escape_routes
+    try:
+        found, limits = escape_routes.routes(doc), escape_routes.limits(doc)
+    except Exception:                                   # noqa: BLE001 (the plan is drawn without them)
+        return []
+    out = []
+    for route in found.values():
+        if route.storey != storey or not route.points or route.length is None:
+            continue
+        most = limits.get(route.room)
+        out.append(([(float(x), float(y)) for x, y in route.points],
+                    "{:.1f} m".format(route.length).replace(".", decimal_sep()),
+                    bool(most is not None and route.length > most + 1e-6)))
+    return out
+
+
 def crop(drawing, rect):
     """Only what is inside the rectangle (x0, y0, x1, y1) of a drawing (its crop region, 0.65)."""
     clip = lambda ring: drawing2d.clip_ring_to_rect(ring, rect)        # noqa: E731
@@ -1157,6 +1178,7 @@ def crop(drawing, rect):
     drawing.above = [r for r in (clip(ring) for ring in drawing.above) if r is not None]      # (0.135)
     inside = lambda p: rect[0] - 1e-6 <= p[0] <= rect[2] + 1e-6 and rect[1] - 1e-6 <= p[1] <= rect[3] + 1e-6  # noqa
     drawing.slopes = [s for s in getattr(drawing, "slopes", ()) if inside(s[0])]               # (0.136)
+    drawing.escape = [e for e in getattr(drawing, "escape", ()) if inside(e[0][0])]             # (0.624)
     drawing.zones = [r for r in (clip(ring) for ring in getattr(drawing, "zones", ())) if r is not None]   # (0.140)
     drawing.points = [q for q in getattr(drawing, "points", ()) if inside(q[1][:2])]           # (0.143)
     drawing.contours = [(part, major, h) for part, major, h in
