@@ -300,7 +300,9 @@ Fonte: RTIEBT (Portaria 949-A/2006). Valores «a confirmar». Cabo Verde: por de
 3. ~~**Esquema unifilar do quadro**~~ (0.629.0: «Esquema unifilar dos quadros» no Navegador, para pôr numa folha;
    a potência a contratar com simultaneidade 0,5 por confirmar; sem os diferenciais, que os circuitos não têm)
    desenhado sozinho numa folha, a partir dos circuitos, e a potência a contratar.
-4. **Ficha eletrotécnica** em PDF/XLSX, com as quantidades (já existentes) e a memória.
+4. ~~**Ficha eletrotécnica**~~ (0.630.0: Instalações ▸ Ficha eletrotécnica… em PDF ou HTML; em XLSX servem as
+   tabelas «Circuitos: quadro de cargas» e as quantidades, que já exportam) em PDF/XLSX, com as quantidades (já
+   existentes) e a memória.
 
 ---
 

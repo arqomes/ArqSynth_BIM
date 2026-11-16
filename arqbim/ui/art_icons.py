@@ -1684,6 +1684,12 @@ def _escape_routes(a):
     a.poly([(12.6, 28), (15.5, 31.5), (18.4, 28)], "green", "green", 0.6)
 
 
+def _electrical_sheet(a):
+    """(0.630) The electrical sheet: a page with a bolt over it."""
+    _report(a, 3, 3)
+    a.poly([(26, 13), (20.5, 22), (24.5, 22), (22, 30), (29.5, 19.5), (25.5, 19.5), (28, 13)], "yellow", "ink", 0.8)
+
+
 def _verify_panel(a):
     a.poly([(4, 3), (24, 3), (24, 29), (4, 29)], "paper")
     for k in range(3):
@@ -2598,6 +2604,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "structure_quantities": _structure_quantities, "calc_report": _calc_report, "steel_report": _steel_report,
          "structure_validation": _structure_validation,                                     # (0.619)
          "escape_routes": _escape_routes,                                                   # (0.624)
+         "electrical_sheet": _electrical_sheet,                                             # (0.630)
          "verify_panel": _verify_panel, "verify_settings": _verify_settings, "verify_sheet": _verify_sheet,
          "rules_editor": _rules_editor, "check_ifc": _check_ifc, "check_ids": _check_ids,
          "missing_data": _missing_data,

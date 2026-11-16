@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.630.0 — 2026-11-16
+
+- **Elétrica: a ficha eletrotécnica** (capítulo G, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  **Instalações ▸ Ficha eletrotécnica…** grava um PDF (ou HTML) com a instalação elétrica do projeto contada num só
+  documento, feito do modelo:
+  - para cada quadro, a **potência instalada** e a **potência a contratar**, e a tabela dos seus circuitos — uso,
+    pontos, potência, corrente, disjuntor, cabo, comprimento das canalizações, queda de tensão (ao lado do seu
+    limite) e a verificação, a verde ou a vermelho;
+  - as **quantidades** (pontos de cada tipo, metros de tubo, circuitos, quadros);
+  - a **base dos números**: o que são valores habituais do programa e o que não é verificado (diferencial,
+    seletividade, modo de instalação dos cabos).
+  - Diz quantos circuitos há e quantos estão a rever; e avisa dos que ainda não têm canalizações desenhadas (sem
+    comprimento não há queda de tensão).
+- Testes: `tests/test_electrical_sheet.py` (novo, 3 testes) e a verificação `ficha_eletrotecnica` na janela real.
+
 ## 0.629.0 — 2026-11-16
 
 - **Elétrica: o esquema unifilar dos quadros, desenhado sozinho** (capítulo G, passo 3, de

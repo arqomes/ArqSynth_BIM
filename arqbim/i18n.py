@@ -5967,6 +5967,48 @@ _STRINGS = {
     "circuit.why.drop": ("queda de tensão acima do limite", "voltage drop over its limit"),
     "sched.col.drop": ("Queda de tensão", "Voltage drop"),
     "act.size_circuits": ("Dimensionar circuitos", "Size the circuits"),
+    # (0.630) the electrical sheet
+    "act.electrical_sheet": ("Ficha eletrotécnica…", "Electrical sheet…"),
+    "tip.electrical_sheet": ("Um documento (PDF ou HTML) com cada quadro e os seus circuitos — uso, pontos, potência, "
+                             "corrente, disjuntor, cabo, comprimento, queda de tensão e verificação —, a potência "
+                             "instalada e a contratar e as quantidades.",
+                             "A document (PDF or HTML) with each board and its circuits — use, points, power, "
+                             "current, breaker, cable, length, voltage drop and check —, the power installed and to "
+                             "contract, and the quantities."),
+    "info.electrical_sheet": ("Ficha eletrotécnica gravada em {f}: {n} circuito(s), {bad} a rever.",
+                              "Electrical sheet saved to {f}: {n} circuit(s), {bad} to review."),
+    "info.electrical_sheet_none": ("Ainda não há circuitos: use «Propor instalação elétrica» ou crie os circuitos.",
+                                   "No circuits yet: use «Propose electrical installation» or make the circuits."),
+    "esheet.title": ("Ficha eletrotécnica", "Electrical sheet"),
+    "esheet.intro": ("Projeto: {project}. ArqSynth BIM {version}. Feita a partir dos circuitos do modelo: pontos, "
+                     "canalizações e quadros como estão desenhados.",
+                     "Project: {project}. ArqSynth BIM {version}. Made from the model's circuits: points, conduits "
+                     "and boards as drawn."),
+    "esheet.verdict_ok": ("Resultado: {n} circuito(s), todos dentro da verificação do programa.",
+                          "Result: {n} circuit(s), all within the program's check."),
+    "esheet.verdict_fail": ("Resultado: {n} circuito(s), {bad} a rever (assinalados na coluna Verificação).",
+                            "Result: {n} circuit(s), {bad} to review (marked in the Check column)."),
+    "esheet.unrouted": ("{n} circuito(s) ainda sem canalizações desenhadas: sem comprimento não há queda de tensão "
+                        "(Instalações ▸ Ligar ao quadro).",
+                        "{n} circuit(s) with no conduits drawn yet: without a length there is no voltage drop."),
+    "esheet.col.circuit": ("Circuito", "Circuit"), "esheet.col.use": ("Uso", "Use"),
+    "esheet.col.points": ("Pontos", "Points"), "esheet.col.power": ("Potência", "Power"),
+    "esheet.col.current": ("Corrente", "Current"), "esheet.col.breaker": ("Disjuntor", "Breaker"),
+    "esheet.col.section": ("Cabo", "Cable"), "esheet.col.length": ("Comprimento", "Length"),
+    "esheet.col.drop": ("Queda de tensão", "Voltage drop"), "esheet.col.check": ("Verificação", "Check"),
+    "esheet.quantities": ("Quantidades", "Quantities"),
+    "esheet.basis": ("Base dos números", "What the numbers are"),
+    "esheet.basis_text": ("Monofásico, 230 V. A potência de cada ponto, o disjuntor e a secção habituais de cada tipo "
+                          "de circuito, os limites da queda de tensão (3 % na iluminação, 5 % nos outros usos) e a "
+                          "simultaneidade da potência a contratar são os valores habituais do programa, por "
+                          "confirmar nas RTIEBT. A proteção diferencial, a seletividade e o modo de instalação dos "
+                          "cabos não são verificados. O projeto elétrico é do técnico responsável: esta ficha "
+                          "prepara-lhe os dados.",
+                          "Single-phase, 230 V. Each point's power, each circuit type's usual breaker and section, "
+                          "the voltage drop's limits (3 % lighting, 5 % other uses) and the simultaneity of the power "
+                          "to contract are the program's usual values, to confirm in the regulations. Residual-current "
+                          "protection, selectivity and the cables' way of installing are not checked. The electrical "
+                          "project is the engineer's: this sheet prepares the data."),
     "rib.short.size_circuits": ("Dimensionar", "Size"),
     "tip.size_circuits": ("Dá a cada circuito o disjuntor para a sua corrente e a secção de cabo para esse disjuntor "
                           "e para a queda de tensão (3 % na iluminação, 5 % nos outros usos). Um passo de Ctrl+Z.",

@@ -850,6 +850,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_size_circuits = self._action(t("act.size_circuits"), lambda: self.size_circuits(),       # (0.618)
                                               icon=icons.electrical_icon())
         self.act_size_circuits.setToolTip(t("tip.size_circuits"))
+        self.act_electrical_sheet = self._action(t("act.electrical_sheet"), lambda: self.electrical_sheet())   # (0.630)
+        self.act_electrical_sheet.setToolTip(t("tip.electrical_sheet"))
         self.act_electrical_proposal = self._action(t("act.electrical_proposal"), lambda: self.electrical_proposal(),
                                                     icon=icons.electrical_icon())                      # (0.145)
         self.act_electrical_proposal.setToolTip(t("tip.electrical_proposal"))
@@ -5863,6 +5865,36 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog.exec()
         self._clash_dialog = None
         return dialog.found
+
+    def electrical_sheet(self, path=None):
+        """(0.630) Instalações ▸ Ficha eletrotécnica…: the boards, their circuits and the quantities as an HTML page
+        or a PDF (by the file's extension). Returns its path, or None."""
+        from ..model import electrical_sheet as sheet
+        self.tool.cancel()
+        page = sheet.report_html(self.doc, __version__)
+        if page is None:
+            self.message(t("info.electrical_sheet_none"), warning=True, action=self.act_electrical_proposal)
+            return None
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, t("report.save"), os.path.join(_documents_dir(), t("esheet.title") + ".pdf"),
+                "PDF (*.pdf);;HTML (*.html)")
+            if not path:
+                return None
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            if path.lower().endswith(".pdf"):
+                from .report_pdf import html_to_pdf
+                html_to_pdf(page, path)
+            else:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(page)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        found = sheet.summary(self.doc)
+        self.message(t("info.electrical_sheet", f=os.path.basename(path), n=found["circuits"], bad=found["failing"]),
+                     warning=bool(found["failing"]))
+        return path
 
     def size_circuits(self):
         """(0.618) Instalações ▸ Dimensionar circuitos: each circuit's breaker by its current, its cable's section by

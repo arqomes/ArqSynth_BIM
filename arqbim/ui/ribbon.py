@@ -94,7 +94,7 @@ PANELS = {
                             "size_water")),                                          # (0.617: «Dimensionar»)
                  ("electrical", ("electrical", "conduit", ("light", "new_circuit", "route_circuits"),
                                  ("electrical_proposal", "remove_electrical_proposal", "electrical_check"),
-                                 "size_circuits")),                                  # (0.618: «Dimensionar»)
+                                 "size_circuits", "electrical_sheet")),              # (0.618: «Dimensionar»; 0.630)
                  ("work_plane", ("work_plane",))),
     # (0.482) as Revit's Insert: Link (CAD, point clouds, and their list), Import (pictures, 3D models, components,
     # survey points)

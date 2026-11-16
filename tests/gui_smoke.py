@@ -13882,7 +13882,20 @@ def unifilar_flow():
     again = pages[0][1][0][0] if pages and pages[0][1] else None
     texts = [a[3] for a in again.annotations if a[0] == "text"] if again is not None else []
     check("esquema_unifilar_acompanha", "C4" in texts, texts[:20])
-
+    # (0.630) Instalações ▸ Ficha eletrotécnica…: the boards, their circuits and the quantities as a PDF and a page
+    pdf_path, html_path = os.path.join(OUT, "630_ficha_eletrotecnica.pdf"), os.path.join(OUT, "630_ficha.html")
+    for path in (pdf_path, html_path):
+        if os.path.exists(path):
+            os.remove(path)
+    win.electrical_sheet(pdf_path)
+    pump(300)
+    win.electrical_sheet(html_path)
+    pump(200)
+    with open(html_path, encoding="utf-8") as f:
+        page = f.read()
+    check("ficha_eletrotecnica", os.path.getsize(pdf_path) > 5000 and "C4" in page and "Quantidades" in page
+          and "Potência a contratar" in page and win.ribbon_item("electrical_sheet") is not None,
+          "pdf={} bytes".format(os.path.getsize(pdf_path)))
 
 def clashes_flow():
     """0.149–0.150 — BIM ▸ Detetar conflitos…: a pipe through a beam; Procurar: one clash, «Novo»; «Ver» selects the
