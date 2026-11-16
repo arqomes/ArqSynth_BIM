@@ -338,7 +338,8 @@ class ProjectTree(QtWidgets.QDockWidget):
         listed changed."""
         self._stale = False
         views = dict({"plans": [], "sections": [], "sheets": [], "templates": [], "assigned": {}, "views3d": [],
-                      "grids": [], "details": [], "rebars": [], "structure": [], "openings": False, "steel": False},
+                      "grids": [], "details": [], "rebars": [], "structure": [], "openings": False, "steel": False,
+                      "unifilar": False},
                      **(views or {}))
         library = library or {"components": [], "groups": []}
         signature = (spatial, tuple(objects), tuple(views["plans"]), tuple(views["sections"]),
@@ -346,7 +347,7 @@ class ProjectTree(QtWidgets.QDockWidget):
                      tuple(views["templates"]), tuple(sorted(views["assigned"].items())),
                      tuple(library["components"]), tuple(library["groups"]), tuple(views["views3d"]),
                      tuple(views["grids"]), tuple(views["details"]), tuple(views["rebars"]),
-                     tuple(views["structure"]), bool(views["openings"]), bool(views["steel"]))
+                     tuple(views["structure"]), bool(views["openings"]), bool(views["steel"]), bool(views["unifilar"]))
         if signature == self._signature:
             return
         self._signature = signature
@@ -443,6 +444,8 @@ class ProjectTree(QtWidgets.QDockWidget):
                 [])
         if views["openings"]:                                                 # (the mapa de vãos, 0.293)
             add(root, ("view", "openings", ""), t("tree.openings"), [])
+        if views["unifilar"]:                                                 # (0.629: the single-line diagram)
+            add(root, ("view", "unifilar", ""), t("tree.unifilar"), [])
         if views["steel"]:                                                    # (0.502: the steel pieces' drawing)
             add(root, ("view", "steel_parts", ""), t("tree.steel_parts"), [])
             add(root, ("view", "steel_assemblies", ""), t("tree.steel_assemblies"), [])   # (0.515)
@@ -936,7 +939,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         elif key[:2] in (("view", "rebar"), ("view", "structure"), ("view", "structure_below"),    # (0.168, 0.235,
                          ("view", "rebar_details"), ("view", "openings"),                          # 0.237, 0.293)
                          ("view", "steel_parts"), ("view", "steel_erection"),                      # (0.502, 0.510,
-                         ("view", "steel_assemblies")):                                            # 0.515)
+                         ("view", "steel_assemblies"), ("view", "unifilar")):                      # 0.515, 0.629)
             put = menu.addMenu(t("tree.put_on_sheet"))
             for k, name in enumerate(self._sheet_names):
                 put.addAction(name, lambda k=k: self._later(self.on_sheet, "put", k, key[1], key[2]))

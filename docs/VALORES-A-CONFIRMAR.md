@@ -231,3 +231,14 @@ Conferir nas **RTIEBT** (Portaria 949-A/2006), secção 701 (locais que contêm 
 Por conferir também: os casos especiais permitidos (tomada com transformador de separação, tensão reduzida de
 segurança); o volume 3 (2,40 m para lá do volume 2) e a exigência do diferencial de 30 mA, que o programa ainda não
 verifica; se nos duches sem base o volume 1 se mede a 1,20 m do ponto de água.
+
+## 10. Elétrica — potência a contratar (`arqbim/model/unifilar.py`)
+
+Valores habituais do programa, não de um regulamento: conferir com o técnico responsável e com o comercializador.
+
+| O quê | Valor |
+|---|---|
+| Simultaneidade tomada para a potência a contratar | 0,5 da potência instalada |
+| Escalões de potência contratada (monofásico, 230 V) | 1,15 · 2,3 · 3,45 · 4,6 · 5,75 · 6,9 · 10,35 · 13,8 · 17,25 · 20,7 kVA |
+
+Por conferir também: as potências mínimas por tipologia de habitação e a passagem a trifásico.

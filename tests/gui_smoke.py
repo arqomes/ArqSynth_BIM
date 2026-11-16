@@ -1004,6 +1004,7 @@ def bim_flow():
     sound_flow()                      # (0.620)
     escape_flow()                     # (0.624)
     bath_volumes_flow()               # (0.628)
+    unifilar_flow()                   # (0.629)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13788,6 +13789,7 @@ def escape_flow():
     # (the view's own: kept with it — its «Caminhos de evacuação» in its Properties; the 3D view has its own switch)
     plan_view = ("plan", doc.active_storey)
     kept = doc.view_settings(plan_view).escape
+    key_on = win.drawing_key("plan", doc.active_storey)        # (0.629: a sheet's drawing is made again with them)
     from arqbim.model import drawings as D
     on_paper = len(D.plan(doc, doc.active_storey, "Planta").escape)
     win.open_view("3d", None)
@@ -13801,7 +13803,7 @@ def escape_flow():
     item.trigger()
     pump(300)
     check("caminhos_desligados", not item.isChecked() and not getattr(vp, "_escape_objects", ())
-          and not doc.view_settings(plan_view).escape, drawn())
+          and not doc.view_settings(plan_view).escape and win.drawing_key("plan", doc.active_storey) != key_on, drawn())
 
 
 def bath_volumes_flow():
@@ -13840,6 +13842,46 @@ def bath_volumes_flow():
              if f.rule.id == "PT-RTIEBT-701-volumes"]
     check("volumes_da_casa_de_banho", len(rings) == 1 and len(rings[0]) > 8 and failing == [(room, "fail", 1.0)]
           and after == ["ok"], "anéis={} antes={} depois={}".format(len(rings), failing, after))
+
+
+def unifilar_flow():
+    """0.629 — the boards' single-line diagram: a board and three circuits. The browser lists «Esquema unifilar dos
+    quadros»; put on a sheet: at 1:50, its texts those of the circuits; a circuit more: the sheet's drawing made again
+    with it. Captured: 629_unifilar.png."""
+    import shutil
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.ui import pdf as pdf_out
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((12.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+    B.add_point(doc, (11.5, 0.1), "board", 0.0)
+    B.add_circuit(doc, [B.add_point(doc, (float(x), 0.1), "outlet", 0.0) for x in (1, 2, 3)])
+    B.add_circuit(doc, [B.add_point(doc, (float(x), 0.1), "outlet_counter", 0.0) for x in (4, 5)])
+    B.add_circuit(doc, [B.add_point(doc, (float(x), 0.1), "switch", 0.0) for x in (6, 7)])
+    pump(500)
+    win.tree_panel.raise_()
+    pump(400)
+    listed = "Esquema unifilar dos quadros" in win.tree_panel.text()
+    before = len(doc.sheets)
+    win.sheet_action("put", None, "unifilar", "")
+    pump(600)
+    sheet = doc.sheets[-1] if len(doc.sheets) > before else None
+    pages = win._sheet_pages([sheet]) if sheet else []
+    drawing, frame, label = pages[0][1][0] if pages and pages[0][1] else (None, None, "")
+    paths = pdf_out.write_images(OUT, pages, "png") if drawing is not None else []
+    if paths:
+        shutil.copyfile(paths[0], os.path.join(OUT, "629_unifilar.png"))
+    texts = [a[3] for a in drawing.annotations if a[0] == "text"] if drawing is not None else []
+    check("esquema_unifilar", listed and label == "Esquema unifilar dos quadros" and frame is not None
+          and frame.scale == 50 and all(x in texts for x in ("C1", "C2", "C3", "Corte geral", "16 A")) and bool(paths),
+          "listado={} rótulo={!r} escala={} textos={}".format(listed, label, frame.scale if frame else None, texts[:12]))
+    B.add_circuit(doc, [B.add_point(doc, (9.0, 0.1), "outlet_double", 0.0)])
+    pump(500)
+    pages = win._sheet_pages([sheet]) if sheet else []
+    again = pages[0][1][0][0] if pages and pages[0][1] else None
+    texts = [a[3] for a in again.annotations if a[0] == "text"] if again is not None else []
+    check("esquema_unifilar_acompanha", "C4" in texts, texts[:20])
 
 
 def clashes_flow():

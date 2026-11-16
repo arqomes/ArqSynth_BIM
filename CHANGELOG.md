@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.629.0 — 2026-11-16
+
+- **Elétrica: o esquema unifilar dos quadros, desenhado sozinho** (capítulo G, passo 3, de
+  `docs/PLANO-RECURSOS-EM-FALTA.md`). Com circuitos no projeto, o Navegador passa a listar **Esquema unifilar dos
+  quadros**: botão direito ▸ **Pôr numa folha** e fica na folha a 1:50, como o mapa de vãos.
+  - Para cada quadro: a entrada da rede com o corte geral, a barra e **um ramal por circuito** com o sinal do
+    disjuntor e, por baixo, o nome, o uso (Tomadas, Cozinha, Iluminação…), o disjuntor, a secção do cabo, os pontos e
+    a potência. Um circuito que falha a verificação leva o aviso («! secção pequena para o disjuntor»).
+  - Por cima, a **potência instalada** e a **potência a contratar** (o escalão a seguir a metade da instalada —
+    simultaneidade 0,5, valor por confirmar).
+  - **Acompanha os circuitos:** muda-se um disjuntor ou cria-se um circuito e a folha refaz-se.
+  - O programa não inventa o que os circuitos não têm: a proteção diferencial fica numa nota, «a definir pelo técnico
+    responsável».
+- **Folhas com caminhos de evacuação:** ligar ou desligar os caminhos numa planta já posta numa folha passa a refazer
+  o desenho da folha (ficava o anterior até outra mudança).
+- Testes: `tests/test_unifilar.py` (novo, 5 testes) e o percurso `unifilar_flow` na janela real.
+
 ## 0.628.0 — 2026-11-16
 
 - **Elétrica: os volumes das casas de banho** (capítulo G, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

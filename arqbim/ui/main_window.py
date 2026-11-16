@@ -10337,6 +10337,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return t("tree.rebar_details_view")
         if kind == "openings":                                         # (the mapa de vãos, 0.293)
             return t("tree.openings")
+        if kind == "unifilar":                                         # (0.629: the boards' single-line diagram)
+            return t("tree.unifilar")
         if kind == "steel_parts":                                      # (0.502: the steel pieces' drawing)
             return t("tree.steel_parts")
         if kind == "steel_erection":                                   # (0.510: the steel's erection plan)
@@ -10349,6 +10351,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 return own.name if own is not None else ref
             return t("sched.cat." + ref) if ref in schedules_model.CATEGORIES else ref
         return ref
+
+    def _has_circuits(self):
+        """(0.629) Whether the project has circuits (their single-line diagram offered in the browser)."""
+        try:
+            return bool(self.doc.ifc.circuits())
+        except Exception:                                   # noqa: BLE001 (the IFC still being read)
+            return False
 
     def _has_steel(self):
         """(0.502) Whether the model has steel pieces (its fabrication drawing offered in the browser)."""
@@ -10401,6 +10410,7 @@ class MainWindow(QtWidgets.QMainWindow):
         extra = (settings.cut_height, tuple(sorted(settings.hidden)), tuple(sorted(settings.hidden_phases)),
                  settings.rule, dims, settings.depth, settings.underlay, settings.crop, settings.detail,
                  settings.slopes,                                              # (its slope colours, 0.201)
+                 settings.escape, getattr(self.doc, "revision", 0) if settings.escape else 0,   # (0.625: its ways out)
                  tuple(sorted((k, tuple(v)) for k, v in (settings.labels or {}).items())))   # (moved by hand, 0.238)
         if kind == "section":
             s = next((s for s in self.doc.sections if s.name == ref), None)
@@ -10765,7 +10775,8 @@ class MainWindow(QtWidgets.QMainWindow):
                  "rebars": self._reinforced(), "structure": self._structural_storeys(),  # (0.168)
                  "openings": any(o.is_bim and o.ifc_class in ("IfcDoor", "IfcWindow")              # (0.293: of
                                  for o in self.doc.objects.values()),                                # the model's)
-                 "steel": self._has_steel()}                                                         # (0.502)
+                 "steel": self._has_steel(),                                                         # (0.502)
+                 "unifilar": self._has_circuits()}                                                   # (0.629)
         lib = self.doc.ifc.library()
         library = {"components": [(g, name, len(inst), placeable) for g, name, inst, placeable in lib["components"]],
                    "groups": [(m, name, len(copies)) for m, name, copies in lib["groups"]]}

@@ -10577,6 +10577,17 @@ _STRINGS = {
     "rdraw.top_mesh": ("{n} Ø{d}//{s} sup. — pos. {m} — L = {l} m", "{n} Ø{d}//{s} top — mark {m} — L = {l} m"),
     "tree.rebar_cut_view": ("Corte {k}–{k} — {name}", "Section {k}–{k} — {name}"),
     "tree.openings": ("Mapa de vãos", "Door and window schedule"),                                   # (0.293)
+    # (0.629) the boards' single-line diagram
+    "tree.unifilar": ("Esquema unifilar dos quadros", "Single-line diagram of the boards"),
+    "unifilar.no_board": ("Circuitos sem quadro", "Circuits of no board"),
+    "unifilar.supply": ("Rede", "Supply"), "unifilar.general": ("Corte geral", "Main switch"),
+    "unifilar.breaker": ("{a} A", "{a} A"), "unifilar.section": ("{s} mm²", "{s} mm²"),
+    "unifilar.points": ("{n} ponto(s)", "{n} point(s)"), "unifilar.power": ("{w} W", "{w} W"),
+    "unifilar.installed": ("Potência instalada: {kw} kW ({a} A a 230 V)", "Power installed: {kw} kW ({a} A at 230 V)"),
+    "unifilar.contract": ("Potência a contratar: {kva} kVA (simultaneidade {f} — a confirmar)",
+                          "Power to contract: {kva} kVA (simultaneity {f} — to confirm)"),
+    "unifilar.note": ("Proteção diferencial (30 mA) e seletividade: a definir pelo técnico responsável.",
+                      "Residual-current protection (30 mA) and selectivity: for the engineer in charge to set."),
     "omap.size": ("L × A: {w} × {h} m", "W × H: {w} × {h} m"),
     "omap.sill": ("Peitoril: {s} m", "Sill: {s} m"),
     "omap.opening": ("Abertura: {ways}", "Opening: {ways}"),
