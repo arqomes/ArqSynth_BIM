@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.612.0 — 2026-11-16
+
+- **Térmica, passo 5: pontes térmicas planas** (capítulo B de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - Onde um **pilar, uma viga ou uma peça metálica atravessa uma parede exterior**, o programa calcula o U dessa zona:
+    as camadas da parede à frente e atrás da peça, e a própria peça (o λ do seu material). Exemplo: um pilar de
+    betão de 20 × 20 numa parede com ETICS dá 0,79 W/m²K (o isolamento passa à frente); numa parede de alvenaria
+    simples de 20 cm, cerca de 3,7.
+  - **Regra nova no pacote REH:** o U da ponte térmica plana não pode passar o **dobro** do da parede onde está.
+    Aparece no rodapé e no painel Verificação como as outras, com a sugestão (ETICS contínuo, ou uma forra isolante
+    do pilar pelo exterior). Valor marcado «a confirmar», como os outros do REH.
+  - Ainda não: as caixas de estore e as pontes térmicas lineares (ψ).
+  - Testes: `tests/test_thermal.py`.
+
 ## 0.611.0 — 2026-11-16
 
 - **«Corrigir» no Verificador** (o contrato da simplicidade do plano, §0.6: quando a resposta é única, um clique).

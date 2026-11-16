@@ -92,6 +92,7 @@ STRINGS = {
                               "This result has no single fix: see «Why» for the options."),
     "verify.fix.wall_type": ("Passar a parede para o tipo «{name}» (U = {u} W/m²K)",
                              "Change the wall to the type «{name}» (U = {u} W/m²K)"),
+    "verify.m.ponte_termica": ("U da ponte térmica ÷ U da parede", "thermal bridge's U ÷ wall's U"),   # (0.612)
     "verify.m.u": ("U (transmissão térmica)", "U (thermal transmittance)"),                       # (0.609)
     "verify.settings.good_practice": ("Boas práticas (onde a lei não diz nada)",
                                       "Good practice (where the law says nothing)"),

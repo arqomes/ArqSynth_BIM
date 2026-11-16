@@ -771,7 +771,8 @@ def _layered(extra=None):
     out = {"contactos_galvanicos": lambda ctx, s: contacts(ctx, s.id, mat.galvanic),
            "contactos_eps_betume": lambda ctx, s: contacts(ctx, s.id, mat.eps_bitumen),
            "contactos_cimento_cal": lambda ctx, s: contacts(ctx, s.id, mat.cement_on_lime),
-           "u": lambda ctx, s: thermal_u(ctx, s.id)}                                        # (0.609: the REH)
+           "u": lambda ctx, s: thermal_u(ctx, s.id),                                        # (0.609: the REH)
+           "ponte_termica": lambda ctx, s: bridge_ratio(ctx, s.id)}                         # (0.612)
     out.update(extra or {})
     return out
 
@@ -781,6 +782,22 @@ def thermal_u(ctx, guid):
     layer's material without λ)."""
     e = ctx.doc.ifc.by_guid(guid)
     return ctx.doc.ifc.thermal_transmittance(e) if e is not None else None
+
+
+def bridge_ratio(ctx, guid):
+    """(0.612) The worst plane thermal bridge of a wall: the U where a column or beam passes through it over the U of
+    the wall itself (the REH asks at most twice); 0 when nothing passes through it; None when not known."""
+    ifc = ctx.doc.ifc
+    e = ifc.by_guid(guid)
+    if e is None or not hasattr(ifc, "thermal_bridges"):
+        return None
+    bridges = ifc.thermal_bridges(guid)
+    if not bridges:
+        return 0.0
+    u = ifc.thermal_transmittance(e)
+    if not u:
+        return None
+    return round(max(ub for _p, ub in bridges) / u, 2)
 
 
 def _room(ctx, subject):

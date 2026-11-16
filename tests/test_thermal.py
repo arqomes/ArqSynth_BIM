@@ -85,6 +85,33 @@ class Reh(unittest.TestCase):
         self.assertAlmostEqual(fixes.spec_u(catalog.BY_KEY["parede_alv_20"]), 1.608, places=2)
 
 
+class Bridges(unittest.TestCase):
+    """0.612: a 20 × 20 cm concrete column in an outer wall — with ETICS in front of it its U about 0,79 (1,9 times the
+    wall's: passes), in a plain 20 cm masonry wall about 3,7 (2,3 times: fails the REH's twice)."""
+
+    def _ratio(self, wall_key):
+        from arqbim.verify import check, project
+        doc = Document()
+        corners = [np.array(p) for p in ((0.0, 0, 0), (6.0, 0, 0), (6.0, 4, 0), (0.0, 4, 0))]
+        walls = bim.add_wall_loop(doc, corners, catalog.BY_KEY[wall_key])
+        bim.add_column(doc, np.array((3.0, 0.0, 0.0)), catalog.BY_KEY["pilar_20"])
+        host = next(w for w in walls if doc.ifc.structure_cuts(w))
+        s = dict(project.settings(doc))
+        s.update(country="PT", climate_winter="I2")
+        doc.ifc.set_verify_settings(s)
+        found = [f for f in check.check(doc, project.settings(doc), force=True).findings
+                 if f.rule.id == "PT-REH-ponte-termica-plana" and f.subject.id == host]
+        return doc.ifc.thermal_bridges(host)[0][1], found[0]
+
+    def test_column_in_walls(self):
+        u, finding = self._ratio("parede_etics_6")
+        self.assertAlmostEqual(u, 0.79, delta=0.03)
+        self.assertEqual(finding.status, "ok")
+        u, finding = self._ratio("parede_alv_20")
+        self.assertAlmostEqual(u, 1.0 / (0.17 + 0.20 / 2.0), delta=0.1)
+        self.assertEqual(finding.status, "fail")
+
+
 class Envelope(unittest.TestCase):
     """0.610: the thermal envelope by itself — a living room and a garage side by side: the walls round the living
     room on the outside, the wall between them in contact with a non-useful space, the garage's own outer wall not part

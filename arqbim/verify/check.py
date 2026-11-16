@@ -298,7 +298,8 @@ def number(value, unit):
         return "—"
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())
     return {"m": text + " m", "m2": text + " m²", "%": text + " %",
-            "W/m2K": text + " W/m²K"}.get(unit, text)                      # (0.609: a U)
+            "W/m2K": text + " W/m²K",                                      # (0.609: a U)
+            "x": text + " ×"}.get(unit, text)                              # (0.612: so many times)
 
 
 def message(finding, packs_by_id=None):

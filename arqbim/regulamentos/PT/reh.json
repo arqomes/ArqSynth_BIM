@@ -20,6 +20,14 @@
       "fix": "Isolamento térmico pelo exterior (ETICS de 6 cm dá cerca de 0,43) ou parede dupla com isolamento na caixa de ar (XPS de 4 cm dá cerca de 0,50) — tipos «Parede alvenaria 20 cm com ETICS 6 cm» e «Parede dupla 15+11 com XPS 4 cm» do catálogo."
     },
     {
+      "id": "PT-REH-ponte-termica-plana", "topic": "termica.pontes_planas", "article": "Portaria 138-I/2021 — zonas de ponte térmica plana",
+      "title": "Pontes térmicas planas (pilares e vigas nas paredes exteriores)",
+      "text": "O coeficiente de transmissão térmica das zonas de ponte térmica plana (pilares, vigas, caixas de estore na parede) não pode ser superior ao dobro do da zona corrente da parede onde estão.",
+      "subject": "wall", "where": {"exterior": true, "a_demolir": false},
+      "measure": "ponte_termica", "max": 2.0, "unit": "x", "severity": "error", "confirmed": false,
+      "fix": "Isolamento contínuo pelo exterior (ETICS) a passar à frente dos pilares e vigas, ou uma forra isolante do pilar pelo exterior (3 a 4 cm de XPS sob o reboco)."
+    },
+    {
       "id": "PT-REH-U-coberturas", "topic": "termica.u_coberturas", "article": "Portaria 138-I/2021 — U máximo (zona corrente)",
       "title": "U máximo das coberturas",
       "text": "O coeficiente de transmissão térmica da zona corrente dos elementos opacos horizontais em contacto com o exterior (coberturas) não pode ser superior ao valor máximo da zona climática de inverno.",

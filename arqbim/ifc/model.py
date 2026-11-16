@@ -2749,6 +2749,48 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             at += step
         return spans
 
+    def thermal_bridges(self, wall):
+        """(0.612) The plane thermal bridges in a wall — the columns, beams and steel pieces that pass through it
+        (its structure cuts) — [(piece GlobalId, U of the wall there, W/(m²·K))]: the wall's layers before and behind
+        the piece, the piece in between (its material's λ), as EN ISO 6946 (the wall's own surface resistances). A layer
+        or the piece without λ: that one left out. [] when the wall is not of layers."""
+        from .ifc_data import FLOW, SURFACE, _conductivity
+        e = self.by_guid(wall)
+        spans = self._layer_spans(e) if e is not None else None
+        if not spans or not hasattr(self, "structure_cuts"):
+            return []
+        n = spans[0][1]
+        out = []
+        for piece in self.structure_cuts(e):
+            if not piece or self.by_guid(piece) is None:
+                continue
+            mesh = self._piece_mesh(piece) if hasattr(self, "_piece_mesh") else None
+            if mesh is None:
+                continue
+            depth = np.asarray(mesh[0], dtype=float) @ n
+            c0, c1 = float(depth.min()), float(depth.max())
+            lam = _conductivity(_main_material(self.by_guid(piece)))
+            if not lam:
+                continue
+            flow = next((f for cls, f in FLOW if e.is_a(cls)), "horizontal")
+            resistance = sum(SURFACE[flow])
+            lo = min(d0 for _m, _n, d0, _d1 in spans)
+            hi = max(d1 for _m, _n, _d0, d1 in spans)
+            a, b = max(c0, lo), min(c1, hi)
+            if b - a < 1e-3:
+                continue
+            for material, _n, d0, d1 in spans:
+                outside = (d1 - d0) - max(0.0, min(d1, b) - max(d0, a))
+                if outside > 1e-6:
+                    k = _conductivity(material)
+                    if not k:
+                        break
+                    resistance += outside / k
+            else:
+                resistance += (b - a) / lam
+                out.append((piece, round(1.0 / resistance, 3)))
+        return out
+
     def material_names(self, guid):
         """(0.317) The names of all an element's materials (its layers', its profile's, its parts', its own), quickly."""
         e = self.by_guid(guid)

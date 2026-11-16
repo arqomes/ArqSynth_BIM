@@ -120,7 +120,8 @@ para os materiais. Tudo «a confirmar» com o texto publicado.
    - O Uw de cada janela sai do Caixilho Studio (perfil + vidro).
    - Também o fator solar do vidro e da proteção (estore, portada), a orientação (pelo norte do projeto) e as
      palas, palas laterais e obstruções, medidas no modelo.
-5. **Pontes térmicas.**
+5. **Pontes térmicas.** (0.612.0, as planas — pilares, vigas e peças nas paredes exteriores, regra do dobro; faltam
+   as caixas de estore e as lineares ψ)
    - Planas: pilares, vigas e caixas de estore na parede exterior, com o U de cada uma comparado com o da parede
      corrente (o máximo é o dobro). Na vista, um contorno laranja nas que falham, com «Corrigir: isolar pelo
      exterior».
