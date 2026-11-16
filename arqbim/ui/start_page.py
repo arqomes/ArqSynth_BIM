@@ -904,8 +904,7 @@ class StartPage(QtWidgets.QWidget):
 
     def restyle(self):
         c = theme.C
-        blue = brand.BLUE.name()
-        self.title.setText('Arq<span style="color:{}">Synth</span> BIM'.format(blue))
+        self.title.setText('Arq<span style="color:{}">Synth</span> BIM'.format(brand.ACCENT.name()))
         self.setStyleSheet(
             "QWidget#start_page { background: %(page)s; }"
             "QFrame#start_card { background: %(card)s; border: 1px solid %(edge)s; border-radius: 10px; }"

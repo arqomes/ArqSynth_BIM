@@ -15,6 +15,13 @@ from PySide6 import QtCore, QtGui, QtWidgets
 KEY = "aparencia/tema"
 NAMES = ("light", "dark")
 
+# (0.600, the owner: «coloquei novo logotipo na pasta e quero que o programa adote a cor de destaque da logo») the
+# logo's colours (ArqSynth_BIM_*.svg): its coral — the accent of the program's themes —, the light and the deep ends
+# of its gradient, its fold's brown, the navy of its tile (the ink over the coral: white on it reads badly, 3:1)
+BRAND, BRAND_LIGHT, BRAND_DEEP, BRAND_NAVY = "#f16e4d", "#f4927a", "#b8492e", "#071020"
+BRAND_BEFORE = "#2f75fd"        # the blue of the symbol until 0.599 (a palette kept with it follows the logo: once)
+BRAND_KEY = "aparencia/destaque_do_logotipo"    # (0.601: 0.600's «aparencia/marca» was spent by a run of the tests)
+
 # (0.535, the owner: «organize também os ícones para serem como dos revit» — «Sim, redesenhar») the materials of the
 # ribbon's pictures (ui/art_icons), drawn for the light theme: each a top, a left and a right face's tone — the neutral
 # ones kept under 80 % light, so that icon() leaves them as they are in the dark theme (only the ink and white turn)
@@ -39,40 +46,42 @@ THEMES = {
         # (0.308: the Caixilho Studio's names) the ribbon's whites and greys, its dark blue header, its blue
         window="#ffffff", header="#1f2a37", header_text="#e8edf4", header_muted="#aab4c3", bar="#f6f7f9",
         line="#d9dde3", canvas="#f3f5f8", grid="#e4e8ee", text="#1f2a37", muted="#6b7685", hint="#7a828e",
-        accent="#2f6fe4", accent_strong="#1f4fb0", accent_text="#ffffff", accent_off="#a9c1ee",
-        accent_off_text="#ffffff", select="#2f6fe4", select_text="#ffffff", select_soft="#dce8ff",
-        select_border="#9ab8f0", select_ink="#1f2a37", card="#ffffff", edge="#d9dde3", edge_2="#cfd5dd",
-        button="#f6f7f9", button_hover="#e6edf9", chip_on="#dce8ff", chip_on_text="#1f2a37",
-        strip="#b9c1cc", strip_fill=(47, 111, 228, 12), footer="#f6f7f9", input="#ffffff",
-        warning="#d64545", ext=(47, 111, 228, 95), shadow=(31, 42, 55), tab_on="#ffffff",
-        system_on_bg="#dce8ff", system_on_text="#1f4fb0", off_text="#4a5361", mark_ink="#ffffff",
+        # (0.600) the accent and the selection: the logo's coral (until 0.599 the blue #2f6fe4), navy ink over it
+        accent=BRAND, accent_strong=BRAND_DEEP, accent_text=BRAND_NAVY, accent_off="#f6c3b6",
+        accent_off_text="#ffffff", select=BRAND, select_text=BRAND_NAVY, select_soft="#fde3db",
+        select_border="#f3a892", select_ink="#1f2a37", card="#ffffff", edge="#d9dde3", edge_2="#cfd5dd",
+        button="#f6f7f9", button_hover="#fbebe6", chip_on="#fde3db", chip_on_text="#1f2a37",
+        strip="#b9c1cc", strip_fill=(241, 110, 77, 12), footer="#f6f7f9", input="#ffffff",
+        warning="#d64545", ext=(241, 110, 77, 95), shadow=(31, 42, 55), tab_on="#ffffff",
+        system_on_bg="#fde3db", system_on_text=BRAND_DEEP, off_text="#4a5361", mark_ink="#ffffff",
         toast_text="#ffffff", outline=(31, 42, 55, 150), panel_edge=(31, 42, 55, 70),
         grip_outline=(255, 255, 255, 235),
         # (0.338) the program's own
-        context="#2e9e4f", context_text="#8fe0a4", panel="#eef1f5", panel_hover="#dfe6f1", link="#1f5fd6",
+        context="#2e9e4f", context_text="#8fe0a4", panel="#eef1f5", panel_hover="#dfe6f1", link=BRAND_DEEP,
         note="#6b7380", ctx_text="#2f4f7f", invalid_bg="#fff2f2", ok="#2e7d32", attention="#b26a00",
         fail="#b0302a", good="#2e8b57", bad="#d0453f", neutral="#8a8a8a", target="#ffe58a",
         target_border="#e3b341", notice_text="#1f2a37", notice_close="#5b6b80", notice_button="#ffffff",
-        notice_warning=("#fff6dc", "#e3b341", "#b7791f"), notice_info=("#eef4ff", "#a9c3f2", "#2f6fe4"),
-        notice_hint=("#ffffff", "#c8d1dd", "#2f6fe4"), notice_ask=("#edf8f0", "#86c99b", "#2e9e4f")),
+        notice_warning=("#fff6dc", "#e3b341", "#b7791f"), notice_info=("#fff3ee", "#f3b8a8", BRAND),
+        notice_hint=("#ffffff", "#c8d1dd", BRAND), notice_ask=("#edf8f0", "#86c99b", "#2e9e4f")),
     "dark": dict(
         window="#17191c", header="#111316", header_text="#dde1e6", header_muted="#9aa3ad", bar="#1b1e22",
         line="#2a2e34", canvas="#15171a", grid="#1c1f23", text="#dde1e6", muted="#9aa3ad", hint="#8b949e",
-        accent="#f0b44c", accent_strong="#ffd27a", accent_text="#17191c", accent_off="#6b5a35",
-        accent_off_text="#2a2a2a", select="#5b9cff", select_text="#0d1420", select_soft="rgba(91,156,255,46)",
-        select_border="#5b9cff", select_ink="#cfe0ff", card="rgba(28,31,35,245)", edge="#30353b",
+        # (0.600) the logo's coral where the amber (#f0b44c) and the selection's blue (#5b9cff) were
+        accent=BRAND, accent_strong=BRAND_LIGHT, accent_text="#17191c", accent_off="#6b3d31",
+        accent_off_text="#2a2a2a", select=BRAND, select_text="#0d1420", select_soft="rgba(241,110,77,46)",
+        select_border=BRAND, select_ink="#ffd9cf", card="rgba(28,31,35,245)", edge="#30353b",
         edge_2="#3a3f46", button="#24282d", button_hover="#2b3036", chip_on="#3a3f46", chip_on_text="#eef1f4",
-        strip="#4a5059", strip_fill=(91, 156, 255, 10), footer="#1b1e22", input="#15171a",
-        warning="#ff8a80", ext=(240, 180, 76, 82), shadow=(0, 0, 0), tab_on="#15171a",
-        system_on_bg="rgba(240,180,76,36)", system_on_text="#ffd27a", off_text="#c3c9d0",
+        strip="#4a5059", strip_fill=(241, 110, 77, 10), footer="#1b1e22", input="#15171a",
+        warning="#ff8a80", ext=(241, 110, 77, 82), shadow=(0, 0, 0), tab_on="#15171a",
+        system_on_bg="rgba(241,110,77,36)", system_on_text=BRAND_LIGHT, off_text="#c3c9d0",
         mark_ink="#17191c", toast_text="#0d1420", outline=(0, 0, 0, 153), panel_edge=(0, 0, 0, 89),
         grip_outline=(0, 0, 0, 115),
-        context="#2e9e4f", context_text="#8fe0a4", panel="#1c1f23", panel_hover="#2b3036", link="#7fb0ff",
+        context="#2e9e4f", context_text="#8fe0a4", panel="#1c1f23", panel_hover="#2b3036", link=BRAND_LIGHT,
         note="#9aa3ad", ctx_text="#9cc2ff", invalid_bg="#3a2224", ok="#6cc070", attention="#f0b44c",
         fail="#ff8a80", good="#5cc28a", bad="#ff8a80", neutral="#9aa3ad", target="#5a4a1a",
         target_border="#f0b44c", notice_text="#dde1e6", notice_close="#9aa3ad", notice_button="#24282d",
-        notice_warning=("#2e2717", "#8a6d2c", "#f0b44c"), notice_info=("#1a2433", "#35507a", "#5b9cff"),
-        notice_hint=("#1f2226", "#3a3f46", "#5b9cff"), notice_ask=("#18291e", "#2f6b43", "#6cc070")),
+        notice_warning=("#2e2717", "#8a6d2c", "#f0b44c"), notice_info=("#2b1e1a", "#7a4435", BRAND),
+        notice_hint=("#1f2226", "#3a3f46", BRAND), notice_ask=("#18291e", "#2f6b43", "#6cc070")),
 }
 
 # (0.374) the palettes of the owner's interface study (proposta-interface-arqsynth.html, «Explorar cores»): nine
@@ -85,7 +94,7 @@ STUDY = {
                   text="#242d2c", canvas="#b4beb9", line="#939f99", field="#eef0ed"),
     "escuro": dict(base="#45413e", ribbon="#56504a", panel="#514d48", header="#1b2c4a", accent="#a2b2d2",
                    text="#f3eee7", canvas="#77736d", line="#82796f", field="#66605a"),
-    "grafite": dict(base="#1b1b1b", ribbon="#242424", panel="#202020", header="#171717", accent="#2f75fd",
+    "grafite": dict(base="#1b1b1b", ribbon="#242424", panel="#202020", header="#171717", accent=BRAND,   # (0.600)
                     text="#e9e6e1", canvas="#30302f", line="#42413f", field="#303030"),
 }
 STUDY["revit"] = dict(base="#202833", ribbon="#354153", panel="#374456", header="#1b242f",
@@ -108,6 +117,18 @@ def _dark(colour):
     return QtGui.QColor(colour).lightnessF() < 0.45
 
 
+def _luminance(colour):
+    c = QtGui.QColor(colour)
+    part = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4     # noqa: E731
+    return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF())
+
+
+def _on(colour):
+    """(0.600) The ink over a fill of this colour: white where it reads (3,5:1 or more — the study's blues), the
+    logo's navy over a lighter one (its coral)."""
+    return "#ffffff" if 1.05 / (_luminance(colour) + 0.05) >= 3.5 else BRAND_NAVY
+
+
 def study_theme(p):
     """A study palette's nine colours (p) made into a whole theme of the program: the dark one's or the light one's
     as the base, the colours of the bars, panels, fields, lines, text and accent taken from the palette."""
@@ -118,14 +139,20 @@ def study_theme(p):
     out.update(
         window=p["panel"], header=p["base"], header_text=text, header_muted=muted, bar=p["ribbon"], line=p["line"],
         canvas=p["canvas"], grid=_mix(p["canvas"], text, 0.09), text=text, muted=muted, hint=muted,
-        accent=accent, accent_strong=_mix(accent, "#000000" if not dark else "#ffffff", 0.25), accent_text="#ffffff",
-        select=accent, select_text="#ffffff", select_soft=_mix(p["ribbon"], accent, 0.20),
+        accent=accent, accent_strong=_mix(accent, "#000000" if not dark else "#ffffff", 0.25),
+        accent_text=_on(accent), select=accent, select_text=_on(accent), select_soft=_mix(p["ribbon"], accent, 0.20),
         select_border=_mix(p["ribbon"], accent, 0.45), select_ink=text, card=p["panel"], edge=p["line"],
         edge_2=_mix(p["line"], text, 0.15), button=p["field"], button_hover=_mix(p["ribbon"], accent, 0.12),
         chip_on=_mix(p["ribbon"], accent, 0.20), chip_on_text=text, footer=p["base"], input=p["field"],
         tab_on=p["ribbon"], panel=p["panel"], panel_hover=_mix(p["panel"], accent, 0.12), link=accent,
         ctx_text=p["header"] if not dark else _mix(accent, "#ffffff", 0.35), notice_text=text,
         off_text=_mix(text, p["base"], 0.25),
+        # (0.600) what the base theme has in its own accent (the logo's coral), in this palette's
+        system_on_bg=_mix(p["ribbon"], accent, 0.20),
+        system_on_text=_mix(accent, "#ffffff" if dark else "#000000", 0.35 if dark else 0.25),
+        strip_fill=QtGui.QColor(accent).getRgb()[:3] + (11,), ext=QtGui.QColor(accent).getRgb()[:3] + (90,),
+        notice_info=(_mix(p["field"], accent, 0.10), _mix(p["field"], accent, 0.45), accent),
+        notice_hint=(p["field"], p["line"], accent),
         # (the panels' titles: on a dark palette the study's header itself; on a light one a tint of it, under the
         # theme's dark text)
         panel_head=p["header"], panel_head_text="#ffffff", palette=dict(p))
@@ -140,8 +167,20 @@ def custom_palette():
     except ValueError:
         return None
     if isinstance(p, dict) and all(isinstance(p.get(k), str) and QtGui.QColor(p[k]).isValid() for k in TOKENS):
-        return {k: QtGui.QColor(p[k]).name() for k in TOKENS}
+        return _with_brand({k: QtGui.QColor(p[k]).name() for k in TOKENS})
     return None
+
+
+def _with_brand(p):
+    """(0.600) The owner's palette kept with the old symbol's blue as its accent: the logo's coral instead — once (a
+    mark kept on this computer), so that the blue chosen again afterwards in «Explorar cores» stays."""
+    settings = QtCore.QSettings("ArqSynth", "ArqSynth BIM")
+    if str(settings.value(BRAND_KEY, "") or "") != BRAND:
+        settings.setValue(BRAND_KEY, BRAND)
+        if p["accent"] == BRAND_BEFORE:
+            p["accent"] = BRAND
+            keep_palette(p)
+    return p
 
 
 def keep_palette(p):
@@ -168,8 +207,8 @@ _DARK_ROLES = (("Window", "#17191c", None), ("WindowText", "#dde1e6", "#6b7380")
                ("Text", "#dde1e6", "#6b7380"), ("Button", "#24282d", "#1e2125"),
                ("ButtonText", "#dde1e6", "#6b7380"), ("BrightText", "#ffffff", None),
                ("Light", "#3a3f46", None), ("Midlight", "#30353b", None), ("Mid", "#2a2e34", None),
-               ("Dark", "#0e1012", None), ("Shadow", "#000000", None), ("Highlight", "#5b9cff", "#3a3f46"),
-               ("HighlightedText", "#0d1420", "#9aa3ad"), ("Link", "#7fb0ff", None),
+               ("Dark", "#0e1012", None), ("Shadow", "#000000", None), ("Highlight", BRAND, "#3a3f46"),
+               ("HighlightedText", "#0d1420", "#9aa3ad"), ("Link", BRAND_LIGHT, None),
                ("LinkVisited", "#b39ddb", None))
 
 
@@ -234,10 +273,15 @@ def palette(name=None):
     greys for the dark one."""
     name = name or NAME
     style = QtWidgets.QApplication.style() if QtWidgets.QApplication.instance() is not None else None
-    if name == "light":
-        return style.standardPalette() if style is not None else QtGui.QPalette()
-    pal = QtGui.QPalette()
     disabled = QtGui.QPalette.ColorGroup.Disabled
+    if name == "light":
+        pal = style.standardPalette() if style is not None else QtGui.QPalette()
+        for group in (QtGui.QPalette.ColorGroup.Active, QtGui.QPalette.ColorGroup.Inactive):   # (0.600) the logo's
+            pal.setColor(group, QtGui.QPalette.ColorRole.Highlight, QtGui.QColor(BRAND))
+            pal.setColor(group, QtGui.QPalette.ColorRole.HighlightedText, QtGui.QColor(BRAND_NAVY))
+            pal.setColor(group, QtGui.QPalette.ColorRole.Link, QtGui.QColor(BRAND_DEEP))
+        return pal
+    pal = QtGui.QPalette()
     if name in STUDY or name == CUSTOM:                  # (0.374) the study's palettes: the Qt windows in its colours
         p = theme_of(name)["palette"]
         dim = _mix(p["text"], p["panel"], 0.55)
@@ -247,7 +291,7 @@ def palette(name=None):
                  ("Button", p["ribbon"], p["panel"]), ("ButtonText", p["text"], dim), ("BrightText", "#ffffff", None),
                  ("Light", _mix(p["ribbon"], "#ffffff", 0.3), None), ("Midlight", p["ribbon"], None),
                  ("Mid", p["line"], None), ("Dark", _mix(p["line"], "#000000", 0.3), None), ("Shadow", "#000000", None),
-                 ("Highlight", p["accent"], p["line"]), ("HighlightedText", "#ffffff", dim),
+                 ("Highlight", p["accent"], p["line"]), ("HighlightedText", _on(p["accent"]), dim),
                  ("Link", p["accent"], None), ("LinkVisited", _mix(p["accent"], "#800080", 0.4), None))
         for role, on, off in roles:
             r = getattr(QtGui.QPalette.ColorRole, role)

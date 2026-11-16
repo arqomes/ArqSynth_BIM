@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="ttl dsc">
+<title id="ttl">ArqSynth BIM — ícone vetorial</title><desc id="dsc">Ícone da família ArqSynth, cor #F16E4D; caminhos do símbolo original</desc>
+<defs><linearGradient id="bim-face" x1="5%" y1="0%" x2="90%" y2="100%"><stop offset="0" stop-color="#F4927A"/><stop offset="0.56" stop-color="#F16E4D"/><stop offset="1" stop-color="#DB654A"/></linearGradient>
+<linearGradient id="bim-fold" x1="0%" y1="0%" x2="100%" y2="95%"><stop offset="0" stop-color="#542C2A"/><stop offset="1" stop-color="#BC5841"/></linearGradient>
+<linearGradient id="bim-tile" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#0D1F3A"/><stop offset="1" stop-color="#061226"/></linearGradient></defs>
+<rect width="512" height="512" rx="96" fill="#071427"/>
+<rect x="11" y="11" width="490" height="490" rx="87" fill="url(#bim-tile)" stroke="#904D46" stroke-width="4"/>
+<g transform="translate(39.7 -176.9) scale(2.65)" aria-label="Símbolo original da ArqSynth">
+<path d="M 64.289812,158.31498 51.29939,165.8153 c -17.320508,10 -22.852364,14.86015 -25.980843,29.99972 v 5.00021 l 38.971265,22.49992 z" fill="url(#bim-fold)"/>
+<path d="m 25.318618,135.81521 56.29166,-32.50001 56.291652,32.50001 v 65.00001 L 98.930778,178.31521 V 158.3152 l -17.3205,-9.99998 -30.31089,17.49999 c -17.32051,10 -22.85229,14.86043 -25.98076,30 z" fill="url(#bim-face)"/>
+</g>
+</svg>

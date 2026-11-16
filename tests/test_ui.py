@@ -1709,20 +1709,29 @@ class DarkTheme(unittest.TestCase):
         self.assertTrue(theme.is_dark())
         self.assertEqual((APP.palette().window().color().name(), APP.palette().text().color().name()),
                          ("#17191c", "#dde1e6"))
-        self.assertEqual((theme.C["header"], theme.C["accent"]), ("#111316", "#f0b44c"))
+        self.assertEqual((theme.C["header"], theme.C["accent"]), ("#111316", "#f16e4d"))    # (0.600) the logo's coral
+        self.assertEqual(APP.palette().highlight().color().name(), "#f16e4d")
         theme.apply("light")
         self.assertEqual(APP.palette().window().color().name(), APP.style().standardPalette().window().color().name())
         self.assertEqual(theme.C["header"], "#1f2a37")
+        # (0.600) the accent is the logo's, in the light theme too: the selection of the Qt windows, navy ink on it;
+        # white only over a fill dark enough (the study's blues)
+        self.assertEqual((theme.C["accent"], theme.C["select"], theme.C["accent_text"]),
+                         ("#f16e4d", "#f16e4d", theme.BRAND_NAVY))
+        self.assertEqual((APP.palette().highlight().color().name(), APP.palette().highlightedText().color().name()),
+                         ("#f16e4d", theme.BRAND_NAVY))
+        self.assertEqual((theme._on("#f16e4d"), theme._on("#4966a2")), (theme.BRAND_NAVY, "#ffffff"))
+        self.assertEqual(theme.STUDY["grafite"]["accent"], "#f16e4d")
         self.assertEqual(theme.qcolor("rgba(91,156,255,46)").getRgb(), (91, 156, 255, 46))
         self.assertEqual(theme.qcolor((47, 111, 228)).name(), "#2f6fe4")
         self.assertEqual(theme.apply("purple"), "light")
         from arqbim.ui import caixilho_studio as cs                 # (0.339) the studio takes the theme in use
         theme.apply("dark")
         cs.use_theme()
-        self.assertEqual((cs.THEME, cs.BG, cs.ACCENT, cs.C["header"]), ("dark", "#17191c", "#f0b44c", "#111316"))
+        self.assertEqual((cs.THEME, cs.BG, cs.ACCENT, cs.C["header"]), ("dark", "#17191c", "#f16e4d", "#111316"))
         theme.apply("light")
         cs.use_theme()
-        self.assertEqual((cs.THEME, cs.BG, cs.ACCENT), ("light", "#ffffff", "#2f6fe4"))
+        self.assertEqual((cs.THEME, cs.BG, cs.ACCENT), ("light", "#ffffff", "#f16e4d"))
         # (0.374) the owner's study's palettes: its nine colours in the theme, the Qt windows in them; dark ones dark
         theme.apply("bege")
         self.assertEqual((theme.C["header"], theme.C["bar"], theme.C["panel"]), ("#d9c5ae", "#e7d6c3", "#e6d4c1"))

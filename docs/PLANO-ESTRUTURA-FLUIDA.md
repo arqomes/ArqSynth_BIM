@@ -193,7 +193,28 @@ Janela real, edifício médio: pôr uma porta 305 → 100 → **57 ms**; desfaze
 Janela real, edifício médio: alongar 98 → **49 ms**; mover uma parede 108 → **58 ms**; desfazer 36 → **27 ms**.
 A primeira imagem a seguir custa ~21 ms (12 ms parada).
 
-## 5. Próximos passos (por peso, medido na 0.599)
+## 4-E. A lição da 0.602 (2026-11-16)
+
+O dono testou as 0.597–0.599 e não sentiu melhoria. Tinha razão, por duas razões que as medições não viam:
+
+1. **Medi o cenário errado.** 3D, fora do ecrã, 3 241 elementos. Ele trabalha em **planta**, num projeto de 34
+   elementos, na janela real. Ali a soma «antes + depois da imagem» era igual à da 0.596, e adiar trabalho criava
+   imagens a mais (40 ms cada na janela).
+2. **A infraestrutura pesava mais do que o código.** O programa corria em Linux dentro do WSL e a janela era
+   transmitida para o Windows: 30 ms por cima de cada pintura, 58 ms na tela 3D. Direto no Windows: 8 e 19 ms.
+
+Regras que ficam:
+- Medir na janela real, com o ficheiro e a vista do dono, a **soma** do tempo até a janela sossegar
+  (`ab_janela.py`, `frames_janela.py` no scratchpad da sessão; `scripts/sonda_janela.py`).
+- Comparar com a versão anterior num worktree, lado a lado.
+- Adiar para depois da imagem não é ganho; uma imagem a mais custa caro.
+- Em planta, o que pesa são os desenhos 2D (cotas, símbolos, ambientes, junções de corte), não as formas 3D.
+
+Feito na 0.602: arranque direto no Windows; uma imagem por edição; Propriedades da vista, cotas, símbolos, ambientes e
+planos de recorte só refeitos quando mudam; junções de corte só à volta do que mudou (`cut_joins._join_again`, com
+`ARQSYNTH_CHECK_JOINS` para comparar); filtros de eventos da janela por classe de evento.
+
+## 5. Próximos passos (por peso, medido na 0.599; ver também 4-E)
 1. **Edições de grupo (3–7 s).** Medido numa janela movida em 180 cópias: comando 1,4 s (a biblioteca IFC, cópia a
    cópia: `edit_object_placement` recalcula os filhos, 23 matrizes por cópia), `show_object` 360× = 0,45 s, formas
    0,35 s. Caminho: aplicar a edição uma vez e repetir o resultado nas cópias; mostrar as cópias em bloco.

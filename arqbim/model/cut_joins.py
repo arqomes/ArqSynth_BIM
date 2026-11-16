@@ -106,34 +106,216 @@ def bands(layers, origin, u, v, strengths=None):
     return out
 
 
-def join(fills, whose, classes=None, banded=None, apart=None, covers=None, wrap=False):
+def join(fills, whose, classes=None, banded=None, apart=None, covers=None, wrap=False, cache=None):
     """fills [(outline (N, 2), key)] and each one's element (drawings._fills) joined: overlaps left to the stronger
     layer, the walls' corners and tees cleaned up. classes: {element: IFC class}; banded: bands(); apart (0.333):
     {frozenset((a, b))} of elements unjoined by hand — not cleaned up together, the line between them kept
     (Fills.breaks). (0.444) wrap: the walls' finishes turned round their ends and the jambs of their openings where
     nothing covers them (`_wrap_ends`; a plan's) — covers: outlines of what else covers them (a door's lining drawn
     by its pieces). The same (fills, whose) back — an element's outlines its parts' (rings_of: outer ones
-    counter-clockwise, holes clockwise)."""
+    counter-clockwise, holes clockwise).
+    cache (0.602): a dict the caller keeps for one drawing (a plan on screen) — joined again after an edit, only the
+    elements that changed and those round them are worked out (`_join_again`); the others' parts are kept."""
     if len(set(whose)) < (1 if wrap else 2) or not len(fills):
         return fills, whose
     apart = apart or set()
-    elements = _elements(fills, whose, classes or {}, banded or {})
+    classes, banded, covers = classes or {}, banded or {}, covers or ()
+    if cache is not None and not apart:
+        try:
+            done = _join_again(cache, fills, whose, classes, banded, covers, wrap)
+        except Exception:                            # noqa: BLE001 (anything odd in what was kept: all of it again)
+            if CHECK_JOINS:
+                raise
+            cache.clear()
+            done = None
+        if done is not None:
+            if CHECK_JOINS:
+                _check_join(done, fills, whose, classes, banded, covers, wrap)
+            return done
+    elements = _elements(fills, whose, classes, banded)
+    raw = {e.owner: e.whole() for e in elements} if cache is not None and not apart else None
     _butt_joins(elements, apart)
     _overlaps(elements, apart)
     if wrap:
-        _wrap_ends(elements, covers or ())
+        _wrap_ends(elements, covers)
     out, owners, by = Fills(), [], {}
     out.parts = {}
+    rings = {}
     for e in elements:
         for key, _s, region in e.parts:
             by.setdefault(key, []).append(region)
             out.parts[(e.owner, key)] = region
-            for ring in drawing2d.rings_of(region):
+            mine = drawing2d.rings_of(region)
+            rings[(e.owner, key)] = mine
+            for ring in mine:
                 out.append((ring, key))
                 owners.append(e.owner)
     out.regions = {key: _union(regions, GRID) for key, regions in by.items()}
     out.breaks = _breaks(elements, apart) if apart else np.zeros((0, 2, 2))
+    if raw is not None:
+        unions = cache.get("unions", {})
+        cache.clear()
+        cache.update(unions=unions, wrap=wrap, sig=_signatures(fills, whose, classes, banded), raw=raw,
+                     parts={e.owner: [list(p) for p in e.parts] for e in elements}, rings=rings,
+                     regions=dict(out.regions), covers=_cover_marks(covers))
     return out, owners
+
+
+# ---------------------------------------------------------------- joined again after an edit (0.602)
+
+import os as _os  # noqa: E402
+
+# (tests) a file's path: every join worked out from the cache is also worked out whole and compared — a line written
+# there for each element's part that is not the same (nothing written: the cache never gave a stale join)
+CHECK_JOINS = _os.environ.get("ARQSYNTH_CHECK_JOINS")
+ROUND = 0.6          # m: an element this near one that changed is worked out again (a wall across the same wall)
+MOST = 0.75          # more of the drawing's elements than this to work out: all of them, as without a cache
+
+
+def _signatures(fills, whose, classes, banded):
+    """{element: what its part of the join is worked out from — its outlines and their keys, its class, its band and
+    layers, its place among the elements (who wins a tie)} — the same: it went in as before."""
+    by, order = {}, {}
+    for (ring, key), owner in zip(fills, whose):
+        order.setdefault(owner, len(order))
+        by.setdefault(owner, []).append((repr(key), np.ascontiguousarray(ring, dtype=float).tobytes()))
+    out = {}
+    for owner, rings in by.items():
+        band = banded.get(owner)
+        mark = None if band is None else (np.asarray(band[0], dtype=float).tobytes(), float(band[1]), repr(band[2]))
+        out[owner] = (tuple(rings), classes.get(owner), mark)
+    return out
+
+
+def _cover_marks(covers):
+    return {np.ascontiguousarray(r, dtype=float).tobytes(): r for r in covers if len(r) >= 3}
+
+
+def _join_again(cache, fills, whose, classes, banded, covers, wrap):
+    """`join` from what was kept of the last time (`cache`): the elements whose outlines, layers or class changed —
+    and those gone, and those by a door's lining that changed — are worked out again with the elements near them
+    (ROUND), among those that touch these; every other element's parts are the ones kept. None when there is nothing
+    kept, or too much changed (then all of it, as always)."""
+    import shapely
+    from shapely.strtree import STRtree
+    if not cache or cache.get("wrap") != wrap:
+        return None
+    sig = _signatures(fills, whose, classes, banded)
+    old = cache["sig"]
+    order = list(sig)                                        # (dicts keep the order they were filled in)
+    changed = {o for o in order if old.get(o) != sig[o]}
+    gone = [o for o in old if o not in sig]
+    if not changed and not gone and list(old) != order:      # (the same elements in another order: who wins a tie)
+        return None
+    marks = _cover_marks(covers)
+    lining = [r for k, r in marks.items() if k not in cache["covers"]] + \
+             [r for k, r in cache["covers"].items() if k not in marks]
+    if not changed and not gone and not lining:
+        return _joined_out(order, cache["parts"], cache["rings"], dict(cache["regions"]))
+    # the changed ones as they come in (before any join): what they touch is found from there
+    fresh = _elements([f for f, o in zip(fills, whose) if o in changed], [o for o in whose if o in changed],
+                      classes, banded)
+    raw = {o: g for o, g in cache["raw"].items() if o in sig and o not in changed}
+    raw.update({e.owner: e.whole() for e in fresh})
+    owners = [o for o in order if o in raw and not raw[o].is_empty]
+    if len(owners) < 2:
+        return None
+    geometries = [raw[o] for o in owners]
+    tree = STRtree(geometries)
+    seeds = [raw[o] for o in changed if o in raw and not raw[o].is_empty] + \
+            [cache["raw"][o] for o in list(gone) + sorted(changed, key=repr)       # (and where they were)
+             if o in cache["raw"] and not cache["raw"][o].is_empty] + \
+            [p for p in (shapely.Polygon(r) for r in lining) if not p.is_empty]
+    again = set(changed)
+    if seeds:
+        _s, hit = tree.query(seeds, predicate="dwithin", distance=ROUND)
+        again |= {owners[int(j)] for j in hit}
+    if len(again) > MOST * len(order):
+        return None
+    mine = [raw[o] for o in again if o in raw and not raw[o].is_empty]
+    with_them = set(again)                                   # (and what touches those: there, their parts not kept)
+    if mine:
+        _s, hit = tree.query(mine, predicate="dwithin", distance=TOUCH * 50)
+        with_them |= {owners[int(j)] for j in hit}
+    elements = _elements([f for f, o in zip(fills, whose) if o in with_them], [o for o in whose if o in with_them],
+                         classes, banded)
+    _butt_joins(elements)
+    _overlaps(elements)
+    if wrap:
+        _wrap_ends(elements, covers)
+    parts = {o: p for o, p in cache["parts"].items() if o in sig and o not in again}
+    rings = {k: r for k, r in cache["rings"].items() if k[0] in parts}
+    touched = {p[0] for o in list(again) + gone for p in cache["parts"].get(o, ())}
+    for e in elements:
+        if e.owner in again:
+            parts[e.owner] = [list(p) for p in e.parts]
+            for key, _s2, region in e.parts:
+                rings[(e.owner, key)] = drawing2d.rings_of(region)
+                touched.add(key)
+    for o in again:
+        parts.setdefault(o, [])
+    regions = {k: g for k, g in cache["regions"].items() if k not in touched}
+    out = _joined_out(order, parts, rings, regions, cache.setdefault("unions", {}))
+    cache.update(sig=sig, raw=raw, parts=parts, rings=rings, regions=dict(out[0].regions), covers=marks)
+    return out
+
+
+def _joined_out(order, parts, rings, regions, memo=None):
+    """`join`'s result from each element's parts (in the elements' order); regions: the materials' regions already
+    known — the others are joined here."""
+    out, owners, by = Fills(), [], {}
+    out.parts = {}
+    for owner in order:
+        for key, _s, region in parts.get(owner, ()):
+            by.setdefault(key, []).append(region)
+            out.parts[(owner, key)] = region
+            for ring in rings[(owner, key)]:
+                out.append((ring, key))
+                owners.append(owner)
+    out.regions = {key: regions[key] if key in regions else _union(found, GRID, memo) for key, found in by.items()}
+    out.breaks = np.zeros((0, 2, 2))
+    return out, owners
+
+
+def _check_join(done, fills, whose, classes, banded, covers, wrap):
+    """(tests: ARQSYNTH_CHECK_JOINS) A join worked out from the cache against the whole one."""
+    ref, _owners = join(fills, whose, classes, banded, None, covers, wrap)
+    got = done[0]
+    lines = []
+    for key in sorted(set(ref.parts) | set(got.parts), key=repr):
+        a, b = got.parts.get(key), ref.parts.get(key)
+        if a is None or b is None:
+            if (a if a is not None else b).area > 1e-6:
+                lines.append("parte {}: {}".format(key, "a mais" if b is None else "em falta"))
+        elif a.symmetric_difference(b).area > 1e-6:
+            lines.append("parte {}: difere {:.6f} m²".format(key, a.symmetric_difference(b).area))
+    for key in sorted(set(ref.regions) | set(got.regions), key=repr):
+        a, b = got.regions.get(key), ref.regions.get(key)
+        if a is None or b is None or a.symmetric_difference(b).area > 1e-6:
+            lines.append("material {}: difere".format(key))
+    if lines:
+        with open(CHECK_JOINS, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines[:6]) + "\n")
+
+
+def with_more(fills, more, owners=None):
+    """(0.602) `join`'s fills with more of them added as they are (a plan's doors, drawn by their pieces: [(outline,
+    key)], and each one's element) — what the join knows kept: each element's parts, the lines between those unjoined,
+    and each material's region, the new outlines' joined to it."""
+    out = Fills(list(fills) + list(more))
+    out.parts = getattr(fills, "parts", None)
+    out.breaks = getattr(fills, "breaks", None)
+    regions = getattr(fills, "regions", None)
+    if regions is not None:
+        regions = dict(regions)
+        by = {}
+        for k, (ring, key) in enumerate(more):
+            by.setdefault(key, {}).setdefault(owners[k] if owners is not None else None, []).append(ring)
+        for key, mine in by.items():
+            new = [_region(rings) for rings in mine.values()]
+            regions[key] = _union(([regions[key]] if key in regions else []) + new, GRID)
+        out.regions = regions
+    return out
 
 
 def _breaks(elements, apart):
@@ -582,7 +764,7 @@ def _clean(geometry):
     return polys[0] if len(polys) == 1 else MultiPolygon(polys)
 
 
-def _union(geometries, grid=None):
+def _union(geometries, grid=None, memo=None):
     """Regions as one; grid: snapped to it (the materials' regions at the end: two parts worked out apart meet
     without a hair between them) — (0.442) and the cracks left between them closed (`_closed`)."""
     import shapely
@@ -618,8 +800,18 @@ def _union(geometries, grid=None):
         groups.setdefault(find(i), []).append(polys[i])
     out = []
     for members in groups.values():
-        joined = _closed(_union_all(members, grid) if len(members) > 1 else members[0], grid)
-        out += [p for p in _polys(joined) if p.area > AREA]
+        # (0.602) memo: a group joined before from the very same polygons (a `join` cache's: the walls of the other
+        # end of the storey, which an edit here leaves as they are) is not joined again
+        mark = None if memo is None else tuple(sorted(p.wkb for p in members))
+        found = None if mark is None else memo.get(mark)
+        if found is None:
+            joined = _closed(_union_all(members, grid) if len(members) > 1 else members[0], grid)
+            found = [p for p in _polys(joined) if p.area > AREA]
+            if mark is not None:
+                if len(memo) > 512:
+                    memo.clear()
+                memo[mark] = found
+        out += found
     return out[0] if len(out) == 1 else MultiPolygon(out)
 
 

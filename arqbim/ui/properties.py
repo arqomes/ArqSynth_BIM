@@ -922,10 +922,13 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def show_selection(self, doc, ids):
         self._building = True                        # (0.587: its groups opened at the end, see _begin)
+        # (0.602) nothing painted nor laid out while its rows and their editors are made — once, at the end
+        self.tree.setUpdatesEnabled(False)
         try:
             self._show_selection(doc, ids)
         finally:
             self._building = False
+            self.tree.setUpdatesEnabled(True)
 
     def _show_selection(self, doc, ids):
         self._clear()
@@ -1553,9 +1556,13 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         """A row with a list to choose from: choices [(text, value)]; on_edit gets the value."""
         item = self._row(key, "")
         combo = QtWidgets.QComboBox()
-        for text, value in choices:
-            combo.addItem(text, value)
+        combo.blockSignals(True)                      # (0.602: filled at once, its list not told of each one)
+        combo.addItems([text for text, _value in choices])
+        for k, (_text, value) in enumerate(choices):
+            if value is not None:
+                combo.setItemData(k, value)
         combo.setCurrentIndex(next((k for k, (_t, v) in enumerate(choices) if v == current), 0))
+        combo.blockSignals(False)
 
         def chosen(k):
             if choices[k][1] != current or combo.property("varies"):

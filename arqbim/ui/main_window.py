@@ -10415,8 +10415,31 @@ class MainWindow(QtWidgets.QMainWindow):
     def _properties_after_change(self, changed, removed):
         """(0.597) After an edit: the Properties shown again after the next image (_refresh_properties_soon), not
         before it (80–90 ms that held the image back). Always: what an element shows may come from others (a roof's
-        tiles, a wall's type) — read before then (its editors, its rows), made at that moment."""
+        tiles, a wall's type) — read before then (its editors, its rows), made at that moment.
+        (0.602) But with nothing selected the panel shows the view's own properties: an edit of the model does not
+        change them — left as it is (40–70 ms of rows made again on every edit, in the owner's plan) while the view,
+        its settings and the classes in the model are the same."""
+        shown = getattr(self, "_props_view_shown", None)
+        if shown is not None and changed is not None and not getattr(self, "_props_due", False) and \
+                not any(isinstance(i, str) and i.startswith("__") for i in changed) and \
+                shown == self._props_view_state():
+            return
         self._refresh_properties_soon()
+
+    def _props_view_state(self):
+        """(0.602) What the view's properties shown depend on — None when the panel is not (to be) showing them."""
+        vp = self.viewport
+        if vp.selection or vp.selected_axes or vp.selected_rooms or vp.selected_annotations or vp.selected_dims or \
+                self.doc.loading or not hasattr(self, "views") or self.sheet_shown() or \
+                getattr(self, "_props_sheet", None) is not None:
+            return None
+        try:
+            view = self._view_key()
+            return (id(self.doc), view, self._view_tab_label(view), repr(self.doc.view_settings(view)),
+                    self.doc.view_templates.get(view), tuple((tpl.uid, tpl.name) for tpl in self.doc.templates),
+                    frozenset(o.ifc_class for o in self.doc.objects.values() if o.is_bim), self.doc.active_storey)
+        except Exception:                                  # noqa: BLE001 (a view gone meanwhile: shown again)
+            return None
 
     def _refresh_tree(self, changed=None, removed=None):
         """changed / removed: what the last document change touched (None: look at everything)."""
@@ -10944,6 +10967,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return QtCore.QRect(top_left, QtCore.QSize(max(1, int(hi[0] - lo[0])), max(1, int(hi[1] - lo[1]))))
 
     def _show_properties(self):
+        self._props_view_shown = None             # (0.602: set below when it is the view's that are shown)
         self._sync_footer()                       # (the footer's view controls: the view shown's, 0.186)
         if self.viewport.selected_axes and not self.viewport.selection and not self.doc.loading:
             self.props.show_grid_axes(self.doc, self.viewport.selected_axes)       # grid axes (0.72)
@@ -10973,6 +10997,7 @@ class MainWindow(QtWidgets.QMainWindow):
         view = self._view_key()
         self.props.show_view(self.doc, view, self._view_tab_label(view),
                              lambda: {o.ifc_class for o in self.doc.objects.values() if o.is_bim})
+        self._props_view_shown = self._props_view_state()
 
     def _view_key(self):
         """The view shown, as its properties are kept: ("plan", storey), ("section", name),
@@ -11097,7 +11122,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.footer_tip_shown = tip.geometry()      # (for the tests)
         return True
 
+    # (0.602) the kinds of event _filter does something with: every other one of the whole program — thousands
+    # while a panel's rows are made, each paint, each timer — is passed on at once, not looked at in Python (15 ms
+    # of every selection went there)
+    _FILTERED = (QtGui.QKeyEvent, QtGui.QMouseEvent, QtGui.QHelpEvent, QtGui.QShowEvent, QtGui.QDragEnterEvent,
+                 QtGui.QDragMoveEvent, QtGui.QDropEvent)
+
     def eventFilter(self, obj, event):
+        if type(event) not in self._FILTERED:
+            return False
         try:
             return self._filter(obj, event)
         except RuntimeError:                        # (Qt objects already gone: the program is closing)

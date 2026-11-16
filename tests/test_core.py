@@ -3030,7 +3030,7 @@ class CaixilhoTheme(unittest.TestCase):
         from arqbim.ui import theme
         self.assertEqual(cs.THEME, "light")
         self.assertEqual(set(cs.THEMES["light"]), set(cs.THEMES["dark"]))
-        self.assertEqual((cs.C["header"], cs.C["accent"], cs.C["bar"]), ("#1f2a37", "#2f6fe4", "#f6f7f9"))
+        self.assertEqual((cs.C["header"], cs.C["accent"], cs.C["bar"]), ("#1f2a37", "#f16e4d", "#f6f7f9"))
         self.assertIs(cs.THEMES, theme.THEMES)                     # (0.338: the program's themes, one place)
 
 

@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.602.0 — 2026-11-16
+
+- **O programa corre diretamente no Windows, e a planta deixa de refazer o que não mudou.** O dono, depois de
+  testar as 0.597–0.599: «acho que não melhorou, mas piorou… sinto diferença no fluxo do desenho ao abrir e fechar
+  alguma janela. No Revit, na Hestia o fluxo é suave». A abrir pelo Windows: «agora sim está fluido».
+  - **O que estava errado nas medições.** As três versões anteriores foram medidas em 3D, fora do ecrã, num
+    edifício de 3 241 elementos. O projeto do dono tem 34 e abre em planta. Ali o trabalho total por edição era
+    igual ao da 0.596: só tinha passado de «antes» para «depois» da imagem, e cada adiamento pedia mais uma imagem.
+  - **Arranque direto no Windows.** `ArqSynth BIM - Windows.bat` abre o programa com o Python do Windows, sem o
+    Linux do Windows (WSL). Do programa ao ecrã: 8 ms numa janela simples (30 ms pelo WSL) e 19 ms na tela 3D
+    (58 ms pelo WSL). Se o Smart App Control bloquear uma biblioteca, o arranque avisa e abre pelo WSL.
+    `ArqSynth BIM - verificar Windows.bat` diz o estado de cada biblioteca. Por agora ficam de fora, no Windows,
+    os ficheiros do Rhino, as nuvens de pontos LAS e E57 e o render realista (bibliotecas bloqueadas).
+  - **Uma só imagem por edição.** Os símbolos da vista voltam a ser feitos com a edição (o adiamento da 0.599 pedia
+    uma segunda imagem, 40 ms na janela).
+  - **Só se refaz o que mudou**, numa planta:
+    - as Propriedades da vista, quando nada está selecionado (40–70 ms por edição);
+    - as cotas que não estão presas aos elementos mexidos (12–16 ms);
+    - os símbolos de corte e alçado e os ambientes, quando o seu conteúdo é o mesmo (14 ms cada);
+    - os planos de recorte dos materiais (30 ms).
+  - **Junções de corte.** As junções das paredes em planta (cantos, encontros, rebocos) eram refeitas para o piso
+    inteiro a cada edição: 68 ms com 14 paredes, e mais com cada parede. Agora só se refazem as do elemento mexido e
+    dos que estão à volta (`cut_joins._join_again`); o corte e a trama de cada peça ficam guardados. Corrigido
+    também um cálculo feito duas vezes quando a planta tem portas.
+  - **Painel de Propriedades.** Ao selecionar: 91 → 70 ms. Os filtros de eventos da janela deixam de olhar, em
+    Python, para todos os eventos do programa (15 ms por seleção, e um pouco em cada movimento do rato).
+  - **Números** (o ficheiro do dono, em planta, janela real; soma do tempo antes e depois da imagem):
+
+    | Ação | 0.596 no WSL | 0.602 no Windows |
+    |---|---|---|
+    | Pôr uma porta | 243 ms | 90 ms |
+    | Alongar uma parede | 290 ms | 115 ms |
+    | Mover uma parede | 410 ms | 138 ms |
+    | Orbitar (10 passos) | 27 ms | 8 ms |
+
+  - **Verificação.** `ARQSYNTH_CHECK_JOINS=<ficheiro>` refaz cada junção inteira e compara com a guardada, como
+    `ARQSYNTH_CHECK_SHAPES` faz para as formas. Novo `tests/test_cut_cache.py`.
+## 0.601.0 — 2026-11-15
+
+- **A paleta «personalizado» passa mesmo para o coral.** Na 0.600 os botões «Novo projeto» e «Abrir as Discussões», a
+  aba ativa da fita e as opções ligadas continuavam azuis para quem usa a paleta própria. A passagem única para o
+  coral tinha sido gasta por uma corrida dos testes da janela, que deixou a marca «já feito» por cima da paleta ainda
+  azul. A marca tem agora outro nome e os testes põem-na de lado, como já faziam com o tema e a paleta.
+
+## 0.600.0 — 2026-11-15
+
+- **O programa adota a cor de destaque do logótipo novo** (coral `#F16E4D`, dos ficheiros `ArqSynth_BIM_*.svg`).
+  - **Cor de destaque.** Botões principais, aba ativa da fita, linhas selecionadas, ligações e avisos passam do azul
+    (e do âmbar do tema escuro) para o coral do logótipo: nos temas Claro e Escuro e na paleta Grafite. O texto por
+    cima do coral é azul-marinho, a cor do fundo do logótipo, porque o branco lia-se mal.
+  - **A sua paleta.** Uma paleta guardada em «Explorar cores» que ainda tinha o azul do símbolo antigo passa para o
+    coral ao abrir o programa, uma única vez; se voltar a escolher o azul, ele fica.
+  - **Ícone e arranque.** O ícone da janela e da barra de tarefas é o símbolo novo sobre o quadrado azul-marinho; o
+    ecrã de arranque e a página inicial mostram o símbolo novo e «Synth» em coral. São desenhados a partir dos
+    vetores (`arqbim/assets/arqsynth-bim-*.svg`), nítidos em qualquer tamanho.
+  - **O que não mudou.** As paletas Bege, Pedra, Escuro e Revit ficam com o destaque do estudo. A seleção nas vistas
+    (azul, como no Revit), as cores dos ícones da fita e as dos materiais não são cor de destaque e ficam como
+    estavam.
+
 ## 0.599.0 — 2026-11-15
 
 - **Estrutura fluida, 3.º passo: as edições simples ficam em cerca de 50 ms.** Segue a secção 5 de

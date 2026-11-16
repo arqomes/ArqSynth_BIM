@@ -328,6 +328,33 @@ def _f32(a):
     return np.ascontiguousarray(np.asarray(a, dtype=np.float32).reshape(-1, 3))
 
 
+def _frozen(x):
+    """(0.602) A value as something that compares exactly and cheaply (arrays by their bytes — their repr leaves the
+    middle of a long one out —, dicts by their items, anything else by its repr)."""
+    if isinstance(x, np.ndarray):
+        return ("a", x.shape, x.dtype.str, x.tobytes())
+    if isinstance(x, (str, bytes, int, float, bool)) or x is None:
+        return x
+    if isinstance(x, (np.floating, np.integer, np.bool_)):
+        return x.item()
+    if isinstance(x, dict):
+        return ("d", tuple(sorted(((repr(k), _frozen(v)) for k, v in x.items()), key=lambda kv: kv[0])))
+    if isinstance(x, (list, tuple)):
+        return ("l", tuple(_frozen(v) for v in x))
+    if isinstance(x, (set, frozenset)):
+        return ("s", tuple(sorted(repr(v) for v in x)))
+    return ("r", repr(x))
+
+
+def _state_of(*parts):
+    """(0.602) What a view's overlay (its rooms, its dimensions, its symbols) is drawn from, to compare with last
+    time's: the same → its objects are kept, not made again. None when it cannot be told (then made again)."""
+    try:
+        return _frozen(parts)
+    except Exception:                                      # noqa: BLE001
+        return None
+
+
 def _spread_colour(colour, n):
     """(0.486) A piece's colour for its n vertices (one colour, or its own by vertex), as its batch has it."""
     c = np.asarray(colour, dtype=np.float32)
@@ -1540,9 +1567,12 @@ class Viewport:
         if len(changed) > 500:
             self.snap_index.prepare()              # a file was opened: ready before the first mouse move
         self.selection &= set(self.doc.objects)
-        # storey levels may have moved (cheap: no geometry rebuilt) — (0.599) the view's symbols after the image,
-        # unless the change is of the views themselves (a section made: its mark seen at once)
-        self.apply_storey_view(marks_later=not any(isinstance(i, str) and i.startswith("__") for i in changed))
+        # storey levels may have moved (cheap: no geometry rebuilt) — (0.602) the view's symbols with it, in the one
+        # image of the edit: made after it (0.599) they asked for a second image, 40 ms in the window against their
+        # own 14 (the owner, on his plan: «acho que não melhorou, mas piorou»)
+        ids = set(changed) | set(removed)
+        only_elements = not any(isinstance(i, str) and i.startswith("__") for i in ids)
+        self.apply_storey_view(touched=ids if only_elements else None)
         self.redraw()
 
     # ------------------------------------------------------------ storeys
@@ -1720,31 +1750,40 @@ class Viewport:
 
     def _show_rooms(self):
         """A plan's rooms: a light fill on the floor (under the walls), the outline, and a label — its name, number
-        and area — over everything; the rooms selected in the selection's colour."""
-        for wobj in getattr(self, "_room_objects", []):
-            self.scene.remove(wobj)
-        self._room_objects = []
-        self._room_shapes = []
+        and area — over everything; the rooms selected in the selection's colour. (0.602) Made again only when what
+        they are drawn from changed (the rooms, the selection, the tag's style, the scale, the crop…): an edit that
+        leaves the rooms as they are keeps their objects (14 ms on every edit of the owner's plan)."""
         self._room_fill_shown = self._room_fill_wanted()             # (0.594: as the plan's style says)
         reading = self.doc.loading or not hasattr(self.doc.ifc, "by_guid")
         self.selected_rooms = set() if reading else {g for g in getattr(self, "selected_rooms", set())
                                                      if self.doc.ifc.by_guid(g) is not None}
         infos = self._rooms_here()
+        fill_wanted = self._room_fill_shown
+        gstyle =getattr(self.doc, "graphic_style", None)               # (0.591: the project's room tag)
+        try:
+            mm = (self.doc.view_settings(self.current_view()).scale or 100) / 1000.0
+        except Exception:
+            mm = 0.1
+        dwelling_lines = self._dwelling_lines(infos) if infos else {}   # (0.416) «Fogo A · T2» on its largest room
+        state = _state_of(infos, sorted(self.selected_rooms), fill_wanted, gstyle, mm, dwelling_lines,
+                          getattr(self, "verify_marks", {}), views_canvas.DARK, decimal_sep(),
+                          self.clipping_planes(), id(self.doc))
+        if state is not None and state == getattr(self, "_room_state", None) and \
+                all(w.parent is not None for w in getattr(self, "_room_objects", ())):
+            return
+        self._room_state = state
+        for wobj in getattr(self, "_room_objects", []):
+            self.scene.remove(wobj)
+        self._room_objects = []
+        self._room_shapes = []
         if not infos:
             self.redraw()
             return
         import shapely
         from shapely.geometry import Polygon
         from ..core.rooms import label_point
-        fill_wanted = self._room_fill_shown
-        gstyle =getattr(self.doc, "graphic_style", None)               # (0.591: the project's room tag)
         tag_style = styles_model.symbol(gstyle, "room")
-        try:
-            mm = (self.doc.view_settings(self.current_view()).scale or 100) / 1000.0
-        except Exception:
-            mm = 0.1
         tris, colors, segs = [], [], []
-        dwelling_lines = self._dwelling_lines(infos)                 # (0.416) «Fogo A · T2» on its largest room
         for info in infos:
             poly = Polygon(info["outline"], info["holes"])
             if poly.is_empty or not poly.is_valid:
@@ -2894,11 +2933,17 @@ class Viewport:
                 self._assemble_cut_hatches()
                 return
             self._cut_scale = float(settings.scale or HATCH_SCALE)          # (0.428: the pens' mm, at this scale)
+            # (0.602) what was worked out for this view last time kept (each element's cut, the joins, each part's
+            # hatch): after an edit only what it changed, and what is round it, is worked out again — the whole
+            # storey's joins were made again on every edit of a plan (68 ms with 14 walls; more with every wall)
+            kept = self.__dict__.get("_cut_kept")
+            if kept is None or kept["of"] != (key[:-1], id(self.doc)):
+                kept = self.__dict__["_cut_kept"] = {"of": (key[:-1], id(self.doc)), "fills": {}, "build": {}}
             fills, own, whose = drawings.cut_fills(self.doc, objects, n, offset, origin, u, v, settings.rule,
-                                                   settings.detail, look, settings.elements)
+                                                   settings.detail, look, settings.elements, cache=kept["fills"])
             gstyle = styles_model.clean(getattr(self.doc, "graphic_style", None))
             self._hatch_parts = cut_hatches.build(fills, whose, own, gstyle, settings.scale or HATCH_SCALE,
-                                                  origin, u, v, n * HATCH_DEPTH)
+                                                  origin, u, v, n * HATCH_DEPTH, cache=kept["build"])
         self._assemble_cut_hatches()
 
     def _cut_hatches_3d(self):
@@ -3511,8 +3556,16 @@ class Viewport:
 
     def _clip(self, *materials):
         planes = self.clipping_planes()
+        want = [tuple(float(c) for c in p) for p in planes]
         for material in materials:
-            material.clipping_planes = planes
+            # (0.602) only where they are not those already: giving a material its planes again has pygfx work them
+            # out anew (30 ms an edit, over the hundred materials of a plan's symbols and dimensions)
+            try:
+                same = [tuple(float(c) for c in p) for p in material.clipping_planes] == want
+            except Exception:                              # noqa: BLE001
+                same = False
+            if not same:
+                material.clipping_planes = planes
 
     def _marks_kept(name):                         # noqa: N805 (makes the three properties below)
         """(0.599) The view's symbols — their objects, their heads, the levels drawn: when they are to be made again
@@ -3538,10 +3591,21 @@ class Viewport:
             self._show_view_marks()
             self.redraw()
 
-    def apply_storey_view(self, marks_later=False):
+    def _dims_untouched(self, touched):
+        """(0.602) After an edit that touched these elements (changed or removed; no marker among them): are the
+        dimensions drawn as they were? Yes when none of them hangs on one of those elements (its ends, its line, its
+        vertex, the wall it measures, the opening whose height it writes) — then they are not laid out again (12–16 ms
+        on every edit of the owner's plan)."""
+        hung = self.__dict__.get("_dim_hung")
+        if hung is None or hung[0] != (id(self.doc), self.current_view(), len(self.doc.dimensions)):
+            return False
+        return not (hung[1] & touched)
+
+    def apply_storey_view(self, marks_later=False, touched=None):
         """Grid at the active storey's level; hide / show the other storeys; the plan's cut. marks_later (0.599):
         the view's symbols (the sections' heads, the levels round the building: 10 ms) made again right after the
-        next image, not before it — after an edit."""
+        next image, not before it — after an edit. touched (0.602): after an edit of the model alone, the elements
+        it changed or removed — the dimensions hung on none of them are left as they are."""
         self.grid.local.position = (0.0, 0.0, self.doc.work_level())
         for obj_id, view in self._views.items():
             view.group.visible = self.is_shown(self.doc.get(obj_id))
@@ -3561,7 +3625,8 @@ class Viewport:
             self._hide_batches()
         self._show_plan_symbols()
         self._show_services_above()
-        self._show_dimensions()
+        if touched is None or not self._dims_untouched(touched):
+            self._show_dimensions()
         if marks_later and "_mark_objects" in self.__dict__:
             if not self.__dict__.get("_marks_due"):
                 self.__dict__["_marks_due"] = True
@@ -3638,7 +3703,7 @@ class Viewport:
             self.crop_frame = tuple(float(c) for c in crop_frame) if crop_frame else None
         n = self._apply_hidden()
         if marks_changed or was != (self.reveal_hidden, self.crop_frame):
-            self._show_view_marks()
+            self._show_view_marks(force=True)
         self.redraw()
         return n
 
@@ -3871,7 +3936,41 @@ class Viewport:
             self.scene.add(wobj)
         self.redraw()
 
-    def _show_view_marks(self):
+    def _show_view_marks(self, force=False):
+        """The symbols of the view shown (_make_view_marks) — (0.602) made again only when what they are drawn from
+        changed: the view, its scale and what it hides, the storeys, the sections, the details, the symbols' styles,
+        how far the model reaches (their lines go past it). An edit inside the model keeps them (14 ms on every edit
+        of the owner's plan)."""
+        state = None
+        if not force and not self.doc.loading:
+            doc = self.doc
+            boxes = [o.mesh.bounds() for o in doc.objects.values() if o.is_bim and o.mesh is not None]
+            boxes = [b for b in boxes if b is not None]
+            reach = (np.round(np.min([b[0] for b in boxes], axis=0), 3),
+                     np.round(np.max([b[1] for b in boxes], axis=0), 3)) if boxes else None
+            view = self.current_view()
+            try:
+                settings = repr(doc.view_settings(view)) if view is not None else None
+                if self.view_key3d is not None:            # (a 3D view's own ring of levels)
+                    settings = (settings, self.view_key3d, repr(doc.view_settings(self.view_key3d)))
+            except Exception:                              # noqa: BLE001
+                settings = None
+
+            def plain(items):
+                return [vars(i) if hasattr(i, "__dict__") else i for i in items]
+            state = _state_of(
+                self.view_plane(), view, settings, self.plan, self.cutting(), reach, doc.storeys(),
+                doc.active_storey, plain(doc.sections), plain(getattr(doc, "details", ())),
+                getattr(doc, "graphic_style", None), sorted(k for k in self.view_hide if k.startswith("mark:")),
+                self.reveal_hidden, self.crop_frame, self.crop, self.clipping_planes() if self.plan else None,
+                views_canvas.DARK, t("cube.letters"), decimal_sep(), id(doc), getattr(doc, "grid_settings", None))
+            if state is not None and state == self.__dict__.get("_marks_state") and \
+                    all(w.parent is not None for w in self.__dict__.get("_mark_objects") or ()):
+                return
+        self.__dict__["_marks_state"] = state
+        self._make_view_marks()
+
+    def _make_view_marks(self):
         """The symbols of the view shown (0.121, model/symbols.py): in a plan, the sections' lines with their
         heads and the elevations' marks; in a section or an elevation, a level mark at each storey — as on
         paper, sized at the view's scale."""
@@ -4311,14 +4410,34 @@ class Viewport:
         """The dimensions of the view shown: extension lines, the line with 45° ticks, the value — and what is
         drawn in it (0.120)."""
         self._show_annotations()
-        for wobj in self._dim_objects:
-            self.scene.remove(wobj)
-        self._dim_objects, self._dim_lines, self._dim_owner, self._dim_texts = [], np.zeros((0, 2, 3)), [], []
         self.selected_dims &= set(self.doc.dimensions)
         plane = self.view_plane()
         view = self.current_view()
         dims = self.doc.dimensions_of(view) if plane is not None else []
+        old = (self._dim_objects, self._dim_lines, self._dim_owner, self._dim_texts)
+        self._dim_objects, self._dim_lines, self._dim_owner, self._dim_texts = [], np.zeros((0, 2, 3)), [], []
+        # (0.602) the elements these dimensions hang on (see _dims_untouched) — and those of what is drawn in the view
+        hung = set()
+        for dim in dims:
+            for ref in list(dim.refs or ()) + [dim.at_ref, dim.vertex_ref]:
+                if ref and isinstance(ref[0], str):
+                    hung.add(ref[0])
+            if isinstance(dim.tag, str) and ":" in dim.tag:
+                hung.add(dim.tag.split(":", 1)[1])
+            for value in (dim.note or {}).values() if isinstance(dim.note, dict) else ():
+                if isinstance(value, str):
+                    hung.add(value)
+        for note in self.doc.annotations:
+            for value in vars(note).values() if hasattr(note, "__dict__") else ():
+                if isinstance(value, str):
+                    hung.add(value)
+                elif isinstance(value, (tuple, list)):
+                    hung.update(x for x in value if isinstance(x, str))
+        self.__dict__["_dim_hung"] = ((id(self.doc), view, len(self.doc.dimensions)), hung)
         if not dims:
+            for wobj in old[0]:
+                self.scene.remove(wobj)
+            self._dim_state = None
             return
         origin, u, v, _n = plane
         to3 = lambda p: origin + u * p[0] + v * p[1]               # noqa: E731
@@ -4361,6 +4480,18 @@ class Viewport:
                 self._dim_owner.append(dim)
         chains = {d.chain for d in self.selected_dims if d.chain}
         picked = [d in self.selected_dims or (d.chain is not None and d.chain in chains) for d in owners]
+        # (0.602) the same dimensions laid out the same way as last time (an edit that moved none of them): their
+        # objects kept — not 16 ms of lines, marks and texts made again on every edit
+        state = _state_of(vars(layout) if hasattr(layout, "__dict__") else layout, picked, [id(d) for d in owners],
+                          plane, self.plan, self.clipping_planes() if self.plan else None, views_canvas.DARK, scale,
+                          pen, id(self.doc))
+        if state is not None and state == getattr(self, "_dim_state", None) and old[0] and \
+                all(w.parent is not None for w in old[0]):
+            self._dim_objects, self._dim_lines, self._dim_owner, self._dim_texts = old
+            return
+        self._dim_state = state
+        for wobj in old[0]:
+            self.scene.remove(wobj)
         self._dim_objects = self._layout_objects(layout, to3, u, v, picked)
         for item in layout.texts:                       # (a click on a value picks its dimension too)
             if 0 <= item.owner < len(owners) and owners[item.owner].tag != "grid":

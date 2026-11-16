@@ -14,7 +14,7 @@ dialogs; photographed, the system's corner never reaches the screen. Once on the
 may be put right once (~32 px: its frame was guessed), the error learnt — the next ones appear in the middle at once.
 """
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 _KINDS = (QtCore.Qt.WindowType.Dialog, QtCore.Qt.WindowType.Tool, QtCore.Qt.WindowType.Sheet)
 
@@ -79,6 +79,8 @@ def center(widget):
 
 class _Centerer(QtCore.QObject):
     def eventFilter(self, obj, event):
+        if type(event) is not QtGui.QShowEvent:    # (0.602: every other event of the program passed on at once)
+            return False
         if (event.type() == QtCore.QEvent.Type.Show and isinstance(obj, QtWidgets.QWidget) and obj.isWindow()
                 and obj.windowType() in _KINDS and not isinstance(obj, (QtWidgets.QDockWidget, QtWidgets.QMenu))
                 and not obj.property("keep_position")):

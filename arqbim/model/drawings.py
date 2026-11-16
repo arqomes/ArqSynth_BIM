@@ -327,7 +327,8 @@ def _draw(doc, objects, normal, offset, origin, u, v, title, hidden=True, rule=N
     return drawing
 
 
-def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look=None, elements=None, covers=None):
+def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look=None, elements=None, covers=None,
+           join_cache=None):
     """What is cut, filled by material — (fills [(outline (N, 2), hatch)], {element: its main hatch}, {hatch: the
     material's own (background, foreground)}): each layer its own (detail "fine"), a column through a wall taken out
     of it, a graphic rule's colours, the view style's cut (0.315), (0.331) the view's own hatch for an element — over
@@ -401,7 +402,7 @@ def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look
     plan = abs(float(np.cross(np.asarray(u, dtype=float), np.asarray(v, dtype=float))[2])) > 0.99
     fills, whose = cut_joins.join(fills, whose, classes, cut_joins.bands(across, origin, u, v, strengths),
                                   _unjoined(doc, cut_ids),                  # (0.333: not those unjoined by hand)
-                                  covers=covers, wrap=plan and detail == "fine")
+                                  covers=covers, wrap=plan and detail == "fine", cache=join_cache)
     own_cuts = sorted({h for _r, h in fills if isinstance(h, str) and h.startswith(MATERIAL_CUT)})
     patterns = dict(_ask_ifc(doc, "cut_patterns", own_cuts)) if own_cuts else {}
     patterns.update(dict(overrides.values()))
@@ -438,7 +439,8 @@ def _drawn_by_pieces(doc, obj, normal):
         and hasattr(getattr(doc, "ifc", None), "door_plan_pieces") and doc.has_plan_symbol(obj.id)
 
 
-def cut_fills(doc, objects, normal, offset, origin, u, v, rule=None, detail="fine", look=None, elements=None):
+def cut_fills(doc, objects, normal, offset, origin, u, v, rule=None, detail="fine", look=None, elements=None,
+              cache=None):
     """(0.317) What a plane cuts of some elements, filled as a drawing fills it (_fills) — for the plans and sections on
     screen: (fills [(outline (N, 2), hatch)], {hatch: the material's own (background, foreground)}, each fill's
     element). (0.359) A plan's doors by their pieces (door_pieces)."""
@@ -458,15 +460,26 @@ def cut_fills(doc, objects, normal, offset, origin, u, v, rule=None, detail="fin
         depths = corners @ n
         if depths.max() < offset or depths.min() >= offset:
             continue
-        rings = drawing2d.loops(drawing2d.cut_segments(mesh.verts, mesh.tris, n, offset))
-        cut += drawing2d.oriented([drawing2d.flatten(ring, origin, u, v) for ring in rings])
+        # (0.602) an element's cut kept while its shape is the same (cache: the caller's, for one plane)
+        kept = None if cache is None else cache.setdefault("cuts", {}).get(obj.id)
+        if kept is not None and kept[0] is mesh:
+            rings, flat = kept[1], kept[2]
+        else:
+            rings = drawing2d.loops(drawing2d.cut_segments(mesh.verts, mesh.tris, n, offset))
+            flat = drawing2d.oriented([drawing2d.flatten(ring, origin, u, v) for ring in rings])
+            if cache is not None:
+                cache["cuts"][obj.id] = (mesh, rings, flat)
+        cut += flat
         owners += [obj.id] * len(rings)
         cut3d += rings
     pieces, piece_owners = door_pieces(doc, objects, n, origin, u, v, detail)
     fills, _hatches, patterns, whose = _fills(doc, cut, cut3d, owners, origin, u, v, rule, detail, look, elements,
-                                              [ring for ring, _h in pieces])
+                                              [ring for ring, _h in pieces],
+                                              join_cache=None if cache is None else cache.setdefault("join", {}))
     if pieces:
-        fills, whose = list(fills) + pieces, list(whose) + piece_owners
+        # (0.602) the doors' pieces added — what the join knows of the others kept (each element's parts, each
+        # material's region: with a list of them alone, the screen worked every region out a second time)
+        fills, whose = cut_joins.with_more(fills, pieces, piece_owners), list(whose) + piece_owners
         patterns = _with_own_patterns(doc, patterns, pieces)
     return fills, patterns, whose
 

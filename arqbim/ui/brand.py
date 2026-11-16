@@ -1,4 +1,4 @@
-"""The brand (0.82): the ArqSynth symbol — the blue mark of www.arqsynth.com, in assets/ — as the window's icon,
+"""The brand (0.82; 0.600: the ArqSynth BIM logo, coral): the ArqSynth symbol, in assets/, as the window's icon,
 and the starting screen shown while the program loads (the 3D engine and IFC take some seconds).
 
 The program's name is not in the picture: it is written here, from APP_NAME, so a new name is one line."""
@@ -7,35 +7,72 @@ import os
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from . import theme
+
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
-SYMBOL = os.path.join(ASSETS, "arqsynth-simbolo.png")
-BLUE = QtGui.QColor("#2f75fd")            # the symbol's blue
+# (0.600, the owner's new logo — ArqSynth_BIM_*.svg, coral on navy) the symbol alone, on nothing, and the icon: the
+# symbol on its navy tile; drawn from the vectors at each size. The blue picture of 0.82 stays as the fallback.
+SYMBOL = os.path.join(ASSETS, "arqsynth-bim-simbolo.svg")
+TILE = os.path.join(ASSETS, "arqsynth-bim-icone.svg")
+SYMBOL_BEFORE = os.path.join(ASSETS, "arqsynth-simbolo.png")
+ACCENT = QtGui.QColor(theme.BRAND)        # the symbol's coral — the program's accent (ui/theme)
 INK = QtGui.QColor("#1b2430")
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 SPLASH_W, SPLASH_H = 560, 300
 
 
-def symbol(size):
-    """The symbol in a square of `size` pixels (transparent round it), or None if its file is missing."""
-    image = QtGui.QImage(SYMBOL)
-    if image.isNull():
+def _picture(path):
+    """A picture of the brand's as a QImage of its own size (None if it cannot be read)."""
+    if path.endswith(".svg"):
+        try:
+            from PySide6 import QtSvg
+        except ImportError:
+            return None
+        renderer = QtSvg.QSvgRenderer(path)
+        if not renderer.isValid():
+            return None
+        return renderer
+    image = QtGui.QImage(path)
+    return None if image.isNull() else image
+
+
+def _fitted(path, size):
+    """This picture in a square of `size` pixels, whole and centred (transparent round it), or None."""
+    source = _picture(path)
+    if source is None:
         return None
     pm = QtGui.QPixmap(size, size)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
-    scaled = image.scaled(size, size, QtCore.Qt.AspectRatioMode.KeepAspectRatio,
-                          QtCore.Qt.TransformationMode.SmoothTransformation)
     p = QtGui.QPainter(pm)
-    p.drawImage(QtCore.QPointF((size - scaled.width()) / 2, (size - scaled.height()) / 2), scaled)
+    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
+    if isinstance(source, QtGui.QImage):
+        scaled = source.scaled(size, size, QtCore.Qt.AspectRatioMode.KeepAspectRatio,
+                               QtCore.Qt.TransformationMode.SmoothTransformation)
+        p.drawImage(QtCore.QPointF((size - scaled.width()) / 2, (size - scaled.height()) / 2), scaled)
+    else:
+        own = source.defaultSize()
+        f = size / max(own.width(), own.height(), 1)
+        w, h = own.width() * f, own.height() * f
+        source.render(p, QtCore.QRectF((size - w) / 2, (size - h) / 2, w, h))
     p.end()
     return pm
 
 
+def symbol(size):
+    """The symbol in a square of `size` pixels (transparent round it), or None if its file is missing."""
+    pm = _fitted(SYMBOL, size)
+    return pm if pm is not None else _fitted(SYMBOL_BEFORE, size)
+
+
 def app_icon():
-    """The window's icon (every size drawn from the big picture: sharp in the title bar and the taskbar), or
-    None without the symbol's file."""
+    """The window's icon — the symbol on its navy tile (every size drawn from the vectors: sharp in the title bar
+    and the taskbar) —, or None without the brand's files."""
     icon = QtGui.QIcon()
     for size in ICON_SIZES:
-        pm = symbol(size)
+        pm = _fitted(TILE, size)
+        if pm is None:
+            pm = symbol(size)
         if pm is None:
             return None
         icon.addPixmap(pm)
@@ -43,11 +80,11 @@ def app_icon():
 
 
 def _name_parts(name):
-    """The name with "Synth" in the brand's blue, as on the site: [(text, colour)]."""
+    """The name with "Synth" in the brand's colour, as in the logo: [(text, colour)]."""
     at = name.find("Synth")
     if at < 0:
         return [(name, INK)]
-    return [(name[:at], INK), ("Synth", BLUE), (name[at + 5:], INK)]
+    return [(name[:at], INK), ("Synth", ACCENT), (name[at + 5:], INK)]
 
 
 def splash_pixmap(name, version):
@@ -59,7 +96,7 @@ def splash_pixmap(name, version):
     p = QtGui.QPainter(pm)
     p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
-    p.fillRect(QtCore.QRectF(0, SPLASH_H - 6, SPLASH_W, 6), BLUE)
+    p.fillRect(QtCore.QRectF(0, SPLASH_H - 6, SPLASH_W, 6), ACCENT)
     mark = symbol(int(150 * ratio))
     if mark is not None:
         mark.setDevicePixelRatio(ratio)

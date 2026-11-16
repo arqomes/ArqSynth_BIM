@@ -61,7 +61,7 @@ def _rgb(colour):
         return 0.0, 0.0, 0.0
 
 
-def build(fills, whose, own, gstyle, scale, origin, u, v, lift):
+def build(fills, whose, own, gstyle, scale, origin, u, v, lift, cache=None):
     """{element: (triangles (T, 3, 3), their sRGB colours (T, 3), lines (K, 2, 3), their colours (K, 3))} of fills
     [(outline (N, 2), key)] (drawings.cut_fills): on the plane (origin, u, v), moved by `lift` (towards the viewer).
     scale: N of 1:N (a drafting pattern's mm on paper, so many mm on the building). (0.320) The outlines are of
@@ -82,6 +82,8 @@ def build(fills, whose, own, gstyle, scale, origin, u, v, lift):
         return origin + xy[..., :1] * u + xy[..., 1:2] * v + lift
 
     known = getattr(fills, "parts", None) or {}              # (0.320: each element's part, as joined)
+    frame = np.concatenate((origin, u, v, lift)).tobytes()
+    used = set()
     for (owner, key), rings in groups.items():
         layers = layers_of(key, own, gstyle)
         if not layers:
@@ -91,6 +93,21 @@ def build(fills, whose, own, gstyle, scale, origin, u, v, lift):
             area = drawing2d.region(rings)
         if area.is_empty:
             continue
+        # (0.602) a part hatched before as it is now (cache: the caller's, for one drawing): its triangles and lines
+        # kept — an edit hatches again only the parts it changed
+        mark = None
+        if cache is not None:
+            mark = ("part", repr(key), area.wkb, repr(layers), paper, frame)
+            used.add(mark)
+            kept = cache.get(mark)
+            if kept is not None:
+                mine = out.setdefault(owner, ([], [], [], []))
+                mine[0].extend(kept[0])
+                mine[1].extend(kept[1])
+                if len(kept[2]):
+                    mine[2].append(kept[2])
+                mine[3].extend(kept[3])
+                continue
         tris, tri_rgb, segs, seg_rgb = [], [], [], []
         x0, y0, x1, y1 = area.bounds
         for pattern, colour in layers:
@@ -126,6 +143,8 @@ def build(fills, whose, own, gstyle, scale, origin, u, v, lift):
                     step = np.array((DOT * paper, 0.0))
                     segs.append(to3d(np.stack((inside, inside + step), axis=1)))
                     seg_rgb += [rgb] * len(inside)
+        if mark is not None:
+            cache[mark] = (tris, tri_rgb, np.concatenate(segs) if segs else np.zeros((0, 2, 3)), seg_rgb)
         mine = out.setdefault(owner, ([], [], [], []))
         mine[0].extend(tris)
         mine[1].extend(tri_rgb)
@@ -141,6 +160,13 @@ def build(fills, whose, own, gstyle, scale, origin, u, v, lift):
         c = np.asarray(line.coords, dtype=float)
         return to3d(np.stack((c[:-1], c[1:]), axis=1)) if len(c) >= 2 else None
 
+    mark = None
+    if cache is not None and regions:                        # (0.602: the outline and the seams, the same way)
+        mark = ("outline", tuple(sorted((repr(k), g.wkb) for k, g in regions.items())), frame)
+        used.add(mark)
+        if mark in cache:
+            segs, seams = list(cache[mark][0]), list(cache[mark][1])
+            regions = {}
     if regions:
         from shapely.ops import unary_union
         outer = cut_joins.whole(regions.values()).boundary         # (0.442: the cracks between them closed)
@@ -154,6 +180,11 @@ def build(fills, whose, own, gstyle, scale, origin, u, v, lift):
                 p = pairs(part)
                 if p is not None:
                     seams.append(p)
+    if mark is not None and mark not in cache:
+        cache[mark] = (list(segs), list(seams))
+    if cache is not None:                                    # (what is no longer drawn: let go)
+        for old in [k for k in cache if k not in used]:
+            del cache[old]
     breaks = getattr(fills, "breaks", None)                  # (0.333: between elements unjoined by hand)
     if breaks is not None and len(breaks):
         segs.append(to3d(np.asarray(breaks, dtype=float)))

@@ -47,7 +47,10 @@ QtCore.QSettings("ArqSynth", "ArqSynth BIM").setValue("unidades/comprimento", "m
 # «revit» palette, dark views…) set aside for the run and put back at the end, untouched
 # — and (0.540) the Properties panel's groups folded by hand and its divider (the owner's «Dados IFC» folded)
 _FOR_THE_RUN = {"aparencia/tema": "light", "aparencia/vistas_escuras": "false", "aparencia/paleta": None,
-                "propriedades/fechados": None, "propriedades/divisor": None}      # (None: as never chosen)
+                "propriedades/fechados": None, "propriedades/divisor": None,      # (None: as never chosen)
+                # (0.601) the mark «the owner's palette already follows the logo»: 0.600's run of study_themes_flow
+                # left it set over the owner's still blue palette, which then never turned coral
+                "aparencia/destaque_do_logotipo": None}
 _settings = QtCore.QSettings("ArqSynth", "ArqSynth BIM")
 _owner_appearance = {k: _settings.value(k) for k in _FOR_THE_RUN}
 for _k, _v in _FOR_THE_RUN.items():
@@ -23917,8 +23920,10 @@ def brand_flow():
     icon = win.windowIcon()
     sizes = {s.width() for s in icon.availableSizes()}
     image = icon.pixmap(64, 64).toImage()
-    blue = image.pixelColor(32, 12)                  # (the symbol's top: its blue)
-    symbol_icon = {16, 32, 256} <= sizes and blue.blue() > 200 and blue.red() < 90
+    blue = image.pixelColor(32, 17)                  # (the symbol's top: its coral — 0.600, the new logo; blue before)
+    tile = image.pixelColor(32, 58)                  # (under it: the icon's navy tile)
+    symbol_icon = ({16, 32, 256} <= sizes and blue.red() > 200 and blue.blue() < 150 and tile.red() < 40
+                   and brand.ACCENT.name() == "#f16e4d")
     splash = brand.Splash(APP_NAME, "Versão " + __version__)
     splash.say("A abrir a janela…")
     pm = splash.grab()
