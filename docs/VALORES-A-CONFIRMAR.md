@@ -217,3 +217,17 @@ Os sons de percussão (0.623, pacote «RRAE» e `core/acoustics.py`):
 
 Valor de ensaio habitual da parede leve do catálogo (`catalog.SOUND`): «Parede drywall 10 cm» (uma placa de 12,5 mm
 de cada lado, montantes de 75 mm com lã mineral) → **Rw 44 dB**. Conferir no relatório de ensaio do fabricante.
+
+## 9. Elétrica — volumes das casas de banho (pacote «RTIEBT», `arqbim/model/bath_volumes.py`)
+
+Conferir nas **RTIEBT** (Portaria 949-A/2006), secção 701 (locais que contêm banheira ou chuveiro).
+
+| O quê | Valor |
+|---|---|
+| Volume 2: distância para lá da banheira ou da base de duche | 0,60 m |
+| Altura dos volumes 1 e 2 acima do pavimento | 2,25 m |
+| Tomadas, interruptores e caixas nos volumes 1 e 2 | não permitidos (0) |
+
+Por conferir também: os casos especiais permitidos (tomada com transformador de separação, tensão reduzida de
+segurança); o volume 3 (2,40 m para lá do volume 2) e a exigência do diferencial de 30 mA, que o programa ainda não
+verifica; se nos duches sem base o volume 1 se mede a 1,20 m do ponto de água.

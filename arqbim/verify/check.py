@@ -112,7 +112,9 @@ def subjects(ctx):
                    "protegido_ruido": ms.sound_protected(ctx, g),
                    "zona_acustica": settings.get("acoustic_zone") or "mista",
                    # (0.624) the SCIE's way out: with one way out (a dead end) or several
-                   "saidas": _ways(ctx, g)}))
+                   "saidas": _ways(ctx, g),
+                   # (0.628) the RTIEBT's volumes: a room with a bath or a shower
+                   "tem_banho": any(kind in ("bath", "shower") for _id, kind in facts.inside.get(g, ()))}))
     sides = facts.sides or dw.door_sides(facts.rooms.values(), facts.doors)
     for door in facts.doors:
         a, b = sides.get(door.guid, (None, None))

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.628.0 — 2026-11-16
+
+- **Elétrica: os volumes das casas de banho** (capítulo G, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  - **Na planta:** à volta de cada banheira e de cada base de duche o programa desenha, a tracejado, o limite dos
+    **60 cm** onde não pode haver tomadas nem interruptores (o «volume 2» das RTIEBT) — junto das zonas livres das
+    louças, que já se desenhavam. Uma parede corta-o: não atravessa para o compartimento ao lado. Também nas folhas.
+  - **No Verificador (pacote novo «RTIEBT»):** «Tomadas e interruptores fora dos volumes da banheira e do duche» — cada
+    tomada, interruptor ou caixa de derivação por cima da banheira ou dentro dos 60 cm (até 2,25 m de altura) conta
+    como incumprimento, com o número deles. Afasta-se a tomada para fora do tracejado e a regra passa.
+  - Valores por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 9).
+  - Ainda não: o volume 3 e o diferencial de 30 mA, os aparelhos de iluminação e os seus índices de proteção.
+- Testes: `tests/test_bath_volumes.py` (novo, 4 testes) e o percurso `bath_volumes_flow` na janela real.
+
 ## 0.627.0 — 2026-11-16
 
 - **Térmica: o quadro da envolvente** (capítulo B, passo 6 — a ficha —, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

@@ -290,7 +290,9 @@ Fonte: RTIEBT (Portaria 949-A/2006). Valores «a confirmar». Cabo Verde: por de
      instalação);
    - a queda de tensão pelo comprimento real das canalizações desenhadas;
    - tudo escrito no quadro de cargas.
-2. **As regras dos circuitos no Verificador:**
+2. **As regras dos circuitos no Verificador:** (0.628.0: os volumes das casas de banho — desenhados na planta e
+   verificados, pacote «RTIEBT»; o número máximo de pontos já existia na verificação elétrica; falta o diferencial de
+   30 mA)
    - o número máximo de pontos por circuito;
    - o diferencial de 30 mA onde é exigido;
    - os **volumes das casas de banho** (0, 1, 2) desenhados na planta à volta da banheira e do duche, como as zonas

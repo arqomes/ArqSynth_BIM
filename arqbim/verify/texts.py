@@ -103,6 +103,8 @@ STRINGS = {
     "verify.fix.wall_sound": ("Passar a parede para o tipo «{name}» (Rw ≈ {rw} dB)",                  # (0.621)
                               "Change the wall to the type «{name}» (Rw ≈ {rw} dB)"),
     "verify.m.rw": ("isolamento sonoro Rw", "sound reduction index Rw"),
+    "verify.m.pontos_nos_volumes": ("tomadas, interruptores ou caixas nos volumes da banheira ou do duche",   # (0.628)
+                                    "sockets, switches or boxes in the bath's or shower's volumes"),
     "verify.m.distancia_saida": ("distância a percorrer até à saída", "distance to the way out"),              # (0.624)
     "verify.m.lntw": ("sons de percussão L'nT,w (estimado)", "impact sound level L'nT,w (estimated)"),         # (0.623)
     "verify.m.d2mntw": ("isolamento sonoro da fachada D2m,nT,w (estimado)", "façade sound insulation D2m,nT,w (estimated)"),

@@ -1003,6 +1003,7 @@ def bim_flow():
     validation_flow()                 # (0.619)
     sound_flow()                      # (0.620)
     escape_flow()                     # (0.624)
+    bath_volumes_flow()               # (0.628)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13801,6 +13802,44 @@ def escape_flow():
     pump(300)
     check("caminhos_desligados", not item.isChecked() and not getattr(vp, "_escape_objects", ())
           and not doc.view_settings(plan_view).escape, drawn())
+
+
+def bath_volumes_flow():
+    """0.628 — the bathrooms' electrical volumes: a bathroom with a bath and a socket 30 cm beside it. The plan draws,
+    dashed, the 60 cm round the bath (with the fixtures' free zones); the Verifier's «Tomadas e interruptores fora dos
+    volumes da banheira e do duche» fails; the socket moved away: it passes. Captured: 628_volumes.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bath_volumes
+    from arqbim.model import bim as B
+    from arqbim.verify import check as vcheck
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    B.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0, 0), (4.0, 0, 0), (4.0, 3, 0), (0.0, 3, 0))],
+                    catalog.BY_KEY["parede_alv_15"])
+    room = B.add_room(doc, (2.0, 1.5), "Instalação sanitária")
+    bath = B.add_fixture(doc, np.array((1.2, 0.08, 0.0)), "bath")
+    hi = np.asarray(doc.get(bath).mesh.bounds()[1], dtype=float)
+    socket = B.add_point(doc, np.array((float(hi[0]) + 0.30, 0.08, 0.0)), "outlet")
+    settings = dict(vproject.settings(doc))
+    settings.update(country="PT")
+    doc.ifc.set_verify_settings(settings)
+    doc.revision = getattr(doc, "revision", 0) + 1
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(400)
+    shot("628_volumes.png")
+    rings = bath_volumes.rings(doc, doc.active_storey)
+    found = [f for f in vcheck.check(doc, vproject.settings(doc)).findings if f.rule.id == "PT-RTIEBT-701-volumes"]
+    failing = [(f.subject.id, f.status, f.value) for f in found]
+    B.delete(doc, [socket])
+    B.add_point(doc, np.array((float(hi[0]) + 1.30, 0.08, 0.0)), "outlet")
+    pump(500)
+    after = [f.status for f in vcheck.check(doc, vproject.settings(doc)).findings
+             if f.rule.id == "PT-RTIEBT-701-volumes"]
+    check("volumes_da_casa_de_banho", len(rings) == 1 and len(rings[0]) > 8 and failing == [(room, "fail", 1.0)]
+          and after == ["ok"], "anéis={} antes={} depois={}".format(len(rings), failing, after))
 
 
 def clashes_flow():

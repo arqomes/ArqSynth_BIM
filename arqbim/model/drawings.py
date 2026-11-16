@@ -920,11 +920,19 @@ def slope_labels(doc, storey, settings=None):
 
 
 def free_zones(doc, storey, settings=None):
-    """(0.140) The free zones in front of a storey's sanitary fixtures, as a plan draws them (dashed): [(4, 2) rings]."""
+    """(0.140) The free zones in front of a storey's sanitary fixtures, as a plan draws them (dashed): [(N, 2) rings]
+    — (0.628) and, round its baths and showers, the outline of the electrical volume 2 (model/bath_volumes.py)."""
     ids = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcSanitaryTerminal" and o.storey == storey
            and (settings is None or _shown(doc, o, settings))]
     found = _ask_ifc(doc, "free_zones", ids) if ids else {}
-    return [np.array([(float(p[0]), float(p[1])) for p in ring]) for _g, ring in sorted(found.items())]
+    out = [np.array([(float(p[0]), float(p[1])) for p in ring]) for _g, ring in sorted(found.items())]
+    if ids:                                             # (0.628) round the baths and showers: the electrical volume 2
+        from . import bath_volumes
+        try:
+            out += bath_volumes.rings(doc, storey)
+        except Exception:                               # noqa: BLE001 (the plan is drawn without them)
+            pass
+    return out
 
 
 def terrain_contours(doc, terrains, top=None, occluders=None, offset=None, origin=None, u=None, v=None):
