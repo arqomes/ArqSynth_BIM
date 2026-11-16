@@ -2086,6 +2086,50 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         update.setEnabled(current is not None and element_types.differs(doc, guid))
         self._header_add(box)
 
+    def _water_rows(self, doc, guid, connections):
+        """(0.617) A cold / hot water pipe's sizing (model/water_calc.py): the fixtures it feeds, its accumulated and
+        design flows, its velocity with ✓ / ✗ and what to do; and, on a pipe with a free end, «Entrada de água aqui»."""
+        from ..core import water_supply as ws
+        from ..model import water_calc
+        try:
+            row, net = water_calc.of_pipe(doc, guid)
+        except Exception:                                   # noqa: BLE001 (the model being read)
+            return
+        if net is None:
+            return
+
+        def number(value, unit, digits=2):
+            return "{:.{}f} {}".format(value, digits, unit).replace(".", decimal_sep())
+
+        if net["why"]:
+            self._row(t("props.water"), t("props.water." + net["why"]))
+        elif row["qa"] > 0:
+            self._row(t("props.water_feeds"), t("props.water_n", n=len(row["fixtures"])))
+            self._row(t("props.water_flow"), "{}  →  {}".format(number(row["qa"], "l/s"), number(row["qc"], "l/s")))
+            if row["v"] is not None:
+                if row["ok"]:
+                    state = "✓"
+                elif row["v"] < ws.V_MIN:
+                    state = "✗ " + t("props.water_slow")
+                else:
+                    state = "✗ " + t("props.water_fast")
+                self._row(t("props.water_velocity"), "{}  {}".format(number(row["v"], "m/s"), state))
+                self._row(t("props.water_loss"), number(row["j"], "m/m", 3))
+        else:
+            self._row(t("props.water"), t("props.water.none"))
+        free = [k for k, name in enumerate(connections) if not name]
+        if free:
+            entry = net["entry"]
+            here = entry is not None and entry[0] == guid
+            item = self._row(t("props.water_entry"), "")
+            button = QtWidgets.QPushButton(t("props.water_entry_here" if not here else "props.water_entry_is"))
+            button.setToolTip(t("props.water_entry_tip"))
+            button.setEnabled(not here)
+            end = "start" if free[0] == 0 else "end"
+            button.clicked.connect(lambda _c=False: self._emit("water_entry", guid, end))
+            self.tree.setItemWidget(item, 1, button)
+            self.editors["water_entry"] = button
+
     def _phase_editor(self, status, guid):
         """The element's phase in a renovation project (IFC Status): existing, new, to demolish…"""
         item = self._row(t("props.phase"), "")
@@ -2790,6 +2834,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             ends = [t("props.end_n", n=k + 1, what=name or t("props.end_free"))
                     for k, name in enumerate(info["connections"])]
             self._row(t("props.connections"), " · ".join(ends) or t("props.end_none"))
+            if kind == "pipe":                              # (0.617) a water pipe: its flows and its velocity
+                self._water_rows(doc, guid, info["connections"])
         if info.get("size"):
             self._row(t("props.size"), "{} × {}".format(_len(info["size"][0]), _len(info["size"][1])))
         if info.get("host"):

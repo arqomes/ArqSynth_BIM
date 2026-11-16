@@ -830,6 +830,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_water_proposal = self._action(t("act.water_proposal"), lambda: self.water_proposal(),
                                                icon=icons.fixture_icon())                              # (0.148)
         self.act_water_proposal.setToolTip(t("tip.water_proposal"))
+        self.act_size_water = self._action(t("act.size_water"), lambda: self.size_water(),              # (0.617)
+                                           icon=icons.fixture_icon())
+        self.act_size_water.setToolTip(t("tip.size_water"))
         self.act_remove_water_proposal = self._action(t("act.remove_water_proposal"),
                                                       lambda: self.remove_water_proposal())
         self.act_clashes = self._action(t("act.clashes"), lambda: self.clashes())                    # (0.149)
@@ -5747,6 +5750,26 @@ class MainWindow(QtWidgets.QMainWindow):
         self.message(t("info.electrical_removed", n=n) if n else t("info.electrical_removed_none"), warning=not n)
         return n
 
+    def size_water(self):
+        """(0.617) Instalações ▸ Dimensionar águas: every cold and hot water pipe given the smallest diameter in which
+        its design flow runs at 2,0 m/s or less (DR 23/95); the table «Águas: dimensionamento» opened. One undo step."""
+        from ..model import water_calc
+        if not water_calc.networks(self.doc):
+            self.message(t("info.size_water_none"), warning=True, action=self.act_water_proposal)
+            return None
+        changed, unknown = bim.size_water(self.doc)
+        slow = sum(1 for r in water_calc.rows(self.doc) if r["status"] == t("water.slow"))
+        fast = sum(1 for r in water_calc.rows(self.doc) if r["status"] == t("water.fast"))
+        said = t("info.size_water", n=changed)
+        if fast:
+            said += " " + t("info.size_water_fast", n=fast)
+        if slow:
+            said += " " + t("info.size_water_slow", n=slow)
+        if unknown:
+            said += " " + t("info.size_water_unknown", n=unknown)
+        self.message(said, warning=bool(fast or unknown))
+        return changed
+
     def water_proposal(self):
         """Propor águas e esgotos (0.148): in the active storey's rooms with fixtures, a stack, the water pipes and
         every fixture connected to them. One undo step."""
@@ -5755,7 +5778,10 @@ class MainWindow(QtWidgets.QMainWindow):
             rooms = self.doc.ifc.spaces(self.doc.active_storey)
             self.message(t("info.water_none"), warning=True, action=self.tool_actions["fixture" if rooms else "room"])
             return []
+        mark = self.doc.undo_mark()
         made = bim.apply_water_proposal(self.doc, plan)
+        bim.size_water(self.doc, pipes=set(made))        # (0.617) the proposal comes sized: its diameters by DR 23/95
+        self.doc.join_since(mark)
         self.message(t("info.water_proposal", r=len(plan), n=len(made)))
         return made
 
@@ -8464,6 +8490,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 bim.flip_door(doc, guid, hinge=action == "flip_hinge", side=action == "flip_side")
             elif action == "status":
                 self.set_phase(value, [guid])
+            elif action == "water_entry":                   # (0.617) the water comes in by this pipe's free end
+                bim.set_water_entry(doc, guid, value)
+                self.message(t("info.water_entry"))
             elif action == "wall_up":                       # (0.606) «Emparedar»
                 name = doc.get(guid).name if doc.get(guid) is not None else ""
                 bim.wall_up(doc, guid)

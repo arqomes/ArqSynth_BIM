@@ -1,0 +1,132 @@
+"""0.617 — the water supply's sizing (chapter F of docs/PLANO-RECURSOS-EM-FALTA.md): the flows of each stretch from the
+model's connections, the velocity, «Dimensionar», the table."""
+
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
+
+from arqbim.core import water_supply as ws  # noqa: E402
+from arqbim.ifc import catalog  # noqa: E402
+from arqbim.model import bim, schedules, water_calc  # noqa: E402
+from arqbim.model.document import Document  # noqa: E402
+
+
+class Numbers(unittest.TestCase):
+    """The DR 23/95's numbers (to confirm): the design flow never over the accumulated one, the curve after."""
+
+    def test_design_flow(self):
+        self.assertAlmostEqual(ws.design_flow(0.10), 0.10)                 # (one fixture: all of it)
+        self.assertAlmostEqual(ws.design_flow(0.25), 0.25)
+        self.assertAlmostEqual(ws.design_flow(0.35), 0.5469 * 0.35 ** 0.5137, places=6)
+        self.assertLess(ws.design_flow(2.0), 2.0)
+        self.assertAlmostEqual(ws.design_flow(10.0), 0.5226 * 10.0 ** 0.5364, places=6)
+        self.assertEqual(ws.design_flow(0.0), 0.0)
+
+    def test_velocity_and_size(self):
+        self.assertAlmostEqual(ws.velocity(0.10, 0.012), 0.884, places=2)   # (Ø16: 12 mm inside)
+        self.assertEqual(ws.smallest(0.32, (0.012, 0.016, 0.020)), 0.016)   # (1,59 m/s in the Ø20)
+        self.assertIsNone(ws.smallest(5.0, (0.012, 0.016)))
+        self.assertGreater(ws.head_loss(1.0, 0.016), ws.head_loss(1.0, 0.020))
+
+
+def bathroom():
+    """A bathroom 3,0 × 2,5 with a WC, a basin and a shower, the water proposed."""
+    doc = Document()
+    corners = [np.array(p) for p in ((0.0, 0, 0), (3.0, 0, 0), (3.0, 2.5, 0), (0.0, 2.5, 0))]
+    bim.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_15"])
+    bim.add_room(doc, (1.5, 1.2), "WC")
+    fixtures = [bim.add_fixture(doc, np.array((x, 0.08, 0.0)), kind, 0.0)
+                for x, kind in ((0.6, "wc"), (1.6, "basin"), (2.5, "shower"))]
+    bim.apply_water_proposal(doc, bim.propose_water(doc))
+    return doc, fixtures
+
+
+class Network(unittest.TestCase):
+
+    def test_flows(self):
+        doc, (wc, basin, shower) = bathroom()
+        nets = {n["system"]: n for n in water_calc.networks(doc)}
+        self.assertEqual(set(nets), {"cold", "hot"})
+        cold, hot = nets["cold"], nets["hot"]
+        self.assertEqual(cold["why"], "")
+        self.assertEqual(set(cold["fixtures"]), {wc, basin, shower})
+        self.assertEqual(set(hot["fixtures"]), {basin, shower})            # (a WC has no hot water)
+        entry = cold["pipes"][cold["entry"][0]]
+        self.assertAlmostEqual(entry["qa"], 0.35)                          # (0,10 + 0,10 + 0,15)
+        self.assertAlmostEqual(entry["qc"], ws.design_flow(0.35))
+        self.assertAlmostEqual(hot["pipes"][hot["entry"][0]]["qa"], 0.25)
+        feeding_one = [r for r in cold["pipes"].values() if len(r["fixtures"]) == 1]
+        self.assertTrue(feeding_one and all(r["qc"] == r["qa"] for r in feeding_one))
+        self.assertTrue(all(f["loss"] > 0 for f in cold["fixtures"].values()))
+
+    def test_entry_chosen(self):
+        doc, _fixtures = bathroom()
+        cold = next(n for n in water_calc.networks(doc) if n["system"] == "cold")
+        first = cold["entry"]
+        other = next((g, k) for g in cold["pipes"] for k, port in enumerate(doc.ifc.ports(g))
+                     if doc.ifc.connected(port) is None and g != first[0])
+        bim.set_water_entry(doc, other[0], "start" if other[1] == 0 else "end")
+        cold = next(n for n in water_calc.networks(doc) if n["system"] == "cold")
+        self.assertEqual(cold["entry"][0], other[0])
+        self.assertAlmostEqual(cold["pipes"][other[0]]["qa"], 0.35)        # (all of it comes in there now)
+        self.assertAlmostEqual(cold["pipes"][first[0]]["qa"], 0.0)
+        doc.undo()
+        cold = next(n for n in water_calc.networks(doc) if n["system"] == "cold")
+        self.assertEqual(cold["entry"][0], first[0])
+
+    def test_size(self):
+        doc, _fixtures = bathroom()
+        before = [r for r in schedules.rows(doc, "water")]
+        self.assertTrue(any(r["status"] != "OK" for r in before))          # (Ø25 everywhere: the branches slow)
+        steps = len(doc._undo)
+        changed, unknown = bim.size_water(doc)
+        self.assertGreater(changed, 5)
+        self.assertEqual(unknown, 0)
+        self.assertEqual(len(doc._undo), steps + 1)                        # (one undo step)
+        rows = schedules.rows(doc, "water")
+        self.assertTrue(all(r["status"] == "OK" for r in rows), [(r["name"], r["dn"], r["velocity"]) for r in rows])
+        self.assertTrue(all(ws.V_MIN <= r["velocity"] <= ws.V_MAX for r in rows))
+        sizes = {r["dn"] for r in rows}
+        self.assertTrue(sizes <= {"Ø16", "Ø20", "Ø25"} and len(sizes) >= 2, sizes)
+        self.assertEqual(bim.size_water(doc)[0], 0)                        # (again: nothing to change)
+        self.assertEqual(doc.ifc.validate(express_rules=True), [])
+        doc.undo()
+        self.assertTrue(any(r["status"] != "OK" for r in schedules.rows(doc, "water")))
+        self.assertGreater(schedules.counts(doc)["water"], 0)
+
+    def test_verifier_and_fix(self):
+        """The DR 23/95 in the Verifier: the slow branches warned (0,5 m/s), none over 2,0; «Corrigir» on one gives it
+        its diameter; the proposal sized can still be taken away whole."""
+        from arqbim.verify import check, fixes, project
+        doc, _fixtures = bathroom()
+        s = dict(project.settings(doc))
+        s.update(country="PT")
+        doc.ifc.set_verify_settings(s)
+
+        def found():
+            return [f for f in check.check(doc, project.settings(doc), force=True).findings
+                    if f.rule.pack == "PT-DR23-95"]
+
+        slow = [f for f in found() if f.rule.id.endswith("min") and f.status == "fail"]
+        self.assertTrue(slow)
+        self.assertFalse([f for f in found() if f.rule.id.endswith("max") and f.status == "fail"])
+        self.assertEqual(slow[0].rule.severity, "warning")
+        words, do = fixes.fix_for(doc, slow[0])
+        self.assertIn("Ø16", words)
+        do()
+        self.assertNotIn(slow[0].subject.id, {f.subject.id for f in found() if f.status == "fail"})
+        bim.size_water(doc)
+        self.assertFalse([f for f in found() if f.status == "fail"])
+        pipes = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcPipeSegment"]
+        n = bim.remove_water_proposal(doc)
+        self.assertGreaterEqual(n, len(pipes))                             # (pipes and fittings: all of it)
+        self.assertFalse([o for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcPipeSegment"])
+
+
+if __name__ == "__main__":
+    unittest.main()

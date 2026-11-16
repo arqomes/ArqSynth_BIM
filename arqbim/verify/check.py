@@ -75,7 +75,8 @@ def subjects(ctx):
     building_use = settings.get("building_use", "habitacao")
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
-           "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": []}
+           "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": [],
+           "pipe": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -216,6 +217,21 @@ def subjects(ctx):
                                                "use": room.use, "building_use": building_use,
                                                "tem_lote": lot is not None}))          # (0.424)
     out["element"] = model_checks.subjects(ctx, building_use)       # (0.431: the elements repeated in one place)
+    # (0.617) the cold and hot water pipes that feed fixtures: their velocity (model/water_calc.py)
+    from ..model import water_calc
+    try:
+        nets = water_calc.networks(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        nets = []
+    for net in nets:
+        for guid, row in net["pipes"].items():
+            obj = ctx.doc.get(guid)
+            if row["qa"] <= 0 or row["v"] is None or obj is None:
+                continue
+            out["pipe"].append(ms.Subject("pipe", guid, obj.name or t("verify.kind.pipe"), [guid], obj.storey,
+                                          props={"rede": net["system"], "building_use": building_use,
+                                                 "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH",
+                                                 "velocidade": row["v"]}))
     return out
 
 
@@ -280,7 +296,7 @@ def _elements(doc, circulation=False):
     walls, slabs, roofs, columns and beams (their U, their fire resistance); circulation: only the first."""
     classes = ("IfcStair", "IfcRamp", "IfcRailing") if circulation else \
         ("IfcStair", "IfcRamp", "IfcRailing", "IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcColumn",
-         "IfcBeam")
+         "IfcBeam", "IfcPipeSegment")
     return any(getattr(o, "ifc_class", "") in classes for o in doc.objects.values())
 
 
@@ -315,7 +331,7 @@ def steps(doc, settings=None, all_packs=None, default_country=None, force=False)
         # (0.614) only walls, slabs and roofs, no rooms yet (a drawing being started): only what is about the elements
         # themselves — their U, their fire resistance —, not the rooms' and facades' rules (they would warn of a
         # «facade» 1 m from another while the plan is being drawn)
-        rules = [r for r in rules if (r.topic or "").startswith(("termica.", "fogo."))
+        rules = [r for r in rules if (r.topic or "").startswith(("termica.", "fogo.", "aguas."))
                  or r.pack in (project.MODEL_PACK, "BOAS-PRATICAS")]          # (the model's own, the materials')
     findings = []
     if rules and something:
@@ -341,6 +357,8 @@ def number(value, unit):
         return "—"
     if unit == "min":                                   # (0.614: a fire resistance, in whole minutes)
         return "{:.0f} min".format(float(value))
+    if unit == "m/s":                                   # (0.617: a velocity)
+        return "{:.2f} m/s".format(float(value)).replace(".", decimal_sep())
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())
     return {"m": text + " m", "m2": text + " m²", "%": text + " %",
             "W/m2K": text + " W/m²K",                                      # (0.609: a U)

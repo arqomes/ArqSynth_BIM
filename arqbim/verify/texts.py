@@ -94,6 +94,10 @@ STRINGS = {
                              "Change the wall to the type «{name}» (U = {u} W/m²K)"),
     "verify.m.ponte_termica": ("U da ponte térmica ÷ U da parede", "thermal bridge's U ÷ wall's U"),   # (0.612)
     "verify.m.resistencia_fogo": ("resistência ao fogo", "fire resistance"),                            # (0.614)
+    "verify.m.velocidade": ("velocidade da água", "water velocity"),                                    # (0.617)
+    "verify.kind.pipe": ("Tubo", "Pipe"),
+    "verify.fix.pipe": ("Passar o tubo para Ø{d} (o diâmetro do seu caudal de cálculo)",
+                        "Change the pipe to Ø{d} (the diameter for its design flow)"),
     "verify.kind.column": ("Pilar", "Column"), "verify.kind.beam": ("Viga", "Beam"),
     "verify.fix.fire_type": ("Registar «{value}» como resistência ao fogo do tipo «{name}» (todos os seus elementos) — "
                              "confirme que a solução construtiva a garante",

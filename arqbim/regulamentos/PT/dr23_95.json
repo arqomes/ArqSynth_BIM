@@ -1,0 +1,30 @@
+{
+  "id": "PT-DR23-95",
+  "country": "PT",
+  "short": "DR 23/95",
+  "title": "Sistemas prediais de distribuição de água — velocidades de escoamento",
+  "instrument": "Decreto Regulamentar n.º 23/95, de 23 de agosto (Regulamento Geral dos Sistemas Públicos e Prediais de Distribuição de Água e de Drenagem de Águas Residuais)",
+  "published": "1995-08-23",
+  "source": "VALORES POR CONFIRMAR no Diário da República (art. 94.º: velocidades entre 0,5 e 2,0 m/s; Anexo IV: caudais instantâneos; Anexo V: caudais de cálculo). Escritos de memória em 2026-11-16.",
+  "status": "em_vigor",
+  "fallback": [],
+  "notes": "Só as redes prediais de água fria e quente, nos troços que alimentam aparelhos. O caudal de cada troço vem das ligações do modelo (aparelho → tubo → tê → tubo principal) a partir da entrada da rede; a velocidade, do diâmetro interior do tubo. «Instalações ▸ Dimensionar águas» escolhe os diâmetros.",
+  "rules": [
+    {
+      "id": "PT-DR23-95-94-max", "topic": "aguas.velocidade_max", "article": "art. 94.º",
+      "title": "Velocidade máxima da água nos tubos (2,0 m/s)",
+      "text": "As velocidades de escoamento nas canalizações de distribuição predial de água não devem exceder 2,0 m/s (ruído, golpe de aríete e desgaste).",
+      "subject": "pipe", "where": {"a_demolir": false},
+      "measure": "velocidade", "max": 2.0, "unit": "m/s", "severity": "error", "confirmed": false,
+      "fix": "Um tubo de diâmetro maior («Dimensionar águas» escolhe-o)."
+    },
+    {
+      "id": "PT-DR23-95-94-min", "topic": "aguas.velocidade_min", "article": "art. 94.º",
+      "title": "Velocidade mínima da água nos tubos (0,5 m/s)",
+      "text": "As velocidades de escoamento nas canalizações de distribuição predial de água não devem ser inferiores a 0,5 m/s (depósitos e água parada).",
+      "subject": "pipe", "where": {"a_demolir": false},
+      "measure": "velocidade", "min": 0.5, "unit": "m/s", "severity": "warning", "confirmed": false,
+      "fix": "Um tubo de diâmetro menor («Dimensionar águas» escolhe-o)."
+    }
+  ]
+}

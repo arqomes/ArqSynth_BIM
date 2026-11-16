@@ -852,6 +852,8 @@ MEASURES = {
     "slab": _layered(extra={"camada_estanque": lambda ctx, s: damp_course(ctx, s.id)}),
     "roof": _layered(),
     # (0.614) the structure's pieces, for the SCIE's fire resistance
+    # (0.617) a water pipe's velocity (worked out with its network: kept on the subject)
+    "pipe": {"velocidade": lambda ctx, s: s.props.get("velocidade")},
     "column": {"resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)},
     "beam": {"resistencia_fogo": lambda ctx, s: fire_minutes(ctx, s.id)},
     "window": {                                                                                    # (0.420)

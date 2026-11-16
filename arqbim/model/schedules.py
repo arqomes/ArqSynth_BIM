@@ -66,6 +66,8 @@ CATEGORIES = {
     # (0.607) a renovation: what exists, is demolished, is new — and the demolition's waste by its LER code
     "phases": ((), ("category_name", "phase_name", "count", "length", "area", "volume")),
     "rcd": ((), ("ler", "waste_name", "volume", "tonnes")),
+    # (0.617) the water supply's sizing: a line a pipe (its flows, its diameter, its velocity)
+    "water": ((), ("name", "system_name", "fixtures_n", "qa", "qc", "dn", "velocity", "head_loss", "status")),
     # (0.616) the design options side by side
     "options": ((), ("set_name", "option_name", "count", "length", "area", "volume")),
     "other": (None, ("name", "class", "type", "storey", "volume")),
@@ -73,7 +75,7 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "keynotes", "phases", "rcd", "options", "other")
+         "rooms", "finishes", "circuits", "electrical", "water", "keynotes", "phases", "rcd", "options", "other")
 ROOMS = ("rooms", "finishes")
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
@@ -89,7 +91,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "deflection": "{:.0f} %", "utilisation": "{:.0f} %",
          "bolt_shear": "{:.1f} kN", "bolt_tension": "{:.1f} kN", "weld_use": "{:.0f} %",       # (0.520)
          "open_area": "{:.0f} %",                                                            # (0.544)
-         "tonnes": "{:.2f} t"}                                                               # (0.607: the waste)
+         "tonnes": "{:.2f} t",                                                               # (0.607: the waste)
+         "qa": "{:.2f} l/s", "qc": "{:.2f} l/s", "velocity": "{:.2f} m/s", "head_loss": "{:.3f} m/m"}   # (0.617)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
 EDITABLE = {"name": ("name", None), "length": ("length", ("wall",)), "height": ("height", ("wall",))}
@@ -193,6 +196,8 @@ def counts(doc):
     out["rcd"] = len(phase_tables.waste_rows(doc)) if phase_tables.has_phases(doc) else 0
     from . import design_options                       # (0.616)
     out["options"] = sum(len(v) for v in design_options.sets(doc).values())
+    from . import water_calc                           # (0.617)
+    out["water"] = len(water_calc.rows(doc))
     return out
 
 
@@ -597,6 +602,9 @@ def rows(doc, category, all_options=False):
         return electrical_rows(doc)
     if category == "keynotes":
         return keynote_rows(doc)
+    if category == "water":                            # (0.617)
+        from . import water_calc
+        return water_calc.rows(doc)
     if category == "options":                          # (0.616)
         from . import design_options
         return design_options.compare_rows(doc)

@@ -17,7 +17,7 @@ OWN = "own"
 GROUPS = (("quantities", ("walls", "slabs", "roofs", "columns", "carpentry", "tiles", "perforated", "other")),
           ("rooms", ("rooms", "finishes")),
           ("openings", ("doors", "windows")),
-          ("services", ("circuits", "electrical")),
+          ("services", ("circuits", "electrical", "water")),           # (0.617: the water's sizing)
           ("notes", ("keynotes",)),
           ("renovation", ("phases", "rcd")),               # (0.607: only in a project with phases)
           ("options", ("options",)))                       # (0.616: only with design options)

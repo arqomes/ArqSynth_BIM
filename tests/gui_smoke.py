@@ -998,6 +998,7 @@ def bim_flow():
     phase_gaps_flow()                 # (0.606, 0.607)
     envelope_flow()                   # (0.610, 0.611)
     design_options_flow()             # (0.615)
+    water_size_flow()                 # (0.617)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13492,6 +13493,48 @@ def water_proposal_flow():
     gone = doc.ifc.count("IfcPipeSegment") == 0 and doc.ifc.count("IfcSanitaryTerminal") == 2
     check("proposta_aguas", joined and pipes > 3 and gone,
           "ligadas={} tubos={} retirada={}".format(joined, pipes, gone))
+
+
+def water_size_flow():
+    """0.617 — the water supply sized (DR 23/95): a bathroom with a WC, a basin and a shower; Propor águas e esgotos —
+    the proposal comes sized (every stretch OK in «Águas: dimensionamento», two diameters at least), one Ctrl+Z takes it
+    all away; a pipe chosen: its flows and velocity in the Properties, «A água entra por esta ponta» on a free end;
+    Instalações ▸ Dimensionar águas after a pipe made too wide: back to its diameter. Captured: 617_aguas.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import schedules as S
+    from arqbim.model import water_calc
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    B.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (3.0, 0.0, 0.0), (3.0, 2.5, 0.0), (0.0, 2.5, 0.0))],
+                    catalog.BY_KEY["parede_alv_15"])
+    B.add_room(doc, (1.5, 1.2), "WC")
+    for x, kind in ((0.6, "wc"), (1.6, "basin"), (2.5, "shower")):
+        B.add_fixture(doc, np.array((x, 0.08, 0.0)), kind, 0.0)
+    steps = len(doc._undo)
+    win.act_water_proposal.trigger()
+    pump(500)
+    rows = S.rows(doc, "water")
+    sized = bool(rows) and all(r["status"] == "OK" for r in rows) and len({r["dn"] for r in rows}) >= 2 \
+        and len(doc._undo) == steps + 1
+    cold = next(n for n in water_calc.networks(doc) if n["system"] == "cold")
+    entry = cold["entry"][0]
+    vp.set_selection({entry})
+    pump(500)
+    text = win.props.text() if hasattr(win.props, "text") else ""
+    shown = "Caudal acumulado" in text and "Velocidade" in text and "0,35 l/s" in text
+    button = win.props.editors.get("water_entry")
+    shot("617_aguas.png")
+    B.set_type(doc, entry, catalog.BY_KEY["agua_40"])            # (made too wide by hand: slow)
+    pump(300)
+    slow = any(r["status"] != "OK" for r in S.rows(doc, "water"))
+    win.ribbon_item("size_water").trigger()
+    pump(500)
+    again = all(r["status"] == "OK" for r in S.rows(doc, "water"))
+    check("aguas_dimensionadas", sized and shown and button is not None and slow and again,
+          "proposta={} propriedades={} entrada={} lento={} de_novo={} {}".format(
+              sized, shown, button is not None, slow, again, [(r["dn"], round(r["velocity"], 2)) for r in rows][:4]))
+    vp.set_selection(set())
 
 
 def clashes_flow():

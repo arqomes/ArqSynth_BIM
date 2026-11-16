@@ -69,6 +69,22 @@ def _fire(doc, finding):
     return t("verify.fix.fire_element", value=value), do_one
 
 
+def _pipe(doc, finding):
+    """(0.617) A water pipe too fast or too slow: the catalogue's diameter for its design flow."""
+    from ..model import bim, water_calc
+    guid = finding.subject.id
+    row, _net = water_calc.of_pipe(doc, guid)
+    if row is None or row["qa"] <= 0:
+        return None
+    spec = bim.water_size_for(row["qc"])
+    if spec is None or (row["outer"] is not None and abs(row["outer"] - spec.profile[0]) < 1e-6):
+        return None                                     # (the best the catalogue has already)
+
+    def do():
+        bim.size_water(doc, pipes=[guid])
+    return t("verify.fix.pipe", d="{:.0f}".format(spec.profile[0] * 1000.0)), do
+
+
 def fix_for(doc, finding):
     """(words saying what it does, do()) for a failing finding with one answer, else None."""
     if finding is None:
@@ -76,6 +92,8 @@ def fix_for(doc, finding):
     rule = finding.rule
     if finding.status == "fail" and rule.measure == "u" and finding.subject.kind == "wall":
         return _wall_u(doc, finding)
+    if finding.status == "fail" and rule.measure == "velocidade" and finding.subject.kind == "pipe":
+        return _pipe(doc, finding)
     # (0.614) a fire resistance short or not given: the one asked for, recorded
     if rule.measure == "resistencia_fogo" and finding.status in ("fail", "unknown"):
         return _fire(doc, finding)

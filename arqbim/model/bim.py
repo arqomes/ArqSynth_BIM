@@ -3622,6 +3622,67 @@ def add_segment(doc, start, end, spec, z, storey=None, after=None, end_z=None, t
     return doc.execute(IfcCommand(t("cmd." + spec.kind), action, changed=changed)).result
 
 
+WATER_SIZES = ("agua_16", "agua_20", "agua_25", "agua_32", "agua_40")       # (0.617) what «Dimensionar» chooses among
+
+
+def water_size_for(qc):
+    """(0.617) The catalogue's water pipe for a design flow (l/s): the smallest in which it runs at 2,0 m/s or less
+    (the largest when none is enough)."""
+    from ..core import water_supply as ws
+    from . import water_calc
+    specs = [catalog.BY_KEY[k] for k in WATER_SIZES if k in catalog.BY_KEY]
+    for spec in sorted(specs, key=lambda s: s.profile[0]):
+        if ws.velocity(qc, water_calc.inner_diameter(spec.profile[0])) <= ws.V_MAX + 1e-9:
+            return spec
+    return max(specs, key=lambda s: s.profile[0]) if specs else None
+
+
+def size_water(doc, pipes=None):
+    """(0.617) «Dimensionar»: each pipe of the cold and hot water networks (or only `pipes`) that feeds fixtures given
+    the smallest diameter in which its design flow runs at 2,0 m/s or less (DR 23/95: model/water_calc.py). One undo
+    step. Returns (how many changed, how many networks could not be worked out)."""
+    from . import water_calc
+    changed, unknown = 0, 0
+    mark = doc.undo_mark()
+    for net in list(water_calc.networks(doc)):
+        if net["why"]:
+            unknown += 1
+            continue
+        for guid, row in list(net["pipes"].items()):
+            if (pipes is not None and guid not in pipes) or doc.get(guid) is None:
+                continue
+            # (a stub that feeds nothing — the main's end past its last branch: the smallest)
+            spec = water_size_for(row["qc"]) if row["qa"] > 0 else water_size_for(0.0)
+            if spec is None or (row["outer"] is not None and abs(row["outer"] - spec.profile[0]) < 1e-6
+                                and _type_name_is(doc, guid, spec)):
+                continue
+            set_type(doc, guid, spec)
+            changed += 1
+    doc.join_since(mark)
+    return changed, unknown
+
+
+def _type_name_is(doc, guid, spec):
+    import ifcopenshell.util.element as ue
+    type_ = ue.get_type(doc.ifc.by_guid(guid))
+    return type_ is not None and type_.Name in (spec.name_pt, spec.name_en)
+
+
+def set_water_entry(doc, pipe, end):
+    """(0.617) The end of a pipe ("start" | "end"; None: let the program choose) the water comes into its network by.
+    One undo step."""
+    from . import water_calc
+
+    def action(ifc):
+        for g in ifc.run_of(pipe):                    # (one entry a network: the others' marks go)
+            e = ifc.by_guid(g)
+            if e is not None and e.is_a("IfcPipeSegment") and ifc._params(e).get(water_calc.ENTRY):
+                ifc._set_params(e, {water_calc.ENTRY: None})
+        if end in ("start", "end"):
+            ifc._set_params(ifc.by_guid(pipe), {water_calc.ENTRY: end})
+    doc.execute(IfcCommand(t("cmd.water_entry"), action, touched=[pipe]))
+
+
 def connect_to_network(doc, guids=None):
     """(0.142) Ligar à rede: each free outlet of these sanitary fixtures (None: every one of the active storey) gets
     its branch to the nearest pipe of its system (ifc/branches.py). One undo step. Returns [(fixture, outlet's

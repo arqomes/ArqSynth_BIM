@@ -1313,6 +1313,16 @@ def _connect_network(a):
         a.circle((x, y), 0.45, "green", "ink", 0.6)
 
 
+def _size_water(a):
+    """(0.617) «Dimensionar»: a main that gets thinner as it feeds fewer fixtures."""
+    _cylinder(a, (0, 0, 0), (2.4, 0, 0), 0.60, "water")
+    _cylinder(a, (2.4, 0, 0), (4.4, 0, 0), 0.42, "water")
+    _cylinder(a, (4.4, 0, 0), (6.0, 0, 0), 0.26, "water")
+    _cylinder(a, (2.4, 0, 0), (2.4, 0, 2.2), 0.26, "water")
+    _cylinder(a, (4.4, 0, 0), (4.4, 0, 2.2), 0.26, "water")
+    a.arrow(a.iso(0.2, -1.6, 0), a.iso(5.6, -1.6, 0), width=1.2, head=0.16)
+
+
 def _water_proposal(a):
     _water_net(a, "new")
     _spark(a, a.iso(0.6, -1.2, 2.2), 1.0)
@@ -2543,7 +2553,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "grid_generate": _grid_generate, "grid_settings": _grid_settings,
          # (0.536) Instalações, Inserir, Anotar, Analisar, Massa, Terreno, Colaborar
          "duct": _duct, "air_terminal": _air_terminal, "equipment": _equipment, "pipe": _pipe, "fixture": _fixture,
-         "connect_network": _connect_network, "water_proposal": _water_proposal,
+         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water,
          "remove_water_proposal": _remove_water_proposal, "electrical": _electrical, "conduit": _conduit,
          "light": _light, "new_circuit": _new_circuit, "route_circuits": _route_circuits,
          "electrical_proposal": _electrical_proposal, "remove_electrical_proposal": _remove_electrical_proposal,

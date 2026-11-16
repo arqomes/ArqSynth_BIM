@@ -127,6 +127,8 @@ MATERIALS = {m.key: m for m in (
     MaterialSpec("la", "Lã mineral", "Mineral wool", "insulation", (0.94, 0.85, 0.45)),
     MaterialSpec("concreto", "Concreto", "Concrete", "concrete", (0.72, 0.72, 0.70)),
     MaterialSpec("pvc", "PVC", "PVC", "plastic", (0.36, 0.56, 0.79)),
+    MaterialSpec("pex", "Multicamada (PEX-Al-PEX)", "Multilayer (PEX-Al-PEX)", "plastic", (0.90, 0.90, 0.88),   # (0.617)
+                 density=950.0, conductivity=0.43),
     MaterialSpec("aco", "Aço galvanizado", "Galvanised steel", "steel", (0.72, 0.75, 0.78)),
     MaterialSpec("inox", "Aço inoxidável", "Stainless steel", "steel", (0.80, 0.81, 0.82)),          # (0.258)
     MaterialSpec("aco_preto", "Aço lacado preto", "Black powder-coated steel", "steel", (0.14, 0.14, 0.15)),
@@ -474,6 +476,12 @@ TYPES = (
     TypeSpec("tubo_25", "pipe", "Tubo PVC Ø25", "PVC pipe Ø25", profile=(0.025, 0.025), material="pvc"),
     TypeSpec("tubo_50", "pipe", "Tubo PVC Ø50", "PVC pipe Ø50", profile=(0.050, 0.050), material="pvc"),
     TypeSpec("tubo_100", "pipe", "Tubo PVC Ø100", "PVC pipe Ø100", profile=(0.100, 0.100), material="pvc"),
+    # (0.617) water supply: multilayer pipes (PEX-Al-PEX), their usual diameters — what «Dimensionar» chooses among
+    TypeSpec("agua_16", "pipe", "Tubo multicamada Ø16", "Multilayer pipe Ø16", profile=(0.016, 0.016), material="pex"),
+    TypeSpec("agua_20", "pipe", "Tubo multicamada Ø20", "Multilayer pipe Ø20", profile=(0.020, 0.020), material="pex"),
+    TypeSpec("agua_25", "pipe", "Tubo multicamada Ø25", "Multilayer pipe Ø25", profile=(0.025, 0.025), material="pex"),
+    TypeSpec("agua_32", "pipe", "Tubo multicamada Ø32", "Multilayer pipe Ø32", profile=(0.032, 0.032), material="pex"),
+    TypeSpec("agua_40", "pipe", "Tubo multicamada Ø40", "Multilayer pipe Ø40", profile=(0.040, 0.040), material="pex"),
     # (0.196) refrigerant lines: copper, the size of their insulation (1/4" … 5/8")
     TypeSpec("cobre_14", "pipe", "Tubo de cobre 1/4\" isolado", "Insulated copper pipe 1/4\"", profile=(0.025, 0.025),
              material="cobre"),

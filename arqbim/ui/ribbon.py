@@ -90,7 +90,8 @@ PANELS = {
     # (0.482) as Revit's Systems: HVAC, Plumbing & Piping, Electrical, Work Plane (the clashes in Collaborate)
     "services": (("select", ("select",)),
                  ("hvac", ("duct", ("air_terminal", "equipment"))),
-                 ("water", ("pipe", "fixture", ("connect_network", "water_proposal", "remove_water_proposal"))),
+                 ("water", ("pipe", "fixture", ("connect_network", "water_proposal", "remove_water_proposal"),
+                            "size_water")),                                          # (0.617: «Dimensionar»)
                  ("electrical", ("electrical", "conduit", ("light", "new_circuit", "route_circuits"),
                                  ("electrical_proposal", "remove_electrical_proposal", "electrical_check"))),
                  ("work_plane", ("work_plane",))),

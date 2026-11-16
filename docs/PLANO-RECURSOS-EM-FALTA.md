@@ -240,11 +240,13 @@ e a memória de cálculo.
 
 Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores «a confirmar». Cabo Verde: por decidir.
 
-1. **Caudais sozinhos.**
+1. ~~**Caudais sozinhos.**~~ (0.617.0; a entrada da rede escolhida pelo programa e corrigível num clique)
    - Cada aparelho (que já tem os seus conectores) traz o caudal instantâneo da tabela.
    - Em cada troço: o caudal acumulado e o caudal de cálculo com o coeficiente de simultaneidade, escritos nas
      Propriedades do tubo.
-2. **Dimensionar a água** (um botão):
+2. **Dimensionar a água** (um botão): (0.617.0: os diâmetros pela velocidade, a tabela, o pacote DR 23/95 e o
+   Corrigir; faltam a pressão no aparelho mais desfavorável, as etiquetas DN na planta e as curvas e tês a
+   acompanhar o diâmetro)
    - escolhe o diâmetro de cada troço para a velocidade ficar entre os limites;
    - calcula as perdas de carga e a pressão no aparelho mais desfavorável;
    - **Colorir por ▸ Diâmetro** e etiquetas DN postas sozinhas na planta;

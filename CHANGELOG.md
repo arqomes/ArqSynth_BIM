@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.617.0 — 2026-11-16
+
+- **Águas: caudais e diâmetros** (capítulo F, passos 1 e 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). As redes de água
+  fria e quente já se desenhavam; agora o programa calcula-as, pelo DR 23/95.
+  - **Caudais sozinhos.** Cada aparelho traz o seu caudal instantâneo (sanita e lavatório 0,10 l/s, duche 0,15,
+    banheira 0,25, lava-loiça 0,20…). Em cada troço, o programa soma os aparelhos que ele alimenta (o **caudal
+    acumulado**), aplica a simultaneidade (o **caudal de cálculo**) e dá a **velocidade** e a **perda de carga**.
+    Vem das ligações do modelo (aparelho → tubo → tê → tubo principal): não se preenche nada.
+  - **Nas Propriedades de um tubo de água:** «Alimenta 3 aparelho(s)», «0,35 l/s → 0,32 l/s», «Velocidade 1,59 m/s ✓»
+    (ou ✗ com «lento: diâmetro a mais» / «rápido: diâmetro a menos»), «Perda de carga».
+  - **Por onde entra a água.** O programa escolhe uma ponta livre da rede (a mais baixa, senão a primeira feita). Para
+    mudar: selecione o tubo com a ponta livre certa e clique em **A água entra por esta ponta** — os caudais de toda a
+    rede refazem-se.
+  - **Instalações ▸ Dimensionar águas:** dá a cada tubo o menor diâmetro em que o caudal de cálculo corre a 2,0 m/s
+    ou menos. Um passo de Ctrl+Z.
+  - **«Propor águas e esgotos» já vem dimensionado** (antes punha Ø25 em todo o lado): o tubo principal mais grosso,
+    os ramais mais finos.
+  - **Tubos novos no catálogo:** multicamada Ø16, Ø20, Ø25, Ø32 e Ø40.
+  - **Tabela «Águas: dimensionamento»** (Tabelas ▸ Instalações): uma linha por troço com a rede, os aparelhos, os dois
+    caudais, o diâmetro, a velocidade, a perda de carga e o estado. Exporta como as outras.
+  - **No Verificador (pacote «DR 23/95», Portugal):** velocidade acima de 2,0 m/s é incumprimento, abaixo de 0,5 m/s
+    é aviso; o **Corrigir** dá ao tubo o diâmetro certo. Valores marcados «a confirmar».
+  - Ainda não: a pressão no aparelho mais desfavorável (precisa da pressão da rede pública), as curvas e os tês
+    ficam com o diâmetro antigo, a água quente não tem ainda o esquentador como origem, os esgotos e as pluviais.
+  - Testes: `tests/test_water.py` (novo) e o percurso `water_size_flow` na janela real (617_aguas.png).
+
 ## 0.616.0 — 2026-11-16
 
 - **Comparar variantes** (capítulo E, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
