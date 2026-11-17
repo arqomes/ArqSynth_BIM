@@ -261,7 +261,7 @@ Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores �
      Propriedades do tubo.
 2. **Dimensionar a água** (um botão): (0.617.0: os diâmetros pela velocidade, a tabela, o pacote DR 23/95 e o
    Corrigir; 0.633.0: a pressão em cada aparelho, o mais desfavorável primeiro, com a pressão da rede nas Definições
-   da verificação; faltam as etiquetas DN na planta e as curvas e tês a acompanhar o diâmetro)
+   da verificação; 0.634.0: as curvas, tês e reduções acompanham o diâmetro; faltam as etiquetas DN na planta)
    - escolhe o diâmetro de cada troço para a velocidade ficar entre os limites;
    - calcula as perdas de carga e a pressão no aparelho mais desfavorável;
    - **Colorir por ▸ Diâmetro** e etiquetas DN postas sozinhas na planta;

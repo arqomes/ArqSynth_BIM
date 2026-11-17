@@ -178,5 +178,64 @@ class Pressure(unittest.TestCase):
         from arqbim.verify import check
         self.assertEqual(check.number(123.4, "kPa"), "123 kPa")
 
+class Fittings(unittest.TestCase):
+    """0.634: the bends and tees follow their pipes' size — after «Dimensionar» (or a pipe given another type) each
+    fitting's section is its pipes', its type that pipe's, its shape on screen made again; undone: as before."""
+
+    def _sizes(self, doc):
+        """{fitting GlobalId: (its body's diameter, the diameter of the larger pipe on its ports 1 and 2)} in mm."""
+        ifc = doc.ifc
+        out = {}
+        for o in list(doc.objects.values()):
+            if o.ifc_class != "IfcPipeFitting":
+                continue
+            e = ifc.by_guid(o.id)
+            item = next(i for rep in e.Representation.Representations for i in rep.Items)
+            beside = []
+            for port in ifc.ports(o.id):
+                other = ifc.connected(port)
+                owner = ifc.owner_of(other) if other is not None else None
+                if owner is not None and owner.is_a("IfcPipeSegment") and port.Name in ("1", "2"):
+                    beside.append(max(ifc._size(owner)))
+            if beside:
+                out[o.id] = (round(2 * item.SweptArea.Radius * ifc.unit_scale * 1000.0, 1),
+                             round(max(beside) * 1000.0, 1))
+        return out
+
+    def test_follow_the_pipes(self):
+        doc, _fixtures = bathroom()
+        before = self._sizes(doc)
+        self.assertGreater(len(before), 3)
+        self.assertTrue(all(body == pipe for body, pipe in before.values()), before)
+        water = [g for g, (body, _pipe) in before.items() if body == 25.0]   # (the drains' are Ø50 and Ø100)
+        self.assertGreater(len(water), 3)
+        widths = {g: float(np.ptp(doc.get(g).mesh.verts, axis=0).min()) for g in before}
+        changed, _unknown = bim.size_water(doc)
+        self.assertGreater(changed, 5)
+        after = self._sizes(doc)
+        self.assertEqual(set(after), set(before))
+        self.assertTrue(all(body == pipe for body, pipe in after.values()), after)       # (each its pipes' section)
+        smaller = [g for g in water if after[g][0] < 25.0]
+        self.assertGreater(len(smaller), 2)
+        for g in smaller:                                                   # (its shape on screen made again)
+            self.assertLess(float(np.ptp(doc.get(g).mesh.verts, axis=0).min()), widths[g] - 0.003)
+            import ifcopenshell.util.element as ue
+            name = ue.get_type(doc.ifc.by_guid(g)).Name
+            self.assertIn("Ø{:.0f}".format(after[g][0]), name)              # («Curva — Tubo multicamada Ø16»)
+        self.assertEqual(doc.ifc.validate(express_rules=True), [])
+        doc.undo()
+        self.assertEqual(self._sizes(doc), before)
+
+    def test_a_pipe_given_another_type(self):
+        doc, _fixtures = bathroom()
+        ifc = doc.ifc
+        pipe = next(o.id for o in doc.objects.values() if o.ifc_class == "IfcPipeSegment"
+                    and ifc.system_of(o.id) == "cold" and ifc.fittings_of([o.id]))
+        beside = ifc.fittings_of([pipe])
+        bim.set_type(doc, pipe, catalog.BY_KEY["agua_20"])
+        sizes = self._sizes(doc)
+        # (a fitting takes the larger of its pipes: with a Ø25 still on its other side it stays; alone with this one, Ø20)
+        self.assertTrue(all(sizes[g][0] == sizes[g][1] for g in beside if g in sizes), [sizes.get(g) for g in beside])
+
 if __name__ == "__main__":
     unittest.main()

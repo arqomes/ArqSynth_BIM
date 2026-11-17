@@ -4687,14 +4687,18 @@ def set_type(doc, guid, spec):
         fillings = [f for g in gs for f in _fillings(doc, g)]
         beams = _followers(doc, gs) if spec.kind == "column" and doc.ifc.kind_of(guid) == "column" else []
         # (from the new faces, 0.94; (0.495) not a steel piece given a column's section)
+        # (0.634) a pipe's, a duct's, a conduit's: its bends, tees and reducers take its new section
+        fittings = doc.ifc.fittings_of(gs) if spec.kind in ("pipe", "duct", "conduit") else []
 
         def action(ifc):
             for g in gs:
                 ifc.set_element_type(g, spec, language)
             if beams:
                 ifc.follow_columns(gs)
+            for f in fittings:
+                ifc.refit_fitting(f, language)
 
-        _edit(doc, action, gs + fillings + neighbours + beams)
+        _edit(doc, action, gs + fillings + neighbours + beams + fittings)
 
 
 def save_type(doc, spec, old=None):

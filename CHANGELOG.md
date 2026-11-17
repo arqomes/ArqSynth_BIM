@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.634.0 — 2026-11-16
+
+- **Curvas, tês e reduções acompanham o diâmetro dos tubos** (resto do capítulo F, passo 2 — um acabamento que
+  faltava desde a 0.617). Depois de **Dimensionar águas** — ou de mudar o tipo de um tubo, de uma conduta ou de um
+  tubo elétrico nas Propriedades — os acessórios ligados a ele tomam a secção nova: antes ficavam com o diâmetro
+  antigo, mais grossos do que os tubos que ligavam.
+  - Uma curva fica com a secção do maior dos seus dois tubos; um tê, com a do tubo principal na peça em linha e a do
+    ramal na derivação; uma redução, com a de cada tubo em cada ponta.
+  - O tipo do acessório passa a ser o do tubo («Curva — Tubo multicamada Ø16»), para as quantidades saírem certas.
+  - O sítio, as pontas e as ligações não mexem; um Ctrl+Z repõe tudo.
+  - Uma curva apertada demais para um tubo que ficou muito maior fica como estava.
+- Testes: `tests/test_water.py` (2 testes novos).
+
 ## 0.633.0 — 2026-11-16
 
 - **Águas: a pressão em cada aparelho** (resto do capítulo F, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

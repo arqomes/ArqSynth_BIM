@@ -473,6 +473,72 @@ class ServicesMixin:
             self._connect(q2, ports2[0])
         return reducer.GlobalId
 
+    # ------------------------------------------------------------ (0.634) the fittings follow their pipes' size
+
+    def fittings_of(self, guids):
+        """The fittings (bends, tees, reducers) connected to these segments: their GlobalIds, each once."""
+        out = []
+        for g in guids:
+            for port in self.ports(g):
+                other = self.connected(port)
+                owner = self.owner_of(other) if other is not None else None
+                if owner is not None and self.kind_of(owner.GlobalId) == "fitting" and owner.GlobalId not in out:
+                    out.append(owner.GlobalId)
+        return out
+
+    def refit_fitting(self, guid, lang="pt"):
+        """(0.634) A fitting's body given the sections its segments have NOW (a pipe sized again, or given another
+        type): a bend that of the larger of its two pipes, a tee's main piece that of the larger of the main's two and
+        its stub the branch's, a reducer's two ends each its pipe's — and its type the one of that pipe's («Curva —
+        Tubo multicamada Ø16»). Its place, its ends and its connections stay. A bend whose curve is too tight for a
+        larger pipe is left as it is. Returns True when it changed."""
+        fitting = self.by_guid(guid)
+        if fitting is None or not fitting.Representation:
+            return False
+        beside = {}
+        for port in self.ports(guid):
+            other = self.connected(port)
+            owner = self.owner_of(other) if other is not None else None
+            if owner is not None and self.kind_of(owner.GlobalId) in FITTING:
+                beside[port.Name] = owner
+        if not beside:
+            return False
+
+        def larger(*names):
+            found = [beside[n] for n in names if n in beside]
+            return max(found, key=lambda e: max(self._size(e))) if found else None
+
+        items = [i for rep in fitting.Representation.Representations if rep.RepresentationIdentifier == "Body"
+                 for i in rep.Items]
+        predefined = ifcopenshell.util.element.get_predefined_type(fitting)
+        wanted = []                                         # (the item, its attribute, the segment whose section)
+        lead = larger("1", "2")
+        if predefined == "BEND" and len(items) == 1 and items[0].is_a("IfcRevolvedAreaSolid") and lead is not None:
+            centre = np.array(items[0].Axis.Location.Coordinates, dtype=float) * self.unit_scale
+            if max(self._size(lead)) / 2.0 >= float(np.linalg.norm(centre)) * 0.98:
+                return False                                # (its curve too tight for this pipe)
+            wanted = [(items[0], "SweptArea", lead)]
+        elif predefined == "JUNCTION" and len(items) == 2 and lead is not None:
+            wanted = [(items[0], "SweptArea", lead), (items[1], "SweptArea", beside.get("3"))]
+        elif predefined == "TRANSITION" and len(items) == 1 and items[0].is_a("IfcExtrudedAreaSolidTapered"):
+            lead = beside.get("1") or lead
+            wanted = [(items[0], "SweptArea", beside.get("1")), (items[0], "EndSweptArea", beside.get("2"))]
+        changed = False
+        for item, attribute, segment in wanted:
+            if segment is None:
+                continue
+            profile = self._profile(segment)
+            if getattr(item, attribute) != profile and getattr(item, attribute).is_a() == profile.is_a():
+                setattr(item, attribute, profile)
+                changed = True
+        if changed and lead is not None:
+            old = ifcopenshell.util.element.get_type(fitting)
+            word = (old.Name or "").split(" — ")[0] if old is not None and old.Name else _BEND_NAME[0 if lang == "pt" else 1]
+            type_ = self._fitting_type(lead, self.kind_of(lead.GlobalId), lang, predefined, (word, word))
+            if type_ != old:
+                api.type.assign_type(self.file, related_objects=[fitting], relating_type=type_)
+        return changed
+
     def slopes(self, guids):
         """(0.136) {GlobalId: (its middle (3,), the way it falls in plan (2,), its slope, its radius)} of the pipes
         among `guids` that fall along them — a plan writes their slope (level and vertical ones: none)."""
