@@ -118,7 +118,9 @@ para os materiais. Tudo «a confirmar» com o texto publicado.
    - O arquiteto corrige um ambiente pelo uso; não há nada a desenhar à parte.
 4. **Os vãos envidraçados.** (0.613.0, primeira parte: o Uw estimado pelo desenho; 0.639.0: o fator solar do vidro,
    a proteção — a escolhida na janela, ou o estore e as portadas do tipo —, a orientação e a regra do máximo do REH
-   com «Corrigir»; faltam os sombreamentos de palas e obstáculos, o norte do projeto rodado e a inércia calculada)
+   com «Corrigir»; 0.640.0: a pala por cima de cada vão medida no modelo e o seu Fo na regra, o que está ao lado
+   medido e mostrado; faltam a tabela de Ff das palas verticais, os obstáculos do horizonte, o norte do projeto
+   rodado e a inércia calculada)
    - O Uw de cada janela sai do Caixilho Studio (perfil + vidro).
    - Também o fator solar do vidro e da proteção (estore, portada), a orientação (pelo norte do projeto) e as
      palas, palas laterais e obstruções, medidas no modelo.

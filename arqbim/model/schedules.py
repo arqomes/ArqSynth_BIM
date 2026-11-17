@@ -83,7 +83,7 @@ CATEGORIES = {
     # (0.631) the rainwater: a line a gutter (the roof it drains, its flow, what it carries, its downpipes)
     "rain": ((), ("name", "roof_area", "rain_flow", "gutter_cap", "pipes", "status")),
     # (0.627) the thermal sheet: the envelope's elements with their areas and U's
-    "thermal": ((), ("name", "element", "type", "envelope", "area", "facing", "u", "u_max", "protection", "gt", "gt_max",
+    "thermal": ((), ("name", "element", "type", "envelope", "area", "facing", "u", "u_max", "protection", "gt", "fo", "gt_value", "gt_max",
                     "status")),                                               # (0.639: the solar factor)
     # (0.616) the design options side by side
     "options": ((), ("set_name", "option_name", "count", "length", "area", "volume")),
@@ -117,7 +117,7 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "drop": "{:.1f} %",                                                                 # (0.618)
          "rw": "{:.0f} dB", "value_db": "{:.0f} dB",                                         # (0.623)
          "u": "{:.2f} W/m²K",                                                                # (0.627)
-         "gt": "{:.2f}",                                                                     # (0.639)
+         "gt": "{:.2f}", "fo": "{:.2f}", "gt_value": "{:.2f}",                               # (0.639, 0.640)
          "roof_area": "{:.2f} m²", "rain_flow": "{:.2f} l/s", "gutter_cap": "{:.2f} l/s",    # (0.631)
          "head_loss_m": "{:.2f} m", "rise_m": "{:.2f} m", "pressure": "{:.0f} kPa",          # (0.633)
          "daily_l": "{:.0f} l/dia", "energy_kwh": "{:.0f} kWh/ano", "run_m": "{:.1f} m", "volume_l": "{:.1f} l",

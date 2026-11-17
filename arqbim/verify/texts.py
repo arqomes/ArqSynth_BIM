@@ -116,7 +116,8 @@ STRINGS = {
                                             "The mass the inside has exposed to store heat: low in a light building, "
                                             "high with heavy slabs and walls exposed. The openings' highest solar "
                                             "factor depends on it and on the summer zone."),
-    "verify.m.fator_solar": ("fator solar do vão com a proteção ativada", "opening's solar factor, protection shut"),
+    "verify.m.fator_solar": ("fator solar do vão (proteção ativada e sombra da pala)",
+                             "opening's solar factor (protection shut, overhang's shade)"),
     "verify.m.fator_solar_maximo": ("fator solar máximo", "highest solar factor"),
     "verify.fix.solar": ("Dar a este vão persiana exterior clara (proteção solar)",
                          "Give this opening a light outside roller shutter (sun protection)"),

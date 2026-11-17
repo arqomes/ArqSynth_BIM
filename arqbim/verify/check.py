@@ -235,7 +235,7 @@ def subjects(ctx):
                                                "use": room.use, "building_use": building_use,
                                                "tem_lote": lot is not None,           # (0.424)
                                                "sol_conta": sun is not None and sun["gt_max"] is not None,
-                                               "fator_solar": sun["gt"] if sun is not None else None,
+                                               "fator_solar": sun["value"] if sun is not None else None,   # (0.640: gT · Fo · Ff)
                                                "fator_solar_maximo": sun["gt_max"] if sun is not None else None}))
     out["element"] = model_checks.subjects(ctx, building_use)       # (0.431: the elements repeated in one place)
     # (0.617) the cold and hot water pipes that feed fixtures: their velocity (model/water_calc.py)

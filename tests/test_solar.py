@@ -58,6 +58,25 @@ class Numbers(unittest.TestCase):
         self.assertIsNone(solar.limit("media", "V2", None))
 
 
+class ShadeNumbers(unittest.TestCase):
+    """0.640 — Fo, the overhang's shading in summer (to confirm), and Ff (not given yet: 1)."""
+
+    def test_overhang_factor(self):
+        self.assertEqual([solar.sector(a) for a in (0, 44, 90, 135, 180, 225, 270, 315, 350)],
+                         ["N", "NE", "E", "SE", "S", "SE", "E", "NE", "N"])
+        self.assertIsNone(solar.sector(None))
+        self.assertEqual(solar.overhang_factor(0.0, 180.0), 1.0)            # (nothing over it)
+        self.assertEqual(solar.overhang_factor(30.0, 180.0), 0.63)
+        self.assertEqual(solar.overhang_factor(45.0, 180.0), 0.55)
+        self.assertEqual(solar.overhang_factor(37.5, 180.0), 0.59)          # (between: in proportion)
+        self.assertEqual(solar.overhang_factor(15.0, 180.0), 0.815)         # (under 30°: from 1)
+        self.assertEqual(solar.overhang_factor(80.0, 180.0), 0.52)          # (beyond 60°: the 60° one)
+        self.assertEqual(solar.overhang_factor(45.0, 0.0), 0.97)            # (north: next to nothing)
+        self.assertEqual(solar.overhang_factor(45.0, 270.0), 0.64)          # (west as east)
+        self.assertEqual(solar.overhang_factor(45.0, None), 1.0)
+        self.assertEqual(solar.fin_factor(40.0, 0.0, 180.0), 1.0)
+
+
 def house(**settings):
     """tests/test_verificacao.t2_house in Portugal, summer zone V2: each room with a window and a French door, the
     living room's and the kitchen's to the south, the bedrooms' to the north."""
@@ -151,6 +170,72 @@ class Openings(unittest.TestCase):
         self.assertEqual((r["protection"], r["where"], r["gt"]), ("", "chosen", 0.75))
 
 
+class Shade(unittest.TestCase):
+    """0.640 — what shades an opening, measured in the model (model/shading.py)."""
+
+    def test_nothing(self):
+        doc, _rooms = house()
+        for r in solar_gain.windows(doc).values():                          # (the inner walls do not stand out)
+            self.assertEqual((r["over"], r["left"], r["right"], r["fo"], r["ff"]), (0.0, 0.0, 0.0, 1.0, 1.0))
+            self.assertEqual(r["value"], r["gt"])
+
+    def test_a_slab_over_the_south_wall(self):
+        """A slab at 2,80 m standing 1,00 m out of the south wall's face (its axis at y = 0, 20 cm thick): seen from
+        the middle of Janela 1 (1,00 to 2,20 m) under atan(1,00 / 1,20) = 39,8°."""
+        import math
+        from arqbim.ifc import catalog
+        doc, _rooms = house()
+        bim.add_slab_outline(doc, [(-0.5, -1.1), (10.5, -1.1), (10.5, 8.1), (-0.5, 8.1)], 2.8,
+                             catalog.BY_KEY["laje_15"])
+        r = named(doc, "Janela 1")
+        self.assertAlmostEqual(r["over"], math.degrees(math.atan(1.0 / 1.2)), places=1)
+        self.assertEqual(r["fo"], solar.overhang_factor(r["over"], 180.0))
+        self.assertAlmostEqual(r["fo"], 0.578, places=2)
+        self.assertAlmostEqual(r["value"], 0.75 * r["fo"], places=2)
+        self.assertFalse(r["ok"])                                           # (0,43 over 0,34: not by the slab alone)
+        door = named(doc, "Porta 5")                                        # (taller: its middle lower, less shade)
+        self.assertLess(door["over"], r["over"])
+        self.assertEqual(named(doc, "Janela 3")["over"], 0.0)               # (flush with the north wall's face)
+        # with a light curtain inside (0,37) the shade makes the difference: 0,37 × 0,58 = 0,21 ≤ 0,34
+        bim.set_solar_protection(doc, r["guid"], "curtain", "light")
+        r = named(doc, "Janela 1")
+        self.assertEqual((r["gt"], r["ok"]), (0.37, True))
+        self.assertAlmostEqual(r["value"], 0.214, places=2)
+
+    def test_half_an_overhang_counts_for_nothing(self):
+        from arqbim.ifc import catalog
+        doc, _rooms = house()
+        bim.add_slab_outline(doc, [(-0.5, -1.1), (0.9, -1.1), (0.9, -0.1), (-0.5, -0.1)], 2.8,
+                             catalog.BY_KEY["laje_15"])                     # (over the left half of Janela 1 only)
+        self.assertEqual(named(doc, "Janela 1")["over"], 0.0)
+
+    def test_a_wall_beside(self):
+        """A wall turning 1,50 m out of the south face, its near side 1,425 m to the right of Janela 1's middle (seen
+        from outside): 46,5° — measured, shown, no effect yet."""
+        import math
+        import numpy as np
+        from arqbim.ifc import catalog
+        doc, _rooms = house()
+        bim.add_wall(doc, np.array((2.4, -0.1, 0.0)), np.array((2.4, -1.6, 0.0)), catalog.BY_KEY["parede_alv_15"])
+        r = named(doc, "Janela 1")
+        self.assertAlmostEqual(r["right"], math.degrees(math.atan(1.5 / 1.425)), places=0)
+        self.assertEqual((r["left"], r["over"], r["ff"]), (0.0, 0.0, 1.0))
+        self.assertEqual(r["value"], r["gt"])
+        other = named(doc, "Porta 5")                                       # (on its left)
+        self.assertGreater(other["left"], 40.0)
+        self.assertEqual(other["right"], 0.0)
+
+    def test_the_roof_eaves(self):
+        from arqbim.ifc import catalog
+        doc, _rooms = house()
+        spec = next(s for s in catalog.types() if s.kind == "roof")
+        bim.add_roof(doc, [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)], spec, overhang=0.8)
+        r = named(doc, "Janela 1")
+        self.assertGreater(r["over"], 30.0)
+        self.assertLess(r["fo"], 0.63)
+        self.assertGreater(named(doc, "Janela 3")["over"], 30.0)            # (all round)
+
+
 class Verifier(unittest.TestCase):
 
     def test_rule_and_fix(self):
@@ -191,6 +276,7 @@ class Verifier(unittest.TestCase):
         north = rows["Janela 3"]
         self.assertEqual((north["facing"], north["gt_max"], north["status"]), ("N", "isento: virado a norte", ""))
         self.assertIn("gt", schedules.CATEGORIES["thermal"][1])
+        self.assertEqual((one["fo"], one["gt_value"]), (1.0, 0.04))         # (0.640: nothing over it)
         walls = [r for r in schedules.rows(doc, "thermal") if r["element"] == "Parede"]
         self.assertTrue(all(r["gt"] is None and r["protection"] == "" for r in walls))
 

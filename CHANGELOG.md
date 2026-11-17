@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.640.0 — 2026-11-17
+
+- **Palas e sombras nos vãos envidraçados** (capítulo B, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md` — o que
+  faltava da 0.639).
+- **A pala por cima de cada vão é medida no modelo**, sem desenhar nem declarar nada: uma laje em consola, a varanda
+  do piso de cima, o beirado da cobertura, uma viga ou um quebra-sol. O programa mede o **ângulo** com que o bordo
+  da pala se vê do meio do vão (como o REH o define) e tira daí o fator de sombreamento **Fo** de verão, pela
+  orientação do vão (a 30°, 45° e 60°, com interpolação entre eles).
+  - Só conta a pala que cobre o vão **em toda a largura** (medida em três pontos): uma pala sobre metade do vão não
+    conta.
+  - Mede-se a partir da face exterior da parede; a profundidade da própria gola não conta.
+- **A regra do REH passa a comparar gT × Fo** com o máximo: uma janela a sul sob uma pala de 45° deixa passar 55 % do
+  sol, e 0,75 × 0,55 = 0,41 já cumpre os 0,56 sem estore.
+- **Propriedades da janela**: «Pala por cima» (o ângulo e quanto sol deixa passar), «Fator solar com a sombra
+  (gT × Fo)» e, quando há paredes, pilares ou palas verticais ao lado, «Ao lado (visto de fora)» com os ângulos à
+  esquerda e à direita.
+- **Quadro da envolvente**: colunas novas «Sombra da pala (Fo)» e «gT × Fo».
+- **O que está ao lado do vão ainda não conta**: é medido e mostrado, mas o fator Ff fica em 1 (do lado da
+  segurança) até a tabela oficial ser conferida — não me lembro dela com segurança suficiente para a escrever.
+- Os valores de Fo vieram de memória e estão por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 13).
+- Por fazer: a tabela de Ff; os obstáculos do horizonte (outros edifícios, o terreno); o norte do projeto rodado.
+- Testes: `tests/test_solar.py` (6 testes novos, 15 ao todo) e a verificação `pala_por_cima` na janela real.
+
 ## 0.639.0 — 2026-11-17
 
 - **Fator solar dos vãos envidraçados** (capítulo B, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Para cada

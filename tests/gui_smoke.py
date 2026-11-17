@@ -14037,6 +14037,25 @@ def solar_flow():
     check("fator_solar", inertia and before == 1 and shown and protected and after == 0 and listed,
           "inercia={} antes={} propriedades={} protegida={} depois={} tabela={}".format(
               inertia, before, shown, protected, after, listed))
+    # (0.640) no protection, a slab 1,20 m out over the window at 2,80 m: seen under 45° from its middle — Fo 0,55,
+    # 0,75 × 0,55 = 0,41 ≤ 0,56: the overhang alone is enough
+    B.set_solar_protection(doc, window, "none")
+    bare = len(failing())
+    B.add_slab_outline(doc, [(-0.5, -1.3), (4.5, -1.3), (4.5, 4.5), (-0.5, 4.5)], 2.8, catalog.BY_KEY["laje_15"])
+    win.set_module("project")
+    win.open_view("3d", None)
+    pump(400)
+    vp.zoom_extents()
+    vp.set_selection({window})
+    pump(600)
+    text = win.props.text()
+    shot("640_pala.png")
+    r = solar_gain.of_window(doc, window)
+    check("pala_por_cima", bare == 1 and abs(r["over"] - 45.0) < 1.0 and abs(r["fo"] - 0.55) < 0.01 and r["ok"]
+          and len(failing()) == 0 and "Pala por cima" in text and "Fator solar com a sombra" in text
+          and "0,41" in text and "✓" in text,
+          "sem={} angulo={:.1f} Fo={} valor={} falhas={} texto={}".format(
+              bare, r["over"], r["fo"], r["value"], len(failing()), "Pala por cima" in text))
     vp.set_selection(set())
     win.set_module("project")
 

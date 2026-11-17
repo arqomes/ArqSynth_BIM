@@ -171,7 +171,7 @@ def _solar(doc, finding):
         return None
     e = doc.ifc.by_guid(guid)
     single = solar.is_single(doc.ifc.opening_design(e).glass)
-    if solar.total(r["g"], "roller", "light", single) > r["gt_max"] + 1e-6:
+    if solar.total(r["g"], "roller", "light", single) * r["fo"] * r["ff"] > r["gt_max"] + 1e-6:
         return None
 
     def do():

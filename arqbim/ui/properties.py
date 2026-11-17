@@ -2133,6 +2133,14 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             import math
             way = (math.sin(math.radians(r["azimuth"])), math.cos(math.radians(r["azimuth"])))
             self._row(t("props.solar_facing"), facing(way, letters))
+        # (0.640) what shades it, measured in the model: the overhang over it (it counts), what stands beside it
+        self._row(t("props.solar_over"), t("props.solar_over_v", a="{:.0f}".format(r["over"]), f=comma(r["fo"]))
+                  if r["over"] >= 0.5 else t("props.solar_over_none"))
+        if max(r["left"], r["right"]) >= 0.5:
+            self._row(t("props.solar_beside"), t("props.solar_beside_v", l="{:.0f}".format(r["left"]),
+                                                 r="{:.0f}".format(r["right"])))
+        if r["fo"] * r["ff"] < 1.0 - 1e-9:
+            self._row(t("props.solar_shaded"), comma(r["value"]))
         if r["gt_max"] is None:
             self._row(t("props.solar_max"), t("solar.why." + r["why"]))
         else:

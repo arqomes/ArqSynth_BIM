@@ -341,7 +341,24 @@ Fator do vão com a proteção ativada sobre vidro duplo (cor clara · média ·
 | Estore de lâminas interior | 0,47 · 0,59 · 0,69 (0,45 · 0,56 · 0,65) |
 | Portadas interiores | 0,35 · 0,46 · 0,58 (0,30 · 0,40 · 0,50) |
 
+Fator de sombreamento da pala horizontal no verão, Fo (0.640), pelo ângulo com que a pala se vê do meio do vão — a
+conferir na tabela do Despacho (era o Quadro V.1 do RCCTE). **Confiança média: confira estes números primeiro.**
+
+| Orientação | 30° | 45° | 60° |
+|---|---|---|---|
+| N | 0,98 | 0,97 | 0,94 |
+| NE e NO | 0,86 | 0,78 | 0,70 |
+| E e O | 0,75 | 0,64 | 0,55 |
+| SE e SO | 0,68 | 0,57 | 0,50 |
+| S | 0,63 | 0,55 | 0,52 |
+
+Sem pala, Fo = 1; entre os ângulos o programa interpola em linha reta; acima de 60° usa o valor dos 60°.
+
+**Falta dar: a tabela do fator Ff das palas verticais** (por orientação, ângulo e lado esquerdo ou direito). O
+programa mede os ângulos mas conta Ff = 1 até a ter (`solar.FINS`).
+
 Escolhas do programa: a área do vão é a do vão inteiro (largura × altura); o norte é o +Y da planta; a cor da
-proteção desenhada sai da luminosidade do material; o sombreamento de palas e obstáculos (Fo · Ff) conta como 1; a
-inércia térmica é escolhida pelo arquiteto, não calculada. Por conferir também: se a regra do REH em vigor compara
+proteção desenhada sai da luminosidade do material; a pala mede-se da face exterior da parede e só conta se cobrir o
+vão em toda a largura; os obstáculos do horizonte não entram; a inércia térmica é escolhida pelo arquiteto, não
+calculada. Por conferir também: se a regra do REH em vigor compara
 gT ou gT · Fo · Ff, e se a soma dos vãos do compartimento conta os virados a norte.

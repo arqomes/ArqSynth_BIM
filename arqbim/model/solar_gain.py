@@ -31,8 +31,9 @@ def settings_of(doc):
 def windows(doc):
     """{GlobalId: {"guid", "name", "room" (its GlobalId), "area" (m², the whole opening), "azimuth" (°), "north"
     (bool), "ratio" (its room's openings over its floor), "g", "g_how", "protection", "tone", "where", "gt",
-    "gt_max" (None: nothing asked), "why" ("" asked | "north" | "small" | "no_zone"), "ok" (None: nothing asked)}} —
-    the glazed openings to the outside."""
+    "over" (° the overhang over it is seen under), "left", "right" (° what stands beside it), "fo", "ff" (their
+    shading), "value" (gT · Fo · Ff: what is compared), "gt_max" (None: nothing asked), "why" ("" asked | "north" |
+    "small" | "no_zone"), "ok" (None: nothing asked)}} — the glazed openings to the outside."""
     inertia, zone = settings_of(doc)
     key = ("windows", inertia, zone)
     kept = _KEPT.get(doc, key)
@@ -40,8 +41,10 @@ def windows(doc):
         return kept
     from ..core import joinery
     from ..verify import reader
+    from . import shading
     out = {}
     try:
+        scene = shading.Scene(doc)
         facts = reader.read(doc)
         ifc = doc.ifc
         scale = ifc.unit_scale
@@ -63,8 +66,16 @@ def windows(doc):
             outward = w.normal if a is None else (-w.normal[0], -w.normal[1])
             degrees = solar.azimuth(outward)
             obj = doc.get(w.guid)
+            # (0.640) what shades it: the overhang over it, what stands beside it (model/shading.py)
+            lo, hi = (float(c[2]) for c in obj.mesh.bounds())
+            shade = shading.measure(scene, w.guid, ifc.host_wall(w.guid), w.middle, outward, width, height,
+                                    (lo + hi) / 2.0)
+            fo = solar.overhang_factor(shade["over"], degrees)
+            ff = solar.fin_factor(shade["left"], shade["right"], degrees)
             out[w.guid] = dict(found, guid=w.guid, name=getattr(obj, "name", "") or "", room=a if b is None else b,
-                               area=width * height, azimuth=degrees, north=solar.faces_north(degrees))
+                               area=width * height, azimuth=degrees, north=solar.faces_north(degrees),
+                               over=shade["over"], left=shade["left"], right=shade["right"], fo=fo, ff=ff,
+                               value=round(found["gt"] * fo * ff, 3))
     except RuntimeError:                                    # (the IFC still being read)
         return {}
     by_room = {}
@@ -83,7 +94,7 @@ def windows(doc):
             r["gt_max"], r["why"] = None, "small"
         else:
             r["gt_max"], r["why"] = most, ""
-        r["ok"] = None if r["gt_max"] is None else r["gt"] <= r["gt_max"] + 1e-6
+        r["ok"] = None if r["gt_max"] is None else r["value"] <= r["gt_max"] + 1e-6
     return _KEPT.put(doc, out, key)
 
 

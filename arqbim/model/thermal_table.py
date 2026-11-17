@@ -94,7 +94,7 @@ def rows(doc):
                 "storey": r.get("storey") or "", "element": t("thermal.element." + element),
                 "envelope": t("rules.envelope." + kind), "area": r.get("area"), "facing": "", "u": u,
                 "u_max": "≤ " + comma(bound) if bound is not None else "—", "protection": "", "gt": None,
-                "gt_max": "", "status": status(u, bound)}))
+                "fo": None, "gt_value": None, "gt_max": "", "status": status(u, bound)}))
         out += [line for _order, line in sorted(lines, key=lambda x: x[0])]
     from . import solar_gain                                # (0.639) the openings' solar factor against the REH's
     try:
@@ -126,14 +126,15 @@ def rows(doc):
 
 
 def _solar_cells(r, comma, t):
-    """(0.639) A window's cells of the solar factor: its protection, its gT, the most allowed («≤ 0,56», or why
-    nothing is asked), and the status."""
+    """(0.639) A window's cells of the solar factor: its protection, its gT, (0.640) the shade of what is over it
+    (Fo) and their product, the most allowed («≤ 0,56», or why nothing is asked), and the status."""
     if r is None:
-        return {"protection": "", "gt": None, "gt_max": "—", "status": ""}
+        return {"protection": "", "gt": None, "fo": None, "gt_value": None, "gt_max": "—", "status": ""}
     from . import solar_gain
     most = "≤ " + comma(r["gt_max"]) if r["gt_max"] is not None else t("solar.why." + r["why"])
     status = "" if r["ok"] is None else t("sound.ok") if r["ok"] else t("sound.fail")
-    return {"protection": solar_gain.protection_text(r), "gt": r["gt"], "gt_max": most, "status": status}
+    return {"protection": solar_gain.protection_text(r), "gt": r["gt"], "fo": r["fo"] * r["ff"],   # (0.640: its shade)
+            "gt_value": r["value"], "gt_max": most, "status": status}
 
 
 def _type_name(element):
