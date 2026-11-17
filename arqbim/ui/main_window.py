@@ -848,6 +848,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_size_water = self._action(t("act.size_water"), lambda: self.size_water(),              # (0.617)
                                            icon=icons.fixture_icon())
         self.act_size_water.setToolTip(t("tip.size_water"))
+        self.act_networks_report = self._action(t("act.networks_report"), lambda: self.networks_report())   # (0.642)
+        self.act_networks_report.setToolTip(t("tip.networks_report"))
         self.act_water_heater = self._action(t("act.water_heater"), lambda: self.water_heater(),        # (0.638)
                                              icon=icons.fixture_icon())
         self.act_water_heater.setToolTip(t("tip.water_heater"))
@@ -5838,6 +5840,40 @@ class MainWindow(QtWidgets.QMainWindow):
             said += " " + t("info.size_water_unknown", n=unknown)
         self.message(said, warning=bool(fast or unknown))
         return changed
+
+    def networks_report(self, path=None):
+        """(0.642) Instalações ▸ Memória descritiva das redes…: the water supply, the hot water, the drains, the
+        rainwater and the pipes' quantities as an HTML page or a PDF (by the file's extension). Returns its path, or
+        None."""
+        from ..model import networks_report as report
+        self.tool.cancel()
+        try:
+            page = report.report_html(self.doc, __version__)
+        except RuntimeError:                               # (the IFC still being read)
+            page = None
+        if page is None:
+            self.message(t("info.networks_report_none"), warning=True, action=self.act_water_proposal)
+            return None
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, t("report.save"), os.path.join(_documents_dir(), t("nrep.title") + ".pdf"),
+                "PDF (*.pdf);;HTML (*.html)")
+            if not path:
+                return None
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            if path.lower().endswith(".pdf"):
+                from .report_pdf import html_to_pdf
+                html_to_pdf(page, path)
+            else:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(page)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        found = report.summary(self.doc)
+        self.message(t("info.networks_report", f=os.path.basename(path), n=found["lines"], bad=found["bad"]),
+                     warning=bool(found["bad"]))
+        return path
 
     def water_heater(self):
         """(0.638) Instalações ▸ Água quente: the Appliance tool, a water heater chosen (the one chosen last; the

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.642.0 — 2026-11-17
+
+- **Memória descritiva das redes de águas e esgotos** (capítulo F de `docs/PLANO-RECURSOS-EM-FALTA.md`). Em
+  **Instalações ▸ Memória descritiva das redes…** o programa grava um documento, em PDF ou HTML, com o que o modelo
+  já calcula:
+  - **Abastecimento de água**: como a rede foi lida, a pressão à entrada, e as tabelas do dimensionamento (caudais,
+    diâmetro, velocidade, perda de carga) e da pressão em cada aparelho;
+  - **Água quente**: o equipamento, os ocupantes, a capacidade pedida, e a espera em cada aparelho;
+  - **Drenagem de águas residuais**: cada troço com o que é, os caudais, o diâmetro, a inclinação e o enchimento;
+  - **Águas pluviais**: as caleiras e os tubos de queda, com a região pluviométrica;
+  - **Quantidades**: os metros de tubo por rede e por diâmetro, os acessórios e as louças;
+  - **Base dos números**: o regulamento, o que está por confirmar e o que o programa não verifica.
+- A primeira linha diz quantas linhas foram verificadas e **quantas estão por rever**; essas ficam a vermelho na
+  coluna Estado.
+- São as mesmas tabelas do painel Tabelas: o documento acompanha sempre o modelo. Um capítulo sem nada (uma casa sem
+  caleiras, por exemplo) fica de fora, e os outros continuam numerados de seguida.
+- Testes: `tests/test_networks_report.py` (4 testes) e a verificação `memoria_das_redes` na janela real.
+
 ## 0.641.0 — 2026-11-17
 
 - **Equipamentos de segurança contra incêndio** (capítulo D, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

@@ -5054,6 +5054,91 @@ _STRINGS = {
                               "coluna): os caudais de todos os troços são refeitos a partir daqui.",
                               "This pipe's free end becomes where the water comes into the network: every stretch's "
                               "flow is worked out again from here."),
+    # (0.642) the descriptive report of the water and drainage networks
+    "act.networks_report": ("Memória descritiva das redes…", "Networks' descriptive report…"),
+    "tip.networks_report": ("Um documento (PDF ou HTML) com as redes de água e de esgotos como estão no modelo: o "
+                            "dimensionamento e a pressão da água, o equipamento de água quente e a espera, os "
+                            "esgotos, as águas pluviais e as quantidades de tubo — com o que está por rever "
+                            "assinalado.",
+                            "A document (PDF or HTML) with the water and drainage networks as modelled: the water's "
+                            "sizing and pressure, the hot water's heater and wait, the drains, the rainwater and "
+                            "the pipes' quantities — what is to review marked."),
+    "info.networks_report": ("Memória descritiva gravada em {f}: {n} linha(s) verificada(s), {bad} a rever.",
+                             "Descriptive report saved to {f}: {n} line(s) checked, {bad} to review."),
+    "info.networks_report_none": ("Ainda não há redes de água, de esgotos nem caleiras. Ponha as louças e use "
+                                  "«Propor águas».",
+                                  "No water or drainage networks nor gutters yet. Place the fixtures and use "
+                                  "«Propose water»."),
+    "nrep.title": ("Memória descritiva das redes de águas e esgotos", "Water and drainage networks: descriptive report"),
+    "nrep.intro": ("Projeto: {project}. ArqSynth BIM {version}. Feita a partir das redes do modelo — tubos, acessórios, "
+                   "louças, equipamentos e caleiras como estão desenhados e ligados.",
+                   "Project: {project}. ArqSynth BIM {version}. Made from the model's networks — pipes, fittings, "
+                   "fixtures, heaters and gutters as drawn and connected."),
+    "nrep.verdict_ok": ("Resultado: {n} linha(s) verificada(s), todas dentro da verificação do programa.",
+                        "Result: {n} line(s) checked, all within the program's check."),
+    "nrep.verdict_fail": ("Resultado: {n} linha(s) verificada(s), {bad} a rever (assinaladas na coluna Estado).",
+                          "Result: {n} line(s) checked, {bad} to review (marked in the Status column)."),
+    "nrep.h.water": ("Abastecimento de água", "Water supply"),
+    "nrep.text.water": ("A rede predial de água fria parte da entrada (a ponta livre da rede, ou a marcada «Entrada de "
+                        "água») e alimenta os aparelhos e o equipamento de água quente; a de água quente parte desse "
+                        "equipamento. Cada troço leva o caudal acumulado dos aparelhos que alimenta e o caudal de "
+                        "cálculo pela curva de simultaneidade; o diâmetro é o menor em que a velocidade fica entre "
+                        "0,5 e 2,0 m/s. A pressão em cada aparelho é a disponível à entrada — {p} kPa — menos a perda "
+                        "de carga nos tubos (Flamant, com 20 % para os acessórios) e o desnível, e deve ficar entre "
+                        "50 e 600 kPa.",
+                        "The cold water network starts at its entry and feeds the fixtures and the water heater; the "
+                        "hot water one starts at the heater. Each stretch carries the accumulated flow of the "
+                        "fixtures it feeds and the design flow; its diameter is the smallest with a velocity "
+                        "between 0.5 and 2.0 m/s. The pressure at each fixture is the supply's — {p} kPa — less the "
+                        "head lost in the pipes and the rise, and is to be between 50 and 600 kPa."),
+    "nrep.h.hot": ("Água quente", "Hot water"),
+    "nrep.text.hot": ("O equipamento é dimensionado pelo fogo que serve: 40 litros a 60 °C por ocupante e por dia num "
+                      "depósito (termoacumulador, bomba de calor), ou o caudal de cálculo da rede num esquentador. A "
+                      "espera pela água quente em cada aparelho sai da água parada no tubo desde o equipamento; acima "
+                      "de 3 litros recomenda-se um circuito de retorno.",
+                      "The heater is sized by the dwelling it serves: 40 litres at 60 °C an occupant a day in a tank, "
+                      "or the network's design flow in an instantaneous one. The wait at each fixture comes from the "
+                      "water standing in the pipe from the heater; over 3 litres a return is advised."),
+    "nrep.h.drains": ("Drenagem de águas residuais", "Waste water drainage"),
+    "nrep.text.drains": ("Cada rede é lida a partir da saída (a ponta livre mais baixa). O caudal de cada troço é o "
+                         "caudal de descarga acumulado dos aparelhos que nele descarregam, reduzido pela curva de "
+                         "simultaneidade. Os ramais individuais têm o diâmetro mínimo do seu aparelho; os ramais "
+                         "coletivos e os coletores são verificados a meia secção, com inclinações entre 1 % e 4 %; "
+                         "os tubos de queda, pela taxa de ocupação, com um só diâmetro em toda a altura. Nenhum "
+                         "troço é mais fino do que um tubo que nele descarrega.",
+                         "Each network is read from its outlet (the lowest free end). A stretch's flow is the "
+                         "accumulated discharge of the fixtures draining through it, reduced by the simultaneity "
+                         "curve. Single branches have their fixture's least diameter; shared branches and "
+                         "collectors are checked half full, at slopes between 1 % and 4 %; stacks by their "
+                         "occupation rate, one diameter all the way."),
+    "nrep.h.rain": ("Águas pluviais", "Rainwater"),
+    "nrep.text.rain": ("Cada caleira recebe a área em planta das águas da cobertura que para ela caem. O caudal sai da "
+                       "intensidade de precipitação da região pluviométrica {r} (período de retorno de 5 anos, "
+                       "duração de 5 minutos); a capacidade das caleiras e dos tubos de queda, das fórmulas da "
+                       "EN 12056-3.",
+                       "Each gutter takes the plan area of the roof slopes that fall to it. The flow comes from the "
+                       "rainfall intensity of region {r} (5 years' return, 5 minutes); what the gutters and "
+                       "downpipes carry, from EN 12056-3."),
+    "nrep.h.quantities": ("Quantidades", "Quantities"),
+    "nrep.col.pieces": ("Troços", "Pieces"), "nrep.col.fixture": ("Louças e aparelhos com água", "Fixtures and appliances"),
+    "nrep.total": ("Tubo, ao todo", "Pipe, in all"),
+    "nrep.fittings": ("Acessórios (curvas, tês e reduções) por rede: {list}.",
+                      "Fittings (bends, tees and reducers) by network: {list}."),
+    "nrep.basis": ("Base dos números", "What the numbers are"),
+    "nrep.basis_text": ("Regulamento Geral dos Sistemas Públicos e Prediais de Distribuição de Água e de Drenagem de "
+                        "Águas Residuais (Decreto Regulamentar n.º 23/95) e EN 12056-3 nas águas pluviais. Os caudais "
+                        "instantâneos e de descarga, as curvas de simultaneidade, os diâmetros mínimos, as taxas de "
+                        "ocupação e os diâmetros interiores dos tubos foram introduzidos no programa de memória e "
+                        "estão por confirmar no texto oficial (docs/VALORES-A-CONFIRMAR.md). A ventilação secundária, "
+                        "as caixas de visita, o ramal de ligação à rede pública, o contador, as válvulas e o "
+                        "circuito de retorno não são verificados. Este documento descreve o modelo: o projeto das "
+                        "redes é do técnico responsável.",
+                        "Portugal's Decreto Regulamentar 23/95 and EN 12056-3 for the rainwater. The flows, the "
+                        "simultaneity curves, the least diameters, the occupation rates and the pipes' inner "
+                        "diameters were written into the program from memory and are to be confirmed. Secondary "
+                        "ventilation, inspection chambers, the connection to the public network, the meter, the "
+                        "valves and the return are not checked. This document describes the model: the networks' "
+                        "design is the engineer's."),
     # (0.641) fire safety equipment
     "point.extinguisher": ("Extintor", "Fire extinguisher"), "elem.point.extinguisher": ("Extintor", "Extinguisher"),
     "point.hose_reel": ("Boca de incêndio (carretel)", "Hose reel"), "elem.point.hose_reel": ("Carretel", "Hose reel"),

@@ -93,7 +93,7 @@ PANELS = {
                  # (0.617: «Dimensionar águas»; 0.637: «…esgotos», the two in a list; 0.638: «Água quente»)
                  ("water", ("pipe", "fixture", "water_heater",
                             ("connect_network", "water_proposal", "remove_water_proposal"),
-                            ("size_water", "size_drains"))),
+                            ("size_water", "size_drains", "networks_report"))),         # (0.642: the report)
                  ("electrical", ("electrical", "conduit", ("light", "new_circuit", "route_circuits"),
                                  ("electrical_proposal", "remove_electrical_proposal", "electrical_check"),
                                  "size_circuits", "electrical_sheet")),              # (0.618: «Dimensionar»; 0.630)

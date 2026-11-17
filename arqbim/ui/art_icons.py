@@ -1727,6 +1727,15 @@ def _electrical_sheet(a):
     a.poly([(26, 13), (20.5, 22), (24.5, 22), (22, 30), (29.5, 19.5), (25.5, 19.5), (28, 13)], "yellow", "ink", 0.8)
 
 
+def _networks_report(a):
+    """(0.642) The networks' descriptive report: a page with a drop of water over it."""
+    _report(a, 3, 3)
+    path = QtGui.QPainterPath(QtCore.QPointF(25, 12))
+    path.cubicTo(32, 21, 31, 30, 25, 30)
+    path.cubicTo(19, 30, 18, 21, 25, 12)
+    a.path(path, theme.ART["water"][1], "ink", 0.8)
+
+
 def _fire_sheet(a):
     """(0.632) The fire safety data: a page with a flame over it."""
     _report(a, 3, 3)
@@ -2654,6 +2663,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "escape_routes": _escape_routes,                                                   # (0.624)
          "electrical_sheet": _electrical_sheet,                                             # (0.630)
          "fire_sheet": _fire_sheet,                                                         # (0.632)
+         "networks_report": _networks_report,                                               # (0.642)
          "verify_panel": _verify_panel, "verify_settings": _verify_settings, "verify_sheet": _verify_sheet,
          "rules_editor": _rules_editor, "check_ifc": _check_ifc, "check_ids": _check_ids,
          "missing_data": _missing_data,

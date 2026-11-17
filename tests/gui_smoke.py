@@ -1011,6 +1011,7 @@ def bim_flow():
     hot_water_flow()                  # (0.638)
     solar_flow()                      # (0.639)
     fire_equipment_flow()             # (0.641)
+    networks_report_flow()            # (0.642)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13979,6 +13980,48 @@ def rain_flow():
     dialog.deleteLater()
     check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
           and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
+
+def networks_report_flow():
+    """0.642 — Instalações ▸ Memória descritiva das redes…: a bathroom with a water heater, the water proposed. With
+    no networks: «Ainda não há redes». Then the report as an HTML page (its chapters numbered in a row, the tables of
+    the Tables panel) and as a PDF; the message with how many lines and how many to review; its button in the
+    ribbon's list. Written: 642_memoria.pdf / .html."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    none = win.networks_report(os.path.join(OUT, "642_nada.html")) is None
+    B.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0, 0), (3.0, 0, 0), (3.0, 2.5, 0), (0.0, 2.5, 0))],
+                    catalog.BY_KEY["parede_alv_15"])
+    B.add_room(doc, (1.5, 1.2), "WC")
+    for x, kind in ((0.6, "wc"), (1.6, "basin"), (2.5, "shower")):
+        B.add_fixture(doc, np.array((x, 0.08, 0.0)), kind, 0.0)
+    B.add_appliance(doc, np.array((0.08, 2.0, 0.0)), "water_heater", 270.0)
+    win.act_water_proposal.trigger()
+    pump(600)
+    pdf_path, html_path = os.path.join(OUT, "642_memoria.pdf"), os.path.join(OUT, "642_memoria.html")
+    for path in (pdf_path, html_path):
+        if os.path.exists(path):
+            os.remove(path)
+    win.networks_report(html_path)
+    pump(300)
+    with open(html_path, encoding="utf-8") as f:
+        page = f.read()
+    chapters = re.findall(r"<h2>(.*?)</h2>", page)
+    told = chapters[:4] == ["1. Abastecimento de água", "2. Água quente", "3. Drenagem de águas residuais",
+                            "4. Quantidades"] and "Termoacumulador" in page and "Tubo, ao todo" in page
+    win.set_discipline("services")
+    pump(300)
+    win.ribbon_item("networks_report")                         # (it is there)
+    button = win.ribbon_item("networks_report") is win.act_networks_report
+    win.networks_report(pdf_path)
+    pump(400)
+    said = win.notice.text() if hasattr(win.notice, "text") and callable(win.notice.text) else ""
+    size = os.path.getsize(pdf_path) if os.path.exists(pdf_path) else 0
+    check("memoria_das_redes", none and told and button and size > 20000,
+          "sem_redes={} capitulos={} botao={} pdf={} bytes {!r}".format(none, chapters, button, size, said[:60]))
+    win.set_discipline("architecture")
 
 
 def fire_equipment_flow():

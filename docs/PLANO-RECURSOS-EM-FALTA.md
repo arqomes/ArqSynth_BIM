@@ -295,7 +295,9 @@ Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores �
    dos tubos à escolha e a memória descritiva)
    - A área de cada água da cobertura (já se conhece) × a intensidade da chuva da região → as caleiras (a calha
      meia-cana da 0.432 já existe) e os tubos de queda.
-   - A memória descritiva e de cálculo das redes em PDF, com os quadros por troço.
+   - A memória descritiva e de cálculo das redes em PDF, com os quadros por troço. (0.642.0: Instalações ▸ Memória
+  descritiva das redes… — águas, água quente, esgotos, pluviais e quantidades, em PDF ou HTML; faltam as plantas
+  das redes no mesmo documento e os cálculos passo a passo de cada troço)
 
 ---
 
