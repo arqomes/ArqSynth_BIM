@@ -10,8 +10,9 @@ STATUS = ("status",)                      # the phase (IFC Status): Portuguese r
 EC3 = ("ec3",)                            # (0.517) the steel pieces by how much of their resistance they use
 ENVELOPE = ("envelope",)                  # (0.610) the thermal envelope (model/thermal_envelope.py)
 SOUND = ("sound",)                        # (0.620) the sound separations (model/sound_separations.py)
+DIAMETER = ("diameter",)                  # (0.636) the round pipes, ducts and their fittings by their diameter (mm)
 RULES = (("class",), ("type",), ("storey",), ("material",), ("external",), ("fire",), STATUS, EC3,
-         ENVELOPE, SOUND)                                                                            # then ("pset", …)
+         ENVELOPE, SOUND, DIAMETER)                                                                            # then ("pset", …)
 # (0.620) the sound separations' colours: the most demanding the warmest
 SOUND_COLOURS = (("commerce", "#b07aa1"), ("dwellings", "#e15759"), ("garage", "#f28e2b"), ("common", "#edc948"),
                  ("facade", "#4e79a7"))
@@ -64,6 +65,8 @@ def value_label(value, key=None):
         return t("rules.ec3." + value)
     if key == ENVELOPE:                                 # (0.610)
         return t("rules.envelope." + (value or "none"))
+    if key == DIAMETER and value is not None:           # (0.636)
+        return "Ø{:g}".format(value)
     if key == SOUND:                                    # (0.620) with what is asked, in dB
         from . import sound_separations as sound
         if value is None:
@@ -90,6 +93,9 @@ def legend(values, key=None):
         lines = [(value_label(v, key), PHASE_COLOURS[v], sorted(groups[v])) for v in PHASE_ORDER if v in groups]
     elif key == EC3:                                    # (0.517) the bands in their order, their own colours
         lines = [(value_label(b, key), c, sorted(groups[b])) for b, _l, c in EC3_BANDS if b in groups]
+    elif key == DIAMETER:                               # (0.636) from the thinnest to the thickest, not by their words
+        lines = [(value_label(v, key), PALETTE[k % len(PALETTE)], sorted(groups[v]))
+                 for k, v in enumerate(sorted(present))]
     elif _own_colours(key) is not None:                 # (0.610, 0.620) their kinds in order, their own colours
         lines = [(value_label(k, key), c, sorted(groups[k])) for k, c in _own_colours(key) if k in groups]
     else:

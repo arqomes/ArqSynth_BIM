@@ -280,5 +280,27 @@ class Labels(unittest.TestCase):
         dark = sum(1 for x in range(100, 200) for y in range(80, 130) if image.pixelColor(x, y).lightness() < 200)
         self.assertGreater(dark, 10)                                        # (something written near the pipe)
 
+class ByDiameter(unittest.TestCase):
+    """0.636: «Colorir por ▸ Diâmetro» — the round pipes and their fittings by their diameter, the thinnest first."""
+
+    def test_rule(self):
+        from arqbim.model import graphic_rules as R
+        doc, fixtures = bathroom()
+        bim.size_water(doc)
+        ids = [o.id for o in doc.objects.values() if o.is_bim]
+        values = doc.ifc.property_values(ids, R.DIAMETER)
+        pipes = [o.id for o in doc.objects.values() if o.ifc_class in ("IfcPipeSegment", "IfcPipeFitting")]
+        self.assertTrue(all(values[g] is not None for g in pipes))
+        self.assertTrue(all(values[g] is None for g in fixtures))           # (a basin has no diameter)
+        self.assertTrue({16.0, 20.0} & set(values.values()))
+        lines = R.legend(values, R.DIAMETER)
+        labels = [label for label, _c, _g in lines]
+        sizes = [float(label[1:]) for label in labels if label.startswith("Ø")]
+        self.assertEqual(sizes, sorted(sizes))                              # (Ø16 before Ø100: by size, not by word)
+        self.assertGreaterEqual(len(sizes), 3)
+        self.assertEqual(len({c for _l, c, _g in lines[:len(sizes)]}), len(sizes))   # (each its colour)
+        self.assertIn(R.DIAMETER, R.RULES)
+        self.assertEqual(R.rule_label(R.DIAMETER), "Diâmetro (tubos e condutas)")
+
 if __name__ == "__main__":
     unittest.main()

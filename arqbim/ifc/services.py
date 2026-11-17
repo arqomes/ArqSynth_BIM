@@ -558,6 +558,27 @@ class ServicesMixin:
             out[g] = ((s + e) / 2, down, abs(float(s[2] - e[2])) / run, float(r))
         return out
 
+    def round_size(self, element):
+        """(0.636) The diameter (mm) of a round pipe, duct or conduit, of a fitting between them (its body's section)
+        or of a gutter's downpipe — None for anything else (a rectangular duct too)."""
+        kind = self.kind_of(element.GlobalId)
+        profile = None
+        if kind in FITTING:
+            try:
+                profile = self._profile(element)
+            except (AttributeError, IndexError):
+                profile = None
+        elif kind == "fitting" and element.Representation:
+            item = next((i for rep in element.Representation.Representations
+                         if rep.RepresentationIdentifier == "Body" for i in rep.Items), None)
+            profile = getattr(item, "SweptArea", None)
+        elif kind == "downpipe":
+            value = self._params(element).get("Diametro")
+            return round(float(value) * 1000.0, 1) if value else None
+        if profile is None or not profile.is_a("IfcCircleProfileDef"):
+            return None
+        return round(2.0 * float(profile.Radius) * self.unit_scale * 1000.0, 1)
+
     def pipe_sizes(self, guids):
         """(0.635) {GlobalId: (its middle (3,), its way in plan (2,) unit, its diameter in metres)} of the round pipes
         among `guids` that run along a plan for LABELLED metres or more (not the risers, not the short pieces between

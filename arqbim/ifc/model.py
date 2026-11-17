@@ -2411,6 +2411,8 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                 value = material.Name if material is not None else None
             elif kind in ("ec3", "envelope", "sound"):              # (0.517, 0.610: an analysis's, not the file's)
                 value = None
+            elif kind == "diameter":                        # (0.636) a round pipe's, duct's, fitting's: mm
+                value = self.round_size(e) if hasattr(self, "round_size") else None
             else:
                 psets = ifcopenshell.util.element.get_psets(e)
                 if kind == "pset":

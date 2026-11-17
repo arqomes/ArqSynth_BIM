@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.636.0 — 2026-11-17
+
+- **Colorir por ▸ Diâmetro** (o último resto do capítulo F, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Nas
+  Regras gráficas (e no «Colorir por» de cada vista) há uma regra nova, **Diâmetro (tubos e condutas)**: pinta cada
+  tubo, conduta redonda, tubo elétrico e os seus acessórios (curvas, tês, reduções) pela grossura, com a legenda
+  **do mais fino ao mais grosso** (Ø16, Ø20, Ø50, Ø100). Vê-se num relance onde a rede engrossa e onde afina.
+  - As condutas retangulares e tudo o que não é tubo ficam a cinzento («sem valor»).
+- Testes: `tests/test_water.py` (1 teste novo) e a verificação `colorir_por_diametro` na janela real.
+
 ## 0.635.0 — 2026-11-17
 
 - **Diâmetros dos tubos escritos na planta** (resto do capítulo F, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

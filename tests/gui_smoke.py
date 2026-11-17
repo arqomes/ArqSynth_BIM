@@ -14030,6 +14030,21 @@ def water_pressure_flow():
     check("diametros_na_planta", none == 0 and any("Ø25" in x for x in first)
           and any("Ø16" in x or "Ø20" in x for x in sized) and off == 0,
           "antes={} ligado={} dimensionado={} desligado={}".format(none, first, sized, off))
+    # (0.636) «Colorir por ▸ Diâmetro»: the pipes and their fittings by their diameter, the legend from the thinnest
+    from arqbim.model import graphic_rules as R
+    win.open_view("3d", None)
+    pump(400)
+    win.apply_rule(R.DIAMETER)
+    pump(600)
+    shot("636_por_diametro.png")
+    legend = [win.rules_panel.legend.topLevelItem(k).text(0) for k in range(win.rules_panel.legend.topLevelItemCount())]
+    rounds = [float(x[1:]) for x in legend if x.startswith("Ø")]
+    pipes = [o.id for o in doc.objects.values() if o.ifc_class in ("IfcPipeSegment", "IfcPipeFitting")]
+    tinted = len({vp.colours.get(g) for g in pipes if vp.colours.get(g)})
+    check("colorir_por_diametro", len(rounds) >= 3 and rounds == sorted(rounds) and tinted >= 3,
+          "legenda={} cores={}".format(legend, tinted))
+    win.apply_rule(None)
+    pump(200)
     cells = table_cells()
     shot("633_pressao.png")
     check("tabela_pressao", sum(1 for x in cells if x.endswith(" kPa")) == 5 and cells.count("OK") == 5,

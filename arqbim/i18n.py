@@ -2616,6 +2616,7 @@ _STRINGS = {
     "rules.envelope.none": ("Fora da envolvente", "Not part of the envelope"),
     # (0.620) the sound separations, with what the RRAE asks of each
     "rules.sound": ("Separações acústicas (RRAE)", "Sound separations (RRAE)"),
+    "rules.diameter": ("Diâmetro (tubos e condutas)", "Diameter (pipes and ducts)"),              # (0.636)
     "rules.sound.commerce": ("Com comércio ou serviços — DnT,w ≥ {db} dB", "Against a shop or office — DnT,w ≥ {db} dB"),
     "rules.sound.dwellings": ("Entre fogos — DnT,w ≥ {db} dB", "Between dwellings — DnT,w ≥ {db} dB"),
     "rules.sound.garage": ("Com garagem coletiva — DnT,w ≥ {db} dB", "Against a shared garage — DnT,w ≥ {db} dB"),
