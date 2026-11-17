@@ -1014,6 +1014,7 @@ def bim_flow():
     fire_equipment_flow()             # (0.641)
     networks_report_flow()            # (0.642)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
+    close_project_flow()              # (0.645: closes the project — after all that use one)
 
 
 def visibility_flow():
@@ -2697,6 +2698,109 @@ def start_page_flow():
           "ordem x={} mais_larga={} detalhes={} por_nome={} procurar={} nada={} tirar={} grelha={}".format(
               order, widest, details, by_name, found, none_found, removed, kept_grid))
     doc.modified = False
+
+
+def close_project_flow():
+    """0.645 (the owner: «que o programa possa fechar um projeto, sem fechar o programa»; docs/PLANO-PROJETOS-ABERTOS.md,
+    step 1): a project saved, then changed; Ctrl+F4 (Fechar projeto) asks «Guardar?» — Não —: the start page alone, its
+    house the only tab, no view opens, the title without a project, the ribbon's commands that need one greyed (Gravar,
+    Desfazer, the tools, the header's buttons) and those that start one not (Novo, Abrir); closing again asks nothing;
+    a file that cannot be read leaves it so; the recent one opened: as it was saved (the change not kept), everything
+    back; closed unchanged: no question; Novo from there: a project to draw in. Captured: 645_sem_projeto.png."""
+    import tempfile
+    from arqbim import __version__
+    from arqbim.i18n import t
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.ui import view_tabs
+    docs = tempfile.mkdtemp(prefix="arqbim_fechar_")
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    bim_actions.add_wall_loop(doc, [(0, 0, 0), (6, 0, 0), (6, 4, 0), (0, 4, 0)], catalog.BY_KEY["parede_alv_20"],
+                              2.8, "axis", storey=doc.active_storey)
+    pump(200)
+    saved = os.path.join(docs, "Casa a fechar.ifc")
+    win.save_to(saved)
+    bim_actions.add_wall_loop(doc, [(8, 0, 0), (10, 0, 0), (10, 2, 0), (8, 2, 0)], catalog.BY_KEY["parede_alv_20"],
+                              2.8, "axis", storey=doc.active_storey)
+    pump(200)
+    asked = []
+    question = QtWidgets.QMessageBox.question
+
+    def answer(*a, **k):
+        asked.append(a[2] if len(a) > 2 else "")
+        return QtWidgets.QMessageBox.StandardButton.Discard        # (Não gravar)
+    QtWidgets.QMessageBox.question = staticmethod(answer)
+    critical = QtWidgets.QMessageBox.critical
+    try:
+        changed = doc.modified and doc.ifc.count("IfcWall") == 8
+        key(Qt.Key.Key_F4, Qt.KeyboardModifier.ControlModifier)     # Fechar projeto
+        pump(500)
+        b = win.header.buttons
+        wall_tool = win.tool_actions.get("wall")
+        closed = win.no_project and len(asked) == 1 and "Casa a fechar" in asked[0] and \
+            win.views.keys == [view_tabs.START] and win.start_shown() and not canvas.isVisible() and \
+            not any(d.isVisible() for d in win.findChildren(QtWidgets.QDockWidget)) and \
+            win.windowTitle() == "{} {}".format(t("app.title"), __version__) and \
+            doc.ifc.count("IfcWall") == 0 and not doc.modified and "fechado" in win.last_message
+        greyed = not win.act_save.isEnabled() and not win.act_undo.isEnabled() and \
+            not win.act_close_project.isEnabled() and (wall_tool is None or not wall_tool.isEnabled()) and \
+            not b["save"].isEnabled() and not b["undo"].isEnabled() and \
+            win.act_new.isEnabled() and win.act_open.isEnabled() and win.act_new_from_base.isEnabled() and \
+            b["help"].isEnabled() and not win.context_bar.isVisible() and not win.storey_label.isVisible() and \
+            win.hint_label.text() == ""
+        from arqbim.ui import ribbon as ribbon_ui
+        win.set_discipline("home")                                  # (Início: what starts a project, usable)
+        pump(200)
+        usable = sorted(bt.objectName() for bt in win.findChildren(ribbon_ui.RibbonButton)
+                        if bt.isVisible() and bt.isEnabled())
+        greyed = greyed and {"new", "open", "new_from_base", "start_page", "help", "quit"} <= set(usable) and \
+            not {"save", "save_as", "close_project", "pdf"} & set(usable)
+        win.grab().save(os.path.join(OUT, "645_sem_projeto_inicio.png"))
+        win.set_discipline("architecture")
+        pump(200)
+        usable_arch = [bt.objectName() or bt.text() for bt in win.ribbon.findChildren(QtWidgets.QToolButton)
+                       if bt.isVisible() and bt.isEnabled() and bt.objectName() != "ribbon_overflow"]
+        greyed = greyed and not usable_arch
+        win.grab().save(os.path.join(OUT, "645_sem_projeto.png"))
+        win.views.open(("3d",))                                     # (no view without a project)
+        win.open_view("plan", None)
+        pump(200)
+        stays = win.views.keys == [view_tabs.START] and win.start_shown() and win.close_project() and len(asked) == 1
+        junk = os.path.join(docs, "estragado.ifc")
+        with open(junk, "w", encoding="utf-8") as f:
+            f.write("isto não é um IFC")
+        QtWidgets.QMessageBox.critical = staticmethod(lambda *a, **k: QtWidgets.QMessageBox.StandardButton.Ok)
+        bad = not win.open_path(junk)
+        pump(300)
+        bad = bad and win.no_project and win.views.keys == [view_tabs.START] and not win.act_save.isEnabled()
+        QtWidgets.QMessageBox.critical = critical
+        opened = win.open_recent(saved)
+        pump(600)
+        back = opened and not win.no_project and win.views.current() == ("3d",) and canvas.isVisible() and \
+            doc.ifc.count("IfcWall") == 4 and win.act_save.isEnabled() and b["save"].isEnabled() and \
+            (wall_tool is None or wall_tool.isEnabled()) and win.act_close_project.isEnabled() and \
+            "Casa a fechar" in win.windowTitle() and win.context_bar.isVisible() and win.storey_label.isVisible() and \
+            any(d.isVisible() for d in win.findChildren(QtWidgets.QDockWidget))
+        quiet = win.close_project() and len(asked) == 1 and win.no_project      # (unchanged: no question)
+        pump(300)
+        win.act_new.trigger()
+        pump(400)
+        made = not win.no_project and win.views.current() == ("3d",) and doc.path is None and \
+            win.act_save.isEnabled() and canvas.isVisible()
+        bim_actions.add_wall_loop(doc, [(0, 0, 0), (3, 0, 0), (3, 3, 0), (0, 3, 0)], catalog.BY_KEY["parede_alv_20"],
+                                  2.8, "axis", storey=doc.active_storey)
+        pump(200)
+        made = made and doc.ifc.count("IfcWall") == 4 and win.act_undo.isEnabled()
+    finally:
+        QtWidgets.QMessageBox.question = question
+        QtWidgets.QMessageBox.critical = critical
+    doc.modified = False
+    check("fechar_projeto", changed and closed and greyed and stays and bad and back and quiet and made,
+          "alterado={} fechou={} cinzento={} so_a_casa={} estragado={} reaberto={} sem_pergunta={} novo={} "
+          "perguntas={} abas={} titulo={!r} inicio={} arquitetura={}".format(
+              changed, closed, greyed, stays, bad, back, quiet, made, asked, win.views.keys, win.windowTitle(),
+              usable, usable_arch))
 
 
 def view_tabs_flow():

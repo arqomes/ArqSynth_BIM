@@ -43,6 +43,7 @@ class ViewTabs(QtCore.QObject):
         self.cameras = {}           # view -> its camera when it was left
         self._shown = None          # the view on screen (its camera is kept when another is shown)
         self.on_leave = None        # (view, camera): a view left or closed, as it was (a named 3D view keeps it)
+        self.home_only = False      # (0.645) no project open: the house alone (clear), until reset
         bar.setTabsClosable(True)
         bar.setMovable(True)
         bar.setDocumentMode(True)
@@ -126,8 +127,10 @@ class ViewTabs(QtCore.QObject):
     def open(self, key):
         """Show a view: its tab if it has one, else a new tab (after the current one — never before the house)."""
         key = tuple(key)
+        if self.home_only and key != START:                 # (0.645: no project open — nothing else to show)
+            return
         self._ensure_home()
-        if key == PRESENT and key not in self.keys:         # (0.481: opened by the left bar's icon, last)
+        if key == PRESENT and key not in self.keys:        # (0.481: opened by the left bar's icon, last)
             self._add_present()
         if key in self.keys:
             k = self.keys.index(key)
@@ -236,12 +239,22 @@ class ViewTabs(QtCore.QObject):
 
     def reset(self):
         """Another project: the house and the 3D view (shown)."""
+        self._empty()
+        self.home_only = False
+        self.open(THREE_D)
+
+    def clear(self):
+        """(0.645) No project open: the house alone, shown — no view opens (only the start page) until reset."""
+        self._empty()
+        self.home_only = True
+        self.open(START)
+
+    def _empty(self):
         self.bar.blockSignals(True)
         while self.bar.count():
             self.bar.removeTab(0)
         self.bar.blockSignals(False)
         self.keys, self.cameras, self._shown = [], {}, None
-        self.open(THREE_D)
 
     def state(self):
         """The tabs to save with the project: {"tabs": [{"key", "camera"}], "current": key} (JSON)."""

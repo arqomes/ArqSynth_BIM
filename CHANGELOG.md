@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.645.0 — 2026-11-17
+
+- **Fechar projeto sem fechar o programa** (passo 1 de `docs/PLANO-PROJETOS-ABERTOS.md`). Está em **Início ▸
+  Projeto ▸ Fechar projeto** e no atalho **Ctrl+F4**:
+  - se houver alterações, pergunta se quer gravar, como ao sair;
+  - depois volta à **página inicial sem projeto nenhum aberto**, como no Revit.
+- **Sem projeto aberto:**
+  - só fica a aba da casinha (a página inicial) e nenhuma vista abre;
+  - a fita fica cinzenta, com os botões e os ícones apagados. Ficam ativos só os comandos que começam um projeto
+    (**Novo**, **Abrir**, **Novo a partir de arquivo base**, abrir um projeto partilhado), mais a **Página inicial**,
+    a **Ajuda**, **Sair** e o tema;
+  - os botões Gravar, Desfazer, Refazer e Sincronizar do cabeçalho também ficam apagados;
+  - a barra de parâmetros e o pavimento e as medidas do rodapé escondem-se;
+  - o título da janela fica só «ArqSynth BIM 0.645.0».
+- **Para voltar ao trabalho**: Novo projeto, Abrir, um documento recente ou um arquivo base, a partir da página
+  inicial.
+  - Um ficheiro que não se consegue abrir deixa a janela como estava, sem projeto.
+- **O programa passa a arrancar assim**: na página inicial, sem projeto aberto. Antes havia um «sem título» por trás.
+- Os comandos apagados (sem projeto) passam a ver-se cinzentos em toda a fita. Antes, um botão desligado tinha o
+  mesmo aspeto de um ligado.
+- Testes: `tests/test_projects.py` (3 testes novos) e a verificação `fechar_projeto` na janela real.
+
 ## 0.644.0 — 2026-11-17
 
 - **Variantes no ArqSynth Presentation** (capítulo E, passo 3, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Na janela

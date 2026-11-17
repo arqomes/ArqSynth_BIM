@@ -268,6 +268,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._view_name = ""        # the section or elevation shown ("Corte 2", "Alçado Norte")
         self._tree_lib_key = None   # (groups, types) when the Project panel last listed the library
         self._loading = False       # a file on screen from its kept shapes, IFC still being read
+        self.no_project = False     # (0.645) the project closed, the program still open: the start page alone
         central = QtWidgets.QWidget(self)         # the views' tabs over the 3D canvas, or a sheet
         self.view_bar = QtWidgets.QTabBar(central)
         self.canvas = QRenderWidget(central, update_mode="ondemand", max_fps=120)
@@ -513,6 +514,9 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.387) the start page, and a new project from a base file (a template)
         self.act_start_page = self._action(t("act.start_page"), lambda: self.show_start_page())
         self.act_new_from_base = self._action(t("act.new_from_base"), lambda: self.new_from_base())
+        # (0.645) Fechar projeto: the program stays, on its start page (docs/PLANO-PROJETOS-ABERTOS.md, step 1)
+        self.act_close_project = self._action(t("act.close_project"), lambda: self.close_project(), ["Ctrl+F4"])
+        self.act_close_project.setToolTip("{}   (Ctrl+F4)\n{}".format(t("act.close_project"), t("tip.close_project")))
         self.act_save = self._action(t("act.save"), self.save, ["Ctrl+S"])
         self.act_save_as = self._action(t("act.save_as"), self.save_as, ["Ctrl+Shift+S"])
         self.act_share = self._action(t("act.share"), lambda: self.share_project())
@@ -1032,9 +1036,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def _build_menus(self):
         mb = self.menuBar()
         m = mb.addMenu(t("menu.file"))
-        m.addActions([self.act_new, self.act_open, self.act_save, self.act_save_as])
+        m.addActions([self.act_new, self.act_open, self.act_save, self.act_save_as, self.act_close_project])
         m.addSeparator()
-        m.addAction(self.act_import_image)                  # (0.154)
+        m.addAction(self.act_import_image)                 # (0.154)
         m.addAction(self.act_terrain_points)                # (0.155)
         m.addAction(self.act_terrain_dxf)                   # (0.156)
         m.addAction(self.act_cad_link)                      # (0.158)
@@ -4466,6 +4470,7 @@ class MainWindow(QtWidgets.QMainWindow):
             button.setIcon(icons.bim_icon() if name == "classify" else
                            ribbon.command_icon(name) or ribbon.stand_in_icon(text))
             button.setToolTip(text)
+            button.setEnabled(not self.no_project)       # (0.645: a list of the project's — none open)
         else:
             text = t("tool." + name) if name in self.tool_actions else item.text()
             button.setDefaultAction(item)
@@ -4526,7 +4531,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 if column:
                     columns.append(column if isinstance(entry, tuple) else column[0])
             if columns:
-                panels.append(ribbon.Panel(t("rpanel." + key), columns, icon, entries))
+                panel = ribbon.Panel(t("rpanel." + key), columns, icon, entries)
+                if self.no_project:                       # (0.645) folded with nothing usable in it: greyed too
+                    panel.folded.setEnabled(any(e.isEnabled() if isinstance(e, QtGui.QAction) else False
+                                                for e in entries))
+                panels.append(panel)
         self.ribbon.show_panels(panels)
 
     def _load_mouse_scheme(self):
@@ -5166,6 +5175,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """A view chosen in the Project panel (double-click): a storey's plan, a named section
         (its index), an elevation (N, S, E, W), a 3D view (None: the 3D view; a named one's uid)
         — in its tab (opened if it is not)."""
+        if self.no_project:                       # (0.645: no project open — no view to show)
+            return
         if kind == "3d":
             key = ("3d", ref) if ref else view_tabs.THREE_D
             view = self.doc.view3d(ref) if ref else None
@@ -9140,6 +9151,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def new_document(self):
         if not self._confirm_discard():
             return
+        self._set_no_project(False)               # (0.645: from the start page with nothing open, too)
         self.tool.cancel()
         self.viewport.set_selection(set())
         self.reset_rule()
@@ -9165,6 +9177,19 @@ class MainWindow(QtWidgets.QMainWindow):
         its IFC is read, with the status bar saying so (step 7). Otherwise a progress window
         with Cancel. Returns True when the file is open. (0.387) `remember`: among the recent
         documents (not a base file opened as a new project)."""
+        was_empty = self.no_project                # (0.645) opened from the start page with nothing open: back there
+        self._set_no_project(False)               # if it is not opened after all
+        try:
+            done = self._open_path(path, remember)
+        except BaseException:
+            if was_empty:
+                self._set_no_project(True)
+            raise
+        if not done and was_empty:
+            self._set_no_project(True)
+        return done
+
+    def _open_path(self, path, remember):
         self.tool.cancel()
         self.viewport.set_selection(set())
         self.reset_rule()
@@ -9406,6 +9431,91 @@ class MainWindow(QtWidgets.QMainWindow):
             event.accept()
         else:
             event.ignore()
+
+    # ------------------------------------------------------------ (0.645) closing the project, the program staying
+
+    # what can be done with no project open: start one (new, open, a base file, a shared one), the start page, help,
+    # the program's own settings (theme, mouse, the AI's installation), quit — (the attributes' names)
+    NO_PROJECT_KEEP = ("act_new", "act_open", "act_new_from_base", "act_open_shared", "act_start_page", "act_help",
+                       "act_quit", "act_mouse_sketchup", "act_mouse_revit", "act_theme_light", "act_theme_dark",
+                       "act_theme_bege", "act_theme_pedra", "act_theme_escuro", "act_theme_grafite",
+                       "act_theme_revit", "act_theme_studio", "act_canvas_dark", "act_ai_install")
+    NO_PROJECT_HEADER = ("save", "undo", "redo", "sync")       # the header's buttons that need a project
+
+    def close_project(self):
+        """Ficheiro ▸ Fechar projeto (Ctrl+F4), as Revit's Close: «Guardar?» when it has changes, then the start page
+        with nothing open — the program stays. The ribbon keeps only what starts a project (New, Open, a base file, a
+        shared one; the recent ones on the page). Not while its IFC is still being read. Returns True when closed."""
+        if self.no_project:
+            return True
+        if self._loading:
+            self.message(t("info.close_project_loading"), warning=True)
+            return False
+        name = self._file_label()
+        if not self._confirm_discard():
+            return False
+        self.tool.cancel()
+        self.set_tool("select")
+        self.viewport.set_selection(set())
+        self.reset_rule()
+        self.set_box(False, store=False)
+        if self.presentation_mode is not None:    # (nothing chosen, nothing hidden)
+            self.presentation_mode.reset()
+        self._clipboard = None                    # (its elements were that project's)
+        self.doc.new()                            # (an empty one behind, shown nowhere: 0.646 keeps several)
+        self._set_no_project(True)
+        self.message(t("info.project_closed", f=name))
+        return True
+
+    def start_without_project(self):
+        """(0.645) The program just started: its start page and no project open, as Revit's — New, Open or a recent
+        one starts the work."""
+        self._set_no_project(True)
+        return self.start_page
+
+    def _set_no_project(self, on):
+        """(0.645) The window with no project open (on) — the start page alone, its house the only tab; the
+        window's actions and the header's buttons that need a project greyed (as they were put back when one is
+        opened or made) —, or (off) ready for one: the caller shows it (its view tabs: New and Open set them)."""
+        if on == self.no_project:
+            return
+        self.no_project = on
+        keep = {getattr(self, name) for name in self.NO_PROJECT_KEEP if hasattr(self, name)}
+        keep |= {act for name, act in getattr(self, "module_actions", {}).items() if name == "settings"}
+        if on:
+            self.views.clear()                     # (the house alone, shown: the start page)
+            self._enabled_no_project = {act: act.isEnabled() for act in self.findChildren(QtGui.QAction)
+                                        if act.parent() is self and act not in keep}
+            for act in self._enabled_no_project:
+                act.setEnabled(False)
+        else:
+            for act, was in getattr(self, "_enabled_no_project", {}).items():
+                act.setEnabled(was)
+            self._enabled_no_project = {}
+            self.views.reset()                     # (the house and the 3D view: the callers show what they open)
+        for key in self.NO_PROJECT_HEADER:
+            button = getattr(self, "header", None) and self.header.buttons.get(key)
+            if button is not None:
+                button.setEnabled(not on)
+        # the parameters' bar and the footer's storey and measurements: a project's (hidden — and the hint — with none)
+        parts = [w for w in (getattr(self, "context_bar", None), getattr(self, "storey_label", None),
+                             getattr(self, "vcb_title", None), getattr(self, "vcb", None)) if w is not None]
+        if on:
+            self._shown_no_project = [w for w in parts if not w.isHidden()]
+            for w in self._shown_no_project:
+                w.hide()
+            self.set_hint("")
+        else:
+            for w in getattr(self, "_shown_no_project", []):
+                w.show()
+            self._shown_no_project = []
+            if self.tool is not None:
+                self.set_hint(self.tool.hint())
+        if hasattr(self, "ribbon"):
+            self._fill_ribbon()                    # (its lists' buttons — types, phases, panels — greyed or not)
+        if self.start_page is not None:
+            self.start_page.refresh()
+        self._update_title()
 
     # ------------------------------------------------------------ state
 
@@ -11249,7 +11359,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self.program_panel.follow_storey(self.doc.active_storey)
 
     def _update_title(self):
-        shared = t("share.title_mark") if sharing.central_of(self.doc.path) else ""
+        if self.no_project:                            # (0.645) the project closed: the program's name alone
+            self.setWindowTitle("{} {}".format(t("app.title"), __version__))
+            if hasattr(self, "header"):
+                self.header.set_project("")
+            return
+        shared =t("share.title_mark") if sharing.central_of(self.doc.path) else ""
         self.setWindowTitle("{} {} — {}{}{}".format(t("app.title"), __version__, self._file_label(), shared,
                                                     " *" if self.doc.modified else ""))
         if hasattr(self, "header"):                    # (0.182) the project's name in the header too

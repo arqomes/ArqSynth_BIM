@@ -38,7 +38,8 @@ MENUS = ("classify", "type_lists", "phase", "panels")       # (dropdown buttons)
 
 PANELS = {
     # (0.482) as Revit's File: the project, exporting, help (importing and linking went to Insert, as Revit's)
-    "home": (("file", ("new", "open", "save", "save_as", ("start_page", "new_from_base"))),     # (0.387)
+    "home": (("file", ("new", "open", "save", "save_as", ("start_page", "new_from_base", "close_project"))),  # (0.387;
+             # 0.645: Fechar projeto — the program stays, on its start page)
              ("export", ("pdf", "dxf", "export_image", "export_model", "export_presentation", "sheets_pdf",
                          ("sheets_by_storey", "splat"))),
              ("help", ("help", "quit"))),
@@ -280,7 +281,9 @@ def header_icon(kind, colour=None):
         for x, y in ((6.5, 8), (10, 6.2), (13.5, 7.5), (6.5, 12.5)):
             p.drawEllipse(QtCore.QPointF(x, y), 1.1, 1.1)
     p.end()
-    return QtGui.QIcon(pm)
+    icon = QtGui.QIcon(pm)
+    icon.addPixmap(theme.faded(pm), QtGui.QIcon.Mode.Disabled)      # (0.645: no project open — Gravar, Desfazer…)
+    return icon
 
 
 def _sheet(p, label=None, fold=True):
@@ -767,6 +770,7 @@ def ribbon_style():
             "QToolBar#ribbon QToolButton { padding: 2px 3px; border-radius: 4px; color: %s; font-size: 11px; }"
             "QToolBar#ribbon QToolButton[small=\"true\"] { padding: 1px 4px 1px 2px; }"
             "QToolBar#ribbon QToolButton:hover { background: %s; }"
+            "QToolBar#ribbon QToolButton:disabled { color: %s; background: transparent; }"   # (0.645: no project)
             "QToolBar#ribbon QToolButton:checked { background: %s; border: 1px solid %s; }"
             "QToolBar#ribbon QToolButton#panel_folded::menu-indicator { image: none; width: 0px; }"
             # (0.482) «»»: the panels left over, at the end
@@ -780,5 +784,5 @@ def ribbon_style():
             "QToolBar#ribbon QToolButton[arrow=\"true\"]::menu-button:hover { background: %s; border-radius: 3px; }"
             "QToolBar#ribbon QLabel#panel_title { color: %s; font-size: 10px; padding: 0px; }"
             "QToolBar#ribbon QFrame#panel_line { color: %s; margin: 4px 3px 4px 3px; }"
-            % (c["bar"], c["line"], c["text"], c["button_hover"], c["select_soft"], c["select_border"],
+            % (c["bar"], c["line"], c["text"], c["button_hover"], c["muted"], c["select_soft"], c["select_border"],
                c["button_hover"], c["muted"], c["line"]))

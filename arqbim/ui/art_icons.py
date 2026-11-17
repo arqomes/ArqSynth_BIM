@@ -2466,6 +2466,13 @@ def _start_page(a):
     a.poly([(13, 19), (19, 19), (19, 28), (13, 28)], theme.ART["wood"][1])
 
 
+def _close_project(a):
+    """(0.645) Fechar projeto: the project's page with a red × — the program stays."""
+    _page(a, 5, 3, 20, 26)
+    a.poly([(9, 10), (21, 10), (21, 18), (9, 18)], theme.ART["wall"][0])
+    _cross(a, (24, 24), 4.5, 2.2)
+
+
 def _new_from_base(a):
     _page(a, 9, 6, 20, 24)
     _page(a, 4, 2, 20, 24)
@@ -2693,7 +2700,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "typical": _typical, "component_edit": _component_edit, "component_close": _component_close,
          "group_ungroup": _group_ungroup, "ai_link": _ai_link, "ai_install": _ai_install,
          "new": _new, "open": _open, "save": _save, "save_as": _save_as, "start_page": _start_page,
-         "new_from_base": _new_from_base, "pdf": _pdf, "dxf": _dxf, "sheets_pdf": _sheets_pdf,
+         "new_from_base": _new_from_base, "close_project": _close_project, "pdf": _pdf, "dxf": _dxf, "sheets_pdf": _sheets_pdf,
          "sheets_by_storey": _sheets_by_storey, "help": _help, "quit": _quit,
          "flip_walls": _flip_walls, "edit_profile": _edit_profile, "reset_profile": _reset_profile,
          "attach_top": _attach_top, "detach_top": _detach_top, "attach_base": _attach_base,

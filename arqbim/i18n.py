@@ -43,6 +43,16 @@ _STRINGS = {
                           "gravar com outro nome — o arquivo base fica como estava.",
                           "Starts a project from a base file (a template): opens it as a new project, to be saved under "
                           "another name — the base file stays as it was."),
+    # (0.645) Fechar projeto: the program stays, on its start page
+    "act.close_project": ("Fechar projeto", "Close project"),
+    "tip.close_project": ("Fecha o projeto sem fechar o programa: pergunta se quer gravar as alterações e volta à "
+                          "página inicial, para abrir ou começar outro.",
+                          "Closes the project without closing the program: asks whether to save the changes and goes "
+                          "back to the start page, to open or start another."),
+    "info.project_closed": ("Projeto «{f}» fechado. Abra um projeto recente ou comece um novo.",
+                            "Project “{f}” closed. Open a recent project or start a new one."),
+    "info.close_project_loading": ("O projeto ainda está a ser lido: feche-o quando acabar.",
+                                   "The project is still being read: close it when it is done."),
     "info.new_from_base": ("Projeto novo a partir de «{f}». Ao gravar, dê-lhe um nome (o arquivo base fica como "
                            "estava).",
                            "A new project from “{f}”. When saving, give it a name (the base file stays as it was)."),

@@ -358,6 +358,34 @@ def inked(pixmap):
     return pm
 
 
+def faded(pixmap):
+    """(0.645) An icon greyed, as a command that cannot be used now is shown (no project open): its colours grey, a
+    third as strong — the style's own disabled picture left them as they were."""
+    import numpy as np
+    image = pixmap.toImage().convertToFormat(QtGui.QImage.Format.Format_ARGB32)
+    w, h = image.width(), image.height()
+    if not w or not h:
+        return QtGui.QPixmap(pixmap)
+    data = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(h, image.bytesPerLine())[:, :w * 4]
+    px = data.reshape(h, w, 4).astype(np.float32)                   # B, G, R, A
+    grey = px[:, :, 0] * 0.114 + px[:, :, 1] * 0.587 + px[:, :, 2] * 0.299
+    out = np.empty_like(px)
+    out[:, :, :3] = (grey * 0.5 + 128.0 * 0.5)[:, :, None]          # (towards the middle grey: seen on light and dark)
+    out[:, :, 3] = px[:, :, 3] * 0.38
+    result = QtGui.QImage(np.clip(out + 0.5, 0, 255).astype(np.uint8).tobytes(), w, h, w * 4,
+                          QtGui.QImage.Format.Format_ARGB32).copy()
+    pm = QtGui.QPixmap.fromImage(result)
+    pm.setDevicePixelRatio(pixmap.devicePixelRatio())
+    return pm
+
+
+def _with_faded(pixmap):
+    """The QIcon of a picture, with its greyed one for a command not usable now (0.645)."""
+    qicon = QtGui.QIcon(pixmap)
+    qicon.addPixmap(faded(pixmap), QtGui.QIcon.Mode.Disabled)
+    return qicon
+
+
 def icon(pixmap):
     """A program's icon (drawn for the light theme) as a QIcon in the theme in use; its other theme's kept beside
     it, for themed()."""
@@ -366,7 +394,7 @@ def icon(pixmap):
         image.width(), image.height(), pixmap.devicePixelRatio())
     pair = _BY_LOOK.get(digest)
     if pair is None:
-        pair = [QtGui.QPixmap(pixmap), QtGui.QIcon(pixmap), None]
+        pair = [QtGui.QPixmap(pixmap), _with_faded(pixmap), None]
         _BY_LOOK[digest] = pair
         _PAIRS[pair[1].cacheKey()] = pair
     return _in_theme(pair)
@@ -376,7 +404,7 @@ def _in_theme(pair):
     if not is_dark():
         return pair[1]
     if pair[2] is None:                                 # (its dark one drawn the first time it is wanted)
-        pair[2] = QtGui.QIcon(inked(pair[0]))
+        pair[2] = _with_faded(inked(pair[0]))
         _PAIRS[pair[2].cacheKey()] = pair
     return pair[2]
 
