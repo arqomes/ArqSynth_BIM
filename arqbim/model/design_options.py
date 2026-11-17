@@ -74,6 +74,50 @@ def hidden_for(doc, option):
     return out
 
 
+def scene_name(doc, option):
+    """(0.644) «Cozinha — B»: the name of the scene that shows an option."""
+    return option_name(doc, option)
+
+
+def scenes_of(doc):
+    """(0.644) {option GlobalId: [the keys of the presentation's scenes that show it]}."""
+    from . import presentation
+    out = {}
+    for scene in presentation.all_scenes(doc):
+        if scene.option:
+            out.setdefault(scene.option, []).append(scene.key)
+    return out
+
+
+def make_scenes(doc, set_name, snapshot, props=None, fields=None):
+    """(0.644) A scene of the presentation for each option of a set, all with the same camera (`snapshot`: the 3D
+    view's, as Viewport.camera_snapshot gives it): a named 3D view «Cozinha — A», «Cozinha — B»… each showing its
+    option (model/presentation.Scene.option), in the set's order, so that going from one to the next in the
+    Presentation only the design changes. An option that has its scene already gets its camera made this one.
+    fields: what else the scenes keep of the view (its visual mode…). One undo step. Returns the scenes' keys."""
+    from . import presentation
+    options = sets(doc).get(set_name)
+    if not options:
+        return []
+    have = scenes_of(doc)
+    mark = doc.undo_mark()
+    keys = []
+    for guid, _name, _main, _elements in options:
+        name = scene_name(doc, guid)
+        old = next((k for k in have.get(guid, ()) if k.startswith("vista_")), None)
+        if old is not None and doc.view3d(old[len("vista_"):]) is not None:
+            doc.keep_view3d_camera(old[len("vista_"):], snapshot)
+            key = old
+        else:
+            view = doc.add_view3d(snapshot, dict(props or {}), name)
+            key = "vista_" + view[1]
+        doc.set_presentation(presentation.changed(doc.presentation, key, **dict(fields or {}, option=guid,
+                                                                               eye=(), target=())))
+        keys.append(key)
+    doc.join_since(mark, t("cmd.option_scenes"))
+    return keys
+
+
 def verification(doc):
     """(0.643) {option GlobalId: (errors, warnings)} — the Verifier's failures (not the excepted ones) on each
     option's own elements; None when no regulation is checked (no country chosen). A rule on a room or on the whole

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.644.0 — 2026-11-17
+
+- **Variantes no ArqSynth Presentation** (capítulo E, passo 3, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Na janela
+  **Comparar lado a lado** há um botão novo, **Criar uma cena por opção**: cria uma cena da apresentação para cada
+  opção do conjunto («Cozinha — A», «Cozinha — B»…), **todas com o enquadramento da vista 3D como está**. Ao passar
+  de uma para a outra, no programa ou no Presentation, só muda o desenho.
+  - Um só Ctrl+Z desfaz as cenas criadas.
+  - Repetir, com a vista noutro sítio, atualiza o enquadramento das cenas que já existem (não cria outras).
+- **Cada cena mostra a sua opção**:
+  - na aba **ArqSynth Presentation**, ao escolher a cena ou ao passar por ela no leitor de cenas;
+  - nas **miniaturas** das cenas;
+  - na **vista 3D com o nome da cena**, aberta no Navegador do projeto.
+  Fora dessas cenas, as vistas continuam a mostrar a opção principal (ou a que está a ser editada).
+- **Corrigido**: no que se enviava para o ArqSynth Presentation iam os elementos de **todas** as opções e nenhuma
+  cena os escondia — viam-se as variantes todas sobrepostas. Agora cada cena esconde as opções que não mostra (as
+  cenas normais mostram as principais).
+- Testes: `tests/test_options.py` (1 teste novo) e a verificação `cenas_das_variantes` na janela real.
+
 ## 0.643.0 — 2026-11-17
 
 - **Variantes lado a lado** (capítulo E, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). No painel **Gerenciar ▸

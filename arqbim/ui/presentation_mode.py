@@ -2086,6 +2086,7 @@ class PresentationMode(QtCore.QObject):
         for w in (self.look_button, self.sun_button, self.player):
             w.hide()
         self.vp.set_hidden_elements(set())
+        self.vp.set_option_hidden(self.win.options_hidden())   # (0.644: each set's main option again)
         self.apply_cuts()                                 # (0.484: the BIM's 3D view whole; 0.491: its own cut look)
         self.apply_tags()                                 # (0.485: none)
         self.apply_diagrams()                             # (0.487: none)
@@ -2259,6 +2260,7 @@ class PresentationMode(QtCore.QObject):
         vp.set_axonometric(ortho)
         vp.camera_locked = self.live["locked"]
         vp.set_hidden_elements(self.live["hidden"])
+        vp.set_option_hidden(self.win.options_hidden())    # (0.644: a scene made for a design option shows that one)
         self.win._apply_look()
         self.side.pages["layers"].set_hidden(self.live["hidden"])
         self.pages.mark(key)

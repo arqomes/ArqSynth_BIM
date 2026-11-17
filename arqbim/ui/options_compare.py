@@ -43,6 +43,10 @@ class CompareOptions(QtWidgets.QDialog):
         self.again = QtWidgets.QPushButton(t("optcmp.again"))
         self.again.clicked.connect(lambda _c=False: self.refresh())
         bottom.addWidget(self.again)
+        self.scenes = QtWidgets.QPushButton(t("optcmp.scenes"))    # (0.644: a scene of the presentation an option)
+        self.scenes.setToolTip(t("optcmp.scenes_tip"))
+        self.scenes.clicked.connect(lambda _c=False: self._scenes())
+        bottom.addWidget(self.scenes)
         bottom.addStretch(1)
         close = QtWidgets.QPushButton(t("optcmp.close"))
         close.clicked.connect(self.reject)
@@ -148,6 +152,11 @@ class CompareOptions(QtWidgets.QDialog):
         return ("✗ " if errors else "⚠ ") + t("optcmp.check_fail", e=errors, w=warnings)
 
     # ------------------------------------------------------------ acting
+    def _scenes(self):
+        """«Criar uma cena por opção»: the set's options each a scene of the presentation, with the view's camera."""
+        name = self.set_name()
+        return self._win.option_scenes(name) if name else []
+
     def _accept(self, option, ask=True):
         if ask:
             answer = QtWidgets.QMessageBox.question(self, t("options.accept"), t("options.ask_accept"))

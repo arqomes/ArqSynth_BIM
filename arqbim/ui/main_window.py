@@ -2130,6 +2130,8 @@ class MainWindow(QtWidgets.QMainWindow):
         plan = view is not None and view[0] == "plan"
         self.viewport.set_view_hidden(s.hide, reveal=self.reveal_hidden,
                                       crop_frame=s.crop_rect if plan and s.crop_shown else None)
+        # (0.644) a named 3D view that is the scene of a design option shows that option
+        self.viewport.set_option_hidden(self.options_hidden(key))
         in_3d = view is None
         try:
             site = tuple(self.doc.ifc.site_location()[:2])
@@ -4189,6 +4191,51 @@ class MainWindow(QtWidgets.QMainWindow):
         if option:
             self.message(t("options.info_edit", name=design_options.option_name(self.doc, option)))
 
+    def options_hidden(self, view=None):
+        """(0.644) The elements of the design options the view does not show now: each set's options but its main one
+        (or the one being edited) — and, on a scene made for an option (the ArqSynth Presentation tab's scene, or
+        that scene's named 3D view open here: `view`, else the tab in front), that set's options but that one."""
+        from ..model import design_options
+        from ..model import presentation as presentation_model
+        if getattr(self.doc, "active_option", None):       # (an option being edited: it is the one seen, anywhere)
+            return design_options.hidden(self.doc)
+        mode = getattr(self, "presentation_mode", None)
+        scene = mode.scene() if mode is not None and mode.active else None
+        if scene is None:
+            key = view if view is not None else (self.views.current() if hasattr(self, "views") else None)
+            if key and key[0] == "3d" and len(key) > 1:
+                scene = next((s for s in presentation_model.all_scenes(self.doc) if s.key == "vista_" + str(key[1])),
+                             None)
+        if scene is not None and scene.option and design_options.set_of_option(self.doc, scene.option):
+            return design_options.hidden_for(self.doc, scene.option)
+        return design_options.hidden(self.doc)
+
+    def option_scenes(self, set_name):
+        """(0.644) Variantes ▸ Comparar lado a lado… ▸ «Criar uma cena por opção»: a scene of the presentation for
+        each option of the set, all with the 3D view's camera as it is now (model/design_options.make_scenes) — to
+        go from one to the next in the ArqSynth Presentation. One undo step. Returns the scenes' keys."""
+        from ..model import design_options, view_templates
+        from ..model import presentation as presentation_model
+        if self.viewport.current_view() is not None:       # (a plan, a section: the scenes are of the 3D view)
+            self.message(t("optcmp.scenes_3d"), warning=True)
+            return []
+        props = {k: v for k, v in self.doc.view_props.get(("3d",), {}).items() if k in view_templates.LOOK_FIELDS}
+        keys = design_options.make_scenes(self.doc, set_name, self.viewport.camera_snapshot(), props)
+        vp = self.viewport
+        try:                                               # (their thumbnails: the view with each option shown)
+            for key in keys:
+                scene = next((s for s in presentation_model.all_scenes(self.doc) if s.key == key), None)
+                if scene is not None:
+                    vp.set_option_hidden(design_options.hidden_for(self.doc, scene.option))
+                    self._scene_thumbs[key] = self.thumbnail_now()
+        except Exception:                                   # noqa: BLE001 — a thumbnail missing is no reason to stop
+            logging.getLogger(__name__).exception("thumbnail of an option's scene")
+        finally:
+            vp.set_option_hidden(self.options_hidden())
+        self.presentation_mode.refresh(layers=False)
+        self.message(t("optcmp.scenes_made", n=len(keys), name=set_name))
+        return keys
+
     def _sync_options(self):
         """The design options not shown hidden in the views; the footer's «A editar a variante» as the document is."""
         if not hasattr(self, "viewport"):
@@ -4196,7 +4243,7 @@ class MainWindow(QtWidgets.QMainWindow):
         from ..model import design_options
         if self.doc.active_option and not design_options.set_of_option(self.doc, self.doc.active_option):
             self.doc.active_option = None              # (its set accepted, or undone)
-        self.viewport.set_option_hidden(design_options.hidden(self.doc))
+        self.viewport.set_option_hidden(self.options_hidden())
         button = getattr(self, "option_button", None)
         if button is not None:
             editing = self.doc.active_option
@@ -10110,6 +10157,9 @@ class MainWindow(QtWidgets.QMainWindow):
                     self._look_overview()
                 elif not self.open_scene(scene.key):
                     continue
+                if scene.option:                         # (0.644: a design option's scene — that option shown)
+                    from ..model import design_options
+                    vp.set_option_hidden(design_options.hidden_for(self.doc, scene.option))
                 QtWidgets.QApplication.processEvents(QtCore.QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
                 try:
                     thumbs[scene.key] = _thumbnail_jpeg(vp.render_image(THUMB_RENDER_PX))
@@ -10126,6 +10176,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.views.close(self.views.keys.index(key))
             if back is not None:
                 self.views.open(back)
+            vp.set_option_hidden(self.options_hidden())      # (0.644)
         self._scene_thumbs = dict(thumbs)
         self.presentation_mode.refresh(layers=False)        # (0.479: the Presentation tab's cards)
         if not quiet:

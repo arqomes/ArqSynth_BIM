@@ -5078,6 +5078,20 @@ _STRINGS = {
                     "building's rules are not counted here."),
     "optcmp.again": ("Atualizar imagens", "Draw the pictures again"),
     "optcmp.close": ("Fechar", "Close"),
+    "optcmp.scenes": ("Criar uma cena por opção", "Make a scene of each option"),
+    "optcmp.scenes_tip": ("Para o ArqSynth Presentation: uma cena para cada opção do conjunto, todas com o "
+                          "enquadramento da vista 3D como está agora — ao passar de uma para a outra só muda o "
+                          "desenho. Repetir atualiza o enquadramento das que já existem. Um passo de Ctrl+Z.",
+                          "For the ArqSynth Presentation: a scene for each option of the set, all with the 3D view's "
+                          "framing as it is now — going from one to the next only the design changes. Doing it "
+                          "again brings the existing ones' framing up to date. One undo step."),
+    "optcmp.scenes_made": ("{n} cena(s) do conjunto «{name}» prontas para a apresentação, com o mesmo enquadramento: "
+                           "veja-as na aba ArqSynth Presentation.",
+                           "{n} scene(s) of the set «{name}» ready for the presentation, with the same framing: see "
+                           "them in the ArqSynth Presentation tab."),
+    "optcmp.scenes_3d": ("As cenas fazem-se da vista 3D: abra a vista 3D, enquadre o modelo e repita.",
+                         "The scenes are made from the 3D view: open it, frame the model and do it again."),
+    "cmd.option_scenes": ("Cenas das variantes", "The options' scenes"),
     "optcmp.none": ("Ainda não há variantes: crie um conjunto em Gerenciar ▸ Variantes ▸ Novo conjunto….",
                     "No design options yet: make a set in Manage ▸ Design options ▸ New set…."),
     # (0.642) the descriptive report of the water and drainage networks

@@ -26253,6 +26253,46 @@ def compare_options_flow():
         and "escolha o país" in cards[option_a]["check"].text()
     as_it_was = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
     shown_text = (cards[option_a]["numbers"].text(), cards[option_a]["check"].text()) if drawn else ()
+    # (0.644) «Criar uma cena por opção»: two scenes of the presentation with the view's camera — «Cozinha — A» and
+    # «Cozinha — B»; B's named 3D view shows B's wall (A's hidden), the 3D view A's again; in the ArqSynth
+    # Presentation tab, B's scene shows B, A's scene A; left, the BIM's view as it was
+    from arqbim.model import presentation as pm_
+    QtTest.QTest.mouseClick(dialog.scenes, Qt.MouseButton.LeftButton)
+    pump(600)
+    made = {s.name: s for s in pm_.all_scenes(doc) if s.option}
+    named = set(made) == {"Cozinha — A", "Cozinha — B"} and made["Cozinha — B"].option == option_b
+    scene_ok = False
+    if named:
+        key_a, key_b = made["Cozinha — A"].key, made["Cozinha — B"].key
+        win.open_view("3d", key_b[len("vista_"):])
+        pump(400)
+        in_view = vp.is_shown(doc.get(b)) and not vp.is_shown(doc.get(a))
+        win.open_view("3d", None)
+        pump(400)
+        back_3d = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
+        win.show_presentation_panel()
+        pump(500)
+        mode = win.presentation_mode
+        mode.activate(key_b)
+        pump(300)
+        in_b = vp.is_shown(doc.get(b)) and not vp.is_shown(doc.get(a))
+        shot("644_cena_da_variante.png")
+        mode.activate(key_a)
+        pump(300)
+        in_a = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
+        thumbs = key_a in win._scene_thumbs and key_b in win._scene_thumbs
+        win.open_view("3d", None)
+        pump(400)
+        if mode.active:
+            mode.leave()
+            pump(200)
+        left = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
+        scene_ok = in_view and back_3d and in_b and in_a and thumbs and left
+        check("cenas_das_variantes", scene_ok,
+              "vista={} 3d={} cena_B={} cena_A={} miniaturas={} saida={}".format(
+                  in_view, back_3d, in_b, in_a, thumbs, left))
+    else:
+        check("cenas_das_variantes", False, "cenas={}".format(sorted(made)))
     steps = len(doc._undo)
     dialog._accept(option_b, ask=False)
     pump(400)

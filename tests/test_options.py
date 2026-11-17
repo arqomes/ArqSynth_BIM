@@ -93,6 +93,52 @@ class Options(unittest.TestCase):
         self.assertGreaterEqual(found[option_a][0], 1)          # (its outer wall: U 1,61 over the REH's 0,70)
         self.assertEqual(found[option_b], (0, 0))               # (empty: nothing of its own fails)
 
+    def test_scenes_for_the_presentation(self):
+        """0.644: a scene of the presentation for each option of a set, all with the same camera; each shows its
+        option; what is sent to the Presentation hides, in every scene, the options it does not show."""
+        import pylinalg as la
+        from arqbim.model import presentation as pm
+        from arqbim.model import presentation_export as pe
+        doc = Document()
+        a = wall(doc, 0, 2, 3, 2)
+        option_a, option_b = opts.new_set(doc, "Cozinha", elements=[a])
+        b = wall(doc, 0, 3, 2, 3)
+        opts.put_in(doc, [b], option_b)
+
+        def camera(eye):
+            eye, focus = np.array(eye, dtype=float), np.array((1.5, 2.5, 1.0))
+            back = (eye - focus) / np.linalg.norm(eye - focus)
+            right = np.cross((0.0, 0.0, 1.0), back)
+            right /= np.linalg.norm(right)
+            turn = la.quat_from_mat(np.column_stack((right, np.cross(back, right), back)))
+            return {"position": tuple(eye), "rotation": tuple(turn), "fov": 50.0, "width": 16.0, "height": 9.0,
+                    "zoom": 1.0, "focus": focus}
+
+        steps = len(doc._undo)
+        keys = opts.make_scenes(doc, "Cozinha", camera((8.0, -6.0, 5.0)))
+        self.assertEqual((len(keys), len(doc._undo)), (2, steps + 1))           # (one undo step)
+        scenes = {s.key: s for s in pm.all_scenes(doc)}
+        self.assertEqual([(scenes[k].name, scenes[k].option) for k in keys],
+                         [("Cozinha — A", option_a), ("Cozinha — B", option_b)])
+        self.assertEqual(opts.scenes_of(doc), {option_a: [keys[0]], option_b: [keys[1]]})
+        views = [doc.view3d(k[len("vista_"):]) for k in keys]
+        self.assertEqual(tuple(views[0].camera["position"]), tuple(views[1].camera["position"]))   # (the same framing)
+        # again, from another place: the same scenes, their cameras brought there
+        self.assertEqual(opts.make_scenes(doc, "Cozinha", camera((-6.0, -6.0, 4.0))), keys)
+        self.assertEqual(len(doc.views3d), 2)
+        self.assertAlmostEqual(doc.view3d(keys[1][len("vista_"):]).camera["position"][0], -6.0)
+        # what is sent: the general view and A's scene hide B's wall; B's scene hides A's
+        _gltf, _binary, description = pe.package(doc, "Casa")
+        sent = {s["id"]: s["hiddenLayers"] for s in description["presentation"]["model3d"]["scenes"]}
+        self.assertEqual(sent["bim_scene_" + keys[0]], ["bim_" + b])
+        self.assertEqual(sent["bim_scene_" + keys[1]], ["bim_" + a])
+        self.assertIn("bim_" + b, sent["bim_scene_geral"])
+        self.assertNotIn("bim_" + a, sent["bim_scene_geral"])
+        doc.undo()
+        doc.undo()
+        self.assertEqual(len(doc.views3d), 0)
+        self.assertEqual(opts.scenes_of(doc), {})
+
     def test_tables(self):
         """0.616: the walls' schedule counts the main option only (as Revit's); «Variantes: comparação» each option's
         quantities side by side."""

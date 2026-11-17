@@ -252,8 +252,10 @@ copiar o projeto inteiro.
    - Duas vistas lado a lado, uma por opção.
    - As áreas, as Tabelas e o Verificador por opção («B cumpre, A não»).
    - **Aceitar a opção B** apaga as outras (um Ctrl+Z).
-3. **Apresentar.** Cada opção numa cena do ArqSynth Presentation, com o mesmo enquadramento, para passar de uma para
-   a outra.
+3. ~~**Apresentar.**~~ Cada opção numa cena do ArqSynth Presentation, com o mesmo enquadramento, para passar de uma
+   para a outra. (0.644.0: Comparar lado a lado ▸ Criar uma cena por opção; cada cena mostra a sua opção na aba do
+   Presentation, nas miniaturas e no que se envia. Resto: a lista de camadas da aba não assinala o que a variante
+   esconde)
 
 ---
 

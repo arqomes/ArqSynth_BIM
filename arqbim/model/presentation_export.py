@@ -611,6 +611,7 @@ def cut_materials(doc, layers):
 def _scenes(doc, gltf, layers, storey_of, offset, chosen, thumbnails):
     """The scenes in the order chosen (model/presentation.scenes): the general view, the named 3D views, the plans,
     the sections — as the description's scenes."""
+    from . import design_options
     from .view_templates import CUT_HEIGHT
     b = _bounds(gltf)
     lo, hi = np.asarray(b["min"]), np.asarray(b["max"])
@@ -639,6 +640,10 @@ def _scenes(doc, gltf, layers, storey_of, offset, chosen, thumbnails):
     def add(scene, camera, hidden=(), planes=(), style=None):
         hidden = list(hidden)
         hidden += [i for i in (LAYER_ID + g for g in scene.hidden_layers) if i in known and i not in hidden]   # (0.479)
+        # (0.644) the design options it does not show: every set's but its main one — or the one the scene is for
+        # (before, every option's elements were seen together in every scene)
+        hidden += [i for i in (LAYER_ID + g for g in sorted(design_options.hidden_for(doc, scene.option or None)))
+                   if i in known and i not in hidden]
         planes = list(planes) + _cut_planes(scene, offset)                                                 # (0.484)
         labels = ["bim_tag_" + i for i in scene.hidden_tags if i in tag_ids]                                # (0.485)
         scenes.append(dict({"id": SCENE_ID + scene.key, "name": scene.name, "order": len(scenes), "kind": scene.kind,

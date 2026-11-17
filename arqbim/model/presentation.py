@@ -46,7 +46,9 @@ DEFAULTS = {"hidden": False, "transition": "smooth", "transition_s": 1.2, "effec
             "effect_auto": True, "effect_spread": 1.2, "effect_static": (),
             "diagrams": (),                               # (0.487) its volumes (model/presentation_diagrams)
             # (0.491) how what its cuts go through is filled: CUT_LOOKS, its colour (Poché, Sólido)
-            "cut_look": "material", "cut_colour": "#1f1f1f"}
+            "cut_look": "material", "cut_colour": "#1f1f1f",
+            # (0.644) the design option it shows (an IfcGroup's GlobalId; "": each set's main one)
+            "option": ""}
 # (0.491) the cut's look, as the Presentation's «Superfície cortada»: each element's materials' hatches (there «Mat./cat.»:
 # a material by category), «Poché» (a colour, hatched), «Sólido» (a colour), «Aberto» (none) — and its modes
 CUT_LOOKS = ("material", "poche", "solid", "open")
@@ -111,6 +113,7 @@ class Scene:
     diagrams: tuple = ()        # (0.487) its volumes for diagrams (model/presentation_diagrams' dicts)
     cut_look: str = "material"  # (0.491) how its cuts are filled (CUT_LOOKS)…
     cut_colour: str = "#1f1f1f"  # …in which colour (Poché, Sólido)
+    option: str = ""            # (0.644) the design option it shows instead of its set's main one ("": the main ones)
 
 
 def empty():
