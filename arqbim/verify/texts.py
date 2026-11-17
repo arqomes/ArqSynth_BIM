@@ -129,12 +129,19 @@ STRINGS = {
     "verify.m.uso_caleira": ("água da cobertura na caleira, da sua capacidade", "roof water in the gutter, of what it carries"),
     "verify.m.tubos_queda": ("tubos de queda", "downpipes"),
     "verify.m.tubos_necessarios": ("tubos de queda necessários", "downpipes needed"),
+    # (0.637) a drain pipe
+    "verify.m.diametro": ("diâmetro do tubo de esgoto", "drain pipe's diameter"),
+    "verify.m.diametro_minimo": ("diâmetro mínimo deste troço", "this stretch's least diameter"),
+    "verify.m.inclinacao_esgoto": ("inclinação para a saída", "slope towards the outlet"),
+    "verify.m.enchimento": ("caudal de cálculo, da capacidade do tubo", "design flow, of what the pipe carries"),
     "verify.fix.downpipes": ("Pôr um tubo de queda em cada ponta desta calha", "Put a downpipe at each end of this gutter"),
     "verify.settings.rain_region": ("Região pluviométrica (DR 23/95)", "Rainfall region (DR 23/95)"),
     "verify.settings.rain_tip": ("Do mapa das regiões pluviométricas do regulamento: dela sai a intensidade da chuva "
                                  "com que se verificam as caleiras e os tubos de queda.",
                                  "From the regulation's map of rainfall regions: it gives the rain the gutters and "
                                  "downpipes are checked for."),
+    "verify.fix.drains": ("Dimensionar os esgotos desta rede (o menor diâmetro que serve em cada troço)",
+                          "Size this network's drains (the thinnest diameter that serves on each stretch)"),
     "verify.fix.pipe": ("Passar o tubo para Ø{d} (o diâmetro do seu caudal de cálculo)",
                         "Change the pipe to Ø{d} (the diameter for its design flow)"),
     "verify.kind.column": ("Pilar", "Column"), "verify.kind.beam": ("Viga", "Beam"),

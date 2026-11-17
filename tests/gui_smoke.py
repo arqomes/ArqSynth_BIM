@@ -1007,6 +1007,7 @@ def bim_flow():
     unifilar_flow()                   # (0.629)
     rain_flow()                       # (0.631)
     water_pressure_flow()             # (0.633)
+    drains_flow()                     # (0.637)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13975,6 +13976,84 @@ def rain_flow():
     dialog.deleteLater()
     check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
           and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
+
+def drains_flow():
+    """0.637 — the drains sized (DR 23/95): a bathroom with a WC, a basin and a shower, Propor águas e esgotos (the
+    shower's floor drain reaches the stack too). The Tables panel's «Esgotos: dimensionamento»: a line a stretch —
+    ramal individual, tubo de queda —, l/min, all «OK»; the WC's branch chosen: «Esgoto», its flow in the Properties;
+    made a Ø50 by hand: «fino para o que serve» and the Verifier's rule failing; Instalações ▸ Dimensionar esgotos:
+    all OK again, the stack one Ø90 foot to top. Captured: 637_esgotos.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import drain_calc
+    from arqbim.model import schedules as S
+    from arqbim.verify import check as vcheck
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    corners = [np.array(p) for p in ((0.0, 0, 0), (3.0, 0, 0), (3.0, 2.5, 0), (0.0, 2.5, 0))]
+    B.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_15"])
+    B.add_room(doc, (1.5, 1.2), "WC")
+    wc, _basin, shower = [B.add_fixture(doc, np.array((x, 0.08, 0.0)), kind, 0.0)
+                          for x, kind in ((0.6, "wc"), (1.6, "basin"), (2.5, "shower"))]
+    win.act_water_proposal.trigger()
+    pump(500)
+    net = drain_calc.networks(doc)[0]
+    drained = set(net["fixtures"])
+
+    def table_cells():
+        win.set_module("quantities")
+        pump(400)
+        tables = win.tables_panel
+        entry = tables.item_for("drains")
+        if entry is None:
+            return []
+        tables.tree.setCurrentItem(entry)
+        tables._open(entry)
+        pump(500)
+        table = win.schedules_panel.table
+        return [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                if table.item(r, c) is not None]
+
+    cells = table_cells()
+    listed = cells.count("OK") == 9 and cells.count("tubo de queda") == 3 and cells.count("ramal individual") == 6 \
+        and any(x.endswith(" l/min") for x in cells) and "Ø100" in cells and "Ø50" in cells
+    branch = [g for g, r in net["pipes"].items() if r["role"] == "single" and r["fixtures"] == [wc]]
+    laid = next(g for g in branch if not net["pipes"][g]["tail"])
+    vp.set_selection({laid})
+    pump(500)
+    text = win.props.text() if hasattr(win.props, "text") else ""
+    shown = "Esgoto" in text and "ramal individual" in text and "90 l/min" in text and "2,0 %" in text
+    mark = doc.undo_mark()
+    for g in branch:
+        B.set_type(doc, g, catalog.BY_KEY["tubo_50"])           # (a WC on a Ø50, by hand)
+    doc.join_since(mark)
+    B.set_verify_settings(doc, dict(vproject.settings(doc), country="PT"))
+    pump(500)
+    thin = [r["status"] for r in S.rows(doc, "drains")].count("fino para o que serve")
+    failing = {f.subject.id for f in vcheck.check(doc, vproject.settings(doc), force=True).findings
+               if f.rule.id == "PT-DR23-95-esgotos-diametro" and f.status == "fail"}
+    vp.set_selection(set())
+    win.ribbon_item("size_drains").trigger()
+    pump(600)
+    after = table_cells()
+    win.set_discipline("services")                              # (the ribbon's Instalações: «Dimensionar esgotos»)
+    pump(400)
+    shot("637_esgotos.png")
+    button = [b for b in win.ribbon.findChildren(QtWidgets.QAbstractButton) if b.objectName() == "size_drains"]
+    win.set_discipline("architecture")
+    pump(200)
+    roles = {}
+    for r in drain_calc.networks(doc)[0]["pipes"].values():
+        roles.setdefault(r["role"], set()).add(round(r["outer"] * 1000.0))
+    again = after.count("OK") == 9 and roles.get("stack") == {90} and roles.get("vent") == {90} \
+        and roles.get("single") == {40, 90}
+    check("esgotos_dimensionados", drained == {wc, _basin, shower} and listed and shown and thin == 2
+          and failing == set(branch) and again and len(button) == 1,
+          "aparelhos={} tabela={} propriedades={} finos={} verificador={} de_novo={} botao={} {}".format(
+              len(drained), listed, shown, thin, len(failing), again, len(button), roles))
+    win.set_module("project")
 
 
 def water_pressure_flow():

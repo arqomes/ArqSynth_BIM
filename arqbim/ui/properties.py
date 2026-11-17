@@ -2088,6 +2088,33 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         update.setEnabled(current is not None and element_types.differs(doc, guid))
         self._header_add(box)
 
+    def _drain_rows(self, doc, guid):
+        """(0.637) A sewage / waste water pipe's sizing (model/drain_calc.py): what it is (a fixture's branch, a
+        stack, a collector…), the fixtures that drain through it, its accumulated and design flows, its slope, how
+        full it runs, and ✓ or ✗ with what is wrong."""
+        from ..model import drain_calc
+        try:
+            row, net = drain_calc.of_pipe(doc, guid)
+        except Exception:                                   # noqa: BLE001 (the model being read)
+            return
+        if net is None:
+            return
+
+        def number(value, unit, digits=0):
+            return "{:.{}f} {}".format(value, digits, unit).replace(".", decimal_sep())
+
+        self._row(t("props.drain"), t("drain.role." + row["role"]))
+        if row["qa"] <= 0:
+            return
+        self._row(t("props.drain_serves"), t("props.water_n", n=len(row["fixtures"])))
+        self._row(t("props.water_flow"), "{}  →  {}".format(number(row["qa"], "l/min"), number(row["qc"], "l/min")))
+        if row["slope"] is not None and not row["tail"]:
+            self._row(t("sched.col.slope_pct"), number(100.0 * row["slope"], "%", 1))
+        if row["capacity"]:
+            self._row(t("sched.col.fill"), "{} ({})".format(number(100.0 * row["qc"] / row["capacity"], "%"),
+                                                            number(row["capacity"], "l/min")))
+        self._row(t("sched.col.status"), "✗ " + t("drain." + row["status"]) if row["status"] else "✓")
+
     def _water_rows(self, doc, guid, connections):
         """(0.617) A cold / hot water pipe's sizing (model/water_calc.py): the fixtures it feeds, its accumulated and
         design flows, its velocity with ✓ / ✗ and what to do; and, on a pipe with a free end, «Entrada de água aqui»."""
@@ -2838,6 +2865,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             self._row(t("props.connections"), " · ".join(ends) or t("props.end_none"))
             if kind == "pipe":                              # (0.617) a water pipe: its flows and its velocity
                 self._water_rows(doc, guid, info["connections"])
+                self._drain_rows(doc, guid)                 # (0.637) a drain pipe: what it is, its flow, its slope
         if info.get("size"):
             self._row(t("props.size"), "{} × {}".format(_len(info["size"][0]), _len(info["size"][1])))
         if info.get("host"):

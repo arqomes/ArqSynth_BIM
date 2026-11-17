@@ -843,6 +843,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_size_water = self._action(t("act.size_water"), lambda: self.size_water(),              # (0.617)
                                            icon=icons.fixture_icon())
         self.act_size_water.setToolTip(t("tip.size_water"))
+        self.act_size_drains = self._action(t("act.size_drains"), lambda: self.size_drains(),           # (0.637)
+                                            icon=icons.fixture_icon())
+        self.act_size_drains.setToolTip(t("tip.size_drains"))
         self.act_remove_water_proposal = self._action(t("act.remove_water_proposal"),
                                                       lambda: self.remove_water_proposal())
         self.act_clashes = self._action(t("act.clashes"), lambda: self.clashes())                    # (0.149)
@@ -5805,6 +5808,27 @@ class MainWindow(QtWidgets.QMainWindow):
         if unknown:
             said += " " + t("info.size_water_unknown", n=unknown)
         self.message(said, warning=bool(fast or unknown))
+        return changed
+
+    def size_drains(self):
+        """(0.637) Instalações ▸ Dimensionar esgotos: every sewage and waste water pipe given the thinnest diameter
+        that serves (model/drain_calc.py: DR 23/95). One undo step. Returns how many changed (None: no drains)."""
+        from ..model import drain_calc
+        if not drain_calc.networks(self.doc):
+            self.message(t("info.size_drains_none"), warning=True, action=self.act_water_proposal)
+            return None
+        changed, unknown = bim.size_drains(self.doc)
+        left = [r["status"] for net in drain_calc.networks(self.doc) for r in net["pipes"].values()]
+        slopes = sum(1 for s in left if s in ("rises", "flat", "steep"))
+        full = sum(1 for s in left if s in ("full", "thin", "narrows"))
+        said = t("info.size_drains", n=changed)
+        if full:
+            said += " " + t("info.size_drains_full", n=full)
+        if slopes:
+            said += " " + t("info.size_drains_slopes", n=slopes)
+        if unknown:
+            said += " " + t("info.size_drains_unknown", n=unknown)
+        self.message(said, warning=bool(full or slopes or unknown))
         return changed
 
     def water_proposal(self):

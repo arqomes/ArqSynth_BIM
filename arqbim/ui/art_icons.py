@@ -1313,6 +1313,15 @@ def _connect_network(a):
         a.circle((x, y), 0.45, "green", "ink", 0.6)
 
 
+def _size_drains(a):
+    """(0.637) «Dimensionar esgotos»: a stack that takes two branches, falling to it, and goes away thicker."""
+    _cylinder(a, (3.2, 0, 0), (3.2, 0, 4.4), 0.50, "earth")
+    _cylinder(a, (0.2, 0, 3.4), (3.2, 0, 3.0), 0.26, "earth")
+    _cylinder(a, (0.2, 0, 1.9), (3.2, 0, 1.5), 0.34, "earth")
+    _cylinder(a, (3.2, 0, 0), (6.0, 0, -0.3), 0.60, "earth")
+    a.arrow(a.iso(3.6, -1.6, 0), a.iso(5.8, -1.6, -0.3), width=1.2, head=0.16)
+
+
 def _size_water(a):
     """(0.617) «Dimensionar»: a main that gets thinner as it feeds fewer fixtures."""
     _cylinder(a, (0, 0, 0), (2.4, 0, 0), 0.60, "water")
@@ -2597,7 +2606,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "grid_generate": _grid_generate, "grid_settings": _grid_settings,
          # (0.536) Instalações, Inserir, Anotar, Analisar, Massa, Terreno, Colaborar
          "duct": _duct, "air_terminal": _air_terminal, "equipment": _equipment, "pipe": _pipe, "fixture": _fixture,
-         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water,
+         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water, "size_drains": _size_drains,
          "remove_water_proposal": _remove_water_proposal, "electrical": _electrical, "conduit": _conduit,
          "light": _light, "new_circuit": _new_circuit, "route_circuits": _route_circuits,
          "electrical_proposal": _electrical_proposal, "remove_electrical_proposal": _remove_electrical_proposal,

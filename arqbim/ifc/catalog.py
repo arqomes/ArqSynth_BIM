@@ -482,6 +482,14 @@ TYPES = (
     TypeSpec("tubo_25", "pipe", "Tubo PVC Ø25", "PVC pipe Ø25", profile=(0.025, 0.025), material="pvc"),
     TypeSpec("tubo_50", "pipe", "Tubo PVC Ø50", "PVC pipe Ø50", profile=(0.050, 0.050), material="pvc"),
     TypeSpec("tubo_100", "pipe", "Tubo PVC Ø100", "PVC pipe Ø100", profile=(0.100, 0.100), material="pvc"),
+    # (0.637) drainage: PVC pipes of the usual diameters — what «Dimensionar esgotos» chooses among (with the Ø50)
+    TypeSpec("esgoto_40", "pipe", "Tubo PVC Ø40", "PVC pipe Ø40", profile=(0.040, 0.040), material="pvc"),
+    TypeSpec("esgoto_75", "pipe", "Tubo PVC Ø75", "PVC pipe Ø75", profile=(0.075, 0.075), material="pvc"),
+    TypeSpec("esgoto_90", "pipe", "Tubo PVC Ø90", "PVC pipe Ø90", profile=(0.090, 0.090), material="pvc"),
+    TypeSpec("esgoto_110", "pipe", "Tubo PVC Ø110", "PVC pipe Ø110", profile=(0.110, 0.110), material="pvc"),
+    TypeSpec("esgoto_125", "pipe", "Tubo PVC Ø125", "PVC pipe Ø125", profile=(0.125, 0.125), material="pvc"),
+    TypeSpec("esgoto_160", "pipe", "Tubo PVC Ø160", "PVC pipe Ø160", profile=(0.160, 0.160), material="pvc"),
+    TypeSpec("esgoto_200", "pipe", "Tubo PVC Ø200", "PVC pipe Ø200", profile=(0.200, 0.200), material="pvc"),
     # (0.617) water supply: multilayer pipes (PEX-Al-PEX), their usual diameters — what «Dimensionar» chooses among
     TypeSpec("agua_16", "pipe", "Tubo multicamada Ø16", "Multilayer pipe Ø16", profile=(0.016, 0.016), material="pex"),
     TypeSpec("agua_20", "pipe", "Tubo multicamada Ø20", "Multilayer pipe Ø20", profile=(0.020, 0.020), material="pex"),

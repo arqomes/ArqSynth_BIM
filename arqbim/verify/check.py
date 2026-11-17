@@ -76,7 +76,7 @@ def subjects(ctx):
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
            "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": [],
-           "pipe": [], "gutter": [], "fixture": []}
+           "pipe": [], "gutter": [], "fixture": [], "drain": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -260,6 +260,27 @@ def subjects(ctx):
         out["fixture"].append(ms.Subject("fixture", guid, obj.name or t("verify.kind.fixture"), [guid], obj.storey,
                                          props={"building_use": building_use, "pressao": pressure,
                                                 "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH"}))
+    # (0.637) the sewage and waste water pipes that fixtures drain through (model/drain_calc.py): their diameter
+    # against the least asked, their slope, how full they run
+    from ..model import drain_calc
+    try:
+        drains = drain_calc.networks(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        drains = []
+    for net in drains:
+        for guid, row in net["pipes"].items():
+            obj = ctx.doc.get(guid)
+            if row["qa"] <= 0 or not row["outer"] or obj is None:
+                continue
+            laid = not row["upright"] and not row["tail"]
+            out["drain"].append(ms.Subject(
+                "drain", guid, obj.name or t("verify.kind.pipe"), [guid], obj.storey,
+                props={"rede": net["system"], "papel": row["role"], "building_use": building_use,
+                       "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH", "deitado": laid,
+                       "tem_capacidade": row["capacity"] is not None,
+                       "diametro": row["outer"] * 1000.0, "diametro_minimo": row["least"],
+                       "inclinacao": 100.0 * row["slope"] if laid else None,
+                       "enchimento": 100.0 * row["qc"] / row["capacity"] if row["capacity"] else None}))
     # (0.631) the rainwater's gutters: the roof's water against their section and their run's downpipes
     from ..model import rain_calc
     try:
@@ -410,6 +431,8 @@ def number(value, unit):
         return "{:.0f} dB".format(float(value))
     if unit == "kPa":                                   # (0.633: a pressure)
         return "{:.0f} kPa".format(float(value))
+    if unit == "mm":                                    # (0.637: a pipe's diameter)
+        return "{:.0f} mm".format(float(value))
     if unit == "m/s":                                   # (0.617: a velocity)
         return "{:.2f} m/s".format(float(value)).replace(".", decimal_sep())
     text = "{:.2f}".format(float(value)).replace(".", decimal_sep())

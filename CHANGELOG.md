@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.637.0 — 2026-11-17
+
+- **Esgotos dimensionados** (capítulo F, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`). O programa lê cada rede de
+  águas negras e saponáceas tal como está ligada — aparelho → ramal → tê → tubo de queda → coletor — a partir da
+  **saída** (a ponta livre mais baixa) e diz de cada troço:
+  - **o que é**: ramal individual (um aparelho), ramal (vários aparelhos), tubo de queda (vertical, com vários
+    aparelhos), coletor (deitado, depois de um tubo de queda) ou ventilação (o tubo de queda acima do último ramal);
+  - **os caudais**: o de descarga acumulado dos aparelhos que nele descarregam (bacia de retrete 90 l/min, lavatório,
+    bidé e chuveiro 30, banheira e máquinas 60) e o de cálculo, pela curva de simultaneidade;
+  - **o diâmetro mínimo**: o do aparelho no ramal individual (retrete 90 mm, lavatório e chuveiro 40 mm, lava-loiça e
+    máquinas 50 mm), 50 mm no tubo de queda, 100 mm no coletor, e nunca mais fino do que um tubo que nele descarrega;
+  - **a inclinação** dos troços deitados, a descer para a saída, entre 1 % e 4 %;
+  - **o enchimento**: o caudal de cálculo contra o que o tubo leva — a meia secção nos ramais e coletores, pela taxa
+    de ocupação no tubo de queda.
+- **Tabelas ▸ Instalações ▸ Esgotos: dimensionamento**: uma linha por troço, com a rede, o que é, os aparelhos, os
+  caudais, o diâmetro, a inclinação, o enchimento e o estado («OK», «fino para o que serve», «pouca inclinação
+  (< 1 %)», «sobe em vez de descer», «cheio: caudal acima da capacidade»…).
+- **Instalações ▸ Dim. esgotos** (ao lado de «Dim. águas», o antigo «Dimensionar»): dá a cada troço o menor diâmetro
+  que serve, num só Ctrl+Z. O tubo de queda fica com **um só diâmetro do pé ao topo**, e a ventilação com ele; as
+  curvas e os tês acompanham. Um tubo que já serve e não é mais grosso do que o preciso fica como está.
+- **Verificador**: quatro regras novas no pacote DR 23/95 (diâmetro mínimo, secção para o caudal, inclinação mínima e
+  máxima). No diâmetro e na secção há **Corrigir**, que dimensiona a rede desse tubo.
+- **Propriedades de um tubo de esgoto**: o que é, quantos aparelhos descarregam nele, os caudais, a inclinação, o
+  enchimento e ✓ ou ✗ com o defeito.
+- Catálogo: tubos PVC **Ø40, Ø75, Ø90, Ø110, Ø125, Ø160 e Ø200** (havia o Ø25, o Ø50 e o Ø100).
+- **Corrigido de caminho**: em «Propor águas e esgotos» o **chuveiro ficava sem esgoto**, sem aviso — o ralo fica
+  10 cm abaixo do pavimento e o tubo de queda proposto acabava 30 cm abaixo, sem espaço para o tê. O tubo de queda
+  proposto desce agora 50 cm e o chuveiro liga-se como as outras louças.
+- Os valores vieram de memória e estão marcados **por confirmar** (`docs/VALORES-A-CONFIRMAR.md`, ponto 11).
+- Por fazer: a ventilação secundária, as caixas de visita, o coletor até à rua desenhado sozinho, corrigir a
+  inclinação com um botão.
+- Testes: `tests/test_drainage.py` (12 testes) e a verificação `esgotos_dimensionados` na janela real.
+
 ## 0.636.0 — 2026-11-17
 
 - **Colorir por ▸ Diâmetro** (o último resto do capítulo F, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Nas

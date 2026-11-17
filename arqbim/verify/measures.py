@@ -1066,6 +1066,12 @@ MEASURES = {
     # (0.617) a water pipe's velocity (worked out with its network: kept on the subject)
     "pipe": {"velocidade": lambda ctx, s: s.props.get("velocidade")},
     "fixture": {"pressao": lambda ctx, s: s.props.get("pressao")},                  # (0.633: the water's, kPa)
+    # (0.637) a drain pipe (model/drain_calc.py): its diameter and the least asked of it (mm), its slope towards the
+    # outlet (%), how much of what it carries its design flow takes (%)
+    "drain": {"diametro": lambda ctx, s: s.props.get("diametro"),
+              "diametro_minimo": lambda ctx, s: s.props.get("diametro_minimo"),
+              "inclinacao_esgoto": lambda ctx, s: s.props.get("inclinacao"),
+              "enchimento": lambda ctx, s: s.props.get("enchimento")},
     # (0.631) a rainwater gutter (model/rain_calc.py): how much of its section the roof's water takes (%), its run's
     # downpipes and how many the run's water asks for
     "gutter": {"uso_caleira": lambda ctx, s: s.props.get("uso_caleira"),

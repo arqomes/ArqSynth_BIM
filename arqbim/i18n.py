@@ -5016,7 +5016,7 @@ _STRINGS = {
                         "Validation report saved to {f}: {n} cases, largest difference {d} %."),
     # (0.617) the water supply's sizing (DR 23/95)
     "act.size_water": ("Dimensionar águas", "Size the water pipes"),
-    "rib.short.size_water": ("Dimensionar", "Size"),
+    "rib.short.size_water": ("Dim. águas", "Size water"),
     "tip.size_water": ("Dá a cada tubo de água fria e quente o menor diâmetro em que o seu caudal de cálculo corre a "
                        "2,0 m/s ou menos (DR 23/95). Um passo de Ctrl+Z.",
                        "Gives each cold and hot water pipe the smallest diameter in which its design flow runs at "
@@ -5055,6 +5055,46 @@ _STRINGS = {
                               "coluna): os caudais de todos os troços são refeitos a partir daqui.",
                               "This pipe's free end becomes where the water comes into the network: every stretch's "
                               "flow is worked out again from here."),
+    # (0.637) the drains' sizing (DR 23/95)
+    "act.size_drains": ("Dimensionar esgotos", "Size the drains"),
+    "rib.short.size_drains": ("Dim. esgotos", "Size drains"),
+    "tip.size_drains": ("Dá a cada tubo de esgoto o menor diâmetro que serve: o do aparelho no ramal individual, o "
+                        "caudal de cálculo a meia secção nos ramais e coletores, a taxa de ocupação no tubo de queda "
+                        "(um só diâmetro do pé ao topo, com a ventilação), nunca mais fino do que o que nele "
+                        "descarrega (DR 23/95). Um passo de Ctrl+Z.",
+                        "Gives each drain pipe the thinnest diameter that serves: its fixture's on a branch of one, "
+                        "the design flow half full on branches and collectors, the occupation rate on a stack (one "
+                        "diameter from foot to top, with its vent), never thinner than what drains into it. One undo "
+                        "step."),
+    "info.size_drains": ("Esgotos dimensionados: {n} tubo(s) mudaram de diâmetro. A tabela «Esgotos: dimensionamento» "
+                         "tem o caudal, o diâmetro, a inclinação e o enchimento de cada troço.",
+                         "Drains sized: {n} pipe(s) changed diameter. The table «Drains: sizing» has each stretch's "
+                         "flow, diameter, slope and filling."),
+    "info.size_drains_slopes": ("{n} troço(s) com a inclinação fora de 1 % a 4 % (ou a subir): o diâmetro não o "
+                                "resolve — veja a coluna Estado da tabela.",
+                                "{n} stretch(es) with a slope outside 1 % to 4 % (or rising): a diameter does not "
+                                "mend it — see the table's Status column."),
+    "info.size_drains_full": ("{n} troço(s) continuam cheios: precisam de um tubo maior do que o catálogo tem.",
+                              "{n} stretch(es) still full: they need a bigger pipe than the catalogue has."),
+    "info.size_drains_unknown": ("{n} rede(s) por calcular: sem uma ponta livre por onde a água sai, ou em anel.",
+                                 "{n} network(s) not worked out: no free end for the water to leave by, or a ring."),
+    "info.size_drains_none": ("Não há tubos de esgoto. Ponha as louças e use «Propor águas e esgotos».",
+                              "There are no drain pipes. Place the fixtures and use «Propose water»."),
+    "props.drain": ("Esgoto", "Drain"), "props.drain_serves": ("Descarregam nele", "Drain through it"),
+    "sched.cat.drains": ("Esgotos: dimensionamento", "Drains: sizing"),
+    "sched.col.drain_role": ("Troço", "Stretch"),
+    "sched.col.qa_min": ("Caudal acumulado", "Accumulated flow"),
+    "sched.col.qc_min": ("Caudal de cálculo", "Design flow"),
+    "sched.col.slope_pct": ("Inclinação", "Slope"), "sched.col.fill": ("Enchimento", "Filling"),
+    "drain.role.single": ("ramal individual", "single branch"), "drain.role.branch": ("ramal", "branch"),
+    "drain.role.stack": ("tubo de queda", "stack"), "drain.role.collector": ("coletor", "collector"),
+    "drain.role.vent": ("ventilação", "vent"),
+    "drain.thin": ("fino para o que serve", "too thin for what it serves"),
+    "drain.narrows": ("mais fino do que o tubo que nele descarrega", "thinner than a pipe draining into it"),
+    "drain.rises": ("sobe em vez de descer", "rises instead of falling"),
+    "drain.flat": ("pouca inclinação (< 1 %)", "too flat (< 1 %)"),
+    "drain.steep": ("inclinação a mais (> 4 %)", "too steep (> 4 %)"),
+    "drain.full": ("cheio: caudal acima da capacidade", "full: flow over what it carries"),
     "sched.cat.water": ("Águas: dimensionamento", "Water: sizing"),
     "sched.col.system_name": ("Rede", "Network"), "sched.col.fixtures_n": ("Aparelhos", "Fixtures"),
     "sched.col.qa": ("Caudal acumulado", "Accumulated flow"), "sched.col.qc": ("Caudal de cálculo", "Design flow"),

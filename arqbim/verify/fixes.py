@@ -141,6 +141,25 @@ def _pipe(doc, finding):
     return t("verify.fix.pipe", d="{:.0f}".format(spec.profile[0] * 1000.0)), do
 
 
+def _drain(doc, finding):
+    """(0.637) A drain pipe too thin or too full: its network sized («Dimensionar esgotos», for its pipes only) — when
+    that changes this pipe."""
+    from ..ifc import catalog
+    from ..model import bim, drain_calc
+    guid = finding.subject.id
+    row, net = drain_calc.of_pipe(doc, guid)
+    if row is None or net["why"]:
+        return None
+    specs = [(catalog.BY_KEY[k].profile[0], catalog.BY_KEY[k]) for k in drain_calc.SIZES if k in catalog.BY_KEY]
+    if guid not in drain_calc.sizes(net, specs):
+        return None                                     # (the best the catalogue has already)
+    pipes = set(net["pipes"])
+
+    def do():
+        bim.size_drains(doc, pipes=pipes)
+    return t("verify.fix.drains"), do
+
+
 def _downpipes(doc, finding):
     """(0.631) A run of gutters with too few downpipes (or none): this gutter given one at each end — when it has not
     both already."""
@@ -169,6 +188,8 @@ def fix_for(doc, finding):
         return _wall_sound(doc, finding)
     if finding.status == "fail" and rule.measure == "tubos_queda" and finding.subject.kind == "gutter":   # (0.631)
         return _downpipes(doc, finding)
+    if finding.status == "fail" and rule.measure in ("diametro", "enchimento") and finding.subject.kind == "drain":
+        return _drain(doc, finding)                                                                   # (0.637)
     if finding.status == "fail" and rule.measure == "velocidade" and finding.subject.kind == "pipe":
         return _pipe(doc, finding)
     # (0.614) a fire resistance short or not given: the one asked for, recorded

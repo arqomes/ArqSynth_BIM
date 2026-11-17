@@ -1274,6 +1274,9 @@ def remove_electrical_proposal(doc, storey=None):
 
 
 WATER_CLASSES = ("IfcPipeSegment", "IfcPipeFitting")
+# (0.637) how far under the floor a proposed stack goes: room under it for the branch of a floor drain (a shower's,
+# 10 cm under the floor and falling 2 %) to join it with its tee — at 0,30 the shower was left with no drain
+STACK_FOOT = 0.50
 
 
 def propose_water(doc, storey=None):
@@ -1311,7 +1314,7 @@ def apply_water_proposal(doc, plan, storey=None):
             stack = catalog.BY_KEY["tubo_100"]
             g = ifc.add_segment(stack, p["stack"], p["stack"], max(levels) + WALL_HEIGHT,
                                 "{} {}".format(word, ifc.count("IfcPipeSegment") + 1), language, storey=storey,
-                                end_z=level - 0.30).GlobalId
+                                end_z=level - STACK_FOOT).GlobalId
             ifc.set_system([g], "sewage" if p["sewage"] else "waste", language)
             only.add(g)
             for key, line, z in (("cold", p["cold"], wp.COLD_Z), ("hot", p["hot"], wp.HOT_Z)):
@@ -3679,6 +3682,30 @@ def size_water(doc, pipes=None):
                 continue
             set_type(doc, guid, spec)
             changed += 1
+    doc.join_since(mark)
+    return changed, unknown
+
+
+def size_drains(doc, pipes=None):
+    """(0.637) «Dimensionar esgotos»: each pipe of the sewage and waste water networks (or only `pipes`) given the
+    thinnest diameter that serves (model/drain_calc.sizes: its fixture's, what drains into it, its design flow; a
+    stack one diameter from foot to top, its ventilation with it). One undo step. Returns (how many changed, how many
+    networks could not be worked out)."""
+    from . import drain_calc
+    specs = [(catalog.BY_KEY[k].profile[0], catalog.BY_KEY[k]) for k in drain_calc.SIZES if k in catalog.BY_KEY]
+    changed, unknown = 0, 0
+    mark = doc.undo_mark()
+    todo = {}
+    for net in list(drain_calc.networks(doc)):
+        if net["why"]:
+            unknown += 1
+            continue
+        todo.update(drain_calc.sizes(net, specs))
+    for guid, spec in todo.items():
+        if (pipes is not None and guid not in pipes) or doc.get(guid) is None:
+            continue
+        set_type(doc, guid, spec)
+        changed += 1
     doc.join_since(mark)
     return changed, unknown
 

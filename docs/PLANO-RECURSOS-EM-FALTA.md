@@ -273,6 +273,11 @@ Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores �
    - Caudais de descarga, ramais pelo aparelho, tubos de queda pela taxa de ocupação, coletores pela inclinação e
      pelo enchimento.
    - Os mesmos botões e cores.
+   (0.637.0: cada rede lida das ligações a partir da saída; cada troço é ramal individual, ramal, tubo de queda ou
+   coletor; diâmetro mínimo, inclinação 1–4 % e enchimento; a tabela «Esgotos: dimensionamento», quatro regras no
+   Verificador com «Corrigir», «Instalações ▸ Dimensionar esgotos», as Propriedades do tubo; tubos PVC Ø40 a Ø200 no
+   catálogo; a proposta de águas passa a ligar o chuveiro ao tubo de queda. Faltam: a ventilação secundária, as
+   caixas de visita, o coletor até à rua desenhado sozinho, corrigir a inclinação com um botão)
 5. **Águas pluviais.** (0.631.0: a área de cada calha lida do telhado, o caudal pela região pluviométrica, a
    capacidade de caleiras e tubos de queda, a tabela, as regras e o Corrigir; faltam as coberturas planas, o diâmetro
    dos tubos à escolha e a memória descritiva)

@@ -91,7 +91,7 @@ PANELS = {
     "services": (("select", ("select",)),
                  ("hvac", ("duct", ("air_terminal", "equipment"))),
                  ("water", ("pipe", "fixture", ("connect_network", "water_proposal", "remove_water_proposal"),
-                            "size_water")),                                          # (0.617: «Dimensionar»)
+                            "size_water", "size_drains")),                 # (0.617: «Dimensionar»; 0.637: esgotos)
                  ("electrical", ("electrical", "conduit", ("light", "new_circuit", "route_circuits"),
                                  ("electrical_proposal", "remove_electrical_proposal", "electrical_check"),
                                  "size_circuits", "electrical_sheet")),              # (0.618: «Dimensionar»; 0.630)

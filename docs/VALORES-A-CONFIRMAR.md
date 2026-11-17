@@ -265,3 +265,31 @@ Valores habituais do programa, não de um regulamento: conferir com o técnico r
 | Escalões de potência contratada (monofásico, 230 V) | 1,15 · 2,3 · 3,45 · 4,6 · 5,75 · 6,9 · 10,35 · 13,8 · 17,25 · 20,7 kVA |
 
 Por conferir também: as potências mínimas por tipologia de habitação e a passagem a trifásico.
+
+## 11. Esgotos — dimensionamento (pacote «DR 23/95», `arqbim/core/drainage.py`, `arqbim/model/drain_calc.py`)
+
+Conferir no **Decreto Regulamentar n.º 23/95**, título V (drenagem predial de águas residuais) e anexos XIV a XVII.
+
+| O quê | Valor |
+|---|---|
+| Caudal de descarga da bacia de retrete | 90 l/min |
+| Caudal de descarga do lavatório, bidé, chuveiro, lava-loiça | 30 l/min |
+| Caudal de descarga da banheira, máquina de lavar roupa, máquina de lavar loiça | 60 l/min |
+| Diâmetro mínimo do ramal individual da bacia de retrete | 90 mm |
+| Diâmetro mínimo do ramal individual do lavatório, bidé, chuveiro, banheira | 40 mm |
+| Diâmetro mínimo do ramal individual do lava-loiça e das máquinas | 50 mm |
+| Caudal de cálculo | Qc = 7,3497 × Qa^0,5352 (l/min), nunca acima de Qa |
+| Inclinação dos ramais de descarga e dos coletores prediais | 10 a 40 mm/m (1 % a 4 %) |
+| Ramais não individuais e coletores | escoamento a meia secção, Manning-Strickler |
+| Rugosidade K do PVC (betão 75; grés e metal 90) | 120 m^(1/3)/s |
+| Tubo de queda | D = 4,4205 × Qc^(3/8) × ts^(−5/8) (D em mm, Qc em l/min) |
+| Taxa de ocupação ts sem ventilação secundária | 1/3 até 50 mm · 1/4 até 75 · 1/5 até 100 · 1/6 até 125 · 1/7 acima |
+| Diâmetro mínimo do tubo de queda | 50 mm, e nunca abaixo do maior ramal que nele descarrega |
+| Diâmetro mínimo do coletor predial | 100 mm |
+| Diâmetro interior do tubo de PVC (EN 1329) | Ø40 → 34 · Ø50 → 44 · Ø75 → 69 · Ø90 → 84 · Ø100 → 93,6 · Ø110 → 103,6 · Ø125 → 118,6 · Ø160 → 153,6 · Ø200 → 192,2 mm |
+
+Escolhas do programa, não do regulamento: o ramal individual é verificado só pelo diâmetro mínimo do aparelho (não pela
+capacidade a secção cheia nem pela distância ao tubo de queda); o pedaço que sai do aparelho (a cauda do sifão) fica
+fora da regra das inclinações; um troço vertical só é «tubo de queda» com mais de um aparelho. Por conferir também:
+quando é obrigatória a ventilação secundária, as caixas de visita e as câmaras de ramal de ligação, que o programa
+ainda não verifica.
