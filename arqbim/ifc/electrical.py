@@ -25,6 +25,21 @@ POINTS = {
     "board": ("IfcElectricDistributionBoard", "DISTRIBUTIONBOARD", (0.40, 0.12, 0.50), 1.50, "ELECTRICAL"),
     "junction_box": ("IfcJunctionBox", "POWER", (0.10, 0.05, 0.10), 2.30, "ELECTRICAL"),
 }
+# (0.641) fire safety equipment, put and drawn as the electrical points are — an extinguisher (its handle 1,20 m up),
+# a hose reel, a manual call point, a siren, a smoke detector, an emergency light, an exit sign. Their last item: the
+# system of their cable's port, None for what has no cable.
+FIRE = ("extinguisher", "hose_reel", "alarm_button", "siren", "smoke_detector", "emergency_light", "exit_sign")
+POINTS.update({
+    "extinguisher": ("IfcFireSuppressionTerminal", "USERDEFINED", (0.16, 0.16, 0.50), 0.95, None),
+    "hose_reel": ("IfcFireSuppressionTerminal", "HOSEREEL", (0.65, 0.20, 0.65), 1.30, None),
+    "alarm_button": ("IfcAlarm", "MANUALPULLBOX", (0.10, 0.04, 0.10), 1.40, "SIGNAL"),
+    "siren": ("IfcAlarm", "SIREN", (0.12, 0.08, 0.12), 2.20, "SIGNAL"),
+    "smoke_detector": ("IfcSensor", "SMOKESENSOR", (0.10, 0.10, 0.05), 2.50, "SIGNAL"),
+    "emergency_light": ("IfcLightFixture", "SECURITYLIGHTING", (0.30, 0.08, 0.12), 2.30, "LIGHTING"),
+    "exit_sign": ("IfcDiscreteAccessory", "USERDEFINED", (0.30, 0.03, 0.15), 2.20, None),
+})
+OBJECT_TYPES = {"extinguisher": "FIREEXTINGUISHER", "exit_sign": "SAFETYSIGN"}      # (IFC's ObjectType, USERDEFINED)
+FIRE_CLASSES = tuple(sorted({POINTS[k][0] for k in FIRE}))
 SYMBOL = 2.0                # mm on paper: a point's symbol's size (its radius)
 
 
@@ -64,7 +79,48 @@ def point_symbol(kind, back, angle, mm):
     elif kind == "junction_box":
         q = [p(-r * 0.6, 0.0), p(r * 0.6, 0.0), p(r * 0.6, r * 1.2), p(-r * 0.6, r * 1.2)]
         lines += list(zip(q, q[1:] + q[:1])) + [(q[0], q[2]), (q[1], q[3])]
+    elif kind in FIRE:                                  # (0.641)
+        _fire_symbol(kind, p, r, lines, solids)
     return lines, solids
+
+
+def _fire_symbol(kind, p, r, lines, solids):
+    """(0.641) A fire equipment's plan symbol, in front of its wall (p(u, v): u along the wall, v out of it; r its
+    size): an extinguisher — a circle with a filled triangle; a hose reel — a square with a circle in it; a call
+    point — a square with a filled dot; a siren — a filled horn; a smoke detector — a circle with a zigzag; an
+    emergency light — a rectangle, half of it filled; an exit sign — a rectangle with an arrow."""
+    def ring(cu, cv, k, n=17):
+        pts = [p(cu + k * math.cos(a), cv + k * math.sin(a)) for a in np.linspace(0.0, 2 * math.pi, n)]
+        return list(zip(pts, pts[1:]))
+
+    def box(u0, v0, u1, v1):
+        q = [p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1)]
+        return q, list(zip(q, q[1:] + q[:1]))
+
+    if kind == "extinguisher":
+        lines += ring(0.0, r, r)
+        solids.append([p(-r * 0.55, r * 1.35), p(r * 0.55, r * 1.35), p(0.0, r * 0.4)])
+    elif kind == "hose_reel":
+        lines += box(-r, 0.0, r, 2 * r)[1] + ring(0.0, r, r * 0.7)
+    elif kind == "alarm_button":
+        lines += box(-r * 0.8, 0.0, r * 0.8, r * 1.6)[1]
+        solids.append([p(r * 0.35 * math.cos(a), r * 0.8 + r * 0.35 * math.sin(a))
+                       for a in np.linspace(0.0, 2 * math.pi, 13)[:-1]])
+    elif kind == "siren":
+        solids.append([p(-r * 0.3, 0.0), p(r * 0.3, 0.0), p(r, r * 1.6), p(-r, r * 1.6)])
+        lines += [(p(-r, r * 1.6), p(r, r * 1.6))]
+    elif kind == "smoke_detector":
+        lines += ring(0.0, r, r)
+        zig = [p(-r * 0.6, r), p(-r * 0.3, r * 1.35), p(0.0, r * 0.65), p(r * 0.3, r * 1.35), p(r * 0.6, r)]
+        lines += list(zip(zig, zig[1:]))
+    elif kind == "emergency_light":
+        q, edges = box(-r * 1.3, 0.0, r * 1.3, r * 1.1)
+        lines += edges
+        solids.append([q[0], p(0.0, 0.0), p(0.0, r * 1.1), q[3]])
+    elif kind == "exit_sign":
+        lines += box(-r * 1.4, 0.0, r * 1.4, r * 1.1)[1]
+        lines += [(p(-r * 0.9, r * 0.55), p(r * 0.9, r * 0.55)), (p(r * 0.9, r * 0.55), p(r * 0.45, r * 0.85)),
+                  (p(r * 0.9, r * 0.55), p(r * 0.45, r * 0.25))]
 
 
 class ElectricalMixin:
@@ -75,6 +131,8 @@ class ElectricalMixin:
         cls, predefined, (w, d, h), usual, system = POINTS[kind]
         height = usual if height is None else float(height)
         point = api.root.create_entity(f, ifc_class=cls, name=name, predefined_type=predefined)
+        if kind in OBJECT_TYPES:                        # (0.641: what a USERDEFINED one is)
+            point.ObjectType = OBJECT_TYPES[kind]
         m = fixture_frame(np.asarray(back, dtype=float), angle)
         self._place(point, m)
         centre = f.createIfcAxis2Placement2D(f.createIfcCartesianPoint((0.0, float(d / 2 * u))), None)
@@ -88,6 +146,8 @@ class ElectricalMixin:
         api.spatial.assign_container(f, products=[point], relating_structure=container)
         self._mark(point, "electrical")
         self._set_params(point, {"Ponto": kind, "Angulo": float(angle), "Altura": height})
+        if system is None:                              # (0.641: an extinguisher, a sign… — no cable)
+            return point
         port = api.system.add_port(f, element=point)
         port.Name, port.PredefinedType, port.SystemType = "cable", "CABLE", system
         port.FlowDirection = "SOURCE" if kind == "board" else "SINK"

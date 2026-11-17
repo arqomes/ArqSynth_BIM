@@ -4915,8 +4915,8 @@ _STRINGS = {
                            "are in no dwelling; «—»: nothing asked. To see them in the plan: Analyse ▸ Ways out."),
     "fsheet.missing": ("O que este documento não tem", "What this document does not have"),
     "fsheet.missing_text": ("As outras utilizações-tipo e o efetivo; a compartimentação e as portas corta-fogo; a "
-                            "reação ao fogo dos materiais; os equipamentos (extintores, sinalização, iluminação de "
-                            "emergência, deteção); as larguras em unidades de passagem; os acessos dos bombeiros. O "
+                            "reação ao fogo dos materiais; a verificação da iluminação de emergência, da sinalização "
+                            "e da deteção; as larguras em unidades de passagem; os acessos dos bombeiros. O "
                             "projeto ou a ficha de segurança são do técnico responsável.",
                             "The other use-types and the number of people; compartments and fire doors; the "
                             "materials' reaction to fire; the equipment (extinguishers, signs, emergency lighting, "
@@ -5054,6 +5054,55 @@ _STRINGS = {
                               "coluna): os caudais de todos os troços são refeitos a partir daqui.",
                               "This pipe's free end becomes where the water comes into the network: every stretch's "
                               "flow is worked out again from here."),
+    # (0.641) fire safety equipment
+    "point.extinguisher": ("Extintor", "Fire extinguisher"), "elem.point.extinguisher": ("Extintor", "Extinguisher"),
+    "point.hose_reel": ("Boca de incêndio (carretel)", "Hose reel"), "elem.point.hose_reel": ("Carretel", "Hose reel"),
+    "point.alarm_button": ("Botão de alarme", "Manual call point"),
+    "elem.point.alarm_button": ("Botão de alarme", "Call point"),
+    "point.siren": ("Sirene", "Siren"), "elem.point.siren": ("Sirene", "Siren"),
+    "point.smoke_detector": ("Detetor de fumo", "Smoke detector"),
+    "elem.point.smoke_detector": ("Detetor", "Detector"),
+    "point.emergency_light": ("Iluminação de emergência", "Emergency light"),
+    "elem.point.emergency_light": ("Luz de emergência", "Emergency light"),
+    "point.exit_sign": ("Sinal de saída", "Exit sign"), "elem.point.exit_sign": ("Sinal de saída", "Exit sign"),
+    "tool.fire_equipment": ("Equipamento de incêndio", "Fire equipment"),
+    "cmd.fire_equipment": ("Equipamento de incêndio", "Fire equipment"),
+    "cmd.fire_proposal": ("Proposta de equipamentos de incêndio", "Fire equipment proposal"),
+    "act.fire_proposal": ("Propor equipamentos de incêndio", "Propose fire equipment"),
+    "tip.fire_proposal": ("Para os ambientes deste pavimento que não são de um fogo (zonas comuns, comércio, serviços, "
+                          "garagem): um sinal de saída e uma luz de emergência por cima de cada porta para o exterior, "
+                          "uma luz de emergência a meio de cada ambiente e os extintores que o piso pede (um por cada "
+                          "200 m², dois no mínimo, nenhuma porta a mais de 15 m de um). Um passo de Ctrl+Z; «Tirar a "
+                          "proposta» retira tudo.",
+                          "For this storey's rooms that are not of a dwelling: an exit sign and an emergency light "
+                          "over each door out, an emergency light in the middle of each room and the extinguishers "
+                          "the storey asks for. One undo step; «Remove the proposal» takes it all away."),
+    "act.remove_fire_proposal": ("Tirar a proposta de incêndio", "Remove the fire proposal"),
+    "tip.remove_fire_proposal": ("Retira os equipamentos de incêndio propostos neste pavimento (os postos à mão ficam).",
+                                 "Takes away this storey's proposed fire equipment (what was put by hand stays)."),
+    "info.fire_proposal": ("Equipamentos de incêndio propostos: {e} extintor(es), {s} sinal(is) de saída e {l} luz(es) "
+                           "de emergência. A tabela «Segurança contra incêndio: equipamentos» tem a contagem.",
+                           "Fire equipment proposed: {e} extinguisher(s), {s} exit sign(s) and {l} emergency "
+                           "light(s). The table «Fire safety: equipment» has the count."),
+    "info.fire_proposal_none": ("Nada a propor: neste pavimento todos os ambientes são de habitação (dentro dos fogos "
+                                "o regulamento não pede equipamentos), ou já têm tudo. Pode pôr à mão com «Equipamento "
+                                "de incêndio».",
+                                "Nothing to propose: every room of this storey is of a dwelling (nothing is asked "
+                                "inside them), or they have it all already. Put by hand with «Fire equipment»."),
+    "info.fire_removed": ("{n} equipamento(s) de incêndio da proposta retirado(s).",
+                          "{n} proposed fire equipment taken away."),
+    "info.fire_removed_none": ("Não há proposta de incêndio neste pavimento.", "No fire proposal on this storey."),
+    "sched.cat.fire_equipment": ("Segurança contra incêndio: equipamentos", "Fire safety: equipment"),
+    "sched.col.floor_name": ("Piso", "Storey"), "sched.col.asked": ("Pedido", "Asked"),
+    "fsheet.equipment": ("Equipamentos", "Equipment"),
+    "fsheet.equipment_note": ("Os extintores contam-se nos compartimentos que não são de um fogo: um por cada 200 m² "
+                              "de pavimento do piso, dois no mínimo, e a 15 m no máximo de cada porta. A iluminação "
+                              "de emergência, a sinalização, a deteção e as bocas de incêndio dependem da "
+                              "utilização-tipo e da categoria de risco: aqui só se contam.",
+                              "Extinguishers are counted in the rooms that are not of a dwelling: one for each 200 m² "
+                              "of the storey's floor, two at the least, and 15 m at the most from each door. "
+                              "Emergency lighting, signs, detection and hose reels depend on the use-type and risk "
+                              "category: here they are only counted."),
     # (0.639) the glazed openings' solar factor (REH)
     "solar.protection.none": ("nenhuma", "none"),
     "solar.protection.auto": ("pelo desenho do tipo", "as its type is drawn"),

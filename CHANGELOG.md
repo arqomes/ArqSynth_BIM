@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.641.0 — 2026-11-17
+
+- **Equipamentos de segurança contra incêndio** (capítulo D, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+- **Sete equipamentos novos**, em **Analisar ▸ Equipamento de incêndio**: extintor, boca de incêndio (carretel),
+  botão de alarme, sirene, detetor de fumo, iluminação de emergência e sinal de saída. Põem-se como uma tomada —
+  encostados à face de uma parede, à altura habitual de cada um (o extintor com o manípulo a 1,20 m) — e têm o seu
+  **símbolo na planta**, a vermelho, no ecrã e nas folhas.
+- **Analisar ▸ Propor equipamentos de incêndio**: para os ambientes do pavimento que **não são de um fogo** (zonas
+  comuns, comércio, serviços, garagem) põe, num só Ctrl+Z:
+  - um sinal de saída e uma luz de emergência por cima de cada porta para o exterior;
+  - uma luz de emergência a meio de cada ambiente, no teto;
+  - os extintores que o piso pede, primeiro junto às portas, depois onde ficam mais longe uns dos outros.
+  «Tirar a proposta de incêndio» retira tudo o que foi proposto; o que foi posto à mão fica.
+- **Verificador** (pacote SCIE), com **Corrigir** nas duas:
+  - número de extintores por piso: um por cada 200 m² de pavimento, dois no mínimo;
+  - distância da porta de cada compartimento ao extintor mais próximo: 15 m no máximo.
+- **Tabelas ▸ Regulamentos ▸ Segurança contra incêndio: equipamentos**: a contagem por piso, com os extintores
+  pedidos e «Cumpre» / «Não cumpre».
+- **Dados para a ficha de segurança**: secção nova «Equipamentos».
+- Dentro dos fogos de habitação o regulamento não pede equipamentos: numa moradia a proposta não põe nada e diz
+  porquê.
+- Os botões de alarme, as sirenes, os detetores e as bocas de incêndio dependem da utilização-tipo e da categoria de
+  risco: põem-se à mão e contam-se, mas ainda não são propostos nem verificados. O mesmo para a iluminação de
+  emergência e a sinalização: são propostas, mas não verificadas.
+- A distância ao extintor mede-se em linha reta (o caminho real pode ser mais comprido).
+- Os valores vieram de memória e estão por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 4).
+- Testes: `tests/test_fire_equipment.py` (10 testes) e a verificação `equipamentos_incendio` na janela real.
+
 ## 0.640.0 — 2026-11-17
 
 - **Palas e sombras nos vãos envidraçados** (capítulo B, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md` — o que

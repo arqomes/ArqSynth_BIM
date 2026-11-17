@@ -68,6 +68,8 @@ CATEGORIES = {
     "rcd": ((), ("ler", "waste_name", "volume", "tonnes")),
     # (0.617) the water supply's sizing: a line a pipe (its flows, its diameter, its velocity)
     "water": ((), ("name", "system_name", "fixtures_n", "qa", "qc", "dn", "velocity", "head_loss", "status")),
+    # (0.641) the fire safety equipment: a line a kind and storey (the extinguishers against what is asked)
+    "fire_equipment": ((), ("floor_name", "item", "count", "asked", "status")),
     # (0.638) the hot water: a line a heater (its dwelling's occupants, what is asked, what it has); a line a fixture
     # with hot water (the pipes from the heater: their length, their water, the wait)
     "hot_water": ((), ("name", "heater_kind", "dwelling_name", "people", "daily_l", "energy_kwh", "fixtures_n",
@@ -92,12 +94,13 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "thermal", "sound", "keynotes", "phases", "rcd",
+         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "thermal", "sound", "fire_equipment", "keynotes", "phases", "rcd",
          "options", "other")
 ROOMS = ("rooms", "finishes")
 # (0.633) the tables read from the rooms and the Verifier's settings (a zone, a region, a pressure), not only from the
 # elements listed: brought up to date at any change of the document
-READ_FROM_SETTINGS = ("thermal", "sound", "rain", "water_pressure", "hot_water")      # (0.638: its dwelling)
+READ_FROM_SETTINGS = ("thermal", "sound", "rain", "water_pressure", "hot_water",        # (0.638: its dwelling)
+                      "fire_equipment")                                                 # (0.641: the rooms outside them)
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
 SUMMED = {"length", "area", "volume", "power", "conduit", "metres", "projected", "pieces", "tiles", "cut", "caps",
@@ -235,6 +238,8 @@ def counts(doc):
     from . import rain_calc                            # (0.631)
     out["rain"] = len(rain_calc.gutters(doc))
     out["water_pressure"] = sum(len(net["fixtures"]) for net in water_calc.networks(doc))   # (0.633)
+    from . import fire_equipment                       # (0.641)
+    out["fire_equipment"] = len(fire_equipment.rows(doc))
     from . import hot_water                            # (0.638)
     out["hot_water"] = len(hot_water.heaters(doc))
     out["hot_wait"] = sum(len(net["fixtures"]) for net in water_calc.networks(doc)
@@ -651,6 +656,9 @@ def rows(doc, category, all_options=False):
     if category == "water_pressure":                   # (0.633)
         from . import water_calc
         return water_calc.pressure_rows(doc)
+    if category == "fire_equipment":                   # (0.641)
+        from . import fire_equipment
+        return fire_equipment.rows(doc)
     if category in ("hot_water", "hot_wait"):          # (0.638)
         from . import hot_water
         return hot_water.rows(doc) if category == "hot_water" else hot_water.wait_rows(doc)

@@ -160,6 +160,20 @@ def _drain(doc, finding):
     return t("verify.fix.drains"), do
 
 
+def _fire_equipment(doc, finding):
+    """(0.641) A storey short of extinguishers, or a room's door too far from one: the fire proposal for that storey
+    (model/fire_equipment.propose) — when it has something to put."""
+    from ..model import bim
+    storey = finding.subject.storey
+    items = bim.propose_fire(doc, storey)
+    if not any(kind == "extinguisher" for kind, _p, _i, _h in items):
+        return None
+
+    def do():
+        bim.apply_fire_proposal(doc, bim.propose_fire(doc, storey), storey)
+    return t("verify.fix.fire"), do
+
+
 def _solar(doc, finding):
     """(0.639) A glazed opening over the REH's solar factor: a light roller shutter outside, said on this window —
     when that is enough."""
@@ -225,6 +239,8 @@ def fix_for(doc, finding):
         return _wall_sound(doc, finding)
     if finding.status == "fail" and rule.measure == "tubos_queda" and finding.subject.kind == "gutter":   # (0.631)
         return _downpipes(doc, finding)
+    if finding.status == "fail" and rule.measure in ("extintores", "distancia_extintor"):                 # (0.641)
+        return _fire_equipment(doc, finding)
     if finding.status == "fail" and rule.measure == "fator_solar" and finding.subject.kind == "window":   # (0.639)
         return _solar(doc, finding)
     if finding.status == "fail" and rule.measure == "capacidade" and finding.subject.kind == "heater":   # (0.638)

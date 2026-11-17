@@ -213,7 +213,11 @@ Fonte: DL 220/2008 (alterado pelos DL 224/2015 e 95/2019) e RT-SCIE (Portaria 15
    - Impasses e distâncias máximas comparadas com o regulamento; número de saídas pelo efetivo.
    - Largura em unidades de passagem (1 UP, 2 UP…) nas portas e corredores; sentido de abertura das portas.
    - A linha que falha fica vermelha. Mexe-se uma parede e a linha refaz-se.
-4. **Equipamentos, com proposta automática (removível, como a da elétrica):**
+4. **Equipamentos, com proposta automática (removível, como a da elétrica):** (0.641.0: os sete equipamentos com
+   símbolo na planta, a proposta para os ambientes fora dos fogos — sinais de saída, luzes de emergência e
+   extintores —, as duas regras dos extintores com «Corrigir», a tabela e a secção da ficha. Faltam: propor e
+   verificar a deteção, o alarme e as bocas de incêndio pela utilização-tipo e categoria; verificar a iluminação de
+   emergência e a sinalização; a distância ao extintor pelo caminho real)
    - extintores, sinalização e iluminação de emergência, deteção, botões de alarme, bocas de incêndio;
    - classes IFC `IfcFireSuppressionTerminal`, `IfcAlarm`, `IfcSensor`, `IfcLightFixture` (emergência);
    - símbolos normalizados na planta.

@@ -27,7 +27,8 @@ def data(doc):
     """What the sheet says, as a dict: "use", "category" ("1"…"4" or ""), "height" (m, of the highest storey over the
     reference plane), "below" (storeys under it), "storeys"; "structure": [(kind, how many, how many declare enough,
     how many short, how many with none, the minutes asked)]; "routes": [(storey name, room name, metres or None,
-    ways out, the most allowed or None, ok)]; "exits": {storey name: (doors out, stairs)}; "country"."""
+    ways out, the most allowed or None, ok)]; "exits": {storey name: (doors out, stairs)}; "country"; (0.641)
+    "equipment": [(storey name, what, how many, asked («≥ 2» or ""), status)]."""
     from ..verify import check, project, reader
     from . import escape_routes
     settings = project.settings(doc)
@@ -59,6 +60,9 @@ def data(doc):
         for guid, kind in route.reach:                      # (every way out its rooms reach: not only the nearest)
             (doors if kind == "door" else stairs).add(guid)
     out["exits"] = {storey: (len(d), len(s)) for storey, (d, s) in out["exits"].items()}
+    from . import fire_equipment                            # (0.641) the equipment: what is there, what is asked
+    out["equipment"] = [(r["floor_name"], r["item"], r["count"], r["asked"], r["status"])
+                        for r in fire_equipment.rows(doc)]
     return out
 
 
@@ -111,6 +115,16 @@ def report_html(doc, version=""):
                 esc(storey), esc(room), esc(distance), ways, esc(_number(most, 0) + " m" if most is not None else "—"),
                 "ok" if ok else "falha", esc(verdict)))
         parts.append("</table><p>{}</p>".format(esc(t("fsheet.routes_note"))))
+    if found["equipment"]:                                  # (0.641)
+        parts.append("<h2>{}</h2>".format(esc(t("fsheet.equipment"))))
+        parts.append("<table><tr>" + "".join("<th>{}</th>".format(esc(t(k))) for k in (
+            "sched.col.floor_name", "sched.col.item", "sched.col.count", "sched.col.asked", "fsheet.col.check"))
+            + "</tr>")
+        for storey, item, count, asked, status in found["equipment"]:
+            parts.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td class='{}'>{}</td></tr>".format(
+                esc(storey), esc(item), count, esc(asked or "—"),
+                "falha" if status == t("sound.fail") else "ok", esc(status or "—")))
+        parts.append("</table><p>{}</p>".format(esc(t("fsheet.equipment_note"))))
     parts.append("<h2>{}</h2><p>{}</p>".format(esc(t("fsheet.missing")), esc(t("fsheet.missing_text"))))
     parts.append("</body></html>")
     return "".join(parts)

@@ -3170,6 +3170,7 @@ TOOL_ICONS = {"select": select_icon, "line": line_icon, "rectangle": rectangle_i
               "curtain_wall": curtain_wall_icon, "ceiling": ceiling_icon, "wall_finish": wall_finish_icon,
               "light": light_icon, "draft": draft_icon, "detail": detail_icon, "air_terminal": air_terminal_icon,
               "equipment": equipment_icon, "fixture": fixture_icon, "electrical": electrical_icon,
+              "fire_equipment": electrical_icon,                                              # (0.641: art_icons draws it)
               "conduit": conduit_icon, "circle": circle_icon, "offset": offset_icon, "scale": scale_icon,
               "calibrate_image": calibrate_image_icon, "terrain": terrain_icon, "platform": platform_icon,
               "terrain_ramp": ramp_icon,                                                      # (0.205)

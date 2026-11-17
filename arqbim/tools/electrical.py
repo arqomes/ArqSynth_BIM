@@ -6,7 +6,7 @@ import numpy as np
 
 from ..core.units import format_length
 from ..i18n import decimal_sep, t
-from ..ifc.electrical import POINTS, point_symbol
+from ..ifc.electrical import FIRE, POINTS, point_symbol
 from ..ifc.sanitary import fixture_frame
 from ..model import bim
 from ..render.viewport import PREVIEW
@@ -18,19 +18,21 @@ from .sanitary import SanitaryTool
 class ElectricalTool(SanitaryTool):
     name = "electrical"
     keys_help = "keys.electrical"
+    KINDS = tuple(k for k in POINTS if k not in FIRE)   # (0.641: the fire equipment has its own tool)
 
     def __init__(self, host):
         super().__init__(host)
-        self.kind = "outlet"
+        self.kind = self.KINDS[0]
         self.height = POINTS[self.kind][3]
 
     def options(self):
-        return [Option("kind", t("ctx.electrical"), "choice", self.kind, tuple((k, t("point." + k)) for k in POINTS)),
+        return [Option("kind", t("ctx.electrical"), "choice", self.kind,
+                       tuple((k, t("point." + k)) for k in self.KINDS)),
                 length_option("height", "ctx.point_height", self.height),
                 Option("angle", t("ctx.angle"), "choice", self.angle, tuple((a, "{}°".format(a)) for a in ANGLES))]
 
     def set_option(self, key, value):
-        if key == "kind" and value in POINTS:
+        if key == "kind" and value in self.KINDS:
             self.kind = value
             self.height = POINTS[value][3]               # (its usual height)
         elif key == "height" and value >= 0.0:
@@ -78,3 +80,11 @@ class ElectricalTool(SanitaryTool):
         self.viewport.clear_overlays()
         self.host.message(t("info.point_wall" if wall else "info.point", k=t("point." + self.kind),
                             h=format_length(self.height, decimal_sep())))
+
+
+class FireEquipmentTool(ElectricalTool):
+    """(0.641) Fire safety equipment: an extinguisher, a hose reel, a call point, a siren, a smoke detector, an
+    emergency light, an exit sign — put as an electrical point is (against a wall's face, at its usual height; a
+    detector anywhere, under the ceiling), with its symbol on a plan."""
+    name = "fire_equipment"
+    KINDS = FIRE

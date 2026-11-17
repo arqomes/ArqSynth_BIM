@@ -4389,17 +4389,20 @@ class Viewport:
         except Exception:
             mm = 0.1
         # (0.143) the electrical points' symbols, as on paper
-        from ..ifc.electrical import point_symbol
-        marks = []
+        from ..ifc.electrical import FIRE, point_symbol
+        marks, fire = [], []                            # (0.641: the fire equipment's in red)
         for kind, back, angle in electrical_points(self.doc, self.doc.active_storey):
             lines, solids = point_symbol(kind, back, angle, mm)
-            marks += [np.array((p[0], p[1], z)) for a, b in lines for p in (a, b)]
+            into = fire if kind in FIRE else marks
+            into += [np.array((p[0], p[1], z)) for a, b in lines for p in (a, b)]
             for poly in solids:
                 ring = [np.array((p[0], p[1], z)) for p in poly]
-                marks += [q for a, b in zip(ring, ring[1:] + ring[:1]) for q in (a, b)]
-        if marks:
-            self._above_objects.append(gfx.Line(gfx.Geometry(positions=_f32(marks)), _mat(gfx.LineSegmentMaterial,
-                thickness=1.4, color="#7a2a8a", aa=True, **overlay)))
+                into += [q for a, b in zip(ring, ring[1:] + ring[:1]) for q in (a, b)]
+        self._fire_symbols = len(fire) // 2             # (tests: how many strokes)
+        for segs, colour in ((marks, "#7a2a8a"), (fire, "#c0392b")):
+            if segs:
+                self._above_objects.append(gfx.Line(gfx.Geometry(positions=_f32(segs)), _mat(
+                    gfx.LineSegmentMaterial, thickness=1.4, color=colour, aa=True, **overlay)))
         arrows = []
         for mid, down, text, radius in slope_labels(self.doc, self.doc.active_storey):
             a, b, head, at, _angle = slope_mark(mid, down, radius, mm)

@@ -2,13 +2,13 @@
   "id": "PT-SCIE",
   "country": "PT",
   "short": "SCIE",
-  "title": "Segurança contra incêndio em edifícios — resistência ao fogo da estrutura (UT I, habitação)",
+  "title": "Segurança contra incêndio em edifícios — estrutura, evacuação e extintores (UT I, habitação)",
   "instrument": "Decreto-Lei n.º 220/2008, de 12 de novembro (alterado pelos DL 224/2015 e 95/2019); Portaria n.º 1532/2008, de 29 de dezembro (RT-SCIE, alterada pela Portaria 135/2020)",
   "published": "2008-11-12",
   "source": "VALORES POR CONFIRMAR no Diário da República (RT-SCIE, resistência ao fogo padrão mínima dos elementos estruturais por categoria de risco; categorias da UT I pela altura e pelos pisos abaixo do plano de referência). Escritos de memória em 2026-11-16.",
   "status": "em_vigor",
   "fallback": [],
-  "notes": "Só a utilização-tipo I (habitação). A categoria de risco sai da altura (o piso mais alto acima do piso à cota 0, o plano de referência) e dos pisos abaixo dele. A resistência ao fogo lê-se da propriedade «Resistência ao fogo» (FireRating) de cada elemento ou do seu tipo; sem ela, o resultado fica por medir. O que está a demolir não conta. A distância até à saída (0.624) mede-se do canto mais afastado de cada compartimento, pelas portas, até uma porta para o exterior — ou até às escadas, nos pisos sem saída própria; verifica-se nos compartimentos que não são de um fogo (zonas comuns, comércio, serviços, garagem): no interior dos fogos o caminho desenha-se mas nada se exige.",
+  "notes": "Só a utilização-tipo I (habitação). A categoria de risco sai da altura (o piso mais alto acima do piso à cota 0, o plano de referência) e dos pisos abaixo dele. A resistência ao fogo lê-se da propriedade «Resistência ao fogo» (FireRating) de cada elemento ou do seu tipo; sem ela, o resultado fica por medir. O que está a demolir não conta. A distância até à saída (0.624) mede-se do canto mais afastado de cada compartimento, pelas portas, até uma porta para o exterior — ou até às escadas, nos pisos sem saída própria; verifica-se nos compartimentos que não são de um fogo (zonas comuns, comércio, serviços, garagem): no interior dos fogos o caminho desenha-se mas nada se exige. Extintores (0.641): contam os compartimentos que não são de um fogo; a distância mede-se em linha reta, da porta mais afastada de cada compartimento até ao extintor mais próximo do mesmo piso (o caminho real pode ser mais comprido). A iluminação de emergência, a sinalização, a deteção e as bocas de incêndio dependem da utilização-tipo e da categoria de risco: o programa põe-nas e conta-as, mas ainda não as verifica.",
   "rules": [
     {
       "id": "PT-SCIE-R-pilares", "topic": "fogo.estrutura.pilares", "article": "RT-SCIE — resistência ao fogo dos elementos estruturais",
@@ -54,6 +54,22 @@
       "measure": "distancia_saida", "max_table": {"by": "saidas", "values": {"uma": 15, "varias": 30}},
       "unit": "m", "severity": "error", "confirmed": false,
       "fix": "Abra outra saída (com duas saídas distintas o limite passa de 15 m para 30 m), aproxime a porta do fundo do compartimento ou divida-o. Veja o caminho na planta: Analisar ▸ Caminhos de evacuação."
+    },
+    {
+      "id": "PT-SCIE-extintores-numero", "topic": "fogo.equipamentos.extintores_numero", "article": "RT-SCIE, art. 163.º — extintores portáteis",
+      "title": "Número de extintores por piso",
+      "text": "Com exceção dos fogos de habitação, os espaços devem ser equipados com extintores portáteis à razão de um por cada 200 m² de pavimento do piso ou fração, com um mínimo de dois por piso.",
+      "subject": "fire_floor",
+      "measure": "extintores", "min": "extintores_necessarios", "unit": "", "severity": "error", "confirmed": false,
+      "fix": "Analisar ▸ Propor equipamentos de incêndio põe os extintores que faltam; ou ponha-os à mão com Analisar ▸ Equipamento de incêndio."
+    },
+    {
+      "id": "PT-SCIE-extintores-distancia", "topic": "fogo.equipamentos.extintores_distancia", "article": "RT-SCIE, art. 163.º — extintores portáteis",
+      "title": "Distância até ao extintor mais próximo (15 m)",
+      "text": "Os extintores devem ser distribuídos de forma que a distância a percorrer de qualquer saída de um local para os caminhos de evacuação até ao extintor mais próximo não exceda 15 m. Devem ficar em locais bem visíveis, com o manípulo a não mais de 1,20 m do pavimento.",
+      "subject": "room", "where": {"in_dwelling": false, "outside": false, "tem_extintores": true},
+      "measure": "distancia_extintor", "max": 15, "unit": "m", "severity": "error", "confirmed": false,
+      "fix": "Ponha um extintor mais perto da porta deste compartimento (Analisar ▸ Equipamento de incêndio), ou use Analisar ▸ Propor equipamentos de incêndio."
     }
   ]
 }

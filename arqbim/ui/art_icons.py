@@ -1313,6 +1313,27 @@ def _connect_network(a):
         a.circle((x, y), 0.45, "green", "ink", 0.6)
 
 
+def _fire_equipment(a):
+    """(0.641) «Equipamento de incêndio»: an extinguisher — its red body, its head and hose."""
+    red = ("#f2a59c", "#d9483b", "#b3362b")
+    _cylinder(a, (2.6, 0, 0.3), (2.6, 0, 4.0), 1.0, red)
+    _cylinder(a, (2.6, 0, 4.0), (2.6, 0, 4.7), 0.45, "steel")
+    a.box(2.2, -0.2, 4.7, 1.6, 0.4, 0.3, "steel")
+    _cylinder(a, (3.9, 0, 3.0), (3.9, 0, 4.7), 0.14, "steel")
+
+
+def _fire_proposal(a):
+    """(0.641) «Propor equipamentos de incêndio»: the extinguisher, proposed (a spark)."""
+    _fire_equipment(a)
+    _spark(a, a.iso(0.6, -1.0, 4.4), 0.9)
+
+
+def _remove_fire_proposal(a):
+    """(0.641) «Tirar a proposta de incêndio»: the extinguisher, crossed out."""
+    _fire_equipment(a)
+    _cross(a, a.iso(0.6, -1.0, 4.4), 0.9, 2.0)
+
+
 def _water_heater(a):
     """(0.638) «Água quente»: a storage heater's tank on its wall, the cold water in (blue) and the hot out (red)."""
     _cylinder(a, (2.6, 0, 1.4), (2.6, 0, 5.2), 1.25, "steel")
@@ -2613,7 +2634,8 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "grid_generate": _grid_generate, "grid_settings": _grid_settings,
          # (0.536) Instalações, Inserir, Anotar, Analisar, Massa, Terreno, Colaborar
          "duct": _duct, "air_terminal": _air_terminal, "equipment": _equipment, "pipe": _pipe, "fixture": _fixture,
-         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water, "size_drains": _size_drains, "water_heater": _water_heater,
+         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water, "size_drains": _size_drains, "water_heater": _water_heater, "fire_equipment": _fire_equipment, "fire_proposal": _fire_proposal,
+         "remove_fire_proposal": _remove_fire_proposal,
          "remove_water_proposal": _remove_water_proposal, "electrical": _electrical, "conduit": _conduit,
          "light": _light, "new_circuit": _new_circuit, "route_circuits": _route_circuits,
          "electrical_proposal": _electrical_proposal, "remove_electrical_proposal": _remove_electrical_proposal,

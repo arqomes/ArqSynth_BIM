@@ -1043,6 +1043,7 @@ MEASURES = {
         "area_util": lambda ctx, s: float(_room(ctx, s).area),
         "d2mntw": lambda ctx, s: facade_d2m(ctx, s.id),                                           # (0.622: the RRAE)
         "distancia_saida": lambda ctx, s: escape_distance(ctx, s.id),                             # (0.624: the SCIE)
+        "distancia_extintor": lambda ctx, s: s.props.get("distancia_extintor"),                   # (0.641)
         "pontos_nos_volumes": lambda ctx, s: float(len(bath_points(ctx).get(s.id, ()))),          # (0.628: RTIEBT)
         "pe_direito_min": lambda ctx, s: _height_measure(ctx, _room(ctx, s), 1.0),
         "pe_direito_80": lambda ctx, s: _height_measure(ctx, _room(ctx, s), 0.8),
@@ -1068,6 +1069,9 @@ MEASURES = {
     "fixture": {"pressao": lambda ctx, s: s.props.get("pressao"),                   # (0.633: the water's, kPa)
                 # (0.638) the litres standing in the pipes between its water heater and it
                 "volume_agua_quente": lambda ctx, s: s.props.get("volume_agua_quente")},
+    # (0.641) a storey with rooms outside the dwellings: its extinguishers, and how many are asked
+    "fire_floor": {"extintores": lambda ctx, s: s.props.get("extintores"),
+                   "extintores_necessarios": lambda ctx, s: s.props.get("extintores_necessarios")},
     # (0.638) a water heater (model/hot_water.py): its capacity and what is asked of it (l, or l/min)
     "heater": {"capacidade": lambda ctx, s: s.props.get("capacidade"),
                "capacidade_necessaria": lambda ctx, s: s.props.get("capacidade_necessaria")},

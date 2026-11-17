@@ -22,7 +22,7 @@ from .detail import DetailTool
 from .dimension import DimensionTool
 from .auto_dims import ExteriorDimsTool, InteriorDimsTool
 from .draft import DraftTool
-from .electrical import ElectricalTool
+from .electrical import ElectricalTool, FireEquipmentTool
 from .finishes import LightTool, WallFinishTool
 from .perforated import PerforatedPanelTool
 from .ripado import RipadoTool                      # (0.434)
@@ -73,4 +73,5 @@ ALL_TOOLS = (SelectTool, LineTool, RectangleTool, PushPullTool, MoveTool, Rotate
              NicheTool, FlooringTool, GutterTool, ElevatorTool, SeparatorTool, PerforatedPanelTool,
              PaintTool, ParamSurfaceTool, ExteriorDimsTool, InteriorDimsTool, WorkPlaneTool, LotTool, RipadoTool,
              LooseFurnitureTool, RipadoScreenTool, RoomNeedTool, SteelMemberTool, SteelShedTool, SteelTrussTool,
-             SteelStairTool, OrganicPointsTool, CoveringTool, CoveringLayoutTool, DemolishTool)
+             SteelStairTool, OrganicPointsTool, CoveringTool, CoveringLayoutTool, DemolishTool,
+             FireEquipmentTool)                                                           # (0.641)

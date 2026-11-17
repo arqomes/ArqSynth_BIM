@@ -76,7 +76,7 @@ def subjects(ctx):
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
            "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": [],
-           "pipe": [], "gutter": [], "fixture": [], "drain": [], "heater": []}
+           "pipe": [], "gutter": [], "fixture": [], "drain": [], "heater": [], "fire_floor": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -89,6 +89,18 @@ def subjects(ctx):
             "tem_frente": core_lot.FRONT in roles, "tem_lateral": core_lot.SIDE in roles,
             "tem_posterior": core_lot.BACK in roles, "multifamiliar": len(facts.dwellings) > 1}))
     ranks = {}
+    # (0.641) the fire equipment (model/fire_equipment.py): the extinguishers a storey with rooms outside the
+    # dwellings asks for, and how far the nearest is from each of those rooms' doors
+    from ..model import fire_equipment
+    try:
+        fire_far, fire_floors = fire_equipment.distances(ctx.doc), fire_equipment.floors(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        fire_far, fire_floors = {}, []
+    for f in fire_floors:
+        out["fire_floor"].append(ms.Subject(
+            "fire_floor", f["storey"], f["name"] or t("verify.kind.fire_floor"), list(f["rooms"]), f["storey"],
+            props={"building_use": building_use, "extintores": float(f["has"]),
+                   "extintores_necessarios": float(f["needed"])}))
     for d in facts.dwellings:
         bedrooms = sorted((g for g in d.rooms if g in facts.rooms and uses.is_bedroom(facts.rooms[g].use)
                            and not facts.rooms[g].external), key=lambda g: -facts.rooms[g].area)
@@ -113,6 +125,8 @@ def subjects(ctx):
                    "zona_acustica": settings.get("acoustic_zone") or "mista",
                    # (0.624) the SCIE's way out: with one way out (a dead end) or several
                    "saidas": _ways(ctx, g),
+                   # (0.641) the SCIE's extinguishers: from its doors to the nearest one of its storey
+                   "tem_extintores": fire_far.get(g) is not None, "distancia_extintor": fire_far.get(g),
                    # (0.628) the RTIEBT's volumes: a room with a bath or a shower
                    "tem_banho": any(kind in ("bath", "shower") for _id, kind in facts.inside.get(g, ()))}))
     sides = facts.sides or dw.door_sides(facts.rooms.values(), facts.doors)

@@ -18,7 +18,7 @@ GROUPS = (("quantities", ("walls", "slabs", "roofs", "columns", "carpentry", "ti
           ("rooms", ("rooms", "finishes")),
           ("openings", ("doors", "windows")),
           ("services", ("circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain")),   # (0.617, 0.631, 0.633)
-          ("regulations", ("thermal", "sound")),           # (0.623: the acoustic sheet; 0.627: the thermal one)
+          ("regulations", ("thermal", "sound", "fire_equipment")),   # (0.641)           # (0.623: the acoustic sheet; 0.627: the thermal one)
           ("notes", ("keynotes",)),
           ("renovation", ("phases", "rcd")),               # (0.607: only in a project with phases)
           ("options", ("options",)))                       # (0.616: only with design options)

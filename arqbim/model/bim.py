@@ -1185,13 +1185,18 @@ def add_point(doc, back, kind="outlet", angle=0.0, height=None, storey=None):
     level = next((z for g, _n, z in doc.ifc.storeys() if g == storey), 0.0)
     prefix = t("elem.point." + kind)
 
-    def action(ifc):
-        name = "{} {}".format(prefix, sum(ifc.count(c) for c in ("IfcOutlet", "IfcSwitchingDevice",
-                                                                 "IfcElectricDistributionBoard", "IfcJunctionBox")) + 1)
-        return ifc.add_point(np.array((float(back[0]), float(back[1]), level)), angle, kind, name, storey=storey,
-                             height=height).GlobalId
+    from ..ifc.electrical import FIRE, POINTS
 
-    return doc.execute(IfcCommand(t("cmd.electrical"), action)).result
+    def action(ifc):
+        if kind in FIRE:                               # (0.641: «Extintor 2» — numbered among its own kind)
+            n = sum(1 for e in ifc.file.by_type(POINTS[kind][0]) if ifc._params(e).get("Ponto") == kind)
+        else:
+            n = sum(ifc.count(c) for c in ("IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard",
+                                           "IfcJunctionBox"))
+        return ifc.add_point(np.array((float(back[0]), float(back[1]), level)), angle, kind,
+                             "{} {}".format(prefix, n + 1), storey=storey, height=height).GlobalId
+
+    return doc.execute(IfcCommand(t("cmd.fire_equipment" if kind in FIRE else "cmd.electrical"), action)).result
 
 
 def door_places(doc, storey):
@@ -1268,6 +1273,50 @@ def remove_electrical_proposal(doc, storey=None):
     Returns how many."""
     from . import electrical_proposal as ep
     gone = doc.ifc.tagged(ep.PROPOSAL, storey)
+    if gone:
+        delete(doc, gone)
+    return len(gone)
+
+
+def propose_fire(doc, storey=None):
+    """(0.641) The fire equipment proposed for a storey's rooms outside the dwellings (model/fire_equipment.propose):
+    [(kind, back (2,), the way in (2,), height)]."""
+    from . import fire_equipment
+    return fire_equipment.propose(doc, storey)
+
+
+def apply_fire_proposal(doc, items, storey=None):
+    """(0.641) The proposed fire equipment made (one undo step), tagged as the fire proposal. Returns their
+    GlobalIds."""
+    from ..ifc.electrical import POINTS
+    from . import electrical_proposal as ep
+    from . import fire_equipment as fe
+    storey = storey or doc.active_storey
+    level = next((z for g, _n, z in doc.ifc.storeys() if g == storey), 0.0)
+
+    def action(ifc):
+        made = []
+        for kind, p, inward, height in items:
+            if height == fe.CEILING:                       # (just under the ceiling there, as a light is)
+                z = ifc.ceiling_z_at(p, storey)
+                height = (CEILING_HEIGHT if z is None else z - level) - POINTS[kind][2][2] / 2.0
+            n = sum(1 for e in ifc.file.by_type(POINTS[kind][0]) if ifc._params(e).get("Ponto") == kind)
+            e = ifc.add_point(np.array((float(p[0]), float(p[1]), level)), ep.angle_of(inward), kind,
+                              "{} {}".format(t("elem.point." + kind), n + 1), storey=storey, height=height)
+            ifc._set_params(e, {"Proposta": fe.PROPOSAL})
+            made.append(e.GlobalId)
+        return made
+
+    made = doc.execute(IfcCommand(t("cmd.fire_proposal"), action)).result if items else []
+    doc.schedules_changed()
+    return made
+
+
+def remove_fire_proposal(doc, storey=None):
+    """(0.641) The equipment of the fire proposal (on a storey, or all) taken away, in one step. Returns how many."""
+    from ..ifc.electrical import FIRE_CLASSES
+    from . import fire_equipment as fe
+    gone = doc.ifc.tagged(fe.PROPOSAL, storey, classes=FIRE_CLASSES)
     if gone:
         delete(doc, gone)
     return len(gone)

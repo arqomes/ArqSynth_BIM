@@ -142,6 +142,12 @@ STRINGS = {
     "verify.m.uso_caleira": ("água da cobertura na caleira, da sua capacidade", "roof water in the gutter, of what it carries"),
     "verify.m.tubos_queda": ("tubos de queda", "downpipes"),
     "verify.m.tubos_necessarios": ("tubos de queda necessários", "downpipes needed"),
+    # (0.641) fire equipment
+    "verify.kind.fire_floor": ("Piso", "Storey"),
+    "verify.m.extintores": ("extintores no piso", "extinguishers on the storey"),
+    "verify.m.extintores_necessarios": ("extintores pedidos", "extinguishers asked"),
+    "verify.m.distancia_extintor": ("distância da porta ao extintor mais próximo", "door to the nearest extinguisher"),
+    "verify.fix.fire": ("Propor os equipamentos de incêndio deste piso", "Propose this storey's fire equipment"),
     # (0.638) hot water
     "verify.kind.heater": ("Equipamento de água quente", "Water heater"),
     "verify.m.capacidade": ("capacidade do equipamento", "heater's capacity"),

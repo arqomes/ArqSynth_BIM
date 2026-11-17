@@ -96,6 +96,20 @@ Por conferir também: a que compartimentos se aplica (o programa verifica os que
 comércio, serviços, garagem — e não exige nada no interior dos fogos); os valores próprios das vias horizontais de
 evacuação e de cada utilização-tipo; se a distância se conta até à escada ou até à porta da caixa de escada.
 
+Extintores (0.641, `arqbim/model/fire_equipment.py`) — conferir no **RT-SCIE, art. 163.º**:
+
+| O quê | Valor |
+|---|---|
+| Onde se exigem | em todos os espaços, exceto no interior dos fogos de habitação |
+| Número por piso | 1 por cada 200 m² de pavimento ou fração, com o mínimo de 2 |
+| Distância de qualquer saída de um local ao extintor mais próximo | 15 m |
+| Altura do manípulo | 1,20 m no máximo |
+
+Escolhas do programa: a distância mede-se em linha reta, da porta mais afastada de cada compartimento; a proposta
+põe um sinal de saída e uma luz de emergência por cima de cada porta para o exterior e uma luz a meio de cada
+ambiente — uma regra prática, não a do regulamento. Por conferir também: as exigências de deteção, alarme, bocas de
+incêndio, iluminação de emergência e sinalização por utilização-tipo e categoria de risco, que o programa ainda não
+verifica; a regra dos 18 L de agente extintor por 500 m², que não entra.
 ## 5. Águas — DR 23/95 (pacote «DR 23/95» e `arqbim/core/water_supply.py`)
 
 Conferir no **Decreto Regulamentar n.º 23/95**: art. 94.º (velocidades), Anexo IV (caudais instantâneos) e Anexo V

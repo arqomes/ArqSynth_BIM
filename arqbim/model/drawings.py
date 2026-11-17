@@ -1092,7 +1092,9 @@ def platform_text(platform):
                                    "{:.1f}".format(platform.slope() * 100.0).replace(".", sep))
 
 
-ELECTRICAL = ("IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox")
+# (0.641: the fire equipment too — extinguishers, call points, detectors, emergency lights, signs: points as they)
+ELECTRICAL = ("IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox",
+              "IfcFireSuppressionTerminal", "IfcAlarm", "IfcSensor", "IfcLightFixture", "IfcDiscreteAccessory")
 
 
 def electrical_points(doc, storey, settings=None):

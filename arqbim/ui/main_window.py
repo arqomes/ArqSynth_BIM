@@ -816,6 +816,11 @@ class MainWindow(QtWidgets.QMainWindow):
                                               lambda: self.show_escape_routes(self.act_escape_routes.isChecked()),
                                               checkable=True)
         self.act_escape_routes.setToolTip(t("tip.escape_routes"))
+        self.act_fire_proposal = self._action(t("act.fire_proposal"), lambda: self.fire_proposal())        # (0.641)
+        self.act_fire_proposal.setToolTip(t("tip.fire_proposal"))
+        self.act_remove_fire_proposal = self._action(t("act.remove_fire_proposal"),
+                                                     lambda: self.remove_fire_proposal())
+        self.act_remove_fire_proposal.setToolTip(t("tip.remove_fire_proposal"))
         self.act_fire_sheet = self._action(t("act.fire_sheet"), lambda: self.fire_sheet())                  # (0.632)
         self.act_fire_sheet.setToolTip(t("tip.fire_sheet"))
         self.act_verify_sheet = self._action(t("act.verify_sheet"), lambda: self.verify_sheet())          # (0.425)
@@ -1009,7 +1014,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 "steel_shed": "",                                     # (0.499)
                 "steel_truss": "",                                    # (0.507)
                 "steel_stair": "",                                    # (0.509)
-                "demolish": ""}                                       # (0.605, Revit's hammer)
+                "demolish": "",                                       # (0.605, Revit's hammer)
+                "fire_equipment": ""}                                 # (0.641)
         for name in self.tools:
             key = keys[name]
             shown = ("Espaço" if lang() == "pt" else "Space") if key == "Space" else key
@@ -5786,6 +5792,26 @@ class MainWindow(QtWidgets.QMainWindow):
         self.viewport.clear_overlays()
         self._elprop_dialog = None
         return True
+
+    def fire_proposal(self):
+        """(0.641) Analisar ▸ Propor equipamentos de incêndio: for the active storey's rooms outside the dwellings —
+        exit signs and emergency lights at the doors out, a light in each room, the extinguishers asked. One undo
+        step. Returns the GlobalIds made."""
+        items = bim.propose_fire(self.doc)
+        if not items:
+            self.message(t("info.fire_proposal_none"), warning=True, action=self.tool_actions["fire_equipment"])
+            return []
+        made = bim.apply_fire_proposal(self.doc, items)
+        kinds = [kind for kind, _p, _i, _h in items]
+        self.message(t("info.fire_proposal", e=kinds.count("extinguisher"), s=kinds.count("exit_sign"),
+                       l=kinds.count("emergency_light")))
+        return made
+
+    def remove_fire_proposal(self):
+        """(0.641) The active storey's proposed fire equipment taken away, in one step."""
+        n = bim.remove_fire_proposal(self.doc, self.doc.active_storey)
+        self.message(t("info.fire_removed", n=n) if n else t("info.fire_removed_none"), warning=not n)
+        return n
 
     def remove_electrical_proposal(self):
         """Retirar a proposta elétrica (0.145): its points and lights on the active storey deleted, in one step."""

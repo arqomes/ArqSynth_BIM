@@ -1010,6 +1010,7 @@ def bim_flow():
     drains_flow()                     # (0.637)
     hot_water_flow()                  # (0.638)
     solar_flow()                      # (0.639)
+    fire_equipment_flow()             # (0.641)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13978,6 +13979,83 @@ def rain_flow():
     dialog.deleteLater()
     check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
           and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
+
+def fire_equipment_flow():
+    """0.641 — the fire safety equipment. A shop 12 × 8 with a door out and a store room behind it (neither of a
+    dwelling), Portugal. Analisar ▸ Equipamento de incêndio starts its tool on «Extintor» (its list: the seven
+    kinds, no outlets); Propor equipamentos de incêndio: an exit sign and a light over the door out, a light a room,
+    two extinguishers — their symbols on the plan, the SCIE's rule passing, the table «Segurança contra incêndio:
+    equipamentos»; Tirar a proposta takes the six away. Captured: 641_incendio.png."""
+    from arqbim.ifc import catalog
+    from arqbim.ifc.electrical import FIRE
+    from arqbim.model import bim as B
+    from arqbim.model import fire_equipment
+    from arqbim.verify import check as vcheck
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    outer = B.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0, 0), (16.0, 0, 0), (16.0, 8.0, 0), (0.0, 8.0, 0))],
+                            spec)
+    middle = B.add_wall(doc, np.array((12.0, 0.0, 0.0)), np.array((12.0, 8.0, 0.0)), spec)
+    door = catalog.OPENING_BY_KEY["porta_90"]
+    B.add_opening(doc, outer[0], door, B.wall_frame(doc, outer[0]), 5.0, -1)
+    B.add_opening(doc, middle, door, B.wall_frame(doc, middle), 3.0, -1)
+    B.add_room(doc, (6.0, 4.0), "Loja")
+    B.add_room(doc, (14.0, 4.0), "Arrumos")
+    B.set_verify_settings(doc, dict(vproject.settings(doc), country="PT"))
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(300)
+    win.set_discipline("analyze")
+    pump(300)
+    win.ribbon_item("fire_equipment").trigger()
+    pump(300)
+    kinds = [k for k, _text in win.tool.options()[0].choices] if hasattr(win.tool.options()[0], "choices") else []
+    tool = win.tool.name == "fire_equipment" and win.tool.kind == "extinguisher" \
+        and (not kinds or tuple(kinds) == FIRE)
+    win.set_tool("select")
+
+    def failing():
+        return [f for f in vcheck.check(doc, vproject.settings(doc), force=True).findings
+                if "extintores" in f.rule.id and f.status == "fail"]
+
+    before = len(failing())
+    steps = len(doc._undo)
+    win.ribbon_item("fire_proposal").trigger()
+    pump(700)
+    vp.zoom_extents()
+    pump(400)
+    shot("641_incendio.png")
+    drawn = getattr(vp, "_fire_symbols", 0)             # (their symbols on the plan, in red)
+    found = [e["kind"] for e in fire_equipment.equipment(doc)]
+    proposed = (found.count("extinguisher"), found.count("exit_sign"), found.count("emergency_light")) == (2, 1, 3) \
+        and len(doc._undo) == steps + 1
+    after = len(failing())
+    win.set_module("quantities")
+    pump(400)
+    tables = win.tables_panel
+    entry = tables.item_for("fire_equipment")
+    cells = []
+    if entry is not None:
+        tables.tree.setCurrentItem(entry)
+        tables._open(entry)
+        pump(500)
+        table = win.schedules_panel.table
+        cells = [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                 if table.item(r, c) is not None]
+    listed = "Extintor" in cells and "≥ 2" in cells and "Cumpre" in cells and "Sinal de saída" in cells
+    win.set_module("project")
+    win.ribbon_item("remove_fire_proposal").trigger()
+    pump(500)
+    gone = not fire_equipment.equipment(doc)
+    check("equipamentos_incendio", tool and before == 1 and proposed and drawn > 30 and after == 0 and listed
+          and gone,
+          "ferramenta={} antes={} proposta={} {} simbolos={} depois={} tabela={} retirada={}".format(
+              tool, before, proposed, found, drawn, after, listed, gone))
+    win.set_discipline("architecture")
 
 
 def solar_flow():
