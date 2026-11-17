@@ -843,6 +843,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_size_water = self._action(t("act.size_water"), lambda: self.size_water(),              # (0.617)
                                            icon=icons.fixture_icon())
         self.act_size_water.setToolTip(t("tip.size_water"))
+        self.act_water_heater = self._action(t("act.water_heater"), lambda: self.water_heater(),        # (0.638)
+                                             icon=icons.fixture_icon())
+        self.act_water_heater.setToolTip(t("tip.water_heater"))
         self.act_size_drains = self._action(t("act.size_drains"), lambda: self.size_drains(),           # (0.637)
                                             icon=icons.fixture_icon())
         self.act_size_drains.setToolTip(t("tip.size_drains"))
@@ -5810,6 +5813,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.message(said, warning=bool(fast or unknown))
         return changed
 
+    def water_heater(self):
+        """(0.638) Instalações ▸ Água quente: the Appliance tool, a water heater chosen (the one chosen last; the
+        storage heater the first time) — its bar has the three kinds."""
+        from ..core.appliances import HEATERS
+        tool = self.tools["appliance"]
+        if tool.kind not in HEATERS:
+            tool.kind = "water_heater"
+        self.set_tool("appliance")
+
     def size_drains(self):
         """(0.637) Instalações ▸ Dimensionar esgotos: every sewage and waste water pipe given the thinnest diameter
         that serves (model/drain_calc.py: DR 23/95). One undo step. Returns how many changed (None: no drains)."""
@@ -8683,6 +8695,14 @@ class MainWindow(QtWidgets.QMainWindow):
                 bim.flip_door(doc, guid, hinge=action == "flip_hinge", side=action == "flip_side")
             elif action == "status":
                 self.set_phase(value, [guid])
+            elif action == "heater_capacity":               # (0.638) a water heater's litres / litres a minute
+                bim.set_heater_capacity(doc, guid, float(value))
+            elif action == "heater_size":                   # (0.638) «Dar a capacidade pedida»
+                from ..model import hot_water
+                best = bim.size_heater(doc, guid)
+                h = hot_water.of_heater(doc, guid)
+                if best is not None and h is not None:
+                    self.message(t("info.heater_sized", name=h["name"], c=hot_water.capacity_text(h["how"], best)))
             elif action == "water_entry":                   # (0.617) the water comes in by this pipe's free end
                 bim.set_water_entry(doc, guid, value)
                 self.message(t("info.water_entry"))

@@ -68,6 +68,11 @@ CATEGORIES = {
     "rcd": ((), ("ler", "waste_name", "volume", "tonnes")),
     # (0.617) the water supply's sizing: a line a pipe (its flows, its diameter, its velocity)
     "water": ((), ("name", "system_name", "fixtures_n", "qa", "qc", "dn", "velocity", "head_loss", "status")),
+    # (0.638) the hot water: a line a heater (its dwelling's occupants, what is asked, what it has); a line a fixture
+    # with hot water (the pipes from the heater: their length, their water, the wait)
+    "hot_water": ((), ("name", "heater_kind", "dwelling_name", "people", "daily_l", "energy_kwh", "fixtures_n",
+                       "heater_needed", "heater_capacity", "status")),
+    "hot_wait": ((), ("name", "heater_name", "run_m", "volume_l", "wait_s", "status")),
     # (0.637) the drains' sizing: a line a pipe (what it is, its discharges, its diameter, its slope, how full)
     "drains": ((), ("name", "system_name", "drain_role", "fixtures_n", "qa_min", "qc_min", "dn", "slope_pct", "fill",
                     "status")),
@@ -86,12 +91,12 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "drains", "rain", "thermal", "sound", "keynotes", "phases", "rcd",
+         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "thermal", "sound", "keynotes", "phases", "rcd",
          "options", "other")
 ROOMS = ("rooms", "finishes")
 # (0.633) the tables read from the rooms and the Verifier's settings (a zone, a region, a pressure), not only from the
 # elements listed: brought up to date at any change of the document
-READ_FROM_SETTINGS = ("thermal", "sound", "rain", "water_pressure")
+READ_FROM_SETTINGS = ("thermal", "sound", "rain", "water_pressure", "hot_water")      # (0.638: its dwelling)
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
 SUMMED = {"length", "area", "volume", "power", "conduit", "metres", "projected", "pieces", "tiles", "cut", "caps",
@@ -113,6 +118,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "u": "{:.2f} W/m²K",                                                                # (0.627)
          "roof_area": "{:.2f} m²", "rain_flow": "{:.2f} l/s", "gutter_cap": "{:.2f} l/s",    # (0.631)
          "head_loss_m": "{:.2f} m", "rise_m": "{:.2f} m", "pressure": "{:.0f} kPa",          # (0.633)
+         "daily_l": "{:.0f} l/dia", "energy_kwh": "{:.0f} kWh/ano", "run_m": "{:.1f} m", "volume_l": "{:.1f} l",
+         "wait_s": "{:.0f} s",                                                               # (0.638)
          "qa_min": "{:.0f} l/min", "qc_min": "{:.0f} l/min", "slope_pct": "{:.1f} %", "fill": "{:.0f} %"}   # (0.637)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
@@ -226,6 +233,10 @@ def counts(doc):
     from . import rain_calc                            # (0.631)
     out["rain"] = len(rain_calc.gutters(doc))
     out["water_pressure"] = sum(len(net["fixtures"]) for net in water_calc.networks(doc))   # (0.633)
+    from . import hot_water                            # (0.638)
+    out["hot_water"] = len(hot_water.heaters(doc))
+    out["hot_wait"] = sum(len(net["fixtures"]) for net in water_calc.networks(doc)
+                          if net["system"] == "hot" and not net["why"])
     from . import drain_calc                           # (0.637)
     out["drains"] = sum(1 for net in drain_calc.networks(doc) for r in net["pipes"].values() if r["qa"] > 0)
     return out
@@ -638,6 +649,9 @@ def rows(doc, category, all_options=False):
     if category == "water_pressure":                   # (0.633)
         from . import water_calc
         return water_calc.pressure_rows(doc)
+    if category in ("hot_water", "hot_wait"):          # (0.638)
+        from . import hot_water
+        return hot_water.rows(doc) if category == "hot_water" else hot_water.wait_rows(doc)
     if category == "drains":                           # (0.637)
         from . import drain_calc
         return drain_calc.rows(doc)

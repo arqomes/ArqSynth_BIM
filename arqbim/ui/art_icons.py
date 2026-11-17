@@ -1313,6 +1313,13 @@ def _connect_network(a):
         a.circle((x, y), 0.45, "green", "ink", 0.6)
 
 
+def _water_heater(a):
+    """(0.638) «Água quente»: a storage heater's tank on its wall, the cold water in (blue) and the hot out (red)."""
+    _cylinder(a, (2.6, 0, 1.4), (2.6, 0, 5.2), 1.25, "steel")
+    _cylinder(a, (2.0, 0, 0), (2.0, 0, 1.4), 0.22, ("#f0a59c", "#d9483b", "#b3362b"))
+    _cylinder(a, (3.2, 0, 0), (3.2, 0, 1.4), 0.22, "water")
+
+
 def _size_drains(a):
     """(0.637) «Dimensionar esgotos»: a stack that takes two branches, falling to it, and goes away thicker."""
     _cylinder(a, (3.2, 0, 0), (3.2, 0, 4.4), 0.50, "earth")
@@ -2606,7 +2613,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "grid_generate": _grid_generate, "grid_settings": _grid_settings,
          # (0.536) Instalações, Inserir, Anotar, Analisar, Massa, Terreno, Colaborar
          "duct": _duct, "air_terminal": _air_terminal, "equipment": _equipment, "pipe": _pipe, "fixture": _fixture,
-         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water, "size_drains": _size_drains,
+         "connect_network": _connect_network, "water_proposal": _water_proposal, "size_water": _size_water, "size_drains": _size_drains, "water_heater": _water_heater,
          "remove_water_proposal": _remove_water_proposal, "electrical": _electrical, "conduit": _conduit,
          "light": _light, "new_circuit": _new_circuit, "route_circuits": _route_circuits,
          "electrical_proposal": _electrical_proposal, "remove_electrical_proposal": _remove_electrical_proposal,

@@ -76,7 +76,7 @@ def subjects(ctx):
     language = lang()
     out = {"room": [], "dwelling": [], "door": [], "building": [], "stair": [], "ramp": [], "railing": [],
            "window": [], "wall": [], "slab": [], "roof": [], "lot": [], "element": [], "column": [], "beam": [],
-           "pipe": [], "gutter": [], "fixture": [], "drain": []}
+           "pipe": [], "gutter": [], "fixture": [], "drain": [], "heater": []}
     # (0.423) the lot, and the building on it — when there is one, or the town plan has values to check
     from ..core import lot as core_lot
     from . import urban
@@ -253,13 +253,32 @@ def subjects(ctx):
     for r in reached:
         if r["guid"] not in worst or r["pressure"] < worst[r["guid"]]:
             worst[r["guid"]] = r["pressure"]
+    # (0.638) the hot water: what stands in the pipes between its heater and each fixture; each heater's capacity
+    from ..model import hot_water
+    try:
+        waits = {r["guid"]: r for r in hot_water.waits(ctx.doc) if r["heater"]}
+        heaters = hot_water.heaters(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        waits, heaters = {}, []
     for guid, pressure in worst.items():
         obj = ctx.doc.get(guid)
         if obj is None:
             continue
         out["fixture"].append(ms.Subject("fixture", guid, obj.name or t("verify.kind.fixture"), [guid], obj.storey,
                                          props={"building_use": building_use, "pressao": pressure,
-                                                "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH"}))
+                                                "a_demolir": ctx.doc.status_of(guid) == "DEMOLISH",
+                                                "tem_equipamento_aq": guid in waits,
+                                                "volume_agua_quente": waits[guid]["volume"] if guid in waits
+                                                else None}))
+    for h in heaters:
+        obj = ctx.doc.get(h["guid"])
+        if obj is None:
+            continue
+        out["heater"].append(ms.Subject(
+            "heater", h["guid"], obj.name or t("verify.kind.heater"), [h["guid"]], obj.storey,
+            props={"building_use": building_use, "a_demolir": ctx.doc.status_of(h["guid"]) == "DEMOLISH",
+                   "tipo": h["how"], "sabe_necessidade": h["needed"] is not None,
+                   "capacidade": h["capacity"], "capacidade_necessaria": h["needed"]}))
     # (0.637) the sewage and waste water pipes that fixtures drain through (model/drain_calc.py): their diameter
     # against the least asked, their slope, how full they run
     from ..model import drain_calc
@@ -431,6 +450,9 @@ def number(value, unit):
         return "{:.0f} dB".format(float(value))
     if unit == "kPa":                                   # (0.633: a pressure)
         return "{:.0f} kPa".format(float(value))
+    if unit in ("l", "l/min"):                          # (0.638: a tank's litres, a heater's litres a minute)
+        return "{:.0f} {}".format(float(value), unit) if unit == "l/min" or float(value) >= 10 \
+            else "{:.1f} l".format(float(value)).replace(".", decimal_sep())
     if unit == "mm":                                    # (0.637: a pipe's diameter)
         return "{:.0f} mm".format(float(value))
     if unit == "m/s":                                   # (0.617: a velocity)

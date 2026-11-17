@@ -5016,7 +5016,6 @@ _STRINGS = {
                         "Validation report saved to {f}: {n} cases, largest difference {d} %."),
     # (0.617) the water supply's sizing (DR 23/95)
     "act.size_water": ("Dimensionar águas", "Size the water pipes"),
-    "rib.short.size_water": ("Dim. águas", "Size water"),
     "tip.size_water": ("Dá a cada tubo de água fria e quente o menor diâmetro em que o seu caudal de cálculo corre a "
                        "2,0 m/s ou menos (DR 23/95). Um passo de Ctrl+Z.",
                        "Gives each cold and hot water pipe the smallest diameter in which its design flow runs at "
@@ -5055,9 +5054,47 @@ _STRINGS = {
                               "coluna): os caudais de todos os troços são refeitos a partir daqui.",
                               "This pipe's free end becomes where the water comes into the network: every stretch's "
                               "flow is worked out again from here."),
+    # (0.638) hot water: the heaters, what is asked of them, the wait at the taps
+    "appliance.water_heater": ("Termoacumulador", "Storage water heater"),
+    "appliance.gas_water_heater": ("Esquentador a gás", "Gas water heater"),
+    "appliance.heat_pump_water_heater": ("Bomba de calor (água quente)", "Heat pump water heater"),
+    "cmd.heater_capacity": ("Capacidade do equipamento", "Heater's capacity"),
+    "act.water_heater": ("Equipamento de água quente", "Water heater"),
+    "rib.short.water_heater": ("Água quente", "Hot water"),
+    "tip.water_heater": ("Põe um termoacumulador, um esquentador a gás ou uma bomba de calor contra uma parede "
+                         "(escolha qual na barra por cima do desenho). Depois, «Ligar à rede» leva-lhe a água fria e "
+                         "faz dele a origem da rede de água quente. As Propriedades dizem a capacidade que o fogo pede.",
+                         "Puts an electric storage heater, a gas one or a heat pump against a wall (choose which on "
+                         "the bar over the drawing). Then «Connect to network» brings it the cold water and makes it "
+                         "the hot network's source. The Properties say the capacity its dwelling asks."),
+    "props.heater_capacity": ("Capacidade", "Capacity"),
+    "props.heater_needed": ("Capacidade pedida", "Capacity asked"),
+    "props.heater_dwelling": ("Serve", "Serves"),
+    "props.heater_people": ("{d}: {n} ocupantes", "{d}: {n} occupants"),
+    "props.heater_daily": ("Consumo diário (60 °C)", "Daily consumption (60 °C)"),
+    "props.heater_energy": ("Energia útil por ano", "Useful energy a year"),
+    "props.heater_taps": ("Água quente para", "Hot water for"),
+    "props.heater_state": ("Estado", "Status"),
+    "props.heater_size": ("Dar a capacidade pedida", "Give the capacity asked"),
+    "info.heater_sized": ("{name}: capacidade de {c}.", "{name}: capacity {c}."),
+    "sched.cat.hot_water": ("Água quente: equipamento", "Hot water: heaters"),
+    "sched.cat.hot_wait": ("Água quente: espera nos aparelhos", "Hot water: wait at the fixtures"),
+    "sched.col.heater_kind": ("Equipamento", "Heater"), "sched.col.dwelling_name": ("Fogo", "Dwelling"),
+    "sched.col.people": ("Ocupantes", "Occupants"), "sched.col.daily_l": ("Consumo diário (60 °C)", "Daily consumption"),
+    "sched.col.energy_kwh": ("Energia útil", "Useful energy"),
+    "sched.col.heater_needed": ("Capacidade pedida", "Capacity asked"),
+    "sched.col.heater_capacity": ("Capacidade", "Capacity"),
+    "sched.col.heater_name": ("Equipamento", "Heater"), "sched.col.run_m": ("Tubo até ao aparelho", "Pipe to it"),
+    "sched.col.volume_l": ("Água parada no tubo", "Water standing in the pipe"),
+    "sched.col.wait_s": ("Espera pela água quente", "Wait for hot water"),
+    "hot.small": ("pequeno para o que serve", "too small for what it serves"),
+    "hot.no_hot": ("sem tubo de água quente ligado", "no hot water pipe joined to it"),
+    "hot.no_cold": ("sem água fria ligada", "no cold water joined to it"),
+    "hot.no_rooms": ("sem fogo: defina os ambientes (os quartos)", "no dwelling: set the rooms (the bedrooms)"),
+    "hot.long": ("espera longa (mais de 3 l no tubo): retorno", "long wait (over 3 l in the pipe): a return"),
+    "hot.no_heater": ("rede sem equipamento de água quente", "a network with no water heater"),
     # (0.637) the drains' sizing (DR 23/95)
     "act.size_drains": ("Dimensionar esgotos", "Size the drains"),
-    "rib.short.size_drains": ("Dim. esgotos", "Size drains"),
     "tip.size_drains": ("Dá a cada tubo de esgoto o menor diâmetro que serve: o do aparelho no ramal individual, o "
                         "caudal de cálculo a meia secção nos ramais e coletores, a taxa de ocupação no tubo de queda "
                         "(um só diâmetro do pé ao topo, com a ventilação), nunca mais fino do que o que nele "

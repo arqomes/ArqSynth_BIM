@@ -293,3 +293,22 @@ capacidade a secção cheia nem pela distância ao tubo de queda); o pedaço que
 fora da regra das inclinações; um troço vertical só é «tubo de queda» com mais de um aparelho. Por conferir também:
 quando é obrigatória a ventilação secundária, as caixas de visita e as câmaras de ramal de ligação, que o programa
 ainda não verifica.
+
+## 12. Água quente (`arqbim/core/hot_water.py`, pacote «Boas práticas»)
+
+Valores de referência, não exigências legais — o programa só avisa.
+
+| O quê | Valor | Fonte a conferir |
+|---|---|---|
+| Ocupantes convencionais do fogo | 2 num T0 ou T1; quartos + 1 nos outros | REH (Despacho 15793-K/2013 e seguintes) |
+| Consumo diário de água quente a 60 °C | 40 l por ocupante | REH (MAQS = 40 l × n) |
+| Aquecimento da água para a energia útil | 35 °C, 365 dias | REH |
+| Depósito (termoacumulador, bomba de calor) | volume ≥ consumo de um dia | prática corrente; os fabricantes indicam menos para tarifa simples |
+| Esquentador | caudal nominal (l/min a ΔT 25 °C) ≥ caudal de cálculo da rede quente | prática corrente |
+| Retorno de água quente | acima de 3 l de água parada entre o equipamento e a torneira | DVGW W 551 (regra alemã dos 3 litros); não há número no DR 23/95 que o programa conheça |
+| Potência para os circuitos | termoacumulador 1500 W; bomba de calor 700 W | catálogos de fabricantes |
+| Capacidades à escolha | 50, 80, 100, 150, 200 l · 150, 200, 270, 300 l · 11, 14, 17, 20, 24, 27 l/min | catálogos de fabricantes |
+
+Por conferir também: se o DR 23/95 fixa uma distância ou um tempo de espera a partir do qual a circulação é
+obrigatória; a regra do esquentador pelo caudal de cálculo inteiro é exigente (um T2 com cozinha e uma casa de banho
+pede cerca de 22 l/min, quando o habitual é 11 a 14) — pode querer-se uma regra por «pontos em simultâneo».

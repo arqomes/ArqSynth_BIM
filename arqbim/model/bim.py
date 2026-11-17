@@ -1328,6 +1328,12 @@ def apply_water_proposal(doc, plan, storey=None):
         for _room, p in plan.items():
             for fixture in p["fixtures"]:
                 ifc.connect_fixture(fixture, language, cmd.changed, only)
+        # (0.638) the storey's water heaters: their cold water from, and their hot water into, the pipes proposed
+        from ..core.appliances import HEATERS
+        for cls in ("IfcElectricAppliance", "IfcBurner"):
+            for e in ifc.file.by_type(cls):
+                if ifc._params(e).get("Aparelho") in HEATERS and ifc.storey_of(e.GlobalId) == storey:
+                    ifc.connect_fixture(e.GlobalId, language, cmd.changed, only)
         made = [e.GlobalId for c in WATER_CLASSES for e in ifc.file.by_type(c) if e.GlobalId not in before]
         for g in made:
             ifc._set_params(ifc.by_guid(g), {"Proposta": wp.PROPOSAL})
@@ -1549,6 +1555,29 @@ def add_appliance(doc, back, kind="hob", angle=0.0, storey=None):
                                  "{} {}".format(prefix, n + 1), language, storey=storey).GlobalId
 
     return doc.execute(IfcCommand(t("cmd.appliance"), action)).result
+
+
+def set_heater_capacity(doc, guid, capacity):
+    """(0.638) A water heater's capacity (litres; litres a minute for a gas one). One undo step."""
+    doc.execute(IfcCommand(t("cmd.heater_capacity"), lambda ifc: ifc.set_heater_capacity(guid, capacity),
+                           touched=[guid]))
+    doc.schedules_changed()
+
+
+def size_heater(doc, guid):
+    """(0.638) A water heater given the least capacity of its kind that is what is asked of it (model/hot_water.py).
+    Returns that capacity, or None: not known what is asked, or it has it already."""
+    from ..core import hot_water as hw
+    from ..core.appliances import HEATERS
+    from . import hot_water
+    h = hot_water.of_heater(doc, guid)
+    if h is None or h["needed"] is None:
+        return None
+    best = hw.smallest(HEATERS[h["kind"]][1], h["needed"])
+    if abs(best - h["capacity"]) < 1e-9:
+        return None
+    set_heater_capacity(doc, guid, best)
+    return best
 
 
 def add_worktop(doc, hosts=None):

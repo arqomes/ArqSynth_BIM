@@ -36,11 +36,16 @@ class ApplianceMixin:
         m = appliance_frame(np.asarray(back, dtype=float), angle)
         self._place(element, m)
         items = []
-        for x0, y0, z0, x1, y1, z1 in core_app.boxes(kind):
+        for box in core_app.boxes(kind):
+            x0, y0, z0, x1, y1, z1 = box[:6]
             x0, x1 = x0 - w / 2, x1 - w / 2                      # (its frame at its back's middle)
-            profile = f.createIfcRectangleProfileDef("AREA", None, f.createIfcAxis2Placement2D(
-                f.createIfcCartesianPoint((float((x0 + x1) / 2 * u), float((y0 + y1) / 2 * u))), None),
-                float((x1 - x0) * u), float((y1 - y0) * u))
+            centre = f.createIfcAxis2Placement2D(
+                f.createIfcCartesianPoint((float((x0 + x1) / 2 * u), float((y0 + y1) / 2 * u))), None)
+            if len(box) > 6:                                     # (0.638) "round": a tank, a flue
+                profile = f.createIfcCircleProfileDef("AREA", None, centre, float(min(x1 - x0, y1 - y0) / 2 * u))
+            else:
+                profile = f.createIfcRectangleProfileDef("AREA", None, centre, float((x1 - x0) * u),
+                                                         float((y1 - y0) * u))
             items.append(f.createIfcExtrudedAreaSolid(
                 profile, f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, float(z0 * u))), None, None),
                 f.createIfcDirection((0.0, 0.0, 1.0)), float((z1 - z0) * u)))
@@ -51,10 +56,13 @@ class ApplianceMixin:
         api.material.assign_material(f, products=[element], type="IfcMaterial", material=self._material("aco", lang))
         self._mark(element, "appliance")
         self._set_params(element, {"Aparelho": kind, "Angulo": float(angle)})
+        heater = kind in core_app.HEATERS                # (0.638) a water heater: its capacity, the hot water OUT of it
+        if heater:
+            self._set_params(element, {"Capacidade": float(core_app.HEATERS[kind][2])})
         for port_name, at, system in ports:
             port = api.system.add_port(f, element=element)
             port.Name, port.PredefinedType, port.SystemType = port_name, "PIPE", system
-            port.FlowDirection = "SOURCE" if port_name == "drain" else "SINK"
+            port.FlowDirection = "SOURCE" if port_name == "drain" or (heater and port_name == "hot") else "SINK"
             p = m[:3, 3] + m[:3, :3] @ (np.asarray(at, dtype=float) - np.array((w / 2, 0.0, 0.0)))
             self._place(port, self._port_frame(p, m[:3, :3] @ np.array((0.0, -1.0, 0.0)), None))
         if ifc_class == "IfcElectricAppliance":         # (0.198) its supply: a conduit and its circuit come to it
@@ -69,7 +77,14 @@ class ApplianceMixin:
         e = self.by_guid(guid)
         p = self._params(e)
         m = self._placement_si(e)
-        return {"kind": p.get("Aparelho") or "hob", "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0)}
+        out = {"kind": p.get("Aparelho") or "hob", "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0)}
+        if out["kind"] in core_app.HEATERS:              # (0.638) litres (a tank) or litres a minute (as it runs)
+            out["capacity"] = float(p.get("Capacidade") or core_app.HEATERS[out["kind"]][2])
+        return out
+
+    def set_heater_capacity(self, guid, capacity):
+        """(0.638) A water heater's capacity (litres, or litres a minute for one that heats as the water runs)."""
+        self._set_params(self.by_guid(guid), {"Capacidade": float(capacity)})
 
     def worktop_cutouts(self):
         """[plan rings (4 corners)] of what is set in a worktop: hobs (0.171) and kitchen sinks."""

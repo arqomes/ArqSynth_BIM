@@ -1008,6 +1008,7 @@ def bim_flow():
     rain_flow()                       # (0.631)
     water_pressure_flow()             # (0.633)
     drains_flow()                     # (0.637)
+    hot_water_flow()                  # (0.638)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13976,6 +13977,89 @@ def rain_flow():
     dialog.deleteLater()
     check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
           and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
+
+def hot_water_flow():
+    """0.638 — hot water. The three heaters on a wall (captured: 638_equipamentos.png). Then a bathroom: Instalações ▸
+    Água quente starts the Appliance tool on «Termoacumulador»; one put on the wall, Propor águas: it is the hot
+    network's source and takes from the cold one. Chosen: its capacity, «Fogo A: 2 ocupantes», the capacity asked in
+    the Properties; made 50 l: «pequeno», «Dar a capacidade pedida» gives the 80 l. The Tables panel's «Água quente:
+    equipamento» and «Água quente: espera nos aparelhos». Captured: 638_agua_quente.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import hot_water, water_calc
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((6.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_15"])
+    three = [B.add_appliance(doc, np.array((x, -0.08, 0.0)), kind, 180.0)       # (on the face the 3D view looks at)
+             for x, kind in ((1.0, "water_heater"), (3.0, "gas_water_heater"), (5.0, "heat_pump_water_heater"))]
+    win.open_view("3d", None)
+    pump(400)
+    vp.zoom_extents()
+    pump(500)
+    shot("638_equipamentos.png")
+    made = all(doc.get(g) is not None and doc.get(g).mesh is not None for g in three)
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    corners = [np.array(p) for p in ((0.0, 0, 0), (3.0, 0, 0), (3.0, 2.5, 0), (0.0, 2.5, 0))]
+    B.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_15"])
+    B.add_room(doc, (1.5, 1.2), "WC")
+    for x, kind in ((0.6, "wc"), (1.6, "basin"), (2.5, "shower")):
+        B.add_fixture(doc, np.array((x, 0.08, 0.0)), kind, 0.0)
+    win.set_discipline("services")
+    pump(300)
+    win.ribbon_item("water_heater").trigger()
+    pump(300)
+    tool = win.tool.name == "appliance" and win.tool.kind == "water_heater"
+    win.set_tool("select")
+    heater = B.add_appliance(doc, np.array((0.08, 2.0, 0.0)), "water_heater", 270.0)
+    win.act_water_proposal.trigger()
+    pump(600)
+    nets = {n["system"]: n for n in water_calc.networks(doc)}
+    joined = nets["hot"]["source"] == heater and heater in nets["cold"]["fixtures"] \
+        and abs(nets["cold"]["fixtures"][heater]["flow"] - 0.25) < 1e-6
+    vp.set_selection({heater})
+    pump(500)
+    text = win.props.text() if hasattr(win.props, "text") else ""
+    shown = "Capacidade" in text and "Fogo A: 2 ocupantes" in text and "80 l" in text and "✓" in text
+    win.props.on_edit("heater_capacity", heater, 50.0)          # (its list: 50 l)
+    pump(500)
+    small = hot_water.of_heater(doc, heater)["status"] == "small" and "pequeno" in win.props.text()
+    button = win.props.editors.get("heater_size")
+    if button is not None:
+        button.click()
+    pump(500)
+    fixed = doc.ifc.appliance_params(heater)["capacity"] == 80.0 and hot_water.of_heater(doc, heater)["status"] == ""
+
+    def table_cells(category):
+        win.set_module("quantities")
+        pump(400)
+        tables = win.tables_panel
+        entry = tables.item_for(category)
+        if entry is None:
+            return []
+        tables.tree.setCurrentItem(entry)
+        tables._open(entry)
+        pump(500)
+        table = win.schedules_panel.table
+        return [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
+                if table.item(r, c) is not None]
+
+    waits = table_cells("hot_wait")
+    cells = table_cells("hot_water")
+    shot("638_agua_quente.png")
+    listed = "Termoacumulador" in cells and "80 l/dia" in cells and cells.count("80 l") == 2 and "OK" in cells \
+        and any(x.endswith(" kWh/ano") for x in cells)
+    waited = waits.count("OK") == 2 and sum(1 for x in waits if x.endswith(" s")) == 2 \
+        and sum(1 for x in waits if x.endswith(" l")) == 2
+    check("agua_quente", made and tool and joined and shown and small and button is not None and fixed and listed
+          and waited,
+          "equipamentos={} ferramenta={} ligado={} propriedades={} pequeno={} botao={} corrigido={} tabela={} "
+          "espera={} {}".format(made, tool, joined, shown, small, button is not None, fixed, listed, waited,
+                                waits[:6]))
+    vp.set_selection(set())
+    win.set_discipline("architecture")
+    win.set_module("project")
 
 
 def drains_flow():

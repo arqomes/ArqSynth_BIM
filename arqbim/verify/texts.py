@@ -129,6 +129,12 @@ STRINGS = {
     "verify.m.uso_caleira": ("água da cobertura na caleira, da sua capacidade", "roof water in the gutter, of what it carries"),
     "verify.m.tubos_queda": ("tubos de queda", "downpipes"),
     "verify.m.tubos_necessarios": ("tubos de queda necessários", "downpipes needed"),
+    # (0.638) hot water
+    "verify.kind.heater": ("Equipamento de água quente", "Water heater"),
+    "verify.m.capacidade": ("capacidade do equipamento", "heater's capacity"),
+    "verify.m.capacidade_necessaria": ("capacidade pedida", "capacity asked"),
+    "verify.m.volume_agua_quente": ("água parada no tubo até ao equipamento", "water standing in the pipe from the heater"),
+    "verify.fix.heater": ("Passar o equipamento para {c}", "Give the heater {c}"),
     # (0.637) a drain pipe
     "verify.m.diametro": ("diâmetro do tubo de esgoto", "drain pipe's diameter"),
     "verify.m.diametro_minimo": ("diâmetro mínimo deste troço", "this stretch's least diameter"),

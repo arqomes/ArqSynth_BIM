@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.638.0 — 2026-11-17
+
+- **Água quente** (capítulo F, passo 3, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+- **Três equipamentos novos**, em **Instalações ▸ Água quente** (ou na lista de aparelhos): **Termoacumulador**
+  (elétrico, pendurado na parede), **Esquentador a gás** e **Bomba de calor** (com o depósito no chão). Põem-se como
+  uma louça, encostados a uma parede, e têm as ligações de água fria, de água quente e, no esquentador, de gás.
+- **O equipamento passa a ser a origem da rede de água quente.** «Propor águas» e «Ligar à rede» levam-lhe a água
+  fria e ligam-no à rede quente. A partir daí:
+  - os caudais da rede quente contam-se a partir dele, e a rede fria leva também a água que ele aquece (o tubo que o
+    alimenta soma os caudais das torneiras quentes) — «Dimensionar águas» já conta com isso;
+  - a pressão numa torneira de água quente desconta a perda de carga desde a entrada da água fria até ao
+    equipamento, e daí até à torneira.
+- **Capacidade pedida.** Nas Propriedades do equipamento escolhe-se a capacidade (50 a 200 l no termoacumulador,
+  150 a 300 l na bomba de calor, 11 a 27 l/min no esquentador) e lê-se o fogo que serve, os ocupantes (2 num T0 ou
+  T1, quartos + 1 nos outros), o consumo diário (40 l a 60 °C por ocupante), a energia útil por ano e a capacidade
+  pedida: o consumo de um dia num depósito, o caudal de cálculo da rede quente num esquentador. Com ✓ ou ✗, e o botão
+  **Dar a capacidade pedida** quando é pequeno.
+- **Espera pela água quente.** Para cada aparelho com água quente, o comprimento de tubo desde o equipamento, os
+  litros de água parada nesse tubo e os segundos de espera na torneira. Acima de 3 litros, o aviso de que a prática
+  é um **retorno** (circulação).
+- **Tabelas ▸ Instalações**: «Água quente: equipamento» e «Água quente: espera nos aparelhos».
+- **Verificador** (pacote Boas práticas — avisos, não incumprimentos): depósito com volume para um dia, esquentador
+  com caudal para a rede, retorno acima de 3 litros. Nos dois primeiros há **Corrigir**.
+- Na fita, «Dimensionar águas» e «Dimensionar esgotos» ficam numa lista, com o nome inteiro (na 0.637 eram dois
+  botões «Dim. …»).
+- Os valores vieram de memória e estão marcados por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 12).
+- Por fazer: desenhar o retorno e a bomba de circulação; juntar sozinho as redes quentes de várias casas de banho ao
+  mesmo equipamento (hoje liga-se à mais próxima; as outras ligam-se com um tubo à mão); o tamanho do equipamento no
+  desenho acompanhar a capacidade; painéis solares; caldeira com aquecimento central.
+- Testes: `tests/test_hot_water.py` (12 testes) e a verificação `agua_quente` na janela real.
+
 ## 0.637.0 — 2026-11-17
 
 - **Esgotos dimensionados** (capítulo F, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`). O programa lê cada rede de

@@ -33,12 +33,28 @@ APPLIANCES = {
     "fridge": ("IfcElectricAppliance", "FRIDGE_FREEZER", None, (0.60, 0.65, 1.85), 0.0, None, []),
     "microwave": ("IfcElectricAppliance", "MICROWAVE", None, (0.50, 0.38, 0.30), WORKTOP_TOP, None, []),
     "hood": ("IfcElectricAppliance", "USERDEFINED", "COOKERHOOD", (0.60, 0.50, 0.40), 1.55, None, []),
+    # (0.638) hot water: an electric storage heater hung on the wall, a gas instantaneous one, a heat pump with its
+    # tank on the floor — the cold water in, the hot water out (the hot network's source), gas
+    "water_heater": ("IfcElectricAppliance", "FREESTANDINGWATERHEATER", None, (0.45, 0.47, 0.90), 1.10, None,
+                     [("hot", (0.165, 0.0, 1.05), "DOMESTICHOTWATER"), ("cold", (0.285, 0.0, 1.05), "DOMESTICCOLDWATER")]),
+    "gas_water_heater": ("IfcBurner", "USERDEFINED", "GASWATERHEATER", (0.35, 0.22, 0.60), 1.30, None,
+                         [("hot", (0.08, 0.0, 1.25), "DOMESTICHOTWATER"), ("cold", (0.27, 0.0, 1.25), "DOMESTICCOLDWATER"),
+                          ("gas", (0.175, 0.0, 1.25), "GAS")]),
+    "heat_pump_water_heater": ("IfcElectricAppliance", "USERDEFINED", "HEATPUMPWATERHEATER", (0.62, 0.64, 1.75), 0.0,
+                               None, [("hot", (0.21, 0.0, 1.20), "DOMESTICHOTWATER"),
+                                      ("cold", (0.41, 0.0, 0.25), "DOMESTICCOLDWATER")]),
 }
+# (0.638) the hot water heaters: key -> (how it heats: "storage" — a tank, its capacity in litres — or "instant" — as
+# the water runs, its capacity in litres a minute heated 25 °C —, the capacities to choose among, the one it comes with)
+HEATERS = {"water_heater": ("storage", (50, 80, 100, 150, 200), 100),
+           "gas_water_heater": ("instant", (11, 14, 17, 20, 24, 27), 14),
+           "heat_pump_water_heater": ("storage", (150, 200, 270, 300), 200)}
 SET_IN_WORKTOP = ("hob", "gas_hob")
 # (0.198) an electric appliance's power for the circuits' working out (W) — the program's usual values — and where
 # its supply comes to it: its back's middle, this high over its own base
 POWERS = {"hob": 7000.0, "oven": 3500.0, "oven_column": 3500.0, "dishwasher": 2200.0, "washing_machine": 2200.0,
-          "fridge": 300.0, "microwave": 1200.0, "hood": 250.0}
+          "fridge": 300.0, "microwave": 1200.0, "hood": 250.0,
+          "water_heater": 1500.0, "heat_pump_water_heater": 700.0}                      # (0.638)
 HOUSED = ("oven_column",)       # (0.242) put in a cabinet by the program, not by hand
 POWER_PORT_UP = 0.05
 
@@ -61,10 +77,20 @@ def ports(kind):
 
 def boxes(kind):
     """The appliance's body as boxes (x0, y0, z0, x1, y1, z1) in its frame: its casing, and what tells it at a
-    glance — a hob's burners' plate, an oven's and a dishwasher's door, a fridge's two doors, a hood's chimney."""
+    glance — a hob's burners' plate, an oven's and a dishwasher's door, a fridge's two doors, a hood's chimney.
+    (0.638) One with a seventh item "round" is an upright cylinder in that box (a water heater's tank, a flue)."""
     w, d, h = size(kind)
     z0 = elevation(kind)
     out = []
+    if kind == "water_heater":                           # (its tank, 2 cm off the wall on its bracket)
+        return [(0.0, d - w, z0, w, d, z0 + h, "round"), (w / 2 - 0.10, 0.0, z0 + h - 0.25, w / 2 + 0.10, d - w + 0.06,
+                                                           z0 + h - 0.19)]
+    if kind == "gas_water_heater":                       # (its casing, its flue)
+        return [(0.0, 0.0, z0, w, d, z0 + h), (w / 2 - 0.055, d / 2 - 0.055, z0 + h, w / 2 + 0.055, d / 2 + 0.055,
+                                               z0 + h + 0.25, "round")]
+    if kind == "heat_pump_water_heater":                 # (its tank, the heat pump on top of it)
+        return [(0.0, d - w, z0, w, d, z0 + 1.35, "round"), (0.03, d - w + 0.03, z0 + 1.35, w - 0.03, d - 0.03, z0 + h,
+                                                             "round")]
     if kind in ("hob", "gas_hob"):
         out.append((0.0, 0.0, z0 + 0.04, w, d, z0 + 0.045))                       # (the glass, flush on the top)
         out.append((0.015, 0.015, z0, w - 0.015, d - 0.015, z0 + 0.04))          # (the box, in the cut-out)

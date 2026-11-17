@@ -1065,7 +1065,12 @@ MEASURES = {
     # (0.614) the structure's pieces, for the SCIE's fire resistance
     # (0.617) a water pipe's velocity (worked out with its network: kept on the subject)
     "pipe": {"velocidade": lambda ctx, s: s.props.get("velocidade")},
-    "fixture": {"pressao": lambda ctx, s: s.props.get("pressao")},                  # (0.633: the water's, kPa)
+    "fixture": {"pressao": lambda ctx, s: s.props.get("pressao"),                   # (0.633: the water's, kPa)
+                # (0.638) the litres standing in the pipes between its water heater and it
+                "volume_agua_quente": lambda ctx, s: s.props.get("volume_agua_quente")},
+    # (0.638) a water heater (model/hot_water.py): its capacity and what is asked of it (l, or l/min)
+    "heater": {"capacidade": lambda ctx, s: s.props.get("capacidade"),
+               "capacidade_necessaria": lambda ctx, s: s.props.get("capacidade_necessaria")},
     # (0.637) a drain pipe (model/drain_calc.py): its diameter and the least asked of it (mm), its slope towards the
     # outlet (%), how much of what it carries its design flow takes (%)
     "drain": {"diametro": lambda ctx, s: s.props.get("diametro"),

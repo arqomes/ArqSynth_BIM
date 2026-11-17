@@ -11,11 +11,18 @@ by their ports) with:
   the height it stands above the entry.
 
 Read from the model each time it is asked (kept until the document changes). A network that is not a tree (a ring), or
-with no free end, is not worked out («sem entrada»)."""
+with no free end, is not worked out («sem entrada»).
+
+(0.638) A water heater (core/appliances.HEATERS) joins the two: the hot network that leaves it has it for its entry
+("source": the heater) — not a free end —, and on the cold network it is a fixture that takes what its hot network's
+fixtures ask together. The hot networks are worked out first, for that. Each fixture also gets the length ("run") and
+the water ("volume", litres) of the pipes from the entry to it: the wait for hot water."""
 
 import ifcopenshell.util.element as ue
 
+from ..core import hot_water as hw
 from ..core import water_supply as ws
+from ..core.appliances import HEATERS
 from .kept import Kept
 
 SYSTEMS = ("cold", "hot")
@@ -107,7 +114,7 @@ def networks(doc):
         return kept
     out = []
     try:
-        seen = set()
+        seen, found = set(), []
         pipes = [o.id for o in doc.objects.values() if getattr(o, "is_bim", False)
                  and o.ifc_class in ("IfcPipeSegment", "IfcPipeFitting")]
         for start in pipes:
@@ -119,19 +126,26 @@ def networks(doc):
                 continue
             members = _run(ifc, start)
             seen.update(members)
-            out.append(_network(doc, system, members))
+            found.append((system, members))
+        # (0.638) the hot networks first: what each heater's fixtures ask is what it takes from the cold one
+        out, takes = [None] * len(found), {}
+        for k in sorted(range(len(found)), key=lambda k: found[k][0] != "hot"):
+            net = out[k] = _network(doc, found[k][0], found[k][1], takes)
+            if net["system"] == "hot" and net["source"]:
+                takes[net["source"]] = takes.get(net["source"], 0.0) + sum(f["flow"] for f in net["fixtures"].values())
     except RuntimeError:                                  # (the IFC still being read)
         return []
     return _KEPT.put(doc, out)
 
 
-def _network(doc, system, members):
+def _network(doc, system, members, takes=None):
     ifc = doc.ifc
     inside = set(members)
     links = {g: [] for g in members}                    # element -> [(neighbour guid or None, is fixture)]
     fixtures = {}                                       # fixture guid -> the member it hangs from
     taps = {}                                           # (0.633) fixture guid -> the height of its connection
     free = set()                                        # the members with a free port
+    heaters, source = set(), None                       # (0.638) the water heaters on it; the one it leaves (hot)
     for g in members:
         for port in _ports(ifc.by_guid(g)):
             other = ifc.connected(port)
@@ -142,15 +156,27 @@ def _network(doc, system, members):
             elif owner.GlobalId in inside:
                 links[g].append((owner.GlobalId, False))
             else:
+                links[g].append((owner.GlobalId, True))
+                if _fixture_kind(ifc, owner.GlobalId) in HEATERS:
+                    heaters.add(owner.GlobalId)
+                    if system == "hot":                 # (the hot water comes out of it: not one of its fixtures)
+                        source = source or (owner.GlobalId, g)
+                        continue
                 fixtures.setdefault(owner.GlobalId, g)
                 taps.setdefault(owner.GlobalId, float(ifc._placement_si(other)[2, 3]))
-                links[g].append((owner.GlobalId, True))
-    net = {"system": system, "pipes": {}, "fixtures": {}, "entry": None, "why": ""}
+    net = {"system": system, "pipes": {}, "fixtures": {}, "entry": None, "why": "", "source": None}
     segments = {g for g in members if ifc.by_guid(g).is_a("IfcPipeSegment")}
+    entry = None
+    if source is not None and source[1] in segments:    # (0.638) the heater's pipe, by its end on the heater
+        for k, port in enumerate(ifc.ports(source[1])):
+            other = ifc.connected(port)
+            owner = ifc.owner_of(other) if other is not None else None
+            if owner is not None and owner.GlobalId == source[0]:
+                entry, net["source"] = (source[1], k), source[0]
     # (the free ends with their port's place in the pipe — 0 its start, 1 its end —: only these few are sorted)
     ends = [(g, k) for g in sorted(free & segments) for k, port in enumerate(ifc.ports(g))
             if ifc.connected(port) is None]
-    entry = _entry(doc, ends)
+    entry = entry or _entry(doc, ends)
     if entry is None:
         net["why"] = "no_entry"
         return net
@@ -178,11 +204,14 @@ def _network(doc, system, members):
     for g in reversed(order):
         if parent.get(g) is not None:
             fed[parent[g]] += fed[g]
-    flows = {f: ws.flow_of(_fixture_kind(ifc, f)) for f in fixtures}
+    # (0.638: a heater on the cold network takes what the fixtures of its hot network ask)
+    flows = {f: (takes or {}).get(f, 0.0) if f in heaters else ws.flow_of(_fixture_kind(ifc, f)) for f in fixtures}
     z_entry = _free_point(ifc, entry)[2]
     loss, outers = {}, {}
+    run, water = {}, {}                                  # (0.638) the pipes' length and water down to each, m and l
     for g in order:                                      # (from the entry outwards: the head lost down to each)
         before = loss.get(parent.get(g), 0.0) if parent.get(g) is not None else 0.0
+        run[g], water[g] = run.get(parent.get(g), 0.0), water.get(parent.get(g), 0.0)
         e = ifc.by_guid(g)
         if not e.is_a("IfcPipeSegment"):
             loss[g] = before
@@ -204,12 +233,16 @@ def _network(doc, system, members):
             row.update(inner=inner, v=v, j=j, length=length,
                        ok=(ws.V_MIN - 1e-9 <= v <= ws.V_MAX + 1e-9) if qa > 0 else None)
             loss[g] = before + j * length * ws.FITTINGS
+            run[g] += length
+            water[g] += hw.pipe_volume(inner, length)
         else:
             loss[g] = before
         net["pipes"][g] = row
     for fixture, at in fixtures.items():                 # (0.633: its rise to its connection, not to its floor)
         net["fixtures"][fixture] = {"flow": flows[fixture], "loss": loss.get(at, 0.0),
-                                    "rise": float(taps.get(fixture, z_entry)) - float(z_entry)}
+                                    "rise": float(taps.get(fixture, z_entry)) - float(z_entry),
+                                    "run": run.get(at, 0.0), "volume": water.get(at, 0.0),
+                                    "heater": fixture in heaters}
     return net
 
 
@@ -237,12 +270,17 @@ def pressures(doc, supply=None):
     height: p = supply − 9,81 · (loss + rise)."""
     supply = supply_of(doc) if supply is None else float(supply)
     out = []
-    for net in networks(doc):
+    nets = networks(doc)
+    # (0.638) a heater's hot network starts where the cold water reaches it: what was lost and climbed down to it
+    cold = {guid: (f["loss"], f["rise"]) for net in nets if net["system"] == "cold"
+            for guid, f in net["fixtures"].items() if f.get("heater")}
+    for net in nets:
+        lost, risen = cold.get(net.get("source"), (0.0, 0.0))
         for guid, f in net["fixtures"].items():
             obj = doc.get(guid)
+            loss, rise = f["loss"] + lost, f["rise"] + risen
             out.append({"guid": guid, "name": getattr(obj, "name", "") or "", "system": net["system"],
-                        "loss": f["loss"], "rise": f["rise"],
-                        "pressure": supply - KPA_PER_METRE * (f["loss"] + f["rise"])})
+                        "loss": loss, "rise": rise, "pressure": supply - KPA_PER_METRE * (loss + rise)})
     return sorted(out, key=lambda r: (r["pressure"], r["name"]))
 
 

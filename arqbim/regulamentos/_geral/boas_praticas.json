@@ -87,6 +87,30 @@
       "title": "Conforto da escada: 2 espelhos + 1 cobertor até 0,65 m",
       "text": "Uma escada é cómoda quando 2 espelhos mais 1 cobertor dão o passo de uma pessoa, entre 0,60 e 0,65 m (a regra de Blondel).",
       "subject": "stair", "measure": "blondel", "max": 0.65, "unit": "m", "severity": "warning"
+    },
+    {
+      "id": "BP-aqs-acumulador", "topic": "aguas.quente.capacidade", "article": "boa prática (consumo de referência do REH)",
+      "title": "Termoacumulador ou bomba de calor com volume para um dia",
+      "text": "Um depósito de água quente deve guardar o consumo de um dia do fogo que serve: 40 litros a 60 °C por ocupante (o consumo de referência do REH), com 2 ocupantes num T0 ou T1 e um ocupante por quarto mais um nos outros. Com menos, a água quente acaba a meio dos banhos ou o equipamento trabalha nas horas caras.",
+      "subject": "heater", "where": {"a_demolir": false, "tipo": ["storage"], "sabe_necessidade": true},
+      "measure": "capacidade", "min": "capacidade_necessaria", "unit": "l", "severity": "warning",
+      "fix": "Escolha uma capacidade maior nas Propriedades do equipamento."
+    },
+    {
+      "id": "BP-aqs-instantaneo", "topic": "aguas.quente.capacidade", "article": "boa prática",
+      "title": "Esquentador com caudal para a rede de água quente",
+      "text": "Um esquentador (ou caldeira mural) aquece a água à medida que ela corre: o seu caudal nominal, em litros por minuto com a água aquecida 25 °C, deve chegar ao caudal de cálculo da rede de água quente que dele sai. Com menos, a água arrefece quando se abrem duas torneiras.",
+      "subject": "heater", "where": {"a_demolir": false, "tipo": ["instant"], "sabe_necessidade": true},
+      "measure": "capacidade", "min": "capacidade_necessaria", "unit": "l/min", "severity": "warning",
+      "fix": "Escolha um caudal maior nas Propriedades do equipamento, ou um termoacumulador."
+    },
+    {
+      "id": "BP-aqs-retorno", "topic": "aguas.quente.retorno", "article": "boa prática (regra dos 3 litros)",
+      "title": "Espera pela água quente: retorno acima de 3 litros no tubo",
+      "text": "A água que fica parada no tubo entre o equipamento e a torneira arrefece e sai primeiro: com mais de 3 litros a espera é longa, gasta-se água e há risco sanitário (legionela). A prática é pôr um circuito de retorno com bomba de circulação, ou aproximar o equipamento dos pontos de consumo.",
+      "subject": "fixture", "where": {"a_demolir": false, "tem_equipamento_aq": true},
+      "measure": "volume_agua_quente", "max": 3, "unit": "l", "severity": "warning",
+      "fix": "Aproxime o equipamento das casas de banho, use tubos mais finos onde o caudal o deixa («Dim. águas»), ou preveja um retorno de água quente."
     }
   ]
 }

@@ -2088,6 +2088,39 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         update.setEnabled(current is not None and element_types.differs(doc, guid))
         self._header_add(box)
 
+    def _heater_rows(self, doc, guid, p):
+        """(0.638) A water heater (model/hot_water.py): its capacity to choose, the dwelling it serves and its
+        occupants, a day's consumption and a year's energy, the fixtures its hot water reaches, the capacity asked
+        with ✓ or ✗ — and «Dar a capacidade pedida» when it is too small."""
+        from ..core.appliances import HEATERS
+        from ..model import hot_water
+        how, sizes, _first = HEATERS[p["kind"]]
+        sizes = sorted(set(sizes) | {p["capacity"]})
+        self._choice_combo(t("props.heater_capacity"), "heater_capacity", guid,
+                           [(hot_water.capacity_text(how, s), float(s)) for s in sizes], float(p["capacity"]))
+        try:
+            h = hot_water.of_heater(doc, guid)
+        except Exception:                                   # noqa: BLE001 (the model being read)
+            h = None
+        if h is None:
+            return
+        if h["people"]:
+            self._row(t("props.heater_dwelling"), t("props.heater_people", d=h["dwelling"], n=h["people"]))
+            self._row(t("props.heater_daily"), "{:.0f} l".format(h["daily"]))
+            self._row(t("props.heater_energy"), "{:.0f} kWh".format(h["energy"]))
+        if h["fixtures"]:
+            self._row(t("props.heater_taps"), t("props.water_n", n=h["fixtures"]))
+        if h["needed"] is not None:
+            self._row(t("props.heater_needed"), hot_water.capacity_text(how, h["needed"]))
+        item = self._row(t("props.heater_state"), "✗ " + t("hot." + h["status"]) if h["status"] else "✓")
+        if h["status"] == "small" and max(HEATERS[p["kind"]][1]) > h["capacity"]:
+            button = QtWidgets.QPushButton(t("props.heater_size"))
+            button.clicked.connect(lambda _c=False: self._emit("heater_size", guid, None))
+            row = self._row("", "")
+            self.tree.setItemWidget(row, 1, button)
+            self.editors["heater_size"] = button
+        del item
+
     def _drain_rows(self, doc, guid):
         """(0.637) A sewage / waste water pipe's sizing (model/drain_calc.py): what it is (a fixture's branch, a
         stack, a collector…), the fixtures that drain through it, its accumulated and design flows, its slope, how
@@ -2664,6 +2697,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                     ".", decimal_sep()))
         elif kind == "appliance":                          # (0.171) which; its connections (shown below)
             self._row(t("ctx.appliance"), t("appliance." + p["kind"]))
+            if "capacity" in p:                             # (0.638) a water heater: its capacity, what is asked
+                self._heater_rows(doc, guid, p)
         elif kind == "cabinet":                            # (0.169) a module: its kind, sizes, fronts, handle
             from ..core import cabinets as core_cab
             self._choice_combo(t("ctx.cabinet"), "cab_kind", guid,

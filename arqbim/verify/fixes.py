@@ -160,6 +160,24 @@ def _drain(doc, finding):
     return t("verify.fix.drains"), do
 
 
+def _heater(doc, finding):
+    """(0.638) A water heater too small: the least capacity of its kind that is what is asked."""
+    from ..core import hot_water as hw
+    from ..core.appliances import HEATERS
+    from ..model import bim, hot_water
+    guid = finding.subject.id
+    h = hot_water.of_heater(doc, guid)
+    if h is None or h["needed"] is None:
+        return None
+    best = hw.smallest(HEATERS[h["kind"]][1], h["needed"])
+    if best <= h["capacity"] + 1e-9:
+        return None                                     # (its kind has none larger)
+
+    def do():
+        bim.size_heater(doc, guid)
+    return t("verify.fix.heater", c=hot_water.capacity_text(h["how"], best)), do
+
+
 def _downpipes(doc, finding):
     """(0.631) A run of gutters with too few downpipes (or none): this gutter given one at each end — when it has not
     both already."""
@@ -188,6 +206,8 @@ def fix_for(doc, finding):
         return _wall_sound(doc, finding)
     if finding.status == "fail" and rule.measure == "tubos_queda" and finding.subject.kind == "gutter":   # (0.631)
         return _downpipes(doc, finding)
+    if finding.status == "fail" and rule.measure == "capacidade" and finding.subject.kind == "heater":   # (0.638)
+        return _heater(doc, finding)
     if finding.status == "fail" and rule.measure in ("diametro", "enchimento") and finding.subject.kind == "drain":
         return _drain(doc, finding)                                                                   # (0.637)
     if finding.status == "fail" and rule.measure == "velocidade" and finding.subject.kind == "pipe":

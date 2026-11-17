@@ -269,6 +269,11 @@ Fonte: DR 23/95 (Regulamento Geral dos Sistemas Públicos e Prediais). Valores �
    - o que não chega, a vermelho com «Corrigir».
 3. **Água quente.** O equipamento (termoacumulador, caldeira, bomba de calor), os caudais e o retorno onde a distância
    o pede.
+   (0.638.0: termoacumulador, esquentador a gás e bomba de calor como origem da rede quente e consumidor da fria; a
+   capacidade pedida pelos ocupantes do fogo ou pelo caudal, com «Dar a capacidade pedida»; a espera em cada
+   aparelho e o aviso de retorno acima de 3 l; duas tabelas; três regras de boa prática. Faltam: desenhar o retorno
+   e a bomba de circulação, juntar as redes quentes de várias casas de banho sozinho, painéis solares, caldeira com
+   aquecimento central)
 4. **Dimensionar os esgotos.**
    - Caudais de descarga, ramais pelo aparelho, tubos de queda pela taxa de ocupação, coletores pela inclinação e
      pelo enchimento.
