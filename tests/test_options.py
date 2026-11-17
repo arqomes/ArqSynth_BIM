@@ -59,6 +59,40 @@ class Options(unittest.TestCase):
         self.assertIsNotNone(doc.get(a))
         self.assertIn("Cozinha", opts.sets(doc))
 
+    def test_hidden_for_each_option(self):
+        """0.643: what a view of one option leaves out — its set's other options; the other sets show their main."""
+        doc = Document()
+        a = wall(doc, 0, 2, 3, 2)
+        option_a, option_b = opts.new_set(doc, "Cozinha", elements=[a])
+        b = wall(doc, 0, 3, 2, 3)
+        opts.put_in(doc, [b], option_b)
+        c = wall(doc, 5, 0, 5, 3)
+        stair_a, stair_b = opts.new_set(doc, "Escada", elements=[c])
+        d = wall(doc, 6, 0, 6, 3)
+        opts.put_in(doc, [d], stair_b)
+        self.assertEqual(opts.hidden_for(doc, option_a), {b, d})
+        self.assertEqual(opts.hidden_for(doc, option_b), {a, d})
+        self.assertEqual(opts.hidden_for(doc, stair_b), {b, c})
+        self.assertEqual(opts.hidden_for(doc, option_a), opts.hidden(doc))      # (the main ones: as the views now)
+        self.assertEqual(opts.hidden(doc), {b, d})                               # (asking did not change the views)
+
+    def test_verification_of_each_option(self):
+        """0.643: the Verifier's failures on each option's own elements — «B cumpre, A não»."""
+        sys.path.insert(0, os.path.dirname(__file__))
+        from test_verificacao import t2_house
+        from arqbim.verify import project
+        doc = Document()
+        _rooms, walls = t2_house(doc)
+        option_a, option_b = opts.new_set(doc, "Fachada", elements=[walls["outer"][1]])
+        self.assertIsNone(opts.verification(doc))               # (no country chosen: nothing is checked)
+        s = dict(project.settings(doc))
+        s.update(country="PT", climate_winter="I1")
+        doc.ifc.set_verify_settings(s)
+        found = opts.verification(doc)
+        self.assertEqual(set(found), {option_a, option_b})
+        self.assertGreaterEqual(found[option_a][0], 1)          # (its outer wall: U 1,61 over the REH's 0,70)
+        self.assertEqual(found[option_b], (0, 0))               # (empty: nothing of its own fails)
+
     def test_tables(self):
         """0.616: the walls' schedule counts the main option only (as Revit's); «Variantes: comparação» each option's
         quantities side by side."""

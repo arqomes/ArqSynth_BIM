@@ -245,8 +245,10 @@ copiar o projeto inteiro.
      desenha fica nela.
    - A opção principal vê-se em todas as vistas; cada vista pode mostrar outra.
    - No IFC: um `IfcGroup` por opção, com o conjunto de propriedades do ArqSynth (os outros programas veem tudo).
-2. **Comparar.** (0.616.0: a tabela lado a lado e as tabelas só com a principal; faltam as duas vistas lado a lado e
-   o Verificador por opção)
+2. **Comparar.** (0.616.0: a tabela lado a lado e as tabelas só com a principal; 0.643.0: Variantes ▸ Comparar lado
+   a lado… — uma imagem da vista por opção, os números, a verificação dos elementos de cada uma e «Aceitar esta
+   opção»; faltam duas vistas vivas ao mesmo tempo — uma mudança de fundo, por decidir com o dono — e as regras de
+   ambiente e de edifício por opção)
    - Duas vistas lado a lado, uma por opção.
    - As áreas, as Tabelas e o Verificador por opção («B cumpre, A não»).
    - **Aceitar a opção B** apaga as outras (um Ctrl+Z).

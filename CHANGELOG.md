@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.643.0 — 2026-11-17
+
+- **Variantes lado a lado** (capítulo E, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`). No painel **Gerenciar ▸
+  Variantes** há um botão novo, **Comparar lado a lado…**, que abre uma janela com as opções do conjunto uma ao lado
+  da outra. Para cada opção:
+  - **uma imagem da vista como está agora** — a mesma câmara, o mesmo estilo —, desenhada com essa opção à mostra;
+  - **o que leva a construir**: quantos elementos, os metros de parede, a área e o volume;
+  - **a verificação**: quantos incumprimentos e avisos têm os elementos dessa opção («B cumpre, A não»);
+  - **Aceitar esta opção**: fica essa, as outras são apagadas, num só Ctrl+Z.
+- Com vários conjuntos, escolhe-se o conjunto numa lista no cimo da janela. Com três opções, as imagens ficam mais
+  estreitas para caberem.
+- A vista do projeto não muda enquanto a janela está aberta. Para ver as opções de outro ângulo, feche, rode a vista
+  e abra de novo — ou, com a janela ao lado, clique em **Atualizar imagens**.
+- A verificação por opção conta só as falhas dos elementos de cada opção; as regras dos ambientes e do edifício não
+  entram. Sem país escolhido, a janela diz para o escolher.
+- Não são duas vistas vivas: são imagens do momento. Duas vistas a mexer ao mesmo tempo pedem uma mudança de fundo
+  no programa, que fica para decidir consigo.
+- Testes: `tests/test_options.py` (2 testes novos) e a verificação `variantes_lado_a_lado` na janela real.
+
 ## 0.642.0 — 2026-11-17
 
 - **Memória descritiva das redes de águas e esgotos** (capítulo F de `docs/PLANO-RECURSOS-EM-FALTA.md`). Em

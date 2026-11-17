@@ -998,6 +998,7 @@ def bim_flow():
     phase_gaps_flow()                 # (0.606, 0.607)
     envelope_flow()                   # (0.610, 0.611)
     design_options_flow()             # (0.615)
+    compare_options_flow()            # (0.643)
     water_size_flow()                 # (0.617)
     circuits_size_flow()              # (0.618)
     validation_flow()                 # (0.619)
@@ -26213,6 +26214,57 @@ def design_options_flow():
     check("variantes", "Cozinha" in sets and editing and into_b and back,
           "conjuntos={} a_editar={} em_B={} voltou={}".format(list(sets), editing, into_b, back))
     panel.hide()
+    pump(100)
+
+
+def compare_options_flow():
+    """0.643 — Gerenciar ▸ Variantes ▸ Comparar lado a lado…: a set «Cozinha» with a wall in A and another in B. The
+    window: a card an option — its picture of the view (not the same picture: each shows its own wall), «1
+    elemento(s)», the check's line — and the view left as it was (A shown, B hidden); «Aceitar esta opção» on B: A's
+    wall deleted, the set gone, one Ctrl+Z brings it back. Captured: 643_variantes_lado_a_lado.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import design_options as O
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    none = win.compare_options(show=False) is None             # (no options yet: told so)
+    a = B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_15"])
+    option_a, option_b = O.new_set(doc, "Cozinha", elements=[a])
+    b = B.add_wall(doc, np.array((0.0, 3.0, 0.0)), np.array((0.0, 0.5, 0.0)), catalog.BY_KEY["parede_alv_15"])
+    O.put_in(doc, [b], option_b)
+    win.edit_option(None)
+    win.open_view("3d", None)
+    pump(400)
+    vp.zoom_extents()
+    pump(400)
+    win.show_design_options()
+    pump(300)
+    button = win.options_panel.buttons.get("compare")
+    dialog = win.compare_options("Cozinha", show=False)
+    dialog.show()
+    pump(500)
+    dialog.grab().save(os.path.join(OUT, "643_variantes_lado_a_lado.png"))
+    cards = dialog.cards
+    pictures = [cards[g]["image"].pixmap() for g in (option_a, option_b) if g in cards]
+    drawn = len(pictures) == 2 and all(p is not None and not p.isNull() and p.width() > 200 for p in pictures)
+    differ = drawn and pictures[0].toImage() != pictures[1].toImage()
+    told = drawn and "1 elemento(s)" in cards[option_a]["numbers"].text() \
+        and "paredes: 4,00 m" in cards[option_a]["numbers"].text() \
+        and "escolha o país" in cards[option_a]["check"].text()
+    as_it_was = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
+    shown_text = (cards[option_a]["numbers"].text(), cards[option_a]["check"].text()) if drawn else ()
+    steps = len(doc._undo)
+    dialog._accept(option_b, ask=False)
+    pump(400)
+    accepted = doc.get(a) is None and doc.get(b) is not None and not O.sets(doc) and len(doc._undo) == steps + 1
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    undone = doc.get(a) is not None and "Cozinha" in O.sets(doc)
+    check("variantes_lado_a_lado", none and button is not None and button.isEnabled() and drawn and differ and told
+          and as_it_was and accepted and undone,
+          "sem={} botao={} imagens={} diferentes={} numeros={} vista={} aceite={} desfeito={} {!r}".format(
+              none, button is not None, drawn, differ, told, as_it_was, accepted, undone, shown_text))
+    win.options_panel.hide()
     pump(100)
 
 

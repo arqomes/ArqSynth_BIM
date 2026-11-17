@@ -5054,6 +5054,32 @@ _STRINGS = {
                               "coluna): os caudais de todos os troços são refeitos a partir daqui.",
                               "This pipe's free end becomes where the water comes into the network: every stretch's "
                               "flow is worked out again from here."),
+    # (0.643) the design options side by side
+    "options.compare": ("Comparar lado a lado…", "Compare side by side…"),
+    "options.tip.compare": ("Cada opção do conjunto numa imagem da vista como está agora, com o que leva a construir "
+                            "e a verificação dos seus elementos — e o botão para ficar com uma delas.",
+                            "Each option of the set in a picture of the view as it is now, with what it takes to "
+                            "build and its elements' check — and the button to keep one of them."),
+    "optcmp.title": ("Variantes lado a lado", "Design options side by side"),
+    "optcmp.set": ("Conjunto:", "Set:"),
+    "optcmp.main": ("a principal", "the main one"),
+    "optcmp.walls": ("paredes: {m} m", "walls: {m} m"),
+    "optcmp.no_picture": ("(sem imagem)", "(no picture)"),
+    "optcmp.check_ok": ("Verificação: os seus elementos não têm falhas.", "Check: its elements have no failures."),
+    "optcmp.check_fail": ("Verificação: {e} incumprimento(s) e {w} aviso(s) nos seus elementos.",
+                          "Check: {e} failure(s) and {w} warning(s) on its elements."),
+    "optcmp.check_none": ("Verificação: escolha o país em Regulamentos do projeto para a ver aqui.",
+                          "Check: choose the country in the project's regulations to see it here."),
+    "optcmp.note": ("As imagens são da vista como está agora: mude ou rode a vista e clique em «Atualizar imagens». A "
+                    "verificação conta só as falhas dos elementos de cada opção; as regras dos ambientes e do "
+                    "edifício não entram nesta contagem.",
+                    "The pictures are of the view as it is now: change or turn it and click «Draw the pictures "
+                    "again». The check counts only each option's own elements' failures; the rooms' and the "
+                    "building's rules are not counted here."),
+    "optcmp.again": ("Atualizar imagens", "Draw the pictures again"),
+    "optcmp.close": ("Fechar", "Close"),
+    "optcmp.none": ("Ainda não há variantes: crie um conjunto em Gerenciar ▸ Variantes ▸ Novo conjunto….",
+                    "No design options yet: make a set in Manage ▸ Design options ▸ New set…."),
     # (0.642) the descriptive report of the water and drainage networks
     "act.networks_report": ("Memória descritiva das redes…", "Networks' descriptive report…"),
     "tip.networks_report": ("Um documento (PDF ou HTML) com as redes de água e de esgotos como estão no modelo: o "

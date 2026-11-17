@@ -8,7 +8,9 @@ to do with them, in plain buttons:
   goes in it (the footer says so);
 - Pôr a seleção nesta opção / Tirar a seleção das opções;
 - Tornar principal: the one every view shows;
-- Aceitar esta opção: it stays, the set's other options are deleted.
+- Aceitar esta opção: it stays, the set's other options are deleted;
+- (0.643) Comparar lado a lado…: the set's options each in a picture of the view, with their numbers and their check
+  (ui/options_compare.py).
 
 Every change is one undo step (model/design_options.py)."""
 
@@ -40,7 +42,8 @@ class OptionsPanel(QtWidgets.QDockWidget):
         for k, (key, fn) in enumerate((("new_set", self._new_set), ("new_option", self._new_option),
                                        ("edit", self._edit), ("finish", self._finish),
                                        ("put", self._put), ("take_out", self._take_out),
-                                       ("main", self._main), ("accept", self._accept))):
+                                       ("main", self._main), ("accept", self._accept),
+                                       ("compare", self._compare))):               # (0.643: side by side)
             button = QtWidgets.QPushButton(t("options." + key))
             button.setToolTip(t("options.tip." + key))
             button.clicked.connect(lambda _c=False, f=fn: f())
@@ -107,6 +110,7 @@ class OptionsPanel(QtWidgets.QDockWidget):
         option = self._option()
         editing = getattr(self.doc, "active_option", None)
         self.buttons["new_option"].setEnabled(self._set_name() is not None)
+        self.buttons["compare"].setEnabled(bool(options_model.sets(self.doc)))
         for key in ("edit", "main", "accept"):
             self.buttons[key].setEnabled(option is not None)
         self.buttons["put"].setEnabled(option is not None)
@@ -166,6 +170,10 @@ class OptionsPanel(QtWidgets.QDockWidget):
         if option is not None:
             options_model.make_main(self.doc, option)
             self.refresh()
+
+    def _compare(self):
+        self._win.compare_options(self._set_name())
+        self.refresh()
 
     def _accept(self):
         option = self._option()

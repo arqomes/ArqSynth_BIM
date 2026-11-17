@@ -4162,6 +4162,23 @@ class MainWindow(QtWidgets.QMainWindow):
         self.options_panel.raise_()
         self.options_panel.refresh()
 
+    def compare_options(self, set_name=None, show=True):
+        """(0.643) Gerenciar ▸ Variantes ▸ Comparar lado a lado…: a set's options each in a picture of the view as it
+        is, with their numbers and their check (ui/options_compare.py). Returns the dialog (None: no options)."""
+        from ..model import design_options
+        from .options_compare import CompareOptions
+        if not design_options.sets(self.doc):
+            self.message(t("optcmp.none"), warning=True)
+            return None
+        self.tool.cancel()
+        dialog = CompareOptions(self, set_name)
+        self._compare_dialog = dialog                       # (tests)
+        if show:
+            dialog.exec()
+            self._compare_dialog = None
+            self.options_panel.refresh()
+        return dialog
+
     def edit_option(self, option):
         """A design option being edited (its GlobalId): shown instead of its set's main one, what is drawn goes in it,
         the footer says so; None: back to the main options."""

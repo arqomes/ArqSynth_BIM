@@ -61,6 +61,41 @@ def hidden(doc):
     return _HIDDEN.put(doc, out, key)
 
 
+def hidden_for(doc, option):
+    """(0.643) The elements hidden when `option` is the one shown of its set — the other sets showing their main
+    one: what a view of that option leaves out (ui/options_compare.py draws each option so)."""
+    out = set()
+    for options in sets(doc).values():
+        shown = option if any(g == option for g, _n, _m, _e in options) else \
+            next((g for g, _n, main, _e in options if main), options[0][0] if options else None)
+        for g, _n, _m, elements in options:
+            if g != shown:
+                out.update(elements)
+    return out
+
+
+def verification(doc):
+    """(0.643) {option GlobalId: (errors, warnings)} — the Verifier's failures (not the excepted ones) on each
+    option's own elements; None when no regulation is checked (no country chosen). A rule on a room or on the whole
+    building is not an option's: it is not counted here."""
+    from ..verify import check, project
+    try:
+        settings = project.settings(doc)
+        if not (settings.get("country") or settings.get("packs")):      # (only the model's own checks: not told)
+            return None
+        findings = [f for f in check.check(doc, settings).findings if f.status == "fail" and not f.excepted]
+    except Exception:                                       # noqa: BLE001 (the model being read)
+        return None
+    out = {}
+    for options in sets(doc).values():
+        for g, _n, _m, elements in options:
+            mine = set(elements)
+            hit = [f for f in findings if mine & set(f.subject.elements or ())]
+            out[g] = (sum(1 for f in hit if f.rule.severity == "error"),
+                      sum(1 for f in hit if f.rule.severity != "error"))
+    return out
+
+
 def set_of_option(doc, option):
     """The name of the set an option (its GlobalId) is in, or None."""
     return next((name for name, opts in sets(doc).items() if any(g == option for g, *_r in opts)), None)
