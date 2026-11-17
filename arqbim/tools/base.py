@@ -388,7 +388,7 @@ _DIRECTIONS = {"key": None, "value": None}
 def level_directions(doc):
     """(0.448) The walls' axes and the loose lines of the model lying level: (unit directions (K, 2), their edges
     (K, 2, 3)), worked out once per change of the model."""
-    key = (id(doc), getattr(doc, "revision", None))
+    key = (getattr(doc, "uid", id(doc)), getattr(doc, "revision", None))      # (0.646: by the project, not the window's document)
     if _DIRECTIONS["key"] == key and _DIRECTIONS["value"] is not None:
         return _DIRECTIONS["value"]
     from ..model import bim, line_edit

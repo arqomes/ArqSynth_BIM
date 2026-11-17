@@ -69,7 +69,8 @@ def snapshot(doc):
 
 def _fresh(doc):
     """The ends read again from the model as it is now (the memos are kept per revision)."""
-    doc.revision = getattr(doc, "revision", 0) + 1
+    from .document import next_revision
+    doc.revision = next_revision(getattr(doc, "revision", 0))   # (0.646: counted for the whole program)
     doc._dim_placed = None
 
 

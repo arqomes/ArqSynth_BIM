@@ -51,6 +51,19 @@ _STRINGS = {
                           "back to the start page, to open or start another."),
     "info.project_closed": ("Projeto «{f}» fechado. Abra um projeto recente ou comece um novo.",
                             "Project “{f}” closed. Open a recent project or start a new one."),
+    # (0.646) several projects open
+    "menu.projects": ("Trocar de projeto", "Switch project"),
+    "menu.no_projects": ("(nenhum projeto aberto)", "(no project open)"),
+    "act.next_project": ("Projeto seguinte", "Next project"),
+    "info.project_switched": ("Projeto «{f}» à frente. Os outros continuam abertos (Vista ▸ Janelas ▸ Trocar de "
+                              "projeto, ou Ctrl+F6).",
+                              "Project “{f}” in front. The others stay open (View ▸ Windows ▸ Switch project, or "
+                              "Ctrl+F6)."),
+    "info.project_already_open": ("«{f}» já estava aberto: está agora à frente.",
+                                  "“{f}” was open already: it is in front now."),
+    "info.project_closed_other": ("Projeto «{f}» fechado. À frente está «{g}».",
+                                  "Project “{f}” closed. “{g}” is in front."),
+    "info.one_project": ("Só há um projeto aberto.", "Only one project is open."),
     "info.close_project_loading": ("O projeto ainda está a ser lido: feche-o quando acabar.",
                                    "The project is still being read: close it when it is done."),
     "info.new_from_base": ("Projeto novo a partir de «{f}». Ao gravar, dê-lhe um nome (o arquivo base fica como "

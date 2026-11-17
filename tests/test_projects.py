@@ -80,5 +80,105 @@ class Commands(unittest.TestCase):
         self.assertEqual(set(MainWindow.NO_PROJECT_HEADER), {"save", "undo", "redo", "sync"})
 
 
+class Parking(unittest.TestCase):
+    """(0.646) A project parked whole and brought back (Document.park / unpark): its elements, its views' data, its
+    undo, its own mark and a revision never given before; the other project untouched meanwhile."""
+
+    def _walls(self, doc, x0):
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        bim.add_wall_loop(doc, [(x0, 0, 0), (x0 + 4, 0, 0), (x0 + 4, 3, 0), (x0, 3, 0)],
+                          catalog.BY_KEY["parede_alv_20"], 2.8, "axis", storey=doc.active_storey)
+
+    def test_park_and_back(self):
+        from arqbim.model.document import ALL_MARKERS, Document
+        doc = Document()
+        heard = []
+        doc.subscribe(lambda changed, removed: heard.append((set(changed), set(removed))))
+        self._walls(doc, 0)
+        doc.sections.append("corte A")                 # (any of its data — a list kept with it)
+        a_walls = {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")}
+        a_uid, a_rev = doc.uid, doc.revision
+        self.assertEqual(len(a_walls), 4)
+        parked = doc.park()
+        self.assertEqual(parked._listeners, [])
+        self.assertEqual({e.GlobalId for e in parked.ifc.file.by_type("IfcWall")}, a_walls)
+        doc.new()                                       # (another project in the window)
+        self.assertEqual(doc.ifc.count("IfcWall"), 0)
+        self.assertNotEqual(doc.uid, a_uid)
+        self.assertEqual(doc.sections, [])
+        self.assertEqual(parked.sections, ["corte A"])  # (emptying the window's left the parked one whole)
+        self.assertTrue(a_walls <= set(parked.objects))
+        self.assertFalse(a_walls & set(doc.objects))
+        self._walls(doc, 10)                            # (B: its own walls, its own undo)
+        b_walls = {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")}
+        b = doc.park()
+        heard.clear()
+        doc.unpark(parked)                              # (A back)
+        self.assertEqual(parked.__dict__, {})           # (not twice)
+        self.assertEqual(doc.uid, a_uid)
+        self.assertNotEqual(doc.revision, a_rev)        # (a revision never given before)
+        self.assertEqual({e.GlobalId for e in doc.ifc.file.by_type("IfcWall")}, a_walls)
+        self.assertEqual(doc.sections, ["corte A"])
+        changed, removed = heard[-1]
+        self.assertTrue(a_walls <= changed and set(ALL_MARKERS) <= changed)
+        self.assertTrue(b_walls <= removed)             # (the 3D view takes B's away)
+        self.assertTrue(doc.modified)
+        self.assertTrue(doc.can_undo())
+        doc.undo()                                      # (A's walls undone — B not touched)
+        self.assertEqual(doc.ifc.count("IfcWall"), 0)
+        self.assertEqual({e.GlobalId for e in b.ifc.file.by_type("IfcWall")}, b_walls)
+        doc.redo()
+        self.assertEqual(doc.ifc.count("IfcWall"), 4)
+        doc.unpark(b)                                   # (B back, its undo its own)
+        self.assertEqual({e.GlobalId for e in doc.ifc.file.by_type("IfcWall")}, b_walls)
+        self.assertEqual(doc.sections, [])
+        doc.undo()
+        self.assertEqual(doc.ifc.count("IfcWall"), 0)
+
+    def test_revisions_never_again(self):
+        from arqbim.model.document import Document, next_revision
+        a, b = Document(), Document()
+        seen = {a.revision, b.revision}
+        self.assertEqual(len(seen), 2)
+        a.new()
+        b.new()
+        self.assertNotIn(a.revision, seen)
+        self.assertNotEqual(a.revision, b.revision)
+        self.assertGreater(next_revision(), max(a.revision, b.revision))
+        a.revision += 1                                 # (set by hand to say «changed», the old way)
+        by_hand = a.revision
+        a.new()                                         # (then a change: never that number again)
+        self.assertGreater(a.revision, by_hand)
+
+
+class OpenProjectsList(unittest.TestCase):
+    def test_slots(self):
+        from arqbim.ui import projects
+        p = projects.OpenProjects()
+        a = p.add()
+        b = p.add()
+        c = p.add()
+        self.assertIs(p.front, c)
+        self.assertEqual(p.behind(), [a, b])
+        self.assertIsNone(p.untitled_number(a))         # («sem título», then «sem título 2», «… 3»)
+        self.assertEqual((p.untitled_number(b), p.untitled_number(c)), (2, 3))
+        self.assertIs(p.next_of(c), a)                  # (round the list)
+        self.assertIs(p.next_of(a, -1), c)
+
+        class Doc:
+            path, modified = r"C:\Projetos\Casa.ifc", True
+        b.doc = Doc()
+        self.assertIs(p.find(r"c:/projetos/casa.ifc"), b)
+        self.assertTrue(b.modified())
+        self.assertIsNone(p.find(r"C:\Projetos\Outra.ifc"))
+        self.assertIs(p.remove(c), b)                   # (the one before it comes to the front)
+        self.assertIsNone(p.front)
+        self.assertIs(p.remove(a), b)
+        self.assertIsNone(p.remove(b))
+        self.assertEqual(len(p), 0)
+        self.assertEqual(p.add().number, 1)             # (none left: «sem título» again)
+
+
 if __name__ == "__main__":
     unittest.main()

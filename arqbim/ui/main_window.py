@@ -2,6 +2,7 @@
 properties panel, IFC open/save and BIM classification."""
 
 import dataclasses
+import gc
 import logging
 import math
 import os
@@ -58,6 +59,7 @@ from . import room_program as room_program_panel
 from . import tool_cursors                                  # (0.526) the cursor by tool
 from . import verify_bar                                    # (0.417) the Verifier
 from . import verify_panel                                  # (0.418) its panel
+from . import projects as open_projects                     # (0.646) several projects open
 
 Key = QtCore.Qt.Key
 Mod = QtCore.Qt.KeyboardModifier
@@ -269,6 +271,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._tree_lib_key = None   # (groups, types) when the Project panel last listed the library
         self._loading = False       # a file on screen from its kept shapes, IFC still being read
         self.no_project = False     # (0.645) the project closed, the program still open: the start page alone
+        self.projects = open_projects.OpenProjects()      # (0.646) the projects open: this one, in front
+        self.projects.add()
         central = QtWidgets.QWidget(self)         # the views' tabs over the 3D canvas, or a sheet
         self.view_bar = QtWidgets.QTabBar(central)
         self.canvas = QRenderWidget(central, update_mode="ondemand", max_fps=120)
@@ -517,6 +521,8 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.645) Fechar projeto: the program stays, on its start page (docs/PLANO-PROJETOS-ABERTOS.md, step 1)
         self.act_close_project = self._action(t("act.close_project"), lambda: self.close_project(), ["Ctrl+F4"])
         self.act_close_project.setToolTip("{}   (Ctrl+F4)\n{}".format(t("act.close_project"), t("tip.close_project")))
+        # (0.646) the next project open (round the list)
+        self.act_next_project = self._action(t("act.next_project"), lambda: self.next_project(), ["Ctrl+F6"])
         self.act_save = self._action(t("act.save"), self.save, ["Ctrl+S"])
         self.act_save_as = self._action(t("act.save_as"), self.save_as, ["Ctrl+Shift+S"])
         self.act_share = self._action(t("act.share"), lambda: self.share_project())
@@ -1657,6 +1663,9 @@ class MainWindow(QtWidgets.QMainWindow):
         they had is in the disciplines now. The navigation goes to the status bar (panel 8)."""
         self.menuBar().setVisible(False)
         self.panels_menu = QtWidgets.QMenu(t("rib.panels"), self)      # (filled once the panels are made)
+        # (0.646) Vista ▸ Janelas ▸ Trocar de projeto: the projects open (filled when it opens)
+        self.projects_menu = QtWidgets.QMenu(t("menu.projects"), self)
+        self.projects_menu.aboutToShow.connect(self._fill_projects_menu)
         self.type_lists_menu = QtWidgets.QMenu(t("rib.type_lists"), self)
         for menu in self.type_menus.values():               # (their entries, not addMenu: PySide would make
             self.type_lists_menu.addAction(menu.menuAction())   # them this menu's, and the BIM menu's no more)
@@ -4445,7 +4454,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if name in self.tool_actions:
             return self.tool_actions[name]
         menus = {"classify": self.classify_menu, "type_lists": self.type_lists_menu, "phase": self.phase_menu,
-                 "panels": self.panels_menu}
+                 "panels": self.panels_menu, "projects": self.projects_menu}
         return menus.get(name) or getattr(self, "act_" + name, None)
 
     def ribbon_actions(self):
@@ -4763,9 +4772,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.start_page is not None:
                 self.start_page.refresh()
             return False
-        if not self._confirm_discard():
-            return False
-        return self.open_path(path)
+        return self.open_path(path)              # (0.646: beside those open — nothing to save first)
 
     def base_folder(self):
         from . import start_page
@@ -4805,9 +4812,7 @@ class MainWindow(QtWidgets.QMainWindow):
             path, _ = QtWidgets.QFileDialog.getOpenFileName(self, t("act.new_from_base"), start, t("file.filter"))
             if not path:
                 return False
-        if not self._confirm_discard():
-            return False
-        if not self.open_path(path, remember=False):
+        if not self.open_path(path, remember=False, fresh=True):     # (0.646: a project of its own, beside those open)
             return False
         self.doc.path = None                       # (a new project: saved under a name of its own)
         self.doc.modified = False
@@ -5213,10 +5218,10 @@ class MainWindow(QtWidgets.QMainWindow):
         except FileExistsError as exc:
             self.message(t("share.exists", f=str(exc)), warning=True)
             return
-        self.open_shared(central)
+        self.open_shared(central, in_place=True)
         self.message(t("info.shared", f=central))
 
-    def open_shared(self, central=None):
+    def open_shared(self, central=None, in_place=False):
         """File ▸ Team ▸ Open a shared project: its central model (in the shared folder) — worked
         on through a local copy (kept between sessions, with what is not synchronised yet)."""
         if central is None:
@@ -5224,10 +5229,10 @@ class MainWindow(QtWidgets.QMainWindow):
             central, _ = QtWidgets.QFileDialog.getOpenFileName(self, t("act.open_shared"), start, t("file.filter"))
             if not central:
                 return
-        if not self._confirm_discard():
-            return
         local = sharing.open_shared(central)
-        self.open_path(local)
+        # (0.646: beside those open; the same one in front: read again — the project just shared: its local copy in its
+        # place)
+        self.open_path(local, in_place=in_place)
         self._update_title()
         self._show_share_status()
 
@@ -9133,7 +9138,20 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ files
 
     def _file_label(self):
-        return os.path.basename(self.doc.path) if self.doc.path else t("app.untitled")
+        if self.doc.path:
+            return os.path.basename(self.doc.path)
+        number = self.projects.untitled_number(self.projects.front) if hasattr(self, "projects") else None
+        return t("app.untitled") + (" {}".format(number) if number else "")    # (0.646: «sem título 2»)
+
+    def project_label(self, slot):
+        """(0.646) A project open, as its tab and the lists name it: its file's name, else «sem título» (2, 3…)."""
+        if slot is self.projects.front:
+            return self._file_label()
+        path = slot.path()
+        if path:
+            return os.path.basename(path)
+        number = self.projects.untitled_number(slot)
+        return t("app.untitled") + (" {}".format(number) if number else "")
 
     def _confirm_discard(self):
         """True if it is fine to drop the current document (saved, discarded or unchanged)."""
@@ -9149,9 +9167,14 @@ class MainWindow(QtWidgets.QMainWindow):
         return answer == buttons.Discard
 
     def new_document(self):
-        if not self._confirm_discard():
+        """Novo (Ctrl+N): a new project — (0.646) beside those open, as Revit's (the one in front waits behind, as it
+        was left: nothing to save first)."""
+        if self._loading:
+            self.message(t("info.close_project_loading"), warning=True)
             return
         self._set_no_project(False)               # (0.645: from the start page with nothing open, too)
+        self._stash_front()
+        self.projects.add()
         self.tool.cancel()
         self.viewport.set_selection(set())
         self.reset_rule()
@@ -9163,30 +9186,51 @@ class MainWindow(QtWidgets.QMainWindow):
         self.viewport.set_view("iso")
 
     def open_file(self):
-        if not self._confirm_discard():
-            return
-        start = os.path.dirname(self.doc.path) if self.doc.path else _documents_dir()
+        start =os.path.dirname(self.doc.path) if self.doc.path else _documents_dir()
         path, _ = QtWidgets.QFileDialog.getOpenFileName(self, t("act.open"), start, t("file.filter"))
         if path:
             self.open_path(path)
 
-    def open_path(self, path, remember=True):
+    def open_path(self, path, remember=True, fresh=False, in_place=False):
         """Open an IFC file without freezing the window. The slow part (reading the IFC, the 3D
         shapes) runs in a worker thread (Phase 2, step 4). A file opened before is on screen
         at once, drawn from the shapes kept last time: one can look around — not edit — while
         its IFC is read, with the status bar saying so (step 7). Otherwise a progress window
         with Cancel. Returns True when the file is open. (0.387) `remember`: among the recent
-        documents (not a base file opened as a new project)."""
+        documents (not a base file opened as a new project).
+        (0.646) Beside the projects open, as Revit's: the one in front waits behind, as it was left. A file open
+        already behind is brought to the front (not read twice); the one in front opened again is read again in its
+        place («Guardar?» first if it changed — the team's Sincronizar does that). `fresh`: always a project of its
+        own (a base file opened as a new one); `in_place`: in the place of the one in front (its own file shared, its
+        local copy opened)."""
+        if self._loading:
+            self.message(t("info.close_project_loading"), warning=True)
+            return False
         was_empty = self.no_project                # (0.645) opened from the start page with nothing open: back there
-        self._set_no_project(False)               # if it is not opened after all
+        if in_place and not was_empty:
+            return self._open_path(path, remember)
+        here = None if was_empty or fresh else self.projects.find(path, self.doc)
+        if here is not None and here is not self.projects.front:
+            self.switch_project(here)
+            self.message(t("info.project_already_open", f=os.path.basename(path)))
+            return True
+        if here is not None:                       # (the one in front, read again in its place)
+            if not self._confirm_discard():
+                return False
+            return self._open_path(path, remember)
+        self._set_no_project(False)               # (if it is not opened after all: back as it was)
+        before = self._stash_front()
+        slot = self.projects.add()
+        done = False
         try:
             done = self._open_path(path, remember)
-        except BaseException:
-            if was_empty:
-                self._set_no_project(True)
-            raise
-        if not done and was_empty:
-            self._set_no_project(True)
+        finally:
+            if not done:
+                self.projects.remove(slot)
+                if before is not None:
+                    self._bring(before)
+                elif was_empty:
+                    self._set_no_project(True)
         return done
 
     def _open_path(self, path, remember):
@@ -9421,7 +9465,8 @@ class MainWindow(QtWidgets.QMainWindow):
         return errors
 
     def closeEvent(self, event):  # noqa: N802
-        if self._confirm_discard():
+        # (0.646) «Guardar?» for each project open with changes — the one in front, then those behind
+        if self._confirm_discard() and all(self._confirm_discard_behind(s) for s in self.projects.behind()):
             for reader in list(self._readers):      # a cancelled opening still reading the IFC
                 reader.requestInterruption()
                 reader.wait()
@@ -9462,10 +9507,129 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.presentation_mode is not None:    # (nothing chosen, nothing hidden)
             self.presentation_mode.reset()
         self._clipboard = None                    # (its elements were that project's)
-        self.doc.new()                            # (an empty one behind, shown nowhere: 0.646 keeps several)
+        after = self.projects.remove(self.projects.front)
+        if after is not None:                     # (0.646) another project open: it comes to the front
+            self._bring(after)
+            gc.collect()                          # (the closed one's IFC freed here, not later in a worker thread)
+            self.message(t("info.project_closed_other", f=name, g=self._file_label()))
+            return True
+        self.doc.new()                            # (an empty one behind, shown nowhere)
         self._set_no_project(True)
         self.message(t("info.project_closed", f=name))
         return True
+
+    # ------------------------------------------------------------ (0.646) several projects open
+
+    def _stash_front(self):
+        """The project in front taken behind, as it was left (its view tabs and cameras, its selection), its whole
+        document parked — before another comes to the front. Returns its slot (None with no project open)."""
+        front = self.projects.front
+        if front is None or self.no_project:
+            return None
+        if self.tool.name != "select":
+            self.tool.cancel()                    # (a half-drawn wall is not kept)
+        front.window = {"views": self.views.state(), "selection": set(self.viewport.selection),
+                        "current_3d": self._current_3d}
+        front.doc = self.doc.park()
+        return front
+
+    def _bring(self, slot):
+        """A project waiting behind brought to the front, as it was left: its document back in the window (the 3D
+        view, the panels, the lists of types follow), its view tabs, the view that was in front, its selection."""
+        self.tool.cancel()
+        self.viewport.set_selection(set())
+        self.reset_rule()
+        self.set_box(False, store=False)
+        if self.presentation_mode is not None:
+            self.presentation_mode.reset()
+        parked, slot.doc = slot.doc, None
+        self.projects.front = slot
+        self.doc.unpark(parked)
+        state = slot.window or {}
+        current_3d = tuple(state.get("current_3d") or view_tabs.THREE_D)
+        self._current_3d = current_3d if self._view_exists(current_3d) else view_tabs.THREE_D
+        self.views.reset()
+        self.views.restore(state.get("views"), self._view_exists)
+        chosen = {i for i in state.get("selection", ()) if self.doc.get(i) is not None}
+        if chosen:
+            self.viewport.set_selection(chosen)
+        self._update_title()
+
+    def switch_project(self, slot):
+        """(0.646) Another project open brought to the front (Vista ▸ Janelas ▸ Trocar de projeto; Ctrl+F6) — the
+        one in front waits behind as it is, nothing to save. Not while a project is being read."""
+        if slot is None or slot is self.projects.front or slot not in self.projects.slots or self.no_project:
+            return False
+        if self._loading:
+            self.message(t("info.close_project_loading"), warning=True)
+            return False
+        self._stash_front()
+        self._bring(slot)
+        self.message(t("info.project_switched", f=self._file_label()))
+        return True
+
+    def next_project(self, step=1):
+        """Ctrl+F6: the next project open (round the list)."""
+        if len(self.projects) < 2:
+            self.message(t("info.one_project"))
+            return False
+        return self.switch_project(self.projects.next_of(self.projects.front, step))
+
+    def close_project_behind(self, slot, ask=True):
+        """(0.646) A project waiting behind closed (its tab's ×, 0.647) — «Guardar?» by its name when it has changes;
+        the one in front stays. `ask` False: dropped as it is (its changes lost)."""
+        if slot is self.projects.front:
+            return self.close_project()
+        if slot not in self.projects.slots:
+            return False
+        if ask and not self._confirm_discard_behind(slot):
+            return False
+        if slot is self.projects.front:            # (Guardar brought it to the front to save it)
+            return self.close_project()
+        name = self.project_label(slot)
+        self.projects.remove(slot)
+        parked, slot.doc = slot.doc, None
+        if parked is not None:
+            parked.discard()                       # (emptied now, in this thread: see Document.discard)
+        gc.collect()
+        if ask:                                    # (one closed by the program itself, as it is: nothing to say)
+            self.message(t("info.project_closed_other", f=name, g=self._file_label()))
+        return True
+
+    def _confirm_discard_behind(self, slot):
+        """(0.646) A project behind with changes, the program closing: «Guardar?» by its name — Save brings it to the
+        front to save it (its views as they were)."""
+        if not slot.modified():
+            return True
+        buttons = QtWidgets.QMessageBox.StandardButton
+        answer = QtWidgets.QMessageBox.question(
+            self, t("app.title"), t("ask.save", f=self.project_label(slot)),
+            buttons.Save | buttons.Discard | buttons.Cancel, buttons.Save)
+        if answer == buttons.Save:
+            self.switch_project(slot)
+            self.save()
+            return not self.doc.modified
+        return answer == buttons.Discard
+
+    def _fill_projects_menu(self):
+        """Vista ▸ Janelas ▸ Trocar de projeto: the projects open, the one in front ticked (* when it has changes),
+        then the next one (Ctrl+F6) and Fechar projeto."""
+        menu = self.projects_menu
+        menu.clear()
+        for slot in self.projects.slots:
+            changed = slot.modified(self.doc)
+            act = menu.addAction(self.project_label(slot) + (" *" if changed else ""),
+                                 lambda _=False, s=slot: self.switch_project(s))
+            act.setCheckable(True)
+            act.setChecked(slot is self.projects.front)
+            path = slot.path(self.doc)
+            if path:
+                act.setToolTip(path)
+        if not self.projects.slots:
+            menu.addAction(t("menu.no_projects")).setEnabled(False)
+        menu.addSeparator()
+        menu.addAction(self.act_next_project)
+        menu.addAction(self.act_close_project)
 
     def start_without_project(self):
         """(0.645) The program just started: its start page and no project open, as Revit's — New, Open or a recent
@@ -9483,6 +9647,7 @@ class MainWindow(QtWidgets.QMainWindow):
         keep = {getattr(self, name) for name in self.NO_PROJECT_KEEP if hasattr(self, name)}
         keep |= {act for name, act in getattr(self, "module_actions", {}).items() if name == "settings"}
         if on:
+            self.projects.clear()                  # (0.646: none open)
             self.views.clear()                     # (the house alone, shown: the start page)
             self._enabled_no_project = {act: act.isEnabled() for act in self.findChildren(QtGui.QAction)
                                         if act.parent() is self and act not in keep}
@@ -11089,7 +11254,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return None
         try:
             view = self._view_key()
-            return (id(self.doc), view, self._view_tab_label(view), repr(self.doc.view_settings(view)),
+            return (self.doc.uid, view, self._view_tab_label(view), repr(self.doc.view_settings(view)),
                     self.doc.view_templates.get(view), tuple((tpl.uid, tpl.name) for tpl in self.doc.templates),
                     frozenset(o.ifc_class for o in self.doc.objects.values() if o.is_bim), self.doc.active_storey)
         except Exception:                                  # noqa: BLE001 (a view gone meanwhile: shown again)

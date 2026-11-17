@@ -166,6 +166,24 @@ NOTES_CHANGED = "__notes__"     # marker: the coordination notes (BCF) changed
 IMAGES_CHANGED = "__images__"   # marker: the background images changed (0.154)
 CAD_CHANGED = "__cad__"         # marker: the CAD drawings linked changed (0.158)
 CLOUD_CHANGED = "__clouds__"    # marker: the point clouds linked changed (0.161)
+ALL_MARKERS = frozenset({GUIDES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED, GRID_CHANGED, DIMS_CHANGED, NOTES_CHANGED,
+                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED})
+
+
+_LAST_REVISION = [0]
+
+
+def next_revision(after=0):
+    """(0.646) A document's revision: a number never given before in this run of the program — with several
+    projects open, one brought back to the window must not have the number another one had (what is kept by revision
+    would be taken for it) — and past `after` (the document's own: one set by hand to say «changed», the old way, is
+    never given again)."""
+    _LAST_REVISION[0] = max(_LAST_REVISION[0], int(after or 0)) + 1
+    return _LAST_REVISION[0]
+
+
+# (0.646) what a document keeps whichever project it holds: who listens to it (the window, the 3D view, the tools)
+STAYS_WITH_WINDOW = ("_listeners", "relay")
 
 
 class Command:
@@ -606,7 +624,12 @@ class Document:
         self.modified = False
         self._undo, self._redo = [], []
         self._listeners = []
-        self.revision = 0           # (0.225) one more at every change told to the listeners
+        # (0.225) another at every change told to the listeners — (0.646) counted for the whole program: a project
+        # brought back to the window never has a number another one had (what was worked out for that one, not taken)
+        self.revision = next_revision()
+        # (0.646) this project's own mark, new with every project (Novo, Abrir) and kept with it while it waits behind
+        # another (park): what is kept for a project is kept by it, not by the window's document (always the same)
+        self.uid = uuid.uuid4().hex
         # (0.254) set by the window: fn(call) runs `call` in its own thread — a change made in a worker thread
         # (run_busy) is told to the listeners (the window, the 3D view) there, never from the worker
         self.relay = None
@@ -1443,6 +1466,7 @@ class Document:
     # ------------------------------------------------------------ files
 
     def _replace_all(self, ifc_model, path, opened=None):
+        self.uid = uuid.uuid4().hex                 # (0.646: another project)
         self._removed |= set(self.objects)
         self.objects.clear()
         self.guides.clear()
@@ -1506,6 +1530,51 @@ class Document:
         self.modified = False
         self._notify()
 
+    # ------------------------------------------------------------ (0.646) several projects open
+
+    def park(self):
+        """This project taken out of the window, to wait behind another (docs/PLANO-PROJETOS-ABERTOS.md, step 2): a
+        Document of its own holding all of it — the IFC, the elements, the views, the sheets, its undo and redo, what
+        was worked out for it — and no listeners (nobody is told of it; it can be read: Transferir normas, colar).
+        This document still shows the same until something else is put in it (new, open, unpark): its containers are
+        copies, so emptying them (new, open) leaves the parked project whole."""
+        parked = Document.__new__(Document)
+        parked.__dict__.update({k: v for k, v in self.__dict__.items() if k not in STAYS_WITH_WINDOW})
+        parked._listeners, parked.relay = [], None
+        parked._changed, parked._removed = set(), set()
+        for k, v in list(self.__dict__.items()):
+            if k not in STAYS_WITH_WINDOW and isinstance(v, (dict, list, set)):
+                self.__dict__[k] = copy.copy(v)
+        return parked
+
+    def discard(self):
+        """(0.646) A parked project closed: emptied now — its undo and redo (their steps hold its IFC's entities in
+        cycles), its elements, all of it. Left to Python's collector, its IFC file was freed later, at any moment and
+        in any thread: in a worker reading another IFC (Verificar IFC) the program crashed. The caller collects what
+        is left in the window's thread (gc.collect)."""
+        for kept in (self.__dict__.get("_undo"), self.__dict__.get("_redo"), self.__dict__.get("objects")):
+            if kept is not None:
+                kept.clear()
+        self.__dict__.clear()
+
+    def unpark(self, parked):
+        """A project parked before (park) back in this document, as it was left — the listeners told that every
+        element and every marker changed, as when a file is opened (its revision a new one). `parked` is emptied: the
+        project is here now, not twice."""
+        gone = set(self.objects)
+        stays = {k: self.__dict__[k] for k in STAYS_WITH_WINDOW}
+        # (what was here: copies of a project just parked, or the one just closed — its undo steps emptied now, in
+        # this thread, not left in cycles: see discard)
+        self._undo.clear()
+        self._redo.clear()
+        self.__dict__.clear()
+        self.__dict__.update(parked.__dict__)
+        self.__dict__.update(stays)
+        parked.__dict__.clear()
+        self._removed = gone
+        self._changed = set(self.objects) | set(ALL_MARKERS)
+        self._notify()
+
     def open(self, path):
         self.show_file(read_file(path))
 
@@ -1513,6 +1582,7 @@ class Document:
         """First part of opening a file opened before (Phase 2, step 7): its elements are shown
         straight away from the geometry cache, while its IFC is still being read — to look at,
         not to edit (self.loading; finish_opening ends it)."""
+        self.uid = uuid.uuid4().hex                 # (0.646: another project)
         self._removed |= set(self.objects)
         self.objects.clear()
         self.guides.clear()
@@ -1822,7 +1892,7 @@ class Document:
             self._changed.add(STOREY_CHANGED)
 
     def _notify(self):
-        self.revision += 1                  # (0.225: what is worked out from the whole model is kept until then)
+        self.revision = next_revision(self.revision)    # (0.225: what is worked out is kept until then)
         changed, removed = self._changed, self._removed
         self._changed, self._removed = set(), set()
         if self.relay is not None and threading.current_thread() is not threading.main_thread():

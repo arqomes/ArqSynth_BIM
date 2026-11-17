@@ -34,7 +34,7 @@ DEFAULT = "architecture"
 OLD = {"concept": "massing", "bim": "architecture", "structure": "structure", "docs": "annotate",   # (the 0.84 ones)
        "render": "view"}                                                                             # (0.482)
 SHORTCUTS = {d: "Ctrl+{}".format(k + 1) for k, d in enumerate(DISCIPLINES[1:10])}
-MENUS = ("classify", "type_lists", "phase", "panels")       # (dropdown buttons)
+MENUS = ("classify", "type_lists", "phase", "panels", "projects")       # (dropdown buttons; 0.646: the projects open)
 
 PANELS = {
     # (0.482) as Revit's File: the project, exporting, help (importing and linking went to Insert, as Revit's)
@@ -151,7 +151,8 @@ PANELS = {
              ("create", (["iso", "top", "front", "view3d_new"], "plan", "section", ("detail", "last_section", "box"),
                          ("box_selection",))),
              ("camera", ("position_camera", ("look_around", "walk"))),
-             ("windows", ("panels", ("next_view", "prev_view", "close_view"))),
+             ("windows", ("panels", "projects", ("next_view", "prev_view", "close_view"),       # (0.646: the projects)
+                          ("next_project",))),
              ("theme", (("theme_light", "theme_dark", "canvas_dark"),             # (0.338; 0.341)
                         ("theme_bege", "theme_pedra", "theme_revit"),             # (0.374: the owner's study's palettes)
                         ("theme_escuro", "theme_grafite", "theme_studio"))),

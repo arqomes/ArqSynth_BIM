@@ -200,6 +200,8 @@ Em todos os passos:
 
 ### Passo 1 — 0.645 Fechar o projeto sem fechar o programa
 
+**Feito na 0.645** (commit dfa5f67). Também ficou o programa a arrancar sem projeto aberto, como no Revit.
+
 - **Ficheiro ▸ Fechar projeto** (e no menu do botão do programa): pergunta «Guardar?» se houver alterações
   (`_confirm_discard`), fecha e mostra a página inicial.
 - **O estado «sem projeto»:**
@@ -213,6 +215,11 @@ Em todos os passos:
 - Esta versão só tem um projeto de cada vez. Os seguintes juntam os outros.
 
 ### Passo 2 — 0.646 Vários projetos abertos (o motor)
+
+**Feito na 0.646.** O que ficou diferente do previsto:
+- abrir de novo o ficheiro do projeto da frente volta a lê-lo no lugar (é o que o Sincronizar faz);
+- partilhar um projeto põe a cópia local no lugar dele, em vez de abrir outro projeto ao lado;
+- trocar para um projeto de 116 elementos leva ~0,2 s. As juntas fazem-se depois, aos poucos, como ao abrir.
 
 - `Document.park()` / `unpark()`, `doc.uid` e a revisão contada para o programa inteiro.
 - Trocar os `id(self.doc)` das memórias da vista 3D e das ferramentas por `doc.uid`.

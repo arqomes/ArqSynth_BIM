@@ -83,6 +83,29 @@ def pump(ms=150):
     while time.time() < end:
         app.processEvents()
         time.sleep(0.005)
+    _trim_projects()
+
+
+# (0.646) Novo (Ctrl+N) and Abrir keep the project in front open behind the new one, as Revit's. The flows make some
+# 370 projects: those behind beyond the last few are closed as they are (their changes are the tests', not kept), so the
+# memory of the run stays what it was. A flow that works with several projects has at most four.
+KEEP_PROJECTS = 5
+
+
+def _trim_projects():
+    projects = getattr(win, "projects", None)
+    while projects is not None and len(projects) > KEEP_PROJECTS and not win._loading:
+        if not win.close_project_behind(projects.behind()[0], ask=False):
+            break
+
+
+def reopen(path, **kw):
+    """(0.646) A file saved, then opened again to see what comes back from it: the project still open behind (Ctrl+N
+    keeps it) closed first — open, it would only come to the front, not be read."""
+    slot = win.projects.find(path, win.doc)
+    if slot is not None and slot is not win.projects.front:
+        win.close_project_behind(slot, ask=False)
+    return win.open_path(path, **kw)
 
 
 # (0.476) The window never grows by itself. A panel or a page asking for more room than the window had made it grow —
@@ -455,7 +478,7 @@ def probe_doors_flow():
     win.save_to(path)
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
-    win.open_path(path)
+    reopen(path)
     pump(500)
     walls = [o for o in objects() if o.is_bim and o.ifc_class == "IfcWall"]
     vp.set_selection({walls[0].id} if walls else set())
@@ -616,8 +639,8 @@ def bim_flow():
     check("gravar_ifc_valido", errors == [] and counts == [1, 1, 1, 0] and "teste_arqbim.ifc" in win.windowTitle()
           and not win.windowTitle().endswith("*"), "erros={} contagens={}".format(len(errors), counts))
 
-    # 23. Reopen the file ---------------------------------------------------------
-    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    # 23. Reopen the file — (0.646) closed first: open still, it would only come to the front ------------------
+    key(Qt.Key.Key_F4, Qt.KeyboardModifier.ControlModifier)
     pump(300)
     ok = win.open_path(path)
     pump(500)
@@ -1015,6 +1038,7 @@ def bim_flow():
     networks_report_flow()            # (0.642)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
     close_project_flow()              # (0.645: closes the project — after all that use one)
+    projects_flow()                   # (0.646: several projects open)
 
 
 def visibility_flow():
@@ -2716,6 +2740,9 @@ def close_project_flow():
     docs = tempfile.mkdtemp(prefix="arqbim_fechar_")
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
+    for slot in list(win.projects.behind()):              # (0.646: the flows before's projects, still open behind)
+        win.close_project_behind(slot, ask=False)
+    pump(100)
     bim_actions.add_wall_loop(doc, [(0, 0, 0), (6, 0, 0), (6, 4, 0), (0, 4, 0)], catalog.BY_KEY["parede_alv_20"],
                               2.8, "axis", storey=doc.active_storey)
     pump(200)
@@ -2803,6 +2830,119 @@ def close_project_flow():
               usable, usable_arch))
 
 
+def projects_flow():
+    """0.646 (the owner: «abrir mais de um projeto ao mesmo tempo»; docs/PLANO-PROJETOS-ABERTOS.md, step 2): project A
+    (4 walls, a wall type of its own, saved, its plan's tab in front, a wall chosen); Novo — A stays open behind, B
+    in front, empty, «sem título», the list of types without A's; B's 2 walls; Vista ▸ Janelas ▸ Trocar de projeto
+    lists both and brings A back as it was left (its walls, its type in the lists, its plan's tab, the wall chosen,
+    its title); undo in A undoes A's, not B's; Ctrl+F6: B again, its undo its own; A's file opened while B is in
+    front: A brought to the front, not read twice; Ctrl+F4 on A: B in front, one project open; the program closing asks
+    «Guardar?» for B (changed) behind and Cancel keeps it open. Captured: 646_dois_projetos.png."""
+    import dataclasses
+    import tempfile
+    from arqbim.i18n import t
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    docs = tempfile.mkdtemp(prefix="arqbim_projetos_")
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    pump(100)
+    bim_actions.add_wall_loop(doc, [(0, 0, 0), (6, 0, 0), (6, 4, 0), (0, 4, 0)], catalog.BY_KEY["parede_alv_20"],
+                              2.8, "axis", storey=doc.active_storey)
+    own = dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="parede_so_do_a", name_pt="Parede só do A",
+                              name_en="Wall only in A")
+    bim_actions.save_type(doc, own)
+    pump(200)
+    path_a = os.path.join(docs, "Casa A.ifc")
+    win.save_to(path_a)
+    a_walls = {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")}
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    picked = sorted(a_walls)[0]
+    vp.set_selection({picked})
+    pump(200)
+    a_tabs = list(win.views.keys)
+
+    def types_named(name):
+        return any(s.name_pt == name for s in catalog.types())
+    a_type = types_named("Parede só do A")
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)          # B, beside A
+    pump(400)
+    b_new = len(win.projects) == 2 and doc.ifc.count("IfcWall") == 0 and not types_named("Parede só do A") and \
+        t("app.untitled") in win.windowTitle() and win.views.current() == ("3d",) and not vp.selection
+    bim_actions.add_wall_loop(doc, [(0, 0, 0), (3, 0, 0), (3, 2, 0), (0, 2, 0)], catalog.BY_KEY["parede_alv_15"],
+                              2.8, "axis", storey=doc.active_storey)
+    pump(200)
+    b_walls = {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")}
+    win._fill_projects_menu()
+    listed = [a.text() for a in win.projects_menu.actions() if a.isCheckable()]
+    a_entry = next((a for a in win.projects_menu.actions() if a.text().startswith("Casa A")), None)
+    menu_ok = len(listed) == 2 and listed[0] == "Casa A.ifc" and listed[1].endswith("*") and a_entry is not None
+    if a_entry is not None:
+        a_entry.trigger()                                            # Trocar de projeto ▸ Casa A.ifc
+    pump(500)
+    a_names = [win.view_bar.tabText(i) for i in range(win.view_bar.count())]
+    a_back = {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")} == a_walls and types_named("Parede só do A") and \
+        win.views.keys == a_tabs and win.views.current() == ("plan", doc.active_storey) and \
+        vp.selection == {picked} and "Casa A.ifc" in win.windowTitle() and not doc.modified and canvas.isVisible() \
+        and a_names[1:] == [win._view_tab_label(k) for k in a_tabs[1:]] and all(a_names[1:])
+    win.grab().save(os.path.join(OUT, "646_dois_projetos.png"))
+    vp.set_selection(set())
+    doc.undo()                                                       # (the type saved: A's last step)
+    doc.undo()                                                       # (A's walls)
+    pump(200)
+    a_undo = doc.ifc.count("IfcWall") == 0
+    doc.redo()
+    doc.redo()
+    pump(200)
+    a_undo = a_undo and {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")} == a_walls
+    key(Qt.Key.Key_F6, Qt.KeyboardModifier.ControlModifier)          # Projeto seguinte
+    pump(500)
+    b_back = win.projects.front is win.projects.slots[1] and \
+        {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")} == b_walls and not types_named("Parede só do A")
+    doc.undo()
+    pump(200)
+    b_undo = doc.ifc.count("IfcWall") == 0 and \
+        {e.GlobalId for e in win.projects.slots[0].doc.ifc.file.by_type("IfcWall")} == a_walls
+    doc.redo()
+    pump(200)
+    again = win.open_path(path_a)                                    # (open already: brought to the front)
+    pump(500)
+    again = again and len(win.projects) == 2 and "Casa A.ifc" in win.windowTitle() and \
+        "já estava aberto" in win.last_message
+    doc.modified = False                                             # (A's undo and redo: as saved)
+    asked = []
+    question = QtWidgets.QMessageBox.question
+
+    def cancel(*a, **k):
+        asked.append(a[2] if len(a) > 2 else "")
+        return QtWidgets.QMessageBox.StandardButton.Cancel
+    QtWidgets.QMessageBox.question = staticmethod(cancel)
+    try:
+        key(Qt.Key.Key_F4, Qt.KeyboardModifier.ControlModifier)      # Fechar projeto: A (saved: nothing asked)
+        pump(500)
+        closed_a = len(win.projects) == 1 and not win.no_project and not asked and \
+            {e.GlobalId for e in doc.ifc.file.by_type("IfcWall")} == b_walls and canvas.isVisible()
+        key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)      # C; B (changed) behind
+        pump(400)
+        quit_asks = not win._confirm_discard_behind(win.projects.behind()[0]) and len(asked) == 1 and \
+            "sem título" in asked[0].lower() and len(win.projects) == 2
+    finally:
+        QtWidgets.QMessageBox.question = question
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("varios_projetos", a_type and b_new and menu_ok and a_back and a_undo and b_back and b_undo and again and
+          closed_a and quit_asks,
+          "tipo_do_A={} B_novo={} lista={} {} A_de_volta={} desfazer_A={} B_de_volta={} desfazer_B={} ja_aberto={} "
+          "fechar_A={} sair_pergunta={} {} abas={}→{} nomes={}".format(
+              a_type, b_new, menu_ok, listed, a_back, a_undo, b_back, b_undo, again, closed_a, quit_asks, asked,
+              a_tabs, win.views.keys, a_names))
+
+
 def view_tabs_flow():
     """0.55: a tab per open view (Revit): F4 opens the plan's tab, F8 the 3D's; clicking a tab shows that view as
     it was left (its zoom); opening a view with a tab shows that tab; closing tabs keeps the project open."""
@@ -2888,7 +3028,7 @@ def view_tabs_flow():
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
     after_new = win.views.text()
-    win.open_path(path)
+    reopen(path)
     pump(800)
     check("abas_guardadas_com_o_projeto", after_new == "[3D]" and win.views.keys == keys and vp.plan
           and win.views.current()[0] == "plan" and abs(vp.ortho_height() - height) < 1e-3,
@@ -4883,7 +5023,7 @@ def lines_and_guides():
     errors = win.save_to(path)
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
-    win.open_path(path)
+    reopen(path)
     pump(400)
     check("gravar_reabrir_linhas_e_guias", errors == [] and len(doc.guides) == 3 and len(sketch("lines")) == 2
           and len(sketch("face")) == 1, "guias={} linhas={} volumes={}".format(
@@ -15619,7 +15759,7 @@ def cloud_link_flow():
     win.save_to(saved)
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
-    win.open_path(saved)
+    reopen(saved)
     pump(800)
     back = len(doc.cloud_links) == 1 and abs(doc.cloud_links[0].size - 3.0) < 1e-9 and len(vp._cloud_objects) == 1
     check("nuvem_ligada", linked and drawn and in_plan and sized and back,
@@ -18581,7 +18721,7 @@ def complete_house_flow():
     saved = win.save_to(path)
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(400)
-    opened = win.open_path(path, remember=False)
+    opened = reopen(path, remember=False)
     pump(1500)
     after = {c: count(c) for c in classes}
     differ = {c: (before[c], after[c]) for c in classes if before[c] != after[c]}
@@ -19178,7 +19318,7 @@ def cad_link_flow():
     win.save_to(saved)
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
-    win.open_path(saved)
+    reopen(saved)
     pump(800)
     win.open_view("plan", doc.active_storey)
     pump(300)
@@ -19454,7 +19594,7 @@ def background_image_flow():
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(300)
     gone = not doc.images and not vp._image_objects
-    win.open_path(path)
+    reopen(path)
     pump(800)
     back = len(doc.images) == 1 and doc.images[0].locked and abs(doc.images[0].width - im.width) < 1e-9
     win.open_view("plan", doc.active_storey)

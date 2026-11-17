@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.646.0 — 2026-11-17
+
+- **Vários projetos abertos ao mesmo tempo** (passo 2 de `docs/PLANO-PROJETOS-ABERTOS.md`), como no Revit.
+  **Novo** (Ctrl+N), **Abrir**, um documento recente, um arquivo base ou um projeto partilhado passam a abrir o
+  projeto **ao lado** dos que já estão abertos. Antes, substituíam o projeto da frente.
+  - O projeto que estava à frente fica para trás tal e qual: as vistas abertas, a câmara de cada uma, a seleção e o
+    seu próprio **desfazer**. Por isso já não pergunta «Guardar?» ao começar outro.
+  - Os projetos ainda sem nome chamam-se «sem título», «sem título 2», «sem título 3»…
+- **Trocar de projeto**: **Visualizar ▸ Janelas ▸ Trocar de projeto** mostra a lista dos projetos abertos. O da
+  frente está marcado e os que têm alterações por gravar levam *. **Ctrl+F6** (Projeto seguinte) passa ao seguinte.
+  - Ao voltar a um projeto, ele aparece como foi deixado: os elementos, a aba que estava à frente e a seleção.
+  - As listas de tipos, materiais, portas e janelas passam a ser as dele.
+  - Num projeto pequeno, a troca leva cerca de 0,2 s: não se volta a ler o ficheiro.
+- **Abrir um ficheiro que já está aberto** traz esse projeto para a frente, em vez de o abrir duas vezes. O da frente,
+  aberto de novo, volta a ser lido, como antes.
+- **Fechar projeto** (Ctrl+F4) com outros projetos abertos passa para o projeto ao lado. Só com o último fechado fica
+  a página inicial sem projeto.
+- **Ao sair do programa**, pergunta «Guardar?» para cada projeto com alterações, pelo nome dele. Cancelar deixa o
+  programa aberto.
+- Desfazer num projeto nunca mexe nos outros.
+- Por dentro:
+  - um projeto fechado é esvaziado na hora (o desfazer, o refazer e os elementos). Deixado ao coletor do Python, o
+    ficheiro IFC dele era libertado mais tarde, às vezes enquanto outro IFC estava a ser validado noutra tarefa, e
+    isso fazia o programa ir abaixo;
+  - a revisão de cada mudança é contada para o programa inteiro, para nunca reaproveitar cálculos de outro projeto
+    (quadro térmico, ficha de incêndio…).
+- Testes: `tests/test_projects.py` (3 testes novos: estacionar e trazer de volta, revisões que não se repetem, a lista
+  dos projetos) e a verificação `varios_projetos` na janela real. Tempos em `benchmark/resultados.md`.
+
 ## 0.645.0 — 2026-11-17
 
 - **Fechar projeto sem fechar o programa** (passo 1 de `docs/PLANO-PROJETOS-ABERTOS.md`). Está em **Início ▸

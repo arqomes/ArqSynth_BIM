@@ -1768,7 +1768,7 @@ class Viewport:
         dwelling_lines = self._dwelling_lines(infos) if infos else {}   # (0.416) «Fogo A · T2» on its largest room
         state = _state_of(infos, sorted(self.selected_rooms), fill_wanted, gstyle, mm, dwelling_lines,
                           getattr(self, "verify_marks", {}), views_canvas.DARK, decimal_sep(),
-                          self.clipping_planes(), id(self.doc))
+                          self.clipping_planes(), getattr(self.doc, "uid", None))
         if state is not None and state == getattr(self, "_room_state", None) and \
                 all(w.parent is not None for w in getattr(self, "_room_objects", ())):
             return
@@ -1864,7 +1864,7 @@ class Viewport:
             except Exception:                               # noqa: BLE001 (the plan is drawn without them)
                 found = {}
         only = self.doc.active_storey if (self.plan or self.only_active_storey) else None
-        state = (on, id(found), only, tuple(sorted(limits.items())), views_canvas.DARK, id(self.doc))
+        state = (on, id(found), only, tuple(sorted(limits.items())), views_canvas.DARK, getattr(self.doc, "uid", None))
         if state == getattr(self, "_escape_state", None) and \
                 all(w.parent is not None for w in getattr(self, "_escape_objects", ())):
             return
@@ -3009,8 +3009,8 @@ class Viewport:
             # hatch): after an edit only what it changed, and what is round it, is worked out again — the whole
             # storey's joins were made again on every edit of a plan (68 ms with 14 walls; more with every wall)
             kept = self.__dict__.get("_cut_kept")
-            if kept is None or kept["of"] != (key[:-1], id(self.doc)):
-                kept = self.__dict__["_cut_kept"] = {"of": (key[:-1], id(self.doc)), "fills": {}, "build": {}}
+            if kept is None or kept["of"] != (key[:-1], getattr(self.doc, "uid", None)):
+                kept = self.__dict__["_cut_kept"] = {"of": (key[:-1], getattr(self.doc, "uid", None)), "fills": {}, "build": {}}
             fills, own, whose = drawings.cut_fills(self.doc, objects, n, offset, origin, u, v, settings.rule,
                                                    settings.detail, look, settings.elements, cache=kept["fills"],
                                                    hidden_phases=settings.hidden_phases if self.plan else None)
@@ -3670,7 +3670,7 @@ class Viewport:
         vertex, the wall it measures, the opening whose height it writes) — then they are not laid out again (12–16 ms
         on every edit of the owner's plan)."""
         hung = self.__dict__.get("_dim_hung")
-        if hung is None or hung[0] != (id(self.doc), self.current_view(), len(self.doc.dimensions)):
+        if hung is None or hung[0] != (getattr(self.doc, "uid", None), self.current_view(), len(self.doc.dimensions)):
             return False
         return not (hung[1] & touched)
 
@@ -4048,7 +4048,7 @@ class Viewport:
                 doc.active_storey, plain(doc.sections), plain(getattr(doc, "details", ())),
                 getattr(doc, "graphic_style", None), sorted(k for k in self.view_hide if k.startswith("mark:")),
                 self.reveal_hidden, self.crop_frame, self.crop, self.clipping_planes() if self.plan else None,
-                views_canvas.DARK, t("cube.letters"), decimal_sep(), id(doc), getattr(doc, "grid_settings", None))
+                views_canvas.DARK, t("cube.letters"), decimal_sep(), getattr(doc, "uid", None), getattr(doc, "grid_settings", None))
             if state is not None and state == self.__dict__.get("_marks_state") and \
                     all(w.parent is not None for w in self.__dict__.get("_mark_objects") or ()):
                 return
@@ -4540,7 +4540,7 @@ class Viewport:
                     hung.add(value)
                 elif isinstance(value, (tuple, list)):
                     hung.update(x for x in value if isinstance(x, str))
-        self.__dict__["_dim_hung"] = ((id(self.doc), view, len(self.doc.dimensions)), hung)
+        self.__dict__["_dim_hung"] = ((getattr(self.doc, "uid", None), view, len(self.doc.dimensions)), hung)
         if not dims:
             for wobj in old[0]:
                 self.scene.remove(wobj)
@@ -4591,7 +4591,7 @@ class Viewport:
         # objects kept — not 16 ms of lines, marks and texts made again on every edit
         state = _state_of(vars(layout) if hasattr(layout, "__dict__") else layout, picked, [id(d) for d in owners],
                           plane, self.plan, self.clipping_planes() if self.plan else None, views_canvas.DARK, scale,
-                          pen, id(self.doc))
+                          pen, getattr(self.doc, "uid", None))
         if state is not None and state == getattr(self, "_dim_state", None) and old[0] and \
                 all(w.parent is not None for w in old[0]):
             self._dim_objects, self._dim_lines, self._dim_owner, self._dim_texts = old
