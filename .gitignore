@@ -25,3 +25,11 @@ arquivo/
 /proposta-interface-arqsynth.html
 exemplos/*.RVT
 exemplos/*.log.html
+# the owner's own, beside the program (2026-11-17): reference pictures from the internet, the Claude connection's
+# settings and its zips, the logo's drawings
+VISUAL GRAFIC/
+ligacao_claude/
+/ArqSynth_BIM_cartao.svg
+/ArqSynth_BIM_icone.svg
+/ArqSynth_BIM_logotipo.svg
+/ArqSynth_BIM_simbolo_transparente.svg
