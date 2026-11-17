@@ -4922,6 +4922,7 @@ _STRINGS = {
                             "detection); the widths in passage units; the firemen's access. The project or the "
                             "safety sheet is the responsible professional's."),
     "props.view_escape": ("Caminhos de evacuação", "Ways out"),
+    "props.view_pipe_sizes": ("Diâmetros dos tubos (Ø)", "Pipe diameters (Ø)"),                 # (0.635)
     "tip.escape_routes": ("Desenha, de cada compartimento, o caminho a pé mais curto até à saída — pelas portas, do "
                           "canto mais afastado — com a distância escrita. A vermelho os que passam o máximo do "
                           "regulamento de incêndio. Refaz-se sozinho quando se mexe numa parede ou numa porta.",

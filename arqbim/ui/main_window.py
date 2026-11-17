@@ -8931,9 +8931,10 @@ class MainWindow(QtWidgets.QMainWindow):
         field = {"view_cut": "cut_height", "view_scale": "scale", "view_phases": "phases", "view_rule": "rule",
                  "view_hidden": "hidden", "view_style": "style", "view_edges": "edges", "view_grid": "grid",
                  "view_axonometric": "axonometric", "view_depth": "depth", "view_underlay": "underlay",
-                 "view_detail": "detail", "view_slopes": "slopes", "view_escape": "escape"}[action]
+                 "view_detail": "detail", "view_slopes": "slopes", "view_escape": "escape",
+                 "view_pipe_sizes": "pipe_sizes"}[action]
         defaults = {"phases": "all", "style": "shaded", "edges": True, "grid": True, "axonometric": False,
-                    "depth": 0.0, "detail": "fine", "slopes": False, "escape": False}
+                    "depth": 0.0, "detail": "fine", "slopes": False, "escape": False, "pipe_sizes": False}
         if field == "cut_height":
             value = round(value, 3)
         elif field in defaults and value == defaults[field] and not (field == "style" and view[0] != "3d"):
@@ -10477,6 +10478,7 @@ class MainWindow(QtWidgets.QMainWindow):
                  settings.rule, dims, settings.depth, settings.underlay, settings.crop, settings.detail,
                  settings.slopes,                                              # (its slope colours, 0.201)
                  settings.escape, getattr(self.doc, "revision", 0) if settings.escape else 0,   # (0.625: its ways out)
+                 settings.pipe_sizes,                                          # (0.635: its pipes' diameters)
                  tuple(sorted((k, tuple(v)) for k, v in (settings.labels or {}).items())))   # (moved by hand, 0.238)
         if kind == "section":
             s = next((s for s in self.doc.sections if s.name == ref), None)

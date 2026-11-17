@@ -44,6 +44,7 @@ COLLAR = 0.025              # m (0.137): a tee's main piece runs this far past t
 #                             this far past the main's side; a reducer is this long and more, by the sizes
 MIN_PIECE = 0.05            # m: the shortest piece of pipe left beside a fitting
 MIN_BRANCH_DEG = 15.0       # a branch nearer the main's line than this: no tee
+LABELLED = 0.5              # m (0.635): a pipe this long in plan, or longer, has its diameter written beside it
 
 
 def _unit(v):
@@ -555,6 +556,24 @@ class ServicesMixin:
             profile = profile.MaterialProfiles[0].Profile
             r = (profile.Radius if profile.is_a("IfcCircleProfileDef") else profile.YDim / 2) * self.unit_scale
             out[g] = ((s + e) / 2, down, abs(float(s[2] - e[2])) / run, float(r))
+        return out
+
+    def pipe_sizes(self, guids):
+        """(0.635) {GlobalId: (its middle (3,), its way in plan (2,) unit, its diameter in metres)} of the round pipes
+        among `guids` that run along a plan for LABELLED metres or more (not the risers, not the short pieces between
+        two fittings): where a plan writes their diameter."""
+        out = {}
+        for g in guids:
+            if self.kind_of(g) != "pipe":
+                continue
+            s, e, _z = self.segment_params(g)
+            run = float(np.linalg.norm((e - s)[:2]))
+            if run < LABELLED:
+                continue
+            profile = self._profile(self.by_guid(g))
+            if not profile.is_a("IfcCircleProfileDef"):
+                continue
+            out[g] = ((s + e) / 2, (e - s)[:2] / run, 2.0 * float(profile.Radius) * self.unit_scale)
         return out
 
     def free_end_near(self, point, kind, z_hint, reach):

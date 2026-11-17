@@ -237,5 +237,48 @@ class Fittings(unittest.TestCase):
         # (a fitting takes the larger of its pipes: with a Ø25 still on its other side it stays; alone with this one, Ø20)
         self.assertTrue(all(sizes[g][0] == sizes[g][1] for g in beside if g in sizes), [sizes.get(g) for g in beside])
 
+class Labels(unittest.TestCase):
+    """0.635: the pipes' diameters written beside them in a plan — the view's own choice, on paper as on screen."""
+
+    def test_pipe_sizes(self):
+        from arqbim.model import drawings, view_templates
+        doc, _fixtures = bathroom()
+        storey = doc.active_storey
+        found = drawings.pipe_sizes(doc, storey)
+        self.assertGreater(len(found), 3)
+        texts = [text for _mid, _way, text, _r in found]
+        self.assertTrue(all(text.startswith("Ø") for text in texts))
+        self.assertTrue(any("Ø25" in text for text in texts), texts)        # (the water, as proposed)
+        self.assertEqual(len(texts), len(set((round(m[0], 1), round(m[1], 1), t_) for m, _w, t_, _r in found)))
+        for mid, way, _text, radius in found:
+            self.assertEqual(len(mid), 2)
+            self.assertAlmostEqual(float(np.linalg.norm(way)), 1.0, places=6)
+            self.assertGreater(radius, 0.0)
+        view = ("plan", storey)
+        self.assertEqual(drawings.plan(doc, storey, "Planta").pipe_sizes, [])       # (not asked for: none)
+        self.assertTrue(doc.set_view_props(view, pipe_sizes=True))
+        self.assertEqual(len(drawings.plan(doc, storey, "Planta").pipe_sizes), len(found))
+        kept = view_templates.own_from_dict(view_templates.own_to_dict(doc.view_props[view]))
+        self.assertIs(kept.get("pipe_sizes"), True)                         # (saved with the project)
+        bim.size_water(doc)
+        after = [text for _mid, _way, text, _r in drawings.plan(doc, storey, "Planta").pipe_sizes]
+        self.assertTrue(any("Ø16" in text or "Ø20" in text for text in after), after)   # (sized: the labels follow)
+        self.assertTrue(doc.set_view_props(view, pipe_sizes=False))
+        self.assertEqual(drawings.plan(doc, storey, "Planta").pipe_sizes, [])
+
+    def test_printed(self):
+        from PySide6 import QtGui, QtWidgets
+        from arqbim.ui import pdf
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        self.assertIsNotNone(app)
+        image = QtGui.QImage(300, 200, QtGui.QImage.Format.Format_RGB32)
+        image.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(image)
+        to_page = lambda pts: np.asarray(pts, dtype=float) * 50.0 + 50.0    # noqa: E731
+        pdf._pipe_sizes(painter, [(np.array((2.0, 1.0)), np.array((1.0, 0.0)), "Ø20", 0.01)], to_page, 50, 4.0)
+        painter.end()
+        dark = sum(1 for x in range(100, 200) for y in range(80, 130) if image.pixelColor(x, y).lightness() < 200)
+        self.assertGreater(dark, 10)                                        # (something written near the pipe)
+
 if __name__ == "__main__":
     unittest.main()

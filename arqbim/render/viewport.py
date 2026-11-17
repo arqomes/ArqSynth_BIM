@@ -4415,6 +4415,25 @@ class Viewport:
         if arrows:
             self._above_objects.append(gfx.Line(gfx.Geometry(positions=_f32(arrows)), _mat(gfx.LineSegmentMaterial,
                 thickness=1.2, color="#3f6f9f", aa=True, **overlay)))
+        # (0.635) the pipes' diameters beside them, when the view asks for them
+        try:
+            wanted = self.doc.view_settings(self.current_view()).pipe_sizes
+        except Exception:
+            wanted = False
+        self._pipe_size_texts = []
+        if wanted:
+            from ..model.drawings import pipe_sizes
+            for mid, way, text, radius in pipe_sizes(self.doc, self.doc.active_storey):
+                side = np.array((way[1], -way[0]))
+                if side[1] > 1e-9 or (abs(side[1]) <= 1e-9 and side[0] < 0):
+                    side = -side                              # (under it, or on its right)
+                at = np.asarray(mid, dtype=float) + side * (float(radius) + 2.6 * mm)
+                label = gfx.Text(text=text, font_size=11, screen_space=True, anchor="middle-center",
+                                 material=_mat(gfx.TextMaterial, color="#1f4e79", outline_color="#ffffff",
+                                               outline_thickness=0.3, **overlay))
+                label.local.position = (float(at[0]), float(at[1]), z)
+                self._above_objects.append(label)
+                self._pipe_size_texts.append(text)
         self._clip(*[w.material for w in self._above_objects])
         for wobj in self._above_objects:
             self.scene.add(wobj)

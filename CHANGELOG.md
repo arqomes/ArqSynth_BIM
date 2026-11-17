@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.635.0 — 2026-11-17
+
+- **Diâmetros dos tubos escritos na planta** (resto do capítulo F, passo 2, de `docs/PLANO-RECURSOS-EM-FALTA.md`).
+  Nas Propriedades de uma planta, a caixa **Diâmetros dos tubos (Ø)**: ao lado de cada tubo que corre na planta
+  aparece o seu diâmetro («Ø20»), no ecrã e nas folhas.
+  - Acompanham o modelo: depois de **Dimensionar águas** as etiquetas passam a mostrar os diâmetros novos.
+  - Dois tubos sobrepostos em planta (a água fria e a quente ao longo da mesma parede) partilham uma etiqueta:
+    «Ø16 · Ø20».
+  - Só os troços com 50 cm ou mais; as prumadas e os pedaços curtos entre acessórios não levam etiqueta.
+  - A escolha fica guardada com a vista (e com o projeto); um Ctrl+Z desfaz.
+- Testes: `tests/test_water.py` (2 testes novos) e a verificação `diametros_na_planta` na janela real.
+
 ## 0.634.0 — 2026-11-16
 
 - **Curvas, tês e reduções acompanham o diâmetro dos tubos** (resto do capítulo F, passo 2 — um acabamento que

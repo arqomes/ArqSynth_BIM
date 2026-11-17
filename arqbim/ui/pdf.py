@@ -193,6 +193,8 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         _grids(painter, drawing.grids, to_page, dpmm)
     if getattr(drawing, "rooms", None):
         _rooms(painter, drawing.rooms, to_page, dpmm, gstyle)
+    if getattr(drawing, "pipe_sizes", None):          # the pipes' diameters beside them (0.635)
+        _pipe_sizes(painter, drawing.pipe_sizes, to_page, scale, dpmm)
     if getattr(drawing, "escape", None):              # the ways out, their lengths (0.624)
         _escape(painter, drawing.escape, to_page, dpmm)
     if getattr(drawing, "annotations", None):
@@ -848,6 +850,29 @@ def _dimensions(painter, dims, to_page, scale, dpmm, pen_mm, style=None):
     type says (the same as on screen, in SVG and in DXF)."""
     from ..core import dim_layout
     paint_layout(painter, dim_layout.of_drawing(dims, style or {}, scale / 1000.0, pen_mm), to_page, dpmm)
+
+
+PIPE_TEXT = 1.8                             # mm (0.635): a pipe's diameter written beside it
+
+
+def _pipe_sizes(painter, sizes, to_page, scale, dpmm):
+    """(0.635) A plan's pipes' diameters: «Ø20» beside each, along it (read from below or from the right), on the
+    side away from the slope's arrow; its size on the paper, whatever the scale."""
+    mm = scale / 1000.0                                 # metres in the model per mm on paper
+    for mid, way, text, radius in sizes:
+        d = np.asarray(way, dtype=float)
+        angle = float(np.degrees(np.arctan2(d[1], d[0])))
+        if angle > 90.0 + 1e-6 or angle <= -90.0 + 1e-6:
+            angle += -180.0 if angle > 0 else 180.0
+        down = np.array((np.sin(np.radians(angle)), -np.cos(np.radians(angle))))     # (the text's underside)
+        at = np.asarray(mid, dtype=float) + down * (float(radius) + (PIPE_TEXT * 0.9 + 0.4) * mm)
+        x, y = (float(c) for c in to_page(at))
+        painter.save()
+        painter.translate(x, y)
+        painter.rotate(-angle)                         # (the page's y runs down)
+        _text(painter, dpmm, -15.0, -PIPE_TEXT * 0.8, 30.0, PIPE_TEXT * 1.6, text, PIPE_TEXT / 0.3528,
+              align=QtCore.Qt.AlignmentFlag.AlignHCenter, colour="#1f4e79")
+        painter.restore()
 
 
 ESCAPE_COLOURS = ("#2f9e44", "#e03131")     # (0.624) a way out within what is asked, too long — as on screen

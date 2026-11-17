@@ -876,6 +876,7 @@ def plan(doc, storey, title, cut_height=None, underlay=True):
         drawing.slope_fills = terrain_slope_fills([o for o in objects if o.ifc_class == TERRAIN_CLASS],
                                                   level + cut_height)
     drawing.escape = escape_lines(doc, storey) if getattr(settings, "escape", False) else []     # (0.624)
+    drawing.pipe_sizes = pipe_sizes(doc, storey, settings) if getattr(settings, "pipe_sizes", False) else []  # (0.635)
     if settings.crop is not None:
         drawing = crop(drawing, settings.crop)
     if underlay and settings.underlay in ("below", "above"):
@@ -917,6 +918,30 @@ def slope_labels(doc, storey, settings=None):
     found = _ask_ifc(doc, "slopes", ids) if ids else {}
     return [(np.asarray(mid, dtype=float)[:2], np.asarray(down, dtype=float), format_slope(s, decimal_sep()), r)
             for _g, (mid, down, s, r) in sorted(found.items())]
+
+
+PIPE_LABEL_GRID = 0.25      # m (0.635): pipes whose middles are this near, running the same way, share a label
+
+
+def pipe_sizes(doc, storey, settings=None):
+    """(0.635) The diameters a plan writes beside a storey's pipes: [(their middle (2,), their way (2,), «Ø20», their
+    radius)] — those that run along the plan (ifc.pipe_sizes); those one over the other, written once."""
+    ids = [o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcPipeSegment" and o.storey == storey
+           and (settings is None or _shown(doc, o, settings))]
+    found = _ask_ifc(doc, "pipe_sizes", ids) if ids else {}
+    # pipes one over the other in plan (the cold and the hot water along the same wall) are written once: «Ø16 · Ø20»
+    places = {}
+    for _g, (mid, way, d) in sorted(found.items()):
+        way = np.asarray(way, dtype=float)
+        if way[0] < -1e-9 or (abs(way[0]) <= 1e-9 and way[1] < 0):
+            way = -way                                  # (one way for the two directions a pipe may be drawn in)
+        key = (round(float(mid[0]) / PIPE_LABEL_GRID), round(float(mid[1]) / PIPE_LABEL_GRID),
+               round(float(np.degrees(np.arctan2(way[1], way[0]))) / 5.0))
+        place = places.setdefault(key, [np.asarray(mid, dtype=float)[:2], way, set(), 0.0])
+        place[2].add(round(d * 1000.0))
+        place[3] = max(place[3], d / 2.0)
+    return [(mid, way, " · ".join("Ø{:.0f}".format(d) for d in sorted(sizes)), radius)
+            for mid, way, sizes, radius in places.values()]
 
 
 def free_zones(doc, storey, settings=None):
@@ -1187,6 +1212,7 @@ def crop(drawing, rect):
     inside = lambda p: rect[0] - 1e-6 <= p[0] <= rect[2] + 1e-6 and rect[1] - 1e-6 <= p[1] <= rect[3] + 1e-6  # noqa
     drawing.slopes = [s for s in getattr(drawing, "slopes", ()) if inside(s[0])]               # (0.136)
     drawing.escape = [e for e in getattr(drawing, "escape", ()) if inside(e[0][0])]             # (0.624)
+    drawing.pipe_sizes = [s for s in getattr(drawing, "pipe_sizes", ()) if inside(s[0])]        # (0.635)
     drawing.zones = [r for r in (clip(ring) for ring in getattr(drawing, "zones", ())) if r is not None]   # (0.140)
     drawing.points = [q for q in getattr(drawing, "points", ()) if inside(q[1][:2])]           # (0.143)
     drawing.contours = [(part, major, h) for part, major, h in

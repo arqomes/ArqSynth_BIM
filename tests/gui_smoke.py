@@ -14010,6 +14010,26 @@ def water_pressure_flow():
         return [table.item(r, c).text() for r in range(table.rowCount()) for c in range(table.columnCount())
                 if table.item(r, c) is not None]
 
+    # (0.635) the pipes' diameters in the plan: the view's «Diâmetros dos tubos (Ø)» — «Ø25» beside each pipe; sized:
+    # «Ø16», «Ø20»; off: none
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    vp.zoom_extents()
+    pump(300)
+    none = len(getattr(vp, "_pipe_size_texts", []))
+    win._edit_view("view_pipe_sizes", ("plan", doc.active_storey), True)
+    pump(600)
+    first = sorted(set(getattr(vp, "_pipe_size_texts", [])))
+    B.size_water(doc)
+    pump(600)
+    shot("635_diametros.png")
+    sized = sorted(set(getattr(vp, "_pipe_size_texts", [])))
+    win._edit_view("view_pipe_sizes", ("plan", doc.active_storey), False)
+    pump(500)
+    off = len(getattr(vp, "_pipe_size_texts", []))
+    check("diametros_na_planta", none == 0 and any("Ø25" in x for x in first)
+          and any("Ø16" in x or "Ø20" in x for x in sized) and off == 0,
+          "antes={} ligado={} dimensionado={} desligado={}".format(none, first, sized, off))
     cells = table_cells()
     shot("633_pressao.png")
     check("tabela_pressao", sum(1 for x in cells if x.endswith(" kPa")) == 5 and cells.count("OK") == 5,
