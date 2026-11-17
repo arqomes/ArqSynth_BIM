@@ -213,7 +213,12 @@ def subjects(ctx):
                                     props=props))
     # (0.420) the windows (and glazed doors) to the outside, of the rooms they light
     from . import measures as _ms
+    from ..model import solar_gain
     language_ = lang()
+    try:
+        solar = solar_gain.windows(ctx.doc)
+    except Exception:                                   # noqa: BLE001
+        solar = {}
     for w in facts.windows:
         a, b = facts.window_sides.get(w.guid, (None, None))
         if (a is None) == (b is None) or _ms.glazing(ctx, w.guid) <= 1e-6:
@@ -223,11 +228,15 @@ def subjects(ctx):
             continue
         obj = ctx.doc.get(w.guid)
         name = "{} — {}".format(obj.name if obj is not None else "", room.name or uses.label(room.use, language_))
+        sun = solar.get(w.guid)                             # (0.639) its solar factor against the REH's
         out["window"].append(ms.Subject("window", w.guid, name, [w.guid], w.storey,
                                         props={"habitable": uses.is_habitable(room.use),
                                                "in_dwelling": room.guid in facts.of_room,
                                                "use": room.use, "building_use": building_use,
-                                               "tem_lote": lot is not None}))          # (0.424)
+                                               "tem_lote": lot is not None,           # (0.424)
+                                               "sol_conta": sun is not None and sun["gt_max"] is not None,
+                                               "fator_solar": sun["gt"] if sun is not None else None,
+                                               "fator_solar_maximo": sun["gt_max"] if sun is not None else None}))
     out["element"] = model_checks.subjects(ctx, building_use)       # (0.431: the elements repeated in one place)
     # (0.617) the cold and hot water pipes that feed fixtures: their velocity (model/water_calc.py)
     from ..model import water_calc

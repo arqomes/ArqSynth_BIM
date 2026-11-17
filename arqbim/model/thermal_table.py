@@ -58,7 +58,8 @@ def rows(doc):
     except Exception:                                       # noqa: BLE001 (no IFC yet)
         settings = {}
     zone = settings.get("climate_winter") or ""
-    key = (lang(), zone)
+    # (0.639: the windows' solar factor too — by the summer zone and the thermal inertia)
+    key = (lang(), zone, settings.get("climate_summer") or "", settings.get("thermal_inertia") or "")
     kept = _KEPT.get(doc, key)
     if kept is not Kept.MISS:
         return kept
@@ -92,8 +93,14 @@ def rows(doc):
                 "guid": r["guid"], "kind": "thermal", "name": r.get("name") or "", "type": r.get("type") or "",
                 "storey": r.get("storey") or "", "element": t("thermal.element." + element),
                 "envelope": t("rules.envelope." + kind), "area": r.get("area"), "facing": "", "u": u,
-                "u_max": "≤ " + comma(bound) if bound is not None else "—", "status": status(u, bound)}))
+                "u_max": "≤ " + comma(bound) if bound is not None else "—", "protection": "", "gt": None,
+                "gt_max": "", "status": status(u, bound)}))
         out += [line for _order, line in sorted(lines, key=lambda x: x[0])]
+    from . import solar_gain                                # (0.639) the openings' solar factor against the REH's
+    try:
+        sun = solar_gain.windows(doc)
+    except Exception:                                       # noqa: BLE001
+        sun = {}
     letters = t("cube.letters").split()
     sides = facts.window_sides or {}
     windows = {w.guid: w for w in facts.windows}
@@ -114,8 +121,19 @@ def rows(doc):
                     "envelope": t("rules.envelope.exterior"),
                     "area": float(e.OverallWidth or 0.0) * scale * float(e.OverallHeight or 0.0) * scale,
                     "facing": facing(outward, letters), "u": written if written is not None else u,
-                    "u_max": "—", "status": ""})
+                    "u_max": "—", **_solar_cells(sun.get(guid), comma, t)})
     return _KEPT.put(doc, out, key)
+
+
+def _solar_cells(r, comma, t):
+    """(0.639) A window's cells of the solar factor: its protection, its gT, the most allowed («≤ 0,56», or why
+    nothing is asked), and the status."""
+    if r is None:
+        return {"protection": "", "gt": None, "gt_max": "—", "status": ""}
+    from . import solar_gain
+    most = "≤ " + comma(r["gt_max"]) if r["gt_max"] is not None else t("solar.why." + r["why"])
+    status = "" if r["ok"] is None else t("sound.ok") if r["ok"] else t("sound.fail")
+    return {"protection": solar_gain.protection_text(r), "gt": r["gt"], "gt_max": most, "status": status}
 
 
 def _type_name(element):

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.639.0 — 2026-11-17
+
+- **Fator solar dos vãos envidraçados** (capítulo B, passo 4, de `docs/PLANO-RECURSOS-EM-FALTA.md`). Para cada
+  janela e porta envidraçada entre um compartimento e o exterior, o programa sabe agora:
+  - **o fator solar do vidro (g)**: estimado pela espessura do envidraçado (simples 0,85; duplo 0,75; triplo 0,65),
+    ou o do fabricante, escrito nas Propriedades da janela (um vidro de controlo solar: 0,40, por exemplo);
+  - **a proteção solar**: a que a janela já tem desenhada no seu tipo — **estore** ou **portadas de lâminas**, do
+    Caixilho Studio —, sem fazer nada; ou a escolhida nas Propriedades dessa janela (estore, portadas, estore
+    veneziano, toldo, cortina, estore interior, portadas interiores, ou nenhuma), com a cor clara, média ou escura;
+  - **o fator solar com a proteção ativada (gT)**;
+  - **a orientação** (com o norte para cima na planta);
+  - **o máximo do REH** para esse vão, pela inércia térmica do edifício e pela zona climática de verão — ou porque
+    está isento: virado a norte, ou vãos até 5 % do pavimento do compartimento. Quando os vãos passam de 15 % do
+    pavimento, o máximo desce na proporção.
+- **Propriedades da janela**: Fator solar do vidro, Proteção solar, Cor da proteção, Fator solar com a proteção,
+  Orientação e Máximo do REH, com ✓ ou ✗ e a percentagem de vãos sobre o pavimento.
+- **Verificação ▸ Regulamentos do projeto…**: uma lista nova, **Inércia térmica do edifício** (fraca, média, forte;
+  sem escolha conta como média). A zona de verão já lá estava.
+- **Verificador**: regra nova do REH, «Fator solar máximo dos vãos envidraçados», com **Corrigir** (dá ao vão uma
+  persiana exterior clara).
+- **Tabelas ▸ Regulamentos ▸ Térmica: envolvente (REH)**: três colunas novas nos vãos — Proteção solar, Fator solar
+  (gT) e gT máximo — e o estado «Cumpre» / «Não cumpre».
+- Os valores vieram de memória e estão marcados por confirmar (`docs/VALORES-A-CONFIRMAR.md`, ponto 13).
+- Por fazer: o sombreamento de palas, palas laterais e obstáculos (hoje conta como se não houvesse — do lado da
+  segurança); o norte do projeto rodado; a inércia térmica calculada pelas massas; o fator solar de inverno.
+- Testes: `tests/test_solar.py` (9 testes) e a verificação `fator_solar` na janela real.
+
 ## 0.638.0 — 2026-11-17
 
 - **Água quente** (capítulo F, passo 3, de `docs/PLANO-RECURSOS-EM-FALTA.md`).

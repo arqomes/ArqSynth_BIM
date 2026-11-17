@@ -1557,6 +1557,30 @@ def add_appliance(doc, back, kind="hob", angle=0.0, storey=None):
     return doc.execute(IfcCommand(t("cmd.appliance"), action)).result
 
 
+def set_solar_protection(doc, guid, protection, tone=None):
+    """(0.639) A window's (or glazed door's) sun protection, said on it: a key of core/solar.PROTECTIONS, "none"
+    (it has none, whatever its type's design shows) or None / "" (as its type's design: its estore, its portadas);
+    tone: "light" | "medium" | "dark" (None: as it was). One undo step."""
+    from ..ifc.edit import PARAM_PSET
+
+    def action(ifc):
+        ifc.set_property(guid, PARAM_PSET, "ProtecaoSolar", protection or None)
+        if tone is not None:
+            ifc.set_property(guid, PARAM_PSET, "ProtecaoCor", tone or None)
+
+    doc.execute(IfcCommand(t("cmd.solar_protection"), action, touched=[guid]))
+    doc.schedules_changed()
+
+
+def set_glass_solar_factor(doc, guid, g):
+    """(0.639) The solar factor of a window's glass as its maker gives it (0 … 1) — None: the program's estimate
+    again. One undo step."""
+    value = None if g is None else float(g)
+    doc.execute(IfcCommand(t("cmd.solar_protection"), lambda ifc: ifc.set_property(
+        guid, "Pset_DoorWindowGlazingType", "SolarHeatGainTransmittance", value), touched=[guid]))
+    doc.schedules_changed()
+
+
 def set_heater_capacity(doc, guid, capacity):
     """(0.638) A water heater's capacity (litres; litres a minute for a gas one). One undo step."""
     doc.execute(IfcCommand(t("cmd.heater_capacity"), lambda ifc: ifc.set_heater_capacity(guid, capacity),

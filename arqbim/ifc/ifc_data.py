@@ -306,6 +306,40 @@ class IfcDataMixin:
         found = window_thermal.uw(design, width, height, frame.category if frame is not None else None)
         return found[0] if found is not None else None
 
+    def window_solar(self, element):
+        """(0.639) A window's (or glazed door's) solar factor in summer (core/solar.py): {"g": its glass's, "g_how":
+        "manual" (the maker's, written in its Pset_DoorWindowGlazingType.SolarHeatGainTransmittance) | "glass" (by how
+        thick its glazing is), "protection": "" | a key of solar.PROTECTIONS, "tone", "where": "chosen" (said in its
+        Properties) | "design" (its type's estore or portadas) | "", "gt": with the protection shut} — or None (no
+        design: another program's)."""
+        from ..core import solar
+        from .catalog import MATERIALS
+        try:
+            design = self.opening_design(element)
+        except Exception:                                   # noqa: BLE001 (a window from another program)
+            return None
+        if design is None:
+            return None
+        written = own_values(element, "Pset_DoorWindowGlazingType").get("SolarHeatGainTransmittance")
+        manual = isinstance(written, (int, float)) and 0.0 < float(written) <= 1.0
+        g = float(written) if manual else solar.glass_g(design.glass)
+        params = self._params(element)
+        chosen, tone = params.get("ProtecaoSolar") or "", params.get("ProtecaoCor") or ""
+        if chosen == "none":
+            protection, where = "", "chosen"
+        elif chosen in solar.PROTECTIONS:
+            protection, where = chosen, "chosen"
+        else:                                               # (by its design: what is drawn on it)
+            protection = "roller" if design.shutter > 0 else "louvres" if design.louvres else ""
+            where = "design" if protection else ""
+            if protection and tone not in solar.TONES:
+                made = MATERIALS.get(design.shutter_material if protection == "roller" else design.louvres_material)
+                tone = solar.tone_of(made.color) if made is not None else "light"
+        if tone not in solar.TONES:
+            tone = "light"
+        return {"g": g, "g_how": "manual" if manual else "glass", "protection": protection, "tone": tone,
+                "where": where, "gt": solar.total(g, protection, tone, solar.is_single(design.glass))}
+
     def thermal_transmittance(self, element):
         """(0.272) U (W/m²·K) of a wall, roof or slab of layers, as EN ISO 6946 has it for plane layers:
         1 / (Rsi + Σ thickness / λ + Rse) — its surface resistances by the way heat flows through it (FLOW); None

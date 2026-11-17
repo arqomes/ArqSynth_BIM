@@ -1009,6 +1009,7 @@ def bim_flow():
     water_pressure_flow()             # (0.633)
     drains_flow()                     # (0.637)
     hot_water_flow()                  # (0.638)
+    solar_flow()                      # (0.639)
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
 
 
@@ -13977,6 +13978,67 @@ def rain_flow():
     dialog.deleteLater()
     check("pluviais_corrigir", len(failing) == 4 and fix is not None and after == ["ok"] * 4 and regions == 4
           and chosen == "C", "a falhar={} depois={} regiões={} escolhida={}".format(len(failing), after, regions, chosen))
+
+
+def solar_flow():
+    """0.639 — the glazed openings' solar factor. A room 4 × 4 with a window to the south, Portugal, summer zone V2
+    (the settings' dialog has the thermal inertia). The window chosen: «Fator solar do vidro», «Proteção solar»,
+    gT 0,75 and «≤ 0,56 ✗» in the Properties; «Estore (persiana exterior)» chosen in its list: 0,04 and ✓; the
+    Verifier's rule fails before and passes after; the thermal table's «Proteção solar» and «gT máximo» cells.
+    Captured: 639_fator_solar.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as B
+    from arqbim.model import solar_gain
+    from arqbim.ui.verify_settings import VerifySettings
+    from arqbim.verify import check as vcheck
+    from arqbim.verify import project as vproject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    corners = [np.array(p) for p in ((0.0, 0, 0), (4.0, 0, 0), (4.0, 4.0, 0), (0.0, 4.0, 0))]
+    walls = B.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_20"])
+    window = B.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["janela_120"], B.wall_frame(doc, walls[0]), 1.4, -1)
+    B.add_room(doc, (2.0, 2.0), "Sala")
+    dialog = VerifySettings(win, vproject.settings(doc), 3.0)
+    inertia = dialog.inertia.count() == 4 and "thermal_inertia" in dialog.values()
+    dialog.deleteLater()
+    B.set_verify_settings(doc, dict(vproject.settings(doc), country="PT", climate_summer="V2"))
+    pump(400)
+
+    def failing():
+        return [f for f in vcheck.check(doc, vproject.settings(doc), force=True).findings
+                if f.rule.id == "PT-REH-fator-solar" and f.status == "fail"]
+
+    before = len(failing())
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    vp.set_selection({window})
+    pump(500)
+    text = win.props.text() if hasattr(win.props, "text") else ""
+    shown = all(x in text for x in ("Fator solar do vidro", "Proteção solar", "0,75", "≤ 0,56", "✗")) \
+        and "solar_protection" in win.props.editors
+    win.props.on_edit("solar_protection", window, "roller")      # (its list: «Estore (persiana exterior)»)
+    pump(500)
+    text = win.props.text()
+    shot("639_fator_solar.png")
+    r = solar_gain.of_window(doc, window)
+    protected = r["gt"] == 0.04 and r["ok"] and "0,04" in text and "✓" in text and "Cor da proteção" in text
+    after = len(failing())
+    win.set_module("quantities")
+    pump(400)
+    tables = win.tables_panel
+    entry = tables.item_for("thermal")
+    tables.tree.setCurrentItem(entry)
+    tables._open(entry)
+    pump(500)
+    table = win.schedules_panel.table
+    cells = [table.item(r_, c).text() for r_ in range(table.rowCount()) for c in range(table.columnCount())
+             if table.item(r_, c) is not None]
+    listed = "Estore (persiana exterior), cor clara" in cells and "≤ 0,56" in cells and "0,04" in cells
+    check("fator_solar", inertia and before == 1 and shown and protected and after == 0 and listed,
+          "inercia={} antes={} propriedades={} protegida={} depois={} tabela={}".format(
+              inertia, before, shown, protected, after, listed))
+    vp.set_selection(set())
+    win.set_module("project")
 
 
 def hot_water_flow():

@@ -1088,6 +1088,9 @@ MEASURES = {
         "afastamento_fronteiro": lambda ctx, s: front_obstacle(ctx, s.id)[0],     # (None: nothing in front)
         "altura_fronteira": lambda ctx, s: front_obstacle(ctx, s.id)[1],
         "area_vidro": lambda ctx, s: glazing(ctx, s.id),
+        # (0.639) its solar factor with its protection shut, and the most the REH allows there (model/solar_gain.py)
+        "fator_solar": lambda ctx, s: s.props.get("fator_solar"),
+        "fator_solar_maximo": lambda ctx, s: s.props.get("fator_solar_maximo"),
     },
     "stair": {                                                        # (0.419)
         "espelho": lambda ctx, s: round(stair_info(ctx, s.id)["riser"], 4),

@@ -29,9 +29,15 @@ RAIN_REGIONS = {"": ("(por escolher: conta como A)", "(to choose: counts as A)")
                 "A": ("Região A (a maior parte do continente)", "Region A (most of the mainland)"),
                 "B": ("Região B (interior norte)", "Region B (the northern interior)"),
                 "C": ("Região C (zonas de montanha e ilhas)", "Region C (the mountains and the islands)")}
+# (0.639) the building's thermal inertia (REH): the most a glazed opening's solar factor may be depends on it
+THERMAL_INERTIAS = {"": ("(por escolher: conta como média)", "(to choose: counts as medium)"),
+                    "fraca": ("Fraca (construção leve)", "Low (light construction)"),
+                    "media": ("Média", "Medium"),
+                    "forte": ("Forte (lajes e paredes pesadas à vista)", "High (heavy slabs and walls, exposed)")}
 DEFAULTS = {"country": None, "packs": None, "building_use": "habitacao", "work": "nova", "height": None, "on": True,
             "climate_winter": "", "climate_summer": "", "acoustic_zone": "", "rain_region": "",
-            "water_pressure": None}                 # (0.633) kPa at the water networks' entry; None: the program's
+            "water_pressure": None,                 # (0.633) kPa at the water networks' entry; None: the program's
+            "thermal_inertia": ""}                  # (0.639) "" (counts as "media") | "fraca" | "media" | "forte"
 
 
 def countries():

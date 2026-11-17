@@ -108,6 +108,18 @@ STRINGS = {
     "verify.m.distancia_saida": ("distância a percorrer até à saída", "distance to the way out"),              # (0.624)
     "verify.m.lntw": ("sons de percussão L'nT,w (estimado)", "impact sound level L'nT,w (estimated)"),         # (0.623)
     "verify.m.d2mntw": ("isolamento sonoro da fachada D2m,nT,w (estimado)", "façade sound insulation D2m,nT,w (estimated)"),
+    "verify.settings.thermal_inertia": ("Inércia térmica do edifício (REH)", "Building's thermal inertia (REH)"),   # (0.639)
+    "verify.settings.thermal_inertia_tip": ("A massa que o interior tem à vista para guardar o calor: fraca numa "
+                                            "construção leve (madeira, gesso cartonado, tetos falsos e pavimentos "
+                                            "flutuantes em tudo), forte com lajes e paredes pesadas à vista. O fator "
+                                            "solar máximo dos vãos depende dela e da zona de verão.",
+                                            "The mass the inside has exposed to store heat: low in a light building, "
+                                            "high with heavy slabs and walls exposed. The openings' highest solar "
+                                            "factor depends on it and on the summer zone."),
+    "verify.m.fator_solar": ("fator solar do vão com a proteção ativada", "opening's solar factor, protection shut"),
+    "verify.m.fator_solar_maximo": ("fator solar máximo", "highest solar factor"),
+    "verify.fix.solar": ("Dar a este vão persiana exterior clara (proteção solar)",
+                         "Give this opening a light outside roller shutter (sun protection)"),
     "verify.settings.acoustic_zone": ("Zona acústica (RRAE)", "Acoustic zone (RRAE)"),                  # (0.622)
     "verify.settings.acoustic_tip": ("Do mapa de ruído do município (Regulamento Geral do Ruído): numa zona mista a fachada "
                                      "dos quartos e salas tem de isolar mais do que numa zona sensível.",

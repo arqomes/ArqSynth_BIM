@@ -8695,6 +8695,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 bim.flip_door(doc, guid, hinge=action == "flip_hinge", side=action == "flip_side")
             elif action == "status":
                 self.set_phase(value, [guid])
+            elif action == "solar_glass":                   # (0.639) the glass's solar factor, the maker's (0: ours)
+                bim.set_glass_solar_factor(doc, guid, float(value) if value else None)
+            elif action == "solar_protection":              # (0.639) the sun protection said on this window
+                bim.set_solar_protection(doc, guid, value or None)
+            elif action == "solar_tone":                    # (its colour; the protection as it was said, or drawn)
+                bim.set_solar_protection(doc, guid, doc.ifc._params(doc.ifc.by_guid(guid)).get("ProtecaoSolar"),
+                                         value)
             elif action == "heater_capacity":               # (0.638) a water heater's litres / litres a minute
                 bim.set_heater_capacity(doc, guid, float(value))
             elif action == "heater_size":                   # (0.638) «Dar a capacidade pedida»

@@ -160,6 +160,25 @@ def _drain(doc, finding):
     return t("verify.fix.drains"), do
 
 
+def _solar(doc, finding):
+    """(0.639) A glazed opening over the REH's solar factor: a light roller shutter outside, said on this window —
+    when that is enough."""
+    from ..core import solar
+    from ..model import bim, solar_gain
+    guid = finding.subject.id
+    r = solar_gain.of_window(doc, guid)
+    if r is None or r["gt_max"] is None or r["protection"] == "roller":
+        return None
+    e = doc.ifc.by_guid(guid)
+    single = solar.is_single(doc.ifc.opening_design(e).glass)
+    if solar.total(r["g"], "roller", "light", single) > r["gt_max"] + 1e-6:
+        return None
+
+    def do():
+        bim.set_solar_protection(doc, guid, "roller", "light")
+    return t("verify.fix.solar"), do
+
+
 def _heater(doc, finding):
     """(0.638) A water heater too small: the least capacity of its kind that is what is asked."""
     from ..core import hot_water as hw
@@ -206,6 +225,8 @@ def fix_for(doc, finding):
         return _wall_sound(doc, finding)
     if finding.status == "fail" and rule.measure == "tubos_queda" and finding.subject.kind == "gutter":   # (0.631)
         return _downpipes(doc, finding)
+    if finding.status == "fail" and rule.measure == "fator_solar" and finding.subject.kind == "window":   # (0.639)
+        return _solar(doc, finding)
     if finding.status == "fail" and rule.measure == "capacidade" and finding.subject.kind == "heater":   # (0.638)
         return _heater(doc, finding)
     if finding.status == "fail" and rule.measure in ("diametro", "enchimento") and finding.subject.kind == "drain":

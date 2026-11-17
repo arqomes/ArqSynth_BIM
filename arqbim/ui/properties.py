@@ -2088,6 +2088,57 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         update.setEnabled(current is not None and element_types.differs(doc, guid))
         self._header_add(box)
 
+    def _solar_rows(self, doc, guid):
+        """(0.639) A window's or glazed door's solar factor (model/solar_gain.py), when it is between a room and the
+        outside: its glass's g (the maker's to write; empty: the estimate), its sun protection to choose (as its type
+        is drawn, none, or one of the list) with its colour, gT with the protection shut, the way it faces, and the
+        REH's highest with ✓ or ✗ — or why nothing is asked."""
+        from ..core import solar
+        from ..model import solar_gain
+        from ..model.thermal_table import facing
+        try:
+            r = solar_gain.of_window(doc, guid)
+        except Exception:                                   # noqa: BLE001 (the model being read)
+            r = None
+        if r is None:
+            return
+        comma = lambda v: "{:.2f}".format(v).replace(".", decimal_sep())      # noqa: E731
+
+        def parse(text):
+            text = text.strip().replace(",", ".")
+            if not text:
+                return 0.0                                  # (emptied: the program's estimate again)
+            try:
+                value = float(text)
+            except ValueError:
+                return None
+            return value if 0.0 < value <= 1.0 else None
+
+        # (its value always written — a placeholder is too faint to read —, the label saying when it is the estimate)
+        edit = self._text_editor(t("props.solar_glass" if r["g_how"] == "manual" else "props.solar_glass_est"),
+                                 comma(r["g"]), "solar_glass", guid, parse=parse)
+        edit.setToolTip(t("props.solar_glass_tip"))
+        e = doc.ifc.by_guid(guid)
+        chosen = (doc.ifc._params(e).get("ProtecaoSolar") or "") if e is not None else ""
+        choices = [(t("solar.protection.auto"), ""), (t("solar.protection.none"), "none")] + \
+            [(t("solar.protection." + k), k) for k in solar.PROTECTIONS]
+        self._choice_combo(t("props.solar_protection"), "solar_protection", guid, choices,
+                           chosen if chosen in ("none",) + tuple(solar.PROTECTIONS) else "")
+        if r["protection"]:
+            self._choice_combo(t("props.solar_tone"), "solar_tone", guid,
+                               [(t("solar.tone." + k), k) for k in solar.TONES], r["tone"])
+        self._row(t("props.solar_total"), comma(r["gt"]))
+        letters = t("cube.letters").split()
+        if r["azimuth"] is not None:
+            import math
+            way = (math.sin(math.radians(r["azimuth"])), math.cos(math.radians(r["azimuth"])))
+            self._row(t("props.solar_facing"), facing(way, letters))
+        if r["gt_max"] is None:
+            self._row(t("props.solar_max"), t("solar.why." + r["why"]))
+        else:
+            most = "≤ {}  {}".format(comma(r["gt_max"]), "✓" if r["ok"] else "✗")
+            self._row(t("props.solar_max"), t("props.solar_share", m=most, p="{:.0f}".format(100.0 * r["ratio"])))
+
     def _heater_rows(self, doc, guid, p):
         """(0.638) A water heater (model/hot_water.py): its capacity to choose, the dwelling it serves and its
         occupants, a day's consumption and a year's energy, the fixtures its hot water reaches, the capacity asked
@@ -2894,6 +2945,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                 self._swing_buttons(guid, window=True)             # (0.290: to open to the other side)
             else:
                 self._swing_buttons(guid)
+            self._solar_rows(doc, guid)                     # (0.639) a glazed opening to the outside: its solar factor
         if info.get("connections") is not None:           # a pipe's / bend's ends: what each is connected to (0.74)
             ends = [t("props.end_n", n=k + 1, what=name or t("props.end_free"))
                     for k, name in enumerate(info["connections"])]

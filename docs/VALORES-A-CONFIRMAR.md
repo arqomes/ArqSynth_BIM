@@ -312,3 +312,36 @@ Valores de referência, não exigências legais — o programa só avisa.
 Por conferir também: se o DR 23/95 fixa uma distância ou um tempo de espera a partir do qual a circulação é
 obrigatória; a regra do esquentador pelo caudal de cálculo inteiro é exigente (um T2 com cozinha e uma casa de banho
 pede cerca de 22 l/min, quando o habitual é 11 a 14) — pode querer-se uma regra por «pontos em simultâneo».
+
+## 13. Térmica — fator solar dos vãos envidraçados (pacote «REH», `arqbim/core/solar.py`)
+
+Conferir na **Portaria n.º 138-I/2021** (fatores solares máximos) e no Despacho dos parâmetros térmicos (tabela dos
+fatores solares dos vãos com dispositivos de proteção).
+
+| O quê | Valor |
+|---|---|
+| g do vidro (incolor): simples · duplo · triplo | 0,85 · 0,75 · 0,65 |
+| Vidro de referência das proteções | 0,75 (duplo) · 0,85 (simples) |
+| gT máximo, inércia média ou forte | 0,56 (V1) · 0,56 (V2) · 0,50 (V3) |
+| gT máximo, inércia fraca | 0,15 (V1) · 0,10 (V2) · 0,10 (V3) |
+| Isenção | vãos do quadrante norte (NO a NE); vãos até 5 % do pavimento do compartimento |
+| Acima de 15 % do pavimento | máximo × 0,15 / (área dos vãos / área de pavimento) |
+
+Fator do vão com a proteção ativada sobre vidro duplo (cor clara · média · escura); entre parênteses, sobre vidro simples:
+
+| Proteção | Valor |
+|---|---|
+| Persiana exterior de réguas (estore) | 0,04 · 0,07 · 0,09 (0,07 · 0,10 · 0,13) |
+| Portadas de lâminas exteriores | 0,04 · 0,05 · 0,06 (0,05 · 0,08 · 0,10) |
+| Portadas opacas exteriores | 0,03 · 0,05 · 0,06 (0,04 · 0,07 · 0,09) |
+| Estore veneziano exterior | 0,09 (0,14) |
+| Toldo de lona opaca | 0,04 · 0,06 · 0,08 (0,07 · 0,09 · 0,12) |
+| Cortina opaca interior | 0,37 · 0,46 · 0,55 (0,33 · 0,44 · 0,54) |
+| Cortina translúcida interior | 0,38 · 0,48 · 0,58 (0,36 · 0,46 · 0,56) |
+| Estore de lâminas interior | 0,47 · 0,59 · 0,69 (0,45 · 0,56 · 0,65) |
+| Portadas interiores | 0,35 · 0,46 · 0,58 (0,30 · 0,40 · 0,50) |
+
+Escolhas do programa: a área do vão é a do vão inteiro (largura × altura); o norte é o +Y da planta; a cor da
+proteção desenhada sai da luminosidade do material; o sombreamento de palas e obstáculos (Fo · Ff) conta como 1; a
+inércia térmica é escolhida pelo arquiteto, não calculada. Por conferir também: se a regra do REH em vigor compara
+gT ou gT · Fo · Ff, e se a soma dos vãos do compartimento conta os virados a norte.

@@ -48,6 +48,12 @@ class VerifySettings(QtWidgets.QDialog):
             combo.setToolTip(t("verify.settings.climate_tip"))
         form.addRow(t("verify.settings.climate_winter"), self.winter)
         form.addRow(t("verify.settings.climate_summer"), self.summer)
+        self.inertia = QtWidgets.QComboBox()              # (0.639) the REH's thermal inertia: the solar factor's limit
+        for k in project.THERMAL_INERTIAS:
+            self.inertia.addItem(project.label(project.THERMAL_INERTIAS, k, language), k)
+        self.inertia.setCurrentIndex(max(0, self.inertia.findData(settings.get("thermal_inertia") or "")))
+        self.inertia.setToolTip(t("verify.settings.thermal_inertia_tip"))
+        form.addRow(t("verify.settings.thermal_inertia"), self.inertia)
         self.acoustic = QtWidgets.QComboBox()             # (0.622) the RRAE's zone: the façade's least insulation
         for k in project.ACOUSTIC_ZONES:
             self.acoustic.addItem(project.label(project.ACOUSTIC_ZONES, k, language), k)
@@ -245,6 +251,7 @@ class VerifySettings(QtWidgets.QDialog):
                 "model_warnings": self.model_warnings.isChecked(),                  # (0.431)
                 "climate_winter": self.winter.currentData() or "",                  # (0.609)
                 "acoustic_zone": self.acoustic.currentData() or "",                 # (0.622)
+                "thermal_inertia": self.inertia.currentData() or "",                # (0.639)
                 "rain_region": self.rain.currentData() or "",                       # (0.631)
                 "water_pressure": self._pressure(),                                 # (0.633)
                 "climate_summer": self.summer.currentData() or ""}
