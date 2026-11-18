@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.651.0 — 2026-11-18
+
+- **Componentes de outros projetos pela Biblioteca** (passo 7 de `docs/PLANO-PROJETOS-ABERTOS.md`, o último).
+  - No painel **Biblioteca** há uma origem nova, **Abertos**. Mostra os componentes dos outros projetos abertos, com
+    miniatura e com o nome do projeto de onde vêm.
+  - **Um clique** traz o componente para este projeto, num só passo de desfazer, e começa a colocá-lo com o rato.
+    Se já cá estiver, usa-se o que está.
+- **Carregar no projeto** (o «Load into Project» do Revit): botão direito sobre um componente da origem **No projeto**
+  ▸ **Carregar no projeto** ▸ escolher o projeto. Esse projeto vem para a frente e o componente entra nele, pronto a
+  colocar.
+- Com a 0.645–0.650, as três partes do pedido ficam feitas: fechar o projeto sem fechar o programa, vários projetos
+  abertos (com abas) e a troca de normas e componentes entre eles.
+- Testes: a verificação `biblioteca_projetos_abertos` na janela real.
+
 ## 0.650.0 — 2026-11-18
 
 - **Copiar e colar entre projetos** (passo 6 de `docs/PLANO-PROJETOS-ABERTOS.md`), como no Revit.

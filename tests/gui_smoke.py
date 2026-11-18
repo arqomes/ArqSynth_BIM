@@ -1054,6 +1054,7 @@ def bim_flow():
     project_tabs_flow()               # (0.647: their tabs)
     transfer_flow()                   # (0.648: Transferir normas do projeto)
     paste_between_flow()              # (0.650: copiar e colar entre projetos)
+    library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
 
 
 def visibility_flow():
@@ -3251,6 +3252,80 @@ def _paste_between_flow():
           "A_intacto={} y_depois_do_clique={} barra={!r}".format(copied, following, here, len(walls), len(doors),
                                                                  undone, placed, same_place, untouched, placed_at,
                                                                  win.last_message))
+
+
+def library_open_flow():
+    with several_projects():
+        _library_open_flow()
+
+
+def _library_open_flow():
+    """0.651 (the owner: «troca de … componentes entre eles»): A has a component «Mesa A»; in B (Novo) the Library's
+    «Abertos» lists it, with A's name; a click brings it into B and starts placing it (Esc ends); B's own «Cadeira B»
+    ▸ Carregar no projeto ▸ A: A in front, the chair brought into it, being placed; Ctrl+Z in A: gone; A's table
+    still there, B's chair still in B. Captured: 651_biblioteca_abertos.png."""
+    from arqbim.core.sketch_geometry import push_pull, rectangle_matrix, rectangle_mesh
+    from arqbim.model import bim as bim_actions
+    from arqbim.model.document import AddObject, SketchObject
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+
+    def component(name, w, d, h):
+        m = rectangle_matrix(np.array((1.0, 1.0, 0.0)), np.array((1.0, 0, 0)), np.array((0, 1.0, 0)))
+        mesh = rectangle_mesh(w, d)
+        push_pull(mesh, 0, m, h)
+        sketch = SketchObject(name, m, mesh)
+        doc.execute(AddObject(sketch))
+        inst = bim_actions.make_component(doc, [sketch.id], name, "furniture")
+        return doc.ifc.component_type(inst)
+    table = component("Mesa A", 1.2, 0.8, 0.75)
+    pump(200)
+    slot_a = win.projects.front
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # B
+    pump(400)
+    chair = component("Cadeira B", 0.45, 0.45, 0.9)
+    pump(200)
+    slot_b = win.projects.front
+    lp = win.library_panel
+    was = lp.source
+    win.set_module("library")
+    pump(200)
+    lp.set_source("open")
+    pump(300)
+    listed = [(k, ref, text) for k, ref, text in lp.items() if k == "open"]
+    shown = len(listed) == 1 and listed[0][2] == "Mesa A" and listed[0][1] == (slot_a, table) and \
+        lp.source_buttons["open"].isVisible()
+    lp.finish_miniatures()
+    lp.grab().save(os.path.join(OUT, "651_biblioteca_abertos.png"))
+    item = lp.list.item(0) if lp.list.count() else None
+    lp._use(item)
+    pump(400)
+    names_b = {t_.Name for t_ in doc.ifc.file.by_type("IfcTypeProduct")}
+    taken = "Mesa A" in names_b and win.tool.name == "place" and "trazido de" in win.last_message
+    key(Qt.Key.Key_Escape)
+    pump(200)
+    win.library_load_into(slot_a, chair)                                            # Carregar no projeto ▸ A
+    pump(500)
+    loaded = win.projects.front is slot_a and "Cadeira B" in {t_.Name for t_ in doc.ifc.file.by_type("IfcTypeProduct")} \
+        and win.tool.name == "place"
+    key(Qt.Key.Key_Escape)
+    pump(200)
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    undone = "Cadeira B" not in {t_.Name for t_ in doc.ifc.file.by_type("IfcTypeProduct")} and \
+        doc.ifc.by_guid(table) is not None and \
+        any(t_.Name == "Cadeira B" for t_ in slot_b.doc.ifc.file.by_type("IfcTypeProduct"))
+    lp.set_source(was)
+    win.set_module("project")
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("biblioteca_projetos_abertos", shown and taken and loaded and undone,
+          "lista={} {} trazido={} carregado={} desfeito={} barra={!r}".format(
+              shown, [(r[2], r[1][1] == table) for r in listed], taken, loaded, undone, win.last_message))
 
 
 def view_tabs_flow():

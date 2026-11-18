@@ -2854,6 +2854,18 @@ _STRINGS = {
     # (0.466) the Library panel: the components with their miniatures (project, local, web)
     "libp.title": ("Biblioteca", "Library"),
     "libp.source.project": ("No projeto", "In the project"),
+    "libp.source.open": ("Abertos", "Open"),                                     # (0.651)
+    "tip.libp.source.open": ("Os componentes dos outros projetos abertos: um clique traz o componente para este "
+                             "projeto e coloca-o",
+                             "The components of the other open projects: one click brings it into this project and "
+                             "you place it"),
+    "libp.open_none": ("Os outros projetos abertos não têm componentes (ou não há outro projeto aberto).",
+                       "The other open projects have no components (or no other project is open)."),
+    "libp.open_tip": ("{name} — de «{f}» ({n} cópia(s) lá)", "{name} — from “{f}” ({n} copy(ies) there)"),
+    "libp.take": ("Trazer para este projeto e colocar", "Bring into this project and place"),
+    "libp.load_into": ("Carregar no projeto", "Load into project"),
+    "libp.brought_from": ("«{name}» trazido de «{f}»: clique onde o quer colocar (R roda). Esc termina.",
+                          "“{name}” brought from “{f}”: click where you want it (R turns it). Esc ends."),
     "libp.source.local": ("Local", "Local"),
     "libp.source.web": ("Web", "Web"),
     "tip.libp.source.project": ("Os componentes deste projeto: um clique e coloca mais uma cópia",

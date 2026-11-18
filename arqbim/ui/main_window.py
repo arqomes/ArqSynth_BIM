@@ -410,6 +410,12 @@ class MainWindow(QtWidgets.QMainWindow):
         lp.on_place = lambda guid: self._library_action("place", "component", guid)
         lp.on_bring, lp.on_save = self.library_bring, self.library_save
         lp.on_select = lambda guid: self._library_action("select", "component", guid)
+        # (0.651) the other projects open: their components brought here; ours loaded into one of them
+        lp.open_items = self._library_open_rows
+        lp.open_shape = lambda slot, guid: slot.doc.ifc.component_shape(guid) if slot.doc is not None else None
+        lp.on_take = self.library_take
+        lp.open_projects = lambda: [(s, self.project_label(s)) for s in self.projects.behind()]
+        lp.on_load_into = self.library_load_into
         # (0.468) the Materials in the column, before the Library: their pictures («Selecionar») and the one chosen
         # («Editar»: in view, cut, realistic) — no window apart
         from . import material_editor
@@ -7094,6 +7100,48 @@ class MainWindow(QtWidgets.QMainWindow):
         self._library_action("place", "component", guid)
         self.message(t("libp.brought", name=self.doc.ifc.by_guid(guid).Name or name))
         return guid
+
+    def _library_open_rows(self):
+        """(0.651) The other projects' components for the Library's «Abertos»: [(slot, its name, type GlobalId, name,
+        copies, placeable)]."""
+        rows = []
+        for slot in self.projects.behind():
+            if slot.doc is None:
+                continue
+            try:
+                components = slot.doc.ifc.library()["components"]
+            except Exception:                               # (a project still being read)
+                continue
+            name = self.project_label(slot)
+            rows += [(slot, name, g, n, len(copies), placeable) for g, n, copies, placeable in components]
+        return sorted(rows, key=lambda r: (r[3].lower(), r[1].lower()))
+
+    def library_take(self, slot, guid):
+        """(0.651) A component of another project open brought into this one (one undo step; one here already: as it
+        is) and placed with the mouse. Returns its type's GlobalId here, or None."""
+        if slot not in self.projects.slots or slot.doc is None or slot.doc.ifc.by_guid(guid) is None:
+            self.message(t("paste.source_gone"), warning=True)
+            return None
+        src = slot.doc.ifc
+        if abs(src.unit_scale - self.doc.ifc.unit_scale) > 1e-12:
+            self.message(t("paste.units"), warning=True)
+            return None
+        try:
+            new = bim.import_components(self.doc, src.file, [src.by_guid(guid).id()])[0]
+        except Exception as exc:                            # (refused: nothing changed)
+            self.message(t("libp.bring_failed", f=self.project_label(slot), e=exc), warning=True)
+            return None
+        self._library_action("place", "component", new)
+        self.message(t("libp.brought_from", name=self.doc.ifc.by_guid(new).Name or "", f=self.project_label(slot)))
+        return new
+
+    def library_load_into(self, slot, guid):
+        """(0.651) Biblioteca ▸ (a component of this project) ▸ Carregar no projeto ▸ …, as Revit's Load into Project:
+        that project comes to the front and the component is brought into it, to place with the mouse."""
+        here = self.projects.front
+        if slot not in self.projects.slots or here is None or not self.switch_project(slot):
+            return None
+        return self.library_take(here, guid)
 
     def library_save(self, guid):
         """(0.466) A project's component kept in the local library (a small IFC file of its own), for other projects.

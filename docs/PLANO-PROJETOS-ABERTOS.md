@@ -321,6 +321,15 @@ Entre projetos: Ctrl+V ou Colar no mesmo lugar, e depois Repetir nos pavimentos.
 
 ### Passo 7 — 0.651 Componentes entre projetos pela Biblioteca
 
+**Feito na 0.651.** «Carregar no projeto» está no botão direito de um componente da Biblioteca (origem «No
+projeto»), não no «Editar tipo».
+
+**Plano completo (0.645–0.651).** Ficou por fazer:
+- as telhas próprias (tipos com forma) na Transferir normas;
+- copiar cotas e anotações entre projetos;
+- guardar as juntas e os lotes da vista 3D com o projeto que fica atrás, para a troca ser instantânea em projetos
+  grandes.
+
 - Na Biblioteca, uma secção **«Projetos abertos»** com os componentes e os grupos de cada um, com miniatura.
   - Um clique coloca no projeto da frente (como os componentes de um ficheiro hoje, `append_components`).
   - **«Carregar no projeto»** só traz o tipo, sem colocar.

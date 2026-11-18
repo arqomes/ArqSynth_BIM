@@ -21,7 +21,7 @@ from ..i18n import decimal_sep, t
 from ..model import component_library as lib
 from . import component_thumbs
 
-SOURCES = ("project", "local", "web")
+SOURCES = ("project", "open", "local", "web")       # (0.651: «Projetos abertos» — the other projects open)
 WEB_SOURCES = ("polyhaven", "arqsynth", "url")      # (0.467) Poly Haven's free models, the ArqSynth store, an address
 LIST_HOURS = 24                                     # (0.467) Poly Haven's list read again after this long
 PICTURES_AT_ONCE = 6                                # (0.467) miniatures fetched at the same time
@@ -179,6 +179,12 @@ class LibraryPanel(QtWidgets.QDockWidget):
         self.on_bring = None         # (path): a library file's component brought into the project, then placed
         self.on_save = None          # (type GlobalId): kept in the local library (returns the path, or None)
         self.on_select = None        # (type GlobalId): its copies selected
+        # (0.651) the other projects open: their components, brought here and placed; ours, loaded into one of them
+        self.open_items = None       # () -> [(project, its name, type GlobalId, name, copies, placeable)]
+        self.open_shape = None       # (project, type GlobalId) -> (corners, sRGB)
+        self.on_take = None          # (project, type GlobalId): brought into this project, then placed
+        self.open_projects = None    # () -> [(project, its name)] of the others (Carregar no projeto)
+        self.on_load_into = None     # (project, type GlobalId): this project's component, placed in that one
 
         s = _settings()
         self.source = s.value("biblioteca/fonte", "project")
@@ -256,7 +262,14 @@ class LibraryPanel(QtWidgets.QDockWidget):
     # ------------------------------------------------------------ what is shown
 
     def mark_stale(self):
-        """The project changed: its components listed again — in view, only when they changed (a wall moved: not)."""
+        """The project changed: its components listed again — in view, only when they changed (a wall moved: not).
+        (0.651) The other projects': listed again when the project in front is another (a switch: all changed)."""
+        if self.isVisible() and self.source == "open":
+            rows = self.open_items() if self.open_items is not None else []
+            if [r[1:] for r in rows] != getattr(self, "_open_rows", None):
+                self._open_rows = [r[1:] for r in rows]
+                self.refresh()
+            return
         if self.isVisible() and self.source == "project":
             rows = self.project_items() if self.project_items is not None else []
             if rows != self._rows:
@@ -280,6 +293,8 @@ class LibraryPanel(QtWidgets.QDockWidget):
         self.search.setVisible(self.source != "web" or web != "arqsynth")
         if self.source == "project":
             self._fill_project()
+        elif self.source == "open":
+            self._fill_open()
         elif self.source == "local":
             self._fill_local()
         else:
@@ -319,6 +334,17 @@ class LibraryPanel(QtWidgets.QDockWidget):
             if not placeable:
                 item.setForeground(QtGui.QBrush(QtGui.QColor("#8a8a8a")))
             self._queue.append((self._generation, item, "project", guid))
+
+    def _fill_open(self):
+        """(0.651) The components of the other projects open, each with its project's name: a click brings it here."""
+        rows = self.open_items() if self.open_items is not None else []
+        if not rows:
+            self.info.setText(t("libp.open_none"))
+        for project, project_name, guid, name, copies, placeable in rows:
+            item = self._item(name, ("open", (project, guid)), t("libp.open_tip", name=name, f=project_name, n=copies))
+            if not placeable:
+                item.setForeground(QtGui.QBrush(QtGui.QColor("#8a8a8a")))
+            self._queue.append((self._generation, item, "open", (project, guid)))
 
     def _fill_local(self):
         try:
@@ -384,15 +410,18 @@ class LibraryPanel(QtWidgets.QDockWidget):
             return
         size = max(VIEWS[self.view], 96)
         try:
-            if kind == "project":
-                pm = self._pictures.get((ref, size))
+            if kind in ("project", "open"):
+                pm = self._pictures.get((ref if kind == "project" else ref[1], size))
                 if pm is None:
-                    shape = self.project_shape(ref) if self.project_shape is not None else None
+                    if kind == "open":
+                        shape = self.open_shape(*ref) if self.open_shape is not None else None
+                    else:
+                        shape = self.project_shape(ref) if self.project_shape is not None else None
                     if shape is None or not len(shape[0]):
                         return
                     key = component_thumbs.shape_key(shape[0])
                     pm = component_thumbs.cached(key, lambda: component_thumbs.render(*shape, size=size), size)
-                    self._pictures[(ref, size)] = pm
+                    self._pictures[(ref if kind == "project" else ref[1], size)] = pm
             else:
                 def make():
                     shape = lib.item_shape(ref)
@@ -425,7 +454,7 @@ class LibraryPanel(QtWidgets.QDockWidget):
             elif self.source == "web":
                 self.info.setText("")
             return
-        if kind[0] == "project":
+        if kind[0] in ("project", "open"):
             self.info.setText(item.toolTip())
         elif kind[0] == "file":
             self.info.setText(t("libp.file_info", name=item.text(), f=os.path.basename(kind[1])))
@@ -442,6 +471,8 @@ class LibraryPanel(QtWidgets.QDockWidget):
         kind = item.data(KIND)
         if kind[0] == "project" and self.on_place is not None:
             self.on_place(kind[1])
+        elif kind[0] == "open" and self.on_take is not None:          # (0.651)
+            self.on_take(*kind[1])
         elif kind[0] == "folder":
             self.here = kind[1]
             self.refresh()
@@ -464,6 +495,13 @@ class LibraryPanel(QtWidgets.QDockWidget):
             menu.addAction(t("libp.place"), lambda: self._use(item))
             menu.addAction(t("libp.save"), lambda: self.on_save and self.on_save(kind[1]))
             menu.addAction(t("libp.select_copies"), lambda: self.on_select and self.on_select(kind[1]))
+            others = self.open_projects() if self.open_projects is not None else []
+            if others and self.on_load_into is not None:              # (0.651, Revit's «Load into Project»)
+                load = menu.addMenu(t("libp.load_into"))
+                for project, name in others:
+                    load.addAction(name, lambda p=project: self.on_load_into(p, kind[1]))
+        elif kind is not None and kind[0] == "open":
+            menu.addAction(t("libp.take"), lambda: self._use(item))
         elif kind is not None and kind[0] in ("file", "folder"):
             menu.addAction(t("libp.open" if kind[0] == "folder" else "libp.place"), lambda: self._use(item))
         elif kind is not None and kind[0] == "web":
