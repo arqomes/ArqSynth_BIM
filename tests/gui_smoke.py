@@ -26957,7 +26957,12 @@ def compare_options_flow():
     from arqbim.model import design_options as O
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     pump(400)
-    none = win.compare_options(show=False) is None             # (no options yet: told so)
+    # (0.654) the panels the long battery leaves open — the Verificador's under the view: with them, entering the
+    # Presentation made the window 42 px taller on Windows
+    for panel_ in (win.props, win.verify_panel, win.tree_panel):
+        panel_.show()
+    pump(300)
+    none =win.compare_options(show=False) is None             # (no options yet: told so)
     a = B.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_15"])
     option_a, option_b = O.new_set(doc, "Cozinha", elements=[a])
     b = B.add_wall(doc, np.array((0.0, 3.0, 0.0)), np.array((0.0, 0.5, 0.0)), catalog.BY_KEY["parede_alv_15"])
@@ -27005,7 +27010,7 @@ def compare_options_flow():
         mode = win.presentation_mode
         mode.activate(key_b)
         pump(300)
-        in_b = vp.is_shown(doc.get(b)) and not vp.is_shown(doc.get(a))
+        in_b = vp.is_shown(doc.get(b)) and not vp.is_shown(doc.get(a)) and not win.verify_panel.isVisible()
         shot("644_cena_da_variante.png")
         mode.activate(key_a)
         pump(300)
@@ -27016,8 +27021,8 @@ def compare_options_flow():
         if mode.active:
             mode.leave()
             pump(200)
-        left = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b))
-        scene_ok = in_view and back_3d and in_b and in_a and thumbs and left
+        left = vp.is_shown(doc.get(a)) and not vp.is_shown(doc.get(b)) and win.verify_panel.isVisible()
+        scene_ok =in_view and back_3d and in_b and in_a and thumbs and left
         check("cenas_das_variantes", scene_ok,
               "vista={} 3d={} cena_B={} cena_A={} miniaturas={} saida={}".format(
                   in_view, back_3d, in_b, in_a, thumbs, left))

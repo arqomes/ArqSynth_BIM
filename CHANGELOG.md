@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.654.0 — 2026-11-18
+
+- **Corrigido: abrir o ArqSynth Presentation fazia crescer a janela.** Com o painel do Verificador aberto por baixo da
+  vista, a coluna do Presentation e o leitor de cenas pediam mais altura do que a janela tinha, e o Windows aumentava
+  a janela (42 px) sem a voltar a encolher. Agora, enquanto o Presentation está à frente, os painéis do BIM por baixo
+  da vista também ficam de lado, como já acontecia aos das colunas, e voltam ao sair.
+- Era a última falha nova da bateria da janela no Windows (`janela_nao_cresce`, depois das cenas das variantes).
+- Teste: o percurso das variantes no Presentation corre agora com as Propriedades, o Verificador e a árvore do
+  projeto abertos; falha sem a correção.
+
 ## 0.653.0 — 2026-11-18
 
 - **Corrigido: «Identificar ambientes» não encontrava salas em projetos georreferenciados.** Num projeto com

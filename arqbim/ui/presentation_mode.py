@@ -2044,8 +2044,12 @@ class PresentationMode(QtCore.QObject):
         if not self.active:
             left = QtCore.Qt.DockWidgetArea.LeftDockWidgetArea
             right = QtCore.Qt.DockWidgetArea.RightDockWidgetArea
+            # (0.654) the panels under the view too (the Verificador's): with the Presentation's column and its
+            # player they asked more height than the window had, and on Windows the window grew 40 px
+            bottom = QtCore.Qt.DockWidgetArea.BottomDockWidgetArea
             shown = [d for d in win.findChildren(QtWidgets.QDockWidget)
-                     if d.isVisible() and d not in (self.pages, self.side) and win.dockWidgetArea(d) in (left, right)]
+                     if d.isVisible() and d not in (self.pages, self.side) and not d.isFloating()
+                     and win.dockWidgetArea(d) in (left, right, bottom)]
             widths = {area: max([d.width() for d in shown if win.dockWidgetArea(d) == area] or [0])
                       for area in (left, right)}
             self._put_aside = shown
