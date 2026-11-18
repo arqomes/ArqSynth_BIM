@@ -47,7 +47,9 @@ PANELS = {
     # Split, Array, Scale, Delete) — then the drawing (lines, arcs, Push/Pull: Revit's in its contextual tabs), Measure,
     # Create
     "modeling": (("select", ("select",)),
-                 ("clipboard", (("copy_clip", "paste", "paste_storeys"),)),            # (0.326, Revit's Clipboard)
+                 # (0.326, Revit's Clipboard — 0.650: «Colar no mesmo lugar» on Ctrl+Alt+V and in Colar's tip, not a
+                 # column more: at the owner's 1536 px the Modelagem panels must all stay open)
+                 ("clipboard", (("copy_clip", "paste", "paste_storeys"),)),
                  # (0.605) Demolish beside them, as Revit's Modify ▸ Geometry
                  ("geometry", (("wall_joins", "join_geometry", "unjoin_geometry"), "demolish")),
                  ("modify", ("move", "copy", "rotate", "mirror", ("align", "offset", "scale"),

@@ -398,5 +398,57 @@ class TransferViewsAndSettings(unittest.TestCase):
         self.assertEqual((a.templates[0].cut_height, len(a.view_styles)), (1.5, 1))         # (A not changed)
 
 
+class PasteBetweenProjects(unittest.TestCase):
+    """(0.650) A wall with a door copied from project A into B: in the same place, the door in its opening, on B's
+    storey of the same name, new GlobalIds (pasted twice: two walls); a type named as one of B's: B's kept and the
+    pasted wall made of it; one undo step; A not changed."""
+
+    def tearDown(self):
+        from arqbim.ifc import catalog
+        catalog.set_project([], ())
+
+    def _house(self, thick):
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        catalog.set_project([], ())
+        common = dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="t:comum", name_pt="Parede comum",
+                                     name_en="Common wall", layers=(("bloco", thick),))
+        bim.save_type(doc, common)
+        wall = bim.add_wall(doc, np.array((1.0, 2.0, 0.0)), np.array((6.0, 2.0, 0.0)), common)
+        return doc, wall
+
+    def test_paste(self):
+        from arqbim.ifc import catalog
+        from arqbim.model import bim, cross_paste
+        a, wall = self._house(0.30)
+        door = bim.add_opening(a, wall, catalog.OPENING_BY_KEY["porta_80"], bim.wall_frame(a, wall), 2.0, 1)
+        a_count = len(a.ifc.file.by_type("IfcRoot"))
+        b, _b_wall = self._house(0.11)
+        steps = len(b._undo)
+        out = cross_paste.paste_from(b, a, [wall])
+        self.assertEqual(len(b._undo), steps + 1)
+        self.assertEqual(len(out.guids), 2)                                     # (the wall, then its door)
+        new_wall, new_door = out.guids
+        self.assertNotIn(new_wall, (wall,))
+        self.assertNotEqual(new_door, door)
+        self.assertEqual(out.same_types, ["Parede comum"])
+        self.assertAlmostEqual(b.ifc.wall_params(new_wall)[2], 0.11, places=4)   # (B's «Parede comum»)
+        self.assertEqual(b.ifc.host_wall(new_door), new_wall)                    # (the door in its opening)
+        self.assertEqual(b.ifc.storey_of(new_wall), b.ifc.storeys()[0][0])
+        lo, hi = b.get(new_wall).mesh.bounds()
+        self.assertAlmostEqual(float(lo[0]), 1.0, delta=0.2)                    # (in the same place)
+        self.assertEqual(sum(t_.Name == "Parede comum" for t_ in b.ifc.file.by_type("IfcWallType")), 1)
+        again = cross_paste.paste_from(b, a, [wall])                            # (twice: two copies)
+        self.assertEqual(len(b.ifc.file.by_type("IfcWall")), 3)
+        self.assertNotEqual(again.guids[0], new_wall)
+        self.assertEqual(len(a.ifc.file.by_type("IfcRoot")), a_count)           # (A only read)
+        b.undo()
+        b.undo()
+        self.assertEqual(len(b.ifc.file.by_type("IfcWall")), 1)
+        self.assertEqual(len(b.ifc.file.by_type("IfcDoor")), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

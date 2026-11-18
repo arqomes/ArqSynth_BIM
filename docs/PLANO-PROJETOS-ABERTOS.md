@@ -298,6 +298,9 @@ As definições que são uma só (estilo das cotas, verificação…) não têm 
 
 ### Passo 6 — 0.650 Copiar e colar entre projetos
 
+**Feito na 0.650.** Para já, «Colar nos pavimentos escolhidos» funciona só dentro do mesmo projeto (Ctrl+Shift+V).
+Entre projetos: Ctrl+V ou Colar no mesmo lugar, e depois Repetir nos pavimentos.
+
 - **Ctrl+C** no projeto A, trocar para o B, **Ctrl+V** no cursor, como o Ctrl+V de hoje.
 - **Colar alinhado ▸ No mesmo lugar** (o «Paste Aligned ▸ Same Place» do Revit) e **Nos pavimentos escolhidos**.
 - **A área de transferência guarda o projeto de origem e os ids.** Ao colar, lê o projeto estacionado. Se ele já

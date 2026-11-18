@@ -2499,6 +2499,14 @@ def _transfer_standards(a):
     a.arrow((9, 23), (19, 25), "blue", 1.8, 0.4)
 
 
+def _paste_same_place(a):
+    """(0.650) Colar no mesmo lugar: a clipboard, the copy laid exactly over its dashed place."""
+    _clipboard(a)
+    a.poly([(16, 17), (28, 17), (28, 28), (16, 28)], theme.ART["new"][0], "blue", 1.4)
+    a.line((14, 15), (30, 15), "blue", 0.8)
+    a.line((14, 30), (30, 30), "blue", 0.8)
+
+
 def _new_from_base(a):
     _page(a, 9, 6, 20, 24)
     _page(a, 4, 2, 20, 24)
@@ -2726,7 +2734,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "typical": _typical, "component_edit": _component_edit, "component_close": _component_close,
          "group_ungroup": _group_ungroup, "ai_link": _ai_link, "ai_install": _ai_install,
          "new": _new, "open": _open, "save": _save, "save_as": _save_as, "start_page": _start_page,
-         "new_from_base": _new_from_base, "close_project": _close_project, "projects": _projects, "next_project": _next_project, "transfer_standards": _transfer_standards, "pdf": _pdf, "dxf": _dxf, "sheets_pdf": _sheets_pdf,
+         "new_from_base": _new_from_base, "close_project": _close_project, "projects": _projects, "next_project": _next_project, "transfer_standards": _transfer_standards, "paste_same_place": _paste_same_place, "pdf": _pdf, "dxf": _dxf, "sheets_pdf": _sheets_pdf,
          "sheets_by_storey": _sheets_by_storey, "help": _help, "quit": _quit,
          "flip_walls": _flip_walls, "edit_profile": _edit_profile, "reset_profile": _reset_profile,
          "attach_top": _attach_top, "detach_top": _detach_top, "attach_base": _attach_base,

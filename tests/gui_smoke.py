@@ -1053,6 +1053,7 @@ def bim_flow():
     projects_flow()                   # (0.646: several projects open)
     project_tabs_flow()               # (0.647: their tabs)
     transfer_flow()                   # (0.648: Transferir normas do projeto)
+    paste_between_flow()              # (0.650: copiar e colar entre projetos)
 
 
 def visibility_flow():
@@ -3174,6 +3175,82 @@ def _transfer_flow():
           "fita={} lista={} {} escolha={} novo_apenas={} {} desfeito={} substituir={} carimbo_e_modelo={} ficheiro={} "
           "A_intacto={} barra={!r}".format(on_ribbon, listed, rows, picked, new_only, seen, undone, replaced, beside,
                                            from_file, untouched, win.last_message))
+
+
+def paste_between_flow():
+    with several_projects():
+        _paste_between_flow()
+
+
+def _paste_between_flow():
+    """0.650 (the owner: «os projetos abertos podem fazer troca de … componentes entre eles»): in A, a wall of «Parede
+    comum» 30 cm with a door, Ctrl+C; in B (Novo), its own «Parede comum» 11 cm; Ctrl+V: the wall and its door here,
+    following the cursor (the Move tool), Esc: in the same place — the door in its opening, the wall made of B's type
+    (said), selected; Ctrl+Z: gone; Ctrl+V and a click: moved where clicked; Colar no mesmo lugar: one more, where it
+    was; A not changed. Captured: 650_colar_de_outro_projeto.png."""
+    import dataclasses
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+
+    def common(thick):
+        return dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="t:comum", name_pt="Parede comum",
+                                   name_en="Common wall", layers=(("bloco", thick),))
+    bim_actions.save_type(doc, common(0.30))
+    wall = bim_actions.add_wall(doc, np.array((1.0, 2.0, 0.0)), np.array((6.0, 2.0, 0.0)), common(0.30))
+    door = bim_actions.add_opening(doc, wall, catalog.OPENING_BY_KEY["porta_80"], bim_actions.wall_frame(doc, wall),
+                                   2.0, 1)
+    pump(300)
+    a_ifc = doc.ifc
+    a_roots = len(a_ifc.file.by_type("IfcRoot"))
+    vp.set_selection({wall})
+    copied = win.copy_to_clipboard() == [wall]
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # B
+    pump(400)
+    bim_actions.save_type(doc, common(0.11))
+    vp.set_view("top")
+    pump(300)
+    key(Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)                          # Ctrl+V: from A
+    pump(500)
+    walls = [e.GlobalId for e in doc.ifc.file.by_type("IfcWall")]
+    doors = [e.GlobalId for e in doc.ifc.file.by_type("IfcDoor")]
+    following = win.tool.name == "move" and "a seguir o cursor" in win.last_message and \
+        "ficaram os deste projeto" in win.last_message
+    win.grab().save(os.path.join(OUT, "650_colar_de_outro_projeto.png"))
+    key(Qt.Key.Key_Escape)
+    pump(300)
+    here = len(walls) == 1 and len(doors) == 1 and walls[0] != wall and doors[0] != door and \
+        doc.ifc.host_wall(doors[0]) == walls[0] and abs(doc.ifc.wall_params(walls[0])[2] - 0.11) < 1e-4 and \
+        abs(float(doc.get(walls[0]).mesh.bounds()[0][0]) - 1.0) < 0.2
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    undone = not doc.ifc.file.by_type("IfcWall") and not doc.ifc.file.by_type("IfcDoor")
+    key(Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    pump(500)
+    move(at((3.0, 5.0, 0.0)), 6)
+    pump(200)
+    click()
+    pump(500)
+    pasted = doc.ifc.file.by_type("IfcWall")
+    placed_at = float(doc.get(pasted[0].GlobalId).mesh.bounds()[0][1]) if pasted else None
+    placed = len(pasted) == 1 and placed_at is not None and placed_at > 3.5          # (moved up from y = 1,85)
+    win.act_paste_same_place.trigger()                                               # Colar no mesmo lugar
+    pump(500)
+    same_place = len(doc.ifc.file.by_type("IfcWall")) == 2 and len(doc.ifc.file.by_type("IfcDoor")) == 2 and \
+        "no mesmo lugar" in win.last_message
+    untouched = len(a_ifc.file.by_type("IfcRoot")) == a_roots
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("colar_entre_projetos", copied and following and here and undone and placed and same_place and untouched,
+          "copiado={} a_seguir={} no_mesmo_lugar={} paredes={} portas={} desfeito={} clique={} mesmo_lugar={} "
+          "A_intacto={} y_depois_do_clique={} barra={!r}".format(copied, following, here, len(walls), len(doors),
+                                                                 undone, placed, same_place, untouched, placed_at,
+                                                                 win.last_message))
 
 
 def view_tabs_flow():

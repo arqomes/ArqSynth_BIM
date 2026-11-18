@@ -117,6 +117,25 @@ _STRINGS = {
     "transfer.cat.structural_settings": ("Definições estruturais", "Structural settings"),
     "transfer.cat.keynotes": ("Tabela de notas-chave", "Keynote table"),
     "transfer.cat.room_program": ("Programa de necessidades", "Room programme"),
+    # (0.650) copy and paste between projects
+    "cmd.paste_from": ("Colar de outro projeto{f}", "Paste from another project{f}"),
+    "paste.units": ("Os dois projetos têm unidades diferentes: não se pode colar de um no outro.",
+                    "The two projects have different units: one cannot be pasted into the other."),
+    "paste.done": ("{n} elemento(s) colado(s) de «{f}» no mesmo lugar.", "{n} element(s) pasted from “{f}” in the same place."),
+    "paste.follow": ("{n} elemento(s) de «{f}» a seguir o cursor: clique onde os quer (Esc: ficam no mesmo lugar).",
+                     "{n} element(s) from “{f}” following the cursor: click where you want them (Esc: they stay in "
+                     "the same place)."),
+    "paste.same_types": (" {n} tipo(s) com o mesmo nome: ficaram os deste projeto ({names}).",
+                         " {n} type(s) with the same name: this project's kept ({names})."),
+    "paste.source_gone": ("O projeto de onde copiou já foi fechado: copie de novo.",
+                          "The project you copied from was closed: copy again."),
+    "act.paste_same_place": ("Colar no mesmo lugar", "Paste in the same place"),
+    "tip.paste_same_place_key": ("Ctrl+Alt+V: colar no mesmo lugar onde estava (também de outro projeto aberto).",
+                                 "Ctrl+Alt+V: paste in the same place it was (also from another open project)."),
+    "tip.paste_same_place": ("Cola o que copiou no mesmo lugar onde estava, também vindo de outro projeto aberto "
+                             "(o «Colar alinhado ▸ No mesmo lugar» do Revit).",
+                             "Pastes what you copied in the same place it was, also from another open project "
+                             "(Revit's «Paste Aligned ▸ Same Place»)."),
     # (0.647) the projects' tabs, and the start page's list
     "ptabs.not_saved": ("Ainda não gravado", "Not saved yet"),
     "ptabs.close": ("Fechar projeto", "Close project"),

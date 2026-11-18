@@ -547,6 +547,11 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.645) Fechar projeto: the program stays, on its start page (docs/PLANO-PROJETOS-ABERTOS.md, step 1)
         self.act_close_project = self._action(t("act.close_project"), lambda: self.close_project(), ["Ctrl+F4"])
         self.act_close_project.setToolTip("{}   (Ctrl+F4)\n{}".format(t("act.close_project"), t("tip.close_project")))
+        # (0.650) Colar no mesmo lugar (also from another project open)
+        self.act_paste_same_place = self._action(t("act.paste_same_place"), lambda: self.paste_same_place(),
+                                                 ["Ctrl+Alt+V"])
+        self.act_paste_same_place.setToolTip("{}   (Ctrl+Alt+V)\n{}".format(t("act.paste_same_place"),
+                                                                         t("tip.paste_same_place")))
         # (0.648) Gerenciar ▸ Tipos ▸ Transferir normas do projeto
         self.act_transfer_standards = self._action(t("act.transfer_standards"), lambda: self.transfer_standards())
         self.act_transfer_standards.setToolTip("{}\n{}".format(t("act.transfer_standards"),
@@ -606,6 +611,9 @@ class MainWindow(QtWidgets.QMainWindow):
         for act, key, tip in ((self.act_copy_clip, "Ctrl+C", "tip.copy_clip"), (self.act_paste, "Ctrl+V", "tip.paste"),
                               (self.act_paste_storeys, "Ctrl+Shift+V", "tip.paste_storeys")):
             act.setToolTip("{}   ({})\n{}".format(act.text(), key, t(tip)))
+        # (0.650) «Colar no mesmo lugar» (Ctrl+Alt+V) said in Colar's tip: it has no button of its own (the Modelagem
+        # panels all open at the owner's 1536 px)
+        self.act_paste.setToolTip(self.act_paste.toolTip() + "\n" + t("tip.paste_same_place_key"))
         self._clipboard = None                    # (ids, base point) copied with Ctrl+C
         self.act_delete_guides = self._action(t("act.delete_guides"), self.delete_guides)
         self.act_zoom_all = self._action(t("act.zoom_all"), lambda: self.viewport.zoom_extents(), ["Shift+Z"],
@@ -3825,9 +3833,77 @@ class MainWindow(QtWidgets.QMainWindow):
             if len(v):
                 w = (v @ obj.matrix[:3, :3].T + obj.matrix[:3, 3]).min(axis=0)
                 low = w if low is None else np.minimum(low, w)
-        self._clipboard = (list(ids), low if low is not None else np.zeros(3), alone)
+        # (0.650: and the project it was copied in — pasted in another one, it comes from there)
+        self._clipboard = (list(ids), low if low is not None else np.zeros(3), alone, self.projects.front)
         self.message(t("info.clip_copied", n=len(ids) or len(alone)))
         return ids or alone
+
+    def _clip_source(self):
+        """(0.650) The project behind the clipboard was filled in (pasting here brings from there), or None when it
+        was filled here (or before 0.650)."""
+        clip = self._clipboard
+        slot = clip[3] if clip and len(clip) > 3 else None
+        return slot if slot is not None and slot is not self.projects.front else None
+
+    def _paste_from_other(self, slot, follow):
+        """(0.650) The elements copied in another project (behind) brought here, in the same place — one undo step —;
+        `follow`: then on the cursor from their base point (Ctrl+V), else left there (Colar no mesmo lugar). Its
+        types named as this project's: this project's kept (said)."""
+        from ..model import cross_paste
+        if slot not in self.projects.slots or slot.doc is None:
+            self.message(t("paste.source_gone"), warning=True)
+            return False
+        src = slot.doc
+        name = self.project_label(slot)
+        ids, base, alone = self._clipboard[0], self._clipboard[1], self._clipboard[2]
+        bim_ids = [i for i in ids if src.get(i) is not None and src.get(i).is_bim]
+        sketches = [src.get(i) for i in ids if src.get(i) is not None and not src.get(i).is_bim] + list(alone or ())
+        label = t("cmd.paste_from", f=" — " + name)
+        self.tool.cancel()
+        new = []
+        if bim_ids:
+            out = cross_paste.paste_from(self.doc, src, bim_ids, label=label)
+            if out.refused:
+                self.message(out.refused, warning=True)
+                return False
+            new += out.guids
+        else:
+            out = cross_paste.Pasted()
+        if sketches:                              # (sketches, lines, faces: copies of them, here)
+            new += parts.add_copies(self.doc, sketches, [np.eye(4)], label)
+        if not new:
+            self.message(t("info.clip_gone"), warning=True)
+            return False
+        # (their base point here: the two projects may be drawn from different origins — a georeferenced one)
+        base = np.asarray(base, dtype=float) + np.asarray(src.ifc.origin, dtype=float) - \
+            np.asarray(self.doc.ifc.origin, dtype=float)
+        text = t("paste.follow" if follow else "paste.done", n=len(new), f=name)
+        if out.same_types:
+            text += t("paste.same_types", n=len(out.same_types), names=", ".join(out.same_types))
+        self.viewport.set_selection(set(new))
+        if follow:
+            self.set_tool("move")
+            self.tools["move"].follow(new, base)
+        self.message(text)
+        return new
+
+    def paste_same_place(self):
+        """(0.650) Colar no mesmo lugar, as Revit's Paste Aligned ▸ Same Place: what was copied, where it was — from
+        another project open (brought here), or copies in this one on top of the originals."""
+        source = self._clip_source()
+        if source is not None:
+            return self._paste_from_other(source, follow=False)
+        alone = self._clipboard[2] if self._clipboard else []
+        ids = [] if alone else self._clip_ids()
+        if not (ids or alone):
+            return []
+        if alone:
+            new = parts.add_copies(self.doc, alone, [np.eye(4)], t("cmd.copy"))
+        else:
+            new = bim.copy_objects(self.doc, ids, [np.eye(4)], t("cmd.copy"))
+        self.viewport.set_selection(set(new))
+        self.message(t("info.copied", n=len(new)))
+        return new
 
     def _clip_ids(self):
         """The elements copied that are still there (the Ctrl+V's), said when there are none."""
@@ -3839,7 +3915,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def paste(self):
         """(0.326) Ctrl+V, as Revit's Paste: the elements copied on the cursor, from their base point (the Copy tool);
-        a click puts the copy there."""
+        a click puts the copy there. (0.650) Copied in another project: brought here, then on the cursor."""
+        source = self._clip_source()
+        if source is not None and not self.sheet_shown():
+            return bool(self._paste_from_other(source, follow=True))
         alone = self._clipboard[2] if self._clipboard else []          # (0.373) lines / faces copied alone
         ids = [] if alone else self._clip_ids()
         if not (ids or alone) or self.sheet_shown():
@@ -9557,7 +9636,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.set_box(False, store=False)
         if self.presentation_mode is not None:    # (nothing chosen, nothing hidden)
             self.presentation_mode.reset()
-        self._clipboard = None                    # (its elements were that project's)
+        clip = self._clipboard                    # (0.650: emptied if its elements were that project's)
+        if clip and (len(clip) < 4 or clip[3] is self.projects.front):
+            self._clipboard = None
         after = self.projects.remove(self.projects.front)
         if after is not None:                     # (0.646) another project open: it comes to the front
             self._bring(after)
@@ -9639,6 +9720,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if slot is self.projects.front:            # (Guardar brought it to the front to save it)
             return self.close_project()
         name = self.project_label(slot)
+        if self._clipboard and len(self._clipboard) > 3 and self._clipboard[3] is slot:
+            self._clipboard = None                # (0.650: copied there — nothing to paste from now)
         self.projects.remove(slot)
         parked, slot.doc = slot.doc, None
         if parked is not None:

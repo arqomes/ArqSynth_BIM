@@ -398,6 +398,17 @@ class MoveTool(_TransformTool):
             return
         self.host.message(t("hint.move.start"), warning=True)
 
+    def follow(self, ids, base):
+        """(0.650) Elements just pasted from another project, in the same place: they follow the cursor from their base
+        point; a click puts them there (Esc: they stay where they are) — as Ctrl+V's copies do."""
+        self._volume = None
+        self.viewport.set_selection(set(ids))
+        if not self._take(0, 0):
+            return False
+        self._base = np.asarray(base, dtype=float).copy()
+        self.host.set_hint(self.hint())
+        return True
+
     # ------------------------------------------------------------ internals
 
     def _finish(self, delta, copy, base=None):

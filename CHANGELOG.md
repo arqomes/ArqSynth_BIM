@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.650.0 — 2026-11-18
+
+- **Copiar e colar entre projetos** (passo 6 de `docs/PLANO-PROJETOS-ABERTOS.md`), como no Revit.
+  - Selecione elementos num projeto e faça **Ctrl+C**. Passe a outro projeto aberto (as abas de projeto, ou
+    Ctrl+F6) e faça **Ctrl+V**.
+  - Os elementos aparecem no mesmo sítio e seguem o cursor. Um clique põe-nos onde quiser; **Esc** deixa-os onde
+    estavam no outro projeto.
+- **Colar no mesmo lugar** (**Ctrl+Alt+V**; o «Colar alinhado ▸ No mesmo lugar» do Revit) cola sem seguir o cursor.
+  Também funciona dentro do mesmo projeto: faz uma cópia por cima do original.
+  - Não tem botão próprio na fita: com mais uma coluna, os painéis da Modelação deixavam de caber abertos no ecrã de
+    1536 px. A dica do botão **Colar** diz o atalho.
+- **Cada elemento vem com o que é dele**: a forma, as propriedades, os materiais, o tipo e as aberturas. Uma parede
+  traz as portas e janelas que tem.
+- **O pavimento**: cada elemento vai para o pavimento com o mesmo nome. Se não houver, vai para o da mesma cota e, por
+  fim, para o pavimento ativo.
+- **Um tipo com o mesmo nome de um deste projeto**: fica o deste projeto e o elemento passa a ser dele. Por exemplo,
+  uma parede colada fica com a espessura da «Parede comum» daqui. O rodapé avisa: «1 tipo(s) com o mesmo nome:
+  ficaram os deste projeto (Parede comum).»
+- **Colar duas vezes dá duas cópias** (cada uma com GlobalIds novos).
+- **Num só passo de desfazer.** O projeto de onde se copiou não muda.
+- Se o projeto de onde se copiou for fechado, a área de transferência esvazia-se e o rodapé avisa.
+- Os dois projetos têm de ter as mesmas unidades (os do programa têm sempre milímetros).
+- Testes: `tests/test_projects.py` (1 teste novo) e a verificação `colar_entre_projetos` na janela real.
+
 ## 0.649.0 — 2026-11-18
 
 - **Transferir normas do projeto, 2.ª parte** (passo 5 de `docs/PLANO-PROJETOS-ABERTOS.md`). Juntam-se à mesma janela
