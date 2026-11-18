@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.653.0 — 2026-11-18
+
+- **Corrigido: «Identificar ambientes» não encontrava salas em projetos georreferenciados.** Num projeto com
+  coordenadas reais — longe da origem, como um levantamento em PT-TM06 ou um IFC importado com georreferenciação —, os
+  números das esquinas das paredes perdem precisão nas casas mais pequenas (0,09999999963 em vez de 0,1). Isso abria
+  frinchas invisíveis, de milionésimos de milímetro, por onde a sala «saía» para o exterior, e o comando dizia que não
+  havia nada para identificar. Agora fecha essas frinchas como o clique num ambiente já fazia (até 2 cm), e encontra
+  as salas fechadas.
+- Era esta a causa de a **bateria de testes da janela parar sempre no Windows** a meio (no percurso das etiquetas dos
+  ambientes, logo depois de abrir a casa georreferenciada de exemplo). Esse percurso passa a registar uma falha e a
+  continuar, em vez de interromper os percursos seguintes.
+- Com isso a bateria da janela no Windows chegou mais longe e parou noutro sítio: nas Propriedades da vista, a parede
+  usada para medir a cor da planta estava fora do ecrã. O teste enquadra agora essa parede antes de medir. A bateria
+  chega ao fim: 735 verificações, 8 falhas — as 7 já conhecidas do Windows (render e panorâmica bloqueados pelo
+  Smart App Control, tema escuro, ícone, dica do rodapé, largura das cenas) e a janela que cresce 40 px de altura
+  depois das cenas das variantes, que fica por investigar (o aviso diz agora também que painel pede mais altura).
+- Testes: `tests/test_ifc.py` (verificação nova na casa georreferenciada — falha sem a correção) e o percurso
+  `room_tag_flow` depois de `far_from_origin` na janela real.
 ## 0.652.0 — 2026-11-18
 
 - **Copiar cotas e anotações entre projetos.** O **Ctrl+C** passa a guardar também as cotas e as anotações (linhas,

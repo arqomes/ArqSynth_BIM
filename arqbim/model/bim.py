@@ -5393,22 +5393,21 @@ def _storey_spaces(doc, storey):
 def identify_rooms(doc, storey=None):
     """(0.374, the study's «Identificar») A room in every space of the storey closed by its walls, columns and
     separators that has none yet — numbered on. One undo step. Their GlobalIds."""
-    from shapely.geometry import Polygon, box
-    from shapely.ops import unary_union
+    from shapely.geometry import Polygon
+    from ..core import rooms as core_rooms
     storey = storey or doc.active_storey
-    obstacles = [Polygon(p).buffer(0) for p in doc.ifc.storey_obstacles(storey, separators=True) if len(p) >= 3]
+    obstacles = doc.ifc.storey_obstacles(storey, separators=True)
     if not obstacles:
         return []
-    solid = unary_union(obstacles)
-    lo_x, lo_y, hi_x, hi_y = solid.bounds
-    free = box(lo_x - 1, lo_y - 1, hi_x + 1, hi_y + 1).difference(solid)
-    parts = [g for g in getattr(free, "geoms", [free]) if g.geom_type == "Polygon"]
-    outside = box(lo_x - 1, lo_y - 1, hi_x + 1, hi_y + 1).exterior
+    # (0.653) the enclosed free parts as a click finds them (core/rooms.regions: gaps of up to 2 cm closed). Its own
+    # union, with no gap closed, missed every room of a project read from a file: the corners there are a few
+    # millionths of a millimetre apart (0,09999999963 for 0,1), and the room ran out through them to the outside
+    parts = core_rooms.regions(obstacles)
     have = [Polygon(info["outline"]) for info in (doc.ifc.space_info(g) for g in _storey_spaces(doc, storey))
             if info is not None and info.get("outline")]
     points = []
     for g in parts:
-        if g.area < 0.5 or g.exterior.intersects(outside):         # (the outside, round the building; a crack)
+        if g.area < 0.5:                                           # (a crack, a shaft)
             continue
         p = g.representative_point()
         if not any(h.buffer(0.01).contains(p) for h in have):

@@ -1584,6 +1584,22 @@ class ArchitectureTools(unittest.TestCase):
     makes a room in each closed space; the areas (net, gross); a niche (RECESS, not through); a floor finish
     (IfcCovering FLOORING); a gutter on a roof's eave; an elevator; a guard in a window's opening; a valid IFC."""
 
+    def _identify_far_from_origin(self):
+        """0.653: «Identificar» in a georeferenced project (500 km from the IFC's origin, as with real coordinates):
+        there the walls' corners come a few millionths of a millimetre apart (0,09999999963 for 0,1), and the room ran
+        out through those cracks — no room found. Now the cracks are closed as a click on the room closes them. It was
+        what stopped the window's test run on Windows (room_tag_flow, after far_from_origin)."""
+        path = os.path.join(os.path.dirname(__file__), "..", "exemplos", "casa_georreferenciada.ifc")
+        doc = Document()
+        doc.show_file(read_file(path))
+        self.assertGreater(float(np.linalg.norm(doc.ifc.origin[:2])), 100000.0)
+        bim.add_wall_loop(doc, [np.array(p) for p in ((20.0, 0.0, 0.0), (26.0, 0.0, 0.0), (26.0, 4.0, 0.0),
+                                                     (20.0, 4.0, 0.0))], catalog.BY_KEY["parede_alv_20"])
+        made = bim.identify_rooms(doc)
+        areas = [round(doc.ifc.space_info(g)["area"], 2) for g in made]
+        self.assertIn(round(5.8 * 3.8, 2), areas)
+        self.assertEqual(bim.identify_rooms(doc), [])
+
     def test_architecture_tools(self):
         doc = Document()
         spec = catalog.BY_KEY["parede_alv_20"]
@@ -1598,6 +1614,7 @@ class ArchitectureTools(unittest.TestCase):
                          [round(3.895 * 5.8, 2), round(5.895 * 5.8, 2)])          # (the separator: a hairline 1 cm)
         self.assertEqual(bim.identify_rooms(doc), [])                            # (each space has its room now)
         self.assertAlmostEqual(bim.slab_wand(doc, (2.0, 3.0)).area, 9.8 * 5.8, places=4)   # (slabs: no separator)
+        self._identify_far_from_origin()
         (name, _z, net, gross, n), = bim.storey_areas(doc)
         self.assertEqual((n, round(net, 2)), (2, round(9.79 * 5.8, 2)))
         self.assertAlmostEqual(gross, 10.2 * 6.2, delta=0.02)                  # (the corners joined by the cm)

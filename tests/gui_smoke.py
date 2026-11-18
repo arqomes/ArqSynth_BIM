@@ -152,8 +152,13 @@ def _watch_size(name):
     widest = sorted(((w.minimumSizeHint().width(), w.minimumSizeHint().height(), w.objectName() or type(w).__name__)
                      for w in win.findChildren(QtWidgets.QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
                      if w.isVisible() and not w.isWindow()), reverse=True)[:3]       # (the panels, the bars, the view)
-    _grew.append("depois de «{}»: {}×{} (era {}×{}; mínimo {} px; {})".format(
-        name, win.width(), win.height(), *_size_set[0], win.minimumSizeHint().width(), widest))
+    tallest = sorted(((h, w, n) for w, h, n in               # (0.653: grown in height — the tallest asks too)
+                      ((w.minimumSizeHint().width(), w.minimumSizeHint().height(), w.objectName() or type(w).__name__)
+                       for w in win.findChildren(QtWidgets.QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
+                       if w.isVisible() and not w.isWindow())), reverse=True)[:4]
+    _grew.append("depois de «{}»: {}×{} (era {}×{}; mínimo {}×{} px; largos {}; altos {})".format(
+        name, win.width(), win.height(), *_size_set[0], win.minimumSizeHint().width(),
+        win.minimumSizeHint().height(), widest, tallest))
 
 
 def check(name, ok, detail=""):
@@ -1341,7 +1346,9 @@ def room_tag_flow():
     corners = [np.array(p) for p in ((20.0, 0.0, 0.0), (26.0, 0.0, 0.0), (26.0, 4.0, 0.0), (20.0, 4.0, 0.0))]
     bim_actions.add_wall_loop(doc, corners, catalog.BY_KEY["parede_alv_20"])
     pump(300)
-    bim_actions.identify_rooms(doc, storey)
+    # (0.653) after far_from_origin the project in front is georeferenced, 500 km away: «Identificar» found no room
+    # there (its corners' cracks) and this flow stopped the whole run on Windows — said as a failure now, not a stop
+    made_rooms = bim_actions.identify_rooms(doc, storey)
     pump(400)
     plan = ("plan", storey)
     win.open_view("plan", storey)
@@ -1351,6 +1358,15 @@ def room_tag_flow():
 
     def tags():
         return [w for w in vp._room_objects if isinstance(w, pygfx.Text)]
+    if not tags():
+        check("etiqueta_ambiente_a_escala", False, "nenhum ambiente na planta (identificados: {})".format(made_rooms))
+        doc.join_since(mark, "teste")                                    # (the walls made here taken away)
+        doc.undo()
+        pump(400)
+        if started_in is not None:
+            win.views.open(started_in)
+            pump(300)
+        return
 
     def height_px(label):
         at = np.array(label.local.position, dtype=float)
@@ -1748,6 +1764,11 @@ def view_properties_flow():
 
     a, b, _t = doc.ifc.wall_axis(walls[0])
     on_wall = a + (b - a) * 0.05 + np.array((0.0, 0.0, 0.6))        # (near the corner: no door or window there)
+    x, y = vp.project(on_wall)                                       # (0.653: on Windows, after the long battery, the
+    lw, lh = vp.logical_size()                                       # plan was framed elsewhere: frame that wall)
+    if not (10 <= x <= lw - 10 and 10 <= y <= lh - 10):
+        vp.zoom_extents([walls[0]])
+        pump(300)
     dark = darkest(on_wall)
     win.props._visibility_dialog = None
     QtCore.QTimer.singleShot(100, fill_in)
@@ -3603,6 +3624,8 @@ def darkest(p, r=3):
     x, y = vp.project(p)
     row, col = min(int(y * h / lh), h - 1), min(int(x * w / lw), w - 1)
     patch = image[max(row - r, 0):row + r + 1, max(col - r, 0):col + r + 1, :3].reshape(-1, 3).astype(int)
+    if not len(patch):                                               # (0.653: off the screen — say where)
+        raise ValueError("ponto fora do ecrã: {} → {} em {}".format(np.round(p, 2), (x, y), (lw, lh)))
     c = patch[np.argmin(patch.sum(axis=1))]
     return int(c[0]), int(c[1]), int(c[2])
 
