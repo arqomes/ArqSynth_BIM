@@ -240,6 +240,9 @@ Em todos os passos:
 
 ### Passo 3 — 0.647 Trocar de projeto na janela
 
+**Feito na 0.647.** A ligação à IA, as Tabelas e a aba do Presentation seguem a troca sozinhos, porque seguram o
+mesmo documento. O modelo partilhado mostra as reservas do projeto que fica à frente.
+
 - A forma escolhida pelo dono (decisão 1): abas de projeto, lista ▾ ou abas misturadas.
   - Nome, * por guardar, × para fechar e dica com o caminho do ficheiro.
 - Atalho para o projeto seguinte: **Ctrl+F6**. Ctrl+Tab e Ctrl+Shift+Tab já passam as vistas, e Ctrl+W fecha a

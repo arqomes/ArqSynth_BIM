@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.647.0 — 2026-11-17
+
+- **Abas de projeto** (passo 3 de `docs/PLANO-PROJETOS-ABERTOS.md`; a escolha do dono): os projetos abertos passam a
+  aparecer como abas, numa fila por cima das abas das vistas, como num navegador.
+  - Cada aba tem o nome do ficheiro (ou «sem título 2»…), com * enquanto houver alterações por gravar. A dica mostra
+    onde está o ficheiro.
+  - **Um clique** traz o projeto para a frente, como foi deixado.
+  - **O ×** fecha esse projeto, mesmo que esteja atrás (pergunta «Guardar?» se tiver alterações).
+  - **O botão direito** tem **Fechar projeto** e **Fechar os outros projetos**.
+  - A fila só aparece com **dois ou mais projetos abertos**. Com um só, o nome já está no cabeçalho e a vista 3D fica
+    com a altura de sempre.
+- **Página inicial**: no cartão **Começar** aparece a lista **Projetos abertos**, com o nome (e *) e a pasta de cada
+  um. Um clique traz esse projeto para a frente.
+- Ao trocar de projeto, o rodapé mostra as reservas do projeto partilhado da frente (ou nenhuma).
+- A fila das abas tem as cores do tema, para o texto se ler nos dois temas.
+- Testes: `tests/test_projects.py` (1 teste novo) e a verificação `abas_de_projeto` na janela real.
+
 ## 0.646.0 — 2026-11-17
 
 - **Vários projetos abertos ao mesmo tempo** (passo 2 de `docs/PLANO-PROJETOS-ABERTOS.md`), como no Revit.

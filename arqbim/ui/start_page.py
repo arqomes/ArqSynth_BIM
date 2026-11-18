@@ -362,6 +362,8 @@ class StartPage(QtWidgets.QWidget):
         self.documents = documents
         self.on_new = self.on_open = self.on_open_path = self.on_base = None
         self.on_help = self.on_message = self.on_show = None
+        self.on_projects = None          # (0.647) () -> [(name, path or None, bring it to the front)]
+        self.project_rows = []
         self._tutorial_rows = []            # (0.406) (its tutorial, its line) — the one being read marked
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(24, 18, 24, 18)
@@ -528,6 +530,18 @@ class StartPage(QtWidgets.QWidget):
         body.addWidget(self._button(t("start.open"), lambda: self._call("on_open"), tip=t("tip.open")))
         body.addWidget(self._button(t("start.from_base"), lambda: self._call("on_base", None),
                                     tip=t("tip.new_from_base")))
+        # (0.647) the projects open: one clicked comes to the front, its views as it was left
+        opened = self.on_projects() if self.on_projects is not None else []
+        self.project_rows = []
+        if opened:
+            body.addSpacing(8)
+            head = QtWidgets.QLabel(t("start.open_projects"))
+            head.setObjectName("start_row_title")
+            body.addWidget(head)
+            for name, path, choose in opened:
+                row = self._text_row(name, path or "", choose, t("start.open_projects_tip"))
+                body.addWidget(row)
+                self.project_rows.append((name, row))
         body.addSpacing(8)
         head = QtWidgets.QLabel(t("start.base_files"))
         head.setObjectName("start_row_title")

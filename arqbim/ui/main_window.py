@@ -282,6 +282,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self._central_layout = layout = QtWidgets.QVBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        # (0.647) the projects open, as a browser's tabs, over the views' (the owner's choice)
+        from . import project_tabs
+        self.project_bar = QtWidgets.QTabBar(central)
+        self.project_tabs = project_tabs.ProjectTabs(self.project_bar, self)
+        layout.addWidget(self.project_bar)
         layout.addWidget(self.view_bar)
         layout.addWidget(self.canvas, 1)
         self.notice = notice.Notice(central, tabs=self.view_bar)    # (0.321) what a command says, over the view
@@ -4374,6 +4379,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.share_label.setStyleSheet(self._share_style())
         self.vcb.setStyleSheet(self._vcb_style())
         self.view_control.setStyleSheet(self._view_control_style())        # (0.585)
+        self.project_tabs.restyle()                                        # (0.647)
         theme.retheme_icons(self)
         if self.ribbon_tab is not None:
             self._fill_ribbon()
@@ -4725,6 +4731,7 @@ class MainWindow(QtWidgets.QMainWindow):
         page.on_help = lambda tab: self.show_help(tab)
         page.on_show = self.show_command            # (0.406) «Mostrar onde está» of the tutorial read on the page
         page.on_message = self.message
+        page.on_projects = self._start_projects             # (0.647) the projects open, listed on it
         # (0.476) in a scroll area, as a web page: its five columns ask for 1 258 px; laid in the window itself, that
         # width (and with the side panels coming back, more) made the window grow past the screen and stay so —
         # narrower than the page, it scrolls instead
@@ -4737,6 +4744,23 @@ class MainWindow(QtWidgets.QMainWindow):
         self._central_add(scroll, 1)
         self._start_scroll = scroll
         return page
+
+    def _start_projects(self):
+        """(0.647) The start page's «Projetos abertos»: each project's name (* with changes), its folder's name, and
+        what a click does — it comes to the front, as it was left (the one in front: its views again)."""
+        out = []
+        for slot in self.projects.slots:
+            path = slot.path(self.doc)
+            where = os.path.basename(os.path.dirname(path)) if path else t("ptabs.not_saved")
+            out.append((self.project_label(slot) + (" *" if slot.modified(self.doc) else ""), where,
+                        lambda s=slot: self._start_choose(s)))
+        return out
+
+    def _start_choose(self, slot):
+        if slot is not self.projects.front:
+            self.switch_project(slot)
+        else:
+            self.views.step(1)                        # (from the house: the project's first view)
 
     def show_start_page(self):
         """Início ▸ Página inicial (and when the program starts): the start page's tab."""
@@ -9554,6 +9578,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if chosen:
             self.viewport.set_selection(chosen)
         self._update_title()
+        self._show_share_status()                 # (0.647: a shared project's reservations, or none)
 
     def switch_project(self, slot):
         """(0.646) Another project open brought to the front (Vista ▸ Janelas ▸ Trocar de projeto; Ctrl+F6) — the
@@ -9592,8 +9617,21 @@ class MainWindow(QtWidgets.QMainWindow):
         if parked is not None:
             parked.discard()                       # (emptied now, in this thread: see Document.discard)
         gc.collect()
+        self._update_title()                       # (0.647: its tab gone)
         if ask:                                    # (one closed by the program itself, as it is: nothing to say)
             self.message(t("info.project_closed_other", f=name, g=self._file_label()))
+        return True
+
+    def close_other_projects(self, keep):
+        """(0.647) A project's tab ▸ Fechar os outros: every other project closed («Guardar?» for each with changes;
+        Cancel stops there), this one in front."""
+        if keep not in self.projects.slots:
+            return False
+        if keep is not self.projects.front and not self.switch_project(keep):
+            return False
+        for slot in list(self.projects.behind()):
+            if not self.close_project_behind(slot):
+                return False
         return True
 
     def _confirm_discard_behind(self, slot):
@@ -11524,6 +11562,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.program_panel.follow_storey(self.doc.active_storey)
 
     def _update_title(self):
+        if hasattr(self, "project_tabs") and hasattr(self, "projects"):
+            self.project_tabs.refresh()                # (0.647) the projects' tabs: names, *, the one in front
         if self.no_project:                            # (0.645) the project closed: the program's name alone
             self.setWindowTitle("{} {}".format(t("app.title"), __version__))
             if hasattr(self, "header"):

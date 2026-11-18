@@ -64,6 +64,12 @@ _STRINGS = {
     "info.project_closed_other": ("Projeto «{f}» fechado. À frente está «{g}».",
                                   "Project “{f}” closed. “{g}” is in front."),
     "info.one_project": ("Só há um projeto aberto.", "Only one project is open."),
+    # (0.647) the projects' tabs, and the start page's list
+    "ptabs.not_saved": ("Ainda não gravado", "Not saved yet"),
+    "ptabs.close": ("Fechar projeto", "Close project"),
+    "ptabs.close_others": ("Fechar os outros projetos", "Close the other projects"),
+    "start.open_projects": ("Projetos abertos", "Open projects"),
+    "start.open_projects_tip": ("Clique para o pôr à frente.", "Click to bring it to the front."),
     "info.close_project_loading": ("O projeto ainda está a ser lido: feche-o quando acabar.",
                                    "The project is still being read: close it when it is done."),
     "info.new_from_base": ("Projeto novo a partir de «{f}». Ao gravar, dê-lhe um nome (o arquivo base fica como "

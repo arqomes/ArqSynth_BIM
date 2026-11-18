@@ -180,5 +180,61 @@ class OpenProjectsList(unittest.TestCase):
         self.assertEqual(p.add().number, 1)             # (none left: «sem título» again)
 
 
+class ProjectTabsBar(unittest.TestCase):
+    """(0.647) The projects' tabs: one per project open, named (* with changes), the one in front chosen; a click on
+    another brings it to the front, its × closes it; none (hidden) with no project open."""
+
+    def test_tabs(self):
+        from arqbim.ui import project_tabs, projects
+
+        class Doc:
+            path, modified = None, False
+
+        class Window:
+            def __init__(self):
+                self.projects = projects.OpenProjects()
+                self.doc = Doc()
+                self.no_project = False
+                self.asked = []
+
+            def project_label(self, slot):
+                path = slot.path(self.doc)
+                return os.path.basename(path) if path else "sem título" + (
+                    " {}".format(slot.number) if slot.number > 1 else "")
+
+            def switch_project(self, slot):
+                self.asked.append(("switch", slot.number))
+
+            def close_project_behind(self, slot):
+                self.asked.append(("close", slot.number))
+
+        w = Window()
+        bar = QtWidgets.QTabBar()
+        tabs = project_tabs.ProjectTabs(bar, w)
+        a = w.projects.add()
+        a.doc = type("Parked", (), {"path": r"C:\obra\Casa A.ifc", "modified": True})()
+        w.projects.add()                                  # (in front: the window's document, not saved)
+        tabs.refresh()
+        self.assertEqual(tabs.text(), "Casa A.ifc * | [sem título 2]")
+        self.assertFalse(bar.isHidden())
+        self.assertEqual(bar.tabToolTip(0), r"C:\obra\Casa A.ifc")
+        w.doc.modified = True
+        tabs.refresh()
+        self.assertEqual(tabs.text(), "Casa A.ifc * | [sem título 2 *]")
+        tabs._clicked(0)
+        tabs._clicked(1)                                  # (the one in front: nothing)
+        tabs._close(0)
+        QtCore.QCoreApplication.processEvents()
+        self.assertEqual(w.asked, [("switch", 1), ("close", 1)])
+        w.projects.remove(a)                              # (one left: named in the header — no bar)
+        tabs.refresh()
+        self.assertEqual(bar.count(), 1)
+        self.assertTrue(bar.isHidden())
+        w.no_project = True
+        tabs.refresh()
+        self.assertEqual(bar.count(), 0)
+        self.assertTrue(bar.isHidden())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -87,14 +87,26 @@ def pump(ms=150):
 
 
 # (0.646) Novo (Ctrl+N) and Abrir keep the project in front open behind the new one, as Revit's. The flows make some
-# 370 projects: those behind beyond the last few are closed as they are (their changes are the tests', not kept), so the
-# memory of the run stays what it was. A flow that works with several projects has at most four.
-KEEP_PROJECTS = 5
+# 370 projects: those behind are closed as they are (their changes are the tests', not kept), so the run is what it
+# was before (one project at a time: the memory, and — 0.647 — no projects' tabs taking the 3D view's height, which
+# moved what the mouse flows click). A flow that works with several projects lets more stay (several_projects).
+KEEP_PROJECTS = [1]
+
+
+class several_projects:
+    """(0.647) Within it, up to five projects stay open (the flows of several projects)."""
+
+    def __enter__(self):
+        KEEP_PROJECTS[0] = 5
+
+    def __exit__(self, *exc):
+        KEEP_PROJECTS[0] = 1
+        _trim_projects()
 
 
 def _trim_projects():
     projects = getattr(win, "projects", None)
-    while projects is not None and len(projects) > KEEP_PROJECTS and not win._loading:
+    while projects is not None and len(projects) > KEEP_PROJECTS[0] and not win._loading:
         if not win.close_project_behind(projects.behind()[0], ask=False):
             break
 
@@ -1039,6 +1051,7 @@ def bim_flow():
     start_page_flow()                 # (0.387: last — it starts a new project, the flows before use the house)
     close_project_flow()              # (0.645: closes the project — after all that use one)
     projects_flow()                   # (0.646: several projects open)
+    project_tabs_flow()               # (0.647: their tabs)
 
 
 def visibility_flow():
@@ -2831,6 +2844,11 @@ def close_project_flow():
 
 
 def projects_flow():
+    with several_projects():
+        _projects_flow()
+
+
+def _projects_flow():
     """0.646 (the owner: «abrir mais de um projeto ao mesmo tempo»; docs/PLANO-PROJETOS-ABERTOS.md, step 2): project A
     (4 walls, a wall type of its own, saved, its plan's tab in front, a wall chosen); Novo — A stays open behind, B
     in front, empty, «sem título», the list of types without A's; B's 2 walls; Vista ▸ Janelas ▸ Trocar de projeto
@@ -2941,6 +2959,91 @@ def projects_flow():
           "fechar_A={} sair_pergunta={} {} abas={}→{} nomes={}".format(
               a_type, b_new, menu_ok, listed, a_back, a_undo, b_back, b_undo, again, closed_a, quit_asks, asked,
               a_tabs, win.views.keys, a_names))
+
+
+def project_tabs_flow():
+    with several_projects():
+        _project_tabs_flow()
+
+
+def _project_tabs_flow():
+    """0.647 (the owner's choice: the projects as tabs over the views'): one project — its tab, named after its file
+    once saved; Novo — two tabs, the new one in front; a click on the first brings it back; a change — its *; the
+    start page lists both and a click on one brings it to the front; the × of the one behind with changes asks
+    «Guardar?» (Não) and closes it; «Fechar os outros» from a tab's menu; the last one closed — no tabs. Captured:
+    647_abas_de_projeto.png."""
+    import tempfile
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    docs = tempfile.mkdtemp(prefix="arqbim_abas_proj_")
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    pump(100)
+    bar, tabs = win.project_bar, win.project_tabs
+    one = not bar.isVisible() and bar.count() == 1 and tabs.text().startswith("[sem título")   # (one: no bar)
+    bim_actions.add_wall_loop(doc, [(0, 0, 0), (5, 0, 0), (5, 4, 0), (0, 4, 0)], catalog.BY_KEY["parede_alv_20"],
+                              2.8, "axis", storey=doc.active_storey)
+    win.save_to(os.path.join(docs, "Casa T1.ifc"))
+    pump(200)
+    named = tabs.text() == "[Casa T1.ifc]"
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    two = bar.isVisible() and bar.count() == 2 and tabs.text().startswith("Casa T1.ifc | [sem título")
+    win.grab().save(os.path.join(OUT, "647_abas_de_projeto.png"))
+    QtTest.QTest.mouseClick(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                            bar.tabRect(0).center())
+    pump(600)
+    clicked = win.projects.front is win.projects.slots[0] and "Casa T1.ifc" in win.windowTitle() and \
+        doc.ifc.count("IfcWall") == 4 and tabs.text().startswith("[Casa T1.ifc]")
+    bim_actions.add_wall(doc, np.array((7.0, 0.0, 0.0)), np.array((9.0, 0.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+    pump(200)
+    starred = tabs.text().startswith("[Casa T1.ifc *]")
+    page = win.show_start_page()
+    pump(400)
+    listed = [name for name, _row in page.project_rows]
+    rows = dict(page.project_rows)
+    on_page = len(listed) == 2 and listed[0] == "Casa T1.ifc *" and listed[1].startswith("sem título")
+    if len(listed) == 2:
+        rows[listed[1]].on_click()                                   # (the second: to the front)
+    pump(600)
+    from_page = win.projects.front is win.projects.slots[1] and not win.start_shown() and canvas.isVisible()
+    asked = []
+    question = QtWidgets.QMessageBox.question
+
+    def no(*a, **k):
+        asked.append(a[2] if len(a) > 2 else "")
+        return QtWidgets.QMessageBox.StandardButton.Discard
+    QtWidgets.QMessageBox.question = staticmethod(no)
+    try:
+        close_button = bar.tabButton(0, QtWidgets.QTabBar.ButtonPosition.RightSide)
+        if close_button is not None:
+            close_button.click()                                    # (Casa T1, behind, with changes)
+        pump(400)
+        crossed = len(asked) == 1 and "Casa T1" in asked[0] and bar.count() == 1 and len(win.projects) == 1 and \
+            not bar.isVisible()
+        key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+        pump(300)
+        key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+        pump(300)
+        three = bar.count() == 3
+        others = win.close_other_projects(win.projects.slots[0]) and bar.count() == 1 and \
+            win.projects.front is win.projects.slots[0]
+        pump(300)
+        doc.modified = False
+        key(Qt.Key.Key_F4, Qt.KeyboardModifier.ControlModifier)
+        pump(300)
+        none_left = win.no_project and bar.isHidden() and bar.count() == 0
+    finally:
+        QtWidgets.QMessageBox.question = question
+    win.new_document()                                               # (a project for what follows)
+    pump(300)
+    check("abas_de_projeto", one and named and two and clicked and starred and on_page and from_page and crossed and
+          three and others and none_left,
+          "uma={} nome={} duas={} clique={} estrela={} pagina={} {} da_pagina={} cruz={} {} tres={} outros={} "
+          "nenhuma={} abas={!r}".format(one, named, two, clicked, starred, on_page, listed, from_page, crossed, asked,
+                                        three, others, none_left, tabs.text()))
 
 
 def view_tabs_flow():
