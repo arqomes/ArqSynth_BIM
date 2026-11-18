@@ -258,6 +258,9 @@ mesmo documento. O modelo partilhado mostra as reservas do projeto que fica à f
 
 ### Passo 4 — 0.648 Transferir normas do projeto (1/2): tipos e materiais
 
+**Feito na 0.648.** As telhas (tipos com forma) ficam para o passo 7, com os componentes. Os tipos dos outros
+elementos já vieram neste passo.
+
 - **Gerir ▸ Tipos ▸ Transferir normas do projeto** (ícone novo). A janela é como a do Revit:
   - **«Copiar de:»** a lista dos outros projetos abertos (e, se o dono quiser, «Ficheiro no disco…», decisão 3);
   - **a lista de categorias com caixas**, mais **Marcar todos** e **Nenhum**: materiais, padrões de preenchimento,

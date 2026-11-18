@@ -1052,6 +1052,7 @@ def bim_flow():
     close_project_flow()              # (0.645: closes the project — after all that use one)
     projects_flow()                   # (0.646: several projects open)
     project_tabs_flow()               # (0.647: their tabs)
+    transfer_flow()                   # (0.648: Transferir normas do projeto)
 
 
 def visibility_flow():
@@ -3044,6 +3045,120 @@ def _project_tabs_flow():
           "uma={} nome={} duas={} clique={} estrela={} pagina={} {} da_pagina={} cruz={} {} tres={} outros={} "
           "nenhuma={} abas={!r}".format(one, named, two, clicked, starred, on_page, listed, from_page, crossed, asked,
                                         three, others, none_left, tabs.text()))
+
+
+def transfer_flow():
+    with several_projects():
+        _transfer_flow()
+
+
+def _transfer_flow():
+    """0.648 (the owner: «preciso de ferramenta de transferir norma de projeto assim como no revit»): project A with a
+    material of its own, a wall type of it, a «Parede comum» 30 cm and a door type; project B (in front) with its own
+    «Parede comum» 11 cm and a wall of it. Gerenciar ▸ Tipos ▸ Transferir normas do projeto is on the ribbon; its window
+    lists A as the source and each category's count and repeated ones; walls and doors from A, «Novo apenas» (the
+    question answered): A's wall type and door type here, its material with it, B's «Parede comum» as it was; Ctrl+Z:
+    all gone; again with «Substituir»: B's wall 30 cm thick; A's file read from the disk as another source; A not
+    changed. Captured: 648_transferir_normas.png."""
+    import dataclasses
+    import tempfile
+    from arqbim.core import joinery
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.ui import ribbon as ribbon_ui
+    docs = tempfile.mkdtemp(prefix="arqbim_normas_")
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+
+    def common(thick):
+        return dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="t:comum", name_pt="Parede comum",
+                                   name_en="Common wall", layers=(("bloco", thick),))
+    bim_actions.save_type(doc, common(0.30))
+    stone = catalog.MaterialSpec("m:Pedra azul", "Pedra azul", "Blue stone", "stone", (0.2, 0.3, 0.6), 2600.0, 2.3)
+    bim_actions.save_material(doc, stone)
+    pump(200)
+    blue = dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="t:azul", name_pt="Parede pedra azul 30",
+                               name_en="Blue stone wall 30", layers=(("m:Pedra azul", 0.30),))
+    bim_actions.save_type(doc, blue)
+    bim_actions.save_type(doc, catalog.opening("t:piv", "door", "Porta pivotante 100", "Pivot door 100", 1.0, 2.4,
+                                               joinery.door("left")))
+    pump(200)
+    path_a = os.path.join(docs, "Normas A.ifc")
+    win.save_to(path_a)
+    a_ifc = doc.ifc
+    a_counts = tuple(len(a_ifc.file.by_type(c)) for c in ("IfcWallType", "IfcDoorType", "IfcMaterial"))
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # B
+    pump(400)
+    bim_actions.save_type(doc, common(0.11))
+    pump(200)
+    wall = bim_actions.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((5.0, 0.0, 0.0)), common(0.11))
+    pump(300)
+    win.set_discipline("manage")
+    pump(200)
+    on_ribbon = any(bt.objectName() == "transfer_standards" and bt.isVisible() and bt.isEnabled()
+                    for bt in win.ribbon.findChildren(ribbon_ui.RibbonButton))
+    dialog = win.transfer_dialog()
+    dialog.show()
+    pump(300)
+    rows = dialog.rows()
+    listed = dialog.sources and dialog.sources[0][0] == "Normas A.ifc" and dialog.source_ifc() is a_ifc and \
+        any(r.startswith("Tipos de paredes  (2; 1") for r in rows) and \
+        any(r.startswith("Tipos de portas  (1)") for r in rows) and any(r.startswith("Materiais  (1)") for r in rows)
+    dialog.grab().save(os.path.join(OUT, "648_transferir_normas.png"))
+    dialog.set_checked({"walls", "doors"})
+    picked = dialog.categories() == {"walls", "doors"}
+    dialog.close()
+
+    def answer(which):
+        def press():
+            box = getattr(win, "_repeated_box", None)
+            if box is None or not box.isVisible():
+                QtCore.QTimer.singleShot(100, press)
+                return
+            seen.append(box.informativeText())
+            for b in box.buttons():
+                if b.text() == which:
+                    b.click()
+                    return
+        QtCore.QTimer.singleShot(100, press)
+    seen = []
+    answer("Novo apenas")
+    summary = win.transfer_standards(source=a_ifc, categories={"walls", "doors"}, source_name="Normas A.ifc")
+    pump(400)
+    names = {t_.Name for t_ in doc.ifc.file.by_type("IfcWallType")}
+    new_only = summary is not None and "Parede pedra azul 30" in names and \
+        "Porta pivotante 100" in {t_.Name for t_ in doc.ifc.file.by_type("IfcDoorType")} and \
+        "Pedra azul" in {m.Name for m in doc.ifc.file.by_type("IfcMaterial")} and \
+        abs(doc.ifc.wall_params(wall)[2] - 0.11) < 1e-4 and seen and "Parede comum" in seen[0] and \
+        "Transferido" in win.last_message and any(s.name_pt == "Parede pedra azul 30" for s in catalog.types())
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    undone = "Parede pedra azul 30" not in {t_.Name for t_ in doc.ifc.file.by_type("IfcWallType")} and \
+        not any(s.name_pt == "Parede pedra azul 30" for s in catalog.types())
+    summary = win.transfer_standards(source=a_ifc, categories={"walls"}, answer="replace")
+    pump(400)
+    replaced = summary is not None and summary.replaced.get("walls") == 1 and \
+        abs(doc.ifc.wall_params(wall)[2] - 0.30) < 1e-4 and "substituído" in win.last_message
+    on_disk = win.read_standards_file(path_a)
+    dialog = win.transfer_dialog()
+    if on_disk is not None:
+        dialog.add_source(*on_disk)
+    from_file = on_disk is not None and dialog.source_name() == "Normas A.ifc" and dialog.source_ifc() is not a_ifc \
+        and len(dialog.sources) == 2
+    dialog.close()
+    untouched = tuple(len(a_ifc.file.by_type(c)) for c in ("IfcWallType", "IfcDoorType", "IfcMaterial")) == a_counts
+    win.set_discipline("architecture")
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("transferir_normas", on_ribbon and listed and picked and new_only and undone and replaced and from_file and
+          untouched,
+          "fita={} lista={} {} escolha={} novo_apenas={} {} desfeito={} substituir={} ficheiro={} A_intacto={} "
+          "barra={!r}".format(on_ribbon, listed, rows, picked, new_only, seen, undone, replaced, from_file, untouched,
+                               win.last_message))
 
 
 def view_tabs_flow():

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.648.0 — 2026-11-18
+
+- **Transferir normas do projeto** (passo 4 de `docs/PLANO-PROJETOS-ABERTOS.md`), como no Revit. Está em **Gerenciar ▸
+  Tipos ▸ Transferir normas**.
+- **A janela:**
+  - **Copiar de:** a lista dos outros projetos abertos, mais o botão **Ficheiro no disco…**, que só lê um IFC (por
+    exemplo o modelo da empresa ou um projeto antigo) sem o abrir como projeto;
+  - **as categorias**, cada uma com a sua caixa e a indicação «(2; 1 já existe aqui)», mais os botões **Marcar
+    todos** / **Nenhum**. As categorias são: padrões de preenchimento, materiais, tipos de paredes, de lajes e
+    pisos, de coberturas, de pilares e vigas, de sapatas e estacas, de tubos, condutas e calhas, de portas, de
+    janelas, de guarda-corpos e os tipos dos outros elementos (superfícies, tetos, pavimentos, revestimentos,
+    escadas, rampas, fachadas, móveis).
+- **Quando um item já existe** neste projeto (o mesmo nome), aparece a pergunta do Revit com a lista dos repetidos:
+  - **Substituir**: o item fica igual ao do outro projeto e os elementos dele acompanham (uma parede muda de
+    espessura, uma porta de tamanho);
+  - **Novo apenas**: traz só os que faltam;
+  - **Cancelar**.
+- **O que um item precisa vem com ele**, se este projeto não o tiver: um tipo de parede traz os seus materiais, um
+  material traz os seus padrões.
+- **Tudo num só passo de desfazer.** O outro projeto é só lido, nunca alterado.
+- O rodapé diz o que veio, por exemplo «Transferido(s): Materiais: 1; Tipos de paredes: 2. 1 substituído(s).».
+- **Corrigido**: o programa podia ir abaixo ao «Verificar IFC para certificação» (ou ao abrir um ficheiro), de vez em
+  quando. O coletor de lixo do Python corria na tarefa de fundo e libertava aí objetos da vista 3D ou de um IFC, que
+  só podem ser libertados na janela. Agora o coletor fica parado enquanto um trabalho de fundo corre, e recolhe na
+  janela, antes e depois.
+- Testes: `tests/test_projects.py` (2 testes novos: Novo apenas e desfazer, Substituir) e a verificação
+  `transferir_normas` na janela real.
+
 ## 0.647.0 — 2026-11-17
 
 - **Abas de projeto** (passo 3 de `docs/PLANO-PROJETOS-ABERTOS.md`; a escolha do dono): os projetos abertos passam a

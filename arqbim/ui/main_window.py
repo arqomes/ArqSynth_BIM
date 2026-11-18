@@ -159,6 +159,27 @@ def _seconds(s):
     return text.replace(".", ",") if lang() == "pt" else text
 
 
+_WORKERS = [0]          # (0.648) the window's workers running now (run_busy's, the file readers)
+
+
+def _hold_collector():
+    """(0.648) A worker thread starts: Python's collector of cycles stopped meanwhile — what was waiting collected now,
+    here. Left on, it ran in the worker (its own allocations set it off) and freed there what can only be freed in the
+    window's thread: the 3D view's GPU objects, an IFC file — the program crashed («Garbage-collecting» in the worker
+    checking the IFC with its EXPRESS rules, now and then in the window's battery)."""
+    if _WORKERS[0] == 0:
+        gc.collect()
+        gc.disable()
+    _WORKERS[0] += 1
+
+
+def _release_collector():
+    """The worker done: the collector on again once no worker runs (it collects in the window's thread then)."""
+    _WORKERS[0] = max(0, _WORKERS[0] - 1)
+    if _WORKERS[0] == 0:
+        gc.enable()
+
+
 class _FileReader(QtCore.QThread):
     """Reads a file (document.read_file: IFC, geometry cache, kernel) in a worker thread,
     so the window keeps drawing and answering while a big file opens."""
@@ -526,6 +547,10 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.645) Fechar projeto: the program stays, on its start page (docs/PLANO-PROJETOS-ABERTOS.md, step 1)
         self.act_close_project = self._action(t("act.close_project"), lambda: self.close_project(), ["Ctrl+F4"])
         self.act_close_project.setToolTip("{}   (Ctrl+F4)\n{}".format(t("act.close_project"), t("tip.close_project")))
+        # (0.648) Gerenciar ▸ Tipos ▸ Transferir normas do projeto
+        self.act_transfer_standards = self._action(t("act.transfer_standards"), lambda: self.transfer_standards())
+        self.act_transfer_standards.setToolTip("{}\n{}".format(t("act.transfer_standards"),
+                                                               t("tip.transfer_standards")))
         # (0.646) the next project open (round the list)
         self.act_next_project = self._action(t("act.next_project"), lambda: self.next_project(), ["Ctrl+F6"])
         self.act_save = self._action(t("act.save"), self.save, ["Ctrl+S"])
@@ -9338,6 +9363,8 @@ class MainWindow(QtWidgets.QMainWindow):
         reader.progress.connect(show_progress)
         self._readers.add(reader)
         reader.finished.connect(lambda: self._readers.discard(reader))
+        _hold_collector()                           # (0.648: no collecting in the reader — given back when it ends,
+        reader.finished.connect(self._reader_done)   # a cancelled one too, which goes on reading for a while)
         reader.start()
         # the first moments: clicks and keys wait (nothing may change the project being replaced) ...
         timer = QtCore.QTimer()
@@ -9634,6 +9661,82 @@ class MainWindow(QtWidgets.QMainWindow):
                 return False
         return True
 
+    # ------------------------------------------------------------ (0.648) Transferir normas do projeto
+
+    def transfer_dialog(self):
+        """The Transfer project standards window, made (not shown): the other projects open as its sources."""
+        from .transfer_dialog import TransferDialog
+        sources = [(self.project_label(s), s.doc.ifc) for s in self.projects.behind() if s.doc is not None]
+        return TransferDialog(self, self._file_label(), self.doc.ifc, sources, open_file=self._transfer_file)
+
+    def _transfer_file(self):
+        """«Ficheiro no disco…»: an IFC chosen and read (only read: not opened as a project) — (its name, its model)."""
+        start = os.path.dirname(self.doc.path) if self.doc.path else _documents_dir()
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, t("transfer.title"), start, t("file.filter"))
+        if not path:
+            return None
+        return self.read_standards_file(path)
+
+    def read_standards_file(self, path):
+        """An IFC file read for its standards (in a worker: a big one takes a while) — (its name, its model), or None
+        when it cannot be read (said)."""
+        try:
+            model = self.run_busy(lambda: IfcModel.open(path), t("transfer.reading", f=os.path.basename(path)))
+        except Exception as exc:  # noqa: BLE001 — a file that cannot be read: said, nothing else
+            self.message(t("err.open", f=path, e=exc), warning=True)
+            return None
+        return os.path.basename(path), model
+
+    def transfer_standards(self, source=None, categories=None, answer=None, source_name=None):
+        """Gerenciar ▸ Tipos ▸ Transferir normas do projeto, as Revit's: from another project open (or a file), the
+        categories ticked come into this one; when some are here already, «Substituir» / «Novo apenas» / «Cancelar».
+        One undo step. `source`, `categories`, `answer` ("replace", "new"): without the windows (tests, the AI).
+        Returns the Summary, or None (cancelled / nothing to do)."""
+        from ..model import transfer_standards as ts
+        if self.no_project or self._loading:
+            return None
+        if source is None:
+            dialog = self.transfer_dialog()
+            if not dialog.sources:
+                self.message(t("transfer.no_other"))       # (the window still opens: a file on disk)
+            if not dialog.exec():
+                return None
+            source, categories, source_name = dialog.source_ifc(), dialog.categories(), dialog.source_name()
+        if source is None or not categories:
+            return None
+        repeated = ts.plan(source, self.doc.ifc, categories).repeated_names()
+        replace = False
+        if repeated:
+            answer = answer or self._ask_repeated(repeated)
+            if answer not in ("replace", "new"):
+                return None
+            replace = answer == "replace"
+        label = t("cmd.transfer_standards") + (" — " + source_name if source_name else "")
+        try:
+            summary = ts.transfer(self.doc, source, categories, replace=replace, label=label)
+        except ValueError as exc:                 # (refused: the IFC change rolled back)
+            self.message(t("err.edit_refused", e=refusal(exc)), warning=True)
+            return None
+        self.message(summary.text())
+        return summary
+
+    def _ask_repeated(self, repeated):
+        """The items here already: «Substituir» / «Novo apenas» / «Cancelar» (as Revit's Duplicate Types)."""
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Question, t("transfer.title"),
+                                    t("transfer.repeated", f=self._file_label()), parent=self)
+        names = ["{} — {}".format(t("transfer.cat." + c), name) for c, name in repeated]
+        box.setInformativeText("\n".join(names[:12]) + ("\n…" if len(names) > 12 else ""))
+        box.setDetailedText("\n".join(names))
+        replace = box.addButton(t("transfer.replace"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        new = box.addButton(t("transfer.new_only"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QtWidgets.QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(new)
+        self._repeated_box = box                  # (the tests answer it)
+        box.exec()
+        self._repeated_box = None
+        clicked = box.clickedButton()
+        return "replace" if clicked is replace else "new" if clicked is new else None
+
     def _confirm_discard_behind(self, slot):
         """(0.646) A project behind with changes, the program closing: «Guardar?» by its name — Save brings it to the
         front to save it (its views as they were)."""
@@ -9820,6 +9923,11 @@ class MainWindow(QtWidgets.QMainWindow):
             return False
         return True
 
+    def _reader_done(self):
+        """(0.648) A file reader ended: the collector given back — here, in the window's thread (a slot of the window:
+        queued to it, not run in the reader)."""
+        _release_collector()
+
     def run_busy(self, fn, label):
         """Run fn() in a worker thread; the window keeps drawing, with a progress window (no
         clicks meanwhile) if it takes more than 0,4 s. Returns its result (or raises its error)."""
@@ -9832,12 +9940,14 @@ class MainWindow(QtWidgets.QMainWindow):
         loop = QtCore.QEventLoop()
         job.finished.connect(loop.quit)
         self._relay.held += 1                  # (0.254: the document's changes told after the work, here)
+        _hold_collector()                      # (0.648: no collecting in the worker)
         try:
             job.start()
             if not job.isFinished():
                 loop.exec(QtCore.QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
             job.wait()
         finally:
+            _release_collector()
             self._relay.held -= 1
         dialog.close()
         dialog.deleteLater()

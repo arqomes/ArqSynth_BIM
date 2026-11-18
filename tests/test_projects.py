@@ -2,9 +2,12 @@
 no project open — the house alone, shown; no view opens until a project comes (reset) —, the ribbon's button and its
 picture, the window's list of what stays usable. The window itself: gui_smoke's close_project_flow."""
 
+import dataclasses
 import os
 import sys
 import unittest
+
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -234,6 +237,104 @@ class ProjectTabsBar(unittest.TestCase):
         tabs.refresh()
         self.assertEqual(bar.count(), 0)
         self.assertTrue(bar.isHidden())
+
+
+class TransferStandards(unittest.TestCase):
+    """(0.648) Transferir normas do projeto: from project A into B (in front) — A's own wall type comes with its own
+    material (needed, not ticked); the wall type named as one of B's is repeated: left as it is (Novo apenas) or made
+    as A's, B's wall of it following (Substituir); a door type, a railing type; one undo step; A not changed."""
+
+    def tearDown(self):
+        from arqbim.ifc import catalog
+        catalog.set_project([], ())
+        catalog.set_project_openings([])
+
+    def _project(self, own):
+        """A project with its own wall type «Parede comum» (`own` m thick, of the catalogue's brick) and a wall of it."""
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        from arqbim.model.document import Document
+        doc = Document()
+        catalog.set_project([], ())
+        common = dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="t:comum", name_pt="Parede comum",
+                                     name_en="Common wall", layers=(("bloco", own),))
+        bim.save_type(doc, common)
+        bim.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((4.0, 0.0, 0.0)), common)
+        return doc
+
+    def _front(self, doc):
+        """As the window does for the project in front: the lists of types are its."""
+        from arqbim.ifc import catalog
+        from arqbim.model import project_types
+        catalog.set_project(project_types.read(doc.ifc), project_types.materials(doc.ifc))
+        catalog.set_project_openings(project_types.read_openings(doc.ifc))
+
+    def _source(self):
+        from arqbim.core import joinery
+        from arqbim.core import railing_types as core_rail
+        from arqbim.ifc import catalog
+        from arqbim.model import bim
+        a = self._project(0.30)
+        stone = catalog.MaterialSpec("m:Pedra azul", "Pedra azul", "Blue stone", "stone", (0.2, 0.3, 0.6), 2600.0, 2.3)
+        bim.save_material(a, stone)
+        self._front(a)
+        blue = dataclasses.replace(catalog.BY_KEY["parede_alv_20"], key="t:azul", name_pt="Parede pedra azul 30",
+                                   name_en="Blue stone wall 30", layers=(("m:Pedra azul", 0.30),))
+        bim.save_type(a, blue)
+        door = catalog.opening("t:piv", "door", "Porta pivotante 100", "Pivot door 100", 1.00, 2.40,
+                               joinery.door("left"))
+        bim.save_type(a, door)
+        rail = dataclasses.replace(next(iter(core_rail.PRESETS.values())), key="guarda_teste",
+                                   name_pt="Guarda de teste", name_en="Test railing")
+        bim.set_railing_type(a, rail)
+        return a
+
+    def _counts(self, ifc):
+        return tuple(len(ifc.file.by_type(c)) for c in ("IfcWallType", "IfcDoorType", "IfcRailingType",
+                                                         "IfcMaterial", "IfcWall"))
+
+    def test_new_only_then_undo(self):
+        from arqbim.model import transfer_standards as ts
+        a = self._source()
+        before_a = self._counts(a.ifc)
+        b = self._project(0.11)
+        self._front(b)
+        p = ts.plan(a.ifc, b.ifc, {"walls", "doors", "railings"})
+        self.assertEqual(sorted(it.name for it in p.items["walls"]), ["Parede comum", "Parede pedra azul 30"])
+        self.assertEqual([it.name for it in p.items["materials"]], ["Pedra azul"])     # (needed, not ticked)
+        self.assertEqual(p.repeated_names(), [("walls", "Parede comum")])
+        undo_before = len(b._undo)
+        summary = ts.transfer(b, a.ifc, {"walls", "doors", "railings"}, replace=False)
+        self.assertEqual(len(b._undo), undo_before + 1)                               # (one undo step)
+        self.assertEqual((summary.added.get("walls"), summary.kept.get("walls")), (1, 1))
+        self.assertEqual(summary.added.get("materials"), 1)
+        self.assertEqual((summary.added.get("doors"), summary.added.get("railings")), (1, 1))
+        names = {t_.Name for t_ in b.ifc.file.by_type("IfcWallType")}
+        self.assertIn("Parede pedra azul 30", names)
+        self.assertIn("Pedra azul", {m.Name for m in b.ifc.file.by_type("IfcMaterial")})
+        self.assertIn("Porta pivotante 100", {t_.Name for t_ in b.ifc.file.by_type("IfcDoorType")})
+        self.assertIn("Guarda de teste", {t_.Name for t_ in b.ifc.file.by_type("IfcRailingType")})
+        wall = b.ifc.file.by_type("IfcWall")[0].GlobalId
+        self.assertAlmostEqual(b.ifc.wall_params(wall)[2], 0.11, places=4)            # (B's «Parede comum» kept)
+        self.assertEqual(self._counts(a.ifc), before_a)                               # (A only read)
+        self.assertIn("1 ", summary.text())
+        b.undo()
+        self.assertNotIn("Parede pedra azul 30", {t_.Name for t_ in b.ifc.file.by_type("IfcWallType")})
+        self.assertNotIn("Pedra azul", {m.Name for m in b.ifc.file.by_type("IfcMaterial")})
+
+    def test_replace(self):
+        from arqbim.model import transfer_standards as ts
+        a = self._source()
+        b = self._project(0.11)
+        self._front(b)
+        wall = b.ifc.file.by_type("IfcWall")[0].GlobalId
+        summary = ts.transfer(b, a.ifc, {"walls"}, replace=True)
+        self.assertEqual((summary.added.get("walls"), summary.replaced.get("walls")), (1, 1))
+        self.assertAlmostEqual(b.ifc.wall_params(wall)[2], 0.30, places=4)            # (made as A's)
+        self.assertEqual(sum(t_.Name == "Parede comum" for t_ in b.ifc.file.by_type("IfcWallType")), 1)
+        self.assertGreater(b.get(wall).mesh.bounds()[1][1] - b.get(wall).mesh.bounds()[0][1], 0.25)
+        b.undo()
+        self.assertAlmostEqual(b.ifc.wall_params(wall)[2], 0.11, places=4)
 
 
 if __name__ == "__main__":
