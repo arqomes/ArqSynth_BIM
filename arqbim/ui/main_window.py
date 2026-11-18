@@ -9666,8 +9666,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def transfer_dialog(self):
         """The Transfer project standards window, made (not shown): the other projects open as its sources."""
         from .transfer_dialog import TransferDialog
-        sources = [(self.project_label(s), s.doc.ifc) for s in self.projects.behind() if s.doc is not None]
-        return TransferDialog(self, self._file_label(), self.doc.ifc, sources, open_file=self._transfer_file)
+        # (0.649: the whole project behind — its IFC and what is kept beside it — not only its IFC)
+        sources = [(self.project_label(s), s.doc) for s in self.projects.behind() if s.doc is not None]
+        return TransferDialog(self, self._file_label(), self.doc, sources, open_file=self._transfer_file)
 
     def _transfer_file(self):
         """«Ficheiro no disco…»: an IFC chosen and read (only read: not opened as a project) — (its name, its model)."""
@@ -9678,14 +9679,17 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.read_standards_file(path)
 
     def read_standards_file(self, path):
-        """An IFC file read for its standards (in a worker: a big one takes a while) — (its name, its model), or None
-        when it cannot be read (said)."""
+        """An IFC file read for its standards (in a worker: a big one takes a while) — (its name, a
+        transfer_standards.Source: its IFC and, 0.649, what is kept beside it), or None when it cannot be read
+        (said)."""
+        from ..model import transfer_standards as ts
         try:
-            model = self.run_busy(lambda: IfcModel.open(path), t("transfer.reading", f=os.path.basename(path)))
+            source = self.run_busy(lambda: ts.Source(IfcModel.open(path)),
+                                   t("transfer.reading", f=os.path.basename(path)))
         except Exception as exc:  # noqa: BLE001 — a file that cannot be read: said, nothing else
             self.message(t("err.open", f=path, e=exc), warning=True)
             return None
-        return os.path.basename(path), model
+        return os.path.basename(path), source
 
     def transfer_standards(self, source=None, categories=None, answer=None, source_name=None):
         """Gerenciar ▸ Tipos ▸ Transferir normas do projeto, as Revit's: from another project open (or a file), the
@@ -9701,10 +9705,10 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.message(t("transfer.no_other"))       # (the window still opens: a file on disk)
             if not dialog.exec():
                 return None
-            source, categories, source_name = dialog.source_ifc(), dialog.categories(), dialog.source_name()
+            source, categories, source_name = dialog.source_project(), dialog.categories(), dialog.source_name()
         if source is None or not categories:
             return None
-        repeated = ts.plan(source, self.doc.ifc, categories).repeated_names()
+        repeated = ts.plan(source, self.doc, categories).repeated_names()
         replace = False
         if repeated:
             answer = answer or self._ask_repeated(repeated)

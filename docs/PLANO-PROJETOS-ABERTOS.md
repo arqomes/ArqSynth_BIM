@@ -280,6 +280,9 @@ elementos já vieram neste passo.
 
 ### Passo 5 — 0.649 Transferir normas do projeto (2/2): vistas, gráficos e definições
 
+**Feito na 0.649.** As definições que são uma só, quando este projeto ainda está com as do programa, vêm mesmo com
+«Novo apenas».
+
 Mais categorias na mesma janela:
 
 - estilos de vista e modelos de vista (com as suas regras gráficas; um modelo traz o estilo de vista que usa);

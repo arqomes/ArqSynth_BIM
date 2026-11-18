@@ -3085,6 +3085,10 @@ def _transfer_flow():
     bim_actions.save_type(doc, catalog.opening("t:piv", "door", "Porta pivotante 100", "Pivot door 100", 1.0, 2.4,
                                                joinery.door("left")))
     pump(200)
+    from arqbim.model import view_templates as templates_model             # (0.649: beside the IFC)
+    doc.set_title_block({"project": "Obra das normas", "client": "Gabinete A"})
+    doc.set_templates([templates_model.ViewTemplate(name="Planta de obra A", cut_height=1.4)])
+    pump(200)
     path_a = os.path.join(docs, "Normas A.ifc")
     win.save_to(path_a)
     a_ifc = doc.ifc
@@ -3141,12 +3145,23 @@ def _transfer_flow():
     pump(400)
     replaced = summary is not None and summary.replaced.get("walls") == 1 and \
         abs(doc.ifc.wall_params(wall)[2] - 0.30) < 1e-4 and "substituído" in win.last_message
+    # (0.649) the project's information and a view template from A (behind): the views' and sheets' standards
+    a_doc = win.projects.behind()[0].doc if win.projects.behind() else None
+    summary = win.transfer_standards(source=a_doc, categories={"title_block", "view_templates"}, answer="new")
+    pump(300)
+    beside = summary is not None and doc.title_block.get("project") == "Obra das normas" and \
+        [tpl.name for tpl in doc.templates] == ["Planta de obra A"]
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    beside = beside and not doc.title_block.get("project") and doc.templates == []
     on_disk = win.read_standards_file(path_a)
     dialog = win.transfer_dialog()
     if on_disk is not None:
         dialog.add_source(*on_disk)
     from_file = on_disk is not None and dialog.source_name() == "Normas A.ifc" and dialog.source_ifc() is not a_ifc \
-        and len(dialog.sources) == 2
+        and len(dialog.sources) == 2 and \
+        any(r.startswith("Informações do projeto (carimbo)  (1)") for r in dialog.rows()) and \
+        any(r.startswith("Modelos de vista  (1)") for r in dialog.rows())
     dialog.close()
     untouched = tuple(len(a_ifc.file.by_type(c)) for c in ("IfcWallType", "IfcDoorType", "IfcMaterial")) == a_counts
     win.set_discipline("architecture")
@@ -3154,11 +3169,11 @@ def _transfer_flow():
         win.close_project_behind(slot, ask=False)
     doc.modified = False
     pump(200)
-    check("transferir_normas", on_ribbon and listed and picked and new_only and undone and replaced and from_file and
-          untouched,
-          "fita={} lista={} {} escolha={} novo_apenas={} {} desfeito={} substituir={} ficheiro={} A_intacto={} "
-          "barra={!r}".format(on_ribbon, listed, rows, picked, new_only, seen, undone, replaced, from_file, untouched,
-                               win.last_message))
+    check("transferir_normas", on_ribbon and listed and picked and new_only and undone and replaced and beside and
+          from_file and untouched,
+          "fita={} lista={} {} escolha={} novo_apenas={} {} desfeito={} substituir={} carimbo_e_modelo={} ficheiro={} "
+          "A_intacto={} barra={!r}".format(on_ribbon, listed, rows, picked, new_only, seen, undone, replaced, beside,
+                                           from_file, untouched, win.last_message))
 
 
 def view_tabs_flow():

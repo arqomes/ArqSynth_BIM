@@ -9,12 +9,13 @@ from ..model import transfer_standards as ts
 
 
 class TransferDialog(QtWidgets.QDialog):
-    def __init__(self, parent, target_name, target_ifc, sources, open_file=None):
-        """sources: [(name, its IFC model)] of the other projects open; open_file(): a file chosen and read — (its
-        name, its IFC model), or None — for «Ficheiro no disco…»."""
+    def __init__(self, parent, target_name, target, sources, open_file=None):
+        """target: the project in front (its Document); sources: [(name, the project)] of the other projects open
+        (their parked Documents); open_file(): a file chosen and read — (its name, a transfer_standards.Source), or
+        None — for «Ficheiro no disco…»."""
         super().__init__(parent)
         self.setWindowTitle(t("transfer.title"))
-        self.target_ifc = target_ifc
+        self.target = target
         self.sources = list(sources)
         self._open_file = open_file
         box = QtWidgets.QVBoxLayout(self)
@@ -80,9 +81,14 @@ class TransferDialog(QtWidgets.QDialog):
         self._fill_sources(len(self.sources) - 1)
         self._show_counts()
 
-    def source_ifc(self):
+    def source_project(self):
+        """The project chosen to copy from (a Document or a transfer_standards.Source), or None."""
         k = self.source_box.currentIndex()
         return self.sources[k][1] if 0 <= k < len(self.sources) else None
+
+    def source_ifc(self):
+        project = self.source_project()
+        return ts._ifc(project) if project is not None else None
 
     def source_name(self):
         k = self.source_box.currentIndex()
@@ -91,7 +97,7 @@ class TransferDialog(QtWidgets.QDialog):
     # ------------------------------------------------------------ the categories
 
     def _show_counts(self):
-        src = self.source_ifc()
+        src = self.source_project()
         for k in range(self.list.count()):
             item = self.list.item(k)
             c = item.data(QtCore.Qt.ItemDataRole.UserRole)
@@ -100,7 +106,7 @@ class TransferDialog(QtWidgets.QDialog):
                 item.setText(name)
                 continue
             found = ts.items(src, c)
-            have = ts.existing(self.target_ifc, c)
+            have = ts.existing(self.target, c)
             repeated = sum(it.name in have for it in found)
             if not found:
                 item.setText(t("transfer.row_none", name=name))

@@ -25,9 +25,64 @@ PATTERNS, MATERIALS, RAILINGS, ELEMENT_TYPES = "patterns", "materials", "railing
 TYPE_GROUPS = {"walls": ("wall",), "slabs": ("slab",), "roofs": ("roof",), "structure": ("column", "beam", "member"),
                "footings": ("footing", "pile"), "services": ("pipe", "duct", "conduit"), "doors": ("door",),
                "windows": ("window",)}
+# (0.649) kept beside the IFC (the .arqsynthbim): the views' styles and templates, the paper's pens and hatches, the
+# dimensions' style, the schedules, the project's information on the sheets, the grid's settings
+VIEW_STYLES, TEMPLATES, GRAPHIC, DIMS = "view_styles", "view_templates", "graphic_style", "dim_style"
+SCHEDULES, TITLE, GRID = "schedules", "title_block", "grid_settings"
+DOC_CATEGORIES = (VIEW_STYLES, TEMPLATES, GRAPHIC, DIMS, SCHEDULES, TITLE, GRID)
+# (0.649) settings kept in the IFC: the verification's (country, use, works, zones), the structural ones, the
+# keynotes' table, the programme of needs
+VERIFY, STRUCTURAL, KEYNOTES, PROGRAM = "verify_settings", "structural_settings", "keynotes", "room_program"
+IFC_SETTINGS = (VERIFY, STRUCTURAL, KEYNOTES, PROGRAM)
+SINGLE = (GRAPHIC, DIMS, TITLE, GRID, VERIFY, STRUCTURAL, KEYNOTES, PROGRAM)    # one setting: replaced or not
 # the categories, in the order they are written (what an item needs comes before it)
 CATEGORIES = (PATTERNS, MATERIALS, "walls", "slabs", "roofs", "structure", "footings", "services", "doors",
-              "windows", RAILINGS, ELEMENT_TYPES)
+              "windows", RAILINGS, ELEMENT_TYPES) + DOC_CATEGORIES + IFC_SETTINGS
+DOC_DATA = ("view_styles", "templates", "view_templates", "graphic_style", "dim_style", "schedule_defs",
+            "title_block", "grid_settings")
+
+
+class Source:
+    """(0.649) A project read for its standards from a file (not opened as a project): its IFC and what is kept beside
+    it (read from its .arqsynthbim; a model with no file: the program's defaults)."""
+
+    def __init__(self, ifc):
+        from . import document as document_model
+        from . import dimensions as dims_model
+        from . import graphic_styles as styles_model
+        self.ifc = ifc
+        self.view_styles, self.templates, self.view_templates, self.schedule_defs = [], [], {}, []
+        self.graphic_style, self.dim_style = styles_model.defaults(), dict(dims_model.STYLE_DEFAULTS)
+        self.title_block, self.grid_settings = {}, dict(document_model.GRID_DEFAULTS)
+        path = getattr(ifc, "path", None)
+        if path:
+            side = document_model.sidecar_path(path)
+            self.templates, self.view_templates = document_model._read_templates(side)
+            self.view_styles = document_model._read_view_styles(side)
+            self.graphic_style = document_model._read_graphic_style(side)
+            self.dim_style = document_model._read_dim_style(side)
+            self.schedule_defs = document_model._read_schedule_defs(side)
+            self.title_block = document_model._read_title_block(side)
+            self.grid_settings = document_model._read_grid_settings(side)
+
+
+def _ifc(project):
+    """The IFC model of a Document, a Source — or the model itself."""
+    return project if hasattr(project, "file") and hasattr(project, "by_guid") else project.ifc
+
+
+def _data(project):
+    """What is kept beside the IFC: the Document's or the Source's — a bare model's read from its file."""
+    if hasattr(project, "file") and hasattr(project, "by_guid"):
+        kept = getattr(project, "_standards_source", None)
+        if kept is None:
+            kept = Source(project)
+            try:
+                project._standards_source = kept
+            except AttributeError:
+                pass
+        return kept
+    return project
 
 
 @dataclass
@@ -86,10 +141,13 @@ def _shown(spec, language):
 
 # ------------------------------------------------------------ what a project has
 
-def items(ifc, category, language=None):
-    """The items of a category in a project's IFC (the other project's): [Item] — its own (not the catalogue's as it
-    is: this project has those too)."""
+def items(project, category, language=None):
+    """The items of a category in a project (the other project): [Item] — its own (not the catalogue's as it is: this
+    project has those too). `project`: a Document, a Source or an IfcModel."""
     language = language or lang()
+    ifc = _ifc(project)
+    if category in DOC_CATEGORIES or category in IFC_SETTINGS:
+        return _setting_items(project, category, language)
     if category == PATTERNS:
         return [Item(PATTERNS, p.key, p, p.key) for p in ifc.patterns()]
     if category == MATERIALS:
@@ -126,9 +184,12 @@ def _pattern_keys(material):
     return [k for k in keys if k and k not in core_patterns._BUILTIN and k != core_patterns.SOLID]
 
 
-def existing(ifc, category, language=None):
+def existing(project, category, language=None):
     """The names a project (this one, in front) has in a category — its own, and the catalogue's it draws with."""
     language = language or lang()
+    ifc = _ifc(project)
+    if category in DOC_CATEGORIES or category in IFC_SETTINGS:
+        return _setting_names(project, category, language)
     if category == PATTERNS:
         from ..core import patterns as core_patterns
         return {p.key for p in ifc.patterns()} | set(core_patterns._BUILTIN)
@@ -151,15 +212,15 @@ def existing(ifc, category, language=None):
     raise KeyError(category)
 
 
-def plan(source_ifc, target_ifc, categories, language=None):
-    """What a transfer of these categories from `source_ifc` into `target_ifc` brings: the items of each, those whose
+def plan(source, target, categories, language=None):
+    """What a transfer of these categories from `source` into `target` (each a Document, a Source or an IfcModel) brings: the items of each, those whose
     name the target has already (repeated) and, in the categories not ticked, only what the ticked ones need and the
     target has not got."""
     language = language or lang()
     ticked = tuple(c for c in CATEGORIES if c in categories)
     out = Plan(ticked=ticked)
     for c in ticked:
-        out.items[c] = items(source_ifc, c, language)
+        out.items[c] = items(source, c, language)
     for _round in range(2):                         # (a type needs a material, which needs a pattern)
         wanted = {}
         for c, its in list(out.items.items()):
@@ -168,11 +229,11 @@ def plan(source_ifc, target_ifc, categories, language=None):
                     if need_c not in ticked:
                         wanted.setdefault(need_c, set()).add(need_key)
         for need_c, keys in wanted.items():
-            have = existing(target_ifc, need_c, language)
-            out.items[need_c] = [it for it in items(source_ifc, need_c, language)
+            have = existing(target, need_c, language)
+            out.items[need_c] = [it for it in items(source, need_c, language)
                                  if it.key in keys and it.name not in have]
     for c, its in out.items.items():
-        have = existing(target_ifc, c, language)
+        have = existing(target, c, language)
         out.repeated[c] = [it for it in its if it.name in have]
     return out
 
@@ -204,13 +265,16 @@ def _type_named(ifc, kind, name):
     return next((t_ for t_ in ifc.file.by_type(project_types.CLASSES[kind]) if t_.Name == name), None)
 
 
-def transfer(doc, source_ifc, categories, replace=False, label=None):
-    """The categories ticked brought from `source_ifc` into the project in front (`doc`), in one undo step.
-    `replace`: the repeated items of the ticked categories made as the other project's (Substituir), else left as
-    they are (Novo apenas). What the types need comes only when this project has not got it. Returns a Summary."""
+def transfer(doc, source, categories, replace=False, label=None):
+    """The categories ticked brought from `source` (a Document, a Source or an IfcModel) into the project in front
+    (`doc`), in one undo step. `replace`: the repeated items of the ticked categories made as the other project's
+    (Substituir), else left as they are (Novo apenas). What the types need comes only when this project has not got
+    it. Returns a Summary."""
     from . import bim
+    from .document import JoinedCommand
     language = lang()
-    p = plan(source_ifc, doc.ifc, categories, language)
+    source_ifc = _ifc(source)
+    p = plan(source, doc, categories, language)
     summary = Summary()
     repeated = {c: {id(it) for it in its} for c, its in p.repeated.items()}
     # the elements whose shape follows what is replaced (worked out before: the command keeps them to draw again)
@@ -233,24 +297,38 @@ def transfer(doc, source_ifc, categories, replace=False, label=None):
     def count(where, c):
         where[c] = where.get(c, 0) + 1
 
+    def chosen(c):
+        """The items of category c to write: (item, repeated?) — a repeated one only when replacing it."""
+        out = []
+        for it in p.items.get(c, ()):
+            is_repeated = id(it) in repeated.get(c, set())
+            if is_repeated and not (replace and c in p.ticked):
+                count(summary.kept, c)
+                continue
+            out.append((it, is_repeated))
+            count(summary.replaced if is_repeated else summary.added, c)
+        return out
+
+    ifc_writes = [(c, chosen(c)) for c in CATEGORIES if c not in DOC_CATEGORIES]
+    doc_writes = [(c, chosen(c)) for c in DOC_CATEGORIES]
+    ifc_writes = [(c, w) for c, w in ifc_writes if w]
+    doc_writes = [(c, w) for c, w in doc_writes if w]
+
     def action(ifc):
         made = []
         with _borrowed(source_ifc, ifc):
-            for c in CATEGORIES:
-                for it in p.items.get(c, ()):
-                    is_repeated = id(it) in repeated.get(c, set())
-                    if is_repeated and not (replace and c in p.ticked):
-                        count(summary.kept, c)
-                        continue
+            for c, writes in ifc_writes:
+                for it, is_repeated in writes:
                     made += _write(ifc, c, it, is_repeated, language)
-                    count(summary.replaced if is_repeated else summary.added, c)
         cmd.changed += [g for g in made if g not in cmd.changed]
         return summary
 
-    cmd = IfcCommand(label or t("cmd.transfer_standards"), action, changed=changed)
-    if not any(p.items.values()):
+    label = label or t("cmd.transfer_standards")
+    cmd = IfcCommand(label, action, changed=changed)
+    steps = ([cmd] if ifc_writes else []) + ([_DocStandards(label, doc_writes)] if doc_writes else [])
+    if not steps:
         return summary
-    doc.execute(cmd)
+    doc.execute(JoinedCommand(steps, label) if len(steps) > 1 else steps[0])
     return summary
 
 
@@ -290,8 +368,192 @@ def _write(ifc, category, it, is_repeated, language):
                     element_types_model.KINDS[kind].apply(ifc, g, values, language)
                     out.append(g)
             return out
-        from ..ifc.element_types import TYPE_CLASS
+        from ..ifc.element_types import TYPE_CLASS  # noqa: F811 (kept here: only this branch needs it)
         element_class = next((e for e, tc in TYPE_CLASS.items() if tc == type_class), "IfcBuildingElementProxy")
         ifc.add_element_type(kind, it.name, values, element_class)
         return []
+    if category == VERIFY:
+        ifc.set_verify_settings(dict(it.value))
+        return []
+    if category == STRUCTURAL:
+        ifc.set_structural_settings(it.value)
+        return []
+    if category == KEYNOTES:
+        before = {code for code in ifc.keynote_table()}
+        ifc.set_keynote_table(dict(it.value))
+        return [g for g in _keynoted(ifc, set(it.value) | before)]
+    if category == PROGRAM:
+        building, needs, rules = it.value
+        ifc.set_room_program(needs, building or "", rules)
+        return []
     raise KeyError(category)
+
+
+def _keynoted(ifc, codes):
+    """The elements given one of these keynote codes (their text follows the table's)."""
+    keyed = getattr(ifc, "keynoted_elements", None)
+    return list(keyed(codes)) if keyed is not None else []
+
+
+# ------------------------------------------------------------ (0.649) the settings and what is kept beside the IFC
+
+def _single_value(project, category):
+    """A one-setting category's value in a project, and whether it is the project's own (not the program's
+    defaults: one at the defaults is not «there» — copied even with «Novo apenas»)."""
+    from ..core import actions
+    from . import dimensions as dims_model
+    from . import graphic_styles as styles_model
+    from . import sheets as sheets_model
+    from .document import GRID_DEFAULTS
+    ifc, data = _ifc(project), _data(project)
+    if category == GRAPHIC:
+        value = styles_model.clean(getattr(data, "graphic_style", None))
+        return value, value != styles_model.DEFAULTS
+    if category == DIMS:
+        value = dims_model.clean_style(getattr(data, "dim_style", None))
+        return value, value != dims_model.clean_style(dims_model.STYLE_DEFAULTS)
+    if category == GRID:
+        value = dict(getattr(data, "grid_settings", None) or GRID_DEFAULTS)
+        return value, value != dict(GRID_DEFAULTS)
+    if category == TITLE:
+        block = getattr(data, "title_block", None) or {}
+        value = {k: v for k, v in block.items() if k != sheets_model.COMPANY_KEY}
+        return value, any(v for v in value.values())
+    if category == VERIFY:
+        value = ifc.verify_settings() if hasattr(ifc, "verify_settings") else {}
+        return value, bool(value)
+    if category == STRUCTURAL:
+        value = ifc.structural_settings() if hasattr(ifc, "structural_settings") else actions.Settings()
+        return value, value != actions.Settings()
+    if category == KEYNOTES:
+        value = ifc.keynote_table() if hasattr(ifc, "keynote_table") else {}
+        return value, bool(value)
+    if category == PROGRAM:
+        value = ifc._program() if hasattr(ifc, "_program") else (None, [], [])
+        return value, bool(value[0] or value[1] or value[2])
+    raise KeyError(category)
+
+
+def _setting_items(project, category, language):
+    """The items of a category kept beside the IFC (styles, templates, schedules: one each) or of a setting (one, its
+    category's name — only when the project has its own)."""
+    data = _data(project)
+    from .view_styles import BUILTIN
+    if category == VIEW_STYLES:
+        return [Item(VIEW_STYLES, s.name, s, s.uid) for s in getattr(data, "view_styles", ())]
+    if category == TEMPLATES:
+        return [Item(TEMPLATES, tpl.name, tpl, tpl.uid,
+                     ((VIEW_STYLES, tpl.style),) if tpl.style and tpl.style not in BUILTIN else ())
+                for tpl in getattr(data, "templates", ())]
+    if category == SCHEDULES:
+        return [Item(SCHEDULES, d.name, d, d.uid) for d in getattr(data, "schedule_defs", ())]
+    value, own = _single_value(project, category)
+    return [Item(category, t("transfer.cat." + category), value, category)] if own else []
+
+
+def _setting_names(project, category, language):
+    data = _data(project)
+    if category == VIEW_STYLES:
+        return {s.name for s in getattr(data, "view_styles", ())}
+    if category == TEMPLATES:
+        return {tpl.name for tpl in getattr(data, "templates", ())}
+    if category == SCHEDULES:
+        return {d.name for d in getattr(data, "schedule_defs", ())}
+    _value, own = _single_value(project, category)
+    return {t("transfer.cat." + category)} if own else set()
+
+
+class _DocStandards:
+    """(0.649) What is kept beside the IFC — the views' styles and templates, the paper's style, the dimensions'
+    style, the schedules, the title block's project fields, the grid's settings — written into the project in front,
+    as one undo step (its state before and after, put back)."""
+
+    def __init__(self, label, writes):
+        self.label, self.writes = label, writes
+        self._before = self._after = None
+        self.result = None
+
+    @staticmethod
+    def _state(doc):
+        import copy
+        return {k: copy.deepcopy(getattr(doc, k)) for k in DOC_DATA}
+
+    @staticmethod
+    def _put(doc, state):
+        import copy
+        for k, v in state.items():
+            setattr(doc, k, copy.deepcopy(v))
+
+    def do(self, doc):
+        if self._after is None:
+            self._before = self._state(doc)
+            self._apply(doc)
+            self._after = self._state(doc)
+        else:
+            self._put(doc, self._after)
+        self._tell(doc)
+
+    def undo(self, doc):
+        self._put(doc, self._before)
+        self._tell(doc)
+
+    @staticmethod
+    def _tell(doc):
+        from .document import GRID_CHANGED
+        doc.schedules_changed()                   # (the views, the templates, the schedules: the panels look again)
+        doc.dimensions_changed()                  # (the views and sheets drawn again: pens, hatches, dimensions)
+        doc._changed.add(GRID_CHANGED)
+        doc.modified = True
+
+    def _apply(self, doc):
+        import copy
+        from . import schedules as schedules_model
+        from . import sheets as sheets_model
+        styles_map = {}                           # the other project's view style uid -> its uid here
+        for c, writes in self.writes:
+            for it, is_repeated in writes:
+                if c == VIEW_STYLES:
+                    mine = next((s for s in doc.view_styles if s.name == it.name), None)
+                    uid = mine.uid if mine is not None else (
+                        it.value.uid if all(s.uid != it.value.uid for s in doc.view_styles) else uuid.uuid4().hex)
+                    style = replaced(it.value, uid=uid)
+                    doc.view_styles = [style if s is mine else s for s in doc.view_styles] if mine is not None \
+                        else list(doc.view_styles) + [style]
+                    styles_map[it.value.uid] = uid
+                elif c == TEMPLATES:
+                    tpl = copy.deepcopy(it.value)
+                    if tpl.style:                 # (its style: the one of that name here, else the one just brought)
+                        if tpl.style in styles_map:
+                            tpl.style = styles_map[tpl.style]
+                        elif all(s.uid != tpl.style for s in doc.view_styles):
+                            from .view_styles import BUILTIN
+                            tpl.style = tpl.style if tpl.style in BUILTIN else None
+                    mine = next((x for x in doc.templates if x.name == it.name), None)
+                    if mine is not None:
+                        tpl.uid = mine.uid        # (the views given it keep it)
+                        doc.templates = [tpl if x is mine else x for x in doc.templates]
+                    else:
+                        if any(x.uid == tpl.uid for x in doc.templates):
+                            tpl.uid = uuid.uuid4().hex
+                        doc.templates = list(doc.templates) + [tpl]
+                elif c == SCHEDULES:
+                    d = schedules_model.def_from_dict(schedules_model.def_to_dict(it.value))
+                    mine = next((x for x in doc.schedule_defs if x.name == it.name), None)
+                    if mine is not None:
+                        d.uid = mine.uid
+                        doc.schedule_defs = [d if x is mine else x for x in doc.schedule_defs]
+                    else:
+                        if any(x.uid == d.uid for x in doc.schedule_defs):
+                            d.uid = uuid.uuid4().hex
+                        doc.schedule_defs = list(doc.schedule_defs) + [d]
+                elif c == GRAPHIC:
+                    doc.graphic_style = copy.deepcopy(it.value)
+                elif c == DIMS:
+                    doc.dim_style = dict(it.value)
+                elif c == GRID:
+                    doc.grid_settings = dict(it.value)
+                elif c == TITLE:
+                    block = dict(it.value)
+                    if sheets_model.COMPANY_KEY in doc.title_block:     # (the company's own block stays)
+                        block[sheets_model.COMPANY_KEY] = copy.deepcopy(doc.title_block[sheets_model.COMPANY_KEY])
+                    doc.title_block = block

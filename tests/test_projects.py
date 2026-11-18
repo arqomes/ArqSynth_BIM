@@ -337,5 +337,66 @@ class TransferStandards(unittest.TestCase):
         self.assertAlmostEqual(b.ifc.wall_params(wall)[2], 0.11, places=4)
 
 
+class TransferViewsAndSettings(unittest.TestCase):
+    """(0.649) What is kept beside the IFC and the settings in it: A's view style and its template (the template's
+    style comes along), a schedule, the paper's hatches, the dimensions' style, the project's fields of the title block,
+    the verification's settings and the keynotes; B's template of the same name kept (Novo apenas) or made as A's,
+    keeping its uid (Substituir); the company block of B's title block stays; all undone in one step."""
+
+    def _two(self):
+        import copy
+        from arqbim.model import graphic_styles as styles_model
+        from arqbim.model import schedules as schedules_model
+        from arqbim.model import view_styles, view_templates
+        from arqbim.model.document import Document
+        a, b = Document(), Document()
+        style = view_styles.ViewStyle(name="Estilo de obra", faces="white")
+        a.view_styles = [style]
+        a.templates = [view_templates.ViewTemplate(name="Planta de obra", cut_height=1.5, style=style.uid)]
+        a.schedule_defs = [schedules_model.ScheduleDef(name="Paredes de A", category="walls", fields=["name"])]
+        a.graphic_style = copy.deepcopy(styles_model.defaults())
+        a.graphic_style["hatches"]["concrete"]["fill"] = "#123456"
+        a.dim_style = dict(a.dim_style, text=3.5)
+        a.title_block = {"project": "Moradia Silva", "client": "Ana Silva"}
+        a.ifc.set_verify_settings({"country": "PT", "use": "habitacao"})
+        a.ifc.set_keynote_table({"A1": "Reboco areado"})
+        b.templates = [view_templates.ViewTemplate(name="Planta de obra", cut_height=1.1)]
+        b.title_block = {"project": "", "company": {"items": []}}
+        return a, b
+
+    def test_new_only_and_replace(self):
+        from arqbim.model import transfer_standards as ts
+        a, b = self._two()
+        b_uid = b.templates[0].uid
+        cats = {"view_templates", "schedules", "graphic_style", "dim_style", "title_block", "verify_settings",
+                "keynotes"}
+        p = ts.plan(a, b, cats)
+        self.assertEqual(p.repeated_names(), [("view_templates", "Planta de obra")])
+        self.assertEqual([it.name for it in p.items["view_styles"]], ["Estilo de obra"])    # (the template's style)
+        summary = ts.transfer(b, a, cats, replace=False)
+        self.assertEqual(summary.kept.get("view_templates"), 1)
+        self.assertEqual([tpl.cut_height for tpl in b.templates], [1.1])                  # (B's kept)
+        self.assertEqual([s.name for s in b.view_styles], ["Estilo de obra"])
+        self.assertEqual([d.name for d in b.schedule_defs], ["Paredes de A"])
+        self.assertEqual(b.graphic_style["hatches"]["concrete"]["fill"], "#123456")
+        self.assertEqual(b.dim_style["text"], 3.5)
+        self.assertEqual(b.title_block["project"], "Moradia Silva")
+        self.assertIn("company", b.title_block)                                            # (B's company block)
+        self.assertEqual(b.ifc.verify_settings().get("country"), "PT")
+        self.assertEqual(b.ifc.keynote_table(), {"A1": "Reboco areado"})
+        b.undo()                                                                           # (one step, all of it)
+        self.assertEqual(b.view_styles, [])
+        self.assertEqual(b.schedule_defs, [])
+        self.assertEqual(b.title_block.get("project"), "")
+        self.assertEqual(b.ifc.verify_settings(), {})
+        self.assertEqual(b.ifc.keynote_table(), {})
+        summary = ts.transfer(b, a, {"view_templates"}, replace=True)
+        self.assertEqual(summary.replaced.get("view_templates"), 1)
+        tpl = b.templates[0]
+        self.assertEqual((len(b.templates), tpl.uid, tpl.cut_height), (1, b_uid, 1.5))    # (its uid kept)
+        self.assertEqual(tpl.style, b.view_styles[0].uid)                                  # (its style, brought)
+        self.assertEqual((a.templates[0].cut_height, len(a.view_styles)), (1.5, 1))         # (A not changed)
+
+
 if __name__ == "__main__":
     unittest.main()

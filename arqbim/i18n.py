@@ -105,6 +105,18 @@ _STRINGS = {
     "transfer.cat.windows": ("Tipos de janelas", "Window types"),
     "transfer.cat.railings": ("Tipos de guarda-corpos", "Railing types"),
     "transfer.cat.element_types": ("Tipos dos outros elementos", "Other elements' types"),
+    # (0.649) what is kept beside the IFC, and the settings in it
+    "transfer.cat.view_styles": ("Estilos de vista", "View styles"),
+    "transfer.cat.view_templates": ("Modelos de vista", "View templates"),
+    "transfer.cat.graphic_style": ("Estilos de objetos (penas e tramas)", "Object styles (pens and hatches)"),
+    "transfer.cat.dim_style": ("Estilo das cotas", "Dimension style"),
+    "transfer.cat.schedules": ("Definições das tabelas", "Schedule definitions"),
+    "transfer.cat.title_block": ("Informações do projeto (carimbo)", "Project information (title block)"),
+    "transfer.cat.grid_settings": ("Definições da grelha", "Grid settings"),
+    "transfer.cat.verify_settings": ("Definições da verificação", "Verification settings"),
+    "transfer.cat.structural_settings": ("Definições estruturais", "Structural settings"),
+    "transfer.cat.keynotes": ("Tabela de notas-chave", "Keynote table"),
+    "transfer.cat.room_program": ("Programa de necessidades", "Room programme"),
     # (0.647) the projects' tabs, and the start page's list
     "ptabs.not_saved": ("Ainda não gravado", "Not saved yet"),
     "ptabs.close": ("Fechar projeto", "Close project"),

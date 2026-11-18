@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.649.0 — 2026-11-18
+
+- **Transferir normas do projeto, 2.ª parte** (passo 5 de `docs/PLANO-PROJETOS-ABERTOS.md`). Juntam-se à mesma janela
+  as normas das vistas e das folhas e as definições do projeto:
+  - **Estilos de vista** e **Modelos de vista**. Um modelo traz o estilo de vista que usa. Se o modelo for
+    substituído, as vistas que já o usavam continuam com ele;
+  - **Estilos de objetos (penas e tramas)** e **Estilo das cotas**;
+  - **Definições das tabelas**;
+  - **Informações do projeto (carimbo)**: os campos do projeto (obra, cliente, local, autor, fase). O bloco da
+    empresa deste projeto fica como estava;
+  - **Definições da grelha**, **Definições da verificação** (país, uso, tipo de obra, zonas), **Definições
+    estruturais**, **Tabela de notas-chave** e **Programa de necessidades**.
+- As definições que são uma só (o estilo das cotas, as da verificação…) contam como «já existe» quando este projeto
+  já tem as suas. Se este projeto ainda estiver com as do programa, vêm mesmo com «Novo apenas».
+- **Ficheiro no disco…** passa a ler também o que está gravado ao lado do IFC (o `.arqsynthbim`): os modelos de
+  vista, o carimbo, as tabelas…
+- Continua a ser **tudo num só passo de desfazer**, tanto o que fica no IFC como o que fica ao lado.
+- Testes: `tests/test_projects.py` (1 teste novo) e a verificação `transferir_normas`, que passa a trazer o carimbo e
+  um modelo de vista.
+
 ## 0.648.0 — 2026-11-18
 
 - **Transferir normas do projeto** (passo 4 de `docs/PLANO-PROJETOS-ABERTOS.md`), como no Revit. Está em **Gerenciar ▸
