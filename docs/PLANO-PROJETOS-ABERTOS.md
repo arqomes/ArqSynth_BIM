@@ -326,7 +326,7 @@ projeto»), não no «Editar tipo».
 
 **Plano completo (0.645–0.651).** Ficou por fazer:
 - as telhas próprias (tipos com forma) na Transferir normas;
-- copiar cotas e anotações entre projetos;
+- ~~copiar cotas e anotações entre projetos~~ — feito na 0.652, a pedido do dono;
 - guardar as juntas e os lotes da vista 3D com o projeto que fica atrás, para a troca ser instantânea em projetos
   grandes.
 

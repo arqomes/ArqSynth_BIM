@@ -129,6 +129,18 @@ _STRINGS = {
                          " {n} type(s) with the same name: this project's kept ({names})."),
     "paste.source_gone": ("O projeto de onde copiou já foi fechado: copie de novo.",
                           "The project you copied from was closed: copy again."),
+    # (0.652) the dimensions and drawings copied too
+    "info.clip_notes": (" (com {n} cota(s) e anotação(ões))", " (with {n} dimension(s) and drawing(s))"),
+    "paste.notes": (" Com {n} cota(s) e anotação(ões), presas aos elementos colados.",
+                    " With {n} dimension(s) and drawing(s), tied to the elements pasted."),
+    "paste.notes_skipped": (" {n} ficaram de fora: a vista delas não existe neste projeto (um corte com outro nome).",
+                            " {n} left out: their view is not in this project (a section of another name)."),
+    "paste.notes_none": ("As cotas e anotações copiadas não têm vista neste projeto (um corte com outro nome).",
+                         "The dimensions and drawings copied have no view in this project (a section of another name)."),
+    "paste.notes_here": ("As cotas e anotações copiadas colam-se noutro projeto aberto. Neste projeto, use Copiar "
+                         "(C) na própria vista.",
+                         "The dimensions and drawings copied are pasted in another open project. In this one, use "
+                         "Copy (C) in the view itself."),
     "act.paste_same_place": ("Colar no mesmo lugar", "Paste in the same place"),
     "tip.paste_same_place_key": ("Ctrl+Alt+V: colar no mesmo lugar onde estava (também de outro projeto aberto).",
                                  "Ctrl+Alt+V: paste in the same place it was (also from another open project)."),

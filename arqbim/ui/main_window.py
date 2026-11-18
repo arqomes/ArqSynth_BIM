@@ -1,6 +1,7 @@
 """Main window: 3D view, toolbar, menus, status bar with the Measurements box,
 properties panel, IFC open/save and BIM classification."""
 
+import copy
 import dataclasses
 import gc
 import logging
@@ -3829,7 +3830,11 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.373) loose lines / faces picked alone: copied as they are now (sketches of their own)
         alone = [] if ids else (parts.line_copies(self.doc, self.viewport.line_selection)
                                 + parts.face_copies(self.doc, self.viewport.face_selection))
-        if not ids and not alone:
+        # (0.652) the dimensions and the drawings (lines, regions, texts…) picked: copies of them, to paste in another
+        # project open — tied there to the elements pasted with them
+        notes = {"anns": [copy.deepcopy(a) for a in self.viewport.selected_annotations if a in self.doc.annotations],
+                 "dims": [copy.deepcopy(d) for d in self.viewport.selected_dims if d in self.doc.dimensions]}
+        if not ids and not alone and not notes["anns"] and not notes["dims"]:
             self._ask(self.act_copy_clip, "pick.copy_clip", lambda i: self.doc.get(i) is not None,
                       self.copy_to_clipboard)
             return []
@@ -3840,9 +3845,19 @@ class MainWindow(QtWidgets.QMainWindow):
                 w = (v @ obj.matrix[:3, :3].T + obj.matrix[:3, 3]).min(axis=0)
                 low = w if low is None else np.minimum(low, w)
         # (0.650: and the project it was copied in — pasted in another one, it comes from there)
-        self._clipboard = (list(ids), low if low is not None else np.zeros(3), alone, self.projects.front)
-        self.message(t("info.clip_copied", n=len(ids) or len(alone)))
-        return ids or alone
+        self._clipboard = (list(ids), low if low is not None else np.zeros(3), alone, self.projects.front, notes)
+        n_notes = len(notes["anns"]) + len(notes["dims"])
+        text = t("info.clip_copied", n=len(ids) or len(alone) or n_notes)
+        if n_notes and (ids or alone):
+            text += t("info.clip_notes", n=n_notes)
+        self.message(text)
+        return ids or alone or notes["anns"] + notes["dims"]
+
+    def _clip_notes(self):
+        """(0.652) The dimensions and drawings copied with the clipboard: ([Annotation], [Dimension]) — copies."""
+        clip = self._clipboard
+        notes = clip[4] if clip and len(clip) > 4 else None
+        return (list(notes["anns"]), list(notes["dims"])) if notes else ([], [])
 
     def _clip_source(self):
         """(0.650) The project behind the clipboard was filled in (pasting here brings from there), or None when it
@@ -3862,13 +3877,14 @@ class MainWindow(QtWidgets.QMainWindow):
         src = slot.doc
         name = self.project_label(slot)
         ids, base, alone = self._clipboard[0], self._clipboard[1], self._clipboard[2]
+        anns, dims = self._clip_notes()           # (0.652)
         bim_ids = [i for i in ids if src.get(i) is not None and src.get(i).is_bim]
         sketches = [src.get(i) for i in ids if src.get(i) is not None and not src.get(i).is_bim] + list(alone or ())
         label = t("cmd.paste_from", f=" — " + name)
         self.tool.cancel()
         new = []
-        if bim_ids:
-            out = cross_paste.paste_from(self.doc, src, bim_ids, label=label)
+        if bim_ids or anns or dims:
+            out = cross_paste.paste_from(self.doc, src, bim_ids, label=label, anns=anns, dims=dims)
             if out.refused:
                 self.message(out.refused, warning=True)
                 return False
@@ -3877,13 +3893,19 @@ class MainWindow(QtWidgets.QMainWindow):
             out = cross_paste.Pasted()
         if sketches:                              # (sketches, lines, faces: copies of them, here)
             new += parts.add_copies(self.doc, sketches, [np.eye(4)], label)
-        if not new:
-            self.message(t("info.clip_gone"), warning=True)
+        if not new and not out.notes:
+            self.message(t("paste.notes_none") if anns or dims else t("info.clip_gone"), warning=True)
             return False
+        if out.notes:                             # (0.652) drawings do not follow the cursor: all where they were
+            follow = False
         # (their base point here: the two projects may be drawn from different origins — a georeferenced one)
         base = np.asarray(base, dtype=float) + np.asarray(src.ifc.origin, dtype=float) - \
             np.asarray(self.doc.ifc.origin, dtype=float)
-        text = t("paste.follow" if follow else "paste.done", n=len(new), f=name)
+        text = t("paste.follow" if follow else "paste.done", n=len(new) or out.notes, f=name)
+        if out.notes:
+            text += t("paste.notes", n=out.notes)
+        if out.notes_skipped:
+            text += t("paste.notes_skipped", n=out.notes_skipped)
         if out.same_types:
             text += t("paste.same_types", n=len(out.same_types), names=", ".join(out.same_types))
         self.viewport.set_selection(set(new))
@@ -3900,6 +3922,10 @@ class MainWindow(QtWidgets.QMainWindow):
         if source is not None:
             return self._paste_from_other(source, follow=False)
         alone = self._clipboard[2] if self._clipboard else []
+        anns, dims = self._clip_notes()
+        if self._clipboard and not self._clipboard[0] and not alone and (anns or dims):
+            self.message(t("paste.notes_here"), warning=True)           # (0.652: only drawings, in this project)
+            return []
         ids = [] if alone else self._clip_ids()
         if not (ids or alone):
             return []
@@ -3926,6 +3952,10 @@ class MainWindow(QtWidgets.QMainWindow):
         if source is not None and not self.sheet_shown():
             return bool(self._paste_from_other(source, follow=True))
         alone = self._clipboard[2] if self._clipboard else []          # (0.373) lines / faces copied alone
+        anns, dims = self._clip_notes()
+        if self._clipboard and not self._clipboard[0] and not alone and (anns or dims):
+            self.message(t("paste.notes_here"), warning=True)           # (0.652: only drawings, in this project)
+            return False
         ids = [] if alone else self._clip_ids()
         if not (ids or alone) or self.sheet_shown():
             return False

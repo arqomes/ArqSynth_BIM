@@ -1055,6 +1055,7 @@ def bim_flow():
     transfer_flow()                   # (0.648: Transferir normas do projeto)
     paste_between_flow()              # (0.650: copiar e colar entre projetos)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
+    paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
 
 def visibility_flow():
@@ -3326,6 +3327,83 @@ def _library_open_flow():
     check("biblioteca_projetos_abertos", shown and taken and loaded and undone,
           "lista={} {} trazido={} carregado={} desfeito={} barra={!r}".format(
               shown, [(r[2], r[1][1] == table) for r in listed], taken, loaded, undone, win.last_message))
+
+
+def paste_notes_flow():
+    with several_projects():
+        _paste_notes_flow()
+
+
+def _paste_notes_flow():
+    """0.652 (the owner: «copiar cotas e anotações entre projetos»): in A's plan, a wall with a door, its dimensions
+    (Cotar paredes) and a text; the wall, its dimensions and the text picked, Ctrl+C (said: with N dimensions and
+    drawings); in B (Novo), its plan, Ctrl+V: the wall and its door here, the dimensions on B's plan tied to the wall
+    pasted, the text — all in the same place (drawings do not follow the cursor), said; Ctrl+Z: all gone; only the
+    text copied, Ctrl+V in A: said to paste it in another project. Captured: 652_cotas_coladas.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import annotations as notes2d
+    from arqbim.model import bim as bim_actions
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    wall = bim_actions.add_wall(doc, np.array((1.0, 2.0, 0.0)), np.array((6.0, 2.0, 0.0)),
+                                catalog.BY_KEY["parede_alv_20"])
+    bim_actions.add_opening(doc, wall, catalog.OPENING_BY_KEY["porta_80"], bim_actions.wall_frame(doc, wall), 2.0, 1)
+    storey_a = doc.active_storey
+    win.open_view("plan", storey_a)
+    pump(300)
+    vp.set_selection({wall})
+    win.dimension_walls()
+    pump(300)
+    dims = [d for d in doc.dimensions if d.view == ("plan", storey_a)]
+    text = notes2d.Annotation(view=("plan", storey_a), kind="text", points=[np.array((2.0, 3.5, 0.0))], text="Sala A")
+    doc.execute(notes2d.AddAnnotations([text], "texto"))
+    pump(200)
+    vp.set_selection({wall})
+    vp.select_dimensions(set(dims))
+    vp.select_annotations({text})
+    pump(100)
+    win.copy_to_clipboard()
+    said_copy = "cota(s) e anotação(ões)" in win.last_message
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # B
+    pump(400)
+    storey_b = doc.active_storey
+    win.open_view("plan", storey_b)
+    pump(300)
+    key(Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    pump(600)
+    walls = [e.GlobalId for e in doc.ifc.file.by_type("IfcWall")]
+    here_dims = [d for d in doc.dimensions if d.view == ("plan", storey_b)]
+    here_ids = set(walls) | {e.GlobalId for e in doc.ifc.file.by_type("IfcDoor")}      # (the jambs: the door's)
+    pasted = len(walls) == 1 and len(doc.ifc.file.by_type("IfcDoor")) == 1 and len(here_dims) == len(dims) and \
+        all(r is None or r[0] in here_ids for d in here_dims for r in d.refs) and \
+        [a.text for a in doc.annotations] == ["Sala A"] and win.tool.name != "move" and \
+        "presas aos elementos colados" in win.last_message
+    seen = (len(walls), len(doc.ifc.file.by_type("IfcDoor")), len(here_dims), len(dims),
+            [a.text for a in doc.annotations], win.tool.name, win.last_message,
+            [tuple(r[0] if r else None for r in d.refs) for d in here_dims], walls)
+    win.grab().save(os.path.join(OUT, "652_cotas_coladas.png"))
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    undone = not doc.ifc.file.by_type("IfcWall") and not doc.dimensions and not doc.annotations
+    a_slot = win.projects.behind()[0]
+    win.switch_project(a_slot)
+    pump(400)
+    vp.set_selection(set())
+    vp.select_dimensions(set())
+    vp.select_annotations({a for a in doc.annotations if a.text == "Sala A"})
+    win.copy_to_clipboard()
+    key(Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    here_only = "noutro projeto aberto" in win.last_message
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("cotas_e_anotacoes_entre_projetos", bool(dims) and said_copy and pasted and undone and here_only,
+          "cotas={} dito={} colado={} {} desfeito={} so_aqui={} barra={!r}".format(
+              len(dims), said_copy, pasted, seen, undone, here_only, win.last_message))
 
 
 def view_tabs_flow():

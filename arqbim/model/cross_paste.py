@@ -7,7 +7,10 @@ element made of it (as Revit's — the owner's choice, said: «N tipos com o mes
 The project copied from is only read. One undo step. IfcOpenShell's append_asset copies each element; its GlobalIds,
 and those of its openings and relations, are new ones (pasted twice, two copies)."""
 
+import copy
 from dataclasses import dataclass, field
+
+import numpy as np
 
 import ifcopenshell.api.project
 import ifcopenshell.api.spatial
@@ -19,7 +22,7 @@ from ifcopenshell import api
 
 from ..i18n import lang, t
 from . import project_types
-from .document import IfcCommand
+from .document import IfcCommand, JoinedCommand
 
 
 @dataclass
@@ -27,6 +30,11 @@ class Pasted:
     guids: list = field(default_factory=list)        # the elements made here (the ones copied, then their fillings)
     same_types: list = field(default_factory=list)   # names of the types this project had: its own kept
     refused: str = ""                                # why nothing came (units), or ""
+    mapping: dict = field(default_factory=dict)      # (0.652) GlobalId there -> GlobalId here, of what was pasted
+    notes: int = 0                                   # (0.652) dimensions and drawings pasted
+    notes_skipped: int = 0                           # … left out: their view has none here (a section not here)
+    annotations: list = field(default_factory=list)
+    dimensions: list = field(default_factory=list)
 
 
 def _fillings(ifc, guid):
@@ -51,9 +59,10 @@ def _storey_here(ifc, source_ifc, guid, active):
     return active or (mine[0][0] if mine else None)
 
 
-def paste_from(doc, source, guids, label=None):
+def paste_from(doc, source, guids, label=None, anns=(), dims=()):
     """The elements `guids` of project `source` (a Document behind) made in the project in front (`doc`), in the same
-    place. Returns a Pasted."""
+    place — (0.652) with the dimensions `dims` and the drawings `anns` copied there (copies of them, in their views
+    here). Returns a Pasted."""
     out = Pasted()
     src = source.ifc
     if abs(src.unit_scale - doc.ifc.unit_scale) > 1e-12:
@@ -62,7 +71,7 @@ def paste_from(doc, source, guids, label=None):
     wanted = [g for g in guids if src.by_guid(g) is not None]
     for g in list(wanted):                                # (a wall's doors and windows come with it)
         wanted += [f for f in _fillings(src, g) if f not in wanted]
-    if not wanted:
+    if not wanted and not anns and not dims:
         return out
     language = lang()
     active = doc.active_storey
@@ -108,10 +117,130 @@ def paste_from(doc, source, guids, label=None):
             if not ifcopenshell.util.element.get_types(type_):
                 ifc.remove_type(type_)
         out.guids = [made[g].GlobalId for g in wanted]
+        out.mapping = {g: made[g].GlobalId for g in wanted}
         return out
 
-    doc.execute(IfcCommand(label or t("cmd.paste_from", f=""), action, copies=True))
+    label = label or t("cmd.paste_from", f="")
+    steps = [IfcCommand(label, action, copies=True)] if wanted else []
+    if anns or dims:                              # (0.652) the dimensions and drawings copied with them, after them
+        shift = np.asarray(src.origin, dtype=float) - np.asarray(doc.ifc.origin, dtype=float)
+        steps.append(_ThenNotes(label, lambda: _notes_here(doc, source, anns, dims, out, shift, active, label)))
+    if not steps:
+        return out
+    doc.execute(JoinedCommand(steps, label) if len(steps) > 1 else steps[0])
     return out
+
+
+# ------------------------------------------------------------ (0.652) the dimensions and the drawings in the views
+
+class _ThenNotes:
+    """The dimensions and drawings pasted — made when it is first done (after the elements: the dimensions are tied to
+    the elements made here, known only then), one undo step with them (a JoinedCommand)."""
+
+    def __init__(self, label, make):
+        self.label, self.make, self.inner = label, make, None
+
+    def do(self, doc):
+        if self.inner is None:
+            self.inner = self.make()
+        for cmd in self.inner:
+            cmd.do(doc)
+
+    def undo(self, doc):
+        for cmd in reversed(self.inner or ()):
+            cmd.undo(doc)
+
+
+def _storey_for(ifc, source_ifc, storey, active):
+    """The storey here for a storey of the other project: the one of its name, else the one at its level (within
+    5 cm), else the active one."""
+    levels = {g: (name, z) for g, name, z in source_ifc.storeys()}
+    mine = ifc.storeys()
+    if storey in levels:
+        name, z = levels[storey]
+        found = next((g for g, n, _z in mine if n == name), None) or \
+            next((g for g, _n, zz in mine if abs(zz - z) < 0.05), None)
+        if found:
+            return found
+    return active or (mine[0][0] if mine else None)
+
+
+def view_here(doc, source, view, active):
+    """The view here for a view of the other project (where its dimensions and drawings go): a storey's plan — its
+    storey here (_storey_for) —, the same elevation, the section of the same name; None when there is none."""
+    kind = view[0] if view else None
+    if kind == "plan":
+        storey = _storey_for(doc.ifc, source.ifc, view[1], active)
+        return ("plan", storey) if storey else None
+    if kind == "elevation":
+        return tuple(view)
+    if kind == "section" and any(s.name == view[1] for s in doc.sections):
+        return tuple(view)
+    return None
+
+
+def _notes_here(doc, source, anns, dims, out, shift, active, label):
+    """The commands that add the copies of the dimensions and drawings here: in their view here, moved by the two
+    projects' drawing origins' difference, a dimension's ends tied to the elements pasted with it (an end tied to an
+    element not pasted: free, where it was drawn — its padlock let go)."""
+    from . import annotations as notes2d
+    from . import dimensions as dims_model
+    mapping = getattr(out, "mapping", {}) or {}
+    made_anns, made_dims, skipped = [], [], 0
+    for a in anns:
+        view = view_here(doc, source, a.view, active)
+        if view is None:
+            skipped += 1
+            continue
+        b = copy.deepcopy(a)
+        b.view = view
+        b.points = [np.asarray(p, dtype=float) + shift for p in b.points]
+        b.extra = {k: (mapping.get(v, v) if isinstance(v, str) else v) for k, v in (b.extra or {}).items()}
+        made_anns.append(b)
+    chains = {}
+    styles = set(((doc.dim_style or {}).get("types") or {}))
+    for d in dims:
+        view = view_here(doc, source, d.view, active)
+        if view is None:
+            skipped += 1
+            continue
+        e = copy.deepcopy(d)
+        e.view = view
+        for name in ("a", "b", "at", "vertex"):
+            if getattr(e, name) is not None:
+                setattr(e, name, np.asarray(getattr(e, name), dtype=float) + shift)
+        lost = False
+
+        def tied(ref):
+            nonlocal lost
+            if ref is None:
+                return None
+            g = mapping.get(ref[0])
+            if g is None:
+                lost = True
+                return None
+            return (g,) + tuple(ref[1:])
+        e.refs = [tied(r) for r in (e.refs or [None, None])]
+        e.at_ref = tied(e.at_ref)
+        e.vertex_ref = tied(e.vertex_ref)
+        if lost:
+            e.lock = None
+        if e.tag and e.tag.startswith("wall:"):
+            g = mapping.get(e.tag[5:])
+            e.tag = "wall:" + g if g else None
+        e.chain = chains.setdefault(d.chain, dims_model.new_chain()) if d.chain else None
+        if e.style and e.style not in styles:
+            e.style = None                        # (a dimension type this project has not: its own style)
+        made_dims.append(e)
+    out.notes = len(made_anns) + len(made_dims)
+    out.notes_skipped = skipped
+    out.annotations, out.dimensions = made_anns, made_dims
+    steps = []
+    if made_anns:
+        steps.append(notes2d.AddAnnotations(made_anns, label))
+    if made_dims:
+        steps.append(dims_model.ReplaceDimensions([], made_dims, label))
+    return steps
 
 
 def _retype(ifc, element, type_, language):

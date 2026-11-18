@@ -449,6 +449,42 @@ class PasteBetweenProjects(unittest.TestCase):
         self.assertEqual(len(b.ifc.file.by_type("IfcWall")), 1)
         self.assertEqual(len(b.ifc.file.by_type("IfcDoor")), 0)
 
+    def test_dimensions_and_drawings(self):
+        """(0.652) A wall's dimensions and a text on A's plan pasted with the wall into B: on B's plan of the same
+        storey, tied to the wall pasted; a dimension of a wall not pasted: its end free (no padlock); a drawing on a
+        section B has not: left out; one undo step for all."""
+        from arqbim.model import annotations as notes2d
+        from arqbim.model import bim, cross_paste
+        from arqbim.model import dimensions as dims_model
+        from arqbim.ifc import catalog
+        a, wall = self._house(0.30)
+        other = bim.add_wall(a, np.array((1.0, 6.0, 0.0)), np.array((6.0, 6.0, 0.0)), catalog.BY_KEY["parede_alv_20"])
+        storey_a = a.ifc.storeys()[0][0]
+        dims = dims_model.wall_chains(a, [wall], storey_a)
+        self.assertTrue(dims and all(any(r is not None for r in d.refs) for d in dims))
+        loose = dataclasses.replace(dims[0], refs=[(other, np.zeros(3), "axis"), dims[0].refs[1]], lock=1.0)
+        text = notes2d.Annotation(view=("plan", storey_a), kind="text", points=[np.array((2.0, 3.0, 0.0))],
+                                  text="Sala")
+        lost = notes2d.Annotation(view=("section", "Corte que B não tem"), kind="text",
+                                  points=[np.array((0.0, 0.0, 1.0))], text="?")
+        b, _b_wall = self._house(0.11)
+        storey_b = b.ifc.storeys()[0][0]
+        steps = len(b._undo)
+        out = cross_paste.paste_from(b, a, [wall], anns=[text, lost], dims=dims + [loose])
+        self.assertEqual(len(b._undo), steps + 1)                                # (one step, all of it)
+        new_wall = out.mapping[wall]
+        self.assertEqual((out.notes, out.notes_skipped), (len(dims) + 2, 1))
+        self.assertEqual([(x.view, x.text) for x in b.annotations], [(("plan", storey_b), "Sala")])
+        pasted = b.dimensions[-(len(dims) + 1):]
+        self.assertTrue(all(d.view == ("plan", storey_b) for d in pasted))
+        self.assertTrue(all(r is None or r[0] == new_wall for d in pasted[:-1] for r in d.refs))
+        self.assertTrue(all(any(r is not None for r in d.refs) for d in pasted[:-1]))
+        self.assertEqual((pasted[-1].refs[0], pasted[-1].lock), (None, None))      # (the end on a wall not here)
+        self.assertNotIn(dims[0], b.dimensions)                                    # (copies, not A's own)
+        b.undo()
+        self.assertEqual((b.annotations, len(b.dimensions)), ([], 0))
+        self.assertEqual(len(b.ifc.file.by_type("IfcWall")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

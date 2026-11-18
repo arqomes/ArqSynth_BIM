@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.652.0 — 2026-11-18
+
+- **Copiar cotas e anotações entre projetos.** O **Ctrl+C** passa a guardar também as cotas e as anotações (linhas,
+  regiões, textos, notas-chave, cotas de nível…) que estiverem selecionadas na vista. No outro projeto, o **Ctrl+V**
+  (ou o Ctrl+Alt+V) cola-as junto com os elementos.
+  - **Cada uma vai para a vista correspondente**: a planta do pavimento com o mesmo nome (ou da mesma cota), o mesmo
+    alçado, ou o corte com o mesmo nome. Se esse corte não existir aqui, fica de fora e o rodapé avisa.
+  - **As cotas ficam presas aos elementos colados com elas**: mexer na parede colada mexe as cotas. Uma ponta presa
+    a um elemento que não veio fica solta, no mesmo sítio, e o cadeado dessa cota sai.
+  - **Com cotas ou anotações, o colar é no mesmo lugar** (as anotações não seguem o cursor). Pode mover tudo a
+    seguir.
+  - **Num só passo de desfazer**, com os elementos.
+- **Copiar só cotas e anotações e colar no mesmo projeto** não faz nada: o rodapé explica que se colam noutro
+  projeto aberto, e que neste se usa Copiar (C) na própria vista.
+- Testes: `tests/test_projects.py` (1 teste novo) e a verificação `cotas_e_anotacoes_entre_projetos` na janela real.
+
 ## 0.651.0 — 2026-11-18
 
 - **Componentes de outros projetos pela Biblioteca** (passo 7 de `docs/PLANO-PROJETOS-ABERTOS.md`, o último).
