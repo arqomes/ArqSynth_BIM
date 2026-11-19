@@ -1879,6 +1879,7 @@ class PresentationMode(QtCore.QObject):
         self._walk_data = None              # (0.488) the walk as it goes (worked out again after each change)
         self._walk_drawn = False
         self._put_aside = None              # the BIM's panels hidden while the tab is in front, and their widths
+        self._aside_widths = None           # (0.655: the columns' widths, given back on leaving)
         self._layers_stale = True
         self._entered_once = False
         self.came_from = None               # (0.481) the view it was opened from: shown again when it is put away
@@ -2053,13 +2054,21 @@ class PresentationMode(QtCore.QObject):
             widths = {area: max([d.width() for d in shown if win.dockWidgetArea(d) == area] or [0])
                       for area in (left, right)}
             self._put_aside = shown
+            # (0.655) the columns' widths, to give them back: shown again, Qt gave them their own wider ones and the
+            # 3D view came back ~110 px narrower
+            self._aside_widths = [(d, d.width()) for d in shown if win.dockWidgetArea(d) in (left, right)]
             for d in shown:
                 d.hide()
             self.active = True
             self.pages.show()
             self.side.show()
-            win.resizeDocks([self.pages, self.side], [widths[left] or 270, widths[right] or 300],
-                            QtCore.Qt.Orientation.Horizontal)
+            # (0.655) the 3D view as wide: the pages' column cannot be narrower than its own least (218 px), so what
+            # it takes beyond the BIM's left column the right one gives back, down to its own least
+            pages_w = max(widths[left] or 270, self.pages.minimumSizeHint().width())
+            side_w = widths[right] or 300
+            if widths[left] and widths[right]:
+                side_w = max(self.side.minimumSizeHint().width(), widths[left] + widths[right] - pages_w)
+            win.resizeDocks([self.pages, self.side], [pages_w, side_w], QtCore.Qt.Orientation.Horizontal)
         self.vp.camera_locked = self.live["locked"]
         self.vp.set_hidden_elements(self.live["hidden"])
         self.apply_cuts()
@@ -2101,6 +2110,10 @@ class PresentationMode(QtCore.QObject):
         for d in self._put_aside or ():
             d.show()
         self._put_aside = None
+        widths = [(d, w) for d, w in getattr(self, "_aside_widths", None) or () if d.isVisible()]
+        self._aside_widths = None
+        if widths:
+            self.win.resizeDocks([d for d, _w in widths], [w for _d, w in widths], QtCore.Qt.Orientation.Horizontal)
         self.win.refresh_context_bar()
         if hasattr(self.win, "_presentation_module"):
             self.win._presentation_module(False)

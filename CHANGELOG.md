@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.655.0 — 2026-11-19
+
+- **Corrigido: a vista 3D ficava mais estreita depois do ArqSynth Presentation.** Ao sair, as colunas do BIM voltavam
+  mais largas do que estavam (o programa dava-lhes a largura própria delas) e a vista perdia cerca de 110 px. Agora
+  cada coluna volta com a largura que tinha.
+- Também ao entrar: com a coluna da esquerda do BIM estreita, a das páginas do Presentation (que não pode ter menos
+  de 218 px) roubava a diferença à vista. Agora tira-a à coluna da direita do Presentation, e a vista 3D fica com a
+  mesma largura.
+- A bateria da janela no Windows: 735 verificações, 4 falhas, todas antigas (ícone, tema escuro, janelas escuras,
+  dica do rodapé).
+
 ## 0.654.0 — 2026-11-18
 
 - **Corrigido: abrir o ArqSynth Presentation fazia crescer a janela.** Com o painel do Verificador aberto por baixo da
