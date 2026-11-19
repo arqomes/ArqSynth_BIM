@@ -344,6 +344,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                             "scene", theme.colour("accent"), 16))
         self.presentation_mode = None             # (0.479) the ArqSynth Presentation tab (made with the panels)
         self.views.on_leave = self._left_view
+        self.views.on_last_close = lambda: self.close_project()     # (0.657: the last view closed — the project)
         self.setWindowIcon(icons.app_icon())
 
         self.tools = {cls.name: cls(self) for cls in ALL_TOOLS}
@@ -678,7 +679,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_front = self._action(t("act.view_front"), lambda: self.set_view("front"), ["F3"])
         self.act_plan = self._action(t("act.view_plan"), self.set_plan, ["F4"], checkable=True)
         self.act_last_section = self._action(t("act.last_section"), self.last_section, ["F5"])
-        self.act_close_view = self._action(t("act.close_view"), lambda: self.views.close_current(), ["Ctrl+W"])
+        self.act_close_view = self._action(t("act.close_view"), lambda: self.views.close_current_asked(), ["Ctrl+W"])
         self.act_next_view = self._action(t("act.next_view"), lambda: self.views.step(1), ["Ctrl+Tab"])
         self.act_prev_view = self._action(t("act.prev_view"), lambda: self.views.step(-1), ["Ctrl+Shift+Tab"])
         self.act_box = self._action(t("act.box"), self.set_box, ["F6"], checkable=True)

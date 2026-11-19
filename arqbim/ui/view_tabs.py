@@ -1,6 +1,7 @@
 """Tabs over the 3D view, one per open view, as in Revit: the 3D view, a storey's plan, a section,
 an elevation, a sheet. Clicking a tab shows that view again as it was left (its camera kept);
-closing a tab closes that view only — the project stays open. Opening a view that has a tab
+closing a tab closes that view only — the project stays open; (0.657) the last one closed by the user closes the
+project, as Revit's (close_asked). Opening a view that has a tab
 shows that tab. One view is drawn at a time: the model's views all use the window's 3D canvas,
 the sheets one sheet page. The tabs are saved with the project (state / restore).
 
@@ -44,6 +45,7 @@ class ViewTabs(QtCore.QObject):
         self._shown = None          # the view on screen (its camera is kept when another is shown)
         self.on_leave = None        # (view, camera): a view left or closed, as it was (a named 3D view keeps it)
         self.home_only = False      # (0.645) no project open: the house alone (clear), until reset
+        self.on_last_close = None   # (0.657) (): the user closes the project's last view — the window closes the project
         bar.setTabsClosable(True)
         bar.setMovable(True)
         bar.setDocumentMode(True)
@@ -52,7 +54,7 @@ class ViewTabs(QtCore.QObject):
         bar.setElideMode(QtCore.Qt.TextElideMode.ElideRight)
         bar.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
         bar.currentChanged.connect(self._changed)
-        bar.tabCloseRequested.connect(self.close)
+        bar.tabCloseRequested.connect(self.close_asked)
         bar.tabMoved.connect(lambda a, b: self.keys.insert(b, self.keys.pop(a)))
         bar.customContextMenuRequested.connect(self._menu)
         bar.installEventFilter(self)
@@ -185,6 +187,20 @@ class ViewTabs(QtCore.QObject):
     def close_current(self):
         self.close(self.bar.currentIndex())
 
+    def close_asked(self, k):
+        """(0.657) The user closes a tab — its ×, its menu, Ctrl+W. The project's last view closed closes the project,
+        as Revit's (the owner: «ao fechar a última janela aberta do projeto, ele volta à página inicial»): the window
+        does it (on_last_close — it asks about the changes; not closed after all, the tab stays). The program's own
+        closes (close: a view that is gone, a table put away) keep the 3D view instead."""
+        if 0 <= k < len(self.keys) and self.keys[k] not in PROGRAM and len(self.models()) == 1 \
+                and self.on_last_close is not None:
+            self.on_last_close()
+            return
+        self.close(k)
+
+    def close_current_asked(self):
+        self.close_asked(self.bar.currentIndex())
+
     def step(self, n):
         """The next (n = 1) or previous (n = -1) view's tab (0.403: not the house; from it, the first view; 0.479: not
         the Presentation's)."""
@@ -304,7 +320,7 @@ class ViewTabs(QtCore.QObject):
         if k < 0 or self.keys[k] in FIXED:                  # (0.403: the house has none — it is not closed)
             return
         menu = QtWidgets.QMenu(self.bar)
-        menu.addAction(t("tab.close"), lambda: self.close(k))
+        menu.addAction(t("tab.close"), lambda: self.close_asked(k))
         others = menu.addAction(t("tab.close_others"), lambda: self._close_others(self.keys[k]))
         others.setEnabled(len(self.models()) > 1)
         menu.exec(self.bar.mapToGlobal(pos))

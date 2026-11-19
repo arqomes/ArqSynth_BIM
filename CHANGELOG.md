@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.657.0 — 2026-11-19
+
+- **Fechar a última vista fecha o projeto**, como no Revit, sem fechar o programa. Com uma só aba de vista aberta
+  (por exemplo «3D»), o × dessa aba, «Fechar esta vista» no menu do botão direito ou Ctrl+W fecham o projeto: se
+  houver alterações, o programa pergunta se as quer gravar (Cancelar deixa tudo como estava) e volta à página
+  inicial. Com outro projeto aberto, é esse que passa para a frente.
+- Com mais de uma vista aberta, o × continua a fechar só essa vista.
+- «Fechar projeto» (Ctrl+F4) continua a existir e faz o mesmo de uma vez, com as vistas que estiverem abertas.
+
 ## 0.656.0 — 2026-11-19
 
 - **Corrigido: «Novo» e «Abrir» davam erro logo depois de abrir o programa** («Internal C++ object (QAction) already

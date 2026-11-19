@@ -8725,8 +8725,10 @@ _STRINGS = {
                       "Goes to the next open view (the tab on the right, Ctrl+Tab)."),
     "tip.prev_view": ("Passa para a vista aberta anterior (Ctrl+Shift+Tab).",
                       "Goes to the previous open view (Ctrl+Shift+Tab)."),
-    "tip.close_view": ("Fecha a vista que está à frente (Ctrl+W); fechadas todas, volta a vista 3D.",
-                       "Closes the view in front (Ctrl+W); with all closed, the 3D view comes back."),
+    "tip.close_view": ("Fecha a vista que está à frente (Ctrl+W); fechada a última, fecha o projeto (pergunta se "
+                       "quer gravar) e volta à página inicial.",
+                       "Closes the view in front (Ctrl+W); the last one closed closes the project (asks whether to "
+                       "save) and goes back to the start page."),
     "tip.mouse_sketchup": ("O botão do meio do rato orbita; com Shift, desloca — como no SketchUp.",
                            "The mouse's middle button orbits; with Shift, it pans — as in SketchUp."),
     "tip.mouse_revit": ("O botão do meio do rato desloca; com Shift, orbita — como no Revit.",

@@ -2857,10 +2857,52 @@ def close_project_flow():
                                   2.8, "axis", storey=doc.active_storey)
         pump(200)
         made = made and doc.ifc.count("IfcWall") == 4 and win.act_undo.isEnabled()
+        # (0.657, the owner: «ao fechar a última janela aberta do projeto, ele volta à página inicial») two views
+        # open: the plan's × closes that view only; the last one's × asks about the changes — Cancelar: the tab and
+        # the project stay; Não gravar: the project closed, the start page. Ctrl+W on the last view of a project
+        # with another one behind: that one comes to the front
+        bar = win.view_bar
+
+        def cross(view):
+            k = win.views.keys.index(view)
+            button = bar.tabButton(k, QtWidgets.QTabBar.ButtonPosition.RightSide) or \
+                bar.tabButton(k, QtWidgets.QTabBar.ButtonPosition.LeftSide)
+            QtTest.QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+            pump(400)
+        win.open_view("plan", doc.active_storey)
+        pump(300)
+        cross(("plan", doc.active_storey))
+        one_left = not win.no_project and win.views.models() == [("3d",)] and len(asked) == 1
+        replies = [QtWidgets.QMessageBox.StandardButton.Cancel, QtWidgets.QMessageBox.StandardButton.Discard]
+
+        def reply(*a, **k):
+            asked.append(a[2] if len(a) > 2 else "")
+            return replies.pop(0)
+        QtWidgets.QMessageBox.question = staticmethod(reply)
+        cross(("3d",))                                              # Cancelar
+        stayed = not win.no_project and win.views.models() == [("3d",)] and len(asked) == 2 and \
+            doc.ifc.count("IfcWall") == 4
+        cross(("3d",))                                              # Não gravar
+        last_closed = win.no_project and len(asked) == 3 and win.views.keys == [view_tabs.START] and \
+            win.start_shown() and "fechado" in win.last_message
+        with several_projects():
+            win.act_new.trigger()
+            pump(300)
+            win.act_new.trigger()                                   # (a second one, the first behind)
+            pump(300)
+            two_open = len(win.projects) == 2
+            key(Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)  # (unchanged: no question)
+            pump(400)
+            other = two_open and len(win.projects) == 1 and not win.no_project and len(asked) == 3 and \
+                win.views.models() == [("3d",)]
+        last_view = one_left and stayed and last_closed and other
     finally:
         QtWidgets.QMessageBox.question = question
         QtWidgets.QMessageBox.critical = critical
     doc.modified = False
+    check("fechar_a_ultima_vista_fecha_o_projeto", last_view,
+          "fica_uma={} cancelar={} fechou={} outro_projeto={} perguntas={} abas={}".format(
+              one_left, stayed, last_closed, other, len(asked), win.views.keys))
     check("fechar_projeto", changed and closed and greyed and stays and bad and back and quiet and made,
           "alterado={} fechou={} cinzento={} so_a_casa={} estragado={} reaberto={} sem_pergunta={} novo={} "
           "perguntas={} abas={} titulo={!r} inicio={} arquitetura={}".format(
@@ -3488,7 +3530,9 @@ def view_tabs_flow():
     key(Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)               # close the plan's tab
     pump(300)
     only_3d = bar.count() == 2 and not vp.plan and not vp.cutting()      # (0.403: and the house)
-    key(Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)               # the last one: the 3D view stays
+    # (the program's own close of the last one: the 3D view stays — the user's closes the project, 0.657:
+    # close_project_flow)
+    win.views.close_current()
     pump(300)
     check("abas_fechar_sem_fechar_o_projeto", three and closed and only_3d and bar.count() == 2
           and len(objects()) == n_objects and doc.path == path,
