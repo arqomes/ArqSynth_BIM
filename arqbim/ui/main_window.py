@@ -1234,6 +1234,11 @@ class MainWindow(QtWidgets.QMainWindow):
         for act in list(self.classify_actions.values()) + list(self.draw_type_actions.values()) + \
                 list(self.opening_actions.values()):
             self.removeAction(act)
+            # (0.656) no longer the window's, at once: deleteLater only deletes it at the next turn of the events,
+            # and until then «no project open» (_set_no_project) still counted it among the window's actions — and
+            # gave it back its state when a project was made or opened: «QAction already deleted», no New, no Open
+            getattr(self, "_enabled_no_project", {}).pop(act, None)
+            act.setParent(None)
             act.deleteLater()
         self.classify_actions, self.draw_type_actions, self.opening_actions = {}, {}, {}
         for spec in _by_kind(catalog.types()):
@@ -1244,6 +1249,11 @@ class MainWindow(QtWidgets.QMainWindow):
         for spec in catalog.openings():
             name = spec.name_pt if lang() == "pt" else spec.name_en
             self.opening_actions[spec.key] = self._action(name, lambda _=False, s=spec: self.use_opening_type(s))
+        if getattr(self, "no_project", False):             # (0.656: made with no project open — greyed as the rest)
+            for act in list(self.classify_actions.values()) + list(self.draw_type_actions.values()) + \
+                    list(self.opening_actions.values()):
+                self._enabled_no_project[act] = True
+                act.setEnabled(False)
 
     def _fill_type_menus(self):
         """Classify as… and the BIM menu's lists of types, as the types are now."""
@@ -9960,8 +9970,10 @@ class MainWindow(QtWidgets.QMainWindow):
             for act in self._enabled_no_project:
                 act.setEnabled(False)
         else:
+            import shiboken6
             for act, was in getattr(self, "_enabled_no_project", {}).items():
-                act.setEnabled(was)
+                if shiboken6.isValid(act):         # (0.656: one deleted meanwhile has nothing to be given back)
+                    act.setEnabled(was)
             self._enabled_no_project = {}
             self.views.reset()                     # (the house and the 3D view: the callers show what they open)
         for key in self.NO_PROJECT_HEADER:

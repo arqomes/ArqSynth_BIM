@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.656.0 — 2026-11-19
+
+- **Corrigido: «Novo» e «Abrir» davam erro logo depois de abrir o programa** («Internal C++ object (QAction) already
+  deleted»), e nenhum projeto começava. Desde a 0.645 o programa abre na página inicial, sem projeto, e desativa os
+  comandos que precisam de um; ao criar ou abrir um projeto, volta a ativá-los. Cinco desses comandos (tipos de
+  contraventamentos, madres e estacas) tinham sido refeitos durante o arranque, e os antigos, já destruídos, ainda
+  estavam na lista dos que havia para reativar.
+- Agora um comando substituído sai logo da janela e da lista, os comandos de tipos criados sem projeto aberto ficam
+  desativados como os outros, e a reativação ignora qualquer comando que já não exista.
+- Teste novo (`tests/test_start.py`): arranca o programa como o utilizador o arranca, faz Novo, fecha o projeto e
+  faz Novo outra vez. A bateria da janela cria a janela de outra maneira e por isso nunca tinha visto este erro.
+
 ## 0.655.0 — 2026-11-19
 
 - **Corrigido: a vista 3D ficava mais estreita depois do ArqSynth Presentation.** Ao sair, as colunas do BIM voltavam
