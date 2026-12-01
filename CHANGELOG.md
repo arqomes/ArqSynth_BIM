@@ -8,14 +8,14 @@
   - **Formatos de ficheiro:** só a extensão. Por exemplo, «Modelo 3D SKP (*.skp)», «Modelo 3D 3DM (*.3dm)», «Folha de
     cálculo XLSX (*.xlsx)», «Desenho DWG (*.dwg)». O que cada formato faz não muda.
   - **Nomes novos na interface:**
-    - a paleta «Azul · Revit» passa a **«Azul ardósia»**;
-    - «Desenho como no Revit» passa a **«Desenho técnico»**;
+    - a paleta azul-acinzentada passa a chamar-se **«Azul ardósia»**;
+    - o aspeto do desenho com cotas de traço oblíquo passa a **«Desenho técnico»**;
     - os botões do rato passam a **«Botão do meio orbita»** e **«Botão do meio desloca»**;
-    - «Formatar como no Excel» passa a **«Formatar como folha de cálculo»**.
+    - o botão das tabelas passa a **«Formatar como folha de cálculo»**.
   - **O que estava escolhido fica.** Quem usava a paleta azul ou o desenho técnico continua com eles: os nomes antigos
     gravados neste computador são lidos e passam aos novos.
   - **No código:** os nomes internos trocados (`technical_look`, `to_xlsx`, `mouse_orbit` / `mouse_pan`,
-    `theme_ardosia`…), e o teste `tests/gui_desenho_revit.py` passa a `tests/gui_desenho_tecnico.py`.
+    `theme_ardosia`…), e o teste do desenho passa a `tests/gui_desenho_tecnico.py`.
   - **Ficam, por serem dados e não texto:**
     - a marca `AutoCAD Binary DXF`, que o formato DXF binário grava no início de cada ficheiro;
     - o nome antigo da paleta, usado só para a mudar para o nome novo;
@@ -14655,4 +14655,4 @@ Depois do primeiro teste do dono do projeto ("não consegui fazer a parede e a l
 
 ## 0.1.0 — 2026-10-20
 
-- Protótipo como add-on de um programa 3D (arquivado em `arquivo/prototipo_blender`).
+- Protótipo como add-on de um programa 3D (arquivado em `arquivo/`).
