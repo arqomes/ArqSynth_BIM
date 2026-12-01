@@ -1,0 +1,75 @@
+ArqSynth BIM {version} - Windows
+===============================================================================================================
+
+ArqSynth BIM é um modelador BIM de código aberto (MPL 2.0) que trabalha diretamente em IFC: modelação rápida,
+desenhos e folhas como no Revit, verificação de regulamentos (Portugal e Cabo Verde), estrutura pelos Eurocódigos,
+e exportação para IFC, DWG/DXF, PDF, SKP, 3DM, GLB e USDZ.
+
+Esta é uma das primeiras versões publicadas: use-a para experimentar, e guarde cópias dos seus projetos.
+
+O que é preciso
+---------------
+- Windows 10 ou 11, 64 bits, com uma placa gráfica com DirectX 12 ou Vulkan (quase todas desde 2016).
+- Python 3.13 de 64 bits. Se não o tiver, o instalador oferece-se para o instalar (pelo winget da Microsoft).
+- Internet durante a instalação: as bibliotecas do programa (cerca de 400 MB) vêm do PyPI.
+- Cerca de 1,5 GB livres no disco.
+
+Instalar
+--------
+1. Clique com o botão direito no zip descarregado e escolha «Extrair tudo...». Escolha uma pasta sua, por exemplo
+   C:\ArqSynth BIM (o programa não precisa de permissões de administrador).
+2. Na pasta extraída, faça duplo clique em «Instalar ArqSynth BIM.bat».
+   - Se o Windows mostrar «O Windows protegeu o seu PC», clique em «Mais informações» e depois em «Executar mesmo
+     assim» (o ficheiro veio da internet e não está assinado).
+   - Se não tiver o Python 3.13, responda S quando o instalador perguntar se o quer instalar.
+3. Espere até aparecer «Pronto.» e carregue em Enter.
+4. Abra o programa pelo atalho «ArqSynth BIM» no Ambiente de Trabalho ou no menu Iniciar.
+
+Para reparar uma instalação, faça outra vez duplo clique em «Instalar ArqSynth BIM.bat».
+
+Se aparecer «o Windows não as deixa carregar» (Smart App Control)
+-----------------------------------------------------------------
+O «Controlo Inteligente de Aplicações» do Windows 11 (Definições > Privacidade e segurança > Segurança do
+Windows > Controlo de aplicações e browsers) pode bloquear bibliotecas sem assinatura digital, como as do
+IfcOpenShell. Se estiver ligado e bloquear, há duas saídas:
+- usar o programa no Linux do Windows (WSL): instale o «Ubuntu 24.04» pela Microsoft Store e use lá o pacote para
+  Linux (ArqSynth_BIM_{version}_linux.tar.gz), seguindo o LEIA-ME desse pacote. A janela aparece no Windows como as
+  outras;
+- ou desligar o Smart App Control. Atenção: depois de desligado, o Windows não deixa voltar a ligá-lo sem
+  reinstalar o Windows. Decida com cuidado.
+
+Onde ficam as coisas
+--------------------
+- Os seus projetos: onde os gravar.
+- O registo de erros: %LOCALAPPDATA%\ArqSynth BIM\arqbim.log (útil para comunicar um problema).
+- Para desinstalar: apague esta pasta e os dois atalhos «ArqSynth BIM». Os seus projetos não são tocados.
+
+Primeiros passos
+----------------
+A página inicial tem um tutorial; há projetos de exemplo na pasta «exemplos». O guia está em
+GUIA.md e o que mudou em cada versão em CHANGELOG.md.
+
+Problemas e sugestões: https://github.com/arqomes/ArqSynth_BIM/issues
+
+===============================================================================================================
+ArqSynth BIM {version} - Windows (English)
+===============================================================================================================
+
+An open-source (MPL 2.0), IFC-native BIM modeler for architects and engineers. The interface is in Portuguese.
+This is an early release: try it out and keep copies of your projects.
+
+Needs: Windows 10/11 64-bit, a DirectX 12 or Vulkan graphics card, Python 3.13 64-bit (the installer offers to
+install it with winget), Internet during installation (about 400 MB of libraries from PyPI), about 1.5 GB of disk.
+
+Install:
+1. Right-click the zip, «Extract All...», to a folder of yours (no administrator rights needed).
+2. Double-click «Instalar ArqSynth BIM.bat» (if SmartScreen warns: «More info» > «Run anyway»).
+3. Wait for «Pronto.» and press Enter.
+4. Start it from the «ArqSynth BIM» shortcut on the desktop or in the Start menu.
+
+If the installer says Windows does not let the libraries load, Windows 11's Smart App Control is blocking unsigned
+libraries (IfcOpenShell). Either run the Linux package inside WSL (Ubuntu 24.04), or turn Smart App Control off
+(it cannot be turned back on without reinstalling Windows).
+
+Error log: %LOCALAPPDATA%\ArqSynth BIM\arqbim.log. Uninstall: delete this folder and the two shortcuts.
+Issues: https://github.com/arqomes/ArqSynth_BIM/issues

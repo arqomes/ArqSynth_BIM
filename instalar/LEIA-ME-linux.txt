@@ -1,0 +1,71 @@
+ArqSynth BIM {version} - Linux
+===============================================================================================================
+
+ArqSynth BIM é um modelador BIM de código aberto (MPL 2.0) que trabalha diretamente em IFC: modelação rápida,
+desenhos e folhas como no Revit, verificação de regulamentos (Portugal e Cabo Verde), estrutura pelos Eurocódigos,
+e exportação para IFC, DWG/DXF, PDF, SKP, 3DM, GLB e USDZ.
+
+Esta é uma das primeiras versões publicadas: use-a para experimentar, e guarde cópias dos seus projetos.
+
+O que é preciso
+---------------
+- Linux de 64 bits (x86-64). Feito e testado no Ubuntu 24.04, também dentro do Windows (WSL). Outras distribuições
+  com Python 3.12 ou 3.13 devem funcionar, mas ainda não foram experimentadas.
+- Python 3.12 ou 3.13 com o módulo venv (no Ubuntu: python3 e python3-venv).
+- Uma placa gráfica com Vulkan ou OpenGL, e uma sessão gráfica X11 ou Wayland (com XWayland).
+- Internet durante a instalação: as bibliotecas do programa (cerca de 400 MB) vêm do PyPI.
+- Cerca de 1,5 GB livres no disco.
+
+Instalar
+--------
+1. Extraia o pacote numa pasta sua:
+       tar -xzf ArqSynth_BIM_{version}_linux.tar.gz
+2. Entre na pasta e corra o instalador:
+       cd ArqSynth_BIM_{version}
+       ./instalar.sh
+   Se faltarem bibliotecas do sistema (Qt para X11, OpenGL, Vulkan), o instalador diz quais são e pergunta se as
+   instala pelo apt (pede a sua senha). Não mexe em mais nada fora desta pasta.
+3. Abra o programa pelo menu de aplicações («ArqSynth BIM») ou com:
+       ./arqsynth-bim.sh
+
+Para reparar uma instalação, corra outra vez ./instalar.sh.
+
+No Linux do Windows (WSL)
+-------------------------
+Com o Ubuntu 24.04 instalado pela Microsoft Store, os mesmos passos dentro do Ubuntu funcionam: a janela aparece
+no Windows como as outras. O arranque escolhe sozinho a placa gráfica do WSL (OpenGL sobre Direct3D 12).
+
+Onde ficam as coisas
+--------------------
+- Os seus projetos: onde os gravar.
+- O registo de erros: ~/ArqSynth BIM/arqbim.log (útil para comunicar um problema).
+- Para desinstalar: apague esta pasta e ~/.local/share/applications/arqsynth-bim.desktop. Os seus projetos não são
+  tocados.
+
+Primeiros passos
+----------------
+A página inicial tem um tutorial; há projetos de exemplo na pasta «exemplos». O guia está em
+GUIA.md e o que mudou em cada versão em CHANGELOG.md.
+
+Problemas e sugestões: https://github.com/arqomes/ArqSynth_BIM/issues
+
+===============================================================================================================
+ArqSynth BIM {version} - Linux (English)
+===============================================================================================================
+
+An open-source (MPL 2.0), IFC-native BIM modeler for architects and engineers. The interface is in Portuguese.
+This is an early release: try it out and keep copies of your projects.
+
+Needs: 64-bit Linux (x86-64; made and tested on Ubuntu 24.04, also inside WSL), Python 3.12 or 3.13 with venv,
+a Vulkan or OpenGL graphics card, an X11 or Wayland (XWayland) session, Internet during installation (about 400 MB
+of libraries from PyPI), about 1.5 GB of disk.
+
+Install:
+    tar -xzf ArqSynth_BIM_{version}_linux.tar.gz
+    cd ArqSynth_BIM_{version}
+    ./instalar.sh          (asks before installing missing system libraries with apt)
+    ./arqsynth-bim.sh      (or «ArqSynth BIM» in the applications menu)
+
+Error log: ~/ArqSynth BIM/arqbim.log. Uninstall: delete this folder and
+~/.local/share/applications/arqsynth-bim.desktop.
+Issues: https://github.com/arqomes/ArqSynth_BIM/issues

@@ -13,6 +13,9 @@ arqbim_test_share/
 benchmark/
 arquivo/prototipo_blender/tests/saida_gui/
 
+# the releases made by scripts/fazer_releases.py (published on GitHub, not kept in the repository)
+dist/
+
 # files the tests leave in the root
 /arqsynth_*.pdf
 /arqsynth_*.png
