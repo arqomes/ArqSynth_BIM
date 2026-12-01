@@ -4270,9 +4270,17 @@ class MainWindow(QtWidgets.QMainWindow):
                        % (theme.C.get("panel_head_text", theme.C["text"]), theme.C["text"], head) if head else "")
         for dock in self.findChildren(QtWidgets.QDockWidget):
             sheet = dock.styleSheet()
-            new = sheet.split(mark)[0] + rule
+            # (0.658) no study palette: no rule, not even its mark — a sheet with only the mark in it made Qt style
+            # every field of the panel the slow way (5–10 ms of each click's Properties, measured)
+            new = sheet.split(mark)[0] + rule if head else sheet.split(mark)[0]
             if new != sheet:
                 dock.setStyleSheet(new)
+            if not new:
+                # (a study palette's sheet taken away, Qt leaves the panel the colours of that moment, and a theme
+                # chosen after no longer reaches it — the dark theme's Materials panel stayed light): its colours the
+                # theme's in use, given again on every change of theme
+                for w in [dock] + [c for c in dock.children() if isinstance(c, QtWidgets.QWidget)]:
+                    w.setPalette(QtGui.QPalette())
 
     def _check_theme(self):
         """The theme in use ticked (the program's two, the study's five; the owner's own palette: none)."""
@@ -4533,7 +4541,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.project_tabs.restyle()                                        # (0.647)
         theme.retheme_icons(self)
         if self.ribbon_tab is not None:
-            self._fill_ribbon()
+            self._fill_ribbon(again=True)
         self.dock_titles()                                 # (0.374: before the panels are made again in the theme)
         self.props.restyle()
         self.quick.restyle()                               # (0.354)
@@ -4656,8 +4664,25 @@ class MainWindow(QtWidgets.QMainWindow):
         button.keep()
         return button
 
-    def _fill_ribbon(self):
-        """The ribbon: the discipline's (or the contextual tab's) panels, each its buttons over its name (0.298)."""
+    def _fill_ribbon(self, again=False):
+        """The ribbon: the discipline's (or the contextual tab's) panels, each its buttons over its name (0.298).
+        (0.658) A tab's page made once and kept (ribbon.Ribbon.show_kept): shown again while its commands are the same
+        ones (a command made again — a list of types — makes it again); again=True: made again whatever (the theme, a
+        project come or gone: every page forgotten)."""
+        if again:
+            self.ribbon.forget()
+            self._ribbon_kept = {}
+        kept = getattr(self, "_ribbon_kept", None)
+        if kept is None:
+            kept = self._ribbon_kept = {}
+        tab = self.ribbon_tab
+        commands = [self.ribbon_item(n) for _key, entries in ribbon.panels_of(tab) for e in entries
+                    for n in (e if isinstance(e, (list, tuple)) else (e,))]
+        was = kept.get(tab)
+        if was is not None and len(was[0]) == len(commands) and all(a is b for a, b in zip(was[0], commands)) and \
+                self.ribbon.show_kept(tab):
+            self._ribbon_items = was[1]
+            return
         panels, self._ribbon_items = [], []
         for key, items in ribbon.panels_of(self.ribbon_tab):
             columns, entries, icon = [], [], None
@@ -4702,7 +4727,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     panel.folded.setEnabled(any(e.isEnabled() if isinstance(e, QtGui.QAction) else False
                                                 for e in entries))
                 panels.append(panel)
-        self.ribbon.show_panels(panels)
+        self.ribbon.show_panels(panels, key=tab)
+        kept[tab] = (commands, self._ribbon_items)
 
     def _load_mouse_scheme(self):
         middle = QtCore.QSettings("ArqSynth", "ArqSynth BIM").value("navegacao/botao_do_meio", "orbit")
@@ -9996,7 +10022,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.tool is not None:
                 self.set_hint(self.tool.hint())
         if hasattr(self, "ribbon"):
-            self._fill_ribbon()                    # (its lists' buttons — types, phases, panels — greyed or not)
+            self._fill_ribbon(again=True)          # (its lists' buttons — types, phases, panels — greyed or not)
         if self.start_page is not None:
             self.start_page.refresh()
         self._update_title()

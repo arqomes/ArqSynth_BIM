@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.658.0 — 2026-11-30
+
+- **Selecionar e editar em planta ficam mais leves.** Medido na janela real, no Windows, no projeto do dono
+  (`ArqSynthP.ifc`, 38 elementos, em planta), lado a lado com a 0.657 e em duas voltas
+  (`scripts/sonda_janela.py`). O trabalho total de cada edição, até voltar e depois, contado junto:
+  - pôr uma porta: de ~280 para ~247 ms;
+  - desfazer: de ~290 para ~242 ms;
+  - mover uma parede: de ~262 para ~208 ms;
+  - mover uma janela: de ~268 para ~216 ms;
+  - clicar numa parede: o destaque aparece aos ~65 ms (antes ~110) e o painel está cheio aos ~130 ms (antes ~180).
+- **A fita guarda os separadores já feitos.** Ao clicar numa parede, o separador «Modificar | Paredes» era feito de
+  raiz, botão a botão, e ao largá-la refazia-se o da disciplina: ~35 ms em cada clique. Cada separador é agora feito
+  uma vez e mostrado outra vez. Volta a ser feito quando muda o tema, quando um projeto abre ou fecha, ou quando um
+  dos seus comandos é refeito (as listas de tipos).
+- **As palas e as sombras dos vãos medem-se só onde algo mudou.** Desde a 0.640, depois de cada edição, o
+  Verificador media outra vez a sombra de todas as janelas envidraçadas contra o modelo inteiro (~45 ms numa casa com
+  6 vãos para o exterior). Agora cada vão é medido de novo só quando muda ele, a sua parede ou um elemento que lhe pode
+  fazer sombra. A forma de cada elemento compara-se pelo conteúdo: as paredes ligadas à que se mexeu são refeitas
+  iguais e não contam. Os valores não mudam.
+- **Painel de Propriedades.**
+  - O tamanho de cada linha fica guardado. O Qt pedia-o ~500 vezes em cada clique.
+  - Os painéis laterais já não levam uma folha de estilo vazia quando o tema não é uma paleta do estudo. Essa
+    folha obrigava o Qt a desenhar cada campo pelo caminho lento.
+  - A pasta dos regulamentos já não é procurada no disco 13 vezes por clique.
+  - No total, o painel baixa 8 a 14 ms por elemento selecionado.
+- **Testes.** Os dois testes das abas de projeto (`test_projects`) escreviam caminhos à maneira do Windows e falhavam
+  no Linux: usam agora caminhos da máquina onde correm. A sonda da janela (`scripts/sonda_janela.py`) lia o projeto
+  errado desde a 0.646 (cada ficheiro abre como um projeto à parte). Agora lê o projeto aberto e soma também o
+  trabalho feito depois de cada edição: adiar trabalho não é ganho.
+
 ## 0.657.0 — 2026-11-19
 
 - **Fechar a última vista fecha o projeto**, como no Revit, sem fechar o programa. Com uma só aba de vista aberta

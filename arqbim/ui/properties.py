@@ -123,24 +123,50 @@ class _WrapDelegate(QtWidgets.QStyledItemDelegate):
     """(0.396) A row as tall as its name or its value needs in its column's width (Qt's tree wraps the words but
     keeps every row one line tall, cutting them «…»): two lines for a long name, never cut."""
 
+    MEMO_MOST = 4000                # (0.658) sizes remembered, at most
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._memo = {}
+
     def sizeHint(self, option, index):
-        base = super().sizeHint(option, index)
+        """(0.658) Remembered by what it depends on — the row's text, font, icon, column and its width, a group's or
+        not —: Qt asks every row's size several times for each element shown (500 times a click, 15 ms)."""
         view = self.parent()
         text = index.data(QtCore.Qt.ItemDataRole.DisplayRole)
-        if isinstance(view, QtWidgets.QTreeView) and index.sibling(index.row(), 0).data(GROUP):
-            return QtCore.QSize(base.width(), base.height() + GROUP_EXTRA)      # (0.414) a group's title: taller
-        if not text or not isinstance(view, QtWidgets.QTreeView) or view.isFirstColumnSpanned(index.row(),
-                                                                                              index.parent()):
-            return base
-        width = view.columnWidth(index.column()) - 10
-        if index.column() == 0:
-            depth, up = 1 if view.rootIsDecorated() else 0, index.parent()
+        tree = isinstance(view, QtWidgets.QTreeView)
+        column = index.column()
+        group = tree and bool(index.sibling(index.row(), 0).data(GROUP))
+        spanned = tree and view.isFirstColumnSpanned(index.row(), index.parent())
+        font = index.data(QtCore.Qt.ItemDataRole.FontRole) or option.font
+        width = view.columnWidth(column) if tree else 0
+        depth = 0
+        if tree and column == 0:
+            up = index.parent()
             while up.isValid():
                 depth, up = depth + 1, up.parent()
-            width -= depth * view.indentation()
+        key = (text, column, width, depth, group, spanned, font.key(),
+               index.data(QtCore.Qt.ItemDataRole.DecorationRole) is None)
+        found = self._memo.get(key)
+        if found is not None:
+            return QtCore.QSize(found)
+        size = self._size(option, index, view, text, group, spanned, font, width, depth)
+        if len(self._memo) > self.MEMO_MOST:
+            self._memo.clear()
+        self._memo[key] = QtCore.QSize(size)
+        return size
+
+    def _size(self, option, index, view, text, group, spanned, font, width, depth):
+        base = super().sizeHint(option, index)
+        if group:
+            return QtCore.QSize(base.width(), base.height() + GROUP_EXTRA)      # (0.414) a group's title: taller
+        if not text or not isinstance(view, QtWidgets.QTreeView) or spanned:
+            return base
+        width -= 10
+        if index.column() == 0:
+            width -= (depth + (1 if view.rootIsDecorated() else 0)) * view.indentation()
         if width < 30:
             return base
-        font = index.data(QtCore.Qt.ItemDataRole.FontRole) or option.font
         rect = QtGui.QFontMetrics(font).boundingRect(QtCore.QRect(0, 0, width, 10000),
                                                      int(QtCore.Qt.TextFlag.TextWordWrap), str(text))
         return QtCore.QSize(base.width(), max(base.height(), rect.height() + 4))
@@ -326,6 +352,9 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self.header_sub.setStyleSheet("QLabel { color: %s; }" % theme.C["muted"])
         self.tree.setStyleSheet("QTreeWidget { alternate-background-color: %s; }"
                                 "QTreeWidget QLineEdit { background: transparent; }" % theme.props_colours()["stripe"])
+        delegate = self.tree.itemDelegate()
+        if isinstance(delegate, _WrapDelegate):
+            delegate._memo.clear()                   # (0.658: the rows' sizes in the theme's look, measured again)
 
     def restyle(self):
         """(0.338) In the theme in use: its header; its rows' colours, made again (on_restyle: the window shows what

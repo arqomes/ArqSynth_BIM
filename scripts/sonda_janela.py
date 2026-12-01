@@ -37,26 +37,34 @@ def main():
     app, win = create_window()
     win.resize(1280, 740)
     win.show()
-    doc, vp = win.doc, win.viewport
+
+    busy = [0.0]
 
     def pump(ms):
-        """Events handled for `ms`; the longest single round (the window not answering), in ms."""
-        end, worst = now() + ms / 1000.0, 0.0
+        """Events handled for `ms`; the longest single round (the window not answering), in ms. (0.658) busy[0]: all
+        the rounds' time together (the work done after the edit returned — put off is not saved)."""
+        end, worst, total = now() + ms / 1000.0, 0.0, 0.0
         while now() < end:
             t = now()
             app.processEvents()
-            worst = max(worst, now() - t)
+            took = now() - t
+            worst = max(worst, took)
+            total += took
             time.sleep(0.002)
+        busy[0] = total * 1000.0
         return worst * 1000.0
 
     t = now()
     win.open_path(path, remember=False)
-    while doc.loading or vp.bim.pending() or vp._seam_queue:
+    pump(300)
+    # (0.658) since 0.646 a file opens as a project of its own: the window's document and view are its, read again
+    while win.doc.loading or win.viewport.bim.pending() or win.viewport._seam_queue:
         pump(100)
         if now() - t > 300:
             break
     opened_s = now() - t
     pump(1500)
+    doc, vp = win.doc, win.viewport
 
     walls = [o.id for o in doc.objects.values() if o.is_bim and doc.ifc.kind_of(o.id) == "wall"]
     single = [g for g in walls if doc.ifc.group_of(g) is None]
@@ -65,7 +73,7 @@ def main():
     rows = []
 
     def run(name, fn, repeats=4):
-        syncs, laters, rec = [], [], None
+        syncs, laters, afters, rec = [], [], [], None
         for k in range(repeats + 1):
             pump(200)
             t0 = now()
@@ -75,10 +83,10 @@ def main():
             if k:
                 syncs.append(sync)
                 laters.append(later)
+                afters.append(busy[0])
                 rec = perf.last
-        syncs.sort()
-        laters.sort()
-        rows.append((name, syncs[len(syncs) // 2], laters[len(laters) // 2], rec))
+        mid = lambda v: sorted(v)[len(v) // 2]           # noqa: E731
+        rows.append((name, mid(syncs), mid(laters), mid(afters), rec))
 
     wall = single[0] if single else walls[0]
     run("Selecionar uma parede (Propriedades)", lambda k: (perf.begin("Selecionar"), vp.set_selection(
@@ -96,11 +104,12 @@ def main():
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     lines = ["## {} — ArqSynth BIM {} — {} (janela real)".format(stamp, __version__, os.path.basename(path)), "",
              "Aberto em {:.1f} s; {} elementos.".format(opened_s, sum(1 for o in doc.objects.values() if o.is_bim)),
-             "", "| Edição | Até voltar | Pausa depois | Passos mais lentos (ms) |", "|---|---|---|---|"]
-    for name, sync, later, rec in rows:
+             "", "| Edição | Até voltar | Pausa depois | Trabalho depois (soma) | Passos mais lentos (ms) |",
+             "|---|---|---|---|---|"]
+    for name, sync, later, after, rec in rows:
         steps = " · ".join("{} {:.0f}{}".format(s, ms, "" if c == 1 else " ×{}".format(c))
                            for s, ms, c in (rec.top(9) if rec else []) if ms >= 1.0)
-        lines.append("| {} | {:.0f} ms | {:.0f} ms | {} |".format(name, sync, later, steps))
+        lines.append("| {} | {:.0f} ms | {:.0f} ms | {:.0f} ms | {} |".format(name, sync, later, after, steps))
     text = "\n".join(lines) + "\n"
     out = os.path.join(ROOT, "benchmark", "janela.md")
     with open(out, "a", encoding="utf-8") as fh:

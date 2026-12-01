@@ -644,12 +644,30 @@ class Ribbon(QtWidgets.QWidget):
         self.setObjectName("ribbon_panels")
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
         self.setFixedHeight(RIBBON_HEIGHT - 4)
-        self.row = QtWidgets.QHBoxLayout(self)
-        self.row.setContentsMargins(0, 0, 0, 0)
-        self.row.setSpacing(0)
-        self.panels, self.lines = [], []
-        self.overflow = None            # (0.482) «»»: the panels that did not fit, folded
-        self._hidden = ()
+        # (0.658) each tab's panels on a page of their own, kept: a tab shown again (the selection's «Modificar |
+        # Paredes» coming and going on every click) is the page made before, shown — not its buttons made again
+        # (35 ms of a click on a wall, measured in the owner's project, in Windows)
+        self.stack = QtWidgets.QStackedLayout(self)
+        self.stack.setContentsMargins(0, 0, 0, 0)
+        self.pages = {}                 # key -> the page kept under it
+        self.page = None                # the page shown
+
+    # the page shown's — panels, lines between them, «»», which are in «»» (the tests read them as the ribbon's)
+    panels = property(lambda self: self.page.panels if self.page is not None else [])
+    lines = property(lambda self: self.page.lines if self.page is not None else [])
+    overflow = property(lambda self: self.page.overflow if self.page is not None else None)   # (0.482) «»»
+    _hidden = property(lambda self: self.page.hidden if self.page is not None else ())
+
+    def findChildren(self, *args, **kwargs):    # noqa: N802 (Qt's name)
+        """(0.658) The page shown's: the others are kept, hidden, and are not on the ribbon now."""
+        if self.page is not None:
+            return self.page.findChildren(*args, **kwargs)
+        return super().findChildren(*args, **kwargs)
+
+    def findChild(self, *args, **kwargs):       # noqa: N802 (Qt's name)
+        if self.page is not None:
+            return self.page.findChild(*args, **kwargs)
+        return super().findChild(*args, **kwargs)
 
     def sizeHint(self):                 # (the toolbar gives it the room there is: it never asks for more)
         return QtCore.QSize(200, self.height())
@@ -657,21 +675,91 @@ class Ribbon(QtWidgets.QWidget):
     def minimumSizeHint(self):
         return QtCore.QSize(100, self.height())
 
-    def show_panels(self, panels):
-        """These panels instead of those shown (taken down)."""
-        while self.row.count():
-            widget = self.row.takeAt(0).widget()
-            if widget is not None:
-                widget.hide()
-                widget.setParent(None)                  # (out of the ribbon now, not when Qt gets round to it)
-                widget.deleteLater()
+    def show_panels(self, panels, key=None):
+        """These panels instead of those shown — (0.658) kept under `key` (shown again by show_kept), the page kept
+        under it before taken down; with no key, taken down when another is shown."""
+        page = _Page(self, panels)
+        old = self.pages.pop(key, None) if key is not None else None
+        if key is not None:
+            self.pages[key] = page
+        self.stack.addWidget(page)
+        page.ensurePolished()                           # (its buttons' sizes in the ribbon's look before it is fitted)
+        self._show_page(page)
+        if old is not None and old is not page:
+            self._drop(old)
+        # (a page fitted before it was ever shown — its buttons' sizes not yet final —: fitted again once it is; made
+        # again on every click before 0.658, it was, without this)
+        QtCore.QTimer.singleShot(0, lambda: self._fit_again(page))
+
+    def _fit_again(self, page):
+        try:
+            if page is self.page:
+                page.fitted = None
+                self.fit()
+        except RuntimeError:                            # (taken down meanwhile)
+            pass
+
+    def show_kept(self, key):
+        """(0.658) The page kept under `key` shown; False when there is none."""
+        page = self.pages.get(key)
+        if page is None:
+            return False
+        self._show_page(page)
+        return True
+
+    def forget(self):
+        """(0.658) The pages kept taken down (the theme changed, a project came or went): made again when shown. The
+        one shown stays until another takes its place."""
+        for key, page in list(self.pages.items()):
+            if page is not self.page:
+                self._drop(page)
+        self.pages = {}
+
+    def _show_page(self, page):
+        before = self.page
+        self.page = page
+        self.stack.setCurrentWidget(page)
+        if before is not None and before is not page and before not in self.pages.values():
+            self._drop(before)                         # (one not kept: gone once another is shown)
+        self.fit()
+
+    def _drop(self, page):
+        self.stack.removeWidget(page)
+        page.hide()
+        page.deleteLater()
+
+    def fit(self):
+        """Open as many panels as fit, from the left; fold the others — (0.482) the first two last; those that do not
+        fit even folded into «»». (0.658) The page shown's, once for each width of the ribbon."""
+        page = self.page
+        if page is None or not page.panels:
+            return
+        room = self.width() - 4
+        if page.fitted == room:
+            return
+        page.fitted = room
+        page.fit(room)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+
+class _Page(QtWidgets.QWidget):
+    """(0.658) One tab's panels in a row (Ribbon): the lines between them, «»» at the end."""
+
+    def __init__(self, ribbon, panels):
+        super().__init__(ribbon)
+        self.row = QtWidgets.QHBoxLayout(self)
+        self.row.setContentsMargins(0, 0, 0, 0)
+        self.row.setSpacing(0)
         self.lines = []
         for i, panel in enumerate(panels):
             if i:
                 line = QtWidgets.QFrame(self)
                 line.setObjectName("panel_line")
                 line.setFrameShape(QtWidgets.QFrame.Shape.VLine)
-                line.setFixedWidth(self.GAP)
+                line.setFixedWidth(Ribbon.GAP)
                 self.row.addWidget(line)
                 self.lines.append(line)
             self.row.addWidget(panel)
@@ -684,33 +772,28 @@ class Ribbon(QtWidgets.QWidget):
         self.overflow.hide()
         self.row.addWidget(self.overflow, 0, QtCore.Qt.AlignmentFlag.AlignTop)
         self.row.addStretch(1)
-        self.panels, self._hidden = panels, ()
-        self.fit()
+        self.panels, self.hidden = panels, ()
+        self.fitted = None              # (the ribbon's width it was fitted to last)
 
-    def fit(self):
-        """Open as many panels as fit, from the left; fold the others — (0.482) the first two last; those that do not
-        fit even folded into «»»."""
-        if not self.panels:
-            return
+    def fit(self, room):
         n = len(self.panels)
         full = [p.width_for(False) for p in self.panels]
         small = [p.width_for(True) for p in self.panels]
-        more = self.overflow.sizeHint().width() + self.GAP if self.overflow is not None else 0
-        room = self.width() - 4
+        more = self.overflow.sizeHint().width() + Ribbon.GAP
         folded, hidden = [False] * n, [False] * n
 
         def total():
             shown = [i for i in range(n) if not hidden[i]]
-            return sum(small[i] if folded[i] else full[i] for i in shown) + self.GAP * (len(shown) - 1) + \
+            return sum(small[i] if folded[i] else full[i] for i in shown) + Ribbon.GAP * (len(shown) - 1) + \
                 (more if any(hidden) else 0)
 
-        keep = min(self.KEEP, n)
+        keep = min(Ribbon.KEEP, n)
         for i in range(n - 1, keep - 1, -1):           # the panels on the right folded, one by one
             if total() <= room:
                 break
             folded[i] = True
         for i in range(n - 1, keep - 1, -1):           # still too wide: the folded ones on the right into «»»
-            if total() <= room or self.overflow is None:
+            if total() <= room:
                 break
             hidden[i] = True
         for i in range(keep - 1, -1, -1):              # a narrow window: the first ones fold too
@@ -722,8 +805,8 @@ class Ribbon(QtWidgets.QWidget):
             panel.setVisible(not hidden[k])
             if k:
                 self.lines[k - 1].setVisible(not hidden[k])
-        if self.overflow is not None and tuple(hidden) != self._hidden:
-            self._hidden = tuple(hidden)
+        if tuple(hidden) != self.hidden:
+            self.hidden = tuple(hidden)
             old, menu = self.overflow.menu(), QtWidgets.QMenu(self.overflow)
             for panel, h in zip(self.panels, hidden):
                 if h:
@@ -733,10 +816,6 @@ class Ribbon(QtWidgets.QWidget):
             if old is not None:
                 old.deleteLater()
             self.overflow.setVisible(any(hidden))
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.fit()
 
 
 def header_style():

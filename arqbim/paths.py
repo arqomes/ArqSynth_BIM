@@ -8,10 +8,17 @@ FOLDER = "ArqSynth BIM"
 LEGACY_FOLDER = "ArqBIM"
 
 
+_THERE = set()                  # (0.658) the brand's folders seen there: not asked of the disk again
+
+
 def user_dir(base, *parts):
     """`base`/ArqSynth BIM/parts…, made from `base`/ArqBIM when only that one is there."""
     new, old = os.path.join(base, FOLDER), os.path.join(base, LEGACY_FOLDER)
-    if not os.path.exists(new) and os.path.isdir(old):
+    if new in _THERE:               # (0.658: asked on every click's Properties — the rules' folder — 13 times)
+        return os.path.join(new, *parts)
+    if os.path.exists(new):
+        _THERE.add(new)
+    elif os.path.isdir(old):
         try:
             os.rename(old, new)
         except OSError:                       # (open in another window of the program: keep using it)

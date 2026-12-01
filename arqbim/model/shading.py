@@ -13,6 +13,8 @@ reveal is not counted.
 
 Pure numpy on the elements' meshes; the caller keeps the result (model/solar_gain.py)."""
 
+import hashlib
+
 import numpy as np
 
 OVER = ("IfcSlab", "IfcRoof", "IfcBeam", "IfcCovering", "IfcShadingDevice", "IfcBuildingElementProxy", "IfcWall",
@@ -107,57 +109,122 @@ def _widest(segments, u, v, u_min, v_min):
     return float(np.degrees(np.arctan2(ends[:, u], np.maximum(ends[:, v], 1e-9))).max())
 
 
+_MEMO = {}                          # (0.658) key (the meshes by their content, _sign) -> (measure, ())
+_FACES = {}                         # (0.658) the same, for the wall's face
+MEMO_MOST = 2000
+
+
+def _mesh_of(scene, guid):
+    obj = scene.doc.get(guid) if guid else None
+    return getattr(obj, "mesh", None)
+
+
+_SIGNS = {}                         # (0.658) id(mesh) -> (mesh, its signature)
+
+
+def _sign(mesh):
+    """(0.658) What a mesh is, by its content — its points and triangles —, not by which object it is: moving a wall
+    makes the walls joined to it again, the same as they were (a new mesh, the same shape)."""
+    if mesh is None:
+        return None
+    found = _SIGNS.get(id(mesh))
+    if found is not None and found[0] is mesh:
+        return found[1]
+    verts, tris = getattr(mesh, "verts", None), getattr(mesh, "tris", None)
+    if verts is None or tris is None:
+        sign = ("object", id(mesh))
+    else:
+        h = hashlib.blake2b(digest_size=16)
+        h.update(np.ascontiguousarray(verts, dtype=float).tobytes())
+        h.update(np.ascontiguousarray(tris, dtype=np.int64).tobytes())
+        sign = h.digest()
+    if len(_SIGNS) > MEMO_MOST:
+        _SIGNS.clear()
+    _SIGNS[id(mesh)] = (mesh, sign)
+    return sign
+
+
+def _remember(memo, key, value, meshes):
+    if len(memo) > MEMO_MOST:
+        memo.clear()
+    memo[key] = (value, meshes)
+    return value
+
+
 def measure(scene, guid, host, middle, outward, width, height, z_mid):
     """{"over": α°, "left": β°, "right": β°} of an opening `width` × `height` whose middle in plan is `middle`, at
-    the height `z_mid`, facing `outward` (2,) — `host` its wall, `guid` itself (neither shades it)."""
+    the height `z_mid`, facing `outward` (2,) — `host` its wall, `guid` itself (neither shades it).
+    (0.658) Remembered by what it was measured from — the opening's place and size, its wall's mesh, the meshes of the
+    elements that could shade it —: after an edit only the openings it can change are measured again (the Verifier
+    measured every window of the model again on every edit, 45 ms in the owner's house of 14)."""
     n = np.array((float(outward[0]), float(outward[1]), 0.0))
     n /= max(np.linalg.norm(n), 1e-12)
     along = np.array((-n[1], n[0], 0.0))                # (to the right, seen from outside)
     origin = np.array((float(middle[0]), float(middle[1]), float(z_mid)))
     frame = np.stack((along, n, np.array((0.0, 0.0, 1.0))))
     half_w, half_h = width / 2.0, height / 2.0
-    face = 0.0                                          # the wall's outer face, out from the opening's middle
-    wall = scene.triangles(host)
-    if wall is not None:
-        pts = ((wall - origin) @ frame.T).reshape(-1, 3)
-        near = pts[np.abs(pts[:, 0]) <= half_w + 1.0]
-        if len(near):
-            face = max(face, float(near[:, 1].max()))
+    place = (guid, host, tuple(np.round(origin, 6)), tuple(np.round(n, 6)), round(float(width), 6),
+             round(float(height), 6))
+    host_mesh = _mesh_of(scene, host)
+    face_key = place + (_sign(host_mesh),)
+    found = _FACES.get(face_key)
+    if found is not None:
+        face = found[0]
+    else:
+        face = 0.0                                      # the wall's outer face, out from the opening's middle
+        wall = scene.triangles(host)
+        if wall is not None:
+            pts = ((wall - origin) @ frame.T).reshape(-1, 3)
+            near = pts[np.abs(pts[:, 0]) <= half_w + 1.0]
+            if len(near):
+                face = max(face, float(near[:, 1].max()))
+        _remember(_FACES, face_key, face, ())
 
-    def reach(classes, chosen, axis, cuts, pick):
-        """The least, over the cuts, of the widest angle found among the elements `chosen` picks (a mask over the
-        classes' table, by their middles in the opening's frame and their reaches)."""
+    def candidates(classes, chosen):
+        """The GlobalIds `chosen` picks among the classes' table (by their middles in the opening's frame and their
+        reaches), the opening and its wall left out."""
         ids, middles, reaches = scene.table(classes)
+        if not len(ids):
+            return []
+        rel = (middles - origin) @ frame.T
+        rel[:, 1] -= face
+        mask = chosen(rel, reaches) & (np.linalg.norm(rel, axis=1) - reaches < REACH)
+        return [ids[k] for k in np.flatnonzero(mask) if ids[k] not in (guid, host)]
+
+    def reach(chosen_ids, axis, cuts, pick):
+        """The least, over the cuts, of the widest angle found among these elements."""
         widest = [0.0] * len(cuts)
-        if len(ids):
-            rel = (middles - origin) @ frame.T
-            rel[:, 1] -= face
-            mask = chosen(rel, reaches) & (np.linalg.norm(rel, axis=1) - reaches < REACH)
-            for k in np.flatnonzero(mask):
-                if ids[k] in (guid, host):
-                    continue
-                tris = scene.triangles(ids[k])
-                if tris is None:
-                    continue
-                pts = (tris - origin) @ frame.T
-                pts[:, :, 1] -= face
-                for c, at in enumerate(cuts):
-                    widest[c] = max(widest[c], pick(_cut(pts, axis, at)))
+        for other in chosen_ids:
+            tris = scene.triangles(other)
+            if tris is None:
+                continue
+            pts = (tris - origin) @ frame.T
+            pts[:, :, 1] -= face
+            for c, at in enumerate(cuts):
+                widest[c] = max(widest[c], pick(_cut(pts, axis, at)))
         return min(widest)
 
-    over = reach(OVER, lambda rel, r: (rel[:, 1] + r > OUT) & (np.abs(rel[:, 0]) - r < half_w)
-                 & (rel[:, 2] + r > half_h - NEAR),
-                 0, [c * width for c in CUTS], lambda s: _widest(s, 1, 2, OUT, half_h - NEAR))
-
-    def side(sign):
+    def side_pick(sign):
         def pick(segments):
             if not len(segments):
                 return 0.0
             turned = segments.copy()
             turned[:, :, 0] *= sign
             return _widest(turned, 1, 0, OUT, half_w - NEAR)
-        return reach(BESIDE, lambda rel, r: (rel[:, 1] + r > OUT) & (np.abs(rel[:, 2]) - r < half_h)
-                     & (sign * rel[:, 0] + r > half_w - NEAR),
-                     2, [c * height for c in CUTS], pick)
+        return pick
 
-    return {"over": over, "left": side(-1.0), "right": side(1.0)}
+    over_ids = candidates(OVER, lambda rel, r: (rel[:, 1] + r > OUT) & (np.abs(rel[:, 0]) - r < half_w)
+                          & (rel[:, 2] + r > half_h - NEAR))
+    side_ids = {sign: candidates(BESIDE, lambda rel, r, sign=sign: (rel[:, 1] + r > OUT)
+                                 & (np.abs(rel[:, 2]) - r < half_h) & (sign * rel[:, 0] + r > half_w - NEAR))
+                for sign in (-1.0, 1.0)}
+    every = sorted(set(over_ids) | set(side_ids[-1.0]) | set(side_ids[1.0]))
+    key = place + (face, tuple(over_ids), tuple(side_ids[-1.0]), tuple(side_ids[1.0]),
+                   tuple(_sign(_mesh_of(scene, g)) for g in every))
+    found = _MEMO.get(key)
+    if found is not None:
+        return dict(found[0])
+    out = {"over": reach(over_ids, 0, [c * width for c in CUTS], lambda s: _widest(s, 1, 2, OUT, half_h - NEAR)),
+           "left": reach(side_ids[-1.0], 2, [c * height for c in CUTS], side_pick(-1.0)),
+           "right": reach(side_ids[1.0], 2, [c * height for c in CUTS], side_pick(1.0))}
+    return dict(_remember(_MEMO, key, out, ()))

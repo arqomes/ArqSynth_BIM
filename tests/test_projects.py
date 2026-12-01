@@ -169,12 +169,16 @@ class OpenProjectsList(unittest.TestCase):
         self.assertIs(p.next_of(c), a)                  # (round the list)
         self.assertIs(p.next_of(a, -1), c)
 
+        folder = os.path.join(os.path.abspath(os.sep), "Projetos")    # (C:\Projetos in Windows, /Projetos in Linux)
+
         class Doc:
-            path, modified = r"C:\Projetos\Casa.ifc", True
+            path, modified = os.path.join(folder, "Casa.ifc"), True
         b.doc = Doc()
-        self.assertIs(p.find(r"c:/projetos/casa.ifc"), b)
+        self.assertIs(p.find(os.path.join(folder, ".", "Casa.ifc")), b)   # (the same file written another way)
+        if os.name == "nt":                                                 # (Windows: letters' case does not count)
+            self.assertIs(p.find(r"c:/projetos/casa.ifc"), b)
         self.assertTrue(b.modified())
-        self.assertIsNone(p.find(r"C:\Projetos\Outra.ifc"))
+        self.assertIsNone(p.find(os.path.join(folder, "Outra.ifc")))
         self.assertIs(p.remove(c), b)                   # (the one before it comes to the front)
         self.assertIsNone(p.front)
         self.assertIs(p.remove(a), b)
@@ -215,12 +219,13 @@ class ProjectTabsBar(unittest.TestCase):
         bar = QtWidgets.QTabBar()
         tabs = project_tabs.ProjectTabs(bar, w)
         a = w.projects.add()
-        a.doc = type("Parked", (), {"path": r"C:\obra\Casa A.ifc", "modified": True})()
+        casa_a = os.path.join(os.path.abspath(os.sep), "obra", "Casa A.ifc")   # (C:\obra\… in Windows, /obra/… in Linux)
+        a.doc = type("Parked", (), {"path": casa_a, "modified": True})()
         w.projects.add()                                  # (in front: the window's document, not saved)
         tabs.refresh()
         self.assertEqual(tabs.text(), "Casa A.ifc * | [sem título 2]")
         self.assertFalse(bar.isHidden())
-        self.assertEqual(bar.tabToolTip(0), r"C:\obra\Casa A.ifc")
+        self.assertEqual(bar.tabToolTip(0), casa_a)
         w.doc.modified = True
         tabs.refresh()
         self.assertEqual(tabs.text(), "Casa A.ifc * | [sem título 2 *]")
