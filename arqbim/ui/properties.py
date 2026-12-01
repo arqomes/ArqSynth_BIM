@@ -117,6 +117,101 @@ GROUP_ORDER = ("props.g.parameters", "props.g.slope", "props.g.framing", "props.
 DIVIDER_DEFAULT, DIVIDER_LEAST, DIVIDER_MOST = 0.5, 0.25, 0.75   # the names' column: its share of the panel at most
 GROUP_EXTRA = 8                 # (0.414) px more for a group's title (a band of its own)
 SUB = QtCore.Qt.ItemDataRole.UserRole + 8       # (0.414) a subgroup's row (Forma, Nervuras…): a lighter band
+PENDING = QtCore.Qt.ItemDataRole.UserRole + 20  # (0.659) a value's row whose editor is not put yet: "line" / "combo"
+ARROW = 14                      # (0.659) px at the right of a list's row for its «▾»
+
+
+class _LazyTree(QtWidgets.QTreeWidget):
+    """(0.659, as Revit's) The rows' text fields and lists made but not put in the tree: the row shows the value as
+    text — a list with its «▾» —, and the field is put there when the row is clicked (ui: PropertiesPanel.eventFilter)
+    or when someone asks for it (_Editors, attach_all). Putting a field in a tree is what an element's panel cost —
+    ~23 of them, 0,6 ms each, and the panel's layout and painting with them; most are never clicked.
+
+    Everything that reads the rows asks itemWidget, which answers the field put or not."""
+
+    def __init__(self):
+        super().__init__()
+        self.lazy = False
+        self.building = False       # (the panel's rows being made: an editor asked for by them is not put)
+        self._pending = {}          # id(row) -> (row, its field)
+
+    @staticmethod
+    def _deferrable(widget):
+        return type(widget) in (QtWidgets.QLineEdit, StepEdit, QtWidgets.QComboBox)
+
+    def setItemWidget(self, item, column, widget):                  # noqa: N802 (Qt's name)
+        if column == 1:
+            self._pending.pop(id(item), None)
+            if self.lazy and widget is not None and self._deferrable(widget):
+                self._pending[id(item)] = (item, widget)
+                self._show_one(item, widget)             # (again at the end, show_values: changed meanwhile)
+                return
+        super().setItemWidget(item, column, widget)
+
+    def itemWidget(self, item, column):                             # noqa: N802 (Qt's name)
+        if column == 1:
+            found = self._pending.get(id(item))
+            if found is not None and found[0] is item:
+                return found[1]
+        return super().itemWidget(item, column)
+
+    def removeItemWidget(self, item, column):                       # noqa: N802 (Qt's name)
+        if column == 1 and self._pending.pop(id(item), None) is not None:
+            return
+        super().removeItemWidget(item, column)
+
+    def clear(self):
+        for _item, widget in self._pending.values():
+            widget.deleteLater()
+        self._pending = {}
+        super().clear()
+
+    def pending(self, item):
+        found = self._pending.get(id(item))
+        return found[1] if found is not None and found[0] is item else None
+
+    def attach(self, item):
+        """The row's field put in its place (its value's text off the row); the field, or None."""
+        found = self._pending.pop(id(item), None)
+        if found is None or found[0] is not item or item.treeWidget() is not self:
+            return None
+        widget = found[1]
+        item.setText(1, "")
+        item.setData(1, PENDING, None)
+        item.setData(1, QtCore.Qt.ItemDataRole.ForegroundRole, None)
+        super().setItemWidget(item, 1, widget)
+        return widget
+
+    def attach_widget(self, widget):
+        for item, w in list(self._pending.values()):
+            if w is widget:
+                return self.attach(item)
+        return None
+
+    def attach_all(self):
+        for item, _w in list(self._pending.values()):
+            self.attach(item)
+
+    def show_values(self):
+        """Each row whose field is not put: its value as text (its placeholder, greyed, when empty; greyed too when
+        it cannot be changed), its tip; a list's row marked for its «▾»."""
+        for key, (item, widget) in list(self._pending.items()):
+            if item.treeWidget() is not self:            # (taken out meanwhile: _merge)
+                del self._pending[key]
+                continue
+            self._show_one(item, widget)
+
+    @staticmethod
+    def _show_one(item, widget):
+        combo = isinstance(widget, QtWidgets.QComboBox)
+        text = widget.currentText() if combo else widget.text()
+        item.setText(1, text or widget.placeholderText())
+        item.setData(1, PENDING, "combo" if combo else "line")
+        item.setData(1, QtCore.Qt.ItemDataRole.ForegroundRole,
+                     QtGui.QBrush(theme.colour("muted")) if not text or not widget.isEnabled() else None)
+        tip = widget.toolTip()
+        if tip:
+            item.setToolTip(1, tip)
 
 
 class _WrapDelegate(QtWidgets.QStyledItemDelegate):
@@ -145,6 +240,8 @@ class _WrapDelegate(QtWidgets.QStyledItemDelegate):
             up = index.parent()
             while up.isValid():
                 depth, up = depth + 1, up.parent()
+        if column == 1 and index.data(PENDING) == "combo":
+            width -= ARROW - 8                           # (0.659: the room of its «▾», past the text's own margin)
         key = (text, column, width, depth, group, spanned, font.key(),
                index.data(QtCore.Qt.ItemDataRole.DecorationRole) is None)
         found = self._memo.get(key)
@@ -171,17 +268,46 @@ class _WrapDelegate(QtWidgets.QStyledItemDelegate):
                                                      int(QtCore.Qt.TextFlag.TextWordWrap), str(text))
         return QtCore.QSize(base.width(), max(base.height(), rect.height() + 4))
 
+    def paint(self, painter, option, index):
+        if index.column() == 1 and index.data(PENDING) == "combo":
+            # (0.659) a list not put yet (_LazyTree): its value, and a «▾» at the right saying it is a list
+            room = QtWidgets.QStyleOptionViewItem(option)
+            room.rect = option.rect.adjusted(0, 0, -ARROW, 0)
+            super().paint(painter, room, index)
+            arrow = QtWidgets.QStyleOption()
+            arrow.initFrom(self.parent())
+            r = option.rect
+            arrow.rect = QtCore.QRect(r.right() - ARROW + 3, r.center().y() - 4, 8, 8)
+            self.parent().style().drawPrimitive(QtWidgets.QStyle.PrimitiveElement.PE_IndicatorArrowDown, arrow,
+                                                painter, self.parent())
+            return
+        super().paint(painter, option, index)
+
 
 class _Editors(dict):
-    """action -> its editor; (0.187) every editor made also listed with its action (several share one: "pset")."""
+    """action -> its editor; (0.187) every editor made also listed with its action (several share one: "pset").
+    (0.659) An editor asked for by its action is put in its row first (_LazyTree): it is there to be used."""
 
-    def __init__(self):
+    def __init__(self, tree=None):
         super().__init__()
         self.made = []
+        self.tree = tree
 
     def __setitem__(self, action, widget):
         super().__setitem__(action, widget)
         self.made.append((action, widget))
+
+    def _put(self, widget):
+        if self.tree is not None and widget is not None and self.tree._pending and not self.tree.building:
+            self.tree.attach_widget(widget)
+        return widget
+
+    def __getitem__(self, action):
+        return self._put(super().__getitem__(action))
+
+    def get(self, action, default=None):
+        found = super().get(action, default)
+        return self._put(found) if found is not default else found
 # (0.185) the header's icon: an element's kind (or IFC class) -> the tool that draws it
 _KIND_ICONS = {"curved_wall": "wall", "pile": "footing", "cladding": "wall_finish", "fitting": "pipe",
                "space": "room", "sketch": "rectangle", "IfcWall": "wall", "IfcSlab": "slab", "IfcColumn": "column",
@@ -270,7 +396,9 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         super().__init__(t("props.title"), parent)
         self.quick = quick
         self.setObjectName("quick_properties" if quick else "properties")
-        self.tree = QtWidgets.QTreeWidget()
+        self.tree = _LazyTree()
+        # (0.659) the fields put in their rows when clicked, as Revit's — not the quick edit's, made to be typed in
+        self.tree.lazy = not quick
         self.tree.setColumnCount(2)
         self.tree.setHeaderHidden(True)
         self.tree.setRootIsDecorated(True)
@@ -336,7 +464,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self.on_edit = None          # callable(action, guid, value)
         self.on_edit_many = None     # (0.187) callable(action, guids, value): a change made to several elements
         self.on_restyle = None       # (0.338) callable(): the theme changed — show again what is shown
-        self.editors = _Editors()    # action -> widget (also used by tests)
+        self.editors = _Editors(self._tree)    # action -> widget (also used by tests)
         self._group = None           # (0.185) the group the rows go into now
         self._many = None            # (0.187) the elements the edits go to, when several are shown
         self._many_kind = None       # …the category chosen among them (None: all)
@@ -528,10 +656,57 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         if obj is self.tree.viewport() and event.type() == QtCore.QEvent.Type.Resize and \
                 abs(self.tree.viewport().width() - getattr(self, "_fit_room", 0)) > 2:
             QtCore.QTimer.singleShot(0, self._fit_columns)       # (the panel made wider or narrower)
+        if obj is self.tree.viewport() and event.type() == QtCore.QEvent.Type.MouseButtonPress and \
+                event.button() == QtCore.Qt.MouseButton.LeftButton and self._open_field(event.position().toPoint()):
+            return True
         if obj is self.tree.viewport() and event.type() == QtCore.QEvent.Type.MouseButtonRelease and \
                 event.button() == QtCore.Qt.MouseButton.LeftButton and self._title_click(event.position().toPoint()):
             return True
         return super().eventFilter(obj, event)
+
+    def findChild(self, kind, *args, **kwargs):            # noqa: N802 (Qt's name)
+        """(0.659) A text field or a list looked for in the panel: the fields not put yet put first (_LazyTree)."""
+        self._put_for(kind)
+        return super().findChild(kind, *args, **kwargs)
+
+    def findChildren(self, kind, *args, **kwargs):         # noqa: N802 (Qt's name)
+        self._put_for(kind)
+        return super().findChildren(kind, *args, **kwargs)
+
+    def _put_for(self, kind):
+        tree = self.__dict__.get("_tree")
+        if tree is not None and tree._pending and isinstance(kind, type) and \
+                (issubclass(QtWidgets.QLineEdit, kind) or issubclass(QtWidgets.QComboBox, kind)):
+            self._flush()
+            tree.attach_all()
+
+    def _open_field(self, pos):
+        """(0.659) A click on a value whose field is not put yet (_LazyTree): the field put there and ready — a text's
+        whole value chosen to be typed over, a list opened. True when it was one."""
+        tree = self._tree
+        index = tree.indexAt(pos)
+        item = tree.itemFromIndex(index) if index.isValid() else None
+        if item is None or index.column() != 1 or tree.pending(item) is None:
+            return False
+        widget = tree.attach(item)
+        if widget is None:
+            return False
+        tree.setCurrentItem(item)
+        tree.doItemsLayout()                             # (the field in its place now: its list opens under it)
+
+        def ready():
+            try:
+                if not widget.isVisible():
+                    return
+                widget.setFocus(QtCore.Qt.FocusReason.MouseFocusReason)
+                if isinstance(widget, QtWidgets.QComboBox):
+                    widget.showPopup()
+                else:
+                    widget.selectAll()
+            except RuntimeError:                         # (the panel made again meanwhile)
+                pass
+        QtCore.QTimer.singleShot(0, ready)
+        return True
 
     def _title_click(self, pos):
         """(0.414) A click on a group's title — anywhere on its band —, or on a subgroup's name: it folds (or opens).
@@ -574,7 +749,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self._current_type = None                    # (0.430)
         self._drop_type_combo()
         self._drop_header_buttons()
-        self.editors = _Editors()
+        self.editors = _Editors(self._tree)
         self.tree.clear()
 
     def _done(self):
@@ -590,6 +765,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             item = self.tree.topLevelItem(k)
             if item.data(0, GROUP) and item.childCount() == 0:
                 self.tree.takeTopLevelItem(k)
+        self.tree.show_values()                      # (0.659: the fields not put yet — their values as now)
         self._subgroups()
         self._fitting = True
         try:
@@ -953,10 +1129,12 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self._building = True                        # (0.587: its groups opened at the end, see _begin)
         # (0.602) nothing painted nor laid out while its rows and their editors are made — once, at the end
         self.tree.setUpdatesEnabled(False)
+        self._tree.building = True                   # (0.659: its fields left to be put when clicked)
         try:
             self._show_selection(doc, ids)
         finally:
             self._building = False
+            self._tree.building = False
             self.tree.setUpdatesEnabled(True)
 
     def _show_selection(self, doc, ids):

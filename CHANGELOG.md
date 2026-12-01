@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.659.0 — 2026-12-01
+
+- **Propriedades como no Revit: os campos abrem-se quando se clica neles.** Cada linha mostra o seu valor como
+  texto, e as listas têm o «▾» à direita. Um clique no valor põe ali o campo e deixa-o pronto:
+  - num texto ou numa medida, o valor fica todo escolhido, para escrever por cima;
+  - numa lista, a lista abre-se logo.
+
+  Antes, cada clique num elemento fazia todos os campos do painel (~23 numa parede), e a maior parte nunca era usada.
+  Medido no projeto do dono, no Windows:
+  - o painel enche-se em metade do tempo: parede 49 → 28 ms, janela 61 → 31 ms, porta 54 → 25 ms;
+  - do clique ao painel cheio: parede ~121 → ~98 ms, janela ~117 → ~77 ms;
+  - o painel é refeito depois de cada edição, por isso as edições também baixam (até voltar + depois, duas voltas):
+    pôr uma porta ~247 → ~213 ms, desfazer ~242 → ~203 ms, mover uma parede ~208 → ~195 ms, mover uma janela
+    ~216 → ~187 ms. Em relação à 0.657: −24 % a −30 %.
+- Os campos com botões ao lado (o «tipo» da espessura, o «↺» dos dados IFC), as caixas de marcar e os botões
+  continuam a aparecer logo. A edição rápida (TAB) também faz todos os campos logo, porque é para escrever.
+
 ## 0.658.0 — 2026-11-30
 
 - **Selecionar e editar em planta ficam mais leves.** Medido na janela real, no Windows, no projeto do dono
