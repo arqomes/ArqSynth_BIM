@@ -4,16 +4,23 @@
 # o utilizador disser que sim, instala o Python 3.13 pelo winget (so para este utilizador).
 # Correr outra vez repara uma instalacao (as bibliotecas que ja estao certas ficam).
 
+# ARQSYNTH_TESTE=1 (os testes da release): sem atalhos, sem perguntas, sem esperar pelo Enter no fim.
+
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
 $Host.UI.RawUI.WindowTitle = 'ArqSynth BIM - instalação'
+$test = [bool]$env:ARQSYNTH_TESTE
+
+function Wait-Enter {
+    if (-not $test) { Read-Host 'Carregue em Enter para fechar' | Out-Null }
+}
 
 function Stop-Install($text) {
     Write-Host ''
     Write-Host $text -ForegroundColor Red
     Write-Host ''
-    Read-Host 'Carregue em Enter para fechar'
+    Wait-Enter
     exit 1
 }
 
@@ -50,7 +57,7 @@ Write-Host ''
 $py = Find-Python
 if (-not $py) {
     Write-Host 'Não encontrei o Python 3.13 (ou 3.12) de 64 bits neste computador.'
-    if (Get-Command winget -ErrorAction SilentlyContinue) {
+    if (-not $test -and (Get-Command winget -ErrorAction SilentlyContinue)) {
         $answer = Read-Host 'Instalar agora o Python 3.13 com o winget da Microsoft (cerca de 30 MB)? [S/N]'
         if ($answer -match '^[sSyY]') {
             winget install --id Python.Python.3.13 --exact --scope user --source winget
@@ -97,7 +104,8 @@ if ($LASTEXITCODE -ne 0) {
 $pythonw = Join-Path $root '.venv\Scripts\pythonw.exe'
 $icon = Join-Path $root 'instalar\arqsynth-bim.ico'
 $shell = New-Object -ComObject WScript.Shell
-foreach ($folder in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
+$folders = if ($test) { @() } else { @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) }
+foreach ($folder in $folders) {
     if (-not $folder) { continue }
     $link = $shell.CreateShortcut((Join-Path $folder 'ArqSynth BIM.lnk'))
     $link.TargetPath = $pythonw
@@ -112,4 +120,4 @@ Write-Host ''
 Write-Host 'Pronto. O ArqSynth BIM abre pelo atalho «ArqSynth BIM» no Ambiente de Trabalho ou no menu Iniciar' -ForegroundColor Green
 Write-Host '(ou com duplo clique em «ArqSynth BIM.bat», nesta pasta).' -ForegroundColor Green
 Write-Host ''
-Read-Host 'Carregue em Enter para fechar'
+Wait-Enter
