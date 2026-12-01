@@ -71,8 +71,19 @@ if (-not $py) {
 }
 Write-Host "Python: $py"
 
-# 2. o Python do programa, nesta pasta
-$venvPy = Join-Path $root '.venv\Scripts\python.exe'
+# 2. o Python do programa, nesta pasta — num caminho que o Windows aguente: as bibliotecas (o Qt) têm ficheiros
+# 170 caracteres abaixo de .venv, e o Windows não passa dos 260 sem os «caminhos longos» ligados
+$MOST = 85
+$venvDir = Join-Path $root '.venv'
+$longPaths = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled `
+              -ErrorAction SilentlyContinue).LongPathsEnabled -eq 1
+$tooLong = 'O caminho desta pasta é comprido demais para o Windows ({0} caracteres; o máximo é {1}). ' +
+           'Mova a pasta «{2}» para um sítio curto, por exemplo C:\ArqSynth BIM, e volte a fazer duplo clique em ' +
+           '«Instalar ArqSynth BIM.bat».'
+if (-not $longPaths -and $venvDir.Length -gt $MOST) {
+    Stop-Install ($tooLong -f $venvDir.Length, $MOST, $root)
+}
+$venvPy = Join-Path $venvDir 'Scripts\python.exe'
 if (-not (Test-Path $venvPy)) {
     Write-Host 'A criar o Python do programa (pasta .venv)...'
     & $py -m venv (Join-Path $root '.venv')
@@ -85,9 +96,15 @@ Write-Host 'A instalar as bibliotecas do programa: cerca de 400 MB descarregados
 Write-Host 'Python). Pode demorar alguns minutos.'
 Write-Host ''
 & $venvPy -m pip install --disable-pip-version-check --upgrade pip
-& $venvPy -m pip install --disable-pip-version-check --no-deps -r (Join-Path $root 'requirements-lock.txt')
+$log = Join-Path $env:TEMP 'arqsynth-bim-instalar.txt'
+& $venvPy -m pip install --disable-pip-version-check --no-deps -r (Join-Path $root 'requirements-lock.txt') 2>&1 |
+    Tee-Object -FilePath $log | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) {
-    Stop-Install 'A instalação das bibliotecas falhou (veja as mensagens acima: falta de internet?). Volte a tentar.'
+    if (Select-String -Path $log -Pattern 'WinError 206|too long' -Quiet) {
+        Stop-Install ($tooLong -f $venvDir.Length, $MOST, $root)
+    }
+    Stop-Install ('A instalação das bibliotecas falhou: veja as mensagens acima (sem internet? sem espaço no disco?). ' +
+                  'Volte a fazer duplo clique em «Instalar ArqSynth BIM.bat».')
 }
 
 # 4. o Windows deixa-as carregar?

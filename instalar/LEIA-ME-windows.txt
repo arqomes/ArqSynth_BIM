@@ -17,7 +17,9 @@ O que é preciso
 Instalar
 --------
 1. Clique com o botão direito no zip descarregado e escolha «Extrair tudo...». Escolha uma pasta sua, por exemplo
-   C:\ArqSynth BIM (o programa não precisa de permissões de administrador).
+   C:\ArqSynth BIM (o programa não precisa de permissões de administrador). Prefira um caminho curto: o Windows
+   não aceita caminhos de ficheiros muito compridos, e o instalador avisa se a pasta estiver num sítio fundo demais
+   (por exemplo, dentro de outra pasta nas Transferências ou no OneDrive).
 2. Na pasta extraída, faça duplo clique em «Instalar ArqSynth BIM.bat».
    - Se o Windows mostrar «O Windows protegeu o seu PC», clique em «Mais informações» e depois em «Executar mesmo
      assim» (o ficheiro veio da internet e não está assinado).
@@ -62,7 +64,8 @@ Needs: Windows 10/11 64-bit, a DirectX 12 or Vulkan graphics card, Python 3.13 6
 install it with winget), Internet during installation (about 400 MB of libraries from PyPI), about 1.5 GB of disk.
 
 Install:
-1. Right-click the zip, «Extract All...», to a folder of yours (no administrator rights needed).
+1. Right-click the zip, «Extract All...», to a folder of yours with a short path, e.g. C:\ArqSynth BIM (no
+   administrator rights needed; Windows refuses very long file paths and the installer says so).
 2. Double-click «Instalar ArqSynth BIM.bat» (if SmartScreen warns: «More info» > «Run anyway»).
 3. Wait for «Pronto.» and press Enter.
 4. Start it from the «ArqSynth BIM» shortcut on the desktop or in the Start menu.
