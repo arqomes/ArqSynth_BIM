@@ -1,4 +1,4 @@
-"""Line tool and guide lines (SketchUp's Line and Tape Measure). Pure numpy.
+"""Line tool and guide lines (3D modelling programs' Line and Tape Measure). Pure numpy.
 
 - axis_inference: while drawing, lock to the red (X), green (Y) or blue (Z)
   axis through the last point when the mouse passes close to it on screen.
@@ -57,7 +57,7 @@ ARC_STEP_DEG = 15.0         # (0.151) an arc's pieces at most this many degrees 
 
 
 def tangent_arc(a, tangent, b, normal, step_deg=ARC_STEP_DEG):
-    """(0.151) The arc from a to b leaving a along `tangent`, in the plane of `normal` (SketchUp's tangent arc): its
+    """(0.151) The arc from a to b leaving a along `tangent`, in the plane of `normal` (3D modelling programs' tangent arc): its
     points after a, b the last — [b] alone when b is straight ahead (no arc), [] when b is a. Pieces of at most
     `step_deg` degrees."""
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -154,7 +154,7 @@ def _crossing(a, b, c, d, tol):
 
 
 def chain_loops(points, tol=LOOP_TOL):
-    """(0.372) Where a chain of lines (its points, in order) closes on itself, as SketchUp makes faces: a line that
+    """(0.372) Where a chain of lines (its points, in order) closes on itself, as a 3D modelling program makes faces: a line that
     ends on the chain — on one of its points or along one of its lines, not only at its first point — or crosses it
     closes the loop it makes. Returns (loops, loose): each loop its outline's points once round (the smallest ones:
     two loops side by side, not the outline round both; on one plane), loose [(p, q)] the lines on no loop — the
@@ -283,7 +283,7 @@ def _touching(a, b, A, B, tol):
 
 
 def close_loops(new, old, plane, tol=LOOP_TOL):
-    """(0.373) The faces new lines close with the loose lines already there, as SketchUp makes them whatever chain
+    """(0.373) The faces new lines close with the loose lines already there, as a 3D modelling program makes them whatever chain
     each line was drawn in (an arc ending on two lines, a line closing an outline drawn before). `new`, `old`: [(p, q)]
     world segments; `plane`: (point, normal) the new ones lie on — the old ones on it, joined to the new ones through
     ends, T's or crossings, are what is looked at. Returns (loops, pieces): the outlines (points once round) of the

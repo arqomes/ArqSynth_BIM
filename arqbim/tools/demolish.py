@@ -1,4 +1,4 @@
-"""Demolish (0.605), as Revit's hammer (Modify ▸ Geometry ▸ Demolish) — chapter A, step 2, of
+"""Demolish (0.605), as professional BIM programs' hammer (Modify ▸ Geometry ▸ Demolish) — chapter A, step 2, of
 docs/PLANO-RECURSOS-EM-FALTA.md:
 
 - a click on an element: to demolish (yellow), with the doors and windows in it; a click on one to demolish: back to

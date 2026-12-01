@@ -1,5 +1,5 @@
 """(0.598) The shape of the simple elements worked out here, not by the geometry kernel (OpenCascade) — the first step
-of «the model's shapes are ours» of docs/PLANO-ESTRUTURA-FLUIDA.md (what Hestia does for everything).
+of «the model's shapes are ours» of docs/PLANO-ESTRUTURA-FLUIDA.md (what an open-source BIM program does for everything).
 
 A straight wall, a slab, a rectangular column… whose body is flat-sided prisms (IfcExtrudedAreaSolid of a polygon),
 with the openings cut in it (boxes, outlines, the meshes of the structure's cuts): the prisms made and subtracted

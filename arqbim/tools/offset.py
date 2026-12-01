@@ -1,10 +1,10 @@
-"""Offset tool (0.152, Phase 7, step 1 — SketchUp's 'F'): a click on a face of a sketch, then the mouse inside it
+"""Offset tool (0.152, Phase 7, step 1 — 3D modelling programs' 'F'): a click on a face of a sketch, then the mouse inside it
 (or outside) shows its outline offset that far; a second click — or the distance typed, "0,10" + Enter — makes it:
 inside, the face is divided along it (a frame round a window, a border to push in); outside, a lone face grows,
 its old outline kept inside it. Convex faces (rectangles, circles, regular polygons) and, since 0.206, concave ones
 (an L, a U): the frame between the two outlines a four-sided face per side.
 
-(0.373) Lines too, as SketchUp's offset of edges picked: a click on a loose line takes its chain (an arc, a curve:
+(0.373) Lines too, as 3D modelling programs' offset of edges picked: a click on a loose line takes its chain (an arc, a curve:
 the whole of it) — or the lines picked before, if there are — and the mouse shows their parallel on the side it is,
 in their plane, the corners sharp; an arc's is the arc about the same centre. The copy is new lines."""
 

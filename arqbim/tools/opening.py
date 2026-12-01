@@ -3,7 +3,7 @@ the nearest wall end + Enter). The door/window cuts a real opening in the wall
 (IfcOpeningElement) and fills it. A value typed right after placing moves the
 last door/window. (0.359) A door: the side it opens to is the wall's face the
 mouse is on (F: the other), its hinges its type's jamb (Space: the other, as
-Revit's) — its leaf and swing previewed so —, as the owner asked («já na
+Professional BIM programs') — its leaf and swing previewed so —, as the owner asked («já na
 pré-visualização escolher o lado e a direção e clicar para fixar»)."""
 
 import math
@@ -168,7 +168,7 @@ class OpeningTool(Tool):
             return
         last = self._last
         if last is not None and self.doc.last_command() is last.cmd:
-            self.doc.undo()   # SketchUp: a value typed right after placing moves it
+            self.doc.undo()   # 3D modelling programs: a value typed right after placing moves it
             if last.arc is not None:
                 self._place_curved(last.wall, self._typed_along(last, values[0]), last.side, last.near_start)
                 return
@@ -280,7 +280,7 @@ class OpeningTool(Tool):
         return _Target(guid, frame, side, -w / 2, near, False, ok, arc=(along, length))
 
     def _plan_feedback(self, target):
-        """(0.404) In a plan, as Revit's: the opening drawn through the wall where it will go — a door its leaf open and
+        """(0.404) In a plan, as in professional BIM programs: the opening drawn through the wall where it will go — a door its leaf open and
         its swing, a window its frame and glass —, and temporary dimensions from its jambs to the nearest walls (or the
         wall's ends) on each side, instead of a line along the face (the owner: «essa linha azul me confundiu… no 2D
         ficaria melhor uma cota melhor representada»)."""
@@ -377,7 +377,7 @@ class OpeningTool(Tool):
             self.viewport.clear_temp_dims()
             self.host.set_vcb("")
             return
-        if self.viewport.plan and target.arc is None:  # (0.404) in a plan: the opening and Revit's dimensions
+        if self.viewport.plan and target.arc is None:  # (0.404) in a plan: the opening and professional BIM programs' dimensions
             self._plan_feedback(target)
             return
         spec, frame = self.spec, target.frame

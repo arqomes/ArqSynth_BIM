@@ -1,4 +1,4 @@
-"""Wall opening (0.303), as Revit's: a click on a straight wall's face starts a rectangle in its plane, a second click
+"""Wall opening (0.303), as in professional BIM programs: a click on a straight wall's face starts a rectangle in its plane, a second click
 — or its width and height typed, "1,20;2,10" — ends it: an opening right through the wall, with no door or window (an
 IfcOpeningElement), that goes with the wall. Its corners go by the centimetre; the temporary dimensions show its
 width, its height and how high it starts. (0.305) Wall reveal: a groove in a wall's face, level or vertical."""
@@ -179,7 +179,7 @@ class NicheTool(WallOpeningTool):
 
 
 class WallRevealTool(Tool):
-    """(0.305) Wall reveal, as Revit's: a click on a straight wall's face cuts a groove in it — level, at the height
+    """(0.305) Wall reveal, as in professional BIM programs: a click on a straight wall's face cuts a groove in it — level, at the height
     clicked, along the whole wall; or vertical (Tab), where it is clicked, up the whole wall —, its width and depth on
     the contextual bar; «Tirar ranhuras» on, a click takes away the one under it. Heights and places go by the
     centimetre."""

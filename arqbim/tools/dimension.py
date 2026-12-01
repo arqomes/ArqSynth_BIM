@@ -1,7 +1,7 @@
 """Dimension tool (Phase 3, step 14), in a plan, a section or an elevation; kept with that view (shown there only, on
 screen and on paper); an end taken on an element follows it when the element is moved.
 
-(0.401) As Revit's Aligned dimension (the owner, 2026-11-05: «vamos ter também cotação manual — mas como no Revit»):
+(0.401) As professional BIM programs' Aligned dimension (the owner, 2026-11-05: «vamos ter também cotação manual — mas como nos programas BIM profissionais»):
 click the references one after another and then, in an empty place, where the dimension line goes — the string is
 placed, one dimension between each two references side by side.
 - A reference is a line — a wall's finish face, its core's face, its axis, its core's axis (the bar's «Nas paredes»
@@ -10,10 +10,10 @@ placed, one dimension between each two references side by side.
 - The one under the mouse is lit (orange) and named beside it; Tab goes to the next one in the same place (a face → the
   core's → the axis…). Once a line is taken, only the lines parallel to it (and points) are offered: the string
   measures across them.
-- «Paredes inteiras» (Revit's «Entire walls»): a click on a wall takes, along it, its ends, its doors and windows (jambs
+- «Paredes inteiras» (professional BIM programs' «Entire walls»): a click on a wall takes, along it, its ends, its doors and windows (jambs
   or middles) and the walls that cross or reach it.
 - Linear: two points measured level or upright (as the mouse goes), not along them.
-- «Continuar a cadeia» (off, as Revit): once placed, each click on a reference adds a dimension to the same line.
+- «Continuar a cadeia» (off, as in professional BIM programs): once placed, each click on a reference adds a dimension to the same line.
 Esc / the right button: the string started is given up. Angular (0.122): the corner, a point on each side, then where
 the arc goes."""
 
@@ -61,7 +61,7 @@ class DimensionTool(_PointTool):
         self.kind = "aligned"
         self.chain = False
         self.style = None            # (0.193) the dimension type the new ones get (None: the project's style)
-        self.preference = "faces"    # (0.401) what is offered first on a wall (Revit's «Preferência»)
+        self.preference = "faces"    # (0.401) what is offered first on a wall (professional BIM programs' «Preferência»)
         self.pick = "single"         # (0.401) «Referências individuais» / «Paredes inteiras»
         self.openings = "jambs"
         self._refs = []              # (0.401) the string's references taken so far
@@ -116,7 +116,7 @@ class DimensionTool(_PointTool):
         self.host.set_hint(self.hint())
 
     def tab(self):
-        """Tab: the next reference under the mouse (as Revit's); with none to go to, the next kind (aligned, linear,
+        """Tab: the next reference under the mouse (as in professional BIM programs); with none to go to, the next kind (aligned, linear,
         angular)."""
         if self.kind != "angular" and len(self._cands) > 1:
             self._k = (self._k + 1) % len(self._cands)
@@ -296,7 +296,7 @@ class DimensionTool(_PointTool):
             self._replacing = editing
 
     def add_to(self, dims):
-        """(0.402, 0.595 as Revit's «Editar linhas de chamada») A string's references taken again — its witness lines lit
+        """(0.402, 0.595 as professional BIM programs' «Editar linhas de chamada») A string's references taken again — its witness lines lit
         blue —: each click on a reference adds a witness line to it (the string goes on, or a piece is cut in two), a
         click on one of its witness lines takes it away (its two pieces become one); each click one undo step, the
         string's line where it was. Esc, the right button or a click in an empty place ends (the string chosen)."""
@@ -407,7 +407,7 @@ class DimensionTool(_PointTool):
             self.viewport.select_dimensions(set(string))
 
     def escape(self):
-        """(0.595) Esc while editing a string's witness lines ends it (as Revit's); else the tool's usual Esc."""
+        """(0.595) Esc while editing a string's witness lines ends it (as in professional BIM programs); else the tool's usual Esc."""
         if self.editing():
             self._end_edit()
             return True

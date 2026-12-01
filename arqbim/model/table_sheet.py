@@ -1,5 +1,5 @@
-"""(0.478, the owner: «A tela, deve ser em células como no excel e ter as ferramentas de união de células alinhamento,
-desenho de bordas, cálculo como no excel, a ideia é criar algo poderoso para criar tabelas com mais liberdade») A table
+"""(0.478, the owner: «A tela, deve ser em células como nas folhas de cálculo e ter as ferramentas de união de células alinhamento,
+desenho de bordas, cálculo como nas folhas de cálculo, a ideia é criar algo poderoso para criar tabelas com mais liberdade») A table
 of the project's own (model/schedules.ScheduleDef) as a spreadsheet: its grid is made of zones, top to bottom —
 
     T  free rows above (titles, notes): any text, number or formula, merged, formatted
@@ -10,14 +10,14 @@ of the project's own (model/schedules.ScheduleDef) as a spreadsheet: its grid is
 
 and the columns are the table's (A, B, C…). Every cell is kept by its zone, its row in the zone and its column's field
 («length»), so that it follows its column when the columns are put in another order, or one is added or taken away, in
-the table's Properties or with Inserir ▸ Coluna — as a column's cells do in Excel (a column taken away: its cells too).
+the table's Properties or with Inserir ▸ Coluna — as a column's cells do in spreadsheets (a column taken away: its cells too).
 
-A formula is written as in Excel — «=SOMA(D:D)», «=D12*1,23», «=ARRED(MÉDIA(E3:E9);2)» — and kept tied to its zone, row
+A formula is written as in spreadsheets — «=SOMA(D:D)», «=D12*1,23», «=ARRED(MÉDIA(E3:E9);2)» — and kept tied to its zone, row
 and field («[D3@length]», «[N1@area]», «[S@length]», «[*@area]» the elements' column), so that it still points at the
 same cell when the model has more or fewer elements, rows are put over it, or the columns change; «D:D» is a column's
 elements, however many. Functions: SOMA/SUM, MÉDIA/AVERAGE, MÍNIMO/MIN, MÁXIMO/MAX, CONTAR/COUNT (numbers),
 CONTAR.VAL/COUNTA (not empty), ARRED/ROUND, ABS, SE/IF; + - * / ^ and the comparisons; the decimal comma and «;» between
-arguments, as in a Portuguese Excel. Nothing else is run (the expression is checked node by node). Errors as Excel's:
+arguments, as in a Portuguese spreadsheets. Nothing else is run (the expression is checked node by node). Errors as in spreadsheets:
 #REF!, #VALOR!, #DIV/0!, #NOME?, #CIRC!. A text may hold the project's data: {projeto}, {data}, {tabela}, {n} (how many
 elements)."""
 
@@ -31,7 +31,7 @@ FREE = ("T", "N")                       # (rows added and taken away by the user
 MERGEABLE = ("T", "H", "S", "N")        # (the elements' rows change with the model: not merged)
 ALIGNS = ("left", "center", "right")
 FILLS = ("#fff2cc", "#e2efda", "#ddebf7", "#fce4d6", "#ededed", "#d9d9d9")     # (light: the text stays black)
-SIDES = "ltrb"                          # a cell's borders: its sides (as Excel keeps them, cell by cell)
+SIDES = "ltrb"                          # a cell's borders: its sides (as a spreadsheet keeps them, cell by cell)
 BORDERS = ("all", "outer", "thick_outer", "bottom", "top_bottom", "none")
 TOKENS = ("projeto", "data", "tabela", "n")
 MAX_FREE = 200                          # rows above / below at most
@@ -280,7 +280,7 @@ def to_internal(text, geom):
 
 
 def to_display(text, geom):
-    """A formula as kept, written as in Excel for the grid as it is now («[D1@length]» -> «B4»); a field no longer
+    """A formula as kept, written as in spreadsheets for the grid as it is now («[D1@length]» -> «B4»); a field no longer
     there, or a row taken away: #REF!."""
     text = str(text)
     if not text.startswith("="):
@@ -316,14 +316,14 @@ def shift_rows(text, zone, at, step):
     return _outside_strings(text, lambda chunk: _KEPT.sub(one, chunk))
 
 
-EXCEL_NAMES = {"SOMA": "SUM", "MÉDIA": "AVERAGE", "MEDIA": "AVERAGE", "MÍNIMO": "MIN", "MINIMO": "MIN",
+XLSX_NAMES = {"SOMA": "SUM", "MÉDIA": "AVERAGE", "MEDIA": "AVERAGE", "MÍNIMO": "MIN", "MINIMO": "MIN",
                "MÁXIMO": "MAX", "MAXIMO": "MAX", "CONTAR": "COUNT", "CONTAR.VAL": "COUNTA", "CONT.VALORES": "COUNTA",
                "ARRED": "ROUND", "ARREDONDAR": "ROUND", "SE": "IF"}
 
 
-def to_excel(text, geom):
-    """A formula as kept, as an Excel workbook keeps it (its functions' English names, «,» between arguments, «.»
-    in numbers, «D:D» the elements' rows: «D4:D9») for the grid exported as it is shown — None: not one Excel takes
+def to_xlsx(text, geom):
+    """A formula as kept, as an XLSX workbook keeps it (its functions' English names, «,» between arguments, «.»
+    in numbers, «D:D» the elements' rows: «D4:D9») for the grid exported as it is shown — None: not one a spreadsheet takes
     (a #REF!, a column with no elements)."""
     text = str(text)
     if not text.startswith("="):
@@ -342,7 +342,7 @@ def to_excel(text, geom):
 
     def part(chunk):
         chunk = _A1.sub(one, chunk)
-        chunk = _FUNCTION.sub(lambda m: EXCEL_NAMES.get(m.group(0).upper(), m.group(0).upper()), chunk)
+        chunk = _FUNCTION.sub(lambda m: XLSX_NAMES.get(m.group(0).upper(), m.group(0).upper()), chunk)
         return re.sub(r"(\d),(\d)", r"\1.\2", chunk).replace(";", ",")
     try:
         return _outside_strings(written, part)
@@ -678,7 +678,7 @@ def set_format(layout, geom, cells, **changes):
 
 
 def set_borders(layout, geom, r0, c0, r1, c1, kind):
-    """Borders drawn on a block of the grid (grid rows r0..r1, columns c0..c1), as Excel's button: "all" every cell's
+    """Borders drawn on a block of the grid (grid rows r0..r1, columns c0..c1), as spreadsheets' button: "all" every cell's
     sides, "outer" / "thick_outer" its outline, "bottom" its bottom, "top_bottom" its top and bottom, "none" none in
     it. The elements' rows keep a column's borders: a block's top or bottom there goes to the row beside it (the
     headings', the totals'), or is left out. A merged block: its outline on its first cell."""

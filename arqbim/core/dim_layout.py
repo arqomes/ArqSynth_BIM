@@ -7,7 +7,7 @@ metres of the model, at the view's scale (`mm`: metres of the model per millimet
 pen (mm on paper) and colour; its filled marks; the boxes behind its texts; its texts, each centred where it goes,
 turned and sized. An output only draws what it is given.
 
-A dimension type is a dict of STYLE_DEFAULTS' keys, as Revit's Type Properties of a dimension:
+A dimension type is a dict of STYLE_DEFAULTS' keys, as professional BIM programs' Type Properties of a dimension:
 - graphics: the mark at the ends (MARKS), its size and pen; the line's pen and colour, how far it goes on past the
   extension lines; the extension lines — from a gap off the element, or of a fixed length —, their gap, overrun, pen;
 - text: its height (mm on paper: the letters' em), font, width factor, bold, italic, underlined; its distance from the

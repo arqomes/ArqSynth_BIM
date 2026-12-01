@@ -57,7 +57,7 @@ class TypeMiniatures(unittest.TestCase):
 
 
 class TypeOnTop(unittest.TestCase):
-    """0.313 — the Properties panel's type on top, under the name, as Revit's Type Selector: a list of the types with
+    """0.313 — the Properties panel's type on top, under the name, as professional BIM programs' Type Selector: a list of the types with
     their miniatures; chosen there, the element's type changes; several elements: theirs, blank if it differs, none if
     they are of different kinds."""
 
@@ -141,7 +141,7 @@ class TypeInTheBar(unittest.TestCase):
 
 
 class MaterialGraphics(unittest.TestCase):
-    """0.314 — the materials window's graphics, as Revit's: the surface (foreground and background patterns, each its
+    """0.314 — the materials window's graphics, as in professional BIM programs: the surface (foreground and background patterns, each its
     colour, the shading colour, the transparency) and the cut (the same; none: the category's pattern, said so), each
     with its sample; what the window makes of them; a wall's miniature with its material's own cut."""
 
@@ -239,7 +239,7 @@ class CutsOnPaper(unittest.TestCase):
 
 
 class ChoosingPatterns(unittest.TestCase):
-    """0.319 — the materials window's patterns chosen as in Revit: each a button with its sample; clicked (or the
+    """0.319 — the materials window's patterns chosen as in professional BIM programs: each a button with its sample; clicked (or the
     group's sample clicked), a window with every pattern's sample — the drafting ones and the model ones apart —, «No
     pattern», «New…» / «Edit…» (the fill patterns' window); what is chosen is the material's."""
 
@@ -406,7 +406,7 @@ class PatternWindow(unittest.TestCase):
 
 
 class DrawPanel(unittest.TestCase):
-    """0.450 — as Revit's «Draw» panel (the owner: «… poderia ser em ícones para ocupar menos espaços»): a tool's shapes
+    """0.450 — as professional BIM programs' «Draw» panel (the owner: «… poderia ser em ícones para ocupar menos espaços»): a tool's shapes
     on the contextual bar as a row of icons, the one in use lit, a click on another choosing it; the drawing tools of
     lines side by side, a click going to another; the 2D drawing's mask (a region filled white, its outline not on
     paper)."""
@@ -496,7 +496,7 @@ class DrawPanel(unittest.TestCase):
 
 class LevelLook(unittest.TestCase):
     """0.462 — the owner: «A REPRESENTAÇÃO, OU APARÊNCIA ESSES ELEMENTOS DEVER SER CONFIGURADOS NESSA ABA. A LINHA E A
-    EXTREMIDADE»: a level drawn as its style says (Revit's quartered circle with the name over the line and the level
+    EXTREMIDADE»: a level drawn as its style says (professional BIM programs' quartered circle with the name over the line and the level
     under it, a square, none — at the right, the left or both ends, its words towards the drawing); the Storeys panel
     showing and sending its look; kept in the project's graphic style."""
 
@@ -587,7 +587,7 @@ class LevelEnds(unittest.TestCase):
 
 class ComponentLibrary(unittest.TestCase):
     """0.466 — the owner: «Nessa aba quero uma biblioteca mesmo dos componentes com miniaturas dos componentes assim
-    como no Sketchup. Deve ser feita com as opções de visualização, biblioteca local e web»: a component's miniature; a
+    Como nos programas de modelação 3D. Deve ser feita com as opções de visualização, biblioteca local e web»: a component's miniature; a
     project's component kept in the local library (an IFC file of its own) and brought into another project; the
     Library panel — the project's components with their pictures, the folder's (its subfolders categories), the views,
     a web catalogue read."""
@@ -949,7 +949,7 @@ class HatchesByCategory(unittest.TestCase):
 
 
 class HatchesByElement(unittest.TestCase):
-    """0.331 — a view's hatches by element (Revit's «Override graphics in view ▸ by element»): one wall of four cut in a
+    """0.331 — a view's hatches by element (professional BIM programs' «Override graphics in view ▸ by element»): one wall of four cut in a
     dark solid over the view style's walls' concrete, the others as they were; two given the same hatch joined as one
     material; a wall's brick seen in an elevation that has no style, not in another view; kept with the view (written
     and read back); one undo step; put back; the window that asks for them."""
@@ -1008,7 +1008,7 @@ class HatchesByElement(unittest.TestCase):
 
 
 class PatternsAlignedByHand(unittest.TestCase):
-    """0.332 — model patterns aligned by hand (Revit's Align on a pattern line): a face's pattern laid from another
+    """0.332 — model patterns aligned by hand (professional BIM programs' Align on a pattern line): a face's pattern laid from another
     origin; a wall's tiles moved 10 cm along it and kept in the wall, following it when it moves; turned; one undo step;
     put back as they were."""
 
@@ -1071,7 +1071,7 @@ class PatternsAlignedByHand(unittest.TestCase):
 
 
 class JoinsByHand(unittest.TestCase):
-    """0.333 — Unjoin / Join geometry (Revit's): two walls in a row, of one material, unjoined — kept in both, one undo
+    """0.333 — Unjoin / Join geometry (professional BIM programs'): two walls in a row, of one material, unjoined — kept in both, one undo
     step —: in the plan the line between them comes back (the cut's breaks, at their common end), in the elevation the
     edge between them too; on paper (PDF and DXF) the line drawn; joined again: as before. A corner (L) unjoined: its
     line there."""
@@ -1193,7 +1193,7 @@ class ViewSvg(unittest.TestCase):
 
 
 class LayerPriorities(unittest.TestCase):
-    """0.334 — each layer's function in its type (Revit's Structure [1] … Finish 2 [5]): kept in the IFC as the layer's
+    """0.334 — each layer's function in its type (professional BIM programs' Structure [1] … Finish 2 [5]): kept in the IFC as the layer's
     Priority and Category (valid), read back; the elements' layers' strengths. A wall of concrete (its structure) and
     a thicker mineral wool (its insulation) — automatic, the wool would be its core —: another wall ending against it
     cuts in otherwise. The type editor's Function column."""
@@ -1475,8 +1475,8 @@ class HelpPlaces(unittest.TestCase):
 
     def test_where(self):
         from arqbim.ui import help_window, ribbon
-        self.assertEqual(help_window.where("wall"), ("architecture", "build"))      # (0.482: Revit's Build)
-        self.assertEqual(help_window.where("plan"), ("view", "create"))            # (0.482: Revit's View ▸ Create)
+        self.assertEqual(help_window.where("wall"), ("architecture", "build"))      # (0.482: professional BIM programs' Build)
+        self.assertEqual(help_window.where("plan"), ("view", "create"))            # (0.482: professional BIM programs' View ▸ Create)
         self.assertEqual(help_window.where("merge_walls"), ("ctx:walls", "geometry"))
         self.assertIsNone(help_window.where("nothing_of_the_kind"))
         self.assertEqual(help_window.where_text("wall"), "Arquitetura ▸ Construir")
@@ -1744,9 +1744,9 @@ class DarkTheme(unittest.TestCase):
     def test_minimal_study_themes(self):
         from arqbim.ui import theme, ribbon, art_icons
         from arqbim.i18n import has
-        self.assertEqual(set(theme.STUDY), {"bege", "pedra", "escuro", "grafite", "revit"})
+        self.assertEqual(set(theme.STUDY), {"bege", "pedra", "escuro", "grafite", "ardosia"})
         self.assertNotIn("theme_areia", ribbon.items_of("view"))
-        self.assertIn("theme_revit", ribbon.items_of("view"))
+        self.assertIn("theme_ardosia", ribbon.items_of("view"))
         for name in theme.STUDY:
             theme.apply(name)
             self.assertTrue(has("act.theme_" + name))
@@ -1760,7 +1760,7 @@ class DarkTheme(unittest.TestCase):
         theme.apply("light")
 
     def test_art_icons(self):
-        """0.535 — the ribbon's pictures drawn as Revit's: every one drawn and seen whole in its square; the materials'
+        """0.535 — the ribbon's pictures drawn as in professional BIM programs: every one drawn and seen whole in its square; the materials'
         neutral tones under 80 % light (the dark theme keeps them, it turns only the ink and the white); the tools
         drawn here have these pictures as their actions' icons too."""
         from arqbim.ui import art_icons, icons, theme
@@ -1782,7 +1782,7 @@ class DarkTheme(unittest.TestCase):
         # (0.536) every button of every tab — the arrows' menus and «Modificar | Paredes» too — drawn here; only the
         # study's palettes keep their swatches (their own colours: what they choose)
         from arqbim.ui import ribbon
-        swatches = {"theme_bege", "theme_pedra", "theme_revit", "theme_escuro", "theme_grafite"}
+        swatches = {"theme_bege", "theme_pedra", "theme_ardosia", "theme_escuro", "theme_grafite"}
         for tab in list(ribbon.PANELS) + ["ctx:" + k for k in ribbon.CONTEXTS]:
             missing = [n for n in ribbon.items_of(tab) if n not in art_icons.DRAWN and n not in swatches]
             self.assertEqual(missing, [], tab)
@@ -1827,7 +1827,7 @@ class DarkTheme(unittest.TestCase):
 class MaterialsPanel(unittest.TestCase):
     """0.468 — the owner: «A aba materiais eu quero que fique antes da aba biblioteca, e deve ser semelhante à
     biblioteca… Vai ter a aba editar/criar… nada de janela flutuante… opção de como vai aparecer na vista, em corte, e na
-    vista realista, colocar suporte a textura, e todos os controlos de um material realista… inspirar no D5 Render»: the
+    vista realista, colocar suporte a textura, e todos os controlos de um material realista… inspirar num programa de render»: the
     realistic look (its text, its presets, the finish nearest it, the pictures' coordinates on the faces); a material's
     picture lit, its texture seen; the Edit tab — a texture chosen, a preset, its size — saved in the IFC (the look's
     text, a PHYSICAL rendering, an IfcImageTexture) and read back; the Paint bucket's «Sem pintura» first."""

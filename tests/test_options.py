@@ -140,7 +140,7 @@ class Options(unittest.TestCase):
         self.assertEqual(opts.scenes_of(doc), {})
 
     def test_tables(self):
-        """0.616: the walls' schedule counts the main option only (as Revit's); «Variantes: comparação» each option's
+        """0.616: the walls' schedule counts the main option only (as in professional BIM programs); «Variantes: comparação» each option's
         quantities side by side."""
         from arqbim.model import schedules
         doc = Document()

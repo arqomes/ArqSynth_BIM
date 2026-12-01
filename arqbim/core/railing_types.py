@@ -1,4 +1,4 @@
-"""Railing types (0.258), as Revit's: a railing is drawn along a path, and its type says what it is made of —
+"""Railing types (0.258), as in professional BIM programs: a railing is drawn along a path, and its type says what it is made of —
 its top rail, its posts (with or without a base plate), what fills it between them (upright bars, horizontal rails
 or cables, glass held by clamps, glass set in a base channel, a sheet, a mesh, bars in a zigzag, nothing), a bottom
 rail, a handrail on brackets beside it — each part's size and material. Pure geometry: `parts` gives a railing's
@@ -231,7 +231,7 @@ def _extensions(segments, rt, h, extend):
     """(0.282) The handrail — or, with none, the top rail (the hand's grip on a stair's guard) — on past the
     railing's ends, as DL 163/2006 asks of a stair's (annex 2.4.9): at its start extend[0] on (in the plan), keeping
     its slope; at its end extend[1] on, level. Each turned down to the line's level where it ends — the floor, on a
-    stair: one going before its first nosing, the floor it climbs to after its last — as Revit's «Floor» extension:
+    stair: one going before its first nosing, the floor it climbs to after its last — as professional BIM programs' «Floor» extension:
     held up, no end sticking out."""
     up = np.array((0.0, 0.0, 1.0))
     if rt.hand:

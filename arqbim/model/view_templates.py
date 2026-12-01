@@ -1,6 +1,6 @@
 """View templates (Phase 4, step 3): a named set of view settings — a plan's cut height, the IFC
 classes not shown (furniture in a construction plan…), what the elements are coloured by, the
-scale on sheets — given to several plans, sections and elevations at once, as Revit's view
+scale on sheets — given to several plans, sections and elevations at once, as professional BIM programs' view
 templates. Changing the template changes all its views. Kept with the views in the .arqbim file.
 
 A view without a template has its own properties (0.59: the Properties panel with nothing
@@ -31,12 +31,12 @@ class ViewTemplate:
     uid: str = field(default_factory=lambda: uuid.uuid4().hex)
     phases: str = "all"                  # which phases are shown (PHASE_FILTERS)
     style: str = None                    # (0.315) the view style its views are drawn with (model/view_styles), None: theirs
-    # (0.590) its views' graphic display options (display_of: with "shadows" too), as Revit's template carries them —
+    # (0.590) its views' graphic display options (display_of: with "shadows" too), as professional BIM programs' template carries them —
     # None: each view's own
     display: dict = None
 
 
-# (0.590, the owner: «Preciso de opções de exibição gráfica» — Revit's Graphic Display Options) a view's display: the
+# (0.590, the owner: «Preciso de opções de exibição gráfica» — professional BIM programs' Graphic Display Options) a view's display: the
 # model's transparency (%), the edges' weight ("style": the view style's; "thin" / "medium" / "thick"), the lights —
 # the sun, the ambient light and how dark the shadows are (0–100) —, where the sun is ("sun_when": a date and hour
 # "YYYY-MM-DDTHH:MM" at the project's site, "utc" its clock's hours ahead of UTC; None: the view style's sun), the 3D
@@ -119,7 +119,7 @@ class Settings:
     # (0.315) the view style given to it (its own, or its template's), None: none — its drawings on paper as before
     # (lines, the cut by material), its 3D look the usual (`style`)
     drawn_style: str = None
-    # (0.331) its hatches by element, as Revit's «Override graphics in view ▸ by element» — always its own: {GlobalId:
+    # (0.331) its hatches by element, as professional BIM programs' «Override graphics in view ▸ by element» — always its own: {GlobalId:
     # (cut foreground, cut background, surface foreground, surface background)}, each (pattern, colour) or None
     # (that one not changed: its category's, its materials'); None: none
     elements: dict = None
@@ -127,7 +127,7 @@ class Settings:
     # 3D view's: the ring round the building (x0, y0, x1, y1) in plan —; None: by the model (always its own)
     levels: tuple = None
     # (0.585, the owner: «os símbolos de vistas… eu não o deixo visível na planta, então preciso ocultar para não
-    # aparecer na impressão») what is hidden in this view alone, as Revit's «Hide in view»: elements' GlobalIds and the
+    # aparecer na impressão») what is hidden in this view alone, as professional BIM programs' «Hide in view»: elements' GlobalIds and the
     # views' symbols ("mark:section:<name>", "mark:elevation:<side>", "mark:detail:<uid>") — always its own; not drawn
     # on screen nor on paper
     hide: frozenset = frozenset()

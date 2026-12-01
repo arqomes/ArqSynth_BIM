@@ -1,4 +1,4 @@
-"""(0.315) View styles, as Revit's visual styles and graphic display options: a named way of looking at the model, given
+"""(0.315) View styles, as professional BIM programs' visual styles and graphic display options: a named way of looking at the model, given
 to views — how the faces are seen (shaded, in consistent colours without light, white, not at all, see-through), their
 colours (each category's, as until 0.314, or each material's, layer by layer), the edges and how thick, the sun's
 shadows, the materials' surface patterns (tiles, bricks…), their transparency (glass) and what is cut (each
@@ -36,7 +36,7 @@ class ViewStyle:
     # south), and above the horizon — from the south-south-west, fairly high
     sun_azimuth: float = SUN_AZIMUTH
     sun_altitude: float = SUN_ALTITUDE
-    # (0.318) hatches by category, over the materials', as Revit's visibility / graphics overrides: ((IFC class,
+    # (0.318) hatches by category, over the materials', as professional BIM programs' visibility / graphics overrides: ((IFC class,
     # cut foreground, cut background, surface foreground, surface background), …) — each (pattern, colour) or None
     categories: tuple = ()
     # (0.469) the materials' textures on the faces (their realistic look's pictures: core/pbr) — with shaded faces in
@@ -59,7 +59,7 @@ class ViewStyle:
 
 
 # the program's: the 3D view's looks (0.63) as they were, and two more — keyed by their old names
-BUILTIN = {                       # (0.317: the materials' surface patterns seen in the usual looks too, as in Revit)
+BUILTIN = {                       # (0.317: the materials' surface patterns seen in the usual looks too, as in professional BIM programs)
     "shaded": ViewStyle("shaded", patterns=True, transparency=True, uid="shaded"),   # (0.533: glass seen through)
     "hidden": ViewStyle("hidden", faces="white", patterns=True, uid="hidden"),
     "wire": ViewStyle("wire", faces="none", uid="wire"),

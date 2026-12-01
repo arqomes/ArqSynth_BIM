@@ -130,7 +130,7 @@ def main():
         _startup_failed(exc)
         sys.exit(1)
     win.showMaximized()
-    win.start_without_project()               # (0.387) the start page first — (0.645) no project open, as Revit's
+    win.start_without_project()               # (0.387) the start page first — (0.645) no project open, as in professional BIM programs
     splash.finish(win)
     _read_ahead()
     # We own the QApplication, so we run Qt's loop ourselves

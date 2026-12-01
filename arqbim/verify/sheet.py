@@ -8,7 +8,7 @@
   exceptions with their reasons and dates;
 - the values still to be checked against the published texts, said so.
 
-Made as data first (sheet()), then written as an HTML page (printed to PDF by ui/report_pdf) or an Excel workbook."""
+Made as data first (sheet()), then written as an HTML page (printed to PDF by ui/report_pdf) or an XLSX workbook."""
 
 import datetime
 import html
@@ -237,7 +237,7 @@ def page(d):
     return "".join(out)
 
 
-# ------------------------------------------------------------------ as an Excel workbook
+# ------------------------------------------------------------------ as an XLSX workbook
 
 def write_xlsx(path, d):
     """The sheet as a workbook: «Resumo», «Quadro de áreas», «Verificação», «Exceções» (openpyxl)."""

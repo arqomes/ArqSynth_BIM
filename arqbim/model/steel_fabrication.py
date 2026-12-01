@@ -162,7 +162,7 @@ def write(doc, folder):
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         f.write("Secção;Aço;Barras de {:g} m;Comprados (m);Peças (m);Desperdício (%);Plano de corte\n".format(
             bar_cutting.STOCK / 1000.0))
-        for r in cutting(doc):                          # (decimal commas, as the Portuguese Excel reads them)
+        for r in cutting(doc):                          # (decimal commas, as the Portuguese a spreadsheet reads them)
             plan = " | ".join(" + ".join("{} {:g}".format(m, l) for m, l in bar) for bar in r["plan"])
             numbers = ["{:.2f}".format(r["bought"]), "{:.2f}".format(r["used"]), "{:.1f}".format(r["waste"])]
             f.write("{};{};{};{};{}\n".format(r["section"], r["grade"], r["bars"],

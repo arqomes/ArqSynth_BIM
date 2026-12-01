@@ -1,5 +1,5 @@
 """(0.477, the owner: «A aba de tabelas também deve ser gerenciada pelo painel lateral… O painel lateral terá a árvore
-de todas as tabelas criadas») The side panel of the «Quantidades» module, as Revit's Project Browser «Tabelas /
+de todas as tabelas criadas») The side panel of the «Quantidades» module, as professional BIM programs' Project Browser «Tabelas /
 Quantidades»: the tree of every table — the project's own ones first, then the program's by what they list (the
 model's quantities, rooms and finishes, doors and windows, installations, notes), each with how many lines it has —;
 a click opens it in its tab over the canvas (ui/schedules.SchedulesPanel), the right button and the buttons under it:
@@ -78,7 +78,7 @@ class TablesPanel(QtWidgets.QDockWidget):
         # painel lateral») what can be put in the table shown: its columns (fields), functions and the project's data
         # in the cell chosen, title and note rows — a double click, or Inserir
         self.on_insert = None            # (kind, key): "field" | "function" | "token" | "row"
-        self.on_make_own = None          # (): Formatar como no Excel (a category's list)
+        self.on_make_own = None          # (): Formatar como folha de cálculo (a category's list)
         self.insert_title = QtWidgets.QLabel(t("tables.insert"))
         self.insert_title.setObjectName("tables_insert_title")
         column.addWidget(self.insert_title)
@@ -124,7 +124,7 @@ class TablesPanel(QtWidgets.QDockWidget):
 
     def show_insert(self, state, fields=()):
         """What can be put in the table shown: state "own" (a table of the project's: fields [(key, name)] it does not
-        show yet, functions, the project's data, rows), "list" (a category's: Formatar como no Excel), None (none
+        show yet, functions, the project's data, rows), "list" (a category's: Formatar como folha de cálculo), None (none
         shown)."""
         from .schedules import FUNCTIONS
         from ..model import table_sheet

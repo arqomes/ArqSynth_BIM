@@ -732,7 +732,7 @@ class CadDrawing(unittest.TestCase):
                 f.write(self._dxf())
             path = dwg.from_dxf(source, os.path.join(folder, "planta.dwg"))
             with open(path, "rb") as f:
-                self.assertEqual(f.read(4), b"AC10")                       # (a DWG: "AC1032" for AutoCAD 2018)
+                self.assertEqual(f.read(4), b"AC10")                       # (a DWG: "AC1032" for CAD programs 2018)
             segs = cad.segments(cad.read_file(path))
             self.assertAlmostEqual(float(np.linalg.norm(segs["PAREDES"][0, 1] - segs["PAREDES"][0, 0])), 5.0,
                                    places=6)
@@ -3274,7 +3274,7 @@ class PatternedSurfaces(unittest.TestCase):
         self.assertAlmostEqual(sf.open_area(0.03, 0.06), np.pi * 0.03 ** 2 / 4 / 0.06 ** 2, places=12)
 
     def test_sketch_paint(self):
-        """0.392: a sketch's faces keep their paint as SketchUp's do — a painted rectangle pulled up: its top (the face
+        """0.392: a sketch's faces keep their paint as 3D modelling programs' do — a painted rectangle pulled up: its top (the face
         moved) keeps it, the sides none; a rectangle drawn on the painted top: both pieces painted; a face divided by a
         line: both halves painted; a face deleted: the others' paint where it was; copied, turned, compacted."""
         from arqbim.core import sketch_geometry as sg
@@ -4623,7 +4623,7 @@ class Imprint(unittest.TestCase):
         fi = sg.imprint_polygon(sheet, 0, [(1, 1, 0), (3, 1, 0), (3, 3, 0), (1, 3, 0)])
         self.assertIsNotNone(fi)
         solid = sheet.copy()
-        sg.push_pull(sheet, fi, I4, 1.0)  # (0.310) as SketchUp: the face moves up, no bottom left
+        sg.push_pull(sheet, fi, I4, 1.0)  # (0.310) as in 3D modelling programs: the face moves up, no bottom left
         self.assertEqual(len(sheet.faces), 4 + 4 + 1)
         self.assertAlmostEqual(z_range(sheet)[1], 1.0)
         sg.push_pull(solid, fi, I4, 1.0, keep_start=True)          # Ctrl: the base stays, a closed box on it
@@ -4631,7 +4631,7 @@ class Imprint(unittest.TestCase):
 
 
 class FacesAlone(unittest.TestCase):
-    """(0.310) As SketchUp: an offset rectangle's middle pushed down is a tray open on top; Ctrl («criar sólido»)
+    """(0.310) As 3D modelling programs: an offset rectangle's middle pushed down is a tray open on top; Ctrl («criar sólido»)
     leaves the starting face, a closed solid either way; a face picked alone (with the strips joined to it across
     hidden edges) is deleted or moved by itself."""
 
@@ -5052,7 +5052,7 @@ class Alignments(unittest.TestCase):
         np.testing.assert_allclose(self.infer(1.0, 2.5, last, None, lock).point, (1, 0, 0), atol=1e-9)
 
     def test_corners_near_the_cursor_line_it_up_by_themselves_on_the_level_drawn(self):
-        """0.61: no pause needed (Revit): a corner near the cursor gives red and green lines — brought
+        """0.61: no pause needed (professional BIM programs): a corner near the cursor gives red and green lines — brought
         down to the level drawn on (a wall's top corner lines up a point on the floor)."""
         last = np.zeros(3)
         lines = tracking.inference_lines(self.tracking, last, auto=[np.array((4.0, 3.0, 2.8))],
@@ -5081,7 +5081,7 @@ class Alignments(unittest.TestCase):
 
 
 class TemporaryDimensions(unittest.TestCase):
-    """0.61: Revit's temporary dimensions — their lines, the angle, the walls beside a wall (core/temp_dims.py)."""
+    """0.61: professional BIM programs' temporary dimensions — their lines, the angle, the walls beside a wall (core/temp_dims.py)."""
 
     def test_dimension_lines_and_angle(self):
         from arqbim.core import temp_dims as td
@@ -5092,13 +5092,13 @@ class TemporaryDimensions(unittest.TestCase):
         finally:
             td.LOOK["name"] = look
 
-    def test_revit_lines_and_angle(self):
-        """0.446 — as Revit's: a small oblique cross on each end of the line (no arrows), the extension lines going on
+    def test_technical_lines_and_angle(self):
+        """0.446 — as in professional BIM programs: a small oblique cross on each end of the line (no arrows), the extension lines going on
         past it; an angle's grey reference line well past its wide arc, a cross on each of the arc's ends, its value
         just outside the arc's middle."""
         from arqbim.core import temp_dims as td
         look = td.LOOK["name"]
-        td.LOOK["name"] = "revit"
+        td.LOOK["name"] = "technical"
         try:
             dim = td.TempDim(np.zeros(3), np.array((4.0, 0.0, 0.0)), np.array((0.0, 0.0, 1.0)))
             segs, label = td.dim_segments(dim, 0.01)
@@ -5113,7 +5113,7 @@ class TemporaryDimensions(unittest.TestCase):
             np.testing.assert_allclose(arc[0], ((0, 0, 0), (2.9, 0, 0)), atol=1e-9)    # the reference line, past it
             self.assertTrue(any(np.allclose(p, (0, 2.0, 0), atol=1e-9) for s in arc for p in s))   # the arc's end
             self.assertGreater(float(np.linalg.norm(at)), 2.0)                 # its value outside the arc
-            self.assertTrue(td.revit())
+            self.assertTrue(td.technical())
         finally:
             td.LOOK["name"] = look
 
@@ -5341,7 +5341,7 @@ class LineTool(unittest.TestCase):
     def test_chain_closing_on_itself_makes_its_loops(self):
         """0.372 (the owner: «só cria o polígono se a geometria fechar no mesmo lugar que iniciou»): a chain that
         ends on itself anywhere — on one of its points after a tail, along one of its lines — or crosses itself
-        closes the loop it makes, as SketchUp does; the lines on no loop stay loose; two loops side by side are two
+        closes the loop it makes, as a 3D modelling program does; the lines on no loop stay loose; two loops side by side are two
         (not their outline round both); an open chain, or one not on one plane, closes nothing."""
         def p(*xy):
             return [np.array((x, y, 0.0)) for x, y in xy]
@@ -6123,20 +6123,20 @@ class Disciplines(unittest.TestCase):
                      "select_by",
                      "selectable",
                      "zoom_all", "zoom_selection", "view_back", "view_forward", "tool_type",
-                     # (0.402: a dimension string's — on the contextual bar and its right button, as Revit's)
+                     # (0.402: a dimension string's — on the contextual bar and its right button, as in professional BIM programs)
                      "dim_eq", "dim_text", "dim_add", "dim_witness", "dim_text_back", "dim_align",
                      # (0.446: how drawing looks — in the header's theme menu)
-                     "draw_revit", "draw_addon",
-                     # (0.450: the wall's shapes — on the contextual bar, as Revit's «Draw» panel, and on W + letter)
+                     "draw_technical", "draw_addon",
+                     # (0.450: the wall's shapes — on the contextual bar, as professional BIM programs' «Draw» panel, and on W + letter)
                      "wall_rect", "wall_circle", "wall_arc", "wall_face", "wall_wand",
-                     # (0.525: as Blender's keys Ctrl/Shift/Alt+H — and the navigator's right-click menu)
+                     # (0.525: as 3D modelling programs' keys Ctrl/Shift/Alt+H — and the navigator's right-click menu)
                      "hide_sel", "isolate", "reveal",
                      # (0.650: Ctrl+Alt+V and Colar's tip — no column more on Modelagem at 1536 px)
                      "paste_same_place"}
         self.assertEqual(acts - placed - elsewhere, set())
         for d in ("modeling", "architecture", "structure", "services", "terrain", "annotate", "massing"):
             self.assertEqual(ribbon.items_of(d)[0], "select")
-        # (0.482) Revit's order, Modelling first (the owner's «começasse com modelagem, depois arquitetura, estrutura»)
+        # (0.482) professional BIM programs' order, Modelling first (the owner's «começasse com modelagem, depois arquitetura, estrutura»)
         self.assertEqual(ribbon.DISCIPLINES, ("home", "modeling", "architecture", "structure", "services", "insert",
                                               "annotate", "analyze", "massing", "terrain", "collaborate", "view",
                                               "manage"))
@@ -6145,14 +6145,14 @@ class Disciplines(unittest.TestCase):
         self.assertEqual(ribbon.SHORTCUTS["architecture"], "Ctrl+2")
         self.assertEqual(ribbon.OLD["concept"], "massing")
         self.assertEqual(ribbon.OLD["render"], "view")
-        # (0.482) Revit's Architecture: Build, Circulation, Model, Room & Area, Opening, Datum, Work Plane — in that order
+        # (0.482) professional BIM programs' Architecture: Build, Circulation, Model, Room & Area, Opening, Datum, Work Plane — in that order
         keys = [k for k, _items in ribbon.PANELS["architecture"]]
         self.assertEqual(keys[:8], ["select", "build", "circulation", "model", "rooms", "openings", "datum",
                                     "work_plane"])
         build = dict(ribbon.PANELS["architecture"])["build"]
         self.assertEqual([ribbon.names_of(i)[0] for i in build], ["wall", "door", "window", "loose_furniture", "column",
                                                                   "roof", "ceiling", "slab", "curtain_wall"])
-        self.assertIn("gutter", ribbon.names_of(build[5]))         # (Roof ▾, as Revit's)
+        self.assertIn("gutter", ribbon.names_of(build[5]))         # (Roof ▾, as in professional BIM programs)
         self.assertEqual([k for k, _items in ribbon.PANELS["structure"]][:3], ["select", "structure", "foundation"])
         self.assertEqual(ribbon.items_of("structure")[1:5], ["beam", "wall", "column", "slab"])
         self.assertTrue(set(ribbon.OLD.values()) <= set(ribbon.DISCIPLINES))
@@ -6513,7 +6513,7 @@ def Drawing2D_area(ring):
 
 
 class FreeDrawingTest(unittest.TestCase):
-    """0.373 — the free drawing as SketchUp's (the owner: «não consigo selecionar uma linha, copiar, ou usar o offset;
+    """0.373 — the free drawing as 3D modelling programs' (the owner: «não consigo selecionar uma linha, copiar, ou usar o offset;
     preciso de ferramenta de arco, linha livre, curvas de Bézier»)."""
 
     def test_two_point_arc_by_its_bulge_and_radius(self):
@@ -6730,9 +6730,9 @@ class FreeDrawingTest(unittest.TestCase):
         curve_edit.reshape(doc, arc.id, bigger)
         self.assertAlmostEqual(curves.arc_radius(doc.get(arc.id).curve), 10)
 
-    def test_bezier_as_blender(self):
+    def test_bezier_handles(self):
         """0.411 (the owner: «a curva Bézier não é uma curva, mas uma linha reta. Esperava nós na linha que podem ser
-        movidos criando a curva — faça como o Blender»): points with automatic tangents — the curve passes smoothly
+        movidos criando a curva — faça como o 3D modelling programs»): points with automatic tangents — the curve passes smoothly
         through them; a straight curve of two points, a point added halfway (its shape kept) and dragged out: it
         bends, smooth; a point moved keeps its automatic tangents; a tangent dragged by hand is no longer automatic;
         kept with the sketches."""
@@ -6776,7 +6776,7 @@ class FreeDrawingTest(unittest.TestCase):
         self.assertEqual(document._read_sketches(path)[0][0].curve["auto"], [True, True, True])
 
     def test_rotation_about_any_axis_and_the_work_plane(self):
-        """0.412 (the owner: «um comando rotacionar mais poderoso para rodar em qualquer eixo como o do Blender»; «o
+        """0.412 (the owner: «um comando rotacionar mais poderoso para rodar em qualquer eixo como o dos programas de modelação 3D»; «o
         plano de trabalho… de acordo com eixos… também por seleção de faces»): a turn about X, Y, Z through a centre
         (right hand: about Z as before); its signed angle; the work planes by the axes through a point and by a face;
         where a ray meets them; a sketch turned about X stands up."""

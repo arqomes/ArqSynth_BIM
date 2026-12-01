@@ -5,7 +5,7 @@ volumes from the shapes on screen (exact: openings taken off); a wall's area is 
 volume over its thickness (one face, openings taken off), a slab's the same in plan.
 
 Editing a cell goes through the same commands as the Properties panel (one undo step).
-Exported as CSV or (0.370) as an Excel workbook (XLSX: openpyxl, the owner's go-ahead).
+Exported as CSV or (0.370) as an XLSX workbook (XLSX: openpyxl, the owner's go-ahead).
 """
 
 import ast
@@ -1067,7 +1067,7 @@ def table_of(doc, ref, label_of, decimal=","):
 
 
 def write_csv(path, header, table, decimal=","):
-    """A table (list of lists of str / numbers) to a CSV file Excel opens as it is: ';' between
+    """A table (list of lists of str / numbers) to a CSV file a spreadsheet opens as it is: ';' between
     columns, `decimal` in numbers, UTF-8 with BOM (so accents survive)."""
     def cell(v):
         if v is None:
@@ -1089,7 +1089,7 @@ XLSX_HEAD = "E8ECF2"       # the heading row's fill (the sheets' light grey-blue
 
 
 def xlsx_value(value, decimal=","):
-    """(0.370) A cell as the workbook keeps it: (value, decimals or None) — a number as a number (Excel adds and
+    """(0.370) A cell as the workbook keeps it: (value, decimals or None) — a number as a number (spreadsheets adds and
     sorts it), also one already written as text with `decimal` ("4,00", "1 234,5", "12"), its decimals as shown;
     anything else as text ("—", "Ø12", a name), nothing as an empty cell."""
     if value is None:
@@ -1112,7 +1112,7 @@ def xlsx_value(value, decimal=","):
 
 
 def write_xlsx(path, header, table, decimal=",", title=None, author="ArqSynth BIM"):
-    """(0.370) A table to an Excel workbook (XLSX, openpyxl): one sheet named after it (`title`), the headings in bold
+    """(0.370) A table to an XLSX workbook (XLSX, openpyxl): one sheet named after it (`title`), the headings in bold
     on a light fill with a filter, kept on top when it scrolls; numbers as numbers (xlsx_value), each column with the
     decimals its values were shown with (a measure given as a number: at least 2), whole counts without; the columns
     as wide as what they hold. A row with one cell (a total, a summary) and an empty one as they are. ImportError:
@@ -1210,10 +1210,10 @@ def write_json(path, header, table, title=None, columns=None, project=None, deci
 
 
 def write_grid_xlsx(path, grid, geom, layout, columns, decimal=",", title=None, author="ArqSynth BIM"):
-    """(0.478) A table of the project's to an Excel workbook as its grid is shown (model/table_sheet): its title and
+    """(0.478) A table of the project's to an XLSX workbook as its grid is shown (model/table_sheet): its title and
     note rows, its headings (bold, on a light fill, with a filter, kept on top when it scrolls), its elements (numbers
     as numbers, with their decimals), its totals; its cells' bold, italic, alignment, fill and borders, its merged
-    cells; its formulas as Excel formulas (SOMA -> SUM, «;» -> «,», «D:D» -> the elements' rows), so that Excel works
+    cells; its formulas as a spreadsheet formulas (SOMA -> SUM, «;» -> «,», «D:D» -> the elements' rows), so that a spreadsheet works
     them out again when a value is changed there — one it would not take (#REF!), its value. ImportError: openpyxl
     missing."""
     from openpyxl import Workbook
@@ -1229,7 +1229,7 @@ def write_grid_xlsx(path, grid, geom, layout, columns, decimal=",", title=None, 
     for g, line in enumerate(grid):
         for c, cell in enumerate(line):
             target = sheet.cell(row=g + 1, column=c + 1)
-            formula = table_sheet.to_excel(cell.raw, geom) if cell.raw.startswith("=") and not cell.error else None
+            formula = table_sheet.to_xlsx(cell.raw, geom) if cell.raw.startswith("=") and not cell.error else None
             number = isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool)
             if formula is not None:
                 target.value = formula
@@ -1278,7 +1278,7 @@ def write_grid_xlsx(path, grid, geom, layout, columns, decimal=",", title=None, 
 
 
 def write_table(path, header, table, decimal=",", title=None, columns=None, project=None, grid=None):
-    """(0.370) A table to `path` by its extension: an Excel workbook (.xlsx, write_xlsx), (0.477) JSON for other
+    """(0.370) A table to `path` by its extension: an XLSX workbook (.xlsx, write_xlsx), (0.477) JSON for other
     programs (.json, write_json), else a CSV (write_csv). (0.478) grid: a table of the project's cells as shown —
     (grid, geometry, layout, columns' keys): the workbook and the CSV as the grid is (its title and note rows, its
     formats, formulas), the JSON its elements' rows as ever."""

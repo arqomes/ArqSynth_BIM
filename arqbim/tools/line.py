@@ -1,4 +1,4 @@
-"""Line tool (SketchUp 'L'): click point after point; every segment is kept.
+"""Line tool (3D modelling programs 'L'): click point after point; every segment is kept.
 
 - Inferences as in the other tools (endpoint, intersection, midpoint, on edge,
   on guide, on face) plus the red / green / blue axes through the last point,
@@ -10,7 +10,7 @@
 - Coming back to the first point closes the outline: the lines become one
   face of any shape (L, U, triangle...) that Push/Pull can raise. (0.372) So does
   ending on the chain anywhere else — on one of its points or along one of its
-  lines — or crossing it, as in SketchUp (core/lines.chain_loops): each loop it
+  lines — or crossing it, as in 3D modelling programs (core/lines.chain_loops): each loop it
   makes a face, the lines on no loop (the tail it started with, what goes on
   past a crossing) stay lines.
 - A line across a face, from its outline to its outline (or a path of lines
@@ -19,7 +19,7 @@
 - Esc or right click ends the chain; the open lines stay (they can be
   selected, deleted and are saved with the sketches).
 - (0.151) Tab — or the contextual bar — makes the next segments arcs: tangent to the segment before
-  (SketchUp's tangent arc; the first one, a half circle), in pieces of 15°; the outline closes into a
+  (3D modelling programs' tangent arc; the first one, a half circle), in pieces of 15°; the outline closes into a
   face as with straight lines, and pulled, its curved sides are smooth.
 """
 
@@ -37,7 +37,7 @@ from .base import (
     start_plane, start_reference, switch_draw,
 )
 from ..core.sketch_geometry import ray_plane
-from ..core.temp_dims import revit as revit_look
+from ..core.temp_dims import technical as technical_look
 from . import pick_lines
 
 CLOSE_PX = 12
@@ -61,22 +61,22 @@ class LineTool(Tool):
         super().__init__(host)
         self._hover_xy = None
         self.arc = False        # (0.151) the next segments arcs, tangent to the one before
-        self.picking = False    # (0.451) Revit's «Pick Lines»: a line on the line or edge clicked…
+        self.picking = False    # (0.451) professional BIM programs' «Pick Lines»: a line on the line or edge clicked…
         self.offset = 0.0       # …this far from it, on the mouse's side
-        self.filleting = False  # (0.452) Revit's «Fillet Arc»: two lines picked, the arc between them
-        self.chain = True       # (0.453) Revit's «Chain»: off, each line starts with a click of its own
+        self.filleting = False  # (0.452) professional BIM programs' «Fillet Arc»: two lines picked, the arc between them
+        self.chain = True       # (0.453) professional BIM programs' «Chain»: off, each line starts with a click of its own
         self._fillet = []       # …the pieces picked: [((obj_id, i, j), the point clicked, (a, b) world)]
         self._fillet_now = None
         self._reset()
 
     def options(self):
-        # (0.450) the drawing tools side by side, as Revit's «Draw» panel — its arcs one of them (Tab still turns them
+        # (0.450) the drawing tools side by side, as professional BIM programs' «Draw» panel — its arcs one of them (Tab still turns them
         # on and off); (0.451) picking lines, with their offset
         current = "pick" if self.picking else "fillet" if self.filleting else "line_arc" if self.arc else "line"
         opts = [draw_option(current)]
         if self.picking:
             opts.append(Option("offset", t("ctx.offset"), "length", float(self.offset)))
-        elif not self.filleting:                             # (0.453) Revit's «Chain»
+        elif not self.filleting:                             # (0.453) professional BIM programs' «Chain»
             opts.append(Option("chain", t("ctx.chain"), "toggle", self.chain))
         return opts
 
@@ -102,7 +102,7 @@ class LineTool(Tool):
             self.chain = bool(value)
         self.host.set_hint(self.hint())
 
-    # ------------------------------------------------------------ (0.452) Revit's «Fillet Arc» on lines
+    # ------------------------------------------------------------ (0.452) professional BIM programs' «Fillet Arc» on lines
 
     def _segment_at(self, x, y):
         """(the piece (obj_id, i, j), the point under the mouse, its ends (a, b) world) of the loose line under the
@@ -209,7 +209,7 @@ class LineTool(Tool):
     def _pick_move(self, x, y):
         """(0.451) The line a click would make on the line or edge under the mouse, shown."""
         arc = self._picked_arc(x, y)
-        if arc is not None:                                  # (0.459) a whole arc, as Revit's
+        if arc is not None:                                  # (0.459) a whole arc, as in professional BIM programs
             from ..core import curves
             pts = curves.curve_points(self._arc_curve(*arc))
             ring = pts + (pts[:1] if abs(abs(arc[0].sweep) - 2 * np.pi) < 1e-9 else [])
@@ -312,10 +312,10 @@ class LineTool(Tool):
 
     def pointer_move(self, x, y, modifiers):
         self._hover_xy = (x, y)
-        if self.picking:                                     # (0.451) Revit's «Pick Lines»
+        if self.picking:                                     # (0.451) professional BIM programs' «Pick Lines»
             self._pick_move(x, y)
             return
-        if self.filleting:                                   # (0.452) Revit's «Fillet Arc»
+        if self.filleting:                                   # (0.452) professional BIM programs' «Fillet Arc»
             self._fillet_move(x, y)
             return
         if not self._pts:
@@ -471,7 +471,7 @@ class LineTool(Tool):
         self._chain_off()
 
     def _chain_off(self):
-        """(0.453) Revit's «Chain» off: the piece just drawn stands alone, the next starts with a click."""
+        """(0.453) professional BIM programs' «Chain» off: the piece just drawn stands alone, the next starts with a click."""
         if not self.chain:
             self._reset()
             self.host.set_hint(self.hint())
@@ -564,7 +564,7 @@ class LineTool(Tool):
 
     def _close_with_others(self, a, b):
         """(0.373) The segment a-b closes an outline with loose lines drawn before — another chain, an arc, a curve —
-        as SketchUp's (model/line_faces): the face made, one undo step. Ending on the loop ends the chain; else it
+        as 3D modelling programs' (model/line_faces): the face made, one undo step. Ending on the loop ends the chain; else it
         goes on from b. True when a face was made."""
         seg = SketchObject(None, np.eye(4), PolyMesh([a, b], lines=[(0, 1)]))       # (named if it stays)
         closed = line_faces.close_with(self.doc, seg, (a, self._normal), t("cmd.face"),
@@ -621,8 +621,8 @@ class LineTool(Tool):
         else:
             self.viewport.show_polygon([], segments=[last, end], colors=[line, line])
         length = float(np.linalg.norm(end - last))
-        drawing_dims(self.viewport, last, end, self._normal)          # (its length and angle, as Revit)
-        if revit_look():                                  # (0.448: Revit's glyph — put by point_from — not a dot)
+        drawing_dims(self.viewport, last, end, self._normal)          # (its length and angle, as in professional BIM programs)
+        if technical_look():                                  # (0.448: professional BIM programs' glyph — put by point_from — not a dot)
             self.viewport.show_marker(None)
             if self._closing:
                 self.viewport.show_glyph("endpoint", end)

@@ -1,4 +1,4 @@
-"""(0.398) Anotar ▸ Tipos de cota… — the dimension types' editor, as Revit's Type Properties of a dimension (the owner,
+"""(0.398) Anotar ▸ Tipos de cota… — the dimension types' editor, as professional BIM programs' Type Properties of a dimension (the owner,
 2026-11-05: «um motor de edição da aparência da cota»): on the left the project's types — its own style (the one every
 dimension without a type is drawn with) and the named ones — duplicated, renamed, deleted, or started from one of the
 usual looks; in the middle every property of the type chosen, by groups (Graphics, Extension lines, Text, Units and

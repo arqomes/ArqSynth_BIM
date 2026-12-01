@@ -1,5 +1,5 @@
 """Terrain geometry (0.155, Phase 7, step 3): survey points to a triangulated surface (Delaunay, shapely), the
-solid under it (as Revit's toposolid: down to a base, its sides upright — so it is cut in plans and sections like
+solid under it (as professional BIM programs' toposolid: down to a base, its sides upright — so it is cut in plans and sections like
 any solid), its contour lines, the height at a point, each triangle's slope; and the points read from a survey's
 text file. Pure numpy (and shapely): no Qt, no IFC."""
 

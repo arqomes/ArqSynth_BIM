@@ -1,4 +1,4 @@
-"""Edit profile (0.109), as Revit's Edit Profile of a wall: the wall's elevation outline — at first its
+"""Edit profile (0.109), as professional BIM programs' Edit Profile of a wall: the wall's elevation outline — at first its
 rectangle — with grips on its corners, on the face seen: a corner is picked up and put down (in the wall's plane; its
 ends and base stay within the wall); with a corner picked up, Delete takes it away. Each change is one undo step: a
 gable, a stepped top, a cut-out. "Plain wall" on the contextual bar draws it as a rectangle again.

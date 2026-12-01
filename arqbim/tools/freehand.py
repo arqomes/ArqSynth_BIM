@@ -1,6 +1,6 @@
 """Freehand and Bézier curves (0.373 — the owner: «linha livre, curvas de Bézier»).
 
-Freehand (SketchUp's): press where it starts (on the ground or on a face) and drag; it follows the mouse on that
+Freehand (3D modelling programs'): press where it starts (on the ground or on a face) and drag; it follows the mouse on that
 plane and, let go, keeps a point where it bends (core/curves.simplify). Ending where it began — or crossing itself —
 closes a face, as a closed outline of lines does.
 
@@ -8,10 +8,10 @@ Bézier (as the pen of a drawing program): a click puts a corner point; pressing
 tangent pulled out the way the mouse goes (the other side mirrored). The curve follows the mouse to the next point.
 Enter, the right button, Esc or a second click on the last point end it; a click on the first point closes it — a
 face. Picked with Select, its points and tangents have grips that change its shape (tools/select.py, curve grips).
-Both are picked whole and closing an outline with lines drawn before makes the face, as SketchUp's.
+Both are picked whole and closing an outline with lines drawn before makes the face, as in 3D modelling programs.
 
 (0.411, the owner: «a curva Bézier não é uma curva, mas uma linha reta. Esperava nós na linha que podem ser movidos
-criando a curva — faça como o Blender») As Blender's: a click puts a smooth point whose tangents are worked out by
+criando a curva — faça como o 3D modelling programs») As 3D modelling programs': a click puts a smooth point whose tangents are worked out by
 themselves («Auto» — core/curves.auto_handles), so the curve passes smoothly through every point clicked (the mouse
 too, while drawing); pressed and dragged, its tangent pulled by hand, as before; Alt and a click, a corner. Picked
 with Select, a «+» halfway along each span: dragged, a new point there and the curve bends; a point moved keeps its
@@ -71,7 +71,7 @@ class FreehandTool(Tool):
         return t("hint.freehand.drag" if self._drawing else "hint.freehand.start")
 
     def options(self):
-        return [draw_option("freehand")]                    # (0.450: the drawing tools, as Revit's «Draw» panel)
+        return [draw_option("freehand")]                    # (0.450: the drawing tools, as professional BIM programs' «Draw» panel)
 
     def set_option(self, key, value):
         if key == "draw":
@@ -168,11 +168,11 @@ class BezierTool(Tool):
         self._closing = False
 
     def _smooth(self, anchors, auto, closed=False):
-        """(0.411) The anchors with their automatic tangents worked out (as Blender's «Auto»)."""
+        """(0.411) The anchors with their automatic tangents worked out (as 3D modelling programs' «Auto»)."""
         return curves.auto_handles(anchors, auto, closed)
 
     def options(self):
-        return [draw_option("bezier"),                      # (0.450: the drawing tools, as Revit's «Draw» panel)
+        return [draw_option("bezier"),                      # (0.450: the drawing tools, as professional BIM programs' «Draw» panel)
                 Option("steps", t("ctx.bezier_steps"), "choice", self.steps, tuple((s, str(s)) for s in STEPS))]
 
     def set_option(self, key, value):

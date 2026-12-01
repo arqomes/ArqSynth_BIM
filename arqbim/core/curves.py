@@ -1,4 +1,4 @@
-"""Curves of loose lines (0.373, the free drawing as SketchUp's): arcs, freehand lines and Bézier curves, each kept as
+"""Curves of loose lines (0.373, the free drawing as in 3D modelling programs): arcs, freehand lines and Bézier curves, each kept as
 a chain of straight pieces in a sketch, with what it was drawn from (a sketch's `curve`) so that it is picked whole and
 can be changed again. Pure numpy, on any plane (its `normal`).
 
@@ -61,7 +61,7 @@ def arc_radius(curve):
 
 
 def arc_by_bulge(a, b, bulge, normal):
-    """(0.373) SketchUp's 2-point arc: from a to b, its middle `bulge` off the chord (positive: to the left of a -> b
+    """(0.373) 3D modelling programs' 2-point arc: from a to b, its middle `bulge` off the chord (positive: to the left of a -> b
     seen from where `normal` points). (centre, start, angle) — None when a and b are one point or bulge is 0."""
     a, b, n = np.asarray(a, float), np.asarray(b, float), _unit(normal)
     chord = b - a
@@ -85,7 +85,7 @@ def bulge_of(a, b, point, normal):
 
 
 def tangent_bulge(a, b, tangent, normal):
-    """The bulge of the 2-point arc from a to b that leaves a along `tangent` (SketchUp's tangent arc: on from the
+    """The bulge of the 2-point arc from a to b that leaves a along `tangent` (3D modelling programs' tangent arc: on from the
     line it starts at), or None when b is straight ahead."""
     n = _unit(normal)
     tg = np.asarray(tangent, float)
@@ -151,7 +151,7 @@ def arc_with(curve, radius=None, angle=None, segments=None):
     return c
 
 
-# ---------------------------------------------------------------- ellipses (0.458, Revit's «Ellipse», «Partial Ellipse»)
+# ---------------------------------------------------------------- ellipses (0.458, professional BIM programs' «Ellipse», «Partial Ellipse»)
 
 ELLIPSE_SEGMENTS = 48
 
@@ -167,7 +167,7 @@ def ellipse_curve(centre, normal, axis_end, minor, start=0.0, angle=360.0, segme
 
 
 def half_ellipse(a, b, height, normal, segments=None):
-    """(Revit's «Partial Ellipse») The half ellipse on the axis from a to b, `height` tall — positive to the left of
+    """(professional BIM programs' «Partial Ellipse») The half ellipse on the axis from a to b, `height` tall — positive to the left of
     a → b about the normal, negative to its right —, from a to b."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     return ellipse_curve((a + b) / 2, normal, b, height, 180.0, -180.0, segments)
@@ -248,13 +248,13 @@ def smooth_anchor(point, handle_out):
     return [p, 2 * p - h, h]
 
 
-AUTO_HANDLE = 2.5614        # (0.411) Blender's automatic tangents: each about 0.39 of its span (its calchandleNurb)
+AUTO_HANDLE = 2.5614        # (0.411) 3D modelling programs' automatic tangents: each about 0.39 of its span (its calchandleNurb)
 
 
 def auto_handles(anchors, auto, closed=False):
-    """(0.411, the owner: «esperava nós na linha que podem ser movidos criando a curva — faça como o Blender») The
+    """(0.411, the owner: «esperava nós na linha que podem ser movidos criando a curva — faça como os programas de modelação 3D») The
     anchors [[point, handle in, handle out]] with the tangents of those marked `auto` worked out from their
-    neighbours, as Blender's «Auto» handles: along the bisector of the two spans meeting there, each about 0.39 of its
+    neighbours, as 3D modelling programs' «Auto» handles: along the bisector of the two spans meeting there, each about 0.39 of its
     span — the curve passes smoothly through every point. An open curve's end: its one tangent towards the next
     point (the other none). Two points only: a straight span."""
     pts = [np.asarray(a[0], float) for a in anchors]

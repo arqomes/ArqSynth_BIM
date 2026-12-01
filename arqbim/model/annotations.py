@@ -23,7 +23,7 @@ SPOT_MARK = 0.12            # m: half a spot height's cross (its text worked out
 LEVEL_MARK = 0.15           # m: (0.192) a level mark's radius — a circle quartered, two quarters filled
 MARKS = ("spot", "level")   # the ones whose text is the model's height there
 HATCHES = ("diagonal", "cross", "solid", "none")      # a region on paper: lines at 45°, crossed, filled grey, empty
-# (0.450) …and Revit's masking region: filled white, its outline not on paper — what is under it is hidden
+# (0.450) …and professional BIM programs' masking region: filled white, its outline not on paper — what is under it is hidden
 HATCHES += ("mask",)
 TEXT_SIZE = 2.5             # mm on paper: a text's height (as an architect's lettering)
 HATCH_SPACING = 1.5         # mm on paper between a hatch's lines
@@ -152,7 +152,7 @@ def region_from_loop(loop):
 
 
 def corner_fillet(ann, side_a, keep_a, side_b, keep_b, radius, origin, u, v):
-    """(0.455, the owner: «isso também deve ser colocado na região, máscara etc») Revit's «Fillet Arc» on a drawing:
+    """(0.455, the owner: «isso também deve ser colocado na região, máscara etc») professional BIM programs' «Fillet Arc» on a drawing:
     the corner between the sides side_a and side_b (next to each other, both straight) of a region, a mask, a
     polyline — or a rectangle, made a region with no hatch — rounded by an arc of `radius` tangent to both (each kept
     on the side of its keep_* point, 2D). (kind, points (3D), bulges) — ValueError("not_corner" | "parallel" |

@@ -1,4 +1,4 @@
-"""(0.333) Two elements «unjoined» by hand, as Revit's Unjoin Geometry: their cut and their faces no longer cleaned up
+"""(0.333) Two elements «unjoined» by hand, as professional BIM programs' Unjoin Geometry: their cut and their faces no longer cleaned up
 together (model/cut_joins.py, model/seen_joins.py) — the line between them drawn where they meet, a wall's layers no
 longer turning the other's corner, an overlap left as it is. Kept in both elements: ArqSynth_Parametros, Desunidos —
 the other ones' GlobalIds, ";" between (an IfcText). Only the drawing changes: their shapes in the IFC are their own,

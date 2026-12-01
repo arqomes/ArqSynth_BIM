@@ -1,4 +1,4 @@
-"""(0.333) Unjoin and Join Geometry, as Revit's: a click on one element, then on another. Unjoin: their cut and their
+"""(0.333) Unjoin and Join Geometry, as in professional BIM programs: a click on one element, then on another. Unjoin: their cut and their
 faces are no longer cleaned up together — the line between them drawn where they meet, a wall's layers no longer
 turning the other's corner, an overlap left as it is. Join: cleaned up again, as every two elements are unless
 unjoined. Only the drawing changes (ifc/unjoin.py). The right button lets the first one go; Esc: Select."""

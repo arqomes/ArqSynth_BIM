@@ -1,4 +1,4 @@
-"""Selection windows (0.76), as Revit's and AutoCAD's: the Filter of what is selected (its categories, with how
+"""Selection windows (0.76), as other programs: the Filter of what is selected (its categories, with how
 many of each, ticked off), what can be selected at all, and Select by… a category, type, material, storey,
 phase or any property's value — in the view or in the whole project."""
 

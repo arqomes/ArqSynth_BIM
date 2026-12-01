@@ -1,4 +1,4 @@
-"""(0.412) The work plane, as Revit's «Set work plane» (the owner: «até agora não introduzimos o conceito de planos de
+"""(0.412) The work plane, as professional BIM programs' «Set work plane» (the owner: «até agora não introduzimos o conceito de planos de
 trabalho… podemos criar de acordo com eixos e inserir na tela onde vai ficar; pode ser também por seleção de
 faces»): the plane the drawing tools — Line, Arc, Rectangle, Circle, Freehand, Bézier — start on in the 3D view where
 nothing else is under the mouse (no face, no point snapped), instead of the active storey's level; Move's free point

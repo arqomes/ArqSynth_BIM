@@ -1,12 +1,12 @@
-"""(0.466) The components' library, as SketchUp's Components panel (the owner: «Nessa aba quero uma biblioteca mesmo dos
-componentes com miniaturas dos componentes assim como no Sketchup. Deve ser feita com as opções de visualização,
+"""(0.466) The components' library, as 3D modelling programs' Components panel (the owner: «Nessa aba quero uma biblioteca mesmo dos
+componentes com miniaturas dos componentes assim como nos programas de modelação 3D. Deve ser feita com as opções de visualização,
 biblioteca local e web. No futuro os criadores poderão vender componentes dentro desse ecossistema»).
 
 Three sources:
 - the project's — its components (IFC types with their shape kept once), placed again with a click;
 - the local library — a folder on this computer (Documents/ArqSynth/Biblioteca by default, another one chosen), its
   subfolders its categories: a component kept by ArqSynth is a small IFC file of its own (its type, shape, materials,
-  properties — what Revit or another BIM program reads too); a SketchUp, Rhino, glTF / GLB, OBJ or STL file there is one
+  properties — what professional BIM programs or another BIM program reads too); a other 3D modelling programs, glTF / GLB, OBJ or STL file there is one
   as well (brought in as the Import ▸ 3D model does);
 - the web — a catalogue (CATALOGUE: a JSON list of components with their miniature, author, licence, price and files)
   read from an address: the ArqSynth store, where creators will publish and sell components, when it opens.

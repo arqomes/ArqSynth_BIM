@@ -1,4 +1,4 @@
-"""(0.466) A component's miniature, as SketchUp's Components panel shows them: its shape seen from the front, a little
+"""(0.466) A component's miniature, as 3D modelling programs' Components panel shows them: its shape seen from the front, a little
 from the right and above, its faces in its pieces' colours shaded by a light, its edges (where faces fold, its
 outline — not the triangles' sides) in a thin dark line; on a clear background. Drawn with QPainter, farthest
 triangles first (no GPU), kept on disk (a file's: by its path and date; the project's: by its shape)."""

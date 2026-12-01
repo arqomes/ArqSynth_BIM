@@ -1,4 +1,4 @@
-"""Move (SketchUp 'M') and Rotate (SketchUp 'Q'), with copies.
+"""Move (3D modelling programs 'M') and Rotate (3D modelling programs 'Q'), with copies.
 
 Both act on the selection, or, with nothing selected, on the object under the
 first click (it becomes the selection). They work on sketches and on IFC
@@ -12,14 +12,14 @@ centre, a point giving the starting direction, then the final direction (the
 protractor snaps to 15°), or type the angle. Rotations are about a vertical
 axis. In both, a value typed right after finishing corrects the last one.
 
-Copies (as in SketchUp): tap Ctrl to switch copying on/off (or hold Ctrl on
+Copies (as in 3D modelling programs): tap Ctrl to switch copying on/off (or hold Ctrl on
 the last click). Right after a copy, type "3x" for three copies at the same
 spacing (or angle), "/3" to split the distance (or angle) into three.
 
 Faces of sketches picked alone (0.310): just they move or turn, the faces
 beside them stretch (model/parts.py). Loose lines picked alone (0.373): just
 they move or turn, the lines joined to their ends stretch. Copies of either
-(0.373) are sketches of their own, as SketchUp's.
+(0.373) are sketches of their own, as in 3D modelling programs.
 """
 
 from dataclasses import dataclass
@@ -434,7 +434,7 @@ class MoveTool(_TransformTool):
 
 
 class CopyTool(MoveTool):
-    """(0.326) Copiar, as Revit's Copy: the Move tool copying from the start (until then copying was Ctrl tapped in
+    """(0.326) Copiar, as professional BIM programs' Copy: the Move tool copying from the start (until then copying was Ctrl tapped in
     Move — a gesture nobody finds). Ctrl still turns it off. Ctrl+V starts it with the elements copied on the
     cursor (paste())."""
     name = "copy"
@@ -462,7 +462,7 @@ class CopyTool(MoveTool):
 
 
 class ArrayTool(CopyTool):
-    """(0.326) Matriz, as Revit's linear Array: copies in a row, as many as chosen on the bar — «each at this
+    """(0.326) Matriz, as professional BIM programs' linear Array: copies in a row, as many as chosen on the bar — «each at this
     distance» (the 2nd, the 3rd… further on) or «spread over it» (the last where clicked). The same as a copy and
     «3x» / «/3» typed after it, in one go and in sight."""
     name = "array"
@@ -504,13 +504,13 @@ EDGE_ON = 0.2               # (0.412) the turning plane seen this edge-on (|axis
 class RotateTool(_TransformTool):
     """Rotate: the centre, a point giving the starting direction, the final direction (or the angle typed).
 
-    (0.412, the owner: «um comando rotacionar mais poderoso para rodar em qualquer eixo como o do Blender… clico para
+    (0.412, the owner: «um comando rotacionar mais poderoso para rodar em qualquer eixo como o dos programas de modelação 3D… clico para
     indicar o pivô e se clicar X, ele rotaciona à volta de X; se indicar o Z, à volta de Z; Y a mesma coisa») X, Y or
     Z pressed — before or after the centre is clicked —, or the X / Y / Z buttons on the contextual bar: the turn is
     about that axis through the centre (drawn in its colour: red, green, blue); the protractor lies across it. Z (the
     vertical) by default, as before. Walls, slabs and the other BIM elements turn about Z only: X and Y are for
     sketches — lines, faces, curves. Seen edge-on, the angle comes from the mouse turning round the centre on the
-    screen, as Blender's."""
+    screen, as in 3D modelling programs."""
 
     name = "rotate"
     label_key = "cmd.rotate"
@@ -655,7 +655,7 @@ class RotateTool(_TransformTool):
 
     def _screen_turn(self, x, y):
         """Seen edge-on: the turn (degrees) the mouse made round the centre since the starting direction — the way
-        it looks from where the axis' tip is, as Blender's."""
+        it looks from where the axis' tip is, as in 3D modelling programs."""
         toward = -float(np.asarray(self.viewport.view_direction(), dtype=float) @ self._axis)
         turn = np.degrees(self._screen_angle(x, y) - self._screen)
         turn = (turn + 180.0) % 360.0 - 180.0

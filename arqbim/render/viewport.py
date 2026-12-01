@@ -8,7 +8,7 @@ the tools.
 Display geometry is a cache per object: only objects that changed in the
 Document are rebuilt.
 
-Navigation (SketchUp-like, done here rather than with a pygfx controller):
+Navigation (3D modelling programs-like, done here rather than with a pygfx controller):
     middle drag            orbit around the point under the cursor (a plan / section: pan)
     Shift + middle drag    pan
     wheel                  zoom towards the point under the cursor
@@ -50,7 +50,7 @@ from .batches import CLEAR, GROUND, POCHE_LIFT, BatchedElements, Piece, physical
 # (0.315) a view style's faces as the batches draw them
 FACE_LOOKS = {"shaded": "shaded", "consistent": "consistent", "white": "hidden", "none": "wire", "xray": "xray"}
 SHADOW_GROUND = "#f4f3ef"         # what the shadows fall on, under the model
-SUN = (0.45, -0.75, 1.0)          # where the fixed sun shines from (as in SketchUp: every face reads differently)
+SUN = (0.45, -0.75, 1.0)          # where the fixed sun shines from (as in 3D modelling programs: every face reads differently)
 SUN_INTENSITY = 1.8               # (0.590) the sun's light at the display's «Sol» 50…
 AMBIENT_INTENSITY = 1.0           # …and the ambient light at its «Luz ambiente» 50
 
@@ -101,7 +101,7 @@ EDGE_COLOR = "#202020"
 EDGE_SELECTED = "#1f5fd6"
 PREVIEW = (0.10, 0.45, 0.95, 1.0)
 PREVIEW_FILL = (0.10, 0.45, 0.95, 0.22)
-# a selection region being drawn (0.75): window (wholly inside) blue, crossing (touching) green — as AutoCAD's
+# a selection region being drawn (0.75): window (wholly inside) blue, crossing (touching) green — as in CAD programs
 REGION_COLORS = {"window": ((0.12, 0.37, 0.84, 1.0), (0.12, 0.37, 0.84, 0.12)),
                  "crossing": ((0.18, 0.55, 0.34, 1.0), (0.18, 0.55, 0.34, 0.12)),
                  "fence": ((0.85, 0.45, 0.10, 1.0), (0.85, 0.45, 0.10, 0.0))}
@@ -115,7 +115,7 @@ UNDERLAY_COLOR = (0.62, 0.62, 0.62, 1.0)   # a plan's underlay storey
 GRID_COLOR = "#4a6a8a"                     # the structural grid's axes and bubbles
 LOT_COLOR = "#9a4f2c"                      # (0.423) the lot's sides (a property line, dash-dot-dot)
 MARK_COLOR = "#2a2a2a"                     # the sections' and elevations' marks, the levels (0.121)
-REVEAL_COLOR = "#d42ad4"                   # (0.585) what is hidden, seen in «Revelar elementos ocultos» (Revit's magenta)
+REVEAL_COLOR = "#d42ad4"                   # (0.585) what is hidden, seen in «Revelar elementos ocultos» (professional BIM programs' magenta)
 REVEAL_FACE = "#f0a6f0"                    # (0.585) …its faces
 SUN_RING_COLOR, SUN_PATH_COLOR, SUN_COLOR = "#5a6470", "#e08a1e", "#f5b400"   # (0.585) the sun path
 CROP_COLOR, CROP_OFF_COLOR = "#3a3a3a", "#9a9a9a"    # (0.585) a plan's crop region shown: cropping, or off
@@ -178,8 +178,8 @@ UNDERLAY_LIFT = 0.005                      # m above the floor it is drawn on
 IMAGE_LIFT = 0.002                         # m: a background image over its floor (under the rooms' fill, 0.154)
 CAD_LIFT = 0.004                           # m: a CAD drawing linked over its floor (0.158)…
 CAD_COLOR = "#4d6a94"                      # …its lines
-TEMP_DIM_COLOR = (0.12, 0.37, 0.84, 1.0)   # the grips (Revit's blue; the temporary dimensions' until 0.360)
-# (0.372) the temporary dimensions as the owner's Blender addon draws them now (ArqSynth Modeler «wall_dimensions»
+TEMP_DIM_COLOR = (0.12, 0.37, 0.84, 1.0)   # the grips (professional BIM programs' blue; the temporary dimensions' until 0.360)
+# (0.372) the temporary dimensions as the owner's 3D program addon draws them now (ArqSynth Modeler «wall_dimensions»
 # v3.5, and the owner's picture): thin light-blue lines with their arrows — an element's own measures a little stronger
 # than its relations to the others, deeper on the light canvas to be seen there —; each value white on a dark box laid
 # on its line (a relation's with «↔»); the one under the mouse or typed over strong: its line deeper (white on the dark
@@ -189,18 +189,18 @@ TEMP_DIM_LOOK = {False: {"measure": "#2f86dc", "relation": "#5aa6e6", "strong": 
                  True: {"measure": "#59b3ff", "relation": "#80d1ff", "strong": "#ffffff", "box": "#15181c",
                         "box_strong": "#2f7fd8", "text": "#ffffff"}}
 TEMP_DIM_FONT = {"measure": 12, "relation": 11, "strong": 12}   # px
-# (0.446) as Revit's (core/temp_dims.LOOK "revit"): thin blue-grey lines crossed at their ends, each value orange
+# (0.446) as professional BIM programs' (core/temp_dims.LOOK "technical"): thin blue-grey lines crossed at their ends, each value orange
 # beside its line with no box (a box only on the one under the mouse or typed over), an angle's reference line grey
-REVIT_DIM_LOOK = {False: {"measure": "#55639c", "relation": "#6b78ad", "strong": "#1f5fd6", "box": None,
+TECH_DIM_LOOK = {False: {"measure": "#55639c", "relation": "#6b78ad", "strong": "#1f5fd6", "box": None,
                           "box_strong": "#1f5fd6", "text": "#c4560c", "text_strong": "#ffffff", "ref": "#8d939c"},
                   True: {"measure": "#8c98d0", "relation": "#9aa5d6", "strong": "#ffffff", "box": None,
                          "box_strong": "#2f7fd8", "text": "#eaa35e", "text_strong": "#ffffff", "ref": "#9aa1ab"}}
-REVIT_DIM_FONT = {"measure": 14, "relation": 13, "strong": 14}   # px (0.446: Revit's values, a little larger)
+TECH_DIM_FONT = {"measure": 14, "relation": 13, "strong": 14}   # px (0.446: professional BIM programs' values, a little larger)
 
 
 def _dim_font(name):
-    """(0.446) A temporary dimension's value's height (px): Revit's, or the addon's."""
-    return (REVIT_DIM_FONT if temp_dims.revit() else TEMP_DIM_FONT)[name]
+    """(0.446) A temporary dimension's value's height (px): professional BIM programs', or the addon's."""
+    return (TECH_DIM_FONT if temp_dims.technical() else TEMP_DIM_FONT)[name]
 TEMP_DIM_PAD = 6.0                          # px of the box each side of its value…
 TEMP_DIM_BOX_H = 1.6                        # …and its height, in the value's heights
 TEMP_DIM_RAISE = 0.12                       # the value raised in its box (digits have nothing below the line), in heights
@@ -210,7 +210,7 @@ GLYPH_EM = {**{c: 0.572 for c in "0123456789"}, ",": 0.26, ".": 0.26, " ": 0.26,
             "[": 0.30, "]": 0.30, "↔": 1.0, "-": 0.32, "²": 0.38}
 TEMP_DIM_LINE_PX = 5                       # a click this near a relation's line: it, not what is under it…
 TEMP_DIM_HIDDEN = 0.15                     # m: …unless something there is this much nearer than the line (in front)
-GLYPH_COLOR = (0.88, 0.10, 0.84, 1.0)      # (0.446) Revit's snap glyphs, magenta…
+GLYPH_COLOR = (0.88, 0.10, 0.84, 1.0)      # (0.446) professional BIM programs' snap glyphs, magenta…
 GLYPH_PX = 7.5                             # …this many pixels from their middle to their edge
 
 
@@ -219,7 +219,7 @@ def _ring(n=14, r=1.0):
     return list(zip(pts, pts[1:]))
 
 
-# (0.446) each snap's glyph as Revit draws it, in strokes ((x0, y0), (x1, y1)) about its point (x right, y up; ±1 its
+# (0.446) each snap's glyph as a professional BIM program draws it, in strokes ((x0, y0), (x1, y1)) about its point (x right, y up; ±1 its
 # edge): an end a square, a middle a triangle, where lines cross an ×, the nearest point on an edge an hourglass, a foot
 # a ⊥ (with its square corner), parallel two strokes, along the red / green axis a double arrow, a centre a circle
 GLYPHS = {
@@ -254,13 +254,13 @@ def glyph_of(found):
 
 
 DRAW_INK = {False: (0.24, 0.25, 0.27, 1.0), True: (0.80, 0.81, 0.83, 1.0)}     # (0.446) an outline being drawn…
-LOCATION_COLOR = {False: (0.09, 0.50, 0.66, 1.0), True: (0.20, 0.58, 0.73, 1.0)}   # …its location line (Revit's teal)
+LOCATION_COLOR = {False: (0.09, 0.50, 0.66, 1.0), True: (0.20, 0.58, 0.73, 1.0)}   # …its location line (professional BIM programs' teal)
 LIT_EDGE_COLOR = {False: (0.10, 0.62, 0.88, 1.0), True: (0.45, 0.85, 1.00, 1.0)}   # (0.446) the edge snapped to
-PERMANENT_COLOR = (0.84, 0.25, 0.16, 1.0)  # (0.447) Revit's «make permanent» icon, red
+PERMANENT_COLOR = (0.84, 0.25, 0.16, 1.0)  # (0.447) professional BIM programs' «make permanent» icon, red
 MASK_EDGE = "#b8b8b8"                      # (0.450) a masking region's outline on the screen (none on paper)
 PERMANENT_PX = 6.0                         # (0.447) its half width (px)…
 PERMANENT_PICK_PX = 9.0                    # …and a click this near its middle takes it
-PARALLEL_COLOR = (0.85, 0.10, 0.75, 1.0)   # magenta, as SketchUp's parallel / perpendicular
+PARALLEL_COLOR = (0.85, 0.10, 0.75, 1.0)   # magenta, as 3D modelling programs' parallel / perpendicular
 EXTENSION_COLOR = (0.45, 0.45, 0.45, 1.0)
 ACQUIRED_COLOR = (0.35, 0.35, 0.35, 1.0)
 GUIDE_COLOR = "#5a5a5a"
@@ -619,7 +619,7 @@ class Viewport:
         self._back, self._forward = [], []    # view history (0.78): camera snapshots for Previous / Next view
         self._last_wheel = 0.0                # when the wheel last turned (a burst is one history step)
         self._last_middle = (0.0, 0.0, 0.0)   # (when, x, y) of the last middle-button press: double click
-        self.middle_drag = "orbit"            # what the middle button does: "orbit" (SketchUp) | "pan" (Revit)
+        self.middle_drag = "orbit"            # what the middle button does: "orbit" (3D modelling programs) | "pan" (professional BIM programs)
         self.cube = None                      # the view cube (0.79; set by the window: its faces' pictures)
         self._anim = None                     # a smooth turn in progress: (start time, from, to) camera snapshots
         self._cube_press = None               # [x, y, part, dragged] of the left button pressed on the cube
@@ -662,7 +662,7 @@ class Viewport:
 
         self.camera = gfx.PerspectiveCamera(45, 16 / 9)
         self.camera.world.reference_up = (0, 0, 1)
-        # Fixed sun (as in SketchUp): top light, front mid-tone, side darker,
+        # Fixed sun (as in 3D modelling programs): top light, front mid-tone, side darker,
         # so every face of a volume reads differently while orbiting.
         self.ambient = gfx.AmbientLight(intensity=AMBIENT_INTENSITY)      # (0.590: kept — the display's ambient light)
         self.scene.add(self.ambient)
@@ -1361,10 +1361,10 @@ class Viewport:
             if now - t0 < DOUBLE_CLICK_S and abs(event.x - x0) + abs(event.y - y0) < 8:
                 self._nav = None
                 self._last_middle = (0.0, 0.0, 0.0)       # (a third press is not another double click)
-                self.zoom_extents()                       # double click of the middle button: all (as AutoCAD)
+                self.zoom_extents()                       # double click of the middle button: all (as in CAD programs)
                 return
             self.remember_view()
-            # the middle button orbits (SketchUp) or pans (Revit), Shift the other; a plan or section never
+            # the middle button orbits (3D modelling programs) or pans (professional BIM programs), Shift the other; a plan or section never
             # turns: it stays a drawing
             other = {"orbit": "pan", "pan": "orbit"}[self.middle_drag]
             mode = other if "Shift" in (event.modifiers or ()) else self.middle_drag
@@ -1498,7 +1498,7 @@ class Viewport:
 
     def nearby_points(self, x, y, radius_px=AUTO_ALIGN_PX, most=AUTO_ALIGN_MOST):
         """The corners of what is drawn within `radius_px` of the cursor on screen (the nearest `most`):
-        the points the cursor lines up with by itself (0.61, Revit's alignment lines). In a plan, on its level."""
+        the points the cursor lines up with by itself (0.61, professional BIM programs' alignment lines). In a plan, on its level."""
         origin, direction = self.ray(x, y)
         if self.is_ortho():
             slope, pixel = 0.0, self.world_per_pixel(self._focus)
@@ -1814,7 +1814,7 @@ class Viewport:
             x, y = label_point(poly)
             # (0.591, the owner: «o texto do ambiente está num tamanho fixo no ecrã… precisa de ter parâmetros do
             # tamanho que deve ficar, quando dou zoom ele deve ir junto») the room's tag as on paper — its style's
-            # heights in mm at the view's scale, in the model: it grows and shrinks with the zoom, as Revit's
+            # heights in mm at the view's scale, in the model: it grows and shrinks with the zoom, as in professional BIM programs
             lines = styles_model.room_tag(gstyle, info["name"], info["number"],
                                           ROOM_AREA.format(info["area"]).replace(".", decimal_sep()),
                                           dwelling_lines.get(info["guid"]))
@@ -2023,7 +2023,7 @@ class Viewport:
         self.redraw()
 
     def _show_analytical(self):
-        """The analytical model over everything, as Revit draws it: the columns' axes orange, the beams' blue, the
+        """The analytical model over everything, as a professional BIM program draws it: the columns' axes orange, the beams' blue, the
         slabs' outlines green, the supports a small square at their node — not hidden by the model."""
         for wobj in self._analytical_objects:
             self.scene.remove(wobj)
@@ -2740,7 +2740,7 @@ class Viewport:
     # ------------------------------------------------------------ section box (3D)
 
     def set_box(self, lo, hi=None):
-        """The section box of the 3D view (ArchiCAD's 3D cutaway): only what is inside the box
+        """The section box of the 3D view (professional BIM programs' 3D cutaway): only what is inside the box
         (world corners lo, hi) is seen, what it cuts filled dark. None: the whole model again.
         In a plan or section their own cut is shown instead (the box comes back in 3D)."""
         self.box = None if lo is None else (np.minimum(lo, hi).astype(float), np.maximum(lo, hi).astype(float))
@@ -2867,7 +2867,7 @@ class Viewport:
     def _model_dark(self):
         """(0.341) The model's greys turned over: on the dark views, in a plan, a section or an elevation (a drawing:
         its lines light, its white and grey faces dark) — not in the 3D view, where the model keeps its colours and
-        its light and only the background goes dark (as Revit's)."""
+        its light and only the background goes dark (as in professional BIM programs)."""
         return views_canvas.DARK and self.cutting()
 
     def _turn_model(self):
@@ -3202,7 +3202,7 @@ class Viewport:
         return self._textures[key]
 
     def _texture_material(self, key):
-        """(0.469) The material of a material's textured faces (model/material_textures), as D5's lit in the Realistic
+        """(0.469) The material of a material's textured faces (model/material_textures), as render programs' lit in the Realistic
         style: physically based, its pictures — base colour (times its own colour), normal map, roughness and metallic
         (their values scaling them: 50 % as the picture), occlusion, emission —, drawn after the faces and not picked.
         None when it has no picture that can be read."""
@@ -3260,7 +3260,7 @@ class Viewport:
             self.redraw()
 
     def set_element_hatches(self, elements):
-        """(0.331) The view's own hatches for some elements, as Revit's «Override graphics in view ▸ by element»:
+        """(0.331) The view's own hatches for some elements, as professional BIM programs' «Override graphics in view ▸ by element»:
         {GlobalId: (cut foreground, cut background, surface foreground, surface background)}, each (pattern, colour)
         or None — over their category's (the view style's) and their materials'. Only the elements whose hatches
         changed are made again; a plan's or section's cut is hatched again."""
@@ -3380,7 +3380,7 @@ class Viewport:
     def _shadows_wanted(self):
         """(0.590) Whether the sun casts shadows in the view shown: its view style's (in 3D, on shaded faces) — or the
         view's own «Sombras projetadas» (the sun of the view control bar, the graphic display options), in any view,
-        a plan, a section, an elevation too, as Revit's (not on a wireframe)."""
+        a plan, a section, an elevation too, as professional BIM programs' (not on a wireframe)."""
         vs = self.vstyle
         if self.force_shadows:
             return vs.faces != "wire"
@@ -3478,7 +3478,7 @@ class Viewport:
 
     def _show_background(self):
         """(0.590) The 3D view's background: the program's (the canvas in use), one colour, or a gradient — sky,
-        horizon, ground — as Revit's; a drawing keeps its paper."""
+        horizon, ground — as in professional BIM programs; a drawing keeps its paper."""
         d = self.display
         kind = d["background"] if not self.cutting() else "default"
         if kind == "gradient":
@@ -3527,7 +3527,7 @@ class Viewport:
     SUN_DAYS = ((6, 21), (3, 21), (12, 21))           # (0.585) the sun path's days: summer, the equinoxes, winter
 
     def _show_sun_path(self):
-        """(0.585) As Revit's sun path: a compass ring round the model on the ground, its N E S W, and the sun's arcs on
+        """(0.585) As professional BIM programs' sun path: a compass ring round the model on the ground, its N E S W, and the sun's arcs on
         the longest day, the equinoxes and the shortest day (hour by hour) over it, the view style's sun marked. In 3D
         only."""
         for wobj in getattr(self, "_sun_path_objects", ()):
@@ -4124,7 +4124,7 @@ class Viewport:
             for item in texts:
                 at, text = item[0], item[1]
                 size = item[3] if len(item) > 3 else 4.8      # (0.360: its style's height, mm on paper)
-                # (0.591) in a plan at that height on its paper — with the zoom, as Revit's tags
+                # (0.591) in a plan at that height on its paper — with the zoom, as professional BIM programs' tags
                 self._mark_objects.append(self._paper_text(text, None, at, size, item[2] if len(item) > 2
                                                            else "middle-center", colour, overlay, bold=True))
             for bucket in (lines, dashed, short_dashes, solid, texts):
@@ -4303,7 +4303,7 @@ class Viewport:
 
     def _levels_3d(self):
         """(0.462, the owner: «DEVE SER CRIADO AUTOMATICAMENTE A REPRESENTAÇÃO DOS NÍVEIS NO 3D, VISTAS E CORTES») In 3D,
-        each storey's level as Revit shows it: a ring round the building at its height, its line as the level's style
+        each storey's level as a professional BIM program shows it: a ring round the building at its height, its line as the level's style
         says, its mark and words on the front side (towards −Y) — hidden behind the building as it is (not over it)."""
         style = styles_model.symbol(getattr(self.doc, "graphic_style", None), "level")
         if not style.get("in_3d", True):
@@ -5107,7 +5107,7 @@ class Viewport:
         # flicker against the face they were drawn on, and are picked first.
         sheet_lift = 0.0 if mesh.is_closed() else SHEET_LIFT
         # A part of a wall's / slab's face (a line divided it, a rectangle drawn on it): only its outline is
-        # seen on the face, as in SketchUp — its face, there to be picked, lets the wall, its doors and
+        # seen on the face, as in 3D modelling programs — its face, there to be picked, lets the wall, its doors and
         # windows and their holes show through (selected: a light tint)
         on_host = (not mesh.is_closed() and len(mesh.faces) == 1 and self.on_host_face is not None
                    and self.on_host_face(obj))
@@ -5258,7 +5258,7 @@ class Viewport:
         return view is not None and view.group.visible
 
     def select_faces(self, parts):
-        """(0.310) Faces of sketches picked alone, as SketchUp's click on a face: {obj_id: (frozenset of its face
+        """(0.310) Faces of sketches picked alone, as 3D modelling programs' click on a face: {obj_id: (frozenset of its face
         indices, with their edges)} — drawn in the selection's colour, the rest of the sketch as it was."""
         old, self.face_selection = self.face_selection, {k: (frozenset(f), bool(e)) for k, (f, e) in parts.items()}
         for obj_id in set(old) | set(self.face_selection):
@@ -5268,7 +5268,7 @@ class Viewport:
             fn(self.selection)
 
     def select_lines(self, parts):
-        """(0.373) Loose lines picked alone, as SketchUp's click on an edge: {obj_id: frozenset of their indices in the
+        """(0.373) Loose lines picked alone, as 3D modelling programs' click on an edge: {obj_id: frozenset of their indices in the
         sketch's lines} — drawn in the selection's colour, the rest of the sketch as it was."""
         old, self.line_selection = self.line_selection, {k: frozenset(v) for k, v in parts.items() if v}
         for obj_id in set(old) | set(self.line_selection):
@@ -5393,7 +5393,7 @@ class Viewport:
         self._acquired = gfx.Points(gfx.Geometry(positions=np.zeros((1, 3), np.float32)),
                                     _overlay_material(gfx.PointsMarkerMaterial, marker="plus", size=13,
                                                       color=ACQUIRED_COLOR, edge_width=0))
-        # (0.446) as Revit's, drawing in a plan: the element's outline (no volume) and its location line, dashed, going
+        # (0.446) as in professional BIM programs, drawing in a plan: the element's outline (no volume) and its location line, dashed, going
         # on past both ends
         self._outline = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
                                  _overlay_material(gfx.LineSegmentMaterial, thickness=2.6, color=DRAW_INK[False],
@@ -5401,7 +5401,7 @@ class Viewport:
         self._location = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
                                   _overlay_material(gfx.LineSegmentMaterial, thickness=1.3, color=LOCATION_COLOR[False],
                                                     dash_pattern=(7, 4), aa=True))
-        # (0.446) Revit's snap glyph at the point found (magenta), and the edge snapped to, lit
+        # (0.446) professional BIM programs' snap glyph at the point found (magenta), and the edge snapped to, lit
         self._glyph = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
                                _overlay_material(gfx.LineSegmentMaterial, thickness=1.8, color=GLYPH_COLOR, aa=True))
         self._glyph.render_order = 4
@@ -5426,7 +5426,7 @@ class Viewport:
                                                       aa=True))
         self._tdim_marks.render_order = 3
         self.temp_dims = []           # [(TempDim, where its value is (world), its text)] shown
-        # (0.447) Revit's «make this temporary dimension permanent» icon under each value (a plan's, a section's)
+        # (0.447) professional BIM programs' «make this temporary dimension permanent» icon under each value (a plan's, a section's)
         self._tdim_icons = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
                                     _overlay_material(gfx.LineSegmentMaterial, thickness=1.6, color=PERMANENT_COLOR,
                                                       aa=True))
@@ -5457,7 +5457,7 @@ class Viewport:
         self._grip_gaps = gfx.Points(gfx.Geometry(positions=np.zeros((1, 3), np.float32)),
                                      _overlay_material(gfx.PointsMarkerMaterial, marker="ring", size=11,
                                                        color=TEMP_DIM_COLOR, edge_color="#ffffff", edge_width=1.0))
-        # (0.595) Revit's padlock beside each piece of the dimension string chosen: open, or shut (locked)
+        # (0.595) professional BIM programs' padlock beside each piece of the dimension string chosen: open, or shut (locked)
         self._dim_lock_lines = gfx.Line(gfx.Geometry(positions=np.zeros((2, 3), np.float32)),
                                         _overlay_material(gfx.LineSegmentMaterial, thickness=1.6,
                                                           color=TEMP_DIM_COLOR, aa=True))
@@ -5547,7 +5547,7 @@ class Viewport:
         self.show_lines(segments, colors)
 
     def show_glyph(self, glyph=None, point=None, edge=None):
-        """(0.446) Revit's snap glyph (glyph_of: a GLYPHS key, or "axis_x" / "axis_y") at `point`, magenta, its size in
+        """(0.446) professional BIM programs' snap glyph (glyph_of: a GLYPHS key, or "axis_x" / "axis_y") at `point`, magenta, its size in
         pixels — and `edge` (a, b), the edge snapped to, lit. None: hidden."""
         if edge is not None:
             self._lit_edge.geometry = gfx.Geometry(positions=_f32([edge[0], edge[1]]))
@@ -5577,7 +5577,7 @@ class Viewport:
         self.redraw()
 
     def show_drawn(self, outline=(), location=()):
-        """(0.446) As Revit's, drawing in a plan: the element's outline — segments (pairs of points) in the canvas'
+        """(0.446) As professional BIM programs', drawing in a plan: the element's outline — segments (pairs of points) in the canvas'
         ink, no volume — and its location line, dashed, `location` (a→b) going on past both ends across the view.
         Nothing: both hidden."""
         dark = views_canvas.DARK
@@ -5643,11 +5643,11 @@ class Viewport:
         axes through the point drawn from are not: the tool's own line shows them), and a cross on
         each point acquired (self.tracking)."""
         segs, colors, kinds = [], [], []
-        revit = temp_dims.revit()
+        technical = temp_dims.technical()
         for line in lines if point is not None else ():
             if line.kind.startswith("axis_"):
                 continue
-            colour = (LOCATION_COLOR[views_canvas.DARK] if revit       # (0.446: Revit's, teal)
+            colour = (LOCATION_COLOR[views_canvas.DARK] if technical       # (0.446: professional BIM programs', teal)
                       else AXIS_COLORS[line.kind[-1]] if line.kind.startswith("align_")
                       else EXTENSION_COLOR if line.kind == "extension" else PARALLEL_COLOR)
             start = line.point if line.kind != "extension" else min(
@@ -5666,7 +5666,7 @@ class Viewport:
         self.redraw()
 
     def show_temp_dims(self, dims=(), angles=(), active=None, hover=None, typed=""):
-        """Temporary dimensions (core/temp_dims.TempDim / TempAngle) — (0.372) as the owner's Blender addon draws
+        """Temporary dimensions (core/temp_dims.TempDim / TempAngle) — (0.372) as the owner's 3D program addon draws
         them now: thin light-blue lines with open arrows, an element's own measures a little stronger than its
         relations to the others; each value white on a dark box laid on its line, along it (a relation's «↔ 0,63
         m»); the one under the mouse (`hover`) strong — its line deeper, its box blue —, the one typed over
@@ -5674,11 +5674,11 @@ class Viewport:
         the view moves)."""
         self._tdim_args = ((list(dims), list(angles), active, hover, typed, self._camera_key())
                            if (dims or angles) else None)
-        revit = temp_dims.revit()                          # (0.446: as Revit's, or as the addon's)
-        look = (REVIT_DIM_LOOK if revit else TEMP_DIM_LOOK)[views_canvas.DARK]
+        technical = temp_dims.technical()                          # (0.446: as in professional BIM programs, or as the addon's)
+        look = (TECH_DIM_LOOK if technical else TEMP_DIM_LOOK)[views_canvas.DARK]
         drawn = {False: ([], []), True: ([], [])}          # strong? → (segments' ends, their colours)
         texts, shown, icons = [], [], []
-        drawing = revit and self.current_view() is not None     # (0.447: a plan, a section — not the 3D view)
+        drawing = technical and self.current_view() is not None     # (0.447: a plan, a section — not the 3D view)
         for dim in dims:
             s, at = temp_dims.dim_segments(dim, self.world_per_pixel((np.asarray(dim.a) + np.asarray(dim.b)) / 2))
             if not s and dim.kind != "label":            # (0.386: a label is its box alone)
@@ -5691,14 +5691,14 @@ class Viewport:
                 segs += [p, q]
                 colors += [colour, colour]
             text = format_length(dim.value, decimal_sep())
-            if revit:
-                text = text.rsplit(" ", 1)[0]            # (0.446: the number alone, as Revit writes it)
+            if technical:
+                text = text.rsplit(" ", 1)[0]            # (0.446: the number alone, as a professional BIM program writes it)
             elif dim.kind == "relation":
                 text = RELATION_MARK + text
             if dim is active and typed:
                 text = "[ {} ]".format(typed)
-            beside = None                                 # (0.446) Revit's: the value beside its line, on its far side
-            if revit and not strong and dim.kind != "label":
+            beside = None                                 # (0.446) professional BIM programs': the value beside its line, on its far side
+            if technical and not strong and dim.kind != "label":
                 n = temp_dims.across(dim.a, dim.b, np.asarray(dim.normal, dtype=float))
                 beside = None if n is None else n * (1.0 if dim.side >= 0 else -1.0)
             box = look["box_strong"] if strong else look["box"] if look["box"] or dim.kind != "label" else "#1b1f24"
@@ -5706,7 +5706,7 @@ class Viewport:
                           look.get("text_strong", look["text"]) if strong else look["text"]))
             shown.append((dim, at, text))
             if drawing and dim.key is not None and dim.kind != "label":
-                # (0.447) Revit's «make permanent» icon, beyond its value (a plan's, a section's)
+                # (0.447) professional BIM programs' «make permanent» icon, beyond its value (a plan's, a section's)
                 n = temp_dims.across(dim.a, dim.b, np.asarray(dim.normal, dtype=float))
                 if n is not None:
                     n = n * (1.0 if dim.side >= 0 else -1.0)
@@ -5721,8 +5721,8 @@ class Viewport:
             reference = _physical_in(look.get("ref", look["measure"]), False)
             for k, (p, q) in enumerate(s):
                 segs += [p, q]
-                colors += [reference, reference] if (revit and k == 0) else [colour, colour]
-            if revit:                                     # (0.446) its value along the arc, at its middle, two places
+                colors += [reference, reference] if (technical and k == 0) else [colour, colour]
+            if technical:                                     # (0.446) its value along the arc, at its middle, two places
                 c, s0, nn = (np.asarray(v, dtype=float) for v in (angle.center, angle.start, angle.normal))
                 mid = math.radians(angle.degrees / 2.0)
                 tangent = -math.sin(mid) * s0 + math.cos(mid) * np.cross(nn, s0)
@@ -5758,7 +5758,7 @@ class Viewport:
                 width, height = label_width_px(text, size) + 2 * TEMP_DIM_PAD, size * TEMP_DIM_BOX_H
                 right = np.asarray(la.vec_transform_quat((1.0, 0.0, 0.0), turn), dtype=float)
                 up = np.asarray(la.vec_transform_quat((0.0, 1.0, 0.0), turn), dtype=float)
-                if beside is not None:                    # (0.446: Revit's — beside its line, or centred there)
+                if beside is not None:                    # (0.446: professional BIM programs' — beside its line, or centred there)
                     middle = np.asarray(at, dtype=float) + np.asarray(beside, dtype=float) * (
                         (temp_dims.TEXT_GAP_PX + size * 0.62) * px)
                 else:
@@ -5780,7 +5780,7 @@ class Viewport:
                 place = middle + (right * shift + up * TEMP_DIM_RAISE * size) * px
                 label.local.position = tuple(float(c) for c in place)
                 label.local.rotation = turn
-                if colour is not None:                    # (0.446: Revit's values have no box)
+                if colour is not None:                    # (0.446: professional BIM programs' values have no box)
                     box.material.color = colour
                     box.local.position = tuple(float(c) for c in middle)
                     box.local.rotation = turn
@@ -6110,15 +6110,15 @@ class Viewport:
         """The temporary dimension whose value is under (x, y) — to type over it — or None. (0.361: the value is
         written along its line.)"""
         best = None
-        revit = temp_dims.revit()
+        technical = temp_dims.technical()
         for dim, at, text in self.temp_dims:
             if dim.key is None:
                 continue
             size = _dim_font("relation" if dim.kind == "relation" else "measure")
             half = label_width_px(text, size) / 2.0 + TEMP_DIM_PAD          # (0.372: its box, on its line)
             height = size * TEMP_DIM_BOX_H
-            n = temp_dims.across(dim.a, dim.b, np.asarray(dim.normal, dtype=float)) if revit else None
-            if n is not None and dim.kind != "label":     # (0.446: Revit's — beside its line, on its far side…)
+            n = temp_dims.across(dim.a, dim.b, np.asarray(dim.normal, dtype=float)) if technical else None
+            if n is not None and dim.kind != "label":     # (0.446: professional BIM programs' — beside its line, on its far side…)
                 n = n * (1.0 if dim.side >= 0 else -1.0)
                 centre = np.asarray(at, dtype=float) + n * ((temp_dims.TEXT_GAP_PX + size * 0.62)
                                                             * self.world_per_pixel(at))
@@ -6187,7 +6187,7 @@ class Viewport:
         return width, max(1, round(lh * width / max(lw, 1)))
 
     def render_image(self, width, background="view"):
-        """(0.329) The view as it is shown, as an image `width` pixels wide and of the view's proportion (Revit's
+        """(0.329) The view as it is shown, as an image `width` pixels wide and of the view's proportion (professional BIM programs'
         Export ▸ Image): drawn again off screen, with the window's line weights and text sizes — a larger image is a
         sharper one, not one with thinner lines and smaller texts —, without what only the tools show (the selection,
         the previews and tips, the section box, the guides, the ground grid and axes, the view cube) and with what is

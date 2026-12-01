@@ -651,7 +651,7 @@ class Sheet(unittest.TestCase):
     def test_the_verification_sheet(self):
         """0.425: the T2 house with its entrance door accepted as an exception — the sheet's data: the CTE, the table
         of areas (Fogo A, T2, its four rooms, 72,96 m² useful), every rule by article, the exception with its reason;
-        as an HTML page and an Excel workbook of four sheets."""
+        as an HTML page and an XLSX workbook of four sheets."""
         from arqbim.verify import check, sheet
         doc = Document()
         t2_house(doc)

@@ -4,7 +4,7 @@ um clique; a mesma coisa para a cotação externa»), in a plan:
 - Outside dimensions (Anotar ▸ Cotas exteriores): the rows round the building (model/auto_dims.exterior) shown in blue
   while the mouse moves — all its sides, or the side nearest the mouse —, placed with a click; again, they are made
   again (one undo step each time). On the contextual bar: what is taken on the walls (finish faces, core faces, axes,
-  the core's axis — Revit's «Preferência»), the openings (jambs, middles, none), which rows, all sides or one, the
+  the core's axis — professional BIM programs' «Preferência»), the openings (jambs, middles, none), which rows, all sides or one, the
   dimension type.
 
 The tool stays: its settings changed, a click places the dimensions again in their place."""

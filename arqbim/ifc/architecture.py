@@ -5,7 +5,7 @@
 - an elevator (the study's «Elevador»): an IfcTransportElement ELEVATOR — its shaft (a ring of walls 15 cm thick, open
   at the front for the landing doors) from a storey up to the top one, and its car at the bottom;
 - a room separator (the study's «Separador»): an IfcVirtualElement, a line on a storey's floor that bounds rooms where
-  there is no wall (Revit's Room Separation): it counts in storey_obstacles as a hairline.
+  there is no wall (professional BIM programs' Room Separation): it counts in storey_obstacles as a hairline.
 
 ArqSynth_Parametros keep what made them: Elemento "gutter" / "elevator" / "separator", the points, the sizes."""
 

@@ -859,7 +859,7 @@ def loose_furniture_icon():
 
 
 def paint_icon():
-    """Paint (0.391): SketchUp's bucket, tipped, paint running out of it."""
+    """Paint (0.391): 3D modelling programs' bucket, tipped, paint running out of it."""
     pm, p = _canvas()
     p.save()
     p.translate(15, 15)
@@ -2089,7 +2089,7 @@ def attach_top_icon():
 
 
 def flip_walls_icon():
-    """Flip wall (0.299): a wall in plan with its insulation on one face, and Revit's blue double arrow across it."""
+    """Flip wall (0.299): a wall in plan with its insulation on one face, and professional BIM programs' blue double arrow across it."""
     pm, p = _canvas()
     p.setPen(_pen(INK, 1.1))
     p.setBrush(QtGui.QColor("#f2d36b"))
@@ -2868,7 +2868,7 @@ def ground_grid_icon():
 
 
 def detail_level_icon(level="fine"):
-    """(0.445) A drawing's detail level, as Revit's view control bar shows it: a square — empty (coarse), with a few
+    """(0.445) A drawing's detail level, as professional BIM programs' view control bar shows it: a square — empty (coarse), with a few
     hatch lines (medium), cross-hatched close (fine)."""
     pm, p = _canvas()
     box = QtCore.QRectF(5, 5, 22, 22)
@@ -2895,7 +2895,7 @@ def detail_level_icon(level="fine"):
 
 
 def sun_path_icon(on=False):
-    """(0.585) The view control bar's sun path, as Revit's: the sun over an arc (yellow when its path or shadows are
+    """(0.585) The view control bar's sun path, as in professional BIM programs: the sun over an arc (yellow when its path or shadows are
     on)."""
     pm, p = _canvas()
     p.setPen(_pen(QtGui.QColor("#5b6b80"), 1.3))
@@ -2915,7 +2915,7 @@ def sun_path_icon(on=False):
 
 
 def shadows_icon(on=False):
-    """(0.590) The view control bar's Shadows on / off, as Revit's: a block standing on the ground and its shadow
+    """(0.590) The view control bar's Shadows on / off, as in professional BIM programs: a block standing on the ground and its shadow
     falling away from a small sun — the shadow dark and the sun yellow when on, both pale when off."""
     pm, p = _canvas()
     p.setPen(QtCore.Qt.PenStyle.NoPen)
@@ -2938,7 +2938,7 @@ def shadows_icon(on=False):
 
 
 def render_teapot_icon():
-    """(0.585) The view control bar's Render, as Revit's teapot."""
+    """(0.585) The view control bar's Render, as professional BIM programs' teapot."""
     pm, p = _canvas()
     p.setPen(_pen(INK, 1.4))
     p.setBrush(QtGui.QColor("#9cc0f5"))
@@ -2983,7 +2983,7 @@ def crop_region_icon(on=False):
 
 
 def hide_isolate_icon():
-    """(0.585) Ocultar / isolar, as Revit's sunglasses."""
+    """(0.585) Ocultar / isolar, as professional BIM programs' sunglasses."""
     pm, p = _canvas()
     p.setPen(_pen(INK, 1.4))
     p.setBrush(QtGui.QColor("#3a4a5e"))
@@ -2997,7 +2997,7 @@ def hide_isolate_icon():
 
 
 def reveal_hidden_icon(on=False):
-    """(0.585) Revelar elementos ocultos, as Revit's light bulb (magenta when on)."""
+    """(0.585) Revelar elementos ocultos, as professional BIM programs' light bulb (magenta when on)."""
     pm, p = _canvas()
     glass = QtGui.QColor("#d42ad4" if on else "#ffe9a8")
     p.setPen(_pen(INK, 1.4))
@@ -3197,7 +3197,7 @@ TOOL_ICONS = {"select": select_icon, "line": line_icon, "rectangle": rectangle_i
               "lot": lot_icon,                                                          # (0.423)
               "demolish": split_wall_icon}             # (0.605; the ribbon's own drawing, art_icons._demolish)
 
-# (0.535) the tools drawn as Revit's pictures (ui/art_icons) take them everywhere — the ribbon, the menus, the Help,
+# (0.535) the tools drawn as professional BIM programs' pictures (ui/art_icons) take them everywhere — the ribbon, the menus, the Help,
 # the Properties' header — the older drawings stay for the others
 from . import art_icons  # noqa: E402
 

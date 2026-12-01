@@ -1,4 +1,4 @@
-"""Direct BIM tools: Wall (point by point, like Revit / ArchiCAD), Column, Beam, Footing, Pipe, Duct, Grid (the
+"""Direct BIM tools: Wall (point by point, like other professional BIM programs), Column, Beam, Footing, Pipe, Duct, Grid (the
 Slab is in slab.py since 0.100).
 
 They create IFC elements straight away, with the chosen catalogue type, using
@@ -13,7 +13,7 @@ from ..core import arcs, band_solid, placement, temp_dims
 from ..core.classify import box_from_axis
 from ..core.inference import ON_FACE
 from ..core.sketch_geometry import ray_plane
-from ..core.temp_dims import revit as revit_look
+from ..core.temp_dims import technical as technical_look
 from ..core.units import format_length, format_slope, parse_lengths
 from ..core.walls import REFERENCES, axis_lock, axis_offset, find_joint, horizontal_dir, left_normal, offset_axis
 from ..i18n import decimal_sep, lang, refusal, t
@@ -36,10 +36,10 @@ MIN_LENGTH = 0.05
 PARALLEL_REACH = 20.0   # (0.447) m: the walls this near the one being drawn are looked at for its parallel neighbours
 WALL_SHAPES = ("line", "rect", "poly_in", "poly_out", "arc", "arc_center", "arc_tangent", "circle", "fillet", "pick",
                "face", "wand")                          # (0.102, 0.103) the Wall tool: point by point, a
-#                                                          (0.457: Revit's «Inscribed / Circumscribed Polygon»)
-#                                                          (0.454: Revit's «Center-ends Arc» and «Tangent End Arc»)
+#                                                          (0.457: professional BIM programs' «Inscribed / Circumscribed Polygon»)
+#                                                          (0.454: professional BIM programs' «Center-ends Arc» and «Tangent End Arc»)
 #                                                          (0.452: a fillet arc between two walls picked)
-#                                                          (0.451: on a line or an edge picked, Revit's «Pick Lines»)
+#                                                          (0.451: on a line or an edge picked, professional BIM programs' «Pick Lines»)
 #                                                          rectangle, an arc, a circle, a face's outline; (0.374) the
 #                                                          magic wand (a window over two parallel lines of a drawing)
 ARCS = ("arc", "arc_center", "arc_tangent")             # (0.454) the shapes drawn as one curved wall
@@ -154,8 +154,8 @@ class WallTool(_PointTool):
         self.height = bim.WALL_HEIGHT
         self.reference = "axis"     # the drawn line: "axis", "left" face or "right" face (Tab changes it)
         self.shape = "line"         # (0.102) point by point, a rectangle, or along a face's outline
-        self.offset = 0.0           # (0.451) Revit's «Offset»: the wall this far from the line drawn / picked
-        self.chain = True           # (0.453) Revit's «Chain»: off, each wall starts with a click of its own…
+        self.offset = 0.0           # (0.451) professional BIM programs' «Offset»: the wall this far from the line drawn / picked
+        self.chain = True           # (0.453) professional BIM programs' «Chain»: off, each wall starts with a click of its own…
         self.radius = 0.0           # …and «Radius»: the chain's corners rounded (0: sharp)
         self.sides = 6              # (0.457) a regular polygon's sides
         self._axes = None           # axis lines of the existing walls (cache)
@@ -240,9 +240,9 @@ class WallTool(_PointTool):
                 length_option("height", "ctx.height", self.height),
                 Option("reference", t("ctx.reference"), "choice", self.reference,
                        tuple((r, self._ref_text(r)) for r in REFERENCES))]
-        if self.shape in ("line", "pick"):                  # (0.451) Revit's «Offset»
+        if self.shape in ("line", "pick"):                  # (0.451) professional BIM programs' «Offset»
             opts.append(length_option("offset", "ctx.offset", self.offset))
-        if self.shape in ("line", "arc_tangent"):           # (0.453) Revit's «Chain»…
+        if self.shape in ("line", "arc_tangent"):           # (0.453) professional BIM programs' «Chain»…
             opts.append(Option("chain", t("ctx.chain"), "toggle", self.chain))
         if self.shape == "line":                            # …and «Radius»
             opts.append(length_option("radius", "ctx.corner_radius", self.radius))
@@ -267,7 +267,7 @@ class WallTool(_PointTool):
         elif key == "reference" and value in REFERENCES:
             self.reference = value
         elif key == "shape" and value in WALL_SHAPES and value != self.shape:
-            # (0.454) from straight walls to tangent arcs and back, as Revit's: the chain goes on where it stands
+            # (0.454) from straight walls to tangent arcs and back, as in professional BIM programs: the chain goes on where it stands
             carry = self._chain_end() if {self.shape, value} == {"line", "arc_tangent"} else None
             self.shape = value
             self.cancel()
@@ -526,7 +526,7 @@ class WallTool(_PointTool):
             return
         self._curve_finish(curve, self._arc[0][2])
 
-    # ------------------------------------------------------------ Revit's other arcs (0.454)
+    # ------------------------------------------------------------ professional BIM programs' other arcs (0.454)
 
     def _hover_at(self, x, y, modifiers):
         """Before the first click: the point under the mouse, its snap shown (as for the arc and the circle)."""
@@ -540,7 +540,7 @@ class WallTool(_PointTool):
         return p
 
     def _centre_move(self, x, y, modifiers):
-        """Revit's «Center-ends Arc»: its centre, its start (the radius), then its end — turning the way the mouse
+        """professional BIM programs' «Center-ends Arc»: its centre, its start (the radius), then its end — turning the way the mouse
         goes from the start (decided again while near it, kept past a right angle)."""
         if not self._arc:
             self._hover_at(x, y, modifiers)
@@ -658,7 +658,7 @@ class WallTool(_PointTool):
         return pts[on[k]].copy(), dirs[on[k]].copy()
 
     def _tangent_move(self, x, y, modifiers):
-        """Revit's «Tangent End Arc»: from a wall's end (or where the chain stands), leaving it along it, to the
+        """professional BIM programs' «Tangent End Arc»: from a wall's end (or where the chain stands), leaving it along it, to the
         point clicked."""
         if self._tangent is None:
             found = self._way_out_at(x, y, self.doc.work_level())
@@ -671,7 +671,7 @@ class WallTool(_PointTool):
                 self.viewport.show_tip(t("tip.wall_tangent_none"), p)
                 return
             p = found[0]
-            if revit_look():
+            if technical_look():
                 self.viewport.show_marker(None)
                 self.viewport.show_glyph("endpoint", p)
             else:
@@ -825,7 +825,7 @@ class WallTool(_PointTool):
             self.viewport.show_region()
             self._wand_finish(x0, y0, x, y)
 
-    # ------------------------------------------------------------ (0.451) Revit's «Pick Lines»
+    # ------------------------------------------------------------ (0.451) professional BIM programs' «Pick Lines»
 
     def _picked_wall(self, x, y):
         """The wall a click would make on the line or edge under the mouse: (axis start, axis end, the edge picked),
@@ -872,7 +872,7 @@ class WallTool(_PointTool):
         z = float(centre[2])
         full = arcs.is_full(sweep)
         outer, inner = (arcs.arc_points(centre, r, start, sweep) for r in (radius + t_ / 2, radius - t_ / 2))
-        if revit_look() and self.viewport.plan:
+        if technical_look() and self.viewport.plan:
             loops = [outer, inner] if full else [list(outer) + list(inner[::-1])]
             segs = [np.array((*p, z)) for loop in loops for k in range(len(loop))
                     for p in (loop[k], loop[(k + 1) % len(loop)])]
@@ -903,7 +903,7 @@ class WallTool(_PointTool):
         z = float(axis_a[2])
         corners = [np.array((*c, z)) for c in (axis_a[:2] + side, axis_b[:2] + side, axis_b[:2] - side,
                                                 axis_a[:2] - side)]
-        if revit_look() and self.viewport.plan:
+        if technical_look() and self.viewport.plan:
             self.viewport.show_drawn([p for k in range(4) for p in (corners[k], corners[(k + 1) % 4])])
             self.viewport.show_glyph(None, None, edge)
         else:
@@ -943,7 +943,7 @@ class WallTool(_PointTool):
         self.viewport.clear_overlays()
         self.host.message(t("info.wall_picked", l=_fmt(float(np.linalg.norm((b - a)[:2]))), type=_name(self.spec)))
 
-    # ------------------------------------------------------------ (0.452) Revit's «Fillet Arc»
+    # ------------------------------------------------------------ (0.452) professional BIM programs' «Fillet Arc»
 
     def _wall_at(self, x, y):
         """(a straight wall's GlobalId, the point clicked on it) under the mouse, or None."""
@@ -996,7 +996,7 @@ class WallTool(_PointTool):
         inn = [f.centre + (p - f.centre) * (max(f.radius - half, 1e-3) / f.radius) for p in pts]
         ring = out + inn[::-1]
         segs = [np.array((*q, level)) for k in range(len(ring)) for q in (ring[k], ring[(k + 1) % len(ring)])]
-        if revit_look() and self.viewport.plan:
+        if technical_look() and self.viewport.plan:
             self.viewport.show_drawn(segs)
         else:
             self.viewport.show_lines(segs, [PREVIEW] * len(segs))
@@ -1043,7 +1043,7 @@ class WallTool(_PointTool):
                 (x0, y0) = self._wand
                 self.viewport.show_region([(x0, y0), (x, y0), (x, y), (x0, y)], "window")
             return
-        if self.shape == "arc_center":                 # (0.454) Revit's «Center-ends Arc»…
+        if self.shape == "arc_center":                 # (0.454) professional BIM programs' «Center-ends Arc»…
             self._centre_move(x, y, modifiers)
             return
         if self.shape == "arc_tangent":                # …and «Tangent End Arc»
@@ -1196,7 +1196,7 @@ class WallTool(_PointTool):
         self._hover = (p, snap)
         if self._start is None:
             if on_axis:
-                if revit_look():                          # (0.446: Revit's glyph, an end's square)
+                if technical_look():                          # (0.446: professional BIM programs' glyph, an end's square)
                     self.viewport.show_marker(None)
                     self.viewport.show_glyph("endpoint", p)
                 else:
@@ -1216,7 +1216,7 @@ class WallTool(_PointTool):
             tip, color, _line = inferred_style(snap)
             end, glyph, edge = p, glyph_of(snap), snapped_edge(snap)
         else:
-            # (0.448, the owner) every 45° and parallel to the walls and lines there, as Revit's; Shift lets go
+            # (0.448, the owner) every 45° and parallel to the walls and lines there, as in professional BIM programs; Shift lets go
             found = direction_snap(self.doc, self._start, p) if "Shift" not in (modifiers or ()) else None
             if found is not None:
                 end, kind, edge, degrees = found
@@ -1313,7 +1313,7 @@ class WallTool(_PointTool):
                             storey=self.doc.active_storey)
         self._count += 1
         rounded = []
-        if self.radius > 0 and self._prev is not None:     # (0.453) Revit's «Radius»: the corner rounded
+        if self.radius > 0 and self._prev is not None:     # (0.453) professional BIM programs' «Radius»: the corner rounded
             rounded.append(self._round_corner(self._prev[0], guid))
             if closing:
                 rounded.append(self._round_corner(guid, self._first[0]))
@@ -1330,7 +1330,7 @@ class WallTool(_PointTool):
             self.host.message(t("info.closed", n=self._count))
             self.cancel()
             return
-        if not self.chain:                                  # (0.453) Revit's «Chain» off: the next one apart
+        if not self.chain:                                  # (0.453) professional BIM programs' «Chain» off: the next one apart
             self._reset_chain()
             self.viewport.clear_overlays()
             self.host.set_hint(self.hint())
@@ -1353,7 +1353,7 @@ class WallTool(_PointTool):
             return False
 
     def _parallel_dims(self, a, b):
-        """(0.447) As Revit's while a wall is drawn: its distance to the nearest parallel wall on each side (overlapping
+        """(0.447) As professional BIM programs' while a wall is drawn: its distance to the nearest parallel wall on each side (overlapping
         it), from axis to axis or from face to face as the walls' temporary dimensions (`host.dim_faces`) — relations
         on what they measure. a, b: the axis being drawn."""
         if float(np.linalg.norm((np.asarray(b) - np.asarray(a))[:2])) < MIN_LENGTH:
@@ -1376,7 +1376,7 @@ class WallTool(_PointTool):
 
     def _drawn_axis(self, start, end):
         """The wall's axis for the line drawn start → end: as its reference says, and (0.451) moved by the offset to
-        the left of the way it is drawn (a negative one: to the right), as Revit's «Offset»."""
+        the left of the way it is drawn (a negative one: to the right), as professional BIM programs' «Offset»."""
         a, b = offset_axis(start, end, self.reference, self.spec.thickness)
         d = horizontal_dir(start, end)
         if self.offset and d is not None:
@@ -1390,8 +1390,8 @@ class WallTool(_PointTool):
         if float(np.linalg.norm(way)) < 1e-6:
             return
         side = np.array((-way[1], way[0])) / float(np.linalg.norm(way)) * self.spec.thickness / 2
-        if revit_look() and self.viewport.plan:
-            # (0.446) as Revit's in a plan: the wall's outline, and the line being drawn as its location line, dashed,
+        if technical_look() and self.viewport.plan:
+            # (0.446) as professional BIM programs' in a plan: the wall's outline, and the line being drawn as its location line, dashed,
             # going on past both ends
             z = float(a[2])
             corners = [np.array((*c, z)) for c in (a[:2] + side, b[:2] + side, b[:2] - side, a[:2] - side)]
@@ -1405,9 +1405,9 @@ class WallTool(_PointTool):
             segs = segs + [self._start, self._end]                    # + the line being drawn
             self.viewport.show_volume(tris, segs, [color] * len(segs))
         length = float(np.linalg.norm((self._end - self._start)[:2]))
-        drawing_dims(self.viewport, self._start, self._end,          # (its length and angle, as Revit)
+        drawing_dims(self.viewport, self._start, self._end,          # (its length and angle, as in professional BIM programs)
                      extra=self._parallel_dims(a, b))                # (0.447: and to the parallel walls beside it)
-        if revit_look():                                  # (0.446) Revit's glyph, magenta; the edge snapped to, lit
+        if technical_look():                                  # (0.446) professional BIM programs' glyph, magenta; the edge snapped to, lit
             self.viewport.show_marker(None)
             self.viewport.show_glyph(glyph, self._end, edge)
         else:
@@ -1669,7 +1669,7 @@ class _SegmentTool(BeamTool):
     """Pipe / Duct (0.69): drawn like a beam — point by point, its axis at a height above the active storey
     (typed before the first click to change it); each one goes on from where the last one ended. 0.136: a
     pipe falls along it by its slope (drainage); a new axis height while drawing makes a riser there (up or
-    down, a bend at each end, as in Revit); a pipe can be a stack (vertical, one click); a click on a free end
+    down, a bend at each end, as in professional BIM programs); a pipe can be a stack (vertical, one click); a click on a free end
     goes on from it, at its height."""
 
     default_key = ""
@@ -1748,7 +1748,7 @@ class _SegmentTool(BeamTool):
                 self.slope = 0.0
 
     def _adopt(self, key, guid):
-        """(0.141) Starting on a pipe, a fixture's outlet…: the run is in its system (as in Revit)."""
+        """(0.141) Starting on a pipe, a fixture's outlet…: the run is in its system (as in professional BIM programs)."""
         if key is None or key == self.system or key not in systems_model.SYSTEMS \
                 or systems_model.SYSTEMS[key][0] != self.spec.kind:
             return
@@ -1962,7 +1962,7 @@ class _SegmentTool(BeamTool):
             end_z = self._z
         elif on is not None and abs(float(on[1][2]) - end_z) > self._drop_min():
             # (0.195) a pipe at another height: on at its own height over (or under) it, then straight down (or up)
-            # to it, a tee there — as Revit does; one undo step
+            # to it, a tee there — as a professional BIM program does; one undo step
             over = np.array((on[1][0], on[1][1], 0.0))
             mark = self.doc.undo_mark()
             guid = bim.add_segment(self.doc, start, over, self.spec, self._z, storey=self.doc.active_storey,
@@ -1995,7 +1995,7 @@ class _SegmentTool(BeamTool):
 
     def _rise(self, z):
         """(0.136) Up or down where the run is now, to the height z: a vertical piece joined to the last one (a
-        bend), the next one joined to it — as Revit does when the height changes while drawing."""
+        bend), the next one joined to it — as a professional BIM program does when the height changes while drawing."""
         if self._start is None or abs(z - self._z) < MIN_LENGTH:
             return
         start = np.array((self._start[0], self._start[1], self._z), dtype=float)
@@ -2176,7 +2176,7 @@ class GridTool(_PointTool):
 
 
 class FootingTool(_PointTool):
-    """Footing (0.68), as Revit's foundations: a click on a column puts a pad under it (centred on its
+    """Footing (0.68), as professional BIM programs' foundations: a click on a column puts a pad under it (centred on its
     foot, its top at the column's base); a click on a wall puts a strip under its whole length; a click
     anywhere else, a pad there with its top at the active storey's level. The last pad type and the last
     strip type chosen are used — each where it belongs."""

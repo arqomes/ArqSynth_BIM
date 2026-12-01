@@ -11,7 +11,6 @@ tests/arqbim_test_cache/
 arqbim_test_cache/
 arqbim_test_share/
 benchmark/
-arquivo/prototipo_blender/tests/saida_gui/
 
 # the releases made by scripts/fazer_releases.py (published on GitHub, not kept in the repository)
 dist/
@@ -22,7 +21,7 @@ dist/
 
 # kept beside the program, not part of this repository
 arqsynth/
-EXEMPLOS DO BLENDER/
+EXEMPLOS DO */
 arquivo/
 /instrucoes-opus-programa-bim.md
 /proposta-interface-arqsynth.html

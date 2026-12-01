@@ -1,5 +1,5 @@
 """The snaps of a CAD drawing linked (0.158): its lines' ends, middles and the lines themselves, found by the tools as
-an element's edges are (the Wall tool takes a wall's corner on the drawing, as Revit's on a linked CAD). An object
+an element's edges are (the Wall tool takes a wall's corner on the drawing, as professional BIM programs' on a linked CAD). An object
 the snap index keeps beside the document's: it is not in the document (nothing selects, moves or deletes it)."""
 
 import numpy as np

@@ -76,7 +76,7 @@ VIEW_TOOLS = {"dimension", "draft", "detail", "dim_exterior", "dim_interior"}   
 
 @dataclasses.dataclass
 class _Pick:
-    """(0.322) A command waiting for the elements it needs, as Revit's «pick»: instead of refusing with nothing (or
+    """(0.322) A command waiting for the elements it needs, as professional BIM programs' «pick»: instead of refusing with nothing (or
     not enough) selected, it asks for them in the balloon and the Select tool picks them — a click takes one in or
     out, a box adds; Enter (or the right button) goes on, unless `most` are enough to go on by themselves; Esc gives
     it up. `then` runs the command again, with `keep` and the elements picked selected."""
@@ -482,7 +482,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.viewport.renderer.add_event_handler(self._on_pointer, "pointer_down", "pointer_move", "pointer_up")
         # Measurements can be typed whatever has the keyboard focus in this window
-        # (the 3D view, the toolbar, the properties panel…), as in SketchUp.
+        # (the 3D view, the toolbar, the properties panel…), as in 3D modelling programs.
         app = QtWidgets.QApplication.instance()
         app.installEventFilter(self)
         app.aboutToQuit.connect(lambda: app.removeEventFilter(self))    # (not while Qt takes things down)
@@ -605,11 +605,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_undo = self._action(t("act.undo"), self.undo, ["Ctrl+Z"])
         self.act_redo = self._action(t("act.redo"), self.redo, ["Ctrl+Y", "Ctrl+Shift+Z"])
         self.act_delete = self._action(t("act.delete"), self._delete, ["Delete"])
-        # (0.326) copy and paste, as Revit's clipboard: Ctrl+C, Ctrl+V (on the cursor), Ctrl+Shift+V (on storeys)
+        # (0.326) copy and paste, as professional BIM programs' clipboard: Ctrl+C, Ctrl+V (on the cursor), Ctrl+Shift+V (on storeys)
         self.act_copy_clip = self._action(t("act.copy_clip"), lambda: self.copy_to_clipboard(), ["Ctrl+C"],
                                           icon=icons.copy_clip_icon())
         self.act_paste = self._action(t("act.paste"), lambda: self.paste(), ["Ctrl+V"], icon=icons.paste_icon())
-        # (0.525, as Blender's: Alt+H reveal, Shift+H hide the others, and Ctrl+H hide — (0.585, the owner: «O H
+        # (0.525, as in 3D modelling programs: Alt+H reveal, Shift+H hide the others, and Ctrl+H hide — (0.585, the owner: «O H
         # oculta, ALT+H revela. SHIFT+H isola elemento») H alone hides now, in the view shown; the Pan has no letter)
         self.act_hide_sel = self._action(t("act.hide_sel"), lambda: self.hide_keys("hide"), ["H", "Ctrl+H"])
         self.act_isolate = self._action(t("act.isolate"), lambda: self.hide_keys("isolate"), ["Shift+H"])
@@ -634,11 +634,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_view_forward = self._action(t("act.view_forward"), lambda: self.view_forward(), ["Alt+Right"],
                                              icon=icons.view_forward_icon())
         schemes = QtGui.QActionGroup(self)
-        self.act_mouse_sketchup = self._action(t("act.mouse_sketchup"), lambda: self.set_mouse_scheme("orbit"),
+        self.act_mouse_orbit = self._action(t("act.mouse_orbit"), lambda: self.set_mouse_scheme("orbit"),
                                                checkable=True)
-        self.act_mouse_revit = self._action(t("act.mouse_revit"), lambda: self.set_mouse_scheme("pan"),
+        self.act_mouse_pan = self._action(t("act.mouse_pan"), lambda: self.set_mouse_scheme("pan"),
                                             checkable=True)
-        for act in (self.act_mouse_sketchup, self.act_mouse_revit):
+        for act in (self.act_mouse_orbit, self.act_mouse_pan):
             schemes.addAction(act)
         themes = QtGui.QActionGroup(self)                   # (0.338) the interface light or dark, on this computer
         self.act_theme_light = self._action(t("act.theme_light"), lambda: self.set_theme("light"), checkable=True)
@@ -651,26 +651,29 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_theme_escuro = self._action(t("act.theme_escuro"), lambda: self.set_theme("escuro"), checkable=True)
         self.act_theme_grafite = self._action(t("act.theme_grafite"), lambda: self.set_theme("grafite"),
                                               checkable=True)
-        self.act_theme_revit = self._action(t("act.theme_revit"), lambda: self.set_theme("revit"), checkable=True)
+        self.act_theme_ardosia = self._action(t("act.theme_ardosia"), lambda: self.set_theme("ardosia"), checkable=True)
         for name in theme.STUDY:
             themes.addAction(getattr(self, "act_theme_" + name))
         self.act_theme_studio = self._action(t("act.theme_studio"), lambda: self.explore_colours())
         self._check_theme()
-        # (0.341) the views' background dark — apart from the interface's theme, as Revit's canvas theme
+        # (0.341) the views' background dark — apart from the interface's theme, as professional BIM programs' canvas theme
         self.act_canvas_dark = self._action(t("act.canvas_dark"), lambda: self.set_dark_views(
             self.act_canvas_dark.isChecked()), checkable=True)
         self.act_canvas_dark.setToolTip(t("tip.canvas_dark"))
         self.act_canvas_dark.setChecked(theme.dark_views())
-        # (0.446) how drawing looks — the temporary dimensions, the angle, the snaps' glyphs, the outline being drawn: as
-        # Revit's (the owner: «quero ter essa experiência no desenho como a do revit»), or as the addon's (0.372)
+        # (0.446) how drawing looks — the temporary dimensions, the angle, the snaps' glyphs, the outline being drawn:
+        # technical, as in professional BIM programs (the owner: «quero ter essa experiência no desenho como a dos
+        # programas BIM profissionais»), or as the addon's (0.372)
         looks = QtGui.QActionGroup(self)
-        self.act_draw_revit = self._action(t("act.draw_revit"), lambda: self.set_draw_look("revit"), checkable=True)
+        self.act_draw_technical = self._action(t("act.draw_technical"), lambda: self.set_draw_look("technical"),
+                                               checkable=True)
         self.act_draw_addon = self._action(t("act.draw_addon"), lambda: self.set_draw_look("addon"), checkable=True)
-        for act, tip in ((self.act_draw_revit, "tip.draw_revit"), (self.act_draw_addon, "tip.draw_addon")):
+        for act, tip in ((self.act_draw_technical, "tip.draw_technical"), (self.act_draw_addon, "tip.draw_addon")):
             looks.addAction(act)
             act.setToolTip(t(tip))
-        saved = str(QtCore.QSettings("ArqSynth", "ArqSynth BIM").value("desenho/aspeto", "revit"))
-        self.set_draw_look(saved if saved in ("revit", "addon") else "revit", remember=False)
+        # (0.660) until 0.659 the technical look was kept under another name: whatever is not «addon» is «technical»
+        saved = str(QtCore.QSettings("ArqSynth", "ArqSynth BIM").value("desenho/aspeto", "technical"))
+        self.set_draw_look("addon" if saved == "addon" else "technical", remember=False)
         for act, key in ((self.act_zoom_all, "Shift+Z"), (self.act_zoom_selection, "Shift+F"),
                          (self.act_view_back, "Alt+←"), (self.act_view_forward, "Alt+→")):
             act.setToolTip("{}   ({})".format(act.text(), key))
@@ -695,7 +698,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                                 icon=icons.dimension_rooms_icon())
         self.act_dimension_rooms.setToolTip(t("tip.dimension_rooms"))
         self.act_dimension_style = self._action(t("act.dimension_style"), lambda: self.dimension_style())   # (0.124)
-        # (0.402) a dimension string chosen, as Revit's: equal, its words, more references, a witness line taken away
+        # (0.402) a dimension string chosen, as in professional BIM programs: equal, its words, more references, a witness line taken away
         self.act_dim_eq = self._action(t("act.dim_eq"), lambda: self.dimension_equal())
         self.act_dim_text = self._action(t("act.dim_text"), lambda: self.edit_dimension_text())
         self.act_dim_add = self._action(t("act.dim_add"), lambda: self.dimension_add_references())
@@ -1044,7 +1047,7 @@ class MainWindow(QtWidgets.QMainWindow):
         keys = {"select": "Space", "line": "L", "rectangle": "R", "push_pull": "P", "move": "M", "rotate": "Q",
                 "tape": "T", "wall": "W", "slab": "", "column": "", "beam": "", "footing": "", "door": "D",
                 "window": "J", "pipe": "", "duct": "", "grid": "", "section": "", "dimension": "C",
-                "orbit": "O", "pan": "", "zoom": "Z", "zoom_window": "Ctrl+Shift+W",      # (as SketchUp's, 0.78)
+                "orbit": "O", "pan": "", "zoom": "Z", "zoom_window": "Ctrl+Shift+W",      # (as in 3D modelling programs, 0.78)
                 "position_camera": "", "look_around": "", "walk": "", "room": "", "ramp": "", "split_wall": "",
                 "corner_walls": "", "align": "", "mirror": "", "roof": "", "drain": "", "roof_opening": "",
                 "stair": "", "railing": "", "curtain_wall": "", "ceiling": "", "wall_finish": "", "light": "", "draft": "", "detail": "",
@@ -1054,13 +1057,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 "profile": "", "curtain_panel": "", "split_gap": "", "trim_extend": "", "wall_joins": "",
                 "wall_opening": "", "wall_sweep": "", "wall_reveal": "", "copy": "", "array": "",
                 "join_geometry": "", "unjoin_geometry": "",
-                "arc": "A", "freehand": "", "bezier": "",                                 # (0.373, as SketchUp's A)
+                "arc": "A", "freehand": "", "bezier": "",                                 # (0.373, as 3D modelling programs' A)
                 "niche": "", "flooring": "", "gutter": "", "elevator": "", "room_separator": "",   # (0.374)
                 "perforated_panel": "",                                                    # (0.389)
                 "ripado_panel": "",                                                        # (0.434)
                 "loose_furniture": "",                                                     # (0.440)
                 "ripado_screen": "",                                                       # (0.441)
-                "paint": "B",                                         # (0.391, SketchUp's Paint Bucket)
+                "paint": "B",                                         # (0.391, 3D modelling programs' Paint Bucket)
                 "param_surface": "",                                  # (0.395)
                 "organic_points": "",                                 # (0.556)
                 "covering": "", "covering_layout": "",                # (0.564, 0.565)
@@ -1072,7 +1075,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 "steel_shed": "",                                     # (0.499)
                 "steel_truss": "",                                    # (0.507)
                 "steel_stair": "",                                    # (0.509)
-                "demolish": "",                                       # (0.605, Revit's hammer)
+                "demolish": "",                                       # (0.605, professional BIM programs' hammer)
                 "fire_equipment": ""}                                 # (0.641)
         for name in self.tools:
             key = keys[name]
@@ -1135,7 +1138,7 @@ class MainWindow(QtWidgets.QMainWindow):
         nav.addActions([self.tool_actions["position_camera"], self.tool_actions["look_around"],
                         self.tool_actions["walk"]])
         nav.addSeparator()
-        nav.addActions([self.act_mouse_sketchup, self.act_mouse_revit])
+        nav.addActions([self.act_mouse_orbit, self.act_mouse_pan])
         m.addSeparator()
         m.addActions([self.act_iso, self.act_top, self.act_front])
         m.addSeparator()
@@ -1617,7 +1620,7 @@ class MainWindow(QtWidgets.QMainWindow):
             panel.editor.tabs.setCurrentIndex(1)
 
     def pick_material(self, key):
-        """(0.468) A material clicked in the Materials panel: the Paint bucket's (the bucket taken up, as SketchUp's)."""
+        """(0.468) A material clicked in the Materials panel: the Paint bucket's (the bucket taken up, as in 3D modelling programs)."""
         if getattr(self.tool, "name", "") != "paint":
             self.tools["paint"].material = key or ""
             self.set_tool("paint")
@@ -1807,10 +1810,11 @@ class MainWindow(QtWidgets.QMainWindow):
                           " QToolButton { padding: 0 2px; }")
         self.footer_bar = bar
         # (0.585, the owner: «escala, nível de detalhe, caminho de sol, render, recortar vista, exibir região de
-        # recorte, revelar elementos ocultos, navegadores na linha de cima») in Revit's view control bar's order
+        # recorte, revelar elementos ocultos, navegadores na linha de cima») in the order of professional BIM programs'
+        # view control bar
         self.scale_button = self._footer_button(bar, "scale", t("tip.foot.scale"), text="1:100")
         self.scale_button.menu().aboutToShow.connect(self._fill_scale_menu)
-        # (0.445) the drawing's detail level beside its scale, as in Revit's view control bar: Coarse, Medium, Fine
+        # (0.445) the drawing's detail level beside its scale, as in professional BIM programs' view control bar: Coarse, Medium, Fine
         self._detail_icons = {level: icons.detail_level_icon(level) for level in templates_model.DETAILS}
         self.detail_button = self._footer_button(bar, "detail", t("tip.foot.detail_3d"),
                                                  icon=self._detail_icons["fine"])
@@ -1875,7 +1879,7 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ the view control bar (0.585)
 
     def _build_view_buttons(self, bar):
-        """(0.585) As Revit's view control bar, after the scale, the detail level and the style: the sun path and the
+        """(0.585) As professional BIM programs' view control bar, after the scale, the detail level and the style: the sun path and the
         shadows, Render, Recortar vista, Exibir região de recorte, ocultar / isolar, Revelar elementos ocultos."""
         self.sun_button = self._footer_button(bar, "sun", t("tip.foot.sun_3d"), icon=icons.sun_path_icon())
         menu = self.sun_button.menu()
@@ -1884,12 +1888,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_view_shadows = menu.addAction(t("foot.sun.shadows"), lambda: self.toggle_view_flag("shadows"))
         self.act_view_shadows.setCheckable(True)
         menu.addSeparator()
-        # (0.590, the owner: «Preciso de opções de exibição gráfica») Revit's Graphic Display Options, for the view
+        # (0.590, the owner: «Preciso de opções de exibição gráfica») professional BIM programs' Graphic Display Options, for the view
         self.act_graphic_display = menu.addAction(t("act.graphic_display"), lambda: self.graphic_display())
         menu.addAction(t("foot.sun.settings"), self.edit_view_styles)
         menu.addAction(t("foot.sun.site"), self.site_location)
         # (0.590, the owner: «quero ter ícone para ligar e desligar sol, não somente em 3D, mas em plantas, alçados e
-        # cortes») Revit's «Sombras ativadas/desativadas» beside the sun path: one click, in any view
+        # cortes») professional BIM programs' «Sombras ativadas/desativadas» beside the sun path: one click, in any view
         self._shadow_icons = {on: icons.shadows_icon(on) for on in (False, True)}
         self.act_shadows_button = QtGui.QAction(self._shadow_icons[False], t("foot.sun.shadows"), self)
         self.act_shadows_button.setCheckable(True)
@@ -2012,7 +2016,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _build_view_control(self, nav):
         """(0.585, the owner: «o rodapé precisa de 2 níveis… o CTE na linha de baixo») The footer in two rows: under
-        the view (as wide as it), the view's controls and the navigation — Revit's view control bar —; the status bar
+        the view (as wide as it), the view's controls and the navigation — professional BIM programs' view control bar —; the status bar
         under the window keeps the CTE, the tool's step, the storey and the Measurements."""
         strip = QtWidgets.QWidget(self.centralWidget())
         strip.setObjectName("view_control")
@@ -2125,7 +2129,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return True
 
     def graphic_display(self, view=None):
-        """(0.590, the owner: «Preciso de opções de exibição gráfica») Revit's Graphic Display Options for the view
+        """(0.590, the owner: «Preciso de opções de exibição gráfica») professional BIM programs' Graphic Display Options for the view
         shown (or `view`): its window, each change seen at once, kept with OK / Aplicar. Returns the window."""
         view = tuple(view) if view is not None else self._footer_view()
         if view is None:
@@ -2180,7 +2184,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return done
 
     def set_reveal_hidden(self, on):
-        """(0.585) «Revelar elementos ocultos», as Revit's light bulb: what is hidden in the view shown (H, the
+        """(0.585) «Revelar elementos ocultos», as professional BIM programs' light bulb: what is hidden in the view shown (H, the
         navigator's eyes) drawn in magenta, to be picked and shown again with Alt+H."""
         self.reveal_hidden = bool(on)
         self._apply_shown()
@@ -2303,7 +2307,7 @@ class MainWindow(QtWidgets.QMainWindow):
             act.setChecked(style.uid == current)
             group.addAction(act)
         menu.addSeparator()
-        menu.addAction(t("act.graphic_display"), lambda: self.graphic_display())          # (0.590, as Revit's)
+        menu.addAction(t("act.graphic_display"), lambda: self.graphic_display())          # (0.590, as in professional BIM programs)
         menu.addAction(t("act.view_styles"), self.edit_view_styles)
 
     def go_home_view(self):
@@ -2862,12 +2866,12 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.show_presentation_tab()
         elif name == "settings":
             menu = QtWidgets.QMenu(self)
-            menu.addActions([self.act_mouse_sketchup, self.act_mouse_revit])
+            menu.addActions([self.act_mouse_orbit, self.act_mouse_pan])
             menu.addSeparator()
             menu.addActions([self.act_theme_light, self.act_theme_dark, self.act_canvas_dark])   # (0.338, 0.341)
             palettes = menu.addMenu(t("menu.study_palettes"))  # (0.376: the study's palettes here too)
             palettes.addActions([self.act_theme_bege, self.act_theme_pedra,
-                                 self.act_theme_escuro, self.act_theme_grafite, self.act_theme_revit])
+                                 self.act_theme_escuro, self.act_theme_grafite, self.act_theme_ardosia])
             palettes.addSeparator()
             palettes.addAction(self.act_theme_studio)
             menu.addSeparator()
@@ -2916,7 +2920,7 @@ class MainWindow(QtWidgets.QMainWindow):
                              for c, n in sorted(counts.items(), key=lambda kv: -kv[1]))
             items += [("separator",), ("text", t("ctx.selected", n=sum(counts.values()), what=what))]
             items += [("action", a) for a in self._selection_actions(counts)]
-        elif self.viewport.selected_dims:                    # (0.402) a dimension string: as Revit's «Modificar | Cotas»
+        elif self.viewport.selected_dims:                    # (0.402) a dimension string: as professional BIM programs' «Modificar | Cotas»
             dims = [d for d in self.viewport.selected_dims if d in self.doc.dimensions]
             self.act_dim_eq.setText(t("act.dim_eq_off" if dims and all(d.eq for d in dims) else "act.dim_eq"))
             items += [("separator",), ("text", t("ctx.dims_selected", n=len(dims))),
@@ -3056,7 +3060,7 @@ class MainWindow(QtWidgets.QMainWindow):
                       if isinstance(i, str) and self.doc.ifc.kind_of(i) in ("wall", "curved_wall"))
 
     def flip_walls(self):
-        """Virar a parede (0.299, Revit's flip arrows): the walls selected turned inside out — their layers."""
+        """Virar a parede (0.299, professional BIM programs' flip arrows): the walls selected turned inside out — their layers."""
         try:
             done = bim.flip_walls(self.doc, self._selected_any_walls())
         except ValueError as exc:
@@ -3067,7 +3071,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return done
 
     def join_wall_ends(self):
-        """Ligar as pontas (0.299, Revit's Allow Join): the free ends of the walls selected joined again."""
+        """Ligar as pontas (0.299, professional BIM programs' Allow Join): the free ends of the walls selected joined again."""
         walls = self._selected_any_walls()
         done = bim.join_wall_ends(self.doc, walls) if walls else []
         self.message(t("info.join_wall_ends", n=len(done)) if done else t("info.join_wall_ends_none"),
@@ -3075,7 +3079,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return done
 
     def attach_base(self):
-        """Ligar a base (0.302, Revit's Attach Base): the walls and columns selected stand on the top of the slab or
+        """Ligar a base (0.302, professional BIM programs' Attach Base): the walls and columns selected stand on the top of the slab or
         footing selected with them, and follow it."""
         ids = [i for i in self.viewport.selection if isinstance(i, str)]
         supports = [i for i in ids if self.doc.ifc.kind_of(i) in ("slab", "footing")]
@@ -3109,7 +3113,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return done
 
     def detach_top(self):
-        """Desligar o topo (0.298, Revit's Detach Top): the walls and columns selected no longer follow the slab or
+        """Desligar o topo (0.298, professional BIM programs' Detach Top): the walls and columns selected no longer follow the slab or
         roof their top was attached to."""
         ids = [i for i in self.viewport.selection if isinstance(i, str) and self.doc.ifc.kind_of(i) in ("wall", "column")]
         done = bim.detach_top(self.doc, ids) if ids else []
@@ -3118,7 +3122,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return done
 
     def reset_wall_profiles(self):
-        """Repor perfil (0.298, Revit's Reset Profile): the walls selected with a drawn profile plain again."""
+        """Repor perfil (0.298, professional BIM programs' Reset Profile): the walls selected with a drawn profile plain again."""
         done = bim.reset_wall_profiles(self.doc, self._selected_walls())
         self.message(t("info.reset_profile", n=len(done)) if done else t("info.reset_profile_none"),
                      warning=not done)
@@ -3927,7 +3931,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return new
 
     def paste_same_place(self):
-        """(0.650) Colar no mesmo lugar, as Revit's Paste Aligned ▸ Same Place: what was copied, where it was — from
+        """(0.650) Colar no mesmo lugar, as professional BIM programs' Paste Aligned ▸ Same Place: what was copied, where it was — from
         another project open (brought here), or copies in this one on top of the originals."""
         source = self._clip_source()
         if source is not None:
@@ -3957,7 +3961,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return ids
 
     def paste(self):
-        """(0.326) Ctrl+V, as Revit's Paste: the elements copied on the cursor, from their base point (the Copy tool);
+        """(0.326) Ctrl+V, as professional BIM programs' Paste: the elements copied on the cursor, from their base point (the Copy tool);
         a click puts the copy there. (0.650) Copied in another project: brought here, then on the cursor."""
         source = self._clip_source()
         if source is not None and not self.sheet_shown():
@@ -3974,7 +3978,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.tools["copy"].paste(ids, self._clipboard[1], sketches=alone)
 
     def paste_on_storeys(self):
-        """(0.326) Ctrl+Shift+V, as Revit's Paste Aligned to selected levels: the elements copied, in the same place,
+        """(0.326) Ctrl+Shift+V, as professional BIM programs' Paste Aligned to selected levels: the elements copied, in the same place,
         on the storeys chosen (Repetir nos pavimentos)."""
         ids = self._clip_ids()
         if not ids:
@@ -4096,7 +4100,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def set_box(self, on=True, fit=False, store=True):
         """View ▸ Section box (F6): the 3D view shows only what is inside a box — round the
         selection if there is one, else round the whole model — what it cuts filled dark (as
-        ArchiCAD's 3D cutaway); its faces are moved by dragging their blue dots (Select). F6
+        Professional BIM programs' 3D cutaway); its faces are moved by dragging their blue dots (Select). F6
         again: the whole model. fit (Shift+F6): the box round the selection again. The box is
         the 3D view's (0.64: a view property, kept with the project, one undo step) — store:
         False for another project coming in."""
@@ -4212,12 +4216,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self.message(t("info.no_view_forward"))
 
     def set_mouse_scheme(self, middle):
-        """What the middle button does: "orbit" (as SketchUp; Shift: pan) or "pan" (as Revit; Shift: orbit).
+        """What the middle button does: "orbit" (as in 3D modelling programs; Shift: pan) or "pan" (as in professional BIM programs; Shift: orbit).
         Kept for next time."""
         self.viewport.middle_drag = middle
-        (self.act_mouse_revit if middle == "pan" else self.act_mouse_sketchup).setChecked(True)
+        (self.act_mouse_pan if middle == "pan" else self.act_mouse_orbit).setChecked(True)
         QtCore.QSettings("ArqSynth", "ArqSynth BIM").setValue("navegacao/botao_do_meio", middle)
-        self.message(t("info.mouse_revit" if middle == "pan" else "info.mouse_sketchup"))
+        self.message(t("info.mouse_pan" if middle == "pan" else "info.mouse_orbit"))
 
     def set_theme(self, name):
         """(0.338) Visualizar ▸ Tema: the interface light or dark, at once — the Qt windows by the palette, the
@@ -4248,11 +4252,11 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.addActions([self.act_theme_light, self.act_theme_dark])
         menu.addSeparator()
         menu.addActions([self.act_theme_bege, self.act_theme_pedra, self.act_theme_escuro,
-                         self.act_theme_grafite, self.act_theme_revit])
+                         self.act_theme_grafite, self.act_theme_ardosia])
         menu.addSeparator()
         menu.addActions([self.act_theme_studio, self.act_canvas_dark])
-        menu.addSeparator()                               # (0.446) how drawing looks: as Revit's, as the addon's
-        menu.addActions([self.act_draw_revit, self.act_draw_addon])
+        menu.addSeparator()                               # (0.446) how drawing looks: as in professional BIM programs, as the addon's
+        menu.addActions([self.act_draw_technical, self.act_draw_addon])
         if show:
             button = self.header.buttons.get("theme")
             menu.exec(button.mapToGlobal(QtCore.QPoint(0, button.height())) if button is not None
@@ -4597,7 +4601,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._fill_ribbon()
 
     def _update_context_tab(self):
-        """(0.298) The contextual tab follows the selection, as Revit's "Modify | Walls": walls selected — it comes
+        """(0.298) The contextual tab follows the selection, as professional BIM programs' "Modify | Walls": walls selected — it comes
         and is shown; none — it goes, and the discipline it took over from is shown again."""
         if not hasattr(self, "header"):
             return
@@ -4657,7 +4661,7 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             short = "rib.short." + name                          # (a shorter name under the icon)
             button.setText(t(short) if i18n_has(short) else ribbon.short_label(text))
-        from .art_icons import icon as art_icon          # (0.535: the pictures as Revit's — large and small alike)
+        from .art_icons import icon as art_icon          # (0.535: the pictures as in professional BIM programs — large and small alike)
         drawn = art_icon(name)
         if drawn is not None:
             button.setIcon(drawn)
@@ -4687,7 +4691,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for key, items in ribbon.panels_of(self.ribbon_tab):
             columns, entries, icon = [], [], None
             for entry in items:
-                if isinstance(entry, list):               # (0.482) a large button with an arrow, as Revit's «Roof ▾»
+                if isinstance(entry, list):               # (0.482) a large button with an arrow, as professional BIM programs' «Roof ▾»
                     found = [(n, self.ribbon_item(n)) for n in entry]
                     found = [(n, item) for n, item in found if item is not None]
                     if not found:
@@ -4734,7 +4738,7 @@ class MainWindow(QtWidgets.QMainWindow):
         middle = QtCore.QSettings("ArqSynth", "ArqSynth BIM").value("navegacao/botao_do_meio", "orbit")
         middle = middle if middle in ("orbit", "pan") else "orbit"
         self.viewport.middle_drag = middle
-        (self.act_mouse_revit if middle == "pan" else self.act_mouse_sketchup).setChecked(True)
+        (self.act_mouse_pan if middle == "pan" else self.act_mouse_orbit).setChecked(True)
 
     def set_view(self, kind):
         """The 3D view's tab (the one shown last), looking from that side ("iso" F8, "top" F2, "front" F3)."""
@@ -5134,7 +5138,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._tables_insert()
 
     def new_table(self, category="walls"):
-        """Nova tabela… (as Revit's New Schedule): a table of the project's own of that category — its Properties
+        """Nova tabela… (as professional BIM programs' New Schedule): a table of the project's own of that category — its Properties
         asked (name, fields, filter, sort…) and, on OK, opened in its tab."""
         category = category if category in schedules_model.CATEGORIES else "walls"
         self.open_table(category)
@@ -5173,7 +5177,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return True
 
     def export_table(self, ref):
-        """Exportar… a table (opened in its tab first): Excel, CSV or JSON for other programs (KazaFix Cost)."""
+        """Exportar… a table (opened in its tab first): spreadsheets, CSV or JSON for other programs (KazaFix Cost)."""
         self.open_table(ref)
         self.schedules_panel._export()
 
@@ -5184,7 +5188,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _tables_insert(self):
         """(0.478) The side panel's «Inserir na tabela» for the table in view: a table of the project's — the fields it
-        does not show, functions, the project's data, rows; a category's list — «Formatar como no Excel»."""
+        does not show, functions, the project's data, rows; a category's list — «Formatar como folha de cálculo»."""
         if not hasattr(self, "tables_panel"):
             return
         sp = self.schedules_panel
@@ -5215,7 +5219,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 vp.selection or vp.face_selection or vp.line_selection or vp.selected_dims or vp.selected_annotations
                 or vp.selected_axes or vp.selected_rooms):
             self.ask_pick(self._delete_title(), t("pick.delete"), lambda i: self.doc.get(i) is not None,
-                          lambda: self.tool.delete())             # (0.325, as Revit's: what to delete, asked for)
+                          lambda: self.tool.delete())             # (0.325, as in professional BIM programs: what to delete, asked for)
             return
         self.tool.delete()
 
@@ -5272,7 +5276,7 @@ class MainWindow(QtWidgets.QMainWindow):
         tpl = templates_model.ViewTemplate(name, cut_height=s.cut_height, hidden=sorted(s.hidden), rule=s.rule,
                                            scale=s.scale, phases=s.phases,
                                            style=s.style if view[0] == "3d" else s.drawn_style,
-                                           # (0.590: its graphic display options and shadows, as Revit's template)
+                                           # (0.590: its graphic display options and shadows, as professional BIM programs' template)
                                            display=templates_model.template_display(s.display, s.shadows))
         mark = self.doc.undo_mark()
         self.doc.set_templates(list(self.doc.templates) + [tpl])
@@ -5655,7 +5659,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.message(t("info.notes_imported", n=len(found), f=os.path.basename(path)))
 
     def export_notes(self, path=None):
-        """Notes ▸ Export BCF: the notes to a .bcfzip (BCF 2.1) for Revit, ArchiCAD, Solibri…"""
+        """Notes ▸ Export BCF: the notes to a .bcfzip (BCF 2.1) for other programs…"""
         if path is None:
             base = os.path.splitext(self.doc.path)[0] if self.doc.path else os.path.join(_documents_dir(), "projeto")
             path, _ = QtWidgets.QFileDialog.getSaveFileName(self, t("notes.export"), base + " - notas.bcfzip",
@@ -5767,7 +5771,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return counts
 
     def filter_selection(self):
-        """Selection ▸ Filter… (Revit's funnel): the categories of what is selected, how many of each, ticked;
+        """Selection ▸ Filter… (professional BIM programs' funnel): the categories of what is selected, how many of each, ticked;
         untick some and only the others stay selected."""
         ids, axes = set(self.viewport.selection), set(self.viewport.selected_axes)
         if not ids and not axes:
@@ -5784,7 +5788,7 @@ class MainWindow(QtWidgets.QMainWindow):
                      axes if "grid" in keep else set())
 
     def selectable_categories(self):
-        """Selection ▸ Selectable… (AutoCAD's selection filter): the categories that clicks, boxes and Select
+        """Selection ▸ Selectable… (CAD programs' selection filter): the categories that clicks, boxes and Select
         all can take — the others are left alone (e.g. the floor slabs while picking the walls over them)."""
         everything = {o.id for o in self.doc.objects.values()}
         counts = self._categories(everything, range(len(self.doc.grids)))
@@ -5843,7 +5847,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._select(found, set())
 
     def select_same(self, scope, by="type"):
-        """Revit's Select All Instances (0.76): the elements of the same type(s) as those selected (by "class":
+        """professional BIM programs' Select All Instances (0.76): the elements of the same type(s) as those selected (by "class":
         of the same categories) — visible in the view, or in the whole project."""
         chosen = [i for i in self.viewport.selection if self.doc.get(i) is not None and self.doc.get(i).is_bim]
         if not chosen:
@@ -5864,7 +5868,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def selection_menu(self, x, y):
         """The Select tool's right button (0.76): select alike, filters, all / invert / none — (0.402) and, a dimension
-        string chosen, what Revit's offers: delete the witness line under the mouse, add references, IG, its text."""
+        string chosen, what professional BIM programs' offers: delete the witness line under the mouse, add references, IG, its text."""
         menu = QtWidgets.QMenu(self)
         dims = [d for d in self.viewport.selected_dims if d in self.doc.dimensions]
         if dims and not self.viewport.selection:
@@ -5888,7 +5892,7 @@ class MainWindow(QtWidgets.QMainWindow):
             menu.addAction(t("act.demolish_selection"), lambda: self.demolish_selection())
             menu.addMenu(self.phase_menu)
         menu.addSeparator()
-        menu.addAction(self.act_element_hatches)        # (0.331, as Revit's «Override graphics in view ▸ by element»)
+        menu.addAction(self.act_element_hatches)        # (0.331, as professional BIM programs' «Override graphics in view ▸ by element»)
         menu.addAction(self.act_reset_patterns)         # (0.332)
         menu.addSeparator()
         menu.addAction(self.act_filter_selection)
@@ -5900,13 +5904,13 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.popup(menus.menu_point(menu, self.canvas.mapToGlobal(QtCore.QPoint(int(x), int(y)))))
 
     def set_draw_look(self, name, remember=True):
-        """(0.446) How drawing looks: "revit" — the outline being drawn and its dashed location line, the temporary
+        """(0.446) How drawing looks: "technical" — the outline being drawn and its dashed location line, the temporary
         dimensions crossed at their ends with their values orange beside them, the angle's wide arc from a grey
         reference line, the snaps' magenta glyphs — or "addon" (0.372: arrows, values on dark boxes, coloured dots).
         Kept for the next session."""
         from ..core import temp_dims
-        temp_dims.LOOK["name"] = "addon" if name == "addon" else "revit"
-        (self.act_draw_addon if name == "addon" else self.act_draw_revit).setChecked(True)
+        temp_dims.LOOK["name"] = "addon" if name == "addon" else "technical"
+        (self.act_draw_addon if name == "addon" else self.act_draw_technical).setChecked(True)
         if remember:
             QtCore.QSettings("ArqSynth", "ArqSynth BIM").setValue("desenho/aspeto", temp_dims.LOOK["name"])
             self.viewport.clear_overlays()
@@ -5927,7 +5931,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.message(t("info.dims_faces" if self.dim_faces else "info.dims_axes"))
 
     def set_thin_lines(self, on):
-        """(0.428) «Linhas finas»: the cut's lines on the screen all 1 px (as Revit's Thin Lines) — or with their
+        """(0.428) «Linhas finas»: the cut's lines on the screen all 1 px (as professional BIM programs' Thin Lines) — or with their
         pens' widths at the zoom. Kept for the next time; paper keeps its pens."""
         on = bool(on)
         self.viewport.set_thin_lines(on)
@@ -6676,7 +6680,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def dimension_style(self, select=None):
         """Anotar ▸ Tipos de cota… (0.124: the project's dimension style; 0.193: its types; 0.398: every property of a
-        type, as Revit's — ui/dim_types_dialog.py, with a sample on paper). Every dimension follows its type, on
+        type, as in professional BIM programs — ui/dim_types_dialog.py, with a sample on paper). Every dimension follows its type, on
         screen and on paper. One undo step."""
         from . import dim_types_dialog
         current = dims_model.clean_style(self.doc.dim_style)
@@ -6928,7 +6932,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.set_plan(True)
         self.message(t("info.dimensioned_" + which, d=len(new), name=self._storey(storey)[0]))
 
-    # ------------------------------------------------------------ (0.402) dimension strings edited as Revit's
+    # ------------------------------------------------------------ (0.402) dimension strings edited as in professional BIM programs
 
     def _chosen_string(self, dim=None):
         """The dimension string chosen (its pieces, linear ones), or []."""
@@ -6959,7 +6963,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.viewport.select_dimensions({d for d in string if d in self.doc.dimensions})
 
     def dimension_add_references(self):
-        """Revit's «Editar linhas de chamada»: the Dimension tool with the string's references, to add more."""
+        """professional BIM programs' «Editar linhas de chamada»: the Dimension tool with the string's references, to add more."""
         string = self._chosen_string()
         if not string:
             self.message(t("info.dim_pick"), warning=True)
@@ -6984,7 +6988,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.viewport.select_dimensions({d for d in string if d in self.doc.dimensions})
 
     def dimension_remove_witness(self):
-        """Revit's «Apagar linha de chamada»: the witness line right-clicked taken away — its two pieces made one."""
+        """professional BIM programs' «Apagar linha de chamada»: the witness line right-clicked taken away — its two pieces made one."""
         from ..model import dim_edit
         string, index = self._chosen_string(), getattr(self, "_witness_clicked", None)
         if not string or index is None:
@@ -7007,7 +7011,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.viewport.select_dimensions(set(string))
 
     def edit_dimension_text(self, dim=None):
-        """Revit's «Texto da cota» (a double click on a value): its value — typed, the element at one of its ends
+        """professional BIM programs' «Texto da cota» (a double click on a value): its value — typed, the element at one of its ends
         moves —, the real value or a text over it, a prefix, a suffix, words over and under it; for this dimension or
         its whole string. One undo step each."""
         from ..core.units import parse_length
@@ -7120,7 +7124,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.viewport.select_dimensions({d for d in self.viewport.selected_dims if d in self.doc.dimensions})
 
     def edit_dimension_value(self, dim, guid):
-        """(Revit's) a dimension of the element selected clicked: its value typed moves that element."""
+        """(professional BIM programs') a dimension of the element selected clicked: its value typed moves that element."""
         from ..core.units import parse_length
         from ..model import dim_edit
         plane = self.viewport.view_plane()
@@ -7203,7 +7207,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return new
 
     def library_load_into(self, slot, guid):
-        """(0.651) Biblioteca ▸ (a component of this project) ▸ Carregar no projeto ▸ …, as Revit's Load into Project:
+        """(0.651) Biblioteca ▸ (a component of this project) ▸ Carregar no projeto ▸ …, as professional BIM programs' Load into Project:
         that project comes to the front and the component is brought into it, to place with the mouse."""
         here = self.projects.front
         if slot not in self.projects.slots or here is None or not self.switch_project(slot):
@@ -7598,7 +7602,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return dialog.rows
 
     def export_rebar_schedule(self, path=None):
-        """The bar schedule to an Excel workbook (0.370) or a CSV file, by its extension (asked for when not given).
+        """The bar schedule to an XLSX workbook (0.370) or a CSV file, by its extension (asked for when not given).
         Returns its path, or None."""
         from . import rebar_schedule_dialog as rsd
         rows, totals = bim.rebar_schedule(self.doc)
@@ -7848,7 +7852,7 @@ class MainWindow(QtWidgets.QMainWindow):
         def save(kind):
             path, _f = QtWidgets.QFileDialog.getSaveFileName(
                 self, t("act.covering_quantities"), "paginacao.{}".format(kind),
-                "DXF (*.dxf)" if kind == "dxf" else "Excel (*.xlsx)")
+                "DXF (*.dxf)" if kind == "dxf" else "XLSX (*.xlsx)")
             if not path:
                 return
             if kind == "xlsx":
@@ -8006,7 +8010,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return path
 
     def export_cut_list(self, guids=None, path=None):
-        """The cut list to an Excel workbook (0.370) or a CSV file, by its extension (asked for when not given).
+        """The cut list to an XLSX workbook (0.370) or a CSV file, by its extension (asked for when not given).
         Returns its path, or None."""
         from . import cutlist_dialog as cd
         rows, hardware, areas = bim.cut_list(self.doc, guids)
@@ -8040,7 +8044,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return dialog.rows
 
     def export_structure_quantities(self, path=None):
-        """The structure's quantities to an Excel workbook (0.370) or a CSV file, by its extension (asked for when
+        """The structure's quantities to an XLSX workbook (0.370) or a CSV file, by its extension (asked for when
         not given). Returns its path, or None."""
         from . import quantities_dialog as qd
         names = {o.id: o.name for o in self.doc.objects.values() if o.is_bim}
@@ -8447,7 +8451,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tree_panel.raise_()
 
     def import_model(self, path=None, how=None, name=None, category="furniture", where="click", unit=None, up=None):
-        """(0.351) Import ▸ 3D model: a SketchUp, Rhino, glTF / GLB, OBJ or STL file (model/mesh_import.py) brought in
+        """(0.351) Import ▸ 3D model: a other 3D modelling programs, glTF / GLB, OBJ or STL file (model/mesh_import.py) brought in
         — as a component (how "component": an IFC type keeping its shape once, its pieces in their colours, of the
         `category`; where "click": placed after where clicked, as the library's, or "file": where it is in the file)
         or as a sketch ("sketch": where it is in the file, its faces whole). How, name, category, where, the unit and
@@ -8776,7 +8780,7 @@ class MainWindow(QtWidgets.QMainWindow):
             elif action == "line_point":
                 line_edit.set_point(doc, *guid, value)
             elif action == "arc_radius" and line_edit.fillet_radius(doc, guid, value):
-                # (0.455) a fillet's arc, as Revit's: still tangent to its two lines (they are trimmed / stretched)
+                # (0.455) a fillet's arc, as in professional BIM programs: still tangent to its two lines (they are trimmed / stretched)
                 self.message(t("info.fillet_lines", r=format_length(value, decimal_sep())))
             elif action in ("arc_radius", "arc_angle", "arc_segments"):     # (0.373) an arc: made again from its data
                 obj = doc.get(guid)
@@ -8798,7 +8802,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 _c, a, b = core_curves.ellipse_axes(curve)
                 self.message(t("info.ellipse_changed", a=format_length(float(np.linalg.norm(a)) * scale, decimal_sep()),
                                b=format_length(float(np.linalg.norm(b)) * scale, decimal_sep())))
-            elif action == "change_storey":                # (0.527) as Revit's Level
+            elif action == "change_storey":                # (0.527) as professional BIM programs' Level
                 self.change_storey([guid], value)
                 return
             elif action == "name":
@@ -9410,7 +9414,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return answer == buttons.Discard
 
     def new_document(self):
-        """Novo (Ctrl+N): a new project — (0.646) beside those open, as Revit's (the one in front waits behind, as it
+        """Novo (Ctrl+N): a new project — (0.646) beside those open, as professional BIM programs' (the one in front waits behind, as it
         was left: nothing to save first)."""
         if self._loading:
             self.message(t("info.close_project_loading"), warning=True)
@@ -9441,7 +9445,7 @@ class MainWindow(QtWidgets.QMainWindow):
         its IFC is read, with the status bar saying so (step 7). Otherwise a progress window
         with Cancel. Returns True when the file is open. (0.387) `remember`: among the recent
         documents (not a base file opened as a new project).
-        (0.646) Beside the projects open, as Revit's: the one in front waits behind, as it was left. A file open
+        (0.646) Beside the projects open, as in professional BIM programs: the one in front waits behind, as it was left. A file open
         already behind is brought to the front (not read twice); the one in front opened again is read again in its
         place («Guardar?» first if it changed — the team's Sincronizar does that). `fresh`: always a project of its
         own (a base file opened as a new one); `in_place`: in the place of the one in front (its own file shared, its
@@ -9727,13 +9731,13 @@ class MainWindow(QtWidgets.QMainWindow):
     # what can be done with no project open: start one (new, open, a base file, a shared one), the start page, help,
     # the program's own settings (theme, mouse, the AI's installation), quit — (the attributes' names)
     NO_PROJECT_KEEP = ("act_new", "act_open", "act_new_from_base", "act_open_shared", "act_start_page", "act_help",
-                       "act_quit", "act_mouse_sketchup", "act_mouse_revit", "act_theme_light", "act_theme_dark",
+                       "act_quit", "act_mouse_orbit", "act_mouse_pan", "act_theme_light", "act_theme_dark",
                        "act_theme_bege", "act_theme_pedra", "act_theme_escuro", "act_theme_grafite",
-                       "act_theme_revit", "act_theme_studio", "act_canvas_dark", "act_ai_install")
+                       "act_theme_ardosia", "act_theme_studio", "act_canvas_dark", "act_ai_install")
     NO_PROJECT_HEADER = ("save", "undo", "redo", "sync")       # the header's buttons that need a project
 
     def close_project(self):
-        """Ficheiro ▸ Fechar projeto (Ctrl+F4), as Revit's Close: «Guardar?» when it has changes, then the start page
+        """Ficheiro ▸ Fechar projeto (Ctrl+F4), as professional BIM programs' Close: «Guardar?» when it has changes, then the start page
         with nothing open — the program stays. The ribbon keeps only what starts a project (New, Open, a base file, a
         shared one; the recent ones on the page). Not while its IFC is still being read. Returns True when closed."""
         if self.no_project:
@@ -9890,7 +9894,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return os.path.basename(path), source
 
     def transfer_standards(self, source=None, categories=None, answer=None, source_name=None):
-        """Gerenciar ▸ Tipos ▸ Transferir normas do projeto, as Revit's: from another project open (or a file), the
+        """Gerenciar ▸ Tipos ▸ Transferir normas do projeto, as in professional BIM programs: from another project open (or a file), the
         categories ticked come into this one; when some are here already, «Substituir» / «Novo apenas» / «Cancelar».
         One undo step. `source`, `categories`, `answer` ("replace", "new"): without the windows (tests, the AI).
         Returns the Summary, or None (cancelled / nothing to do)."""
@@ -9923,7 +9927,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return summary
 
     def _ask_repeated(self, repeated):
-        """The items here already: «Substituir» / «Novo apenas» / «Cancelar» (as Revit's Duplicate Types)."""
+        """The items here already: «Substituir» / «Novo apenas» / «Cancelar» (as professional BIM programs' Duplicate Types)."""
         box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Question, t("transfer.title"),
                                     t("transfer.repeated", f=self._file_label()), parent=self)
         names = ["{} — {}".format(t("transfer.cat." + c), name) for c, name in repeated]
@@ -9975,7 +9979,7 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.addAction(self.act_close_project)
 
     def start_without_project(self):
-        """(0.645) The program just started: its start page and no project open, as Revit's — New, Open or a recent
+        """(0.645) The program just started: its start page and no project open, as in professional BIM programs — New, Open or a recent
         one starts the work."""
         self._set_no_project(True)
         return self.start_page
@@ -10196,8 +10200,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def export_dxf(self, path=None):
         """File ▸ Export view as DXF… (0.129): the section or elevation shown, else the plan of the active storey,
-        for AutoCAD and the other CAD programs — in metres, each kind of line on its own layer, its texts sized
-        for the view's scale on the sheets (else 1:100). (0.369) Or as a DWG (that DXF turned into AutoCAD's own
+        for CAD programs and the other CAD programs — in metres, each kind of line on its own layer, its texts sized
+        for the view's scale on the sheets (else 1:100). (0.369) Or as a DWG (that DXF turned into CAD programs' own
         format, 2018, by the ODA File Converter the program reads DWGs with: core/dwg.py) or an SVG (drawn as on
         the sheets, at the view's scale, in millimetres: ui/pdf.write_svg) — by the file's extension, the type chosen
         when it has none. Returns its path, or None."""
@@ -10306,7 +10310,7 @@ class MainWindow(QtWidgets.QMainWindow):
         """Export ▸ 3D model (0.348: GLB; 0.349: OBJ and STL too; 0.350: SKP and 3DM): the elements and sketches —
         those shown in the view ("shown"), the whole model ("all") or the selection ("selection"), asked when not given
         — in a file of the format its name says (asked with the file): a GLB (model/gltf_export.py) for the ArqSynth
-        Presentation, the web viewers, Blender, Twinmotion…; an SKP for SketchUp and a 3DM for Rhino
+        Presentation, the web viewers, other programs…; an SKP and a 3DM
         (model/cad3d_export.py); an OBJ with its MTL for nearly every 3D program; an STL to print a model in 3D at a
         scale (1:N, asked when not given — model/mesh_export.py); (0.371) a USDZ for augmented reality on an iPhone or
         iPad (model/usdz_export.py). Returns its path, or None."""
@@ -10811,7 +10815,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return thumbs
 
     def element_hatches(self, entry=False):
-        """View ▸ Hatches by element… (0.331), as Revit's «Override graphics in view ▸ by element»: the elements
+        """View ▸ Hatches by element… (0.331), as professional BIM programs' «Override graphics in view ▸ by element»: the elements
         selected (asked for when none are) given their own hatches in the view shown — their cut and their surface,
         each a foreground and a background pattern with its colour —, over their category's and their materials';
         «Repor» puts theirs back. One undo step. entry: (cut fg, cut bg, surface fg, surface bg), or None to put them
@@ -11041,7 +11045,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.doc.set_panoramas(panoramas_model.without(self.doc.panoramas, uid))
 
     def export_image(self, path=None, width=None, background=None):
-        """Export ▸ Image of the view (0.329), as Revit's: the 3D view, plan, section or elevation shown, drawn again
+        """Export ▸ Image of the view (0.329), as in professional BIM programs: the 3D view, plan, section or elevation shown, drawn again
         `width` pixels wide (its proportion the view's) on its background ("view", "white", "transparent") — both asked
         when not given — without what only the tools show; written as PNG or JPEG. Returns its path, or None."""
         from . import image_dialog
@@ -11116,7 +11120,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.sheet_window.start_editor()
 
     def edit_sheet_type(self, index):
-        """(0.470) A sheet's «Editar tipo…», as Revit's Type Properties of a title block: its paper, how it stands, its
+        """(0.470) A sheet's «Editar tipo…», as professional BIM programs' Type Properties of a title block: its paper, how it stands, its
         title block's template — for every sheet of the type, or this one — and what the title block shows on every
         sheet. One undo step on OK."""
         if not 0 <= index < len(self.doc.sheets):
@@ -11520,10 +11524,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.export_sheets(sheets, fmt, name=name)
 
     def _export_schedule(self, header, table, path=None, columns=None, grid=None):
-        """Schedules ▸ Export: the table as shown — (0.370) an Excel workbook, its numbers as numbers, or a CSV for
-        Excel (';' and decimal comma in Portuguese); (0.477) or JSON for other programs (KazaFix Cost: its columns'
+        """Schedules ▸ Export: the table as shown — (0.370) an XLSX workbook, its numbers as numbers, or a CSV for
+        Spreadsheets (';' and decimal comma in Portuguese); (0.477) or JSON for other programs (KazaFix Cost: its columns'
         keys and units); (0.478) a table of the project's with its grid (grid: its cells as shown — titles, notes,
-        merges, formats, formulas as Excel's). Returns its path, or None."""
+        merges, formats, formulas as in spreadsheets). Returns its path, or None."""
         sp = getattr(self, "schedules_panel", None)
         title = sp.title_of(sp.ref()) if sp is not None and sp.ref() else ""
         if path is None:
@@ -11537,7 +11541,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return path
 
     def _table_path(self, title, start):
-        """(0.370) Where a table goes: asked — an Excel workbook (XLSX) first, or a CSV, (0.477) or JSON —; a name typed
+        """(0.370) Where a table goes: asked — an XLSX workbook (XLSX) first, or a CSV, (0.477) or JSON —; a name typed
         without an extension takes the type chosen's. None: not given."""
         path, chosen = QtWidgets.QFileDialog.getSaveFileName(self, title, start, t("sched.table_filter"))
         if not path:
@@ -11548,7 +11552,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return path
 
     def _write_table(self, path, header, table, title=None, columns=None, grid=None):
-        """(0.370) A table to `path`, an Excel workbook, a CSV or (0.477) JSON by its extension
+        """(0.370) A table to `path`, an XLSX workbook, a CSV or (0.477) JSON by its extension
         (model/schedules.write_table); (0.478) grid: a table of the project's cells. False (and said why) when it could
         not be written."""
         project = os.path.splitext(os.path.basename(self.doc.path))[0] if self.doc.path else ""
@@ -11789,7 +11793,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._delete()
         elif action == "copy":
             self.copy_to_clipboard()
-        elif action == "duplicate":                      # (as Blender's Shift+D: the copy on the cursor, a click puts it)
+        elif action == "duplicate":                      # (as 3D modelling programs' Shift+D: the copy on the cursor, a click puts it)
             self.copy_to_clipboard()
             self.paste()
         elif action == "replicate":
@@ -12086,7 +12090,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def copy_program_prompt(self, what=None):
         """«Pedir à IA…»: the request for an AI — the programme of this type of building, as JSON this panel reads —
-        copied to paste in it (ChatGPT, Claude, Gemini…). Returns the text."""
+        copied to paste in it (AI assistants, Claude, Gemini…). Returns the text."""
         from ..model import program_rules, room_program
         building = program_rules.project_type(self.doc)
         language = lang()
@@ -12165,7 +12169,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.viewport.selection:
             self._props_sheet = None                # (0.470: something chosen in the model: its, from now on)
         sheet = self._properties_sheet() if not self.viewport.selection and not self.doc.loading else None
-        if sheet is not None:                     # (0.470) a sheet's, as Revit's: its type on top, Editar tipo…
+        if sheet is not None:                     # (0.470) a sheet's, as in professional BIM programs: its type on top, Editar tipo…
             from .sheet_type_dialog import kinds
             self.props.show_sheet(self.doc, sheet, sheets_model.number_of(self.doc.sheets, sheet, self.doc.title_block),
                                   kinds(), self.title_block()["project"])

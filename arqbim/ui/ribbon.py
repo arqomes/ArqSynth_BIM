@@ -4,10 +4,10 @@ ribbon, the active discipline's tools. They take the place of the four environme
 of the menus; every tool keeps its key whatever the discipline, and the menus are still there underneath (hidden),
 so that nothing is lost.
 
-(0.298; 0.482 in Revit's order, the owner's «como do Revit») The disciplines — Home (Revit's File), Modelling (Revit's
+(0.298; 0.482 in professional BIM programs' order, the owner's «como dos programas BIM profissionais») The disciplines — Home (professional BIM programs' File), Modelling (professional BIM programs'
 Modify: drawing and modifying, at any stage), Architecture, Structure, Services (Systems), Insert, Annotate, Analyze,
-Massing and studies, Terrain (Massing & Site), Collaborate, View (with the render, as Revit's), Manage — and each one's
-tools in named panels, as Revit's, in Revit's order (its Build, Circulation, Model, Room & Area, Opening, Datum, Work
+Massing and studies, Terrain (Massing & Site), Collaborate, View (with the render, as in professional BIM programs), Manage — and each one's
+tools in named panels, as in professional BIM programs, in professional BIM programs' order (its Build, Circulation, Model, Room & Area, Opening, Datum, Work
 Plane…): large buttons (an icon over a name) for the main ones, columns of up to three small ones (an icon beside the
 name) for the others. When the window is too narrow the panels on the right fold, each into one button with its
 name that drops its tools down — none is hidden. A contextual tab ("Modify | Walls") comes at the end of the tabs
@@ -15,7 +15,7 @@ when walls are selected, with their modifiers, and goes when the selection is em
 
 PANELS and CONTEXTS are pure data: each discipline's (context's) panels — (its name, its items); an item is a name
 (a large button), a tuple of names (a column of small ones) or (0.482) a list of names — a large button with an arrow,
-as Revit's «Roof ▾»: the first its command, the others in its arrow's menu; a name is a tool's, one of the window's
+as professional BIM programs' «Roof ▾»: the first its command, the others in its arrow's menu; a name is a tool's, one of the window's
 actions by the end of its attribute's name ("new": act_new), or a dropdown ("classify", "type_lists", "phase",
 "panels")."""
 
@@ -24,10 +24,10 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..i18n import t
 from . import command_icons, theme
 
-# (0.482, the owner: «organização das ferramentas como do Revit… começasse com modelagem, depois arquitetura,
-# estrutura, e assim vai») the tabs in Revit's order — after the house (Revit's File): Modify (here the first, as the
+# (0.482, the owner: «organização das ferramentas como dos programas BIM profissionais… começasse com modelagem, depois arquitetura,
+# estrutura, e assim vai») the tabs in professional BIM programs' order — after the house (professional BIM programs' File): Modify (here the first, as the
 # owner asked), Architecture, Structure, Systems, Insert, Annotate, Analyze, Massing & Site (here massing, then the
-# terrain), Collaborate, View (the render's in it, as Revit's Graphics ▸ Render), Manage
+# terrain), Collaborate, View (the render's in it, as professional BIM programs' Graphics ▸ Render), Manage
 DISCIPLINES = ("home", "modeling", "architecture", "structure", "services", "insert", "annotate", "analyze",
                "massing", "terrain", "collaborate", "view", "manage")
 DEFAULT = "architecture"
@@ -37,20 +37,20 @@ SHORTCUTS = {d: "Ctrl+{}".format(k + 1) for k, d in enumerate(DISCIPLINES[1:10])
 MENUS = ("classify", "type_lists", "phase", "panels", "projects")       # (dropdown buttons; 0.646: the projects open)
 
 PANELS = {
-    # (0.482) as Revit's File: the project, exporting, help (importing and linking went to Insert, as Revit's)
+    # (0.482) as professional BIM programs' File: the project, exporting, help (importing and linking went to Insert, as in professional BIM programs)
     "home": (("file", ("new", "open", "save", "save_as", ("start_page", "new_from_base", "close_project"))),  # (0.387;
              # 0.645: Fechar projeto — the program stays, on its start page)
              ("export", ("pdf", "dxf", "export_image", "export_model", "export_presentation", "sheets_pdf",
                          ("sheets_by_storey", "splat"))),
              ("help", ("help", "quit"))),
-    # (0.482) as Revit's Modify: Select, Clipboard, Geometry, Modify (Align, Offset, Mirror, Move, Copy, Rotate, Trim,
-    # Split, Array, Scale, Delete) — then the drawing (lines, arcs, Push/Pull: Revit's in its contextual tabs), Measure,
+    # (0.482) as professional BIM programs' Modify: Select, Clipboard, Geometry, Modify (Align, Offset, Mirror, Move, Copy, Rotate, Trim,
+    # Split, Array, Scale, Delete) — then the drawing (lines, arcs, Push/Pull: professional BIM programs' in its contextual tabs), Measure,
     # Create
     "modeling": (("select", ("select",)),
-                 # (0.326, Revit's Clipboard — 0.650: «Colar no mesmo lugar» on Ctrl+Alt+V and in Colar's tip, not a
+                 # (0.326, professional BIM programs' Clipboard — 0.650: «Colar no mesmo lugar» on Ctrl+Alt+V and in Colar's tip, not a
                  # column more: at the owner's 1536 px the Modelagem panels must all stay open)
                  ("clipboard", (("copy_clip", "paste", "paste_storeys"),)),
-                 # (0.605) Demolish beside them, as Revit's Modify ▸ Geometry
+                 # (0.605) Demolish beside them, as professional BIM programs' Modify ▸ Geometry
                  ("geometry", (("wall_joins", "join_geometry", "unjoin_geometry"), "demolish")),
                  ("modify", ("move", "copy", "rotate", "mirror", ("align", "offset", "scale"),
                              ("trim_extend", "corner_walls", "split_wall"), ("split_gap", "array", "delete"))),
@@ -58,10 +58,10 @@ PANELS = {
                  ("draw", ("line", "arc", "rectangle", "circle", ("freehand", "bezier", "work_plane"), "push_pull")),
                  ("measure", ("tape", "dimension")),
                  ("create", ("component_make", "group_make", ("classify", "materials")))),
-    # (0.482) as Revit's Architecture: Build (Wall, Door, Window, Component, Column, Roof, Ceiling, Floor, Curtain
+    # (0.482) as professional BIM programs' Architecture: Build (Wall, Door, Window, Component, Column, Roof, Ceiling, Floor, Curtain
     # System…), Circulation, Model, Room & Area, Opening, Datum, Work Plane — the finishes and the furniture, ours, last
     "architecture": (("select", ("select",)),
-                     # (as Revit's, their variants in an arrow: Window ▾ the Caixilho Studio, Roof ▾ its profile,
+                     # (as in professional BIM programs, their variants in an arrow: Window ▾ the Caixilho Studio, Roof ▾ its profile,
                      # the gutter, the drain; Floor ▾ the floor finish, the outline; Curtain wall ▾ its panel)
                      ("build", ("wall", "door", ["window", "caixilho"], "loose_furniture", "column",
                                 ["roof", "roof_profile", "gutter", "drain"], "ceiling", ["slab", "flooring", "edit_outline"],
@@ -75,10 +75,10 @@ PANELS = {
                      ("finishes", (["covering", "covering_rooms", "covering_category"], "paint", "perforated_panel", ("ripado_panel", "wall_finish", "wall_reveal"),
                                    ("profile", "wall_sweep", "profile_from_face"), ("ripado_screen",))),   # (0.389; 0.434)
                      ("furniture", ("kitchen", "cabinet", ("worktop", "appliance", "cut_list")))),
-    # (0.482) as Revit's Structure: Structure (Beam, Wall, Column, Floor, Beam System), Foundation, then ours — the
-    # structure proposed at once —, Datum, Work Plane (its analysis went to Analyze, as Revit's)
+    # (0.482) as professional BIM programs' Structure: Structure (Beam, Wall, Column, Floor, Beam System), Foundation, then ours — the
+    # structure proposed at once —, Datum, Work Plane (its analysis went to Analyze, as in professional BIM programs)
     "structure": (("select", ("select",)),
-                  # (0.495) the steel pieces after the floor, as Revit's Truss and Brace in its Structure panel
+                  # (0.495) the steel pieces after the floor, as professional BIM programs' Truss and Brace in its Structure panel
                   ("structure", ("beam", "wall", "column", "slab", "steel_member",
                                  ["steel_shed", "steel_truss", "steel_stair"],                   # (0.499–0.509)
                                  ("beam_system", "param_surface", "steel_mitre"))),
@@ -90,7 +90,7 @@ PANELS = {
                                  ("columns_on_grid", "remove_proposal"))),
                   ("datum", ("grid", ("grid_generate", "grid_settings", "storey_new"))),
                   ("work_plane", ("work_plane",))),
-    # (0.482) as Revit's Systems: HVAC, Plumbing & Piping, Electrical, Work Plane (the clashes in Collaborate)
+    # (0.482) as professional BIM programs' Systems: HVAC, Plumbing & Piping, Electrical, Work Plane (the clashes in Collaborate)
     "services": (("select", ("select",)),
                  ("hvac", ("duct", ("air_terminal", "equipment"))),
                  # (0.617: «Dimensionar águas»; 0.637: «…esgotos», the two in a list; 0.638: «Água quente»)
@@ -101,12 +101,12 @@ PANELS = {
                                  ("electrical_proposal", "remove_electrical_proposal", "electrical_check"),
                                  "size_circuits", "electrical_sheet")),              # (0.618: «Dimensionar»; 0.630)
                  ("work_plane", ("work_plane",))),
-    # (0.482) as Revit's Insert: Link (CAD, point clouds, and their list), Import (pictures, 3D models, components,
+    # (0.482) as professional BIM programs' Insert: Link (CAD, point clouds, and their list), Import (pictures, 3D models, components,
     # survey points)
     "insert": (("link", ("cad_link", "cloud_link", ("cad_links", "cloud_links"))),
                ("import", ("import_image", "import_model", ("images", "import_components"),
                            ("terrain_points", "terrain_dxf")))),
-    # (0.482) as Revit's Annotate: Dimension, Detail, Tag, Symbol
+    # (0.482) as professional BIM programs' Annotate: Dimension, Detail, Tag, Symbol
     "annotate": (("select", ("select",)),
                  # (0.399) the one-click ones beside the manual one (C), as the owner asked
                  ("dimensions", ("dimension", "dim_exterior", "dim_interior", ("dimension_walls", "dimension_facades",
@@ -114,7 +114,7 @@ PANELS = {
                  ("drafting", ("draft", ("tape",))),
                  ("tags", ("room", "renumber", "keynote_table")),
                  ("symbols", ("symbol_styles",))),
-    # (0.482) as Revit's Analyze: the structural analysis and its reports, the checks (regulations, IFC, IDS)
+    # (0.482) as professional BIM programs' Analyze: the structural analysis and its reports, the checks (regulations, IFC, IDS)
     "analyze": (("analysis", ("analyse", ("analytical", "actions", "show_analytical"), ("moments", "verify_ec2"))),
                 ("documents", (("rebar_schedule", "structure_quantities", "calc_report"), "steel_report",
                                "structure_validation")),                             # (0.521; 0.619: the validation)
@@ -129,7 +129,7 @@ PANELS = {
                               ("organic_line", "control_ring"))),           # (0.395; 0.555–0.561)
                 ("modify", ("move", "copy", "rotate", ("mirror", "align", "scale"), ("array", "offset"))),
                 ("measure", ("tape",)),
-                ("paint", ("paint",)),                                   # (0.391) SketchUp's Paint Bucket
+                ("paint", ("paint",)),                                   # (0.391) 3D modelling programs' Paint Bucket
                 ("to_bim", ("classify", ("walls_from_cad", "model_from_scan")))),
     "terrain": (("select", ("select",)),
                 ("location", ("site_location",)),
@@ -137,12 +137,12 @@ PANELS = {
                 ("lot", ("lot",)),                                   # (0.423) the lot, for the town plan's checks
                 ("platforms", ("platform", "terrain_ramp", "edit_platform")),
                 ("earthworks", ("earthworks", "slopes"))),
-    # (0.482) as Revit's Collaborate: Communicate, Manage Collaboration and Synchronize, Coordinate (the links went to
+    # (0.482) as professional BIM programs' Collaborate: Communicate, Manage Collaboration and Synchronize, Coordinate (the links went to
     # Insert, the checks to Analyze)
     "collaborate": (("notes", ("new_note",)),
                     ("team", ("share", "open_shared", "sync", ("reserve_views", "give_back"))),
                     ("coordination", ("clashes",))),
-    # (0.482) as Revit's View: Graphics, Presentation (the Render tab's, as Revit's Graphics ▸ Render), Create (its
+    # (0.482) as professional BIM programs' View: Graphics, Presentation (the Render tab's, as professional BIM programs' Graphics ▸ Render), Create (its
     # «3D View ▾»), then the camera, Windows — the theme last (0.376 had it beside the looks, not to fold out of sight
     # on a 1536 px screen; the header's palette button has every theme since)
     "view": (("look", ("view_styles", "graphic_styles", ("symbol_styles", "templates", "element_hatches"),
@@ -156,10 +156,10 @@ PANELS = {
              ("windows", ("panels", "projects", ("next_view", "prev_view", "close_view"),       # (0.646: the projects)
                           ("next_project",))),
              ("theme", (("theme_light", "theme_dark", "canvas_dark"),             # (0.338; 0.341)
-                        ("theme_bege", "theme_pedra", "theme_revit"),             # (0.374: the owner's study's palettes)
+                        ("theme_bege", "theme_pedra", "theme_ardosia"),             # (0.374: the owner's study's palettes)
                         ("theme_escuro", "theme_grafite", "theme_studio"))),
-             ("mouse", (("mouse_sketchup", "mouse_revit"),))),
-    # (0.482) as Revit's Manage: Settings (types, materials, patterns), the project's place and phases, then ours
+             ("mouse", (("mouse_orbit", "mouse_pan"),))),
+    # (0.482) as professional BIM programs' Manage: Settings (types, materials, patterns), the project's place and phases, then ours
     "manage": (("types", ("types", "materials", "patterns", "type_lists", "transfer_standards")),   # (0.648)
                ("project", ("site_location", "phase", "demolish", "design_options")),   # (0.605, 0.615)
                ("storeys", ("storey_new", ("storey_up", "storey_down", "only_active"), ("repeat", "typical"))),
@@ -169,7 +169,7 @@ PANELS = {
                ("ai", ("ai_link", "ai_install"))),
 }
 
-# (0.298) the contextual tabs, as Revit's "Modify | …": what they are for, and their panels
+# (0.298) the contextual tabs, as professional BIM programs' "Modify | …": what they are for, and their panels
 CONTEXTS = {
     # (the walls' own modifiers first, always in sight; the general ones — also on Modelling — last: the first to fold)
     "walls": (("wall_edit", ("flip_walls", "edit_profile", ("reset_profile", "attach_top", "detach_top"),
@@ -184,7 +184,7 @@ CONTEXTS = {
 }
 
 # (0.338) the header's, the ribbon's colours: the theme's (ui/theme: "header", "accent" — the active discipline's —,
-# "header_text", "bar", "context" — a contextual tab's, green as Revit's)
+# "header_text", "bar", "context" — a contextual tab's, green as in professional BIM programs)
 RIBBON_HEIGHT = 79          # (0.298) the same for every discipline (as tall as before): the views under it do not move
 
 
@@ -571,7 +571,7 @@ class RibbonButton(QtWidgets.QToolButton):
 
 
 class Panel(QtWidgets.QWidget):
-    """(0.298) A named panel of the ribbon, as Revit's: its buttons — large ones, and columns of up to three small
+    """(0.298) A named panel of the ribbon, as in professional BIM programs: its buttons — large ones, and columns of up to three small
     ones — over its name; or, when the ribbon is short of room, folded into one button with its name that drops its
     tools down."""
 
@@ -633,7 +633,7 @@ class Panel(QtWidgets.QWidget):
 class Ribbon(QtWidgets.QWidget):
     """(0.298) The ribbon's panels in a row, as wide as the window lets them be: when they do not fit, those on the
     right fold one by one into a button each (the first ones, the most used, stay open). (0.482) The first two — Select
-    and the discipline's own, as Revit's Build — fold last; and when the folded ones still do not fit, those on the
+    and the discipline's own, as professional BIM programs' Build — fold last; and when the folded ones still do not fit, those on the
     right go into one button at the end, «»», a submenu each."""
 
     GAP = 7                         # (a thin line between two panels, and its margins)
@@ -827,7 +827,7 @@ def header_style():
             "QLabel#project { padding: 0 12px; }"
             "QToolButton { border: none; padding: 5px; border-radius: 4px; color: %s; }"
             "QToolButton:hover { background: rgba(255, 255, 255, 0.12); }"
-            # (0.482: 5 px each side, not 8 — Revit's thirteen tabs and «Modificar | Paredes» whole on a 1280 px window)
+            # (0.482: 5 px each side, not 8 — professional BIM programs' thirteen tabs and «Modificar | Paredes» whole on a 1280 px window)
             "QTabBar::tab { color: %s; background: transparent; padding: 7px 5px; border: none; border-top: 2px solid transparent; }"
             "QTabBar::tab:hover:!selected { background: rgba(255, 255, 255, 0.10); }"
             "QTabBar::tab:selected { background: %s; color: %s; font-weight: 600; border-top: 2px solid %s; }"
@@ -858,7 +858,7 @@ def ribbon_style():
             # (0.482) «»»: the panels left over, at the end
             "QToolBar#ribbon QToolButton#ribbon_overflow { font-size: 18px; padding: 10px 8px; }"
             "QToolBar#ribbon QToolButton#ribbon_overflow::menu-indicator { image: none; width: 0px; }"
-            # (0.482) a large button with an arrow, as Revit's «Roof ▾»: the arrow small, at the bottom right, in a
+            # (0.482) a large button with an arrow, as professional BIM programs' «Roof ▾»: the arrow small, at the bottom right, in a
             # margin of its own (the name whole)
             "QToolBar#ribbon QToolButton[arrow=\"true\"] { padding-right: 12px; }"
             "QToolBar#ribbon QToolButton[arrow=\"true\"]::menu-button { width: 12px; height: 16px; border: none;"

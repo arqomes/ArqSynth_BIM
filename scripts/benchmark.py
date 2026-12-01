@@ -2,7 +2,7 @@
 
     .venv\\Scripts\\python scripts\\benchmark.py                   generated building, size "medio"
     .venv\\Scripts\\python scripts\\benchmark.py --tamanho grande  pequeno | medio | grande
-    .venv\\Scripts\\python scripts\\benchmark.py C:\\obra\\projeto.ifc  any IFC (e.g. exported from Revit)
+    .venv\\Scripts\\python scripts\\benchmark.py C:\\obra\\projeto.ifc  any IFC (e.g. exported from professional BIM programs)
 
 The generated building is made with the program's own commands (walls, doors,
 windows, slabs, a group copied on a grid and repeated on every storey) and kept

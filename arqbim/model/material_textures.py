@@ -1,6 +1,6 @@
 """(0.469) The textured faces of the model as the Realistic view style shows them: an element's triangles whose
 material's realistic look has pictures (core/pbr.Look), gathered by material — their corners a hair off the faces,
-their normals and where their pictures lie on them (core/pbr.uv: as SketchUp and Revit lay a picture on a box, in the
+their normals and where their pictures lie on them (core/pbr.uv: as other programs lay a picture on a box, in the
 model's metres). Pure NumPy; the 3D view makes one mesh a material of each batch of them (render/batches.py)."""
 
 import numpy as np

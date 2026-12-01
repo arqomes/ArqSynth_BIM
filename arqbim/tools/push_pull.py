@@ -1,14 +1,14 @@
-"""Push/Pull tool (SketchUp 'P'): click a face, move, click; or type '2,80' + Enter.
+"""Push/Pull tool (3D modelling programs 'P'): click a face, move, click; or type '2,80' + Enter.
 After finishing, typing a new distance + Enter corrects the last Push/Pull.
 
-A face with faces beside it moves away from where it was (0.310, as SketchUp's: an offset rectangle's middle pushed
-down is a tray open on top). Ctrl tapped — or held on the click — «criar sólido» (SketchUp's new starting face): a
+A face with faces beside it moves away from where it was (0.310, as in 3D modelling programs: an offset rectangle's middle pushed
+down is a tray open on top). Ctrl tapped — or held on the click — «criar sólido» (3D modelling programs' new starting face): a
 face is left where it started, so what comes out is a closed solid, up or down.
 
 Several faces at once (0.311): a click on a face picked (Selecionar: Shift/Ctrl+click, or a sketch picked whole)
 pushes / pulls all the faces picked the same distance, each along its own normal — those looking the same way go
 exactly together, faces that touch go as one piece (sketch_geometry.push_pull_faces); one undo step, and they stay
-picked where they end up. A click on one strip of an offset's frame takes the whole frame, the face SketchUp shows.
+picked where they end up. A click on one strip of an offset's frame takes the whole frame, the face a 3D modelling program shows.
 
 Pushing a rectangle into a solid makes a niche; reaching the face behind cuts a
 hole right through. A rectangle drawn on an IFC wall or slab and pushed into it
@@ -75,7 +75,7 @@ class _Many:
     applied: float = 0.0
     results: dict = None # obj_id -> (mesh after, PushPullResult)
     keep: bool = False
-    n: int = 0           # how many faces, as SketchUp counts them (counted once)
+    n: int = 0           # how many faces, as a 3D modelling program counts them (counted once)
 
 
 @dataclass
@@ -189,7 +189,7 @@ class PushPullTool(Tool):
         if self._op is None:
             self._hover(x, y)
             return
-        # SketchUp: hovering a point (e.g. the top corner of another volume)
+        # 3D modelling programs: hovering a point (e.g. the top corner of another volume)
         # pushes/pulls exactly up to that point's level.
         snap, _hit = self.viewport.snap(x, y)
         d = None
@@ -322,7 +322,7 @@ class PushPullTool(Tool):
                 self._cut(sheet, host, min(value, host.thickness))
             return
         if last is not None and self.doc.last_command() is last.cmd:
-            # SketchUp: a value typed right after finishing corrects the last Push/Pull.
+            # 3D modelling programs: a value typed right after finishing corrects the last Push/Pull.
             self.doc.undo()
             mesh = last.before.copy()
             result = push_pull(mesh, last.fi, last.matrix, last.sign * value, keep_start=last.keep)

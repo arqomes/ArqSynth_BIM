@@ -455,7 +455,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
 
     def _display_origin(self):
         """The program's origin for a model placed far from the IFC's (0, 0) — georeferenced,
-        e.g. Revit's shared coordinates, hundreds of km away: the building's position (else the
+        e.g. Professional BIM programs' shared coordinates, hundreds of km away: the building's position (else the
         site's, else the elements'), rounded to the metre, in plan only. The GPU works in 32-bit
         numbers, which at 500 km are ~3 cm apart: edges would shake. (0, 0, 0) when near."""
         s = self.unit_scale
@@ -981,7 +981,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         """The project's reusable things, for the Project panel: {"components": [(type GlobalId, name,
         [instance GlobalIds], placeable)], "groups": [(model id, name, [[member GlobalIds] per copy])]}.
         Components: types whose shape is kept once (RepresentationMaps) with instances — ArqBIM's,
-        which can be placed again, and those of other programs (furniture from Revit…)."""
+        which can be placed again, and those of other programs (furniture from professional BIM programs…)."""
         components = []
         for type_ in self.file.by_type("IfcTypeProduct"):
             if not getattr(type_, "RepresentationMaps", None) or self.kind_of(type_.GlobalId) == "tile_type":
@@ -1765,7 +1765,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                 self.drop_tiles(guid)                                       # (its tiles, 0.279: while tied to it)
             hosted = [c for rel in (getattr(element, "HasCoverings", None) or ()) for c in rel.RelatedCoverings
                       if self._params(c).get("Elemento") == "tiled_covering"]      # (0.564: its Revestimentos go
-            self.uncover(element)                                           # with it, as Revit's hosted ones)
+            self.uncover(element)                                           # with it, as professional BIM programs' hosted ones)
             for c in hosted:                                                # (a wall's finishes' ties, 0.119)
                 if self.by_guid(c.GlobalId) is not None:
                     self.uncover(c)
@@ -2505,7 +2505,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         aggregated part (its rebars, a connection's plates) — takes that element's phase instead (an existing wall's
         plaster made again stays existing; without a phase, none). (0.606) One made already with a phase — a piece of
         an existing pipe a branch splits off — keeps it, but in a copy (copies: the Copy, Mirror-copy, Paste…), where
-        what is copied is new, as in Revit. Returns the GlobalIds given one."""
+        what is copied is new, as in professional BIM programs. Returns the GlobalIds given one."""
         if not phase:
             return []
         born = self.born_now()
@@ -2605,7 +2605,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             return whole
         return None
 
-    # (0.524) the Project navigator's controls (as Blender's Outliner): flags kept in the pset «ArqSynth_Controlo»,
+    # (0.524) the Project navigator's controls (as 3D modelling programs' Outliner): flags kept in the pset «ArqSynth_Controlo»,
     # only those switched on (a pset with none is taken away)
     CONTROL_PSET = "ArqSynth_Controlo"
     CONTROL_PROPS = {"locked": "Bloqueado", "hidden": "Oculto", "no_render": "NaoRenderizar",
@@ -2854,8 +2854,8 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
     def schedule_info(self, guids):
         """What a schedule lists of these elements, quickly (no geometry worked out):
         {GlobalId: {"name", "type", "storey", "kind", "length", "height", "thickness", "width",
-        "host"}} — lengths in metres from the base quantities (ArqBIM writes them; so do Revit
-        and ArchiCAD), None where the file does not say."""
+        "host"}} — lengths in metres from the base quantities (ArqBIM writes them; so do professional BIM programs
+        and professional BIM programs), None where the file does not say."""
         s = self.unit_scale
         out = {}
         for guid in guids:

@@ -1,6 +1,6 @@
 """The terrain in the IFC (0.155, Phase 7, step 3): an IfcGeographicElement TERRAIN in the site — not in a storey —
 whose body is a closed IfcTriangulatedFaceSet: the surface through the survey points on top, upright sides along
-its border, a flat base a little under its lowest point (as Revit's toposolid). Its material "Solo natural"
+its border, a flat base a little under its lowest point (as professional BIM programs' toposolid). Its material "Solo natural"
 (category "earth": hatched so when cut). The survey points are its surface's corners; the contour lines' interval
 and the base are its parameters (the program's pset), so it is made again when they change."""
 

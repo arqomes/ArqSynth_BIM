@@ -1,7 +1,7 @@
 """What a selection region on the screen takes (0.75): a box, a free lasso, a polygon clicked point by
 point — or a fence, a line drawn across things. Pure numpy, on screen points (pixels), no GPU.
 
-As in AutoCAD, Revit and SketchUp:
+As in other programs:
 - "window" (drawn from left to right): what lies wholly inside the region;
 - "crossing" (from right to left): what lies inside it or touches its border;
 - "fence": what the line crosses (or a point of it lies on).

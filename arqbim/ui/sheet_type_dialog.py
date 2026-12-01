@@ -1,9 +1,9 @@
-"""(0.470) «Editar tipo…» of a sheet, as Revit's Type Properties of a title block (the owner: «A edição do tipo da folha
-e propriedades devem ficar na coluna de propriedade. E a edição numa janela própria que abre como no revit»):
+"""(0.470) «Editar tipo…» of a sheet, as professional BIM programs' Type Properties of a title block (the owner: «A edição do tipo da folha
+e propriedades devem ficar na coluna de propriedade. E a edição numa janela própria que abre como nos programas BIM profissionais»):
 
 - its family — ArqSynth's title block — and its type: the paper (A4 to A0), how it stands (lying, standing), the title
   block's template (full, compact, a strip down the side), with a picture of the sheet as they make it;
-- to whom the type's change goes: every sheet of the type (as Revit's), or this one alone;
+- to whom the type's change goes: every sheet of the type (as in professional BIM programs), or this one alone;
 - what the title block shows on every sheet: the project's fields, its own fields and how sheets are numbered (until
   0.469 the «Carimbo…» window's).
 
@@ -132,7 +132,7 @@ class SheetTypeDialog(QtWidgets.QDialog):
         for combo in (self.paper, self.way, self.template):
             combo.currentIndexChanged.connect(lambda _i: self._kind_changed())
 
-        # to whom it goes (Revit: every sheet of the type)
+        # to whom it goes (professional BIM programs: every sheet of the type)
         same = sum(1 for s in sheets if s.kind == sheet.kind)
         self.all_of_type = QtWidgets.QRadioButton(t("sheettype.all", n=same))
         self.only_this = QtWidgets.QRadioButton(t("sheettype.only", name=sheet.name))

@@ -1,4 +1,4 @@
-"""DWG read (0.286; the owner's go-ahead to install the converter): a DWG — AutoCAD's own, closed format — turned
+"""DWG read (0.286; the owner's go-ahead to install the converter): a DWG — CAD programs' own, closed format — turned
 into a DXF by the Open Design Alliance's free ODA File Converter (its command line, run apart from the program), and
 that DXF read as any other (core/cad, core/dxf_read). The DXF is kept in the user's folder (~/.arqsynth/dwg), named
 by the DWG's path, size and time: made again only when the DWG changes.
@@ -74,7 +74,7 @@ def to_dxf(path, version="ACAD2018"):
 
 
 def from_dxf(path, out_path, version="ACAD2018"):
-    """A DWG written from a DXF (to test, and to hand a drawing back in AutoCAD's format)."""
+    """A DWG written from a DXF (to test, and to hand a drawing back in CAD programs' format)."""
     exe = converter()
     if exe is None:
         raise ValueError("dwg_converter")

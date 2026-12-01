@@ -2,8 +2,8 @@ ArqSynth BIM {version} - Windows
 ===============================================================================================================
 
 ArqSynth BIM é um modelador BIM de código aberto (MPL 2.0) que trabalha diretamente em IFC: modelação rápida,
-desenhos e folhas como no Revit, verificação de regulamentos (Portugal e Cabo Verde), estrutura pelos Eurocódigos,
-e exportação para IFC, DWG/DXF, PDF, SKP, 3DM, GLB e USDZ.
+desenhos e folhas, verificação de regulamentos (Portugal e Cabo Verde), estrutura pelos Eurocódigos, e exportação
+para IFC, DWG/DXF, PDF, SKP, 3DM, GLB e USDZ.
 
 Esta é uma das primeiras versões publicadas: use-a para experimentar, e guarde cópias dos seus projetos.
 

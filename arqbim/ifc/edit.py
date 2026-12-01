@@ -35,7 +35,7 @@ PARAM_PSET = "ArqSynth_Parametros"     # (0.77; until 0.76 "ArqBIM_Parametros": 
 LEGACY_PARAM_PSET = "ArqBIM_Parametros"
 _CONNECTION = {"start": "ATSTART", "end": "ATEND", "path": "ATPATH"}
 _CONNECTION_END = {v: k for k, v in _CONNECTION.items()}
-MITRE_NAME = "MeiaEsquadria"    # (0.301) the Name of a right-angle corner mitred by hand (Revit's Wall Joins)
+MITRE_NAME = "MeiaEsquadria"    # (0.301) the Name of a right-angle corner mitred by hand (professional BIM programs' Wall Joins)
 
 
 def is_mitred(rel):
@@ -663,7 +663,7 @@ class EditMixin:
                 for rel in element.HasOpenings or ()]
 
     def add_wall_reveal(self, wall, side, vertical, at, width, depth, name):
-        """(0.305, Revit's Wall Reveal) A groove in a straight wall's face — its left (side +1) or right —, `width`
+        """(0.305, professional BIM programs' Wall Reveal) A groove in a straight wall's face — its left (side +1) or right —, `width`
         wide and `depth` deep: level, along the whole wall, its middle `at` over the wall's base; or vertical, up the
         whole wall, its middle `at` along it. An IfcOpeningElement RECESS of the wall, made again to fit whenever the
         wall changes (follow_reveals)."""
@@ -860,7 +860,7 @@ class EditMixin:
         return list(out.items())
 
     def stretch_wall(self, guid, at_start=0.0, at_end=0.0):
-        """Lengthen / shorten a wall keeping its joints (0.71, as Revit): the walls joined at an end that
+        """Lengthen / shorten a wall keeping its joints (0.71, as in professional BIM programs): the walls joined at an end that
         moves go along with it, and the walls joined to those stretch or shrink to meet them again."""
         followers = self.followers(guid, at_start, at_end)
         self.resize_wall(guid, at_start, at_end, detach=False)
@@ -887,7 +887,7 @@ class EditMixin:
             self.set_wall_cuts(guid, **{end: cut})
 
     def connect_walls(self, through, through_end, butt, butt_end, mitred=False):
-        """Record a joint (IfcRelConnectsPathElements, as Revit / ArchiCAD do): `through`
+        """Record a joint (IfcRelConnectsPathElements, as other professional BIM programs do): `through`
         runs on (or is met at its side, "path"), `butt` stops against it. (0.301) mitred: a right-angle corner
         mitred (its Name says it: MITRE_NAME)."""
         rel = api.geometry.connect_path(self.file, relating_element=self.by_guid(through),
@@ -997,7 +997,7 @@ class EditMixin:
         profile = ifcopenshell.util.element.get_material(beam, should_skip_usage=True).MaterialProfiles[0].Profile
         self._set_profile_body(beam, profile, length, "Qto_BeamBaseQuantities")
 
-    # ------------------------------------------------------------ base and top constraints (0.73, as Revit's)
+    # ------------------------------------------------------------ base and top constraints (0.73, as in professional BIM programs)
 
     def _height_of(self, e, kind):
         if kind == "wall":
@@ -1007,7 +1007,7 @@ class EditMixin:
 
     def _retie_top(self, guid):
         """A wall / column tied to a storey by its top, made taller or moved by hand: its top offset follows
-        (as Revit's), so the storey moving later keeps it where it is now."""
+        (as in professional BIM programs), so the storey moving later keeps it where it is now."""
         e = self.by_guid(guid)
         kind = self.kind_of(guid)
         if kind not in ("wall", "column"):
@@ -1030,7 +1030,7 @@ class EditMixin:
         return info["bottom"] if info is not None else self.element_frame(slab_guid).z0
 
     def constraints(self, guid):
-        """A wall's or column's base and top, as Revit's: {"base": storey GlobalId, "base_offset": m above it,
+        """A wall's or column's base and top, as in professional BIM programs: {"base": storey GlobalId, "base_offset": m above it,
         "top": storey GlobalId or None (not connected), "top_offset": m, "height": m}. The base is the storey
         it is in unless one was chosen; its offset is read from where it is."""
         e, kind = self._require(guid, "wall", "column")
@@ -1129,7 +1129,7 @@ class EditMixin:
         return None
 
     def detach_top(self, guid):
-        """(0.298, Revit's Detach Top) A wall's or column's top no longer tied to a slab or roof: it keeps the height
+        """(0.298, professional BIM programs' Detach Top) A wall's or column's top no longer tied to a slab or roof: it keeps the height
         and the profile it has, and no longer follows it. False if it was tied to neither."""
         e, _kind = self._require(guid, "wall", "column")
         if self.top_tied(guid) is None:
@@ -1156,7 +1156,7 @@ class EditMixin:
         return support if self._support_top(support) is not None else None
 
     def attach_base(self, guid, support):
-        """(0.302, Revit's Attach Base) A wall's or column's base brought down (or up) to the top face of a slab or
+        """(0.302, professional BIM programs' Attach Base) A wall's or column's base brought down (or up) to the top face of a slab or
         footing — its top staying where it is — and tied to it: it follows it when it changes."""
         e, kind = self._require(guid, "wall", "column")
         level = self._support_top(support)
@@ -1177,7 +1177,7 @@ class EditMixin:
         self._set_params(e, {"BaseLaje": support})
 
     def detach_base(self, guid):
-        """(0.302, Revit's Detach Base) A wall's or column's base no longer tied to a slab or footing: it stays where
+        """(0.302, professional BIM programs' Detach Base) A wall's or column's base no longer tied to a slab or footing: it stays where
         it is. False if it was not tied."""
         e, _kind = self._require(guid, "wall", "column")
         if self.base_tied(guid) is None:

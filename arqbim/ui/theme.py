@@ -6,7 +6,7 @@ Caixilho Studio's keys are its prototype's names).
 The theme is the computer's, not the project's (QSettings «aparencia/tema»), and changes at once: apply() sets the
 Fusion style's palette — the Qt windows follow (dialogs, tables, fields, lists, menus, scroll bars, tips) — and C (the
 theme in use, changed in place); the main window then restyles its own pieces and puts its icons in the theme's ink
-(icon(), themed()). The views (3D, plans, sheets) are not the interface's: the paper stays white, as Revit's."""
+(icon(), themed()). The views (3D, plans, sheets) are not the interface's: the paper stays white, as in professional BIM programs."""
 
 import hashlib
 
@@ -22,7 +22,7 @@ BRAND, BRAND_LIGHT, BRAND_DEEP, BRAND_NAVY = "#f16e4d", "#f4927a", "#b8492e", "#
 BRAND_BEFORE = "#2f75fd"        # the blue of the symbol until 0.599 (a palette kept with it follows the logo: once)
 BRAND_KEY = "aparencia/destaque_do_logotipo"    # (0.601: 0.600's «aparencia/marca» was spent by a run of the tests)
 
-# (0.535, the owner: «organize também os ícones para serem como dos revit» — «Sim, redesenhar») the materials of the
+# (0.535, the owner: «organize também os ícones para serem como os dos programas BIM profissionais» — «Sim, redesenhar») the materials of the
 # ribbon's pictures (ui/art_icons), drawn for the light theme: each a top, a left and a right face's tone — the neutral
 # ones kept under 80 % light, so that icon() leaves them as they are in the dark theme (only the ink and white turn)
 ART = {
@@ -97,7 +97,7 @@ STUDY = {
     "grafite": dict(base="#1b1b1b", ribbon="#242424", panel="#202020", header="#171717", accent=BRAND,   # (0.600)
                     text="#e9e6e1", canvas="#30302f", line="#42413f", field="#303030"),
 }
-STUDY["revit"] = dict(base="#202833", ribbon="#354153", panel="#374456", header="#1b242f",
+STUDY["ardosia"] = dict(base="#202833", ribbon="#354153", panel="#374456", header="#1b242f",
                       accent="#6279d5", text="#f1f3f5", canvas="#202630", line="#526074", field="#293646")
 
 TOKENS = ("base", "ribbon", "panel", "header", "accent", "text", "canvas", "line", "field")
@@ -253,7 +253,9 @@ def props_colours():
 def saved():
     """The theme chosen on this computer ("light" when none was)."""
     name = str(QtCore.QSettings("ArqSynth", "ArqSynth BIM").value(KEY, "light") or "light")
-    return "bege" if name == "areia" else name if name in NAMES else "light"
+    # (0.660) the slate-blue palette kept under its old name until 0.659
+    name = {"areia": "bege", "revit": "ardosia"}.get(name, name)
+    return name if name in NAMES else "light"
 
 
 VIEWS_KEY = "aparencia/vistas_escuras"    # (0.341) the views' background dark — apart from the interface's theme

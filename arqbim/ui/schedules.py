@@ -3,21 +3,21 @@ the elements of one category with their quantities and totals, or one line per t
 Like a spreadsheet: names, wall lengths and heights, column heights can be typed in a
 cell (one undo step each, as in the Properties panel). A click selects the element in
 3D, a double-click on a cell one cannot edit frames it; "Export CSV" writes the table
-for Excel. Brought up to date whenever the model changes while it is shown.
+for spreadsheets. Brought up to date whenever the model changes while it is shown.
 
 (0.477, the owner: «A aba de tabelas também deve ser gerenciada pelo painel lateral, mas a tabela deve ser gerada na
 tela e não no rodapé») The table is a view of its own, in a tab over the canvas as a sheet is (("table", its ref): a
-category's key or "def:<uid>"), its title over it as Revit's («<Paredes>»); the tables are chosen in the side panel
-«Tabelas» (ui/tables_panel.py) and its commands are on the parameters' bar (context_items): Propriedades… (as Revit's
+category's key or "def:<uid>"), its title over it as professional BIM programs' («<Paredes>»); the tables are chosen in the side panel
+«Tabelas» (ui/tables_panel.py) and its commands are on the parameters' bar (context_items): Propriedades… (as in professional BIM programs
 Table Properties), Por tipo, Realçar no modelo, Pôr na folha, Exportar….
 
-(0.478, the owner: «A tela, deve ser em células como no excel e ter as ferramentas de união de células alinhamento,
-desenho de bordas, cálculo como no excel») A table of the project's own is shown as a spreadsheet (model/table_sheet):
+(0.478, the owner: «A tela, deve ser em células como nas folhas de cálculo e ter as ferramentas de união de células alinhamento,
+desenho de bordas, cálculo como nas folhas de cálculo») A table of the project's own is shown as a spreadsheet (model/table_sheet):
 white as paper, its columns lettered and its rows numbered, the headings in its first row, free rows over it (titles)
 and under it (notes), the totals' row; a formula bar over it (the cell chosen, what is in it — a formula as written);
-cells merged, aligned, in bold or italic, coloured, bordered; formulas as Excel's. Its commands are on the parameters'
+cells merged, aligned, in bold or italic, coloured, bordered; formulas as in spreadsheets. Its commands are on the parameters'
 bar (Unir, N, I, Alinhar, Bordas, Fundo, Inserir, ƒx), on the right button, and in the side panel (Inserir na
-tabela). A category's list stays a list: «Formatar como no Excel» makes it a table of the project's.
+tabela). A category's list stays a list: «Formatar como folha de cálculo» makes it a table of the project's.
 """
 
 import re
@@ -103,7 +103,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         body = self
         layout = QtWidgets.QVBoxLayout(body)
         layout.setContentsMargins(6, 6, 6, 6)
-        self.heading = QtWidgets.QLabel("")             # (0.477) its title over it, as Revit's «<Paredes>»
+        self.heading = QtWidgets.QLabel("")             # (0.477) its title over it, as professional BIM programs' «<Paredes>»
         self.heading.setObjectName("table_heading")
         self.heading.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.heading)
@@ -130,7 +130,7 @@ class SchedulesPanel(QtWidgets.QWidget):
             bar.addWidget(w)
             w.hide()                 # (0.477: the table is chosen in the side panel, its commands on the bar above)
         layout.addLayout(bar)
-        # (0.478) the formula bar (as Excel's): the cell chosen, what is in it
+        # (0.478) the formula bar (as in spreadsheets): the cell chosen, what is in it
         self.cell_bar = QtWidgets.QWidget()
         cells = QtWidgets.QHBoxLayout(self.cell_bar)
         cells.setContentsMargins(0, 0, 0, 2)
@@ -156,7 +156,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.DoubleClicked
                                    | QtWidgets.QAbstractItemView.EditTrigger.EditKeyPressed
                                    | QtWidgets.QAbstractItemView.EditTrigger.AnyKeyPressed)
-        self.table.verticalHeader().setVisible(True)  # (0.477: the rows numbered, as Revit's and a spreadsheet's)
+        self.table.verticalHeader().setVisible(True)  # (0.477: the rows numbered, as in professional BIM programs and a spreadsheet's)
         self.table.setAlternatingRowColors(True)
         self.table.setItemDelegate(CellDelegate(self.table))
         self.table.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
@@ -195,7 +195,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         self.act_put.setMenu(self.put_menu)
         self.act_export = act(t("sched.export_short"), lambda _on=False: self._export(), t("sched.export_tip"))
         self.act_delete = act(t("sched.delete"), lambda _on=False: self._delete_schedule())
-        # (0.478) the cells' tools (a table of the project's), as Excel's ribbon
+        # (0.478) the cells' tools (a table of the project's), as spreadsheets' ribbon
         self.act_make_own = act(t("grid.make_own"), lambda _on=False: self.make_own(), t("grid.make_own_tip"))
         self.act_merge = act(t("grid.merge"), lambda _on=False: self.merge_cells(), t("grid.merge_tip"))
         self.act_bold = act(t("grid.bold"), lambda _on=False: self.toggle("b"), t("grid.bold_tip"))
@@ -320,7 +320,7 @@ class SchedulesPanel(QtWidgets.QWidget):
     def context_items(self):
         """The parameters' bar while the table is shown: its name, Propriedades…, Por tipo (a category's), Realçar no
         modelo, Pôr na folha, Exportar… (and Apagar, the project's own); (0.478) a category's list «Formatar como no
-        Excel», a table of the project's its cells' tools: Unir, N, I, Alinhar, Bordas, Fundo, Inserir, ƒx."""
+        Spreadsheets», a table of the project's its cells' tools: Unir, N, I, Alinhar, Bordas, Fundo, Inserir, ƒx."""
         own = self._own()
         items = [("title", t("sched.bar_title", name=self.title_of(self.ref())))]
         items += [("action", self.act_properties)]
@@ -336,7 +336,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         return items
 
     def properties(self, prepare=None):
-        """Propriedades… (as Revit's Table Properties): the project's own table edited — a category's made one of the
+        """Propriedades… (as professional BIM programs' Table Properties): the project's own table edited — a category's made one of the
         project's own, starting from its columns."""
         own = self._own()
         if own is not None:
@@ -420,7 +420,7 @@ class SchedulesPanel(QtWidgets.QWidget):
             return
         self._stale = False
         self._sync_categories()
-        self.heading.setText("<{}>".format(self.title_of(self.ref())))      # (0.477, as Revit's)
+        self.heading.setText("<{}>".format(self.title_of(self.ref())))      # (0.477, as in professional BIM programs)
         own = self._own()
         self._grid_mode(own is not None)
         self.grouped.setVisible(own is None)
@@ -780,7 +780,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         self._set_layout(layout)
 
     def merge_cells(self):
-        """Unir (as Excel's «Unir e centrar»): the block chosen merged, its text centred — or, one cell chosen in a
+        """Unir (as spreadsheets' «Unir e centrar»): the block chosen merged, its text centred — or, one cell chosen in a
         merged block, separated."""
         if not self._grid_ready():
             return
@@ -798,7 +798,7 @@ class SchedulesPanel(QtWidgets.QWidget):
 
     def clear_cells(self):
         """Delete on the table: what is written in the cells chosen cleared (their formats kept). False: none of
-        them could be (the elements' rows: the model's — the window deletes those elements, as Revit does)."""
+        them could be (the elements' rows: the model's — the window deletes those elements, as a professional BIM program does)."""
         if self._geom is None or self._own() is None:
             return False
         cells = [(g, c) for g, c in self._picked() if (self._geom.zone_of(g) or ("D",))[0] != "D"]
@@ -873,7 +873,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         self.refresh()
 
     def insert_field(self, key):
-        """Inserir ▸ Coluna com o campo (as Revit's «Inserir coluna»): that field's column after the current one."""
+        """Inserir ▸ Coluna com o campo (as professional BIM programs' «Inserir coluna»): that field's column after the current one."""
         own = self._own()
         if own is None or key in own.fields or key not in schedules.available(own.category):
             return False
@@ -886,7 +886,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         return True
 
     def remove_column(self):
-        """Tirar a coluna (as Revit's «Eliminar coluna»): its field (or calculated value) out of the table."""
+        """Tirar a coluna (as professional BIM programs' «Eliminar coluna»): its field (or calculated value) out of the table."""
         own = self._own()
         c = self.table.currentColumn()
         if own is None or not 0 <= c < len(self._columns):
@@ -941,7 +941,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         return False
 
     def make_own(self):
-        """Formatar como no Excel: a category's list made a table of the project's (its columns; by type, grouped),
+        """Formatar como no spreadsheets: a category's list made a table of the project's (its columns; by type, grouped),
         shown in its place. One undo step."""
         own = self._own()
         if own is not None or self.doc is None:
@@ -988,8 +988,8 @@ class SchedulesPanel(QtWidgets.QWidget):
             data.addAction(t("grid.data." + token), lambda token=token: self.insert_token(token))
 
     def _menu(self, pos):
-        """(0.478) The right button on the table: a list's — Formatar como no Excel…; a table of the project's — its
-        cells' commands, as Excel's."""
+        """(0.478) The right button on the table: a list's — Formatar como no spreadsheets…; a table of the project's — its
+        cells' commands, as in spreadsheets."""
         menu = QtWidgets.QMenu(self)
         if not self._in_grid:
             menu.addAction(self.act_make_own)
@@ -1000,7 +1000,7 @@ class SchedulesPanel(QtWidgets.QWidget):
             menu.popup(self.table.viewport().mapToGlobal(pos))
             return
         index = self.table.indexAt(pos)
-        if index.isValid() and (index.row(), index.column()) not in self._picked():     # (as Excel: that cell chosen)
+        if index.isValid() and (index.row(), index.column()) not in self._picked():     # (as in spreadsheets: that cell chosen)
             self.table.setCurrentCell(index.row(), index.column(), CLEAR_AND_SELECT)
         g = self.table.currentRow()
         zone = (self._geom.zone_of(g) or ("D",))[0] if self._geom is not None else "D"
@@ -1105,7 +1105,7 @@ class SchedulesPanel(QtWidgets.QWidget):
             self._later(self.on_frame, [item.data(GUID)])
 
     def _export(self):
-        """The table as shown (its values as numbers, for Excel); (0.478) a table of the project's with its grid (its
+        """The table as shown (its values as numbers, for spreadsheets); (0.478) a table of the project's with its grid (its
         titles, notes, merges, formats and formulas)."""
         if self._in_grid and self._grid is not None:
             header = [cell.text for cell in self._grid[self._geom.top]]      # (the headings as shown: renamed too)

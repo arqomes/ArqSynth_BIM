@@ -1,5 +1,5 @@
-"""(0.510) The steel structure's erection plan — «Planta de montagem» (the plan's step 6; Tekla's general arrangement,
-which DetailCraft has not): every steel piece seen from above as it stands — the columns, beams, rafters, braces,
+"""(0.510) The steel structure's erection plan — «Planta de montagem» (the plan's step 6; steel detailing programs' general arrangement,
+which a steel detailing program has not): every steel piece seen from above as it stands — the columns, beams, rafters, braces,
 purlins, truss and stair members, drawn by the same projection as the structure plans (drawings._draw, coarse) —,
 the grid's axes, and each piece's mark beside it (the marks «Numerar peças» writes, as they would be now): what the
 erectors put where. Not the connections' plates and bolts (the fabrication drawing has them). At 1:100 on a sheet."""

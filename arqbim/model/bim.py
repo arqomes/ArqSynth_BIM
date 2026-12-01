@@ -206,7 +206,7 @@ def corner_walls(doc, a, keep_a, b, keep_b):
 
 
 def set_wall_corner(doc, guid, end, style):
-    """(0.301, Revit's Wall Joins) The right-angle corner at a wall's "start" / "end" made "butt" (this wall running
+    """(0.301, professional BIM programs' Wall Joins) The right-angle corner at a wall's "start" / "end" made "butt" (this wall running
     through, the other stopped at its face) or "mitre". One undo step. Returns the corner's other wall."""
     found = doc.ifc.corner_joint(guid, end)
     others = [g for g in (found[1], found[3]) if g != guid] if found else []
@@ -1098,7 +1098,7 @@ def room_profile(doc, point, profile="rodape", foot=None, width=None, height=Non
 
 
 def wall_sweep(doc, wall, point, profile="rodape", foot=None, storey=None):
-    """(0.304, Revit's Wall Sweep) A profile on a wall's face, from the point clicked there (plan): along that face
+    """(0.304, professional BIM programs' Wall Sweep) A profile on a wall's face, from the point clicked there (plan): along that face
     and, on the same side, the faces of the walls joined to it (its corners mitred), up to a free end — or all round;
     out of the walls; broken at their doors; it follows the walls when they change. One undo step. Returns its
     GlobalId, or None when the point is not on a straight wall's face."""
@@ -2022,7 +2022,7 @@ def roof_bearing(doc, outline, storey=None, _below=False):
                 widths.append(float(doc.ifc.wall_params(g)[2] if kind == "wall"
                                     else doc.ifc.curved_wall_params(g)[5]))
     if not tops and storey and not _below:            # (0.584) a roof on a storey of its own (its level the top of
-        levels = doc.ifc.storeys()                   # the walls under it, as Revit's «Roof» level): those walls
+        levels = doc.ifc.storeys()                   # the walls under it, as professional BIM programs' «Roof» level): those walls
         level = next((z for g, _n, z in levels if g == storey), None)
         under = [(z, g) for g, _n, z in levels if level is not None and z < level - 1e-6]
         if under:
@@ -2045,7 +2045,7 @@ def roof_eave(doc, outline, storey=None):
 
 def roof_seated(doc, outline, spec, slope, storey=None):
     """(0.275) A roof's top over its walls' line resting on them — its underside on their inner top edge (as
-    Revit's «Rafter»): their top + core/roofs.seat; no wall under it: the storey's level + 2,80, as before."""
+    Professional BIM programs' «Rafter»): their top + core/roofs.seat; no wall under it: the storey's level + 2,80, as before."""
     from ..core import roofs as core_roofs
     storey = storey or doc.active_storey
     top, wall = roof_bearing(doc, outline, storey)
@@ -2056,7 +2056,7 @@ def roof_seated(doc, outline, spec, slope, storey=None):
 
 def set_roof(doc, guid, **changes):
     """A roof's form, slope, overhang or eave height (0.111). In a group, every copy. One undo step. (0.275) A new
-    slope or form keeps it resting on its walls, as Revit keeps a roof's plate: the top over their line moves by
+    slope or form keeps it resting on its walls, as a professional BIM program keeps a roof's plate: the top over their line moves by
     as much as the seat changes (its eave height, if given, as given)."""
     gs = _and_copies(doc, guid)
     plans = [(g, _reseated(doc, g, changes)) for g in gs]
@@ -2130,7 +2130,7 @@ def set_wall_profile(doc, guid, points, sides=None, holes=None):
 
 
 def attach_top(doc, guids, slab, offset=0.0):
-    """The tops of these walls and columns tied to a slab's underside (0.106, Revit's Attach Top): they grow or
+    """The tops of these walls and columns tied to a slab's underside (0.106, professional BIM programs' Attach Top): they grow or
     shrink to it, and follow it when it changes. One undo step. Returns those tied."""
     elements = [g for g in guids if doc.ifc.kind_of(g) in ("wall", "column")]
     roof = doc.ifc.kind_of(slab) == "roof"             # (0.112) a roof: the walls' tops take its underside
@@ -2147,7 +2147,7 @@ def attach_top(doc, guids, slab, offset=0.0):
 
 
 def flip_walls(doc, guids):
-    """(0.299, Revit's flip arrows) These walls turned inside out: their layers in the other order, the rest as it
+    """(0.299, professional BIM programs' flip arrows) These walls turned inside out: their layers in the other order, the rest as it
     is. In a group, every copy. One undo step. Returns those flipped (those with layers)."""
     walls = sorted({c for g in guids if doc.ifc.kind_of(g) in ("wall", "curved_wall") and doc.ifc.layer_sense(g)
                     for c in _and_copies(doc, g)})
@@ -2158,7 +2158,7 @@ def flip_walls(doc, guids):
 
 
 def join_wall_ends(doc, guids):
-    """(0.299, Revit's Allow Join) The free ends of these walls joined again to the walls they reach (a corner or a
+    """(0.299, professional BIM programs' Allow Join) The free ends of these walls joined again to the walls they reach (a corner or a
     T), the corners made. One undo step. Returns the walls changed (none: nothing to join)."""
     walls = [g for g in guids if doc.ifc.kind_of(g) in ("wall", "curved_wall")]
     if not walls:
@@ -2175,7 +2175,7 @@ def join_wall_ends(doc, guids):
 
 
 def detach_top(doc, guids):
-    """(0.298, Revit's Detach Top) The tops of these walls and columns no longer tied to a slab or roof: they keep the
+    """(0.298, professional BIM programs' Detach Top) The tops of these walls and columns no longer tied to a slab or roof: they keep the
     height they have. In a group, every copy. One undo step. Returns those let go."""
     tied = [c for g in guids if doc.ifc.kind_of(g) in ("wall", "column") and doc.ifc.top_tied(g)
             for c in _and_copies(doc, g)]
@@ -2186,7 +2186,7 @@ def detach_top(doc, guids):
 
 
 def attach_base(doc, guids, support):
-    """(0.302, Revit's Attach Base) The bases of these walls and columns brought to the top face of a slab or footing
+    """(0.302, professional BIM programs' Attach Base) The bases of these walls and columns brought to the top face of a slab or footing
     and tied to it (they follow it). In a group, every copy. One undo step. Returns those tied."""
     elements = sorted({c for g in guids if doc.ifc.kind_of(g) in ("wall", "column") for c in _and_copies(doc, g)})
     if not elements:
@@ -2196,7 +2196,7 @@ def attach_base(doc, guids, support):
 
 
 def detach_base(doc, guids):
-    """(0.302, Revit's Detach Base) The bases of these walls and columns no longer tied to a slab or footing. One undo
+    """(0.302, professional BIM programs' Detach Base) The bases of these walls and columns no longer tied to a slab or footing. One undo
     step. Returns those let go."""
     tied = sorted({c for g in guids if doc.ifc.kind_of(g) in ("wall", "column") and doc.ifc.base_tied(g)
                    for c in _and_copies(doc, g)})
@@ -2206,7 +2206,7 @@ def detach_base(doc, guids):
 
 
 def reset_wall_profiles(doc, guids):
-    """(0.298, Revit's Reset Profile) The walls with a drawn profile made plain rectangles in elevation again, as tall
+    """(0.298, professional BIM programs' Reset Profile) The walls with a drawn profile made plain rectangles in elevation again, as tall
     as the profile's top; one tied to a roof (its profile the roof's) no longer follows it. In a group, every copy.
     One undo step. Returns those reset."""
     walls = sorted({c for g in guids if doc.ifc.kind_of(g) == "wall" and doc.ifc.wall_profile(g) is not None
@@ -2244,7 +2244,7 @@ def orthogonalize(doc, guids, tolerance_deg=5.0):
 
 
 def unjoin_walls(doc, guids):
-    """The joints of these walls at both ends let go (0.105, Revit's Disallow Join): they stay where they are
+    """The joints of these walls at both ends let go (0.105, professional BIM programs' Disallow Join): they stay where they are
     but no longer follow the walls they met. One undo step. Returns how many joints went."""
     walls = [g for g in guids if doc.ifc.kind_of(g) == "wall"]
     if not any((a == g and ea in ("start", "end")) or (b == g and eb in ("start", "end"))
@@ -2273,7 +2273,7 @@ def add_curved_wall(doc, centre, radius, start, sweep, spec, height=WALL_HEIGHT,
 
 
 def fillet_walls(doc, a, keep_a, b, keep_b, radius, spec, height=WALL_HEIGHT, storey=None):
-    """(0.452, Revit's «Fillet Arc») Walls a and b joined by a curved wall of `radius` tangent to both, on the side of
+    """(0.452, professional BIM programs' «Fillet Arc») Walls a and b joined by a curved wall of `radius` tangent to both, on the side of
     each where it was picked (keep_*: plan points) — both trimmed / extended to it. One undo step. Returns the curved
     wall's GlobalId."""
     language, prefix = lang(), t("elem.wall")
@@ -2298,7 +2298,7 @@ def set_curved_wall(doc, guid, radius=None, sweep=None, height=None):
 
 
 def set_curved_radius(doc, guid, radius):
-    """(0.459, Revit's radius of an arc wall typed over) A fillet's curved wall — tangent to the straight walls at its
+    """(0.459, professional BIM programs' radius of an arc wall typed over) A fillet's curved wall — tangent to the straight walls at its
     two ends — made again with `radius`, still tangent to them (they are trimmed or extended); another curved wall's
     radius changed about its centre. One undo step."""
     ends = doc.ifc.fillet_ends(guid)
@@ -3536,7 +3536,7 @@ def _node_key(doc, kind, members, end=None):
 
 
 def equal_nodes(doc, guid):
-    """(0.505, DetailCraft's «copy to equal nodes») For a connection (or a part of it): (the other connections of its
+    """(0.505, steel detailing programs' «copy to equal nodes») For a connection (or a part of it): (the other connections of its
     kind on alike nodes — their assemblies —, the alike nodes without one — [(members, end)]). Alike: the same
     sections (and, at a beam's end, the same face of the column)."""
     found = doc.ifc.connection_params(guid)
@@ -4196,7 +4196,7 @@ SYSTEM_WAYS = {"x": ("x",), "y": ("y",), "grid": ("x", "y")}
 
 
 def beam_system(doc, beams, way, mode, value, spec):
-    """A beam system (0.97, Revit's): in each closed bay of these beams (None: the active storey's) along X or
+    """A beam system (0.97, professional BIM programs'): in each closed bay of these beams (None: the active storey's) along X or
     Y, beams running along `way` ("x", "y", or "grid": both) — `value` of them evenly spaced (mode "count"), or
     one every `value` m (mode "spacing") — between the bay's beams' inner faces, their top at theirs, of the type
     `spec`. A bay's system laid again replaces the one it had. Tied to the bay: laid again when it changes. One
@@ -4515,7 +4515,7 @@ def grid_direction(axis):
 
 def aligned_ends(axes, index, which, tol=1e-3):
     """The ends of the axes parallel to `index` lined up with its end `which` ("start" / "end"): [(k, which)]
-    — they move together, as Revit keeps grid bubbles aligned (0.72)."""
+    — they move together, as a professional BIM program keeps grid bubbles aligned (0.72)."""
     d = grid_direction(axes[index])
     p = np.array(getattr(axes[index], which), dtype=float)
     out = []
@@ -4617,7 +4617,7 @@ def set_storey_elevation(doc, guid, elevation):
 
 
 def set_constraints(doc, guid, **changes):
-    """A wall's or column's base / top (0.73, as Revit's): base (storey GlobalId), base_offset (m), top (storey
+    """A wall's or column's base / top (0.73, as in professional BIM programs): base (storey GlobalId), base_offset (m), top (storey
     GlobalId, None: not connected), top_offset, height (not connected). One undo step."""
     _edit(doc, lambda ifc: ifc.set_constraints(guid, **changes), [guid] + _fillings(doc, guid),
           label="cmd.constraints")
@@ -4647,7 +4647,7 @@ def _fillings(doc, guid):
 
 def _and_copies(doc, guid):
     """The element and, if it is in a group, the same element in every other copy of the group:
-    an edit made to one is repeated on all (Revit model groups)."""
+    an edit made to one is repeated on all (professional BIM programs model groups)."""
     return [guid] + doc.ifc.counterparts(guid)
 
 
@@ -5032,7 +5032,7 @@ def paint_elements(doc, guids, key):
 
 
 def replace_paint(doc, old, new):
-    """(0.391) SketchUp's Shift+click: every face painted `old` in the model painted `new` (None: taken off) —
+    """(0.391) 3D modelling programs' Shift+click: every face painted `old` in the model painted `new` (None: taken off) —
     returns how many elements changed. One undo step."""
     from . import paint
     found = []
@@ -5606,7 +5606,7 @@ def _hosted(ifc, guid):
 
 
 def demolish(doc, guids):
-    """(0.605) The Demolish tool's click (Revit's hammer): what exists — or has no phase yet — goes to demolish, with the
+    """(0.605) The Demolish tool's click (professional BIM programs' hammer): what exists — or has no phase yet — goes to demolish, with the
     doors and windows in it; what is to demolish comes back to existing. A new element is not demolished (it is
     deleted): refused (ValueError "demolish_new"). One undo step. Returns the phase given."""
     guids = [g for g in guids if doc.get(g) is not None]
@@ -5806,7 +5806,7 @@ def set_property(doc, guid, pset, prop, value):
 
 
 def align_pattern(doc, guid, normal, pivot, angle=0.0, shift=(0.0, 0.0, 0.0)):
-    """(0.332) An element's surface patterns on its faces turned `normal` aligned by hand, as Revit's Align on a
+    """(0.332) An element's surface patterns on its faces turned `normal` aligned by hand, as professional BIM programs' Align on a
     pattern line: turned `angle` degrees about the face's normal through `pivot`, then moved by `shift` (on the face);
     kept in the element (ifc/pattern_align.py), so they follow it — in a group, every copy alike. One undo step."""
     from ..ifc import pattern_align
@@ -5832,7 +5832,7 @@ def reset_patterns(doc, guids):
 
 
 def unjoin(doc, a, b, apart=True):
-    """(0.333) Two elements unjoined by hand (apart), as Revit's Unjoin Geometry — their cut and faces no longer
+    """(0.333) Two elements unjoined by hand (apart), as professional BIM programs' Unjoin Geometry — their cut and faces no longer
     cleaned up together: the line between them drawn — or joined again. Only the drawing changes. One undo step;
     False when they were so already."""
     from ..ifc import unjoin as ifc_unjoin
@@ -5844,7 +5844,7 @@ def unjoin(doc, a, b, apart=True):
     return True
 
 
-# ---------------------------------------------------------------- groups (Revit model groups)
+# ---------------------------------------------------------------- groups (professional BIM programs model groups)
 
 def group_members_of(doc, guid):
     """All the elements of the group copy this element is in, or None."""
@@ -6164,7 +6164,7 @@ def transform_objects(doc, obj_ids, matrix, label):
 
 def change_storey(doc, obj_ids, storey_guid, keep_height=False):
     """(0.527, the owner: «selecionar uma parede… vinculada num piso e mudá-la para outro piso… sem ter que apagar e
-    criar de novo») IFC elements put in another storey, as Revit's «Level» changed in the properties: they go up or
+    criar de novo») IFC elements put in another storey, as professional BIM programs' «Level» changed in the properties: they go up or
     down by the difference between the two levels, keeping their height over their level (keep_height: they stay where
     they are, only their storey changes). Doors and windows go with their wall (alone: left out); the walls joined to
     them stretch to stay joined. One undo step. Returns the GlobalIds moved."""
@@ -6451,7 +6451,7 @@ def add_bare_opening(doc, wall_guid, spec, frame, s):
 
 
 def add_wall_opening(doc, wall_guid, s, width, height, sill):
-    """(0.303, Revit's Wall Opening) A rectangular opening through a straight wall, with no door or window: `s` m
+    """(0.303, professional BIM programs' Wall Opening) A rectangular opening through a straight wall, with no door or window: `s` m
     along it from its start to its left side, `sill` m over its base, `width` × `height`. It goes with the wall; in
     a group, in every copy. Refused outside the wall (its cut ends, its top or its profile). One undo step. Returns
     its GlobalId."""
@@ -6519,7 +6519,7 @@ def add_wall_niche(doc, wall_guid, s, width, height, sill, depth, outward):
 
 
 def add_wall_reveal(doc, wall, side, vertical, at, width=0.02, depth=0.01):
-    """(0.305, Revit's Wall Reveal) A groove in a straight wall's face (its left, side +1, or right): level along the
+    """(0.305, professional BIM programs' Wall Reveal) A groove in a straight wall's face (its left, side +1, or right): level along the
     whole wall, its middle `at` over the wall's base, or vertical up the whole wall, `at` along it; it fits the wall
     whenever the wall changes. In a group, in every copy. One undo step. Returns its GlobalId."""
     walls = _and_copies(doc, wall)

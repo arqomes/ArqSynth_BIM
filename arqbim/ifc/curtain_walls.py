@@ -8,7 +8,7 @@ ArqSynth_Parametros: Elemento "curtain_wall", Comprimento, Altura, Montantes, Tr
 cells that are not glass, "column,row=kind;…" (opaque, a door, empty); (0.188) Embutir — 1 when it goes into the
 wall it lies in. Its placement: the start of its line at its base, its x along it (as a wall's).
 
-(0.188) Embedded in a wall (Revit's Automatically Embed): drawn along a straight wall, inside its thickness, its ends
+(0.188) Embedded in a wall (professional BIM programs' Automatically Embed): drawn along a straight wall, inside its thickness, its ends
 and top within it, it cuts its opening in it — an IfcOpeningElement voiding the wall, which the curtain wall fills
 (IfcRelFillsElement), as a door's — and so goes with the wall (moved, copied, mirrored, split, deleted) and slides
 along it; its opening follows it when it changes (fit_embedding, after every change of it).

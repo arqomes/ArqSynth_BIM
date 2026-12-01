@@ -44,7 +44,7 @@ QtWidgets.QMessageBox.question = staticmethod(lambda *a, **k: QtWidgets.QMessage
 
 QtCore.QSettings("ArqSynth", "ArqSynth BIM").setValue("unidades/comprimento", "m")   # (0.186: lengths in m)
 # (0.540) the checks look at the light theme's colours, on white views: the computer's own appearance (the owner's
-# «revit» palette, dark views…) set aside for the run and put back at the end, untouched
+# «ardosia» palette, dark views…) set aside for the run and put back at the end, untouched
 # — and (0.540) the Properties panel's groups folded by hand and its divider (the owner's «Dados IFC» folded)
 _FOR_THE_RUN = {"aparencia/tema": "light", "aparencia/vistas_escuras": "false", "aparencia/paleta": None,
                 "propriedades/fechados": None, "propriedades/divisor": None,      # (None: as never chosen)
@@ -86,7 +86,7 @@ def pump(ms=150):
     _trim_projects()
 
 
-# (0.646) Novo (Ctrl+N) and Abrir keep the project in front open behind the new one, as Revit's. The flows make some
+# (0.646) Novo (Ctrl+N) and Abrir keep the project in front open behind the new one, as in professional BIM programs. The flows make some
 # 370 projects: those behind are closed as they are (their changes are the tests', not kept), so the run is what it
 # was before (one project at a time: the memory, and — 0.647 — no projects' tabs taking the 3D view's height, which
 # moved what the mouse flows click). A flow that works with several projects lets more stay (several_projects).
@@ -443,7 +443,7 @@ def run():
     move(at((3.2, 2.25, 1.5)), 3)  # right side face of the box
     click()
     faces = len(doc.get(rect.id).mesh.faces)
-    side = vp.face_selection.get(rect.id)               # (0.310, as SketchUp: one click, that face)
+    side = vp.face_selection.get(rect.id)               # (0.310, as in 3D modelling programs: one click, that face)
     check("clique_seleciona", side is not None and len(side[0]) == 1 and not vp.selection, vp.face_selection)
     shot("5_selecionado.png")
     key(Qt.Key.Key_Delete)
@@ -814,7 +814,7 @@ def bim_flow():
     dim_style_flow()
     dim_types_flow()
     exterior_dims_flow()            # (0.399; 0.400: and the inside ones)
-    revit_dims_flow()               # (0.401)
+    technical_dims_flow()               # (0.401)
     edit_dims_flow()                # (0.402)
     dim_drag_flow()                 # (0.405)
     dim_parts_flow()                # (0.595)
@@ -2290,7 +2290,7 @@ def library_flow():
 
 
 def tree_controls_flow():
-    """(0.524) The navigator's controls as Blender's Outliner: a click on an eye and a drag down the column hides every
+    """(0.524) The navigator's controls as 3D modelling programs' Outliner: a click on an eye and a drag down the column hides every
     row passed over (one undo step); the arrow locks (not picked); Shift selects a run of rows; the right-click menu."""
     from arqbim.ifc import catalog as cat
     from arqbim.model import bim as bim_actions
@@ -2355,7 +2355,7 @@ def tree_controls_flow():
     check("isolar_na_vista", others <= vp.hidden_ids and not (set(walls[1:]) & vp.hidden_ids), len(vp.hidden_ids))
     shot("controlos_navegador_isolar.png")
     win.tree_element_action("show_all", [])
-    # (0.525) the keys, as Blender's: Shift+H isolates, Alt+H reveals all, Ctrl+H hides
+    # (0.525) the keys, as in 3D modelling programs: Shift+H isolates, Alt+H reveals all, Ctrl+H hides
     vp.set_selection({walls[1]})
     key(Qt.Key.Key_H, Qt.KeyboardModifier.ShiftModifier)
     pump(200)
@@ -2388,7 +2388,7 @@ def tree_controls_flow():
     texture = category.background(0).texture()
     check("trama_nas_categorias", not texture.isNull() and texture.width() > 0
           and "tab:selected" in panel.scope_bar.styleSheet(), texture.width())
-    # (0.527) a wall put on another storey: by the navigator's menu, then by its Properties (as Revit's Level)
+    # (0.527) a wall put on another storey: by the navigator's menu, then by its Properties (as professional BIM programs' Level)
     upper = bim_actions.add_storey(doc, "Piso teste", 3.0)
     pump(300)
     z0 = float(doc.get(walls[2]).mesh.bounds()[0][2])
@@ -3119,7 +3119,7 @@ def transfer_flow():
 
 
 def _transfer_flow():
-    """0.648 (the owner: «preciso de ferramenta de transferir norma de projeto assim como no revit»): project A with a
+    """0.648 (the owner: «preciso de ferramenta de transferir norma de projeto assim como nos programas BIM profissionais»): project A with a
     material of its own, a wall type of it, a «Parede comum» 30 cm and a door type; project B (in front) with its own
     «Parede comum» 11 cm and a wall of it. Gerenciar ▸ Tipos ▸ Transferir normas do projeto is on the ribbon; its window
     lists A as the source and each category's count and repeated ones; walls and doors from A, «Novo apenas» (the
@@ -3470,7 +3470,7 @@ def _paste_notes_flow():
 
 
 def view_tabs_flow():
-    """0.55: a tab per open view (Revit): F4 opens the plan's tab, F8 the 3D's; clicking a tab shows that view as
+    """0.55: a tab per open view (professional BIM programs): F4 opens the plan's tab, F8 the 3D's; clicking a tab shows that view as
     it was left (its zoom); opening a view with a tab shows that tab; closing tabs keeps the project open."""
     bar = win.view_bar
     win.views.reset()
@@ -3611,23 +3611,23 @@ def schedules_flow():
           "linhas={} csv={!r}".format(grouped_rows, text[:80]))
     panel.grouped.setChecked(False)
     pump(300)
-    # (0.370) the same table as an Excel workbook: typed without an extension, the Excel type (the first) chosen
+    # (0.370) the same table as an XLSX workbook: typed without an extension, the spreadsheets type (the first) chosen
     import openpyxl
     book_path = os.path.join(OUT, "paredes")
     for old in (book_path + ".xlsx",):
         if os.path.exists(old):
             os.remove(old)
-    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (book_path, "Livro do Excel (*.xlsx)"))
+    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (book_path, "Livro XLSX (*.xlsx)"))
     panel.export.click()
     pump(300)
     sheet = openpyxl.load_workbook(book_path + ".xlsx").active if os.path.exists(book_path + ".xlsx") else None
     head = [c.value for c in sheet[1]] if sheet is not None else []
     length_col = head.index("Comprimento") + 1 if "Comprimento" in head else 0
     lengths = [sheet.cell(row=r, column=length_col).value for r in range(2, sheet.max_row + 1)] if length_col else []
-    excel = sheet is not None and len(lengths) == 4 and all(isinstance(v, (int, float)) for v in lengths) and \
+    xlsx = sheet is not None and len(lengths) == 4 and all(isinstance(v, (int, float)) for v in lengths) and \
         sheet.cell(row=1, column=1).font.b and sheet.freeze_panes == "A2" and \
         sheet.cell(row=2, column=length_col).number_format.startswith("0.0") and "paredes.xlsx" in win.last_message
-    check("tabelas_em_excel", excel, "folha={} cabecalho={} comprimentos={} formato={} balao={!r}".format(
+    check("tabelas_em_xlsx", xlsx, "folha={} cabecalho={} comprimentos={} formato={} balao={!r}".format(
         sheet.title if sheet is not None else None, head[:5], lengths,
         sheet.cell(row=2, column=length_col).number_format if length_col else None, win.last_message))
     key(Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
@@ -4518,7 +4518,7 @@ def angles_move_rotate():
     check("mover_porta_ao_longo_da_parede", abs(x1 - x0 - 1.0) < 1e-6, "x {:.3f} -> {:.3f}".format(x0, x1))
 
     # C. Move the wall (its door goes along), then correct the distance by typing --------------------
-    # (the door let go first, Esc: its temporary dimensions — 0.398, as Revit's — lie along the wall, and a click on
+    # (the door let go first, Esc: its temporary dimensions — 0.398, as in professional BIM programs — lie along the wall, and a click on
     # one's value types over it)
     key(Qt.Key.Key_Escape)
     vp.set_selection(set())
@@ -4770,7 +4770,7 @@ def line_loops_flow():
 
 
 def free_drawing_flow():
-    """0.373 — the free drawing as SketchUp's (the owner: «não consigo selecionar uma linha, copiar, ou usar o offset;
+    """0.373 — the free drawing as 3D modelling programs' (the owner: «não consigo selecionar uma linha, copiar, ou usar o offset;
     preciso de ferramenta de arco nesse grupo, linha livre, curvas de Bézier»), as a beginner goes: three lines; a
     click on the middle one picks it alone; Ctrl+C, Ctrl+V and a click: a copy of it; two clicks: its chain; Move,
     a click and «1»: it moves, the lines at its ends stretch; F, a click on the first line, «0,5»: the chain's
@@ -4935,7 +4935,7 @@ def free_drawing_flow():
     grips = bool(bez) and vp.selection == {bez[0].id} and len(vp.grips[0]) == 3 and len(vp.grips[1]) == 4 and \
         len(vp.grips[2]) == 2
     # 0.411 (the owner: «a curva Bézier não é uma curva, mas uma linha reta. Esperava nós na linha que podem ser
-    # movidos criando a curva — faça como o Blender»): two clicks and Enter — a straight one; picked, its «+» dragged
+    # movidos criando a curva — faça como o 3D modelling programs»): two clicks and Enter — a straight one; picked, its «+» dragged
     # 1 m aside: a new point there, the curve bent and smooth through it
     vp.set_view("top", center=(4.5, 3.0, 0.0), radius=7.0)
     pump(300)
@@ -4980,7 +4980,7 @@ def free_drawing_flow():
 
 def work_plane_rotate_flow():
     """0.412 (the owner, with a Bézier lying on the ground: «senti dificuldade de manipular no plano XZ… precisamos do
-    plano de trabalho e um comando rotacionar mais poderoso para rodar em qualquer eixo como o do Blender… clico para
+    plano de trabalho e um comando rotacionar mais poderoso para rodar em qualquer eixo como o dos programas de modelação 3D… clico para
     indicar o pivô e se clicar X, ele rotaciona à volta de X»; «o plano de trabalho, podemos criar de acordo com eixos
     e inserir na tela onde vai ficar; pode ser também por seleção de faces»), as he does it in the 3D view: a Bézier
     along the green axis on the ground; picked, Q, a click on its end (the pivot), X — the axis said and drawn —, a
@@ -5315,7 +5315,7 @@ def study_themes_flow():
     # (0.376) the header's palette button, always in sight: every theme in its menu
     header_menu = win.theme_menu(show=False)
     on_ribbon = on_ribbon and "theme" in win.header.buttons and win.header.buttons["theme"].isVisible() and \
-        {win.act_theme_light, win.act_theme_dark, win.act_theme_bege, win.act_theme_revit, win.act_theme_pedra,
+        {win.act_theme_light, win.act_theme_dark, win.act_theme_bege, win.act_theme_ardosia, win.act_theme_pedra,
          win.act_theme_escuro, win.act_theme_grafite, win.act_theme_studio} <= set(header_menu.actions())
     header_menu.deleteLater()
     win.act_theme_bege.trigger()
@@ -5327,12 +5327,12 @@ def study_themes_flow():
     pump(400)
     grafite = ui_theme.is_dark() and QtWidgets.QApplication.instance().palette().window().color().name() == "#202020"
     shot("374_tema_grafite.png")
-    win.act_theme_revit.trigger()
+    win.act_theme_ardosia.trigger()
     pump(300)
-    revit = ui_theme.NAME == "revit" and win.act_theme_revit.isChecked() and \
+    technical = ui_theme.NAME == "ardosia" and win.act_theme_ardosia.isChecked() and \
         QtWidgets.QApplication.instance().palette().window().color().name() == "#374456"
-    on_ribbon = on_ribbon and revit and not hasattr(win, "act_theme_areia")
-    shot("minimal_tema_revit.png")
+    on_ribbon = on_ribbon and technical and not hasattr(win, "act_theme_areia")
+    shot("minimal_tema_ardosia.png")
 
     win.set_discipline("architecture", remember=False)
     for name in ui_theme.STUDY:
@@ -5343,9 +5343,9 @@ def study_themes_flow():
     win.set_theme("bege")
     pump(150)
     shot("minimal_arquitetura_bege.png")
-    win.set_theme("revit")
+    win.set_theme("ardosia")
     pump(150)
-    shot("minimal_arquitetura_revit.png")
+    shot("minimal_arquitetura_ardosia.png")
     studio = win.explore_colours()
     pump(300)
     studio.set_colour("accent", "#c0392b")
@@ -5696,7 +5696,7 @@ def slanted_wall_line():
 def alignments_flow():
     """0.60 / 0.61: alignments. A line's end lines up by itself with a corner near the cursor (dashed red)
     where it crosses the green axis — exactly; Shift keeps the red axis whatever the mouse; a line starts at
-    a distance typed from a corner; a wall starts aligned. Revit's temporary dimensions: a wall's length
+    a distance typed from a corner; a wall starts aligned. Professional BIM programs' temporary dimensions: a wall's length
     and a line's, clicked and typed over."""
     shift = Qt.KeyboardModifier.ShiftModifier
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
@@ -5766,7 +5766,7 @@ def alignments_flow():
     if not walls_now:
         return
 
-    # Revit's temporary dimensions: select the wall, click its length, type 3
+    # Professional BIM programs' temporary dimensions: select the wall, click its length, type 3
     key(Qt.Key.Key_Space)
     move(near((5.0, a[1], 1.4)), 4)
     click()
@@ -6269,7 +6269,7 @@ def selection_flow():
 def navigation_tools_flow():
     """0.78: Zoom window (a box: the wall fills the view; back to Select), Previous / Next view, Zoom to the
     selection, the Orbit / Pan / Zoom tools (Orbit pans in a plan), a double click of the middle button (all),
-    the middle button as in Revit (pans)."""
+    the middle button as in professional BIM programs (pans)."""
     from arqbim.ifc import catalog
     from arqbim.model import bim as bim_actions
     key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
@@ -6347,16 +6347,16 @@ def navigation_tools_flow():
     move((w / 2 + 70, h / 2 + 10), 4)
     release(Qt.MouseButton.MiddleButton)
     after = vp.camera_snapshot()
-    revit_pans = np.allclose(after["rotation"], snap["rotation"]) and not np.allclose(after["position"], snap["position"])
+    pan_pans = np.allclose(after["rotation"], snap["rotation"]) and not np.allclose(after["position"], snap["position"])
     win.set_mouse_scheme(old_scheme if old_scheme in ("orbit", "pan") else "orbit")
-    check("orbitar_na_planta_duplo_clique_e_rato_revit", plan_kept and framed and revit_pans,
-          "planta_não_roda={} tudo_à_vista={} revit_desloca={}".format(plan_kept, framed, revit_pans))
+    check("orbitar_na_planta_duplo_clique_e_rato_desloca", plan_kept and framed and pan_pans,
+          "planta_não_roda={} tudo_à_vista={} meio_desloca={}".format(plan_kept, framed, pan_pans))
     shot("72_navegacao.png")
     key(Qt.Key.Key_Space)
 
 
 def view_cube_flow():
-    """0.79 / 0.81: the view cube in the 3D view's corner, as Revit's — the face under the mouse lit; a click on
+    """0.79 / 0.81: the view cube in the 3D view's corner, as in professional BIM programs — the face under the mouse lit; a click on
     TOPO looks straight down, on a corner from between three faces; seen square, a triangle goes to the next
     face and a curved arrow rolls 90°; a letter of the compass looks from that side; dragging the ring turns the
     model round, dragging the cube orbits; the ▾ sets the current view as the starting one and the house goes
@@ -9896,7 +9896,7 @@ def ribbon_wall_modifiers_flow():
     pump(200)
     win.set_tool("select")
     vp.set_selection(set())
-    key(Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier)          # (0.482: Revit's order — Ctrl+6 before)
+    key(Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier)          # (0.482: professional BIM programs' order — Ctrl+6 before)
     structure = win.discipline == "structure" and win.ribbon_tab == "structure"
     tabs = win.header.tabs
     vp.set_selection({wall})
@@ -10908,7 +10908,7 @@ def chain_angle_dims_flow():
     pump(200)
     key(Qt.Key.Key_C)
     pump(150)
-    win.tool.set_option("chain", True)              # (0.401: «Continuar a cadeia» — off by default, as Revit)
+    win.tool.set_option("chain", True)              # (0.401: «Continuar a cadeia» — off by default, as in professional BIM programs)
     level = vp.cut_level()
     for p in ((-0.1, -0.1), (3.0, -0.1), (1.5, -1.0), (6.1, -0.1)):
         move(near((p[0], p[1], level)), 4)
@@ -11047,8 +11047,8 @@ def interior_dims_flow():
               lit, len(size), len(moved), texts, added, again, run_texts, along, len({d.chain for d in every})))
 
 
-def revit_dims_flow():
-    """0.401 — The Dimension tool as Revit's: two parallel walls 4 m apart (a door in the first); the mouse on the first's
+def technical_dims_flow():
+    """0.401 — The Dimension tool as in professional BIM programs: two parallel walls 4 m apart (a door in the first); the mouse on the first's
     inner face: that face lit and named, Tab goes to the next reference there; a click on it, one on the other's facing
     face, one in an empty place: 3,80 face to face, its ends on the faces; «Eixos das paredes»: axis to axis, 4,00;
     «Paredes inteiras»: a click on the first wall — its ends and the door's jambs — and one beside: a string with 0,80;
@@ -11112,22 +11112,22 @@ def revit_dims_flow():
         click()
         pump(250)
     along = [dims_text(d) for d in doc.dimensions if d.direction is not None and abs(d.direction[0]) > 0.9]
-    shot("401_cota_como_revit.png")
-    win.tool.set_option("pick", "single")             # (kept by the tool, as Revit's: back as it was)
+    shot("401_cota_tecnica.png")
+    win.tool.set_option("pick", "single")             # (kept by the tool, as in professional BIM programs: back as it was)
     key(Qt.Key.Key_Escape)
     win.set_tool("select")
     thicker = catalog.BY_KEY.get("parede_alv_25") or catalog.BY_KEY["parede_betao_25"]
     bim_actions.set_type(doc, second, thicker)
     pump(300)
     followed = dims_text(faces[0]) if faces else None
-    check("cota_como_revit", lit and tabbed and face_value == "3,80" and axis_value == "4,00" and "0,80" in along
+    check("cota_tecnica", lit and tabbed and face_value == "3,80" and axis_value == "4,00" and "0,80" in along
           and followed == "3,78",
           "acesa={} tab={} faces={} eixos={} inteiras={} seguiu={}".format(lit, tabbed, face_value, axis_value, along,
                                                                            followed))
 
 
 def edit_dims_flow():
-    """0.402 — (after revit_dims_flow: two walls 4 m apart) a string of three walls' axes (a third wall 3 m further):
+    """0.402 — (after technical_dims_flow: two walls 4 m apart) a string of three walls' axes (a third wall 3 m further):
     a click on one piece chooses the whole string, its grips shown; its line's diamond dragged: the line moves off;
     right button ▸ IG: the middle wall moved, «IG» written, Ctrl+Z back; the middle witness's square right-clicked ▸
     Apagar linha de chamada: one piece of 7,00; Ctrl+Z; a double click on a value: «Texto da cota», «VAR» written over
@@ -11493,7 +11493,7 @@ def exterior_dims_flow():
     near_ok = len({d.tag for d in doc.dimensions if (d.tag or "").startswith("ext:")}) == 4 and bool(south) and \
         len(south) < len([d for d in placed if d.tag == "ext:270"])
     for k, value in (("preference", "faces"), ("which", "all"), ("openings", "jambs")):
-        win.tool.set_option(k, value)                  # (the tool keeps them, as Revit's: back as they were)
+        win.tool.set_option(k, value)                  # (the tool keeps them, as in professional BIM programs: back as they were)
     key(Qt.Key.Key_Escape)
     win.set_tool("select")
     interior_dims_flow()
@@ -12139,10 +12139,10 @@ def sheet_bar_flow():
 
 def tables_panel_flow():
     """0.477 (the owner: «A aba de tabelas também deve ser gerenciada pelo painel lateral, mas a tabela deve ser gerada
-    na tela e não no rodapé… copiar o revit a forma como cria os elementos e filtra as informações»): three walls; the
+    na tela e não no rodapé… copiar os programas BIM profissionais a forma como cria os elementos e filtra as informações»): three walls; the
     «Quantidades» module: the side panel «Tabelas» in the left column, its tree with «Paredes (3)»; a click on it: its
     tab over the canvas «Tabela — Paredes», three rows, its commands on the parameters' bar; Nova tabela…: the
-    Properties as Revit's (Campos / Filtro / Classificar/Agrupar; the fields available and scheduled side by side, → and
+    Properties as professional BIM programs' (Campos / Filtro / Classificar/Agrupar; the fields available and scheduled side by side, → and
     ←) — «Paredes por área», the volume taken away: the tab becomes it, the tree lists it; Duplicar and Apagar the
     copy; Exportar… as JSON for KazaFix Cost (its columns' keys and units, numbers as numbers); Ctrl+T closes the tab.
     Captured: 477_tabelas_painel.png."""
@@ -12224,16 +12224,16 @@ def tables_panel_flow():
 
 
 def table_cells_flow():
-    """0.478 (the owner: «A tela, deve ser em células como no excel e ter as ferramentas de união de células alinhamento,
-    desenho de bordas, cálculo como no excel… Os elementos da célula devem ser inseridas com o botão direito do rato e ou
+    """0.478 (the owner: «A tela, deve ser em células como nas folhas de cálculo e ter as ferramentas de união de células alinhamento,
+    desenho de bordas, cálculo como nas folhas de cálculo… Os elementos da célula devem ser inseridas com o botão direito do rato e ou
     botões no painel lateral»): three walls (5, 3 and 8 m); the «Paredes» list opened from the side panel; «Formatar
-    como no Excel»: a table of the project's, as a spreadsheet (lettered columns, a formula bar, Unir/N/I/Bordas… on
+    como no spreadsheets»: a table of the project's, as a spreadsheet (lettered columns, a formula bar, Unir/N/I/Bordas… on
     the parameters' bar); a title row (side panel ▸ Linhas), «Mapa de paredes — {projeto}» written in it through the
     formula bar, merged over the table's width (centred), bold, light yellow; an outline round the headings to the
     totals; a heading renamed in its cell; a note row, «Soma da coluna» in it under the lengths (=SOMA(D:D): 16) and
     «=D7*1,23» beside it (19,68); a fourth wall: 18 and 22,14 — the formulas still right; the volume's column taken away
     and put back (the formula follows its field); Ctrl+Z; Delete clears a note; the right button's menu; exported to
-    Excel (merged title, bold, yellow, =SUM(D3:D6)); put on a sheet as its grid. Captured: 478_tabela_celulas.png,
+    Spreadsheets (merged title, bold, yellow, =SUM(D3:D6)); put on a sheet as its grid. Captured: 478_tabela_celulas.png,
     478_tabela_na_folha.png."""
     import tempfile
     import openpyxl
@@ -12254,7 +12254,7 @@ def table_cells_flow():
     tp._open(tp.item_for("walls"))
     pump(400)
     listed = win.table_shown() and not sp.cell_bar.isVisible() and tp.make_button.isVisible()
-    tp.make_button.click()                               # Formatar como no Excel
+    tp.make_button.click()                               # Formatar como folha de cálculo
     pump(500)
     own = sp._own()
     made = own is not None and win.views.current() == ("table", "def:" + own.uid) and sp.cell_bar.isVisible() and \
@@ -12344,12 +12344,12 @@ def table_cells_flow():
     if menu is not None:
         menu.close()
     path = os.path.join(tempfile.mkdtemp(), "mapa.xlsx")
-    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (path, "Livro do Excel (*.xlsx)"))
+    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (path, "Livro XLSX (*.xlsx)"))
     ref = "def:" + sp._own().uid
     win.export_table(ref)
     pump(400)
     sheet = openpyxl.load_workbook(path).active if os.path.exists(path) else None
-    excel = sheet is not None and "A1:H1" in [str(r) for r in sheet.merged_cells.ranges] and \
+    xlsx = sheet is not None and "A1:H1" in [str(r) for r in sheet.merged_cells.ranges] and \
         str(sheet["A1"].value).startswith("Mapa de paredes") and sheet["A1"].font.b and \
         str(sheet["A1"].fill.fgColor.rgb).upper().endswith("FFF2CC") and \
         str(sheet["E8"].value) == "=SUM(E3:E6)" and sheet["E3"].value in (5, 5.0)
@@ -12375,12 +12375,12 @@ def table_cells_flow():
     win.set_module("project")
     win.open_view("3d", None)
     pump(300)
-    check("tabela_celulas_como_excel", listed and made and bar and titled and title and outlined and renamed and noted
-          and sum_ok and priced and more and gone and back and undone and cleared and right and excel and on_sheet,
+    check("tabela_celulas_como_folha_de_calculo", listed and made and bar and titled and title and outlined and renamed and noted
+          and sum_ok and priced and more and gone and back and undone and cleared and right and xlsx and on_sheet,
           "lista={} feita={} barra={} titulo={} {} contorno={} cabecalho={} notas={} soma={} preco={} mais={} "
-          "tirada={} reposta={} desfeito={} limpa={} menu={} excel={} folha={} | {} | {}".format(
+          "tirada={} reposta={} desfeito={} limpa={} menu={} xlsx={} folha={} | {} | {}".format(
               listed, made, bar, titled, title, outlined, renamed, noted, sum_ok, priced, more, gone, back, undone,
-              cleared, right, excel, on_sheet, menu_texts[:12], layout().cells.get("T:0:name")))
+              cleared, right, xlsx, on_sheet, menu_texts[:12], layout().cells.get("T:0:name")))
 
 
 def room_program_manager_flow():
@@ -12840,7 +12840,7 @@ def view_formats_flow():
     """0.369 — (after dxf_flow: the house in its plan, its façades dimensioned) the view in SVG and in DWG, from the
     same command (Home ▸ Export ▸ Export view): the SVG at the view's scale in millimetres, the walls cut filled, the
     dimensions' values as texts (painted back, to be looked at: 369_vista_svg.png); typed without an extension with
-    the DWG type chosen, a DWG (AutoCAD 2018) by the ODA File Converter, read back: the cut walls' layer and the
+    the DWG type chosen, a DWG (CAD programs 2018) by the ODA File Converter, read back: the cut walls' layer and the
     dimensions there. The house is left as it was (title_templates_flow goes on with it)."""
     import shutil
     import tempfile
@@ -12870,7 +12870,7 @@ def view_formats_flow():
         painter.end()
         image.save(os.path.join(OUT, "369_vista_svg.png"))
     plain = os.path.join(folder, "planta")
-    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (plain, "Desenho DWG do AutoCAD (*.dwg)"))
+    QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (plain, "Desenho DWG dos programas de CAD (*.dwg)"))
     win.act_dxf.trigger()
     pump(600)
     if dwg.converter() is None:
@@ -15381,7 +15381,7 @@ def offset_flow():
 
 
 def faces_alone_flow():
-    """0.310 — As SketchUp: a 3 × 2 rectangle, Offset 0,2 inside. Selecionar: a click on the middle picks just it,
+    """0.310 — As 3D modelling programs: a 3 × 2 rectangle, Offset 0,2 inside. Selecionar: a click on the middle picks just it,
     one on the frame just the frame (its four strips), a second click its edges too, a third the whole sketch;
     Delete on the middle takes it out (Ctrl+Z back). Push/Pull −0,3 on the middle: a tray open on top; Ctrl tapped
     («criar sólido») and again: a closed box under the frame. The middle picked and moved 0,1: the frame follows."""
@@ -15424,7 +15424,7 @@ def faces_alone_flow():
     said = "4,16" in win.last_message
     shot("310_face_selecionada.png")
     pump(700)                                            # (a new click, not a double one)
-    # (0.459: a click within a few pixels of a polygon's side picks that side, as SketchUp's edges — the frame's strip,
+    # (0.459: a click within a few pixels of a polygon's side picks that side, as 3D modelling programs' edges — the frame's strip,
     # 0,2 m, a few pixels across with the whole sketch in view: seen nearer first, as a person would)
     vp.zoom_box((np.array((0.8, 1.6, 0.0)), np.array((1.6, 2.4, 0.0))))
     pump(300)
@@ -16365,7 +16365,7 @@ def moments_flow():
     pump(300)
     vp.zoom_extents()
     pump(200)
-    win.set_discipline("analyze")                          # (0.482: the structure's analysis in Analyze, as Revit's)
+    win.set_discipline("analyze")                          # (0.482: the structure's analysis in Analyze, as in professional BIM programs)
     pump(100)
     in_ribbon = win.act_moments in win.ribbon_actions()
     analysis = win.show_moments(True)
@@ -17140,7 +17140,7 @@ def structure_design_flow():
     shot("163_armaduras_raio_x.png")
     style("shaded")
     exported = os.path.exists(csv_path) and "Pos." in open(csv_path, encoding="utf-8-sig").read()
-    # (0.370) as an Excel workbook: the counts and lengths numbers (they were written as text), the totals after them
+    # (0.370) as an XLSX workbook: the counts and lengths numbers (they were written as text), the totals after them
     import openpyxl
     book = win.export_rebar_schedule(csv_path[:-4] + ".xlsx")
     sheet = openpyxl.load_workbook(book).active if book else None
@@ -18526,7 +18526,7 @@ def param_surface_flow():
 
 def properties_layout_flow():
     """0.396 (the owner, with a capture of a stair's Properties: «melhorar a organização da propriedade e visibilidade
-    dos parâmetros»): a stair chosen — its groups in Revit's order (constraints and dimensions first, identification
+    dos parâmetros»): a stair chosen — its groups in professional BIM programs' order (constraints and dimensions first, identification
     after, the IFC data last, its set's name beside «Dados IFC»); no name cut: each row as tall as its name needs in
     its column (two lines); the divider dragged: that share kept for the next element; a group folded by hand: folded
     for the next element too (opened again: open). Captured: 396_propriedades_organizadas.png."""
@@ -18734,7 +18734,7 @@ def properties_types_flow():
 
 
 def paint_flow():
-    """0.391 (the owner: «já tem o comando de pintura, quero que seja com fluxo como do SketchUp»): B — the Paint
+    """0.391 (the owner: «já tem o comando de pintura, quero que seja com fluxo como dos programas de modelação 3D»): B — the Paint
     bucket, the Materials Browser in front; Tinta terracota clicked in it (one click); the south wall's outer face
     clicked: that face painted, seen in its colour; Ctrl + click on the east wall: all of it sage green; Alt + click on
     the south face: the bucket takes the terracotta back; Esc: Select, the Properties back. Captured: 391_pintura.png."""
@@ -19513,7 +19513,7 @@ def splat_flow():
     bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], bim_actions.wall_frame(doc, walls[0]),
                             2.0, -1)
     pump(300)
-    win.set_discipline("view")                           # (0.182; 0.482: the render in View, as Revit's)
+    win.set_discipline("view")                           # (0.182; 0.482: the render in View, as in professional BIM programs)
     pump(100)
     in_menu = win.act_splat in win.ribbon_actions()
     path = os.path.join(OUT, "casa_splat.ply")
@@ -20744,7 +20744,7 @@ def context_bar_flow():
     vp.set_selection(set())
     pump(100)
     wall.height, wall.reference = bim_actions.WALL_HEIGHT, "axis"     # (as the next flows expect them)
-    # (0.450–0.454: Offset, Chain and Radius beside the location line, as on Revit's Options Bar)
+    # (0.450–0.454: Offset, Chain and Radius beside the location line, as on professional BIM programs' Options Bar)
     check("barra_contextual", fields == ["type", "shape", "height", "reference", "offset", "chain", "radius", "storey"]
           and chosen and in_step
           and menu_follows and copy and selected,
@@ -20964,7 +20964,7 @@ def footer_flow():
         fifty.trigger()
         pump(200)
         scaled = doc.view_settings(plan).scale == 50 and win.scale_button.text() == "1:50" and win.scale_button.isEnabled()
-        # (0.445) the detail level beside the scale, as Revit's: Coarse, then Fine again
+        # (0.445) the detail level beside the scale, as in professional BIM programs: Coarse, then Fine again
         levels = {a.data(): a for a in win.detail_button.menu().actions()}
         levels["coarse"].trigger()
         pump(200)
@@ -23801,16 +23801,16 @@ def gltf_flow():
     stl = win.export_model(os.path.join(folder, "casa.stl"), "all", scale=100)
     other = obj is not None and os.path.exists(os.path.join(folder, "casa.mtl")) and stl is not None and \
         "1:100" in win.last_message
-    import openskp                                                          # (0.350: SketchUp and Rhino)
+    import openskp                                                          # (0.350: other 3D modelling programs)
     import rhino3dm
     skp = win.export_model(os.path.join(folder, "casa.skp"), "all")
     skp_ids = {i.attribute_dictionaries.get("ArqSynth", {}).get("GlobalId")
                for i in openskp.SkpFile(skp).parse().root.instances} if skp else set()
-    rhino = win.export_model(os.path.join(folder, "casa"), "all")           # (no extension: the GLB's)
+    f3dm = win.export_model(os.path.join(folder, "casa"), "all")           # (no extension: the GLB's)
     model3dm = win.export_model(os.path.join(folder, "casa.3dm"), "all")
     rh_ids = {o.Attributes.GetUserString("GlobalId") for o in rhino3dm.File3dm.Read(model3dm).Objects} \
         if model3dm else set()
-    cad = set(walls) <= skp_ids and set(walls) <= rh_ids and rhino is not None and rhino.endswith(".glb")
+    cad = set(walls) <= skp_ids and set(walls) <= rh_ids and f3dm is not None and f3dm.endswith(".glb")
     # (0.371) USDZ for augmented reality: typed without an extension, the USDZ type chosen; read back with USD
     from pxr import Usd, UsdGeom
     QtWidgets.QFileDialog.getSaveFileName = staticmethod(
@@ -23848,7 +23848,7 @@ def wall_continue_flow():
     vp.set_selection({first})
     pump(200)
     a, b, _t = doc.ifc.wall_axis(first)
-    # (0.528) by default dots (Revit's): its end dragged stays on the axis — 4 m → 5 m, pulled a bit off it
+    # (0.528) by default dots (professional BIM programs'): its end dragged stays on the axis — 4 m → 5 m, pulled a bit off it
     dots = [np.asarray(p) for p in vp.grips[0]]
     shown_dots = len(dots) == 2 and not vp.grips[2] and np.allclose(dots[1], b)
     drag([at(b), at(np.array((5.0, 0.4, 0.0)))])
@@ -24293,7 +24293,7 @@ def wall_relations_flow():
         move(at(gap[1]), 3)
         move(np.array(at(gap[1])) + vp._dim_frame(gap[0])[1] * np.array(8.0), 1)        # over its value
         picked = win.tool._hover is gap[0]
-        # on its line, beside its value (0.446: the value sits on the line's middle, as Revit's; a click on it types)
+        # on its line, beside its value (0.446: the value sits on the line's middle, as in professional BIM programs; a click on it types)
         move(at(np.asarray(gap[0].a, dtype=float) + (np.asarray(gap[0].b, dtype=float)
                                                       - np.asarray(gap[0].a, dtype=float)) * 0.15), 3)
         under = (vp.temp_dim_icon_at(*mouse) is not None, vp.temp_dim_at(*mouse) is not None,
@@ -24425,7 +24425,7 @@ def door_plan_flow():
         if space:
             key(Qt.Key.Key_Space)
             move(at(np.array((x + 0.01, -0.05, 0.0))), 1)
-        args = getattr(vp, "_tdim_args", None)            # (0.404) Revit's dimensions to the walls on each side
+        args = getattr(vp, "_tdim_args", None)            # (0.404) professional BIM programs' dimensions to the walls on each side
         hover.append(len(args[0]) if args else 0)
         if len(hover) == 1:
             shot("404_porta_a_inserir.png")
@@ -25350,7 +25350,7 @@ def copy_array_flow():
 
 
 def small_fixes_flow():
-    """0.325 — What the sweep of the ribbon found. Delete with nothing selected asks what to delete (as Revit's):
+    """0.325 — What the sweep of the ribbon found. Delete with nothing selected asks what to delete (as in professional BIM programs):
     a wall clicked, Delete again — gone; Pavimento acima on the only storey says so, with «Novo pavimento»; «Sapatas
     sob pilares» with no column says there are none, with the Column tool; the access ramp's step with no terrain
     names the ramp (it said «Plataforma»)."""
@@ -25499,7 +25499,7 @@ def view_tools_flow():
 
 
 def pick_flow():
-    """0.322 — A command short of its elements asks for them (as Revit's pick) instead of refusing. «Ligar o topo» with
+    """0.322 — A command short of its elements asks for them (as professional BIM programs' pick) instead of refusing. «Ligar o topo» with
     nothing selected: the Select tool, the green balloon «Clique nas paredes e pilares…», «Escolhidos: 0»; a click on a
     wall takes it in, on another too, on the first again takes it out (and again in); a click on the slab (not a wall)
     is let go and said; Enter: «Agora clique na laje…», the walls kept; a click on the slab: done — both walls follow
@@ -25611,8 +25611,8 @@ def pick_flow():
 
 def environments_flow():
     """0.182 (the environments of 0.84 before): the header's disciplines — Massing and studies shows the sketch
-    tools (no walls), Ctrl+3 Structure's (grid, beam; Ctrl+6 in 0.298–0.481, Revit's order since 0.482), a click on
-    the Annotate tab the dimensions and the symbols (0.482: the plan in View ▸ Create, as Revit's); a tool's key works
+    tools (no walls), Ctrl+3 Structure's (grid, beam; Ctrl+6 in 0.298–0.481, professional BIM programs' order since 0.482), a click on
+    the Annotate tab the dimensions and the symbols (0.482: the plan in View ▸ Create, as in professional BIM programs); a tool's key works
     in any of them (W in Annotate); kept for next time; Home has the file's commands; the menus hidden, the
     navigation in the status bar; the header shows the project's name."""
     from arqbim.ui import ribbon
@@ -27088,7 +27088,7 @@ def compare_options_flow():
 
 
 def drag_elements_flow():
-    """0.427 (the owner, of the Hestia: «gostei de poder simplesmente selecionar e pegar qualquer elemento e arrastar
+    """0.427 (the owner, of the open-source BIM programs: «gostei de poder simplesmente selecionar e pegar qualquer elemento e arrastar
     para reposicionar»): in the T2 house's plan, with Selecionar, the button pressed on the east wall (not chosen
     before) and dragged 1 m to the right: it moves (about 1 m — the snaps may take it a little), the front and back
     walls joined to it at the corners stretch with it; one Ctrl+Z puts all back. Pressed on the wall, dragged, Esc:
@@ -27160,7 +27160,7 @@ def drag_elements_flow():
 
 
 def paper_pens_flow():
-    """0.428 (the Hestia's walls in plan, «à nossa maneira»): the T2 house's plan — the cut's outline with the cut pen
+    """0.428 (the open-source BIM programs' walls in plan, «à nossa maneira»): the T2 house's plan — the cut's outline with the cut pen
     (0,50 mm of paper at the view's scale and this zoom: wider than the seams between the plaster and the block and
     than the hatch, 0,10 mm, at least 1 px); zoomed in four times, the outline wider; zoomed far out, the hatch and the
     seams left out (a grey smudge else); «Linhas finas»: all 1 px. Captured: 428_canetas.png, 428_canetas_perto.png,
@@ -27210,7 +27210,7 @@ def paper_pens_flow():
 
 
 def type_section_flow():
-    """0.429 (Aprender com o Hestia, passo 3): Gerenciar ▸ Tipos on the 20 cm wall — its section drawn (3 layers);
+    """0.429 (Aprender com o open-source BIM programs, passo 3): Gerenciar ▸ Tipos on the 20 cm wall — its section drawn (3 layers);
     the block typed 25 cm: the section 29 cm at once, before applying; the block made the structure: the core marked;
     OK: applied and closed (both walls 29 cm), one Ctrl+Z back. «Onde se usa»: the two walls chosen. Apagar, in use: they
     become «Parede alvenaria 15 cm» and the 20 cm type goes — one Ctrl+Z puts all back. Captured: 429_tipo_corte.png."""
@@ -27292,7 +27292,7 @@ def type_section_flow():
 
 
 def quick_properties_flow():
-    """0.430 (Aprender com o Hestia, passo 4): a wall chosen — its length typed «3,50+0,15»: 3,65 m; ↑ in the field:
+    """0.430 (Aprender com o open-source BIM programs, passo 4): a wall chosen — its length typed «3,50+0,15»: 3,65 m; ↑ in the field:
     3,66 m written, Enter: 3,66 m; its thickness «0,20 m» with the «tipo» tag, which opens its type in the type editor;
     its type's fire rating «REI 60», the wall's own «REI 90»: a «↺» beside it, which puts the type's back."""
     from arqbim.ifc import catalog
@@ -27358,7 +27358,7 @@ def quick_properties_flow():
 
 
 def model_warnings_flow():
-    """0.431 (Aprender com o Hestia, passo 5): the T2 house of Cabo Verde, its footer «CTE ✗ 2 ⚠ 1»; a wall drawn over
+    """0.431 (Aprender com o open-source BIM programs, passo 5): the T2 house of Cabo Verde, its footer «CTE ✗ 2 ⚠ 1»; a wall drawn over
     its front wall: two warnings more (both walls) — «⚠ 3» —, the strip says «Paredes sobrepostas…», the panel lists
     them under «Modelo»; Ctrl+Z: as before. Captured: 431_avisos_modelo.png."""
     from arqbim.ifc import catalog

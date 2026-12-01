@@ -1,7 +1,7 @@
 """Coordination notes (Phase 4, step 4): BCF topics — "this beam crosses the duct", with where
 one was looking, the elements concerned, a picture and the comments that followed — read from
 and written to .bcfzip files with bcf-client (LGPL-3.0, the owner's go-ahead of 2026-10-21), the
-format Revit, ArchiCAD, Solibri and BIMcollab exchange. BCF 2.1 and 3.0 are read; 2.1 is written
+format other programs and BIMcollab exchange. BCF 2.1 and 3.0 are read; 2.1 is written
 (the one every program reads).
 
 Positions are in the IFC's own (real-world) coordinates, as BCF wants them; the window brings

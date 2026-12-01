@@ -131,7 +131,7 @@ def wand(obstacles, point, reach="interior", gap=rooms.GAP):
     """The magic wand: the outline of a slab where `point` is, between the walls and columns (their plans).
 
     interior: between the walls' inner faces (as the room; a column inside leaves a hole);
-    exterior: each side out to the outer face of the wall along it (under the walls round it, as Revit's floor
+    exterior: each side out to the outer face of the wall along it (under the walls round it, as professional BIM programs' floor
     by picked walls at their outer faces — the wall across to the next room: under its whole thickness), no
     holes. A shapely Polygon, or None when the point is not inside closed walls."""
     region = rooms.region(obstacles, point, gap)

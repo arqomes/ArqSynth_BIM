@@ -1,4 +1,4 @@
-"""(0.646) The projects open in the window (docs/PLANO-PROJETOS-ABERTOS.md, step 2), as Revit's: one in front — the
+"""(0.646) The projects open in the window (docs/PLANO-PROJETOS-ABERTOS.md, step 2), as in professional BIM programs: one in front — the
 window's document holds it, its views on screen —, the others waiting behind, each parked whole (Document.park: its
 IFC, elements, views, sheets, undo and redo) with what the window showed of it (its view tabs and cameras, its
 selection), to come back as it was left. Only the project in front is ever changed; the ones behind are read (their

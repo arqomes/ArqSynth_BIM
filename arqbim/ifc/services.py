@@ -600,7 +600,7 @@ class ServicesMixin:
     def free_end_near(self, point, kind, z_hint, reach):
         """(0.136) The free end of a pipe / duct of this kind within `reach` of `point` in plan, at whatever
         height (the one nearest `z_hint`): (its GlobalId, the end (3,)) — a run goes on from there, at its
-        height, as in Revit — or None."""
+        height, as in professional BIM programs — or None."""
         cls = SEGMENT[kind][0]
         p = np.asarray(point, dtype=float)[:2]
         best = None

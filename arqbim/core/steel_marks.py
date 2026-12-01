@@ -1,7 +1,7 @@
-"""(0.500) Part marks of the steel pieces — DetailCraft's rule (one mark for pieces that are the same: section, grade,
+"""(0.500) Part marks of the steel pieces — steel detailing programs' rule (one mark for pieces that are the same: section, grade,
 cut length to the millimetre, how their ends are cut and coped) with a prefix by what the piece is, as the drawings
 in Portugal write them (P pilar, V viga, CV contraventamento, M madre, E elemento, Ch chapa) — and, better than
-DetailCraft's, kept: a piece keeps the mark it has while it stays the same as the others of that mark; a new piece, or
+Steel detailing programs', kept: a piece keeps the mark it has while it stays the same as the others of that mark; a new piece, or
 one that changed, gets the first number free of its prefix. Pure Python."""
 
 import re
@@ -78,7 +78,7 @@ def _turned(cuts, copes, ext, variant):
 
 
 def shape_signature(cuts, copes, ext, symmetric):
-    """How a piece's ends are cut, the same for two pieces that are one turned (DetailCraft's turnover: a symmetric
+    """How a piece's ends are cut, the same for two pieces that are one turned (steel detailing programs' turnover: a symmetric
     section — an I, a tube — any of the four ways; another only as it is)."""
     variants = (0, 1, 2, 3) if symmetric else (0,)
     return min(_turned(cuts, copes, ext, v) for v in variants)

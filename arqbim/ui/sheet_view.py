@@ -193,7 +193,7 @@ class SheetCanvas(QtWidgets.QWidget):
 
     def mouseDoubleClickEvent(self, event):
         """On the title block: fill it in. (0.238) On a label moved by hand: back to its place. (0.470) With the
-        middle button: the whole sheet again (as Revit's)."""
+        middle button: the whole sheet again (as in professional BIM programs)."""
         if event.button() == QtCore.Qt.MouseButton.MiddleButton:
             self.fit_all()
             return

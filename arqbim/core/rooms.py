@@ -1,4 +1,4 @@
-"""Rooms (0.99), as Revit's: a click inside walls finds the room — the free part of the plan, between the walls
+"""Rooms (0.99), as in professional BIM programs: a click inside walls finds the room — the free part of the plan, between the walls
 and columns of a storey, that holds the point ("magic wand"). Pure geometry (shapely, which IfcOpenShell already
 needs: BSD-3).
 

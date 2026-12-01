@@ -1,7 +1,7 @@
 """(0.320) The seams between elements of one material, left out of what is seen: where two elements' faces lie in one
 plane, turned the same way and of the same material — two walls of a type in a row, a wall going on as the one above
 it; (0.352) a wall's end and the face of the wall it turns the corner to, its plaster going round —, an edge of one in
-the middle of their faces joined is not drawn (as Revit cleans up joined walls); where the material changes, it stays. In the 3D view, the elevations and sections on screen, and on the sheets. Only the drawing:
+the middle of their faces joined is not drawn (as a professional BIM program cleans up joined walls); where the material changes, it stays. In the 3D view, the elevations and sections on screen, and on the sheets. Only the drawing:
 each element keeps its own shape. Pure NumPy and shapely; the elements near one found by a grid of boxes, so an edit
 looks only round itself."""
 

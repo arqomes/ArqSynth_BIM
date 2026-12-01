@@ -1,19 +1,19 @@
 """The materials (0.89; 0.468: a panel of the column, no longer a window apart — the owner: «A aba materiais eu quero
 que fique antes da aba biblioteca, e deve ser semelhante à biblioteca. a janela flutuante de criação e configuração dos
 materiais deve ser redesenhada. Vai ter a aba editar/criar para esse efeito. tudo deve ser feito na coluna e nada de
-janela flutuante nesse caso»). Two tabs, as SketchUp's Materials panel:
+janela flutuante nesse caso»). Two tabs, as 3D modelling programs' Materials panel:
 
-- «Selecionar»: the project's materials — the catalogue's and its own — as pictures (a cube each, as SketchUp's, or a
-  sphere, as D5 Render's: ui/material_thumbs.py), by family and searched, small, medium, large or listed; one click
-  paints with it (the Paint bucket on: SketchUp's), a double click edits it; New, Duplicate, Delete (only an unused one
+- «Selecionar»: the project's materials — the catalogue's and its own — as pictures (a cube each, as in 3D modelling programs, or a
+  sphere, as in render programs: ui/material_thumbs.py), by family and searched, small, medium, large or listed; one click
+  paints with it (the Paint bucket on: 3D modelling programs'), a double click edits it; New, Duplicate, Delete (only an unused one
   of the project's).
 - «Editar»: the material chosen — its name and category (what it is drawn with where cut, kept as the IFC material's
   category), then, each a part that folds:
-  - «Na vista» (3D, elevations; 0.314, as Revit's graphics): the surface — a foreground and a background pattern, each
+  - «Na vista» (3D, elevations; 0.314, as professional BIM programs' graphics): the surface — a foreground and a background pattern, each
     in its colour —, the shading colour and the transparency;
   - «Em corte» (plans, sections): a foreground and a background pattern (none: the category's pattern in the project's
     graphic style);
-  - «Realista» (the realistic render; 0.468, as D5 Render's material editor — core/pbr.py): its kind (standard, glass,
+  - «Realista» (the realistic render; 0.468, as render programs' material editor — core/pbr.py): its kind (standard, glass,
     water, light, cloth) and a quick finish; its base colour, roughness, metallic, reflection, clear coat, a cloth's
     sheen, refraction, emission, each picture (texture) it may have — base colour, normal (relief), roughness,
     metallic, height, ambient occlusion, opacity, emission — and how they lie on the faces (their size in metres,
@@ -55,7 +55,7 @@ KEY = QtCore.Qt.ItemDataRole.UserRole            # a material's key — (0.471) 
 WEB_ROW = QtCore.Qt.ItemDataRole.UserRole + 1    # (0.471) a web one's row (model/material_web.rows)
 SOURCES = ("project", "web")                     # (0.471) the project's materials; Poly Haven's free textures
 POLYHAVEN_LIST = "polyhaven_textures.json"
-# (0.468) the realistic controls each kind shows (as D5's: a glass no metal, a light its emission…)
+# (0.468) the realistic controls each kind shows (as in render programs: a glass no metal, a light its emission…)
 SHOWN = {"standard": {"base", "roughness", "metallic", "specular", "clearcoat", "normal", "height", "ao", "opacity"},
          "glass": {"base", "roughness", "ior", "normal"},
          "water": {"base", "roughness", "ior", "normal"},
@@ -648,7 +648,7 @@ class MaterialEditor(QtWidgets.QWidget):
         form.addWidget(cut)
         self.hatch.currentIndexChanged.connect(lambda _i: self._changed())
 
-        # «Realista» (0.468), as D5 Render's
+        # «Realista» (0.468), as in render programs
         real = _Section(t("matp.section.real"), "realista")
         form.addWidget(real)
         self._real_rows = {}
@@ -935,7 +935,7 @@ class MaterialEditor(QtWidgets.QWidget):
         list_mode = self.view == "list"
         align = QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter if list_mode else \
             QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop
-        if self.painting:                       # (0.391: «Sem pintura» first — the paint taken off; SketchUp's Default)
+        if self.painting:                       # (0.391: «Sem pintura» first — the paint taken off; 3D modelling programs' Default)
             item = QtWidgets.QListWidgetItem(self._no_paint(), t("paint.none"))
             item.setData(KEY, "")
             item.setToolTip(t("tip.matp.no_paint"))
@@ -1036,7 +1036,7 @@ class MaterialEditor(QtWidgets.QWidget):
         return True
 
     def _clicked(self, item):
-        """(0.468) One click: the Paint bucket takes it (SketchUp's) — (0.471) a web texture fetched first, made a
+        """(0.468) One click: the Paint bucket takes it (3D modelling programs') — (0.471) a web texture fetched first, made a
         material of the project."""
         if item is None:
             return

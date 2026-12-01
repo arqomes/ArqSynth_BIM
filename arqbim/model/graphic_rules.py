@@ -1,6 +1,6 @@
 """Graphic rules (Phase 4, step 1): colour the elements by what they are — IFC class, type,
-storey, material, outside or inside, fire rating, or any property in the file — as ArchiCAD's
-graphic overrides and Revit's view filters do. Each value gets a colour; a legend says which.
+storey, material, outside or inside, fire rating, or any property in the file — as in professional BIM programs
+graphic overrides and professional BIM programs' view filters do. Each value gets a colour; a legend says which.
 The colours are a way of looking at the model: nothing is written to the IFC.
 """
 

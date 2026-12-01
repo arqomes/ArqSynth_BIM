@@ -1,4 +1,4 @@
-"""(0.319) Choosing a fill pattern as Revit does: a button showing the pattern chosen (its sample and its name) — in the
+"""(0.319) Choosing a fill pattern as a professional BIM program does: a button showing the pattern chosen (its sample and its name) — in the
 materials window's Surface and Cut, in a view style's hatches by category —; clicked, a window with every pattern's
 sample, large, the drafting ones (measured on paper) and the model ones (measured on the building) apart, and «None»,
 «New…» and «Edit…» (the fill patterns' window, when the program has given one: EDITOR)."""

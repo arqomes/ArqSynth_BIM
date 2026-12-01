@@ -1,5 +1,5 @@
 """Editing straight walls (0.104), mixed into IfcModel: split a wall in two, and trim / extend two walls to the
-corner where their axes meet (Revit's Split Element and Trim/Extend to Corner).
+corner where their axes meet (professional BIM programs' Split Element and Trim/Extend to Corner).
 
 Split: the part after the point is a copy of the wall (its type, properties, base and top), so both keep what
 the wall was; each door, window or opening stays with the part it is in (none may be cut by the split); the
@@ -84,7 +84,7 @@ class WallEditMixin:
         return new.GlobalId
 
     def split_wall_gap(self, guid, s, gap):
-        """(0.300, Revit's Split with Gap) The wall split `s` m from its start with a gap `gap` m wide centred there:
+        """(0.300, professional BIM programs' Split with Gap) The wall split `s` m from its start with a gap `gap` m wide centred there:
         both parts end square at the gap's sides, not joined to each other. Refused when a door, a window or an
         opening would be in the gap, or a part would be too short. Returns the new part's GlobalId."""
         wall, _ = self._require(guid, "wall")
@@ -103,7 +103,7 @@ class WallEditMixin:
         return new
 
     def trim_extend_wall(self, guid, boundary, keep):
-        """(0.300, Revit's Trim/Extend to a boundary) A straight wall trimmed or extended to where its axis crosses the
+        """(0.300, professional BIM programs' Trim/Extend to a boundary) A straight wall trimmed or extended to where its axis crosses the
         boundary wall's axis line, keeping the side of the point clicked on it (plan): its end on the other side goes
         to the crossing (its joint there let go). Met on the boundary's side: a T, stopped at its face; at its end: a
         corner (unless that end is another corner's); past its ends: on its line, not joined. Returns True when
@@ -250,7 +250,7 @@ class WallEditMixin:
         return found
 
     def unjoin_end(self, guid, end):
-        """A wall's joint at its "start" / "end" let go (0.105, as Revit's Disallow Join): it stays where it is,
+        """A wall's joint at its "start" / "end" let go (0.105, as professional BIM programs' Disallow Join): it stays where it is,
         but no longer follows the wall it met. Returns how many joints went."""
         wall, _ = self._require(guid, "wall")
         gone = 0
@@ -262,7 +262,7 @@ class WallEditMixin:
         return gone
 
     def flip_wall(self, guid):
-        """(0.299, Revit's flip arrows) A wall turned inside out about its axis: its layers in the other order — what
+        """(0.299, professional BIM programs' flip arrows) A wall turned inside out about its axis: its layers in the other order — what
         was on one face is on the other (an insulation outside comes inside) —, its body, joints, finishes, doors and
         windows as they are. Its layer set usage's sense and offset change (its own: one shared is made its own
         first). Refused for a wall with no layers."""
@@ -301,7 +301,7 @@ class WallEditMixin:
         return float((pa - cross)[:2] @ out[0][:2]), float((pb - cross)[:2] @ out[1][:2])
 
     def join_free_ends(self, guids):
-        """(0.299, Revit's Allow Join) The ends of these walls joined to nothing joined again to the wall they reach,
+        """(0.299, professional BIM programs' Allow Join) The ends of these walls joined to nothing joined again to the wall they reach,
         as drawing them there would (core/walls.find_joint: within half a thickness) — at its end, a corner; at its
         side, a T — and the corner made. The walls looked at are their storey's. Returns the walls changed."""
         changed = []
@@ -357,7 +357,7 @@ class WallEditMixin:
         return None
 
     def set_corner(self, guid, end, style):
-        """(0.301, Revit's Wall Joins) The corner at a wall's end made another way: "butt" — this wall runs through, the
+        """(0.301, professional BIM programs' Wall Joins) The corner at a wall's end made another way: "butt" — this wall runs through, the
         other stops at its face — or "mitre". Right-angle corners of straight walls only (at other angles they are
         mitred anyway). The way is kept on the joint (a mitre: its Name), so that it stays when the walls move.
         Returns the corner's other wall."""
@@ -389,7 +389,7 @@ class WallEditMixin:
         return other
 
     def fillet_walls(self, a, keep_a, b, keep_b, radius, spec, height, name, lang="pt", storey=None):
-        """(0.452, Revit's «Fillet Arc») Walls a and b trimmed / extended to where an arc of `radius`, tangent to their
+        """(0.452, professional BIM programs' «Fillet Arc») Walls a and b trimmed / extended to where an arc of `radius`, tangent to their
         axes on the side of each where it was picked (`keep_*`, plan points), touches them — their joints at those
         ends let go — and a curved wall of the type `spec` along that arc, joined to both. Returns the new wall."""
         from ..core.fillet import fillet
@@ -455,7 +455,7 @@ class WallEditMixin:
 
     def refillet_wall(self, guid, radius):
         """(0.459, the owner: «Selecionei um arco na parede, mas não tem cota temporária para ajustar») A fillet's
-        curved wall made again with `radius`, as Revit's: still tangent to the two straight walls at its ends — they are
+        curved wall made again with `radius`, as in professional BIM programs: still tangent to the two straight walls at its ends — they are
         trimmed or extended to where the new arc touches them, its centre along their corner's bisector —, joined to
         them again; its doors and windows kept on it. False when it is not a fillet's (fillet_ends)."""
         from ..core.fillet import fillet

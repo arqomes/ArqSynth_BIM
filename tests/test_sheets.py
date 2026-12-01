@@ -2,7 +2,7 @@
 (paper, how it stands, its title block) given to several at once, one undo step; the navigator's Folhas tab, last
 («Colocar a opção de filtro da folha também no rodapé… deve ficar última aba»); a sheet's properties in the
 Properties panel with «Editar tipo…» and its own window («A edição do tipo da folha e propriedades devem ficar na
-coluna de propriedade. E a edição numa janela própria que abre como no revit»); zoom on the sheet («permitir zoom na
+coluna de propriedade. E a edição numa janela própria que abre como nos programas BIM profissionais»); zoom on the sheet («permitir zoom na
 folha»)."""
 
 import os

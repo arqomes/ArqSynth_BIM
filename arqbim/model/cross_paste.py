@@ -1,9 +1,9 @@
-"""(0.650) Copiar e colar entre projetos (docs/PLANO-PROJETOS-ABERTOS.md, step 6), as Revit's: elements copied in a
+"""(0.650) Copiar e colar entre projetos (docs/PLANO-PROJETOS-ABERTOS.md, step 6), as in professional BIM programs: elements copied in a
 project (Ctrl+C) come into the one in front, in the same place — each with its shape, its properties, its materials,
 its type, the openings in it and (a wall's) the doors and windows in them —, then the window lets them follow the
 cursor (Ctrl+V) or leaves them there (Colar no mesmo lugar). Each goes on the storey of the same name here, else the
 one at the same level, else the active one. A type named as one of this project's: this project's is kept and the
-element made of it (as Revit's — the owner's choice, said: «N tipos com o mesmo nome: ficaram os deste projeto»).
+element made of it (as in professional BIM programs — the owner's choice, said: «N tipos com o mesmo nome: ficaram os deste projeto»).
 The project copied from is only read. One undo step. IfcOpenShell's append_asset copies each element; its GlobalIds,
 and those of its openings and relations, are new ones (pasted twice, two copies)."""
 

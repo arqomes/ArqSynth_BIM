@@ -1,14 +1,14 @@
-# Plano — estrutura fluida (aprender com o Hestia)
+# Plano — estrutura fluida (aprender com um programa BIM de código aberto)
 
-Data: 2026-11-15. Estudo do Hestia (github.com/engdennylsonsantos-cloud/Hestia, MIT): `docs/01-ARQUITETURA.md`,
+Data: 2026-11-15. Estudo dos programas BIM de código aberto (github.com/engdennylsonsantos-cloud/programas BIM de código aberto, MIT): `docs/01-ARQUITETURA.md`,
 `docs/02-MODELO-BIM.md`, `docs/desempenho/*`, `apps/web/src/editor/fluxoEdicao.ts`, `resolucaoAssincrona.ts`,
 `interacaoAtiva.ts`, `packages/render/src/gpu/*`.
 
-## 1. Porque o Hestia é fluido
+## 1. Porque um programa BIM de código aberto é fluido
 
 A linguagem conta pouco. Contam seis regras de organização.
 
-| # | Regra do Hestia | Como funciona |
+| # | Regra dos programas BIM de código aberto | Como funciona |
 |---|---|---|
 | H1 | **O modelo guarda só decisões do utilizador** | Pontos, tipo, nível, deslocamentos, parâmetros. Nada derivado é gravado (altura final, contorno das junções, área). Os dados são simples (JSON). O IFC é só exportação. |
 | H2 | **Cada edição sabe o que alcança** | Um comando devolve «elementos alterados + níveis afetados» (`calcularAlteracao`, `niveisAfetados`). Um grafo de dependências (parede ← abertura, piso ← parede) marca só os dependentes como «sujos». |
@@ -24,7 +24,7 @@ mudança testada A/B (antes e depois, lado a lado).
 
 | Regra | ArqSynth | Consequência |
 |---|---|---|
-| H1 | **O IFC vivo é a fonte de verdade** (`ifc/model.py`, `Document.ifc`). Cada edição escreve entidades IFC numa transação. Os parâmetros ficam em psets (`ArqSynth_Parametros`; `_set_params` chama sempre `get_psets`). A forma 3D é uma representação IFC que o kernel OpenCascade do IfcOpenShell triangula. | Cada clique paga: escrever IFC + ler psets + triangular sólidos com o kernel (o passo mais caro). O que no Hestia é «mudar um número» aqui é «reescrever um sólido IFC». |
+| H1 | **O IFC vivo é a fonte de verdade** (`ifc/model.py`, `Document.ifc`). Cada edição escreve entidades IFC numa transação. Os parâmetros ficam em psets (`ArqSynth_Parametros`; `_set_params` chama sempre `get_psets`). A forma 3D é uma representação IFC que o kernel OpenCascade do IfcOpenShell triangula. | Cada clique paga: escrever IFC + ler psets + triangular sólidos com o kernel (o passo mais caro). O que num programa BIM de código aberto é «mudar um número» aqui é «reescrever um sólido IFC». |
 | H2 | **24 passos fixos em cada edição** (`IfcCommand.do`, `model/document.py:444`): 19 `follow_*` + `update_spaces`, `update_external`, `fill_ifc_data`… Vários varrem o ficheiro inteiro, seja qual for a edição: revestimentos, bancadas, fornos, sapatas, perfis, espaços, divisões com shapely. | Mudar uma janela faz recalcular as bancadas da cozinha. O custo cresce com cada versão nova (cada função nova acrescenta um `follow_`) e com o tamanho do projeto. |
 | H3 | **Tudo síncrono na thread da interface.** Só a abertura do ficheiro corre noutra thread. O desenho fantasma existe ao arrastar (bom). Mas o clique final faz IFC + follow-ups + triangulação + hachuras + painéis de seguida, com o rato parado à espera. | O «gasgalo» que se sente no clique. |
 | H4 | Lotes por piso + classe + marca, até 30 000 triângulos (`render/batches.py`). Bom princípio, mas **um lote sujo reconstrói-se inteiro**. E a cada edição `apply_storey_view()` refaz grelha, lote, divisões, imagens, CAD, nuvens, curvas de nível, recorte e hachuras de corte. As hachuras (`_show_cut_hatches`) recalculam-se com shapely sobre **todos** os elementos visíveis. | Uma parede mexida faz refazer o piso visível quase todo. |
@@ -36,7 +36,7 @@ Em 0.587: selecionar custava 60–180 ms, por causa do painel de Propriedades.
 
 ## 3. O que NÃO resolve
 
-- **Reescrever em Rust/TypeScript.** O pesado já é C++ (OpenCascade, IfcOpenShell, shapely/GEOS, wgpu). O Hestia é
+- **Reescrever em Rust/TypeScript.** O pesado já é C++ (OpenCascade, IfcOpenShell, shapely/GEOS, wgpu). Um programa BIM de código aberto é
   rápido porque não chama esse trabalho a cada clique, não por ser TypeScript.
 - **Threads de Python** para trabalho em Python: o GIL faz com que disputem o mesmo núcleo (já medido em 0.328).
   Para correr de verdade em paralelo é preciso **outro processo**, ou funções C que libertem o GIL (o iterador do
@@ -45,11 +45,11 @@ Em 0.587: selecionar custava 60–180 ms, por causa do painel de Propriedades.
 ## 4. Proposta — três fases, cada uma medida antes e depois
 
 ### Fase 0 — Régua (1 versão)
-- Cenários sintéticos como os do Hestia: 1, 5 e 20 pisos com ~100 paredes cada, portas, janelas, lajes e revestimentos
+- Cenários sintéticos como os dos programas BIM de código aberto: 1, 5 e 20 pisos com ~100 paredes cada, portas, janelas, lajes e revestimentos
   (`scripts/benchmark.py` passa a gerá-los).
 - Medir: abrir; inserir porta / janela / parede; mover parede; selecionar; orbitar; zoom em planta.
 - Metas: **clique → imagem ≤ 50 ms**; selecionar ≤ 30 ms; órbita/zoom ≤ 16 ms; e nada disto cresce com o nº de pisos.
-- Sonda no programa (como o `?perf=1` do Hestia): uma linha no rodapé com o tempo de cada passo da última edição.
+- Sonda no programa (como o `?perf=1` dos programas BIM de código aberto): uma linha no rodapé com o tempo de cada passo da última edição.
 
 ### Fase 1 — Cada edição só toca o que alcança (H2 + H5), sem mudar o formato
 1. **Porteiro dos follow-ups.** Cada `follow_*` declara de que classes depende (`depends_on = {"IfcWall", "IfcOpening…"}`).
@@ -82,15 +82,15 @@ Risco: o IFC continua na thread principal (um `ifcopenshell.file` não se partil
 processo de cálculo só o elemento serializado (a sua representação ou os seus parâmetros).
 
 ### Fase 3 — Modelo próprio, IFC derivado (H1) — decisão grande, só com o seu acordo
-O passo que o Hestia deu desde o primeiro dia. Paredes, lajes, aberturas e coberturas passam a ser dados simples
+O passo que um programa BIM de código aberto deu desde o primeiro dia. Paredes, lajes, aberturas e coberturas passam a ser dados simples
 (parâmetros + pontos) num modelo do ArqSynth. A geometria calcula-se a partir deles. O IFC escreve-se em segundo
 plano e ao gravar, já não em cada clique.
-- **A favor:** o clique deixa de escrever IFC e de chamar o kernel. É o único caminho para ficar «como o Hestia» em
+- **A favor:** o clique deixa de escrever IFC e de chamar o kernel. É o único caminho para ficar «como os programas BIM de código aberto» em
   projetos grandes.
 - **Contra:** mexe no coração do programa. Os ~50 mixins de `ifc/` passam a ser «exportadores». O desfazer muda (hoje
   usa o histórico do IfcOpenShell). E a promessa «dados IFC preenchidos em cada elemento» passa a ser cumprida na
   gravação. Faz-se classe a classe, começando pela parede, com as duas vias a dar o mesmo resultado (testes de
-  igualdade, como o Hestia fez com o caminho `instanciar: false`).
+  igualdade, como os programas BIM de código aberto fez com o caminho `instanciar: false`).
 - Só faz sentido decidir depois de medir o que as Fases 1–2 já ganharam.
 
 ## 4-A. Linha de base (0.596, 2026-11-15, WSL/OpenGL, RTX 3050)
@@ -147,7 +147,7 @@ Janela real, edifício médio (0.596 → 0.597):
    segura o GIL: em várias tarefas não ganha nada (medido: 41 ms em série, 42–46 ms em 4–8 tarefas). Saídas:
    - um processo de cálculo à parte (Fase 2);
    - ou a malha das paredes simples feita por nós (extrusão − caixas dos vãos, com o `manifold3d` já instalado),
-     com testes de igualdade contra o kernel. É a ideia H1 do Hestia, a começar pela parede.
+     com testes de igualdade contra o kernel. É a ideia H1 dos programas BIM de código aberto, a começar pela parede.
 2. **Edições de grupo:** `element_frame` triangula a parede inteira só para a medir (181× = ~1 s). Calcular a
    moldura a partir dos parâmetros da parede.
 3. **`update_external`** ainda 45–57 ms. O que pesa: `kind_of` e `placement` de todos os elementos do piso. Num

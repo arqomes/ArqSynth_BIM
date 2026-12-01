@@ -1,4 +1,4 @@
-"""Spot heights (0.156, Phase 7, step 3 — as Revit's spot elevation): a mark drawn in a view (an annotation of kind
+"""Spot heights (0.156, Phase 7, step 3 — as professional BIM programs' spot elevation): a mark drawn in a view (an annotation of kind
 "spot") whose text is worked out whenever it is drawn, so it is always the model's — in a plan, the height of the
 highest surface under it that the plan sees (a terrain, a slab, a step: under its cut); in a section or an
 elevation, the height of the point clicked. Written as architects do: "+12,35", "-1,20", "±0,00"."""

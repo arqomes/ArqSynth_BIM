@@ -1,4 +1,4 @@
-"""BIM groups (Revit's "model groups"), mixed into IfcModel.
+"""BIM groups (professional BIM programs' "model groups"), mixed into IfcModel.
 
 A set of elements placed several times (an apartment, a bathroom). Each
 placement is an IfcGroup (IfcRelAssignsToGroup); the copies of one group share

@@ -1,4 +1,4 @@
-"""(0.329) Export ▸ Image of the view, as Revit's «Exportar imagem»: how wide it is — Full HD, 2K, 4K, an A4 or A3 sheet
+"""(0.329) Export ▸ Image of the view, as professional BIM programs' «Exportar imagem»: how wide it is — Full HD, 2K, 4K, an A4 or A3 sheet
 across at 300 ppp, the window's own width, or typed —, its height from the view's proportion (what is seen is what is
 exported), and its background: the view's, white, or transparent (PNG only). The window draws it
 (Viewport.render_image) and writes it (save_image)."""

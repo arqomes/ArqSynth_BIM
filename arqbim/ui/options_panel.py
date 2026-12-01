@@ -1,5 +1,5 @@
 """(0.615) The «Variantes» panel (Gerenciar ▸ Variantes; chapter E of docs/PLANO-RECURSOS-EM-FALTA.md): the project's
-design options as Revit's — each set with its options, the main one marked ★, the one being edited in bold — and what
+design options as in professional BIM programs — each set with its options, the main one marked ★, the one being edited in bold — and what
 to do with them, in plain buttons:
 
 - Novo conjunto…: a set («Cozinha») with its options A and B; what is selected goes in A, the main one;

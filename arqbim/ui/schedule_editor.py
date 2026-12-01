@@ -3,7 +3,7 @@ name and category, the columns it shows (ticked, in the order dragged), its form
 expression of the number columns: "length * height"), its filters (a column, how, a value), the column it is
 sorted by (and which way) and the one it is grouped by.
 
-(0.477, the owner: «seria bom copiar o revit a forma como cria os elementos e filtra as informações») As Revit's
+(0.477, the owner: «seria bom copiar os programas BIM profissionais a forma como cria os elementos e filtra as informações») As professional BIM programs'
 «Propriedades da tabela», in tabs: Campos — «Selecionar campos disponíveis em» (the category), a search over the
 names, «Campos disponíveis» and «Campos tabelados (na ordem)» side by side with the buttons between them (→ add, ←
 take away, ↑ ↓ the order, fx a calculated value); Filtro; Classificar/Agrupar."""

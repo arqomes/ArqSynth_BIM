@@ -1,4 +1,4 @@
-"""Faces closed by new lines with the loose lines already drawn (0.373), as SketchUp makes them whatever chain each
+"""Faces closed by new lines with the loose lines already drawn (0.373), as a 3D modelling program makes them whatever chain each
 line was drawn in: an arc ending on two lines, a line closing an outline drawn before, a freehand loop. One undo
 step: the new lines go in, the loops become a face sketch (one per plane, its faces sharing their edges), and the
 lines on a loop leave the loose-line sketches they were in (the rest stay lines; a curve that lost pieces is a curve

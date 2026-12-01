@@ -1,6 +1,6 @@
 """Lista de armaduras (0.166): the bar schedule read from the IFC — each position (equal bars of one diameter, shape
 and length) of each member: how many, how long each, its shape code, the total length, the weight; the totals by
-diameter and the whole weight. Exported to CSV (Excel opens it as it is). A double-click selects the set."""
+diameter and the whole weight. Exported to CSV (a spreadsheet opens it as it is). A double-click selects the set."""
 
 from PySide6 import QtCore, QtWidgets
 

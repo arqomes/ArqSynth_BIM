@@ -1191,7 +1191,7 @@ def quantities(parts):
 
 
 def write_csv(path, parts, title=""):
-    """The cut list (one row a part, then the summary by family), «;» between columns (opens in Excel)."""
+    """The cut list (one row a part, then the summary by family), «;» between columns (opens in spreadsheets)."""
     import csv
     head = ["Etiqueta", "Peça", "Tipo", "Qtd", "Comprimento (m)", "Largura (m)", "Prof/Altura (m)", "Espessura (m)",
             "Área (m2)", "Raio curv. (m)", "Aviso"]

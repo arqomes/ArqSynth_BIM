@@ -20,7 +20,7 @@ class MaterialSpec:
     color: tuple           # RGB 0..1, used for the IFC surface style and the viewport (0.314: its shading colour)
     density: float = None        # kg/m³ (Pset_MaterialCommon.MassDensity), 0.89
     conductivity: float = None   # W/(m·K) (Pset_MaterialThermal.ThermalConductivity), 0.89
-    # (0.314) its graphics, as Revit's: each pattern (core.patterns key, "#rrggbb") or None. Its surface: a foreground
+    # (0.314) its graphics, as in professional BIM programs: each pattern (core.patterns key, "#rrggbb") or None. Its surface: a foreground
     # and a background pattern (tiles, bricks…) and how clear it is (0 opaque … 1 clear); its cut: a foreground and a
     # background pattern — both None: the project's graphic style's, by its category (as until 0.313)
     surface_fg: tuple = None
@@ -61,7 +61,7 @@ class TypeSpec:
     pile_length: float = 0.0   # …how long (m)
     shape: str = None          # a column's / beam's section (0.97): None a rectangle, "circle", "L", "T"…
     web: float = None          # …an L's / a T's legs' thickness (m)
-    # (0.334) each layer's function (LAYER_FUNCTIONS), as Revit's — its priority where elements meet; () or None for
+    # (0.334) each layer's function (LAYER_FUNCTIONS), as in professional BIM programs — its priority where elements meet; () or None for
     # a layer: chosen by the program (the thickest is the structure)
     functions: tuple = ()
     # (0.346) a wall type's own masonry for Eurocode 6 — (units, group, fb N/mm², mortar), core/ec6's — or None: the
@@ -89,7 +89,7 @@ class TypeSpec:
 # the kinds a sketch box can be classified as (pipes and ducts are only drawn)
 CLASSIFIABLE = ("wall", "slab", "column", "beam", "footing")
 
-# (0.334) a layer's function in its type, as Revit's (Structure [1], Substrate [2], Thermal / air layer [3], Finish 1
+# (0.334) a layer's function in its type, as professional BIM programs' (Structure [1], Substrate [2], Thermal / air layer [3], Finish 1
 # [4], Finish 2 [5]): where two elements meet, a stronger layer goes on through the weaker ones of the other —
 # {function: (its strength in the joins of what is cut, 1 strongest — model/cut_joins.py —, IFC4's
 # IfcMaterialLayer.Priority, 0–100 higher stronger, and its Category)}

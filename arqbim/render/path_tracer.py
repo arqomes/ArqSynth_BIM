@@ -196,7 +196,7 @@ def _texture(mi, data):
 
 def look_material(mi, look, rgb):
     """(0.470) Mitsuba's material of a realistic look (core/pbr's, as render_scene keeps it: its pictures' files found)
-    in a colour (sRGB 0–1), as D5 Render's: principled — its base colour (its picture times its own colour, its
+    in a colour (sRGB 0–1), as in render programs: principled — its base colour (its picture times its own colour, its
     occlusion in it), roughness and metallic (their pictures, 50 % as they are), reflection, clear coat, sheen —; a
     glass (thin, or frosted when rough) or water (refracting); its relief (normal map, else its height map's); its
     opacity (a mask). Returns (bsdf, emitter or None: a light one shines)."""

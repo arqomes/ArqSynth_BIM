@@ -1,10 +1,10 @@
-"""Temporary dimensions (0.61), as Revit's: dimensions shown while drawing (the length and
+"""Temporary dimensions (0.61), as in professional BIM programs: dimensions shown while drawing (the length and
 the angle of what is drawn, the distance from the point it starts from) and on the element
 selected (a wall's length and its distances to the walls round it, a door's distances to the
 wall ends, a line's length), whose value can be clicked and typed over. Pure numpy: what a
 dimension is and the lines it is drawn with.
 
-(0.361) Drawn as the owner's Blender addon draws them (ArqSynth Modeler, «wall_dimensions»): open arrows, the line
+(0.361) Drawn as the owner's 3D program addon draws them (ArqSynth Modeler, «wall_dimensions»): open arrows, the line
 dashed (whole while its value is typed over), the extension lines going on past it; a wall's relations to the walls
 round it — across to the nearest parallel wall on each side, along beyond each free end to the first wall there —
 measured from axis to axis or from face to face (the owner, 2026-11-02: «não aparece a relação da parede com outras
@@ -30,22 +30,22 @@ TOUCH = 1e-3         # walls closer than this touch (joined): no relation betwee
 SAME_FLOOR = 1.0     # walls whose bases are this close are on the same floor
 ACROSS_AT = 0.2      # the relations across a wall are measured this far along the overlap (its length's value is in
 #                      the middle)
-# (0.446) how they look — the owner, with Revit's pictures: «quero ter essa experiência no desenho como a do revit»:
-# "revit": thin lines with a small oblique cross on each end, the value beside the line on its far side (no box), the
+# (0.446) how they look — the owner, with professional BIM programs' pictures: «quero ter essa experiência no desenho como a dos programas BIM profissionais»:
+# "technical": thin lines with a small oblique cross on each end, the value beside the line on its far side (no box), the
 # angle a wide arc from a grey reference line, crossed at its ends; "addon": as 0.372 (open arrows, the value on a box)
-LOOK = {"name": "revit"}
+LOOK = {"name": "technical"}
 TICK_PX = 5.0        # (0.446) half a cross's stroke
 TEXT_GAP_PX = 3.0    # (0.446) between a dimension's line and its value
 REF_OVER = 1.45      # (0.446) an angle's reference line goes on this far past its arc (in radii)
 
 
-def revit():
-    """(0.446) Are they drawn as Revit's?"""
-    return LOOK["name"] == "revit"
+def technical():
+    """(0.446) Are they drawn as in professional BIM programs?"""
+    return LOOK["name"] == "technical"
 
 
 def _cross(p, d, n, size):
-    """The two strokes of a small oblique cross at p (Revit's tick): along d ± n, `size` from p each way."""
+    """The two strokes of a small oblique cross at p (professional BIM programs' tick): along d ± n, `size` from p each way."""
     u, v = (d + n) / math.sqrt(2.0), (d - n) / math.sqrt(2.0)
     return [(p - u * size, p + u * size), (p - v * size, p + v * size)]
 
@@ -132,7 +132,7 @@ def dim_segments(dim, world_per_px, dashed=False):
             segs.append((l1 + d * t0, l1 + d * min(t0 + on, length)))
     else:
         segs.append((l1, l2))
-    if revit():                                          # (0.446) a cross on each end, the value beside the line
+    if technical():                                          # (0.446) a cross on each end, the value beside the line
         segs += _cross(l1, d, n, TICK_PX * px) + _cross(l2, d, n, TICK_PX * px)
         if abs(dim.offset_px) > 1e-9:
             gap, over = GAP_PX * px, OVER_PX * px
@@ -157,12 +157,12 @@ def arc_segments(angle, world_per_px, steps=None):
     c, s0, n = (np.asarray(v, dtype=float) for v in (angle.center, angle.start, angle.normal))
     r = angle.radius_px * world_per_px
     s1 = np.cross(n, s0)
-    steps = steps or max(4, int(abs(angle.degrees) / (3 if revit() else 6)))
+    steps = steps or max(4, int(abs(angle.degrees) / (3 if technical() else 6)))
     pts = [c + r * (math.cos(math.radians(a)) * s0 + math.sin(math.radians(a)) * s1)
            for a in np.linspace(0.0, angle.degrees, steps + 1)]
     mid = math.radians(angle.degrees / 2)
     out = math.cos(mid) * s0 + math.sin(mid) * s1
-    if revit():                                          # (0.446) the reference line well past the arc, a cross on
+    if technical():                                          # (0.446) the reference line well past the arc, a cross on
         end = math.radians(angle.degrees)               # each of the arc's ends; the value just outside its middle
         d1 = math.cos(end) * s0 + math.sin(end) * s1
         crosses = _cross(pts[0], s0, s1, TICK_PX * world_per_px) + _cross(pts[-1], d1, np.cross(n, d1),

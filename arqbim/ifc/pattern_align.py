@@ -1,4 +1,4 @@
-"""(0.332) Model patterns (tiles, bricks…) aligned by hand on an element's faces, as Revit's Align on a pattern line:
+"""(0.332) Model patterns (tiles, bricks…) aligned by hand on an element's faces, as professional BIM programs' Align on a pattern line:
 each face's pattern moved and turned, kept in the element — ArqSynth_Parametros, AlinhamentoPadroes: JSON {face: [x,
 y, z, angle]}, the face named by its normal in the element's own frame, its pattern's origin a point in that frame
 (metres) and its angle in degrees about the face's normal —, so that it follows the element when it moves or turns.

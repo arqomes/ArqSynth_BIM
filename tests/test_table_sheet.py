@@ -1,4 +1,4 @@
-"""(0.478) A table of the project's own as a spreadsheet (model/table_sheet): its zones, formulas written as in Excel and
+"""(0.478) A table of the project's own as a spreadsheet (model/table_sheet): its zones, formulas written as in spreadsheets and
 kept by zone and field (still right when the model has more or fewer elements, or the columns change), merges, formats,
 borders, rows put and taken away, the project's data in a text, the workbook's formulas."""
 
@@ -216,16 +216,16 @@ class Formats(unittest.TestCase):
         self.assertEqual((back.top, back.bottom, back.cells, back.merges), (1, 1, layout.cells, [["T", 0, "name", 1, 2]]))
         self.assertNotIn("grid", schedules.def_to_dict(defn))       # (none: the file as older versions wrote)
 
-    def test_excel(self):
+    def test_xlsx(self):
         layout = ts.Layout(top=1, bottom=1)                         # (T1, H2, D3-5, S6, N7)
         _rows, geom = grid(layout)
         layout = write(layout, geom, "B7", "=ARRED(SOMA(B:B)*1,23;2)")
         layout = write(layout, geom, "C7", "=B6+C6")
         _rows, geom = grid(layout)
-        self.assertEqual(ts.to_excel(layout.cells["N:0:length"]["v"], geom), "=ROUND(SUM(B3:B5)*1.23,2)")
-        self.assertEqual(ts.to_excel(layout.cells["N:0:height"]["v"], geom), "=B6+C6")
-        self.assertIsNone(ts.to_excel("=[N9@length]", geom))         # (a row not there)
-        self.assertIsNone(ts.to_excel("=[N1@area]", geom))           # (a field not there)
+        self.assertEqual(ts.to_xlsx(layout.cells["N:0:length"]["v"], geom), "=ROUND(SUM(B3:B5)*1.23,2)")
+        self.assertEqual(ts.to_xlsx(layout.cells["N:0:height"]["v"], geom), "=B6+C6")
+        self.assertIsNone(ts.to_xlsx("=[N9@length]", geom))         # (a row not there)
+        self.assertIsNone(ts.to_xlsx("=[N1@area]", geom))           # (a field not there)
 
 
 if __name__ == "__main__":

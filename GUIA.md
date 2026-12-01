@@ -129,7 +129,7 @@ Criar, abrir e gravar projetos; exportar; ajuda.
 2. **Novo** (Ctrl+N) e depois **Abrir…** (Ctrl+O) o ficheiro que guardou: volta como estava.
 3. **Ligar um desenho DXF/DWG…** com `planta_cad.dxf`: as linhas ficam no chão, para desenhar por cima.
 4. Na planta (F4), **Exportar vista em PDF…** (Ctrl+P) e **Exportar imagem da vista…**: abra os ficheiros.
-5. **Exportar modelo 3D…** com «O modelo todo»: em GLB, abra-o no Blender ou num visualizador de glTF na internet (as peças por pavimento e categoria, com os materiais); em OBJ, no SketchUp; em STL a 1:100, no programa da impressora 3D.
+5. **Exportar modelo 3D…** com «O modelo todo»: em GLB, abra-o num programa de modelação 3D ou num visualizador de glTF na internet (as peças por pavimento e categoria, com os materiais); em OBJ, num programa de modelação 3D; em STL a 1:100, no programa da impressora 3D.
 6. **Ajuda** (F1): no separador «Procurar», escreva «parede» e clique em «Mostrar onde está».
 
 ### Início ▸ Projeto
@@ -170,7 +170,7 @@ Criar, abrir e gravar projetos; exportar; ajuda.
 
 #### Exportar vista (DXF, DWG, SVG)…
 
-- **O que faz:** O corte ou alçado que está à frente (senão, a planta do pavimento ativo) em DXF ou DWG para o AutoCAD e outros programas (em metros, cada tipo de linha na sua camada), ou em SVG para o Illustrator, o Inkscape e a internet (desenhado como nas folhas, à escala da vista). Escolhe-se no tipo, ao gravar.
+- **O que faz:** O corte ou alçado que está à frente (senão, a planta do pavimento ativo) em DXF ou DWG para um programa de CAD e outros programas (em metros, cada tipo de linha na sua camada), ou em SVG para um programa de desenho vetorial e a internet (desenhado como nas folhas, à escala da vista). Escolhe-se no tipo, ao gravar.
 - **Passos de teste (TESTAR.md):** 0.369 «A vista em DWG e em SVG»
 
 #### Exportar imagem da vista…
@@ -180,8 +180,8 @@ Criar, abrir e gravar projetos; exportar; ajuda.
 
 #### Exportar modelo 3D…
 
-- **O que faz:** O modelo em 3D: GLB (glTF) para o ArqSynth Presentation, a internet, o Blender, o Twinmotion — as peças por pavimento e categoria, os materiais e os dados de cada elemento —; SKP para o SketchUp e 3DM para o Rhino, com as mesmas etiquetas ou camadas, materiais e dados; OBJ para quase todos os programas 3D; STL para imprimir uma maqueta à escala; USDZ para a realidade aumentada no iPhone e no iPad (abre-se sozinho, e põe o modelo em cima da mesa).
-- **Passos de teste (TESTAR.md):** 0.371 «O modelo em USDZ (realidade aumentada)»; 0.350 «Exportar para o SketchUp e o Rhino»
+- **O que faz:** O modelo em 3D: GLB (glTF) para o ArqSynth Presentation, a internet, um programa de modelação 3D, um programa de render — as peças por pavimento e categoria, os materiais e os dados de cada elemento —; SKP e 3DM, com as mesmas etiquetas ou camadas, materiais e dados; OBJ para quase todos os programas 3D; STL para imprimir uma maqueta à escala; USDZ para a realidade aumentada no iPhone e no iPad (abre-se sozinho, e põe o modelo em cima da mesa).
+- **Passos de teste (TESTAR.md):** 0.371 «O modelo em USDZ (realidade aumentada)»; 0.350 «Exportar para um programa de modelação 3D»
 
 #### Para o ArqSynth Presentation…
 
@@ -246,7 +246,7 @@ Operações gerais de criação e edição geométrica.
 
 #### Colar nos pavimentos…  ·  tecla Ctrl+Shift+V
 
-- **O que faz:** O que copiou, no mesmo sítio, nos pavimentos que escolher (como o «Colar alinhado» do Revit).
+- **O que faz:** O que copiou, no mesmo sítio, nos pavimentos que escolher (como o «Colar alinhado» dos programas BIM profissionais).
 
 ### Modelagem ▸ Geometria
 
@@ -289,7 +289,7 @@ Operações gerais de criação e edição geométrica.
 
 - **Como se usa:** Selecione primeiro o que quer espelhar (ferramenta Selecionar) e volte a Espelhar.
 - **Teclas:** Dois cliques: o eixo de simetria · Ctrl: copiar · X / Y: bloquear o eixo · Esc: Selecionar
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»; 0.322 «Os comandos pedem o que lhes falta»; 0.289 «Gerador de portas e janelas»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»; 0.322 «Os comandos pedem o que lhes falta»; 0.289 «Gerador de portas e janelas»
 
 #### Alinhar
 
@@ -300,7 +300,7 @@ Operações gerais de criação e edição geométrica.
 #### Offset  ·  tecla F
 
 - **Como se usa:** Offset: clique numa face de um esboço ou numa linha (a cadeia dela; as linhas escolhidas antes, se as houver).
-- **Passos de teste (TESTAR.md):** 0.373 «Desenho livre como no SketchUp: uma linha sozinha, Offset, Arco, Linha livre, Bézier»; 0.206 «Offset de faces em L e Escala a partir do centro»
+- **Passos de teste (TESTAR.md):** 0.373 «Desenho livre como nos programas de modelação 3D: uma linha sozinha, Offset, Arco, Linha livre, Bézier»; 0.206 «Offset de faces em L e Escala a partir do centro»
 
 #### Escala
 
@@ -342,12 +342,12 @@ Operações gerais de criação e edição geométrica.
 #### Linha  ·  tecla L
 
 - **Como se usa:** Clique no primeiro ponto (no chão, numa face ou num ponto).
-- **Passos de teste (TESTAR.md):** 0.408 «Cotas interiores: alinham-se com a parede mais perto; Ctrl+clique acrescenta»; 0.405 «Cotas: arrastar com alinhamentos; tipo e ajustes nas Propriedades»; 0.373 «Desenho livre como no SketchUp: uma linha sozinha, Offset, Arco, Linha livre, Bézier»; 0.372 «A Linha fecha a face onde se fecha; as cotas temporárias novas»; 0.358 «A linha de corte editável»; 0.332 «Alinhar os padrões numa face»
+- **Passos de teste (TESTAR.md):** 0.408 «Cotas interiores: alinham-se com a parede mais perto; Ctrl+clique acrescenta»; 0.405 «Cotas: arrastar com alinhamentos; tipo e ajustes nas Propriedades»; 0.373 «Desenho livre como nos programas de modelação 3D: uma linha sozinha, Offset, Arco, Linha livre, Bézier»; 0.372 «A Linha fecha a face onde se fecha; as cotas temporárias novas»; 0.358 «A linha de corte editável»; 0.332 «Alinhar os padrões numa face»
 
 #### Arco  ·  tecla A
 
 - **Como se usa:** Arco: clique onde começa (no chão ou numa face).
-- **Passos de teste (TESTAR.md):** 0.436 «Fachada de vidro em arco e por face»; 0.375 «Arcos e curvas de Bézier no perfil da parede»; 0.373 «Desenho livre como no SketchUp: uma linha sozinha, Offset, Arco, Linha livre, Bézier»; 0.296 «Folhas de abrir dentro do arco»; 0.294 «Vãos em arco»
+- **Passos de teste (TESTAR.md):** 0.436 «Fachada de vidro em arco e por face»; 0.375 «Arcos e curvas de Bézier no perfil da parede»; 0.373 «Desenho livre como nos programas de modelação 3D: uma linha sozinha, Offset, Arco, Linha livre, Bézier»; 0.296 «Folhas de abrir dentro do arco»; 0.294 «Vãos em arco»
 
 #### Retângulo  ·  tecla R
 
@@ -357,17 +357,17 @@ Operações gerais de criação e edição geométrica.
 #### Círculo
 
 - **Como se usa:** Círculo (24 lados): clique no centro (no chão ou numa face).
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»; 0.485 «Etiquetas na interface do Presentation»; 0.410 «Contorno do piso como o perfil da parede; furos desenhados»; 0.383 «As prévias das paredes em volume»; 0.373 «Desenho livre como no SketchUp: uma linha sozinha, Offset, Arco, Linha livre, Bézier»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»; 0.485 «Etiquetas na interface do Presentation»; 0.410 «Contorno do piso como o perfil da parede; furos desenhados»; 0.383 «As prévias das paredes em volume»; 0.373 «Desenho livre como nos programas de modelação 3D: uma linha sozinha, Offset, Arco, Linha livre, Bézier»
 
 #### Linha livre
 
 - **Como se usa:** Linha livre: carregue onde começa (no chão ou numa face) e arraste; solte para acabar. Acabar onde começou fecha uma face.
-- **Passos de teste (TESTAR.md):** 0.373 «Desenho livre como no SketchUp: uma linha sozinha, Offset, Arco, Linha livre, Bézier»
+- **Passos de teste (TESTAR.md):** 0.373 «Desenho livre como nos programas de modelação 3D: uma linha sozinha, Offset, Arco, Linha livre, Bézier»
 
 #### Curva de Bézier
 
-- **Como se usa:** Bézier: clique nos pontos por onde a curva passa (fica suave sozinha, como no Blender). Arrastar: puxa a tangente à mão · Alt + clique: um canto.
-- **Passos de teste (TESTAR.md):** 0.411 «Curva de Bézier como no Blender»
+- **Como se usa:** Bézier: clique nos pontos por onde a curva passa (fica suave sozinha, como nos programas de modelação 3D). Arrastar: puxa a tangente à mão · Alt + clique: um canto.
+- **Passos de teste (TESTAR.md):** 0.411 «Curva de Bézier como nos programas de modelação 3D»
 
 #### Plano de trabalho
 
@@ -378,7 +378,7 @@ Operações gerais de criação e edição geométrica.
 #### Push/Pull  ·  tecla P
 
 - **Como se usa:** Clique numa face para a empurrar ou puxar (numa das faces escolhidas: todas juntas).
-- **Passos de teste (TESTAR.md):** 0.311 «Push/Pull em várias faces ao mesmo tempo»; 0.310 «Faces sozinhas e Push/Pull como no SketchUp»
+- **Passos de teste (TESTAR.md):** 0.311 «Push/Pull em várias faces ao mesmo tempo»; 0.310 «Faces sozinhas e Push/Pull como nos programas de modelação 3D»
 
 ### Modelagem ▸ Medir
 
@@ -389,7 +389,7 @@ Operações gerais de criação e edição geométrica.
 #### Cota  ·  tecla C
 
 - **Como se usa:** Cota: abra primeiro uma planta (F4), um corte ou um alçado — a cota fica nessa vista.
-- **Passos de teste (TESTAR.md):** 0.409 «Snaps da porta e da janela; cotas interiores com esquinas e com as duas paredes»; 0.408 «Cotas interiores: alinham-se com a parede mais perto; Ctrl+clique acrescenta»; 0.405 «Cotas: arrastar com alinhamentos; tipo e ajustes nas Propriedades»; 0.404 «Portas e janelas: o lado certo, a prévia e as cotas na planta»; 0.402 «Editar as cotas como no Revit»; 0.401 «A Cota manual como no Revit»
+- **Passos de teste (TESTAR.md):** 0.409 «Snaps da porta e da janela; cotas interiores com esquinas e com as duas paredes»; 0.408 «Cotas interiores: alinham-se com a parede mais perto; Ctrl+clique acrescenta»; 0.405 «Cotas: arrastar com alinhamentos; tipo e ajustes nas Propriedades»; 0.404 «Portas e janelas: o lado certo, a prévia e as cotas na planta»; 0.402 «Editar as cotas como nos programas BIM profissionais»; 0.401 «A Cota manual como nos programas BIM profissionais»
 
 ### Modelagem ▸ Criar
 
@@ -405,7 +405,7 @@ Operações gerais de criação e edição geométrica.
 #### Classificar como
 
 - **Escolhas:** Parede alvenaria 15 cm · Parede alvenaria 20 cm · Parede drywall 10 cm · Parede de betão armado 15 cm · Parede de betão armado 20 cm · Parede de betão armado 25 cm · Laje de concreto 12 cm · Laje de concreto 15 cm · Radier 30 cm · Pilar de concreto 20×20 · Pilar de concreto 30×30 · Pilar de concreto 20×50 · Pilar circular Ø30 · Pilar em L 40×40 (15) · Pilar em T 50×40 (15) · Pilar HEB 200 — S275 · Pilar SHS 150×150×8 — S355 · Viga de concreto 15×30 · Viga de concreto 20×40 · Viga de concreto 20×50 · Viga em T 60×50 (12) · Viga IPE 200 — S275 · Viga IPE 300 — S275 · Viga HEB 240 — S275 · Sapata 80×80×40 · Sapata 120×120×50 · Sapata corrida 50×30 · Bloco de 1 estaca 60×60×50 · Bloco de 2 estacas 150×60×60 · Bloco de 4 estacas 150×150×70
-- **Passos de teste (TESTAR.md):** 0.310 «Faces sozinhas e Push/Pull como no SketchUp»
+- **Passos de teste (TESTAR.md):** 0.310 «Faces sozinhas e Push/Pull como nos programas de modelação 3D»
 
 #### Materiais…
 
@@ -477,7 +477,7 @@ Elementos arquitetónicos: paredes, portas, janelas, coberturas, mobiliário.
 #### Perfil da cobertura
 
 - **O que faz:** Selecione uma cobertura sobre um retângulo e uma face plana desenhada (a secção, à medida real, de pé atravessada ou no chão): a cobertura passa a essa secção, ao meio do vão e com o ponto mais baixo à altura do beirado, corrida ao comprido.
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»; 0.251 «A cobertura com um perfil desenhado»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»; 0.251 «A cobertura com um perfil desenhado»
 
 #### Calha
 
@@ -488,13 +488,13 @@ Elementos arquitetónicos: paredes, portas, janelas, coberturas, mobiliário.
 
 - **Como se usa:** Clique numa cobertura onde fica o ralo. Esc: Selecionar.
 - **Teclas:** Clique: um ralo ali · Esc: Selecionar
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»; 0.482 «A fita organizada como a do Revit»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»; 0.482 «A fita organizada como a dos programas BIM profissionais»
 
 #### Teto
 
 - **Como se usa:** Teto contínuo (gesso cartonado) a 2,60 m: clique dentro das paredes de um ambiente. (Tab muda o contorno.)
 - **Teclas:** Tab: por ambiente → retângulo → polígono · X / Y: bloquear o eixo · Delete: apagar o último canto
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»
 
 #### Laje
 
@@ -574,7 +574,7 @@ Elementos arquitetónicos: paredes, portas, janelas, coberturas, mobiliário.
 #### Separador
 
 - **Como se usa:** Separador: clique onde começa a linha que divide dois ambientes sem parede.
-- **Passos de teste (TESTAR.md):** 0.536 «Ícones como os do Revit em todos os separadores»; 0.298 «A fita por disciplinas e o separador «Modificar | Paredes»»
+- **Passos de teste (TESTAR.md):** 0.536 «Ícones como os dos programas BIM profissionais em todos os separadores»; 0.298 «A fita por disciplinas e o separador «Modificar | Paredes»»
 
 #### Identificar
 
@@ -632,7 +632,7 @@ Elementos arquitetónicos: paredes, portas, janelas, coberturas, mobiliário.
 
 - **Como se usa:** Pintura (Tinta branca): escolha o material no Navegador de Materiais (à direita) e clique nas faces. Ctrl: o elemento todo (num esboço, as faces ligadas da mesma cor); Shift: substituir essa cor em todo o modelo; Alt: conta-gotas.
 - **Teclas:** Clique: a face · Ctrl: o elemento / as faces ligadas · Shift: substituir no modelo · Alt: conta-gotas · Esc: Selecionar
-- **Passos de teste (TESTAR.md):** 0.392 «Pintura nos esboços»; 0.391 «Pintura (como o balde do SketchUp)»
+- **Passos de teste (TESTAR.md):** 0.392 «Pintura nos esboços»; 0.391 «Pintura (como o balde dos programas de modelação 3D)»
 
 #### Painel perfurado
 
@@ -806,7 +806,7 @@ Vigas, paredes, pilares, lajes, fundações e a estrutura proposta de uma vez.
 #### Malha eletrossoldada
 
 - **O que faz:** Põe uma malha eletrossoldada nas lajes selecionadas (Ø e espaçamento, face inferior, superior ou as duas), cortada pelo contorno menos o recobrimento.
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»; 0.522 «Malhas eletrossoldadas (passo 9)»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»; 0.522 «Malhas eletrossoldadas (passo 9)»
 
 ### Estrutura ▸ Ligação
 
@@ -843,7 +843,7 @@ Vigas, paredes, pilares, lajes, fundações e a estrutura proposta de uma vez.
 #### Numerar peças
 
 - **O que faz:** Escreve as marcas nas peças de aço (P, V, CV, M, E, Ch): a mesma para as peças iguais; uma peça que não mudou guarda a sua.
-- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)»; 0.510 «Planta de montagem (estrutura metálica, passo 6)»; 0.500 «Marcas e listas da estrutura metálica (passo 5)»
+- **Passos de teste (TESTAR.md):** 0.535 «Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)»; 0.510 «Planta de montagem (estrutura metálica, passo 6)»; 0.500 «Marcas e listas da estrutura metálica (passo 5)»
 
 #### Exportar para fabrico
 
@@ -1039,7 +1039,7 @@ Vincular desenhos CAD e nuvens de pontos; importar imagens, modelos 3D, componen
 
 #### Importar modelo 3D…
 
-- **O que faz:** Traz um modelo 3D do SketchUp (SKP), do Rhino (3DM), em glTF / GLB, OBJ ou STL: como componente — mobiliário, equipamento, com as cores dos materiais, colocado com um clique e depois na biblioteca — ou como esboço, com as faces inteiras, para editar.
+- **O que faz:** Traz um modelo 3D SKP, 3DM, em glTF / GLB, OBJ ou STL: como componente — mobiliário, equipamento, com as cores dos materiais, colocado com um clique e depois na biblioteca — ou como esboço, com as faces inteiras, para editar.
 - **Passos de teste (TESTAR.md):** 0.351 «Importar modelos 3D»
 
 #### Imagens de fundo…
@@ -1180,12 +1180,12 @@ Cálculo da estrutura e os seus mapas; o Verificador (regulamentos), IFC e IDS.
 
 #### Lista de armaduras…
 
-- **O que faz:** A lista das armaduras do modelo por posição, com os totais; para Excel ou CSV.
+- **O que faz:** A lista das armaduras do modelo por posição, com os totais; para folhas de cálculo ou CSV.
 - **Passos de teste (TESTAR.md):** 0.523 «Malhas no mapa de armaduras (passo 9)»; 0.230 «As emendas dos varões compridos»; 0.229 «A dispensa de varões nas vigas»; 0.224 «A armadura superior das lajes sobre os apoios»; 0.166 «Verificação EC2 e armaduras»
 
 #### Quantidades da estrutura…
 
-- **O que faz:** O betão, a cofragem e o aço de cada elemento estrutural, e os totais; para Excel ou CSV.
+- **O que faz:** O betão, a cofragem e o aço de cada elemento estrutural, e os totais; para folhas de cálculo ou CSV.
 - **Passos de teste (TESTAR.md):** 0.167 «Quantidades da estrutura e memória de cálculo»
 
 #### Memória de cálculo…
@@ -1480,7 +1480,7 @@ Estilos gráficos, tema, render e apresentação, vistas (plantas, cortes, 3D), 
 
 #### Tramas por elemento…
 
-- **O que faz:** Dá aos elementos selecionados tramas próprias nesta vista — no corte e na superfície —, por cima das da categoria e dos materiais (como «Substituir gráficos na vista ▸ Por elemento» do Revit).
+- **O que faz:** Dá aos elementos selecionados tramas próprias nesta vista — no corte e na superfície —, por cima das da categoria e dos materiais (como «Substituir gráficos na vista ▸ Por elemento» dos programas BIM profissionais).
 - **Passos de teste (TESTAR.md):** 0.332 «Alinhar os padrões numa face»; 0.331 «Tramas por elemento numa vista»
 
 - **Imagens de fundo…** — o mesmo de Inserir ▸ Importar.
@@ -1506,7 +1506,7 @@ Estilos gráficos, tema, render e apresentação, vistas (plantas, cortes, 3D), 
 #### Render realista…
 
 - **O que faz:** A vista como se vê, numa imagem fotográfica: a luz do céu e do sol a ressaltar nas superfícies, sombras suaves, vidro. Corre à parte — pode continuar a trabalhar — e a imagem vai afinando.
-- **Passos de teste (TESTAR.md):** 0.524 «Navegador como o Outliner do Blender»; 0.343 «O render realista»
+- **Passos de teste (TESTAR.md):** 0.524 «Navegador como o Outliner dos programas de modelação 3D»; 0.343 «O render realista»
 
 #### Panorama 360°…
 
@@ -1633,9 +1633,9 @@ Estilos gráficos, tema, render e apresentação, vistas (plantas, cortes, 3D), 
 - **O que faz:** A paleta pedra do estudo de interface.
 - **Passos de teste (TESTAR.md):** 0.376 «Os temas à vista»; 0.374 «Ferramentas de arquitetura do addon; os temas do estudo»
 
-#### Azul · Revit
+#### Azul · programas BIM profissionais
 
-- **O que faz:** A paleta azul-acinzentada inspirada no Revit.
+- **O que faz:** A paleta azul-acinzentada inspirada num programa BIM profissional.
 - **Passos de teste (TESTAR.md):** 0.393 «Modelos, Fase 1 (o gestor e o modelo de fábrica)»
 
 #### Escuro
@@ -1655,13 +1655,13 @@ Estilos gráficos, tema, render e apresentação, vistas (plantas, cortes, 3D), 
 
 ### Visualizar ▸ Rato
 
-#### Botão do meio orbita (como no SketchUp)
+#### Botão do meio orbita (como nos programas de modelação 3D)
 
-- **O que faz:** O botão do meio do rato orbita; com Shift, desloca — como no SketchUp.
+- **O que faz:** O botão do meio do rato orbita; com Shift, desloca — como nos programas de modelação 3D.
 
-#### Botão do meio desloca (como no Revit)
+#### Botão do meio desloca (como nos programas BIM profissionais)
 
-- **O que faz:** O botão do meio do rato desloca; com Shift, orbita — como no Revit.
+- **O que faz:** O botão do meio do rato desloca; com Shift, orbita — como nos programas BIM profissionais.
 
 ---
 
@@ -1788,7 +1788,7 @@ Os modificadores das paredes selecionadas. Aparece quando se selecionam paredes 
 #### Editar perfil
 
 - **O que faz:** Desenhar o alçado da parede: empena, topo em degraus, recortes, arcos e curvas (também com duplo clique na parede)
-- **Passos de teste (TESTAR.md):** 0.536 «Ícones como os do Revit em todos os separadores»; 0.298 «A fita por disciplinas e o separador «Modificar | Paredes»»
+- **Passos de teste (TESTAR.md):** 0.536 «Ícones como os dos programas BIM profissionais em todos os separadores»; 0.298 «A fita por disciplinas e o separador «Modificar | Paredes»»
 
 #### Repor perfil
 
@@ -1820,7 +1820,7 @@ Os modificadores das paredes selecionadas. Aparece quando se selecionam paredes 
 #### Eixo a eixo
 
 - **O que faz:** As cotas da parede escolhida até às paredes à volta medem de eixo a eixo
-- **Passos de teste (TESTAR.md):** 0.536 «Ícones como os do Revit em todos os separadores»; 0.361 «A cota temporária: a relação com as outras paredes»
+- **Passos de teste (TESTAR.md):** 0.536 «Ícones como os dos programas BIM profissionais em todos os separadores»; 0.361 «A cota temporária: a relação com as outras paredes»
 
 #### Face a face
 

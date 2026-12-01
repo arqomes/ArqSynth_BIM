@@ -39,7 +39,7 @@ DEFAULTS = {
                   "label": "level_name", "colour": "", "in_3d": True,
                   "over": True},                       # (0.464) its line across the drawing (off: its sides only)
         # (0.591, the owner: «precisa de ter parâmetros do tamanho que deve ficar, quando dou zoom ele deve ir junto»)
-        # a room's tag, as Revit's: its name's height (mm on paper — at the view's scale on screen too), its area's,
+        # a room's tag, as in professional BIM programs: its name's height (mm on paper — at the view's scale on screen too), its area's,
         # what it says, in capitals or as written, bold or not, its colour ("": the drawing's ink)
         "room": {"text": 2.5, "area": 2.1, "content": "name_number_area", "case": "upper", "weight": "bold",
                  "colour": ""},

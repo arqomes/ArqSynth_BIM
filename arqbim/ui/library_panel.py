@@ -1,5 +1,5 @@
-"""(0.466) The Library panel — the components with their miniatures, as SketchUp's Components panel (the owner: «Nessa
-aba quero uma biblioteca mesmo dos componentes com miniaturas dos componentes assim como no Sketchup. Deve ser feita com
+"""(0.466) The Library panel — the components with their miniatures, as 3D modelling programs' Components panel (the owner: «Nessa
+aba quero uma biblioteca mesmo dos componentes com miniaturas dos componentes assim como nos programas de modelação 3D. Deve ser feita com
 as opções de visualização, biblioteca local e web. No futuro os criadores poderão vender componentes dentro desse
 ecossistema»). Not the Project Browser's list again: a grid of pictures.
 
@@ -49,7 +49,7 @@ class LibraryPanel(QtWidgets.QDockWidget):
         col = QtWidgets.QVBoxLayout(body)
         col.setContentsMargins(4, 4, 4, 4)
         col.setSpacing(4)
-        # where from (as SketchUp's «In Model», a local collection, 3D Warehouse) and how shown
+        # where from (as 3D modelling programs' «In Model», a local collection, 3D Warehouse) and how shown
         row = QtWidgets.QHBoxLayout()
         row.setSpacing(2)
         self.source_buttons = {}
@@ -496,7 +496,7 @@ class LibraryPanel(QtWidgets.QDockWidget):
             menu.addAction(t("libp.save"), lambda: self.on_save and self.on_save(kind[1]))
             menu.addAction(t("libp.select_copies"), lambda: self.on_select and self.on_select(kind[1]))
             others = self.open_projects() if self.open_projects is not None else []
-            if others and self.on_load_into is not None:              # (0.651, Revit's «Load into Project»)
+            if others and self.on_load_into is not None:              # (0.651, professional BIM programs' «Load into Project»)
                 load = menu.addMenu(t("libp.load_into"))
                 for project, name in others:
                     load.addAction(name, lambda p=project: self.on_load_into(p, kind[1]))

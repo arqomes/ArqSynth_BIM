@@ -1,4 +1,4 @@
-"""(0.450) The drawing shapes' icons, as Revit's «Draw» panel shows them (the owner: «no revit quando ativar comando de
+"""(0.450) The drawing shapes' icons, as professional BIM programs' «Draw» panel shows them (the owner: «nos programas BIM profissionais quando ativar comando de
 parede, piso, linha, ou qualquer outro que envolve desenhar, aparece essas opções que permite desenhar em retângulo,
 arco etc. … poderia ser em ícones para ocupar menos espaços»): small, drawn in code, one per shape a tool offers on the
 contextual bar — a line, a chain, a rectangle, a circle, arcs, a curve, by hand, a face picked, the magic wand, roof
@@ -123,7 +123,7 @@ def _arc_centre(p):
 
 
 def _poly_in(p):
-    """(0.456) Revit's «Inscribed Polygon»: a hexagon, its corners on the dashed circle."""
+    """(0.456) professional BIM programs' «Inscribed Polygon»: a hexagon, its corners on the dashed circle."""
     p.setPen(_pen(QtGui.QColor("#9a9a9a"), 1.2, (2, 2)))
     p.drawEllipse(QtCore.QPointF(16, 16), 12, 12)
     p.setPen(_pen(INK, 2.0))
@@ -132,7 +132,7 @@ def _poly_in(p):
 
 
 def _poly_out(p):
-    """(0.456) Revit's «Circumscribed Polygon»: a hexagon round the dashed circle, touching it."""
+    """(0.456) professional BIM programs' «Circumscribed Polygon»: a hexagon round the dashed circle, touching it."""
     p.setPen(_pen(QtGui.QColor("#9a9a9a"), 1.2, (2, 2)))
     p.drawEllipse(QtCore.QPointF(16, 16), 10.5, 10.5)
     p.setPen(_pen(INK, 2.0))
@@ -141,7 +141,7 @@ def _poly_out(p):
 
 
 def _ellipse(p):
-    """(0.456) Revit's «Ellipse»."""
+    """(0.456) professional BIM programs' «Ellipse»."""
     p.setPen(_pen(INK))
     p.drawEllipse(QtCore.QPointF(16, 16), 13, 8)
     p.setPen(_pen(INK, 1.2, (2, 2)))
@@ -150,7 +150,7 @@ def _ellipse(p):
 
 
 def _ellipse_part(p):
-    """(0.458) Revit's «Partial Ellipse»: half an ellipse on its dashed axis, its two ends clicked."""
+    """(0.458) professional BIM programs' «Partial Ellipse»: half an ellipse on its dashed axis, its two ends clicked."""
     p.setPen(_pen(INK, 1.2, (2, 2)))
     p.drawLine(QtCore.QPointF(3, 22), QtCore.QPointF(29, 22))
     p.setPen(_pen(INK))
@@ -159,7 +159,7 @@ def _ellipse_part(p):
 
 
 def _arc_tangent(p):
-    """(0.454) Revit's «Tangent End Arc»: a wall, and the arc leaving its end, tangent."""
+    """(0.454) professional BIM programs' «Tangent End Arc»: a wall, and the arc leaving its end, tangent."""
     p.setPen(_pen(QtGui.QColor("#9a9a9a"), 2.2))
     p.drawLine(QtCore.QPointF(4, 26), QtCore.QPointF(15, 26))
     p.setPen(_pen(INK))
@@ -284,7 +284,7 @@ def _keynote(p):
 
 
 def _pick(p):
-    """(0.451) Revit's «Pick Lines»: a line, lit, and the arrow picking it."""
+    """(0.451) professional BIM programs' «Pick Lines»: a line, lit, and the arrow picking it."""
     p.setPen(_pen(QtGui.QColor("#9a9a9a"), 1.4, (3, 2)))
     p.drawLine(QtCore.QPointF(3, 12), QtCore.QPointF(29, 12))
     p.setPen(_pen(BLUE, 2.6))
@@ -295,7 +295,7 @@ def _pick(p):
 
 
 def _fillet(p):
-    """(0.452) Revit's «Fillet Arc»: two lines and the arc between them."""
+    """(0.452) professional BIM programs' «Fillet Arc»: two lines and the arc between them."""
     p.setPen(_pen(QtGui.QColor("#9a9a9a"), 1.4, (3, 2)))
     p.drawLine(QtCore.QPointF(5, 26), QtCore.QPointF(5, 6))
     p.drawLine(QtCore.QPointF(5, 6), QtCore.QPointF(27, 6))

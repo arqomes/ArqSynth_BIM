@@ -573,7 +573,7 @@ def _moments(d):
     d.p.drawPath(path)
 
 
-def _mouse_revit(d):
+def _mouse_pan(d):
     _mouse(d)
     d.blue(1.4)
     d.arrow(3, 29, 3, 24, 2.5)
@@ -582,7 +582,7 @@ def _mouse_revit(d):
     d.arrow(29, 29, 24, 29, 2.5)
 
 
-def _mouse_sketchup(d):
+def _mouse_orbit(d):
     _mouse(d)
     d.blue(1.6).fill(None)
     d.p.drawArc(QtCore.QRectF(2, 18, 28, 12), 200 * 16, 140 * 16)
@@ -1006,7 +1006,7 @@ def _areas(d):
 
 DRAWN = {"wall_rect": _wall_rect, "wall_circle": _wall_circle, "wall_arc": _wall_arc, "wall_face": _wall_face,
          "wall_wand": _wall_wand, "rooms_identify": _rooms_identify, "areas": _areas,             # (0.374)
-         "theme_bege": _swatch("bege"), "theme_revit": _swatch("revit"), "theme_pedra": _swatch("pedra"),
+         "theme_bege": _swatch("bege"), "theme_ardosia": _swatch("ardosia"), "theme_pedra": _swatch("pedra"),
          "theme_escuro": _swatch("escuro"), "theme_grafite": _swatch("grafite"), "theme_studio": _theme_studio,
          "ai_install": _ai_install, "box": _box, "box_selection": _box_selection, "cad_links": _cad_links,
          "check_ids": _check_ids, "check_ifc": _check_ifc, "clashes": _clashes, "close_view": _close_view,
@@ -1027,8 +1027,8 @@ DRAWN = {"wall_rect": _wall_rect, "wall_circle": _wall_circle, "wall_arc": _wall
          "grid_generate": _grid_generate, "grid_settings": _grid_settings,
          "group_make": _group_make, "group_ungroup": _group_ungroup, "images": _images, "iso": _iso,
          "keynote_table": _keynote_table, "last_section": _last_section, "materials": _materials,
-         "missing_data": _missing_data, "moments": _moments, "mouse_revit": _mouse_revit,
-         "mouse_sketchup": _mouse_sketchup, "new_note": _new_note, "next_view": _next_view,
+         "missing_data": _missing_data, "moments": _moments, "mouse_pan": _mouse_pan,
+         "mouse_orbit": _mouse_orbit, "new_note": _new_note, "next_view": _next_view,
          "only_active": _only_active, "open_shared": _open_shared, "panels": _panels, "phase": _phase,
          "prev_view": _prev_view, "remove_electrical_proposal": _remove_electrical_proposal,
          "remove_water_proposal": _remove_water_proposal, "repeat": _repeat, "reserve_views": _reserve_views,

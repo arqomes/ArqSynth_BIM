@@ -1,4 +1,4 @@
-"""(0.648) Gerenciar ▸ Transferir normas do projeto — the window, as Revit's: «Copiar de:» (the other projects open,
+"""(0.648) Gerenciar ▸ Transferir normas do projeto — the window, as in professional BIM programs: «Copiar de:» (the other projects open,
 and a file on disk), the categories with their tick boxes — how many items each has there and how many this
 project has already —, Marcar todos / Nenhum, OK. What is done is model/transfer_standards.py's."""
 

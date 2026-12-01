@@ -183,7 +183,7 @@ class IfcDataMixin:
 
     def derived_data(self, element):
         """What the program knows of an element's standard set: {property: value} — its type's name as its
-        Reference (as Revit writes it)."""
+        Reference (as a professional BIM program writes it)."""
         out = {}
         type_ = _type_of(element)
         if type_ is not None and type_.Name:

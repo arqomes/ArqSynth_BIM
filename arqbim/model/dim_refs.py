@@ -1,4 +1,4 @@
-"""(0.399) What a dimension is taken to on a wall — Revit's «Preferência» of a dimension (the owner, 2026-11-05:
+"""(0.399) What a dimension is taken to on a wall — professional BIM programs' «Preferência» of a dimension (the owner, 2026-11-05:
 «precisa ter opção de cotar acabamento externo, núcleo da parede, eixos da parede etc.»):
 - the finish faces — the wall's outer and inner faces, as built (its plaster on);
 - the core's faces — its structure's (its layer whose function in its type is «Estrutura», else its thickest): the

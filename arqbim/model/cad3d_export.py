@@ -1,17 +1,17 @@
-"""(0.350) The model in Rhino's 3DM and in SketchUp's SKP — besides the GLB, OBJ and STL — from the same gathering
+"""(0.350) The model in 3DM and in SKP — besides the GLB, OBJ and STL — from the same gathering
 (model/gltf_export.gather: each element's faces by material):
 
-- **3DM** (rhino3dm, McNeel's openNURBS): each element a mesh per material, named after it, on its category's layer
+- **3DM** (rhino3dm, openNURBS): each element a mesh per material, named after it, on its category's layer
   inside its storey's («Térreo::Paredes», the category's colour), grouped when it has several materials; its data —
-  GlobalId, IFC class, type, storey, category — as the object's user text (Rhino's Properties ▸ Attribute User Text);
+  GlobalId, IFC class, type, storey, category — as the object's user text (3D modelling programs' Properties ▸ Attribute User Text);
   the materials named, with their colour, transparency and finish (shine, reflectivity), the objects shown in them.
-  Flat faces (a vertex shared only within a plane), metres, Z up, at the model's own coordinates (Rhino keeps
-  doubles). Version 6 of the format, which Rhino 6, 7 and 8 open.
-- **SKP** (OpenSKP: the format of SketchUp 2013–2020, which every SketchUp opens): each element a group named after
+  Flat faces (a vertex shared only within a plane), metres, Z up, at the model's own coordinates (a 3D modelling program keeps
+  doubles). Version 6 of the format, which 3D modelling programs 6, 7 and 8 open.
+- **SKP** (OpenSKP: the format of 3D modelling programs 2013–2020, which every a 3D modelling program opens): each element a group named after
   it, tagged with its storey and its category («Térreo - Paredes»: that format has no tag folders), its faces whole —
-  the triangles in one plane and touching joined into one face with its holes, so SketchUp draws the edges an
+  the triangles in one plane and touching joined into one face with its holes, so a 3D modelling program draws the edges an
   architect would and not the triangulation —, each its material on both sides; the element's data in the group's
-  attribute dictionary «ArqSynth». Inches inside (SketchUp's), Z up, at the model's own coordinates."""
+  attribute dictionary «ArqSynth». Inches inside (3D modelling programs'), Z up, at the model's own coordinates."""
 
 import numpy as np
 
@@ -24,7 +24,7 @@ NORMAL_STEP = 1e-5                      # two triangles one plane: their normals
 PLANE_STEP = 1e-6                       # (m) equal to these steps
 COLLINEAR = 1e-9                        # a loop's point on the straight line of its neighbours (sine of the angle)
 DICT = "ArqSynth"                       # the SKP groups' attribute dictionary
-RHINO_VERSION = 6
+F3DM_VERSION = 6
 
 
 def _byte(rgb, alpha=1.0):
@@ -226,7 +226,7 @@ def planar_faces(corners, welded=None, triangles=False):
 # ---------------------------------------------------------------------------------------------------- 3DM
 
 def write_3dm(path, elements, materials):
-    """A Rhino 3DM file: (elements, triangles)."""
+    """A 3D modelling programs 3DM file: (elements, triangles)."""
     import rhino3dm as rh
     if not any(len(c) for e in elements for c in e["parts"].values()):
         raise ValueError("empty")
@@ -301,7 +301,7 @@ def write_3dm(path, elements, materials):
             f.Objects.AddMesh(mesh, attr)
             triangles += len(c)
         count += 1
-    if not f.Write(path, RHINO_VERSION):
+    if not f.Write(path, F3DM_VERSION):
         raise OSError(path)
     return count, triangles
 
@@ -309,7 +309,7 @@ def write_3dm(path, elements, materials):
 # ---------------------------------------------------------------------------------------------------- SKP
 
 def write_skp(path, elements, materials):
-    """A SketchUp SKP file: (elements, triangles)."""
+    """A 3D modelling programs SKP file: (elements, triangles)."""
     import openskp
     if not any(len(c) for e in elements for c in e["parts"].values()):
         raise ValueError("empty")
@@ -342,7 +342,7 @@ def write_skp(path, elements, materials):
                     try:
                         g.add_face([inches[v] for v in outer], material=handles[k], back_material=handles[k],
                                    holes=[[inches[v] for v in h] for h in holes])
-                    except openskp.SkpWriteError:              # (not flat enough for SketchUp: its triangles)
+                    except openskp.SkpWriteError:              # (not flat enough for 3D modelling programs: its triangles)
                         g.add_face([inches[v] for v in outer], material=handles[k], back_material=handles[k],
                                    auto_triangulate=True)
                 triangles += len(c)

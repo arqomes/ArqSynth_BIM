@@ -1,4 +1,4 @@
-"""Drawing walls point by point (Revit / ArchiCAD style). Pure numpy.
+"""Drawing walls point by point (professional BIM programs / BIM-program-style). Pure numpy.
 
 Reference line: the line the user draws can be the wall's axis, or its left
 or right face (seen in the drawing direction). The axis is then that line
@@ -212,7 +212,7 @@ def joint(through, t_through, through_end, butt, t_butt, butt_end, tol=1e-4, mit
     that wall's own frame) of each joined end; or None if they cannot join
     (in line, too sharp, at different levels, or the T falls off the wall).
     (0.301) mitred: a right-angle corner mitred too, as the other angles are
-    (Revit's Wall Joins).
+    (professional BIM programs' Wall Joins).
     """
     ts, te = (np.asarray(p, dtype=float) for p in through)
     bs, be = (np.asarray(p, dtype=float) for p in butt)

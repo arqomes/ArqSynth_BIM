@@ -1,23 +1,23 @@
 # Plano de desenvolvimento — ArqSynth BIM
 
-Versão do plano: 2026-10-22, feito a partir do levantamento do **ArqSynth Modeler 1.1.0** (o addon para Blender) e do
+Versão do plano: 2026-10-22, feito a partir do levantamento do **ArqSynth Modeler 1.1.0** (o addon para programas de modelação 3D) e do
 estado do programa na **0.76**. Substitui a lista «Próximos passos» da ARQUITETURA.md como roteiro; a ARQUITETURA
 continua a guardar as decisões técnicas.
 
 ## 1. Ponto de partida
 
 **ArqSynth BIM** (até à 0.76 chamava-se ArqBIM) é um programa independente, com janela própria, que trabalha
-diretamente em IFC. O ArqSynth Modeler é a mesma marca dentro do Blender: tem muitas mais ferramentas, mas com a
-interface e os limites do Blender. O plano traz para o ArqSynth BIM o que o addon faz, com quatro regras que se
+diretamente em IFC. O ArqSynth Modeler é a mesma marca dentro dos programas de modelação 3D: tem muitas mais ferramentas, mas com a
+interface e os limites dos programas de modelação 3D. O plano traz para o ArqSynth BIM o que o addon faz, com quatro regras que se
 mantêm:
 
 1. **IFC nativo e sempre válido** — cada ferramenta nova diz em que classe IFC grava (indicado entre parêntesis).
-2. **Comportamento do Revit** — snaps, cotas temporárias e propriedades visíveis; as ligações nunca se partem; o
+2. **Comportamento dos programas BIM profissionais** — snaps, cotas temporárias e propriedades visíveis; as ligações nunca se partem; o
    que está ligado acompanha.
 3. **Passos pequenos e testáveis** — cada passo é uma versão, com testes automáticos e passos de teste numerados
    para o dono do projeto.
 4. **O addon é a referência de funções e de fluxos, não de interface** — não se copiam o «header», os painéis e o
-   T-panel do Blender; copia-se o que eles fazem.
+   T-panel dos programas de modelação 3D; copia-se o que eles fazem.
 
 ### O que o addon ensina, e se adota
 
@@ -45,7 +45,7 @@ O próprio levantamento lista estes limites do addon (secção 5). No ArqSynth B
 | Mudar a grelha não mexe nos pilares | Os pilares presos a um cruzamento seguem os eixos |
 | Mudar as vigas não refaz a laje | A laje feita a partir das vigas refaz-se |
 | «Pilares na grelha» só com eixos selecionados | Também «em todos os cruzamentos», num clique |
-| Dados nos objetos do Blender | Tudo no IFC, que o Revit e os outros programas abrem |
+| Dados nos objetos dos programas de modelação 3D | Tudo no IFC, que um programa BIM profissional e os outros programas abrem |
 
 ## 2. O que já existe e o que falta (0.76 × addon)
 
@@ -73,32 +73,32 @@ O próprio levantamento lista estes limites do addon (secção 5). No ArqSynth B
 |---|---|---|
 | 1 | Nome guardado nos ficheiros | **Mudar e continuar a ler os antigos** |
 | 2 | Tecla Espaço | **As duas:** dentro das ferramentas de colocação muda o ponto de inserção; fora delas é Selecionar |
-| 3 | Código do addon | **Aproveitar a lógica sem Blender** — a fonte é `D:\Nova pasta\arqsynth_modeler (2).zip` (é a 1.1.0, de 17-08-2026) |
+| 3 | Código do addon | **Aproveitar a lógica sem depender de outro programa** — a fonte é `D:\Nova pasta\arqsynth_modeler (2).zip` (é a 1.1.0, de 17-08-2026) |
 | 4 | Ordem das fases | **Como abaixo** (Navegação primeiro) |
 | 5 | Esquema do rato | a decidir na Fase 1 |
 
 O texto de cada decisão, como foi posto:
 
 1. **Nome guardado nos ficheiros.** Na 0.77 mudou só o que se vê. Nos dados continua «ArqBIM»:
-   - o conjunto de propriedades `ArqBIM_Parametros` dentro do IFC, que o Revit mostra;
+   - o conjunto de propriedades `ArqBIM_Parametros` dentro do IFC, que um programa BIM profissional mostra;
    - a extensão `.arqbim` do ficheiro que acompanha o IFC;
    - as pastas de trabalho.
 
    Proposta: gravar com o nome novo e continuar a ler os antigos, para os projetos existentes abrirem sem perder
    nada.
 2. **A tecla Espaço.** No addon, Espaço muda o ponto de inserção; no ArqSynth BIM, Espaço ativa a ferramenta
-   Selecionar (como no SketchUp). Proposta: dentro das ferramentas de colocação (pilar, sapata, porta, componente),
+   Selecionar (como nos programas de modelação 3D). Proposta: dentro das ferramentas de colocação (pilar, sapata, porta, componente),
    Espaço muda o ponto de inserção; fora delas continua a ser Selecionar.
 3. **Reaproveitar código do addon.** No ZIP antigo (`D:\Nova pasta\arqsynth_modeler (2).zip`), só cerca de 0,5 MB
-   dos 6,6 MB de Python não dependem do Blender: dá para aproveitar algoritmos (cálculo, propostas, tolerâncias),
+   dos 6,6 MB de Python não dependem dos programas de modelação 3D: dá para aproveitar algoritmos (cálculo, propostas, tolerâncias),
    não ferramentas inteiras. É preciso saber:
    - onde está a pasta da versão 1.1.0;
    - a licença: o código do addon é do dono do projeto e pode ser reutilizado; o código de terceiros que lá vem
-     (ezdxf, fontTools, pyparsing) é MIT e também pode. O código escrito para o Blender (bpy) só serve de
+     (ezdxf, fontTools, pyparsing) é MIT e também pode. O código escrito para um programa de modelação 3D (bpy) só serve de
      referência.
 4. **A ordem das fases** — a recomendada está abaixo.
-5. **O esquema do rato na navegação** (Fase 1). Hoje é como no SketchUp: o botão do meio orbita, Shift + botão do
-   meio desloca. No Revit é o contrário. Proposta: as duas opções, à escolha nas preferências.
+5. **O esquema do rato na navegação** (Fase 1). Hoje é como nos programas de modelação 3D: o botão do meio orbita, Shift + botão do
+   meio desloca. Num programa bim profissional é o contrário. Proposta: as duas opções, à escolha nas preferências.
 
 ## 4. Fases (ordem recomendada)
 
@@ -115,10 +115,10 @@ projeto. Os tamanhos são relativos: P (um ou dois dias de trabalho meu), M (alg
 ### Fase 1 — Navegação (M)
 1. ~~**Comandos de zoom**~~ (feito, 0.78.0): zoom janela, enquadrar a seleção, enquadrar tudo; vista anterior e
    seguinte; duplo clique do botão do meio enquadra tudo.
-2. ~~**Cubo de vistas**~~ (feito, 0.79.0; como o do Revit, 0.81.0): faces, arestas e cantos clicáveis e realçados;
+2. ~~**Cubo de vistas**~~ (feito, 0.79.0; como o dos programas BIM profissionais, 0.81.0): faces, arestas e cantos clicáveis e realçados;
    anel com N, E, S, O; triângulos para a face ao lado; rodar 90°; arrastar orbita; casa e vista inicial; menu ▾.
 3. ~~**Ferramentas de navegação**~~ (feito, 0.78.0): Orbitar (O), Deslocar (H), Zoom (Z); o botão do meio como no
-   SketchUp ou no Revit, à escolha (Vista ▸ Navegação) — decisão 5 resolvida assim.
+   Programas de modelação 3D ou num programa BIM profissional, à escolha (Vista ▸ Navegação) — decisão 5 resolvida assim.
 4. ~~**Órbita**~~ à volta do ponto sob o cursor (já existia); enquadrar o que está selecionado: Shift+F (0.78.0).
 5. ~~**Caminhar e olhar em volta**~~ (feito, 0.80.0), com a altura dos olhos e a câmara posta num ponto; sem
    atravessar paredes, as portas atravessam-se, Alt atravessa tudo (0.83.0).
@@ -231,18 +231,18 @@ projeto. Os tamanhos são relativos: P (um ou dois dias de trabalho meu), M (alg
    (0.473.0, o dono: «maior liberdade criativa»).
 7. ~~**Tabelas:** editor com campos, fórmulas, filtros e modelos~~ (0.131.0: tabelas próprias do projeto,
    guardadas com nome); ~~tabelas nas folhas~~ (0.132.0).
-   **Tabelas como no Revit e no Excel** (pedido do dono, 2026-11-08: «a tabela deve ser gerada na tela… algo
-   abrangente para criar quantificação, exportar… para o KazaFix Cost… em células como no excel… guardável no arquivo
+   **Tabelas como nos programas BIM profissionais e numa folha de cálculo** (pedido do dono, 2026-11-08: «a tabela deve ser gerada na tela… algo
+   abrangente para criar quantificação, exportar… para o KazaFix Cost… em células como nas folhas de cálculo… guardável no arquivo
    base»), por fases:
    1. ~~O painel lateral «Tabelas» com a árvore de todas; cada tabela numa aba na tela; os comandos na barra de
-      parâmetros; Propriedades como no Revit (Campos disponíveis ↔ tabelados, Filtro, Classificar/Agrupar); exportar
+      parâmetros; Propriedades como nos programas BIM profissionais (Campos disponíveis ↔ tabelados, Filtro, Classificar/Agrupar); exportar
       JSON para o KazaFix Cost~~ (0.477.0).
-   2. ~~Células como no Excel: unir células, alinhamento, bordas, fórmulas (=SOMA(C2:C9)…), linhas e células livres
+   2. ~~Células como nas folhas de cálculo: unir células, alinhamento, bordas, fórmulas (=SOMA(C2:C9)…), linhas e células livres
       (títulos, notas); inserir campos e fórmulas numa célula com o botão direito ou pelo painel~~ (0.478.0: também
-      a cor de fundo, negrito e itálico, os dados do projeto num texto, a grelha exportada para o Excel com as fórmulas
+      a cor de fundo, negrito e itálico, os dados do projeto num texto, a grelha exportada para uma folha de cálculo com as fórmulas
       e posta na folha). Restos: copiar e colar células (Ctrl+C / Ctrl+V); mais funções (SE.ERRO, CONTAR.SE, SOMA.SE…);
       tamanho e cor da letra por célula (na fase 3).
-   3. Formatação e Aparência como no Revit: nome de cada coluna, unidades e casas decimais por campo, totais por campo,
+   3. Formatação e Aparência como nos programas BIM profissionais: nome de cada coluna, unidades e casas decimais por campo, totais por campo,
       cabeçalhos e rodapés de grupo, totais gerais, «cada instância», grelha e letra.
    4. Mais tabelas: lista de vistas, lista de folhas, mapa de vãos (portas e janelas juntas), materiais (quantidades
       por camada e material), áreas (implantação, construção, útil), elementos de várias categorias.
@@ -273,7 +273,7 @@ projeto. Os tamanhos são relativos: P (um ou dois dias de trabalho meu), M (alg
 
 ### Fase 7 — Conceito e terreno (M)
 1. ~~**Primitivas:** círculo (0.150.0), arco (0.151.0), offset (0.152.0), espelho (0.108.0), escala (0.153.0) — com medidas escritas e snaps.~~
-   Fica para depois: ~~o offset de faces côncavas (uma face em L), e escalar a partir do centro (com Ctrl, como no SketchUp)~~ (0.206.0).
+   Fica para depois: ~~o offset de faces côncavas (uma face em L), e escalar a partir do centro (com Ctrl, como nos programas de modelação 3D)~~ (0.206.0).
 2. ~~**Imagem de fundo:** importar, calibrar a escala com uma medida conhecida, bloquear~~ (0.154.0).
    Fica para depois: ~~a imagem nas folhas (PDF) e no DXF~~ (0.207.0; no DXF, o contorno e o nome); ~~uma imagem numa fachada (vertical)~~ (0.208.0: Pôr numa fachada); ~~recortar a imagem~~ (0.209.0). **Fase 7 sem restos.**
 3. **Topografia:**
@@ -318,7 +318,7 @@ projeto. Os tamanhos são relativos: P (um ou dois dias de trabalho meu), M (alg
    Fica para depois: ~~a armadura superior das lajes sobre os apoios~~ (0.224.0: sobre as vigas); ~~a armadura de pele e a segunda camada~~ (0.226.0: a segunda camada; a pele avisada, a área por confirmar); ~~os
    pilares circulares e em L/T~~ (0.227.0); ~~as sapatas corridas e os maciços de estacas~~ (0.228.0); ~~os pormenores de emendas~~ (0.230.0) ~~e dispensas
    de varões (hoje inteiros de ponta a ponta)~~ (0.229.0: as dispensas); ~~as armaduras no piso tipo~~ (0.231.0: a do mais esforçado); ~~ligar a armadura ao elemento também por
-   `IfcRelAggregates`~~ (0.285.0: o dono escolheu — como a «peça de betonagem» do Tekla).
+   `IfcRelAggregates`~~ (0.285.0: o dono escolheu — como a «peça de betonagem» dos programas de estruturas metálicas).
 5. ~~**Desenhos estruturais,**~~ (0.168.0) ~~quantidades, memória de cálculo~~ (0.167.0). **Fase 9 completa**
    (0.168.0).
    Fica para depois: ~~as cotas nos desenhos de armaduras~~ (0.232.0); ~~os cortes a uma escala própria (hoje ampliados no mesmo
@@ -383,8 +383,8 @@ ArqSynth Modeler (formas complexas que de outra forma não se conseguem):
 4. ~~Arestas classificadas e medições: comprimentos de beirado, cumeeira, rincão e laró (como o `roof_frame_model` do
    addon), nas Propriedades e nas tabelas~~ (0.265.0).
 5. ~~Coberturas assentes nas paredes (todas, não só as por blocos)~~ (0.275.0): hoje o topo da cobertura passa pela aresta de fora
-   do topo da parede, e essa aresta vê-se como uma linha na água. Assentar a face de baixo na parede, como o Revit.
-   A ajuda do Revit diz que a altura «onde a parede e a cobertura se encontram» (Plate Offset from Base) se mede
+   do topo da parede, e essa aresta vê-se como uma linha na água. Assentar a face de baixo na parede, como os programas BIM profissionais.
+   A ajuda dos programas BIM profissionais diz que a altura «onde a parede e a cobertura se encontram» (Plate Offset from Base) se mede
    pela face de dentro da parede com «Rafter» e pela de fora com «Truss». (2026-10-28: o dono deixou a escolha ao
    programa — face de dentro, «Rafter»: sem folga nem linha, sem precisar de ligar o topo.)
 6. ~~Madeiramento (pedido do dono, 2026-10-28), a partir das águas e das arestas classificadas, como a fase R2 do
@@ -441,11 +441,11 @@ a cobertura, as salas, o mobiliário e as ferramentas das paredes) e os separado
    - as disciplinas pela ordem do trabalho: Início · Modelagem (desenhar e modificar, em qualquer fase) · Gerenciar
      (preparar o projeto) · Massa e Estudos · Terreno · Arquitetura · Estrutura · Instalações · Colaborar
      (coordenar) · Anotar · Visualizar · Render;
-   - em cada disciplina, painéis com nome (como no Revit), pela ordem em que se usam;
+   - em cada disciplina, painéis com nome (como nos programas BIM profissionais), pela ordem em que se usam;
    - botões grandes para as ferramentas principais e colunas de três botões pequenos para as outras;
    - quando a janela é estreita, os painéis da direita recolhem-se num botão com o nome do painel e as suas
      ferramentas, em vez de as esconder;
-   - o separador **«Modificar | Paredes»** (como no Revit) aparece sozinho quando se selecionam paredes, com todos
+   - o separador **«Modificar | Paredes»** (como nos programas BIM profissionais) aparece sozinho quando se selecionam paredes, com todos
      os modificadores, e desaparece quando a seleção se esvazia. Também: repor o perfil e desligar o topo.
 2. ~~Virar a parede~~ (0.299.0) (o interior e o exterior trocam: as camadas passam para o outro lado) e voltar a ligar as pontas
    soltas.
@@ -472,9 +472,9 @@ a cobertura, as salas, o mobiliário e as ferramentas das paredes) e os separado
    parâmetros do tipo (mantidos ao pôr e tirar montantes e travessas e ao mudar o tamanho; guardados no IFC),
    «Igualar tudo»~~ (0.309.0).
 
-### Modelação como no SketchUp (pedido do dono do projeto, 2026-10-29)
+### Modelação como nos programas de modelação 3D (pedido do dono do projeto, 2026-10-29)
 «Construí um retângulo, fiz o offset, mas o push/pull negativo criou um sólido, e as partes são selecionadas todas
-juntas; não consigo selecionar apenas uma face. Isso não está a ser semelhante ao SketchUp» e «quando usar o push/pull
+juntas; não consigo selecionar apenas uma face. Isso não está a ser semelhante aos programas de modelação 3D» e «quando usar o push/pull
 com Control ligado, ele deve criar um sólido independentemente da direção»:
 1. ~~Um clique escolhe só a face de um esboço (dois: com as arestas; três: o esboço inteiro); Delete, Mover e Rodar
    na face sozinha; o Push/Pull tira a face do sítio (um rebaixo aberto); Ctrl, «Criar sólido», deixa a face de
@@ -482,22 +482,22 @@ com Control ligado, ele deve criar um sólido independentemente da direção»:
 2. ~~Push/Pull em várias faces escolhidas ao mesmo tempo, na mesma direção («que ele possa extrudir na mesma direção
    várias faces selecionadas»): a mesma distância para todas, as que se tocam como uma peça, um só passo~~ (0.311.0).
 
-### Desenho livre como no SketchUp (pedido do dono do projeto, 2026-11-03)
-«A parte de modelagem livre precisa melhorar, para assemelhar ao SketchUp. Não consigo selecionar uma linha, copiar,
+### Desenho livre como nos programas de modelação 3D (pedido do dono do projeto, 2026-11-03)
+«A parte de modelagem livre precisa melhorar, para assemelhar aos programas de modelação 3D. Não consigo selecionar uma linha, copiar,
 ou usar o offset. Preciso de ferramenta de arco nesse grupo, linha livre, curvas de Bézier.» O que havia: um clique
 numa linha escolhia a cadeia inteira (as linhas desenhadas de seguida), o Copiar levava-a toda, o Offset só aceitava
 faces e uma face escolhida sozinha não se copiava; os arcos só com o Tab da Linha.
-1. ~~**Uma linha sozinha, como no SketchUp:** um clique escolhe só a linha clicada (um arco, uma curva: inteiros); dois
+1. ~~**Uma linha sozinha, como nos programas de modelação 3D:** um clique escolhe só a linha clicada (um arco, uma curva: inteiros); dois
    cliques, a cadeia; três, tudo o que está ligado. Apagar, Mover, Rodar, Copiar, Matriz e Ctrl+C / Ctrl+V nela; as
    linhas ligadas às pontas acompanham quando ela se move. As faces escolhidas sozinhas também se copiam~~ (0.373.0).
 2. ~~**Offset de linhas:** um clique numa linha (ou as linhas escolhidas) e o rato — ou a distância digitada — fazem a
    paralela da cadeia no seu plano, cantos vivos; num arco, o arco concêntrico~~ (0.373.0).
-3. ~~**Arco (A) no painel Desenhar:** dois pontos e a flecha (o arco do SketchUp), centro e ângulo, três pontos, e
+3. ~~**Arco (A) no painel Desenhar:** dois pontos e a flecha (o arco dos programas de modelação 3D), centro e ângulo, três pontos, e
    setor (fecha a face); o raio, a flecha ou o ângulo digitados; os segmentos à escolha. Um arco que fecha um contorno
-   com outras linhas faz a face, como no SketchUp — também linhas de cadeias diferentes~~ (0.373.0; a Linha também
+   com outras linhas faz a face, como nos programas de modelação 3D — também linhas de cadeias diferentes~~ (0.373.0; a Linha também
    fecha com outras cadeias; pegas e Propriedades do arco).
 4. ~~**Linha livre (à mão):** arrastar desenha a curva, simplificada; fechada, faz a face~~ (0.373.0).
-5. ~~**Curvas de Bézier:** clique = ponto de canto, arrastar = ponto com tangentes (como no Illustrator); Enter acaba,
+5. ~~**Curvas de Bézier:** clique = ponto de canto, arrastar = ponto com tangentes (como nos programas de desenho vetorial); Enter acaba,
    no primeiro ponto fecha; escolhida, as pegas dos pontos e das tangentes mudam-lhe a forma~~ (0.373.0).
 
 ### Modelos da suite — «Arquivo Modelo» (pedido do dono do projeto, 2026-11-04)
@@ -521,7 +521,7 @@ Por fases, parando no fim de cada uma para o dono testar:
    com a parede~~ (0.375.0).
 
 ### Ferramentas de arquitetura do addon e os temas do estudo (pedido do dono do projeto, 2026-11-03)
-«Gostaria que criasse mais ferramentas de arquitetura para corresponder ao que existe no Blender de acordo com o
+«Gostaria que criasse mais ferramentas de arquitetura para corresponder ao que existe num programa de modelação 3D de acordo com o
 inventário de ferramentas na pasta raiz. Depois crie os temas de acordo com o estudo em html na pasta raiz.» O
 inventário é `D:\BIM\# Inventário de ferramentas — ArqSy.txt` (ArqSynth Modeler 1.1); o estudo,
 `C:\BIM\proposta-interface-arqsynth.html` (a fita de Arquitetura e cinco paletas). Já havia: paredes por linha,
@@ -573,7 +573,7 @@ clique dentro das paredes. Falta, pela ordem do estudo:
     paramétrica»; «não chamaria cobertura») pela **Superfície paramétrica** (0.395.0): ver a secção abaixo.
 
 ### Superfície paramétrica (pedido do dono do projeto, 2026-11-04)
-O conceito do addon (`EXEMPLOS DO BLENDER\tools\surfaces`): forma primeiro (curvas do modelo → loft, 4 bordos,
+O conceito do addon (`EXEMPLOS DO ADDON\tools\surfaces`): forma primeiro (curvas do modelo → loft, 4 bordos,
 revolução, extrusão, varrimento, tampa, fórmula; modificadores), construção depois (casca, nervuras, ripas,
 entrelaçado, gridshell, anel de bordo, pilares, painéis com caixilho/abertura/perfuração, vidro spider), a seguir as
 curvas quando mudam; o Uso escolhe a classe IFC (estrutura, cobertura, fachada, pala).
@@ -601,7 +601,7 @@ e sombreamentos. E para isso os materiais devem receber mais detalhes, de aprese
 já havia: a cor de cada material (o estilo de superfície no IFC), a trama de corte tirada da categoria do material e
 o estilo gráfico do projeto (0.126: trama, cor, ângulo e afastamento por categoria; as penas); os quatro aspetos da
 vista 3D (sombreado, linhas escondidas, arames, raio-X) e as arestas. Fica assim, passo a passo:
-1. ~~**Os padrões e os gráficos de cada material, como no Revit:** uma biblioteca de padrões feitos de famílias de
+1. ~~**Os padrões e os gráficos de cada material, como nos programas BIM profissionais:** uma biblioteca de padrões feitos de famílias de
    linhas (traços e pontos), de desenho (medidos no papel: diagonal, cruzada, betão, areia, isolamento, terra,
    madeira…) e de modelo (medidos na obra: azulejo, tijolo à vista, pedra aparelhada, réguas, telha…). Cada material
    ganha a superfície (padrão de primeiro plano e de fundo, cada um com a sua cor; a cor de sombreamento; a
@@ -627,7 +627,7 @@ vista 3D (sombreado, linhas escondidas, arames, raio-X) e as arestas. Fica assim
    alçados, cortes, plantas e vistas 3D das folhas e do PDF; o sol de cada estilo por azimute e altura, ou calculado
    pelo local do terreno, pelo dia e pela hora~~ (0.316.0).
 
-7. ~~**Os padrões de modelo alinhados à mão numa face** (como o «alinhar» do Revit)~~ (0.332.0, decidido pelo dono a
+7. ~~**Os padrões de modelo alinhados à mão numa face** (como o «alinhar» dos programas BIM profissionais)~~ (0.332.0, decidido pelo dono a
    2026-11-01: Modificar ▸ Alinhar numa linha do padrão — desloca ou roda; guardado no elemento, acompanha-o).
 
 ### Tramas como sistema: no ecrã, criadas pelo projeto, por categoria (pedido do dono do projeto, 2026-10-30)
@@ -648,11 +648,11 @@ estilo); os padrões eram uma lista fixa, sem como criar outros. Fica assim:
 5. ~~**Uma biblioteca de materiais maior**, por famílias, cada um com as suas tramas de corte e de superfície; a
    janela dos materiais por família e com pesquisa~~ (0.318.0).
 
-6. ~~**Escolher a trama como no Revit** (o dono: «ainda não consigo colocar uma trama na superfície e no corte; deveria
+6. ~~**Escolher a trama como nos programas BIM profissionais** (o dono: «ainda não consigo colocar uma trama na superfície e no corte; deveria
    ter opção nos 2 grupos para melhor intuição»): cada padrão um botão com a amostra; clicado, a janela com todas as
    tramas, «Nenhum», «Novo…» e «Editar…»; a amostra do grupo também a abre~~ (0.319.0).
 
-7. ~~**As tramas também por elemento numa vista** (como «Substituir gráficos na vista ▸ Por elemento» do Revit), além
+7. ~~**As tramas também por elemento numa vista** (como «Substituir gráficos na vista ▸ Por elemento» dos programas BIM profissionais), além
    de por categoria~~ (0.331.0, decidido pelo dono a 2026-11-01: Visualizar ▸ Tramas por elemento e o botão direito
    do Selecionar; corte e superfície, só nessa vista, no ecrã e no papel).
 
@@ -661,7 +661,7 @@ estilo); os padrões eram uma lista fixa, sem como criar outros. Fica assim:
 material mantêm-se unidas e não aparecem linhas de junção.» O que se via (casa de ensaio: paredes em L, em T e em
 fila, lajes): no ecrã, cada parede cortada com o seu contorno, uma linha em cada encontro; no papel, o contorno
 grosso faltava nas faces de dentro das paredes e o reboco de uma parede atravessava o bloco da outra nos cantos; no
-alçado e no 3D, uma linha (ou duas) onde duas paredes iguais se seguem. Como no Revit (limpeza das junções pela
+alçado e no 3D, uma linha (ou duas) onde duas paredes iguais se seguem. Como num programa BIM profissional (limpeza das junções pela
 prioridade das camadas), sem mudar a forma de cada elemento no IFC — só o desenho:
 1. ~~**O corte unido pelo material (papel e ecrã):** onde dois elementos se sobrepõem, fica a camada mais forte (o
    núcleo — a camada mais grossa — ganha aos acabamentos; empate: pilar, viga, laje, parede); nos cantos em L de
@@ -678,7 +678,7 @@ prioridade das camadas), sem mudar a forma de cada elemento no IFC — só o des
 3. ~~**Testes e capturas:** unitários (corte em L, T, sobreposição, pilar na parede, vistas), da janela e capturas
    de perto da casa de ensaio no ecrã e no papel~~ (0.320.0).
 
-4. ~~**«Desunir» à mão dois elementos** (como «Unjoin Geometry» do Revit)~~ (0.333.0, decidido pelo dono a
+4. ~~**«Desunir» à mão dois elementos** (como «Unjoin Geometry» dos programas BIM profissionais)~~ (0.333.0, decidido pelo dono a
    2026-11-01: Modelagem ▸ Desunir / Unir geometria; a linha entre eles volta no corte e nas vistas).
 
 5. ~~**A prioridade das camadas escolhida no tipo** (estrutura, substrato, isolamento, acabamento), em vez de só «a
@@ -729,7 +729,7 @@ Quem não olha para o rodapé vê um botão que «não faz nada». Fica assim, p
 1. ~~**Avisos e dicas à vista:** um balão por cima da vista (em cima, ao centro), com o texto inteiro, que fica até ao
    clique seguinte ou ao Esc; a dica da ferramenta ativa sempre inteira; a mensagem do separador deixa de tapar a
    dica~~ (0.321.0).
-2. ~~**Escolher dentro do comando, como no Revit:** os comandos que hoje recusam sem seleção passam a pedir os
+2. ~~**Escolher dentro do comando, como nos programas BIM profissionais:** os comandos que hoje recusam sem seleção passam a pedir os
    elementos («clique nas paredes… Enter») e continuam — Espelhar, Escala, Ligar topo / base (as paredes, depois a
    laje ou a cobertura), Juntar paredes, Editar perfil, Editar contorno, Sapata combinada, Novo circuito, Repetir nos
    pavimentos, Fazer componente / grupo, Perfil a partir de uma face, Perfil da cobertura, Caixa à volta da seleção~~
@@ -741,7 +741,7 @@ Quem não olha para o rodapé vê um botão que «não faz nada». Fica assim, p
    Plataforma sem terreno → «Terreno por pontos…»; propostas elétrica e de águas sem salas → a ferramenta Sala;
    Vigas entre pilares, Lajes nos vãos, Bancada, do mesmo modo~~ (0.324.0; 23 comandos e ferramentas).
 5. ~~**Pequenos defeitos achados na varredura**~~ (0.325.0; e os avisos que mandavam para menus escondidos desde a
-   0.182, e Apagar sem seleção que pede o que apagar, como o Revit):
+   0.182, e Apagar sem seleção que pede o que apagar, como os programas BIM profissionais):
    - passos de desfazer vazios: Numerar vãos sem vãos, Soltar ligações e Ortogonalizar sem efeito (o Ctrl+Z seguinte
      parece não fazer nada);
    - Apagar sem nada escolhido, e Pavimento acima / abaixo no último pavimento, não dizem nada;
@@ -749,8 +749,8 @@ Quem não olha para o rodapé vê um botão que «não faz nada». Fica assim, p
    - «Esses pilares já têm sapata (ou não há pilares)» passa a dizer qual dos dois;
    - o Modelo analítico de uma casa só com paredes diz «0 barras, 0 apoios» sem explicar que as paredes de alvenaria
      não entram no cálculo.
-6. ~~**Copiar e Matriz na fita** (painel Modificar, como no Revit), Ctrl+C / Ctrl+V e Colar nos pavimentos (o «Colar
-   alinhado» do Revit). Hoje copiar é um gesto escondido: Ctrl dentro do Mover, «3x» na caixa de medidas~~ (0.326.0;
+6. ~~**Copiar e Matriz na fita** (painel Modificar, como nos programas BIM profissionais), Ctrl+C / Ctrl+V e Colar nos pavimentos (o «Colar
+   alinhado» dos programas BIM profissionais). Hoje copiar é um gesto escondido: Ctrl dentro do Mover, «3x» na caixa de medidas~~ (0.326.0;
    a matriz polar — cópias à volta de um centro — continua no Rodar com «3x»).
 7. ~~**A ajuda de cada ferramenta:** F1 (ou um «?» na barra de cima) com uma ferramenta ativa mostra os seus passos —
    o que escolher antes, onde clicar, as teclas —; e «Primeiros passos»: uma casa feita passo a passo, com o programa
@@ -818,7 +818,7 @@ Hoje o programa:
 
 Falta o 3D para os outros programas, e trazer 3D de fora.
 1. ~~**Exportar o 3D em GLB / glTF.**~~ (0.348.0) É o formato do ArqSynth Presentation, dos visualizadores na
-   internet, do Blender, do Twinmotion e do SketchUp. Leva o modelo todo, ou só o que está à vista:
+   internet, dos programas de modelação 3D, dos programas de render e dos programas de modelação 3D. Leva o modelo todo, ou só o que está à vista:
    - as peças agrupadas por pavimento ▸ categoria ▸ elemento, com nomes legíveis;
    - os materiais com a sua cor, transparência e acabamento (baço, brilhante, metal, vidro);
    - os dados de cada elemento (GlobalId, classe IFC, tipo, pavimento).
@@ -832,15 +832,15 @@ Falta o 3D para os outros programas, e trazer 3D de fora.
    mesmo comando do DXF, «Exportar vista (DXF, DWG, SVG)…»; corrigido de caminho o SVG das folhas, cujas tramas o
    gerador do Qt deixava sair das paredes).
 5. **A decidir com o dono:** formatos que pedem bibliotecas ou kits de outros fabricantes:
-   - ~~SketchUp SKP~~ — **sim** (o dono, 2026-11-02); a exportação na 0.350.0. O kit oficial não existe para Linux;
-     vai pelo OpenSKP (MIT), que lê do SketchUp 2013 aos atuais e grava no formato 2013–2020, que qualquer SketchUp
+   - ~~programas de modelação 3D SKP~~ — **sim** (o dono, 2026-11-02); a exportação na 0.350.0. O kit oficial não existe para Linux;
+     vai pelo OpenSKP (MIT), que lê dos programas de modelação 3D 2013 aos atuais e grava no formato 2013–2020, que qualquer programas de modelação 3D
      abre. Cada elemento é um grupo com etiqueta e dados, e as faces vão inteiras;
-   - ~~Rhino 3DM~~ — **sim** (o dono, 2026-11-02): rhino3dm (MIT, da McNeel); a exportação na 0.350.0, com camadas
+   - ~~programas de modelação 3D 3DM~~ — **sim** (o dono, 2026-11-02): rhino3dm (MIT, do fabricante); a exportação na 0.350.0, com camadas
      por pavimento e categoria;
-   - FBX (o kit da Autodesk);
+   - FBX (o kit do fabricante);
    - ~~USDZ, para a realidade aumentada no telemóvel (usd-core)~~ — **sim** (o dono, 2026-11-03); na 0.371.0, no
      «Exportar modelo 3D…»: as mesmas peças, materiais e dados do GLB, Y para cima, pousado no chão;
-   - ~~Excel XLSX nas tabelas (openpyxl)~~ — **sim** (o dono, 2026-11-03); na 0.370.0, nas Tabelas, na Lista de
+   - ~~folhas de cálculo XLSX nas tabelas (openpyxl)~~ — **sim** (o dono, 2026-11-03); na 0.370.0, nas Tabelas, na Lista de
      armaduras, nas Quantidades da estrutura e na Lista de corte, os números como números.
 
 ### O que precisa corrigir e melhorar (documento do dono, 2026-11-02)
@@ -887,13 +887,13 @@ correções». Por ordem:
      as interiores)~~, e da ponta solta até à parede à frente;
    - ~~a escolha entre eixo a eixo e face a face (e trocar de uma para a outra com um clique)~~ (no separador verde ou
      na linha da cota);
-   - ~~o aspeto das cotas mais próximo do addon do Blender~~ (o disco D: voltou: `tools/walls/wall_dimensions.py` e
+   - ~~o aspeto das cotas mais próximo do addon dos programas de modelação 3D~~ (o disco D: voltou: `tools/walls/wall_dimensions.py` e
      `ui/ui_utils._arch_dim_2d` do addon — tracejado, setas abertas, o número ao longo da linha, âmbar e verde).
 
 10. ~~**A Linha fecha a face onde o contorno se fecha**~~ (0.372.0; o dono, 2026-11-03: «só cria o polígono se a
     geometria fechar no mesmo lugar que iniciou. Gostaria que ele criasse faces ao intersetar e fechar o polígono mesmo
     que não termine no ponto inicial»): acabar num ponto ou a meio de uma linha do que se desenhou, ou atravessá-lo,
-    fecha a face do laço, como no SketchUp; o resto fica linha.
+    fecha a face do laço, como nos programas de modelação 3D; o resto fica linha.
 11. ~~**As cotas temporárias com o aspeto novo do addon**~~ (0.372.0; o dono: «a aparência da cota temporária eu queria
     como na imagem»; a versão mais recente do addon não está nesta máquina — partiu-se da imagem e da cópia de setembro
     em `E:\ArqSynth_CAD\arqsynth\referencia`): linhas azul-claro contínuas, o valor branco numa caixa escura pousada
@@ -1129,18 +1129,18 @@ hora, sem reabrir o programa. Nenhuma cor de tema fica escrita no meio do códig
 3. ~~**A revisão**~~ (0.340.0: 37 janelas e painéis medidos, o rodapé, o título das propriedades e os botões de cor
    corrigidos): uma varredura que abre cada janela e painel no tema escuro, mede o contraste do texto com o fundo e
    corrige o que se lê mal; capturas de cada uma.
-- As vistas (3D, plantas, cortes, alçados, folhas) ficam como estão: o papel é branco, como no Revit, onde o tema da
+- As vistas (3D, plantas, cortes, alçados, folhas) ficam como estão: o papel é branco, como nos programas BIM profissionais, onde o tema da
   interface e o do desenho são coisas separadas. Um fundo escuro nas vistas fica para depois, se o dono pedir.
 
 ### Fundo escuro nas vistas (decidido pelo dono do projeto, 2026-11-01)
-«Fundo escuro nas vistas.» Como o «tema do desenho» do Revit, é uma escolha à parte do tema da interface: **Visualizar
+«Fundo escuro nas vistas.» Como o «tema do desenho» dos programas BIM profissionais, é uma escolha à parte do tema da interface: **Visualizar
 ▸ Tema ▸ Vistas escuras** (liga e desliga), guardada no computador, na hora. As vistas 3D, as plantas, os cortes e os
 alçados ficam com o fundo escuro, e o que é neutro inverte-se: as linhas pretas, o cortado, as cotas e os textos passam
 a claros; as faces brancas e cinzentas (as cores das categorias) passam a escuras, para as linhas se continuarem a ver
 sobre elas. As cores ficam como estão: os materiais num estilo de vista realista, o vidro, o tijolo, os sistemas, as
 fases, a seleção azul, os eixos vermelho, verde e azul. As folhas continuam em papel branco, e o que se exporta (PDF,
 DXF, a imagem da vista com fundo branco ou transparente) sai sempre como em papel.
-(0.341.0: os três passos; no 3D o modelo fica com as suas cores, como no Revit — só as plantas, cortes e alçados se
+(0.341.0: os três passos; no 3D o modelo fica com as suas cores, como nos programas BIM profissionais — só as plantas, cortes e alçados se
 invertem.)
 1. ~~**A base**~~: a escolha; o fundo; as arestas e as faces dos elementos e dos esboços; o cortado (poché); a grelha do
    chão; as cotas, os textos, as marcas dos cortes e dos níveis, os eixos estruturais, as guias.
@@ -1150,17 +1150,17 @@ invertem.)
 3. ~~**A revisão**~~: uma varredura que mostra cada tipo de vista com cada estilo de vista nas vistas escuras e mede se as
    linhas e os textos se distinguem do fundo; capturas.
 - Continuam à espera do dono: o documento da Reference View, o catálogo das dobradiças por marca, o disco D: (comparar
-  o mobiliário com o addon), a confirmação no Revit elemento a elemento e o nome definitivo do programa.
+  o mobiliário com o addon), a confirmação num programa BIM profissional elemento a elemento e o nome definitivo do programa.
 
-### Cotas como no Revit (pedido do dono do projeto, 2026-11-05)
+### Cotas como nos programas BIM profissionais (pedido do dono do projeto, 2026-11-05)
 «Agora vamos turbinar a aba documentação. As cotas precisam de opções mais robustas para satisfazer às necessidades do
 arquiteto e engenheiro. Quero cotas automáticas, para cotar o interior com um clique; a mesma coisa para a cotação
-externa; e vamos ter também cotação manual — mas como no Revit. E um motor de edição da aparência da cota.» E, logo a
+externa; e vamos ter também cotação manual — mas como nos programas BIM profissionais. E um motor de edição da aparência da cota.» E, logo a
 seguir: «precisa ter opção de cotar acabamento externo, núcleo da parede, eixos da parede etc.»
 Até aqui (0.114–0.193): a ferramenta Cota (dois pontos e a posição, em cadeia), «Cotar paredes / fachadas / ambientes»
 de uma vez para o pavimento ativo (as fachadas só nos quatro lados N/S/E/O), e um estilo pequeno (altura do texto, marca,
 unidade, decimais, tipos com nome). Cada cota desenhava-se em quatro sítios com medidas próprias (ecrã, PDF, SVG, DXF).
-1. ~~**O motor da aparência**~~ (0.398.0) (tipos de cota como as propriedades de tipo do Revit): um só desenhador de cotas
+1. ~~**O motor da aparência**~~ (0.398.0) (tipos de cota como as propriedades de tipo dos programas BIM profissionais): um só desenhador de cotas
    (`core/dim_layout.py`) para o ecrã, o PDF, o SVG e o DXF — o ecrã à escala da vista, como fica no papel; marcas
    (traço oblíquo fino e grosso, setas aberta, fechada e cheia, ponto cheio e vazio, nenhuma) e o seu tamanho e
    espessura; a linha de cota (espessura, cor, prolongamento para lá das linhas de chamada); as linhas de chamada
@@ -1170,7 +1170,7 @@ unidade, decimais, tipos com nome). Cada cota desenhava-se em quatro sítios com
    como «2,47⁵», prefixo e sufixo); a altura dos vãos por baixo da largura; o texto das cotas iguais («IG»); os valores
    que não cabem saem para cima com uma linha de chamada. **Anotar ▸ Tipos de cota…**: a lista dos tipos (duplicar,
    mudar o nome, apagar, o tipo por omissão), as propriedades por grupos e uma amostra em papel que muda a cada valor.
-2. ~~**As referências das paredes e as cadeias:**~~ (0.398.0–0.399.0) a «preferência» do Revit em todas as cotas — eixo da parede, faces de
+2. ~~**As referências das paredes e as cadeias:**~~ (0.398.0–0.399.0) a «preferência» dos programas BIM profissionais em todas as cotas — eixo da parede, faces de
    acabamento, face de acabamento exterior / interior, faces do núcleo, eixo do núcleo (o núcleo = as camadas
    «Estrutura» do tipo, senão a mais grossa) —; uma cadeia de cotas é uma só cota com várias linhas de chamada (escolhe-se
    inteira, move-se inteira), cada ponta presa à face ou eixo da sua parede: a parede mexe-se, a cota segue.
@@ -1182,11 +1182,11 @@ unidade, decimais, tipos com nome). Cada cota desenhava-se em quatro sítios com
    só fechado por paredes — cota-o: a largura e a profundidade de face a face; «corrida» (a linha atravessa o edifício
    pelo ponto do clique: cada compartimento e cada espessura de parede, de fora a fora); «com os vãos» (ao longo de cada
    parede do compartimento, os vãos e as paredes que chegam). Um botão para todos os compartimentos do pavimento.
-5. ~~**Cota manual como no Revit**~~ (0.401.0) (C): clicar as referências umas a seguir às outras (faces, eixos e núcleo das paredes,
+5. ~~**Cota manual como nos programas BIM profissionais**~~ (0.401.0) (C): clicar as referências umas a seguir às outras (faces, eixos e núcleo das paredes,
    ombreiras e eixos dos vãos, eixos estruturais, cantos e pontos) — a referência sob o rato acende-se, o Tab passa à
    seguinte no mesmo sítio —, e um clique no vazio pousa a cadeia; «paredes inteiras» (um clique numa parede dá as duas
    faces, os vãos e as paredes que a cruzam); alinhada, linear (horizontal / vertical) e angular.
-6. ~~**Editar as cotas como no Revit**~~ (0.402.0) (Selecionar): pegas para mover a linha da cadeia, mover o texto, levar uma linha de
+6. ~~**Editar as cotas como nos programas BIM profissionais**~~ (0.402.0) (Selecionar): pegas para mover a linha da cadeia, mover o texto, levar uma linha de
    chamada para outra referência; botão direito: apagar uma linha de chamada, acrescentar uma; «IG» iguala os
    segmentos (move as paredes / vãos do meio) e escreve IG; com um elemento escolhido, o valor das cotas presas a ele
    clica-se e escreve-se para o mover; duplo clique no valor: substituir pelo texto, prefixo, sufixo, texto por cima e
@@ -1208,31 +1208,31 @@ mostram o tipo; a superfície paramétrica, o piso (acabamento), os móveis e ou
 2. ~~**Tipos guardados e aplicados — o mecanismo e a superfície paramétrica:**~~ (0.414.0) «Guardar como tipo…» (nome) faz um tipo
    do elemento (IfcTypeObject da classe dele, os valores do tipo num pset); no topo do painel, a lista dos tipos dessa
    natureza: escolher um aplica-o ao elemento — ou a todos os escolhidos —; «Atualizar o tipo» leva as mudanças de um
-   elemento ao tipo e a todos os elementos desse tipo (como «Editar tipo» no Revit). Na superfície, o tipo é a forma
+   elemento ao tipo e a todos os elementos desse tipo (como «Editar tipo» num programa BIM profissional). Na superfície, o tipo é a forma
    (operação, divisões), os modificadores, a construção e o uso — não as curvas, que são de cada uma.
 3. ~~**Os outros elementos sem tipo**~~ (0.415.0): piso, teto, revestimentos, escadas, rampas, paredes cortina e móveis
    com tipos guardados; as guardas com os seus tipos no cabeçalho; luminárias, terminais, equipamentos e perfis com o
    tipo do catálogo no cabeçalho (só mostrado). Ficam sem tipo, se o dono os quiser: elevador, calha, nicho, terreno,
    ambientes e os aparelhos de catálogo (trocá-los no lugar pede refazer o corpo).
 
-### Estrutura fluida — desempenho como o Hestia (pedido do dono, 2026-11-15)
+### Estrutura fluida — desempenho como os programas BIM de código aberto (pedido do dono, 2026-11-15)
 «Uma das razões porque o ArqSynth não tem performance é a estrutura do programa, e não somente a linguagem.» Estudo,
 linha de base e fases em `docs/PLANO-ESTRUTURA-FLUIDA.md`. Feito na 0.597: a régua (`core/perf.py`, benchmark
 «Edições», `scripts/sonda_janela.py`) e o começo da Fase 1 (painéis depois da imagem, exteriores e cortes estruturais
 sem varrer). Na 0.598: formas simples sem o OpenCascade, memória e biblioteca de formas (secção 4-C). Pôr uma porta
 305 → 57 ms; mover uma parede 414 → 108 ms. Na 0.599: exteriores, símbolos da vista e medidas sem forma (4-D): mover uma
 parede 58 ms. Próximos passos na secção 5 desse documento.
-### Aprender com o Hestia (pedido do dono do projeto, 2026-11-06)
-«Encontrei um clone do Revit que está com boa performance e gráfico muito interessante… gostei de poder simplesmente
+### Aprender com um programa BIM de código aberto (pedido do dono do projeto, 2026-11-06)
+«Encontrei um clone dos programas BIM profissionais que está com boa performance e gráfico muito interessante… gostei de poder simplesmente
 selecionar e pegar qualquer elemento e arrastar para reposicionar. Gostei da verificação de acordo com a legislação, mas
 vamos fazer isso melhor. Gostei do gráfico da parede em planta, do tipo e editar tipo, do painel de propriedades, da
-navegação… podemos personalizar alguma coisa do nosso jeito.» O Hestia (github.com/engdennylsonsantos-cloud/Hestia,
+navegação… podemos personalizar alguma coisa do nosso jeito.» Um programa BIM de código aberto (github.com/engdennylsonsantos-cloud/programas BIM de código aberto,
 brasileiro, licença MIT) é um BIM no navegador (TypeScript, WebGL2/WebGPU). Estudado o código de 2026-11-05 (commit
 9f0192e). A MIT deixa aproveitar ideias e algoritmos; o que se traduzir de perto leva o aviso de autoria MIT num
 ficheiro de terceiros.
 
-O que se viu, ponto a ponto (Hestia → ArqSynth 0.415):
-- **Arrastar:** no Hestia escolhe-se e depois arrasta-se, só na planta; as paredes ligadas esticam, portas e janelas
+O que se viu, ponto a ponto (programas BIM de código aberto → ArqSynth 0.415):
+- **Arrastar:** num programa BIM de código aberto escolhe-se e depois arrasta-se, só na planta; as paredes ligadas esticam, portas e janelas
   deslizam na parede, um só Ctrl+Z. Não há cotas nem medida escrita durante o arraste, nem móveis, nem 3D. No ArqSynth,
   arrastar com o Selecionar desenha a caixa (`tools/select.py`); mover é a ferramenta Mover (ponto base → destino).
 - **Parede em planta:** as espessuras das linhas estão em mm de papel por escala (1:50 / 1:100 / 1:200) e passam para o
@@ -1246,14 +1246,14 @@ O que se viu, ponto a ponto (Hestia → ArqSynth 0.415):
   «Substituir por…». O ArqSynth tem o editor com camadas e contagem (`ui/type_editor.py`), sem corte ao vivo.
 - **Propriedades:** os valores que vêm do tipo levam um selo «tipo»; as exceções por elemento têm «usar o valor do
   tipo»; os campos aceitam contas (3,50+0,15) e mudam com as setas e a roda. O ArqSynth já tem procura no painel (o
-  Hestia não), multi-seleção e a vista sem seleção; não aceita contas (`core/units.py`, `parse_length`).
-- **Navegação:** equivalente; do Hestia vale só o zoom no 3D que pára antes da primeira superfície.
-- **Legislação:** no Hestia só escadas (Blondel, espelho, cobertor, patamares, altura livre), rampas (tabela da NBR 9050
+  Programas BIM de código aberto não), multi-seleção e a vista sem seleção; não aceita contas (`core/units.py`, `parse_length`).
+- **Navegação:** equivalente; dos programas BIM de código aberto vale só o zoom no 3D que pára antes da primeira superfície.
+- **Legislação:** num programa BIM de código aberto só escadas (Blondel, espelho, cobertor, patamares, altura livre), rampas (tabela da NBR 9050
   editável no tipo, com «norma conferida») e portas / janelas dentro do diálogo do tipo. Os limites estão quase todos
   escritos no código, quase nenhuma mensagem cita o artigo, não há relatório nem «ignorar», e o lote / zoneamento ficou
   no papel. Os avisos vivem num botão do rodapé («2 avisos») com «Ir para». O ArqSynth não verifica legislação (o 2h+p
   da escada só se mostra) nem tem uma lista de avisos permanente.
-- **Desempenho:** o ArqSynth já está medido e bem (57 imagens/s, escolher 1,6 ms, refazer uma parede 24 ms). Do Hestia
+- **Desempenho:** o ArqSynth já está medido e bem (57 imagens/s, escolher 1,6 ms, refazer uma parede 24 ms). Dos programas BIM de código aberto
   valem uma camada própria na placa para a pré-visualização (o arraste não mexe no resto) e um contorno provisório logo
   ao largar, com o exato a seguir.
 
@@ -1268,7 +1268,7 @@ Passos propostos (a ordem decide-a o dono):
    a distância pode escrever-se; as paredes ligadas acompanham (Alt solta-as); portas e janelas deslizam na parede, com
    fantasma, sem sair dela; Ctrl copia; Shift prende a ortogonal; Esc cancela; um só Ctrl+Z. Lajes, pisos e terreno
    agarram-se pela borda na planta (para a caixa não os levar sem querer); interruptor «Arrastar elementos» na barra da
-   seleção, como no Revit.
+   seleção, como nos programas BIM profissionais.
 2. ~~**Paredes em planta no ecrã como no papel:**~~ (0.428.0: as canetas do estilo gráfico em mm de papel, pela escala
    da vista e pelo zoom — o contorno do corte com a de corte, mínimo 2 px, as costuras entre camadas e a trama com a da
    trama, mínimo 1 px, máximo 6 px; a trama sai quando 1 mm de papel tem menos de 2 px, as costuras com menos de 1;
@@ -1290,7 +1290,7 @@ Passos propostos (a ordem decide-a o dono):
    volumes calculados sem atrasar o clique.
 5. ~~**Avisos do modelo sempre à vista:**~~ (0.431.0: o pacote «Modelo» no Verificador — paredes sobrepostas,
    elementos repetidos, ambientes não fechados, vários ambientes no mesmo espaço; no rodapé, na faixa, no painel com Ir
-   para e Exceção com nota, na ficha; desligável. **A secção «Aprender com o Hestia» fica completa (0.427–0.431).**)
+   para e Exceção com nota, na ficha; desligável. **A secção «Aprender com um programa BIM de código aberto» fica completa (0.427–0.431).**)
    No rodapé «⚠ 3 avisos» / «✓ sem avisos»; a lista por gravidade e categoria;
    «Ir para» abre a planta, enquadra e escolhe todos os elementos envolvidos; «Ignorar, com nota»; exportar. Calculados
    em fundo depois de cada edição.
@@ -1458,19 +1458,19 @@ patamares, ✓/⚠ ao desenhar e «Corrigir», as espessuras do Anexo II do CTE,
 
 **Decisões do dono antes do passo 1** (formato dos dados, difíceis de desfazer):
 - O uso dos ambientes e os fogos no IFC: o uso em `IfcSpace.ObjectType` e cada fogo uma `IfcZone` com a tipologia
-  (o Revit e os outros programas leem-nos) — proposta.
+  (um programa BIM profissional e os outros programas leem-nos) — proposta.
 - Os pacotes de regras: ficheiros JSON numa pasta «regulamentos» do programa (um por diploma) e a cópia usada no
   `.arqsynthbim` do projeto — proposta.
 - As fontes: Cabo Verde do texto do B.O. de 2012 que li (o dono confirma se houve alterações); Portugal do texto
   consolidado oficial (o dono traz ou confirma).
 
-### O painel «Desenhar» do Revit, completo (pedido do dono do projeto, 2026-11-07)
+### O painel «Desenhar» dos programas BIM profissionais, completo (pedido do dono do projeto, 2026-11-07)
 
-O dono: «no revit temos algumas outras ferramentas interessantes que não devemos deixar de fora; estude esses comandos
+O dono: «nos programas BIM profissionais temos algumas outras ferramentas interessantes que não devemos deixar de fora; estude esses comandos
 e crie para o ArqSynth. por exemplo criar por seleção, o arco por seleção de 2 elementos, criar com offset a x
 distância etc». As formas já estão em ícones na barra de parâmetros (0.450). O estudo, ferramenta a ferramenta:
 
-| Revit (Modificar ▸ Colocar ▸ Desenhar) | ArqSynth hoje | Passo |
+| Programas BIM profissionais (Modificar ▸ Colocar ▸ Desenhar) | ArqSynth hoje | Passo |
 | --- | --- | --- |
 | Linha, Retângulo, Círculo | Parede e Linha | — |
 | Polígono inscrito / circunscrito | Círculo com lados (só linhas) — 0.456–0.458: em tudo | 5 |
@@ -1493,7 +1493,7 @@ distância etc». As formas já estão em ícones na barra de parâmetros (0.450
 3. ~~**Raio e Cadeia** na barra da Parede e da Linha: com «Raio» ligado, cada canto da cadeia sai arredondado com esse
    raio; com «Cadeia» desligada, cada troço começa num clique novo.~~ (0.453.0: o Raio só na Parede — nas linhas o
    arco de concordância acrescenta vértices e a cadeia continua do último; fica por fazer o Raio da Linha.)
-4. ~~**Arcos da parede como os do Revit**: início-fim-raio, centro-pontas e tangente na ponta (continuar a cadeia em
+4. ~~**Arcos da parede como os dos programas BIM profissionais**: início-fim-raio, centro-pontas e tangente na ponta (continuar a cadeia em
    arco).~~ (0.454.0: o «Arco» que havia é o início-fim-raio; novos `arcs.arc_tangent` / `arc_from_centre`; a cadeia
    passa de «Linha» a «Arco tangente» e volta sem se partir. Por fazer: o arco e a parede reta que se tocam não
    ficam ligados — mover uma não arrasta a outra.)
@@ -1501,11 +1501,11 @@ distância etc». As formas já estão em ícones na barra de parâmetros (0.450
    parcial (linhas, regiões, desenho 2D).~~ (0.456.0: lajes, pisos, tetos, regiões e máscaras; 0.457.0: paredes;
    0.458.0: na fila «Desenhar» da Linha — o Círculo desenha-os —, a elipse uma face, a elipse parcial uma meia elipse
    escolhida inteira, os semieixos nas cotas temporárias. Fica por fazer: as linhas do Desenho 2D sem elipse.)
-6. ~~**Concordância como no Revit em tudo o que se desenha**~~ (0.455.0, o dono: «o arco não é um arco, mas um monte
+6. ~~**Concordância como nos programas BIM profissionais em tudo o que se desenha**~~ (0.455.0, o dono: «o arco não é um arco, mas um monte
    de segmentos… tentei no polígono… também na região, máscara»): nas linhas um arco verdadeiro, escolhido inteiro, o
    raio na cota temporária e nas Propriedades (as linhas seguem, tangentes); no canto de um polígono; no Desenho 2D
    (região, máscara, polilinha, retângulo: o lado guardado como arco — «bulge»; duas linhas: um arco 2D). Teste na
-   janela real: `tests/gui_desenho_revit.py`. Por fazer: mudar depois o raio no polígono e na região. (0.459.0: no
+   janela real: `tests/gui_desenho_tecnico.py`. Por fazer: mudar depois o raio no polígono e na região. (0.459.0: no
    polígono feito — um clique no contorno escolhe o lado ou o arco inteiro, `core/arc_runs.py`; na região ainda não.
    Também a parede por «Escolher linhas» sobre um arco inteiro e a cota do raio da parede curva, uma concordância
    continuando tangente.)
@@ -1515,13 +1515,12 @@ distância etc». As formas já estão em ícones na barra de parâmetros (0.450
    formas são outras), a elipse parcial e os polígonos na Parede e na Linha (passo 5).
 
 ### Estrutura metálica e pormenores de fabrico (pedido do dono do projeto, 2026-11-09)
-«Faça plano para inserir a parte metálica e detalhes estruturais», com o DetailCraft como referência
-(getcadcraft.com/apps/detailcraft; código em github.com/getcadcraft/detailcraft, licença Apache 2.0, JavaScript, versão
-0.9). Estudado a 2026-11-09 (a página, a pasta `app/` e os ficheiros `connections.js`, `profiles.js`, `marks.js`,
+«Faça plano para inserir a parte metálica e detalhes estruturais», com um programa de estruturas metálicas como referência
+(de código aberto, licença Apache 2.0, JavaScript, versão 0.9). Estudado a 2026-11-09 (a página, a pasta `app/` e os ficheiros `connections.js`, `profiles.js`, `marks.js`,
 `shop.js`, `nc1.js`, `rebar.js`, `rc/*`, `nest.js`, `erection.js`, `constructability.js`). A Apache 2.0 deixa aproveitar
-ideias e código; o que se traduzir de perto leva o aviso de autoria (NOTICE) num ficheiro de terceiros, como o Hestia.
+ideias e código; o que se traduzir de perto leva o aviso de autoria (NOTICE) num ficheiro de terceiros, como os programas BIM de código aberto.
 
-**O que o DetailCraft faz** («modela-se uma vez, os desenhos de fabrico seguem»):
+**O que um programa de estruturas metálicas faz** («modela-se uma vez, os desenhos de fabrico seguem»):
 - perfis de catálogos (AISC; europeus IPE, HEA, HEB, UPN; ingleses UB, UC, tubos SHS/RHS/CHS — 2311 secções; sem HEM,
   UPE nem as cantoneiras e tubos EN), chapas paramétricas «PL t×l»;
 - seis ligações, cada uma guardada só como {tipo, peças, parâmetros} e refeita a cada mudança (as chapas, os furos, os
@@ -1552,8 +1551,8 @@ parafusos, soldaduras, cortes 3D nas pontas, vigas inclinadas, contraventamentos
 nem DSTV. O modelo analítico avisa «fora do dimensionamento do EC2» nos elementos que não são de betão. O addon também
 não tem metálica (só o Steel frame e as ideias do Profile Pen, dos cortes da carpintaria e do corte das barras de 12 m).
 
-**Onde o ArqSynth deve ser melhor:** em IFC nativo (as peças, as ligações e os conjuntos lidos pelo Revit e pelo
-Tekla); ligações que nunca se partem ao mexer nas peças, como as paredes; marcas estáveis (não mudam enquanto a peça não
+**Onde o ArqSynth deve ser melhor:** em IFC nativo (as peças, as ligações e os conjuntos lidos pelos programas BIM profissionais e pelo
+Programas de estruturas metálicas); ligações que nunca se partem ao mexer nas peças, como as paredes; marcas estáveis (não mudam enquanto a peça não
 muda); desenhos de conjunto com símbolos de soldadura (ISO 2553); verificação pelo EC3 sobre o modelo analítico que já
 existe; tudo em português e pelas normas europeias.
 
@@ -1571,7 +1570,7 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    tamanho). IFC: `IfcIShapeProfileDef`, `IfcUShapeProfileDef`, `IfcLShapeProfileDef`, `IfcRectangleHollowProfileDef`,
    `IfcCircleHollowProfileDef`, `IfcCShapeProfileDef`, `IfcZShapeProfileDef` com o nome normalizado («IPE300») num
    `IfcMaterialProfileSet`. Nas plantas e cortes, o perfil cortado cheio a preto (a forma real em 1:20/1:50, uma linha
-   grossa em 1:100+). Os dados são das normas (medidas não têm autor); não se copia a tabela do DetailCraft.
+   grossa em 1:100+). Os dados são das normas (medidas não têm autor); não se copia a tabela dos programas de estruturas metálicas.
 2. **Peças metálicas.** (0.495.0, a primeira parte: a ferramenta Peça metálica entre dois pontos — viga, pilar,
    contraventamento, madre, elemento; inserção, rotação, cotas ou pontos 3D —, contraventamento em X ou diagonal entre
    dois pilares, as vigas de aço à face dos pilares a 10 mm. 0.496.0: meia-esquadria entre duas peças, recorte
@@ -1580,7 +1579,7 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    «Estrutura metálica» — vai com as marcas, passo 5.)
    Pilar e viga com perfil (as ferramentas que já existem, com o catálogo), viga inclinada (dois
    pontos com cotas, ou pela inclinação), contraventamento (diagonal, em X, em K, entre pilares ou na cobertura), o ponto
-   de inserção (os 9 e o eixo) e a rotação do perfil. As pontas como no Tekla: a viga pára na face do pilar (banzo ou
+   de inserção (os 9 e o eixo) e a rotação do perfil. As pontas como nos programas de estruturas metálicas: a viga pára na face do pilar (banzo ou
    alma) com uma folga, recorte (cope) quando o banzo bate, meia-esquadria entre duas vigas (joelho de pórtico), corte
    por um plano. Arrastar um pilar leva as vigas ligadas (como as paredes). `IfcBeam`, `IfcColumn`, `IfcMember`
    (BRACE, PURLIN), peso nas Propriedades e nas Tabelas (categoria nova «Estrutura metálica»).
@@ -1597,7 +1596,7 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    gousset dos tubos (ranhura) e no telhado (sobre as asnas, com a cantoneira rodada), cantoneiras de alma, emenda,
    chapa de topo na alma de uma viga principal, o joelho com chapa estendida e esquadro (haunch).
    Anotado: as duas diagonais de uma cruz ficam no mesmo plano — no real uma vai de cada lado do gousset/da outra.)
-   Como as seis do DetailCraft, com os nomes daqui — chapa de base, chapa de topo (rente ou estendida),
+   Como as seis dos programas de estruturas metálicas, com os nomes daqui — chapa de base, chapa de topo (rente ou estendida),
    cutelo de alma, cantoneiras de alma (a mais), emenda com cobrejuntas, gousset de contraventamento, joelho com chapas —
    e a ligação madre–asna (cantoneira de apoio). Guardadas como {tipo, peças, parâmetros} e refeitas quando as peças
    mudam; os nós achados sozinhos; «Aplicar a todos os nós iguais»; avisos de disposição do EC3-1-8 (Quadro 3.3) e de
@@ -1605,7 +1604,7 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    (comprimento pelo aperto), chumbadouros, soldaduras de ângulo com a espessura. IFC: `IfcPlate`,
    `IfcMechanicalFastener` (BOLT, ANCHORBOLT), `IfcFastener` (WELD), os furos como `IfcOpeningElement` nas peças, tudo
    num `IfcElementAssembly` por conjunto. Uma ligação escolhida mostra os parâmetros nas Propriedades (com «Editar
-   tipo» para os tipos de ligação, como no Revit).
+   tipo» para os tipos de ligação, como nos programas BIM profissionais).
 4. **Estruturas prontas** (0.499.0: o **pórtico de nave** — ferramenta com dois cliques, pórticos com joelhos e
    cumeeira em meia-esquadria, madres, contraventamentos em X nas pontas, chapas de base. 0.507.0: a **treliça** de
    banzos paralelos — Pratt, Howe, Warren — com dois cliques. 0.508.0: o **piso metálico** pelo Sistema de vigas com
@@ -1619,11 +1618,11 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    diagonais em cantoneira ou tubo), madres em C ou Z pelo espaçamento (como a carpintaria do telhado), estrutura de piso
    metálica (principais e secundárias, como o sistema de vigas) e escada metálica (vigas de escada em UPN, degraus em
    chapa xadrez ou grelha). Cada uma um `IfcElementAssembly` que se edita pelos parâmetros.
-5. **Marcas e listas.** (0.500.0: marcas de peça P/V/CV/M/E/Ch pela regra do DetailCraft com as voltas das peças
+5. **Marcas e listas.** (0.500.0: marcas de peça P/V/CV/M/E/Ch pela regra dos programas de estruturas metálicas com as voltas das peças
    simétricas, guardadas na `Tag` e mantidas enquanto a peça não muda — «Numerar peças» —; tabelas «Estrutura
    metálica: lista de material» com peso e pintura reais e «… parafusos». 0.512.0: os **furos nas peças** (pelos
    eixos dos parafusos das ligações) entram na regra das marcas, nos NC1 (BO) e no desenho de fabrico. Faltam: as
-   marcas de conjunto e «Renumerar» à mão.) Marcas de peça e de conjunto pela regra do DetailCraft (perfil, material, comprimento, furos,
+   marcas de conjunto e «Renumerar» à mão.) Marcas de peça e de conjunto pela regra dos programas de estruturas metálicas (perfil, material, comprimento, furos,
    recortes, cortes; virada), com os prefixos daqui (proposta: P pilar, V viga, CV contraventamento, M madre, Ch chapa;
    conjuntos em maiúsculas) e estáveis: guardadas no IFC, só mudam quando a peça muda; «Renumerar» à mão. Listas:
    material (marca, perfil, comprimento, quantidade, kg/m, peso, área de pintura), parafusos, chapas, conjuntos com peso
@@ -1635,7 +1634,7 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    chapas soldadas e os símbolos ISO 2553 (garganta, dos dois lados, toda a volta). Faltam: a planta do banzo com
    furos nos perfis, os cortes das secções, a lista de peças em cada conjunto, os alçados de montagem e os pormenores
    tipo das ligações.)
-   Desenho de peça (como o do DetailCraft), desenho de conjunto (a mais: a peça
+   Desenho de peça (como o dos programas de estruturas metálicas), desenho de conjunto (a mais: a peça
    principal com as chapas soldadas, símbolos de soldadura ISO 2553, lista de peças) e planta de montagem (plantas e
    alçados com as marcas dos conjuntos, eixos e níveis); os pormenores tipo de cada ligação (1:10) com chamadas nas
    plantas, como os pormenores tipo do betão (0.237). Folhas de tipos novos, com o carimbo da empresa.
@@ -1659,7 +1658,7 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
    secções do catálogo no pórtico 3D; EN 1993-1-1 — classe da secção, resistência (N, V, M e interação), encurvadura
    por flexão (curvas a–d), encurvadura lateral, flechas; EN 1993-1-8 — parafusos ao corte e ao esmagamento, soldaduras
    de ângulo; memória de cálculo como a do EC2. O aviso «fora do dimensionamento» passa a dizer o que falta.
-9. **Armaduras à mão e malhas** (o lado de betão do DetailCraft que aqui falta): varão desenhado (reto, L, U, estribo,
+9. **Armaduras à mão e malhas** (o lado de betão dos programas de estruturas metálicas que aqui falta): varão desenhado (reto, L, U, estribo,
    livre) com o código de forma BS 8666 (o que o ArqSynth já usa), malhas eletrossoldadas (`IfcReinforcingMesh`, as
    designações comerciais portuguesas), verificação de recobrimento, espaçamento livre e congestionamento (EC2 4.4.1.2,
    8.2), no mapa de armaduras que já existe. (0.522.0: as **malhas eletrossoldadas** genéricas — por Ø e espaçamento
@@ -1675,30 +1674,30 @@ Passos propostos (cada um uma ou mais versões; a ordem decide-a o dono — a re
     ou que a tina de galvanização, choques entre peças.
 
 ### Transversal (ao longo das fases)
-- Confirmar no Revit, elemento a elemento, os IFC gravados.
+- Confirmar num programa BIM profissional, elemento a elemento, os IFC gravados.
 - ~~Investigar: no papel, o contorno grosso das paredes falhou uma vez num canto (a união dos contornos pelo Qt, `pdf._paths`); não se repetiu ao desenhar de novo.~~ (0.253.0: os contornos saíam do corte num sentido ou noutro; agora orientados por elemento; 0.254.0: o pilar recorta a parede no papel.)
 - Exportação «Reference View» para certificação. (2026-10-26: por fazer — preciso do texto da MVD IFC4 Reference
   View 1.2, sobretudo a geometria permitida e os vãos já recortados; o sítio da buildingSMART só abre depois de
   uma verificação de pessoa. O dono pode trazer o documento.)
 - Desempenho medido a cada fase (as metas da secção 6 das instruções). (0.255.0: medido no fim dos restos — sem regressões do código; falta a meta de abrir 500 MB, ~29 s pela proporção do edifício grande, e a pausa de ~1,3 s ao reabrir um modelo grande.) (0.344.0: ~~reabrir~~ — 1,0 s até à 1.ª imagem no edifício grande, ~12 s estimados para 500 MB; ~~a pausa ao reabrir~~ — 0,3 s desde a 0.328; a navegação a 57 imagens/s, medida fora do ecrã com a leitura da imagem. Fica a 1.ª abertura de 500 MB, ~32 s: mais de metade é o IfcOpenShell a ler o ficheiro, ~17 s só isso.)
 
-### Navegador como o Outliner do Blender (pedido 2026-11-10)
+### Navegador como o Outliner dos programas de modelação 3D (pedido 2026-11-10)
 
 - ~~Controlos por elemento, categoria, piso e edifício: seta (selecionável / bloqueado), olho, câmara, impressora;
   gravados no IFC (pset «ArqSynth_Controlo»); clicar e arrastar pela coluna; Shift / Ctrl; menu do botão direito
   (Editar tipo, Copiar, Duplicar, Replicar no piso ▸, Excluir, Isolar na vista, Revelar tudo, Ocultar…).~~ (0.524.0)
-- ~~Atalhos como no Blender: Shift+H isolar, Alt+H revelar tudo, Ctrl+H ocultar (o H é a Mão).~~ (0.525.0)
+- ~~Atalhos como nos programas de modelação 3D: Shift+H isolar, Alt+H revelar tudo, Ctrl+H ocultar (o H é a Mão).~~ (0.525.0)
 - ~~Cursor por ferramenta, dicas do rodapé por cima, janelas flutuantes ao centro.~~ (0.526.0)
 - ~~Mudar elementos de piso (Propriedades ▸ Pavimento, Navegador ▸ Mudar para o piso); trama nas categorias; aba ativa
   do Navegador destacada.~~ (0.527.0) Por fazer: arrastar linhas do Navegador para outro piso (como no Outliner do
-  Blender); ver se a «Restrição da base» das paredes deve mudar o piso também.
+  Programas de modelação 3D); ver se a «Restrição da base» das paredes deve mudar o piso também.
 - Por fazer: os controlos nos esboços (não são IFC), o
   bloqueio também nas edições feitas por fórmulas/IA (hoje: não se escolhe na vista, nem se exclui ou duplica pelo
   Navegador), a impressora nas imagens 3D das folhas (hoje: plantas, cortes, alçados e PDF/DWG/SVG dessas vistas).
 
 ### Gráfico Visual — nós que mostram resultados (pedido do dono do projeto, 2026-11-11)
 
-Um editor de nós (como o Grasshopper, mas para arquitetos): cada nó é um cartão com miniatura viva do resultado,
+Um editor de nós (como as ferramentas de programação visual, mas para arquitetos): cada nó é um cartão com miniatura viva do resultado,
 parâmetros em barras deslizantes, sem listas nem árvores de dados à vista. Decisões do dono: começar pelos **painéis
 perfurados** (cerca de 15 nós); a saída é **BIM (IFC, na parede/fachada) e fabrico (DXF/CNC)**. Aproveita o perfurado
 de `core/surfaces.py` (0.389), a Superfície paramétrica (0.395), o `manifold3d` (0.493), o DXF e o MCP (`arqbim/mcp`).
@@ -1755,7 +1754,7 @@ trabalha sobre **a superfície escolhida no modelo**, que se vê ao vivo enquant
    superfície atualiza-se sem «Aplicar».~~ (0.541.0: em alçado; os sólidos em axonometria) ~~A pré-visualização na própria
    vista 3D do modelo~~ (0.547.0: `Viewport.show_operator_preview`, `visual_graph.model_preview`). Por fazer:
    aproximar/arrastar a superfície no editor.
-5. ~~**Shift+A** na tela: menu de procura com nome e desenho do que cada nó faz (como o Blender), por famílias;
+5. ~~**Shift+A** na tela: menu de procura com nome e desenho do que cada nó faz (como os programas de modelação 3D), por famílias;
    escrever filtra; o nó aparece onde está o rato e, se houver uma ligação selecionada, entra no meio dela.~~
    (0.541.0)
 6. ~~Operadores poderosos e lógicos (nós novos): Distância a aresta/linha, Distância a aberturas, Zona, Misturar
@@ -1775,8 +1774,8 @@ trabalha sobre **a superfície escolhida no modelo**, que se vê ao vivo enquant
 
 ### Aprimorar o Gráfico Visual (pedido do dono do projeto, 2026-11-13)
 
-O dono: «estude as imagens em C:\BIM\VISUAL GRAFIC; como podemos aprimorar o nosso VG», e a conversa «Dynamo no
-Revit» (ChatGPT): GV Player, painelizador de superfícies, geometria → BIM, fachadas responsivas.
+O dono: «estude as imagens em C:\BIM\VISUAL GRAFIC; como podemos aprimorar o nosso VG», e a conversa «ferramentas de programação visual no
+Programas BIM profissionais» (assistentes de IA): GV Player, painelizador de superfícies, geometria → BIM, fachadas responsivas.
 
 **O que as 61 imagens mostram:**
 - Já se faz hoje: chapa perfurada com furos graduados por atrator, gradiente, imagem ou ruído (cerca de 10).
@@ -1792,7 +1791,7 @@ Revit» (ChatGPT): GV Player, painelizador de superfícies, geometria → BIM, f
   - **costelas, waffle e grelha** sobre superfícies livres.
 - Hoje todos os 41 nós trabalham numa **chapa plana com furos**: nenhum põe um sólido 3D em cada célula.
 
-**A pergunta do ChatGPT** («os painéis do GV tornam-se elementos IFC editáveis?»):
+**A pergunta dos assistentes de IA** («os painéis do GV tornam-se elementos IFC editáveis?»):
 - na parede, o GV dá um `IfcCovering` CLADDING (perfurado) com os furos guardados (`FurosLivres`); segue a
   parede e edita-se;
 - numa face desenhada dá um `IfcPlate`;
@@ -1873,7 +1872,7 @@ Falta:
 - quantidades por peça.
 
 **Proposta:**
-- um elemento **Revestimento** (`IfcCovering`, com `IfcCoveringType` editável como no Revit) sobre uma ou mais
+- um elemento **Revestimento** (`IfcCovering`, com `IfcCoveringType` editável como nos programas BIM profissionais) sobre uma ou mais
   superfícies;
 - as camadas (suporte, isolamento, cola/argamassa, peça) e a **paginação** como parâmetros guardados;
 - as peças geradas como geometria do revestimento (`IfcMappedItem`: leve, mesmo com milhares de peças);
@@ -1929,7 +1928,7 @@ Falta:
    mistura, pincel peça a peça; a paginação que continua à volta da esquina fica com o passo 4)
    - pré-visualização ao vivo enquanto se escolhe;
    - pegas para **mover a origem** e **rodar**;
-   - pôr uma junta num eixo ou no meio de um vão (alinhar com o Alinhar do Revit);
+   - pôr uma junta num eixo ou no meio de um vão (alinhar com o Alinhar dos programas BIM profissionais);
    - **editar peça a peça**: trocar material, cor ou tamanho de uma peça, faixas e frisos, cercaduras;
    - variação de cor aleatória (pedra, madeira);
    - uma paginação copiada de uma superfície para outra (as juntas continuam à volta da esquina).
@@ -1987,7 +1986,7 @@ Parte-se de um **contorno** — um polígono ou qualquer face desenhada (0.553),
 laje, de um piso ou de um teto, ou **medidas escritas** (retângulo L × P, círculo, elipse, polígono regular) — e
 **encontra-se a forma** como um engenheiro de estruturas leves a encontraria: uma membrana esticada, uma almofada
 inflada, uma casca pendurada e invertida, um volume moldado. Não é modelação à mão: escolhem-se os apoios, os pontos
-altos e baixos e as forças, e a forma resolve-se sozinha (como o Kangaroo do Grasshopper ou o Rhino «Membrane»).
+altos e baixos e as forças, e a forma resolve-se sozinha (como o Kangaroo das ferramentas de programação visual ou um programa de modelação 3D «Membrane»).
 
 **Decisão de arquitetura (proposta):** o resultado é uma **Superfície paramétrica** (0.395) com uma operação nova
 «orgânica», não um elemento novo. Assim herda tudo o que já existe: Uso → classe IFC (estrutura, cobertura, fachada,

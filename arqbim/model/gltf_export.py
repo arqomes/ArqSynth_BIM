@@ -1,5 +1,5 @@
-"""(0.348) The model in glTF 2.0 binary (GLB) — the 3D format of the ArqSynth Presentation, the web viewers, Blender,
-Twinmotion, SketchUp…: the objects asked for (those shown, the whole model, the selection), each element a node of
+"""(0.348) The model in glTF 2.0 binary (GLB) — the 3D format of the ArqSynth Presentation, the web viewers, 3D modelling programs,
+other programs…: the objects asked for (those shown, the whole model, the selection), each element a node of
 its own under its storey's and its category's (Storey ▸ Category ▸ element, named as the program shows them — what
 the Presentation lists as its layers and folders), its faces by material: each glTF material its colour, its
 transparency and its finish in the realistic render (PBR metallic-roughness: matte, satin, glossy, metal, glass,

@@ -1,5 +1,5 @@
 # ArqSynth_BIM
-ArqSynth BIM — an open-source, IFC-native BIM modeler for architects and engineers. Fast modeling like SketchUp, documentation like Revit, Eurocode-based structural analysis, and export to IFC, DWG, PDF, SKP, 3DM, GLB, and USDZ. Built with Python, Qt, and wgpu.
+ArqSynth BIM — an open-source, IFC-native BIM modeler for architects and engineers: fast direct modeling, drawings and sheets, building regulation checks, Eurocode-based structural analysis, and export to IFC, DWG, PDF, SKP, 3DM, GLB, and USDZ. Built with Python, Qt, and wgpu.
 
 The interface is in Portuguese. These are early releases: try them out and keep copies of your projects.
 

@@ -1,16 +1,16 @@
-"""Circle tool (0.150, Phase 7, step 1 — as SketchUp's): a click at the centre (on the ground, on a face, the snaps and
+"""Circle tool (0.150, Phase 7, step 1 — as in 3D modelling programs): a click at the centre (on the ground, on a face, the snaps and
 alignments), a second click — or the radius typed, "1,50" + Enter — makes a circle (a face of 24 sides by default;
 the contextual bar changes it); a value typed right after corrects the last one's radius. Drawn on a face of a
 volume, it divides that face (to push it in or pull it out); pushed, its sides are one smooth surface.
 
-(0.458, Revit's «Draw» panel, the owner: «Faço também os polígonos e a elipse na Linha? — Sim, faz») The same tool
+(0.458, professional BIM programs' «Draw» panel, the owner: «Faço também os polígonos e a elipse na Linha? — Sim, faz») The same tool
 draws, chosen on the bar's row:
-- Revit's inscribed polygon — the centre, then a corner (or the radius typed) — and circumscribed polygon — the
+- Professional BIM programs' inscribed polygon — the centre, then a corner (or the radius typed) — and circumscribed polygon — the
   centre, then the middle of a side (or the distance to it typed) —, their sides on the bar (3 to 16): a face, as the
   circle;
-- Revit's ellipse: the centre, the end of one axis (or that half-axis typed), then how far the other reaches (or
+- Professional BIM programs' ellipse: the centre, the end of one axis (or that half-axis typed), then how far the other reaches (or
   typed): a face, as the circle;
-- Revit's partial ellipse: the two ends of an axis (the snaps, the alignments, its length typed), then how tall (or
+- Professional BIM programs' partial ellipse: the two ends of an axis (the snaps, the alignments, its length typed), then how tall (or
   typed): half an ellipse, a curve picked whole — its two half-axes as temporary dimensions, typed over, its ends and
   top as grips (model/curve_edit), its Properties —; one that closes an outline with lines drawn before makes the
   face, as an arc."""
@@ -67,7 +67,7 @@ class CircleTool(Tool):
 
     def __init__(self, host):
         super().__init__(host)
-        self.kind = "circle"            # (0.458) or Revit's polygons, ellipse, partial ellipse
+        self.kind = "circle"            # (0.458) or professional BIM programs' polygons, ellipse, partial ellipse
         self.sides = CIRCLE_SIDES
         self.poly_sides = 6
         self.pieces = curves.ELLIPSE_SEGMENTS
@@ -79,7 +79,7 @@ class CircleTool(Tool):
     # ------------------------------------------------------------ bar
 
     def options(self):
-        opts = [draw_option(self.kind)]                     # (0.450: the drawing tools, as Revit's «Draw» panel)
+        opts = [draw_option(self.kind)]                     # (0.450: the drawing tools, as professional BIM programs' «Draw» panel)
         if self.kind in POLYGONS:
             opts.append(Option("sides", t("ctx.sides"), "choice", self.poly_sides,
                                tuple((s, str(s)) for s in POLY_SIDES)))
@@ -240,7 +240,7 @@ class CircleTool(Tool):
             return
         last = self._last
         if last is not None and self.doc.last_command() is last[0] and last[2] in ("circle",) + POLYGONS:
-            self.doc.undo()                       # (SketchUp: a value typed right after corrects the last circle)
+            self.doc.undo()                       # (3D modelling programs: a value typed right after corrects the last circle)
             op = last[1]
             op.radius = value
             kind, self.kind = self.kind, last[2]
@@ -426,7 +426,7 @@ class CircleTool(Tool):
         self.host.set_vcb(_fmt(abs(op.minor)))
 
     def _imprint(self, op):
-        """Drawn inside a face of a volume: that face divided (SketchUp), to push it in or pull it out."""
+        """Drawn inside a face of a volume: that face divided (3D modelling programs), to push it in or pull it out."""
         obj = self.doc.get(op.face[0])
         if obj is None or obj.is_bim:
             return None

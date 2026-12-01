@@ -230,9 +230,9 @@ def level_parts(z, x0, x1, name, style, mm, decimal=",", model=None):
     """(0.462, the owner: «A REPRESENTAÇÃO, OU APARÊNCIA ESSES ELEMENTOS DEVER SER CONFIGURADOS NESSA ABA. A LINHA E A
     EXTREMIDADE») A level at height z across a drawing from x0 to x1 — its line LEVEL_OVER past it on each side —, as
     its style says: the line (dash-dot, dashed, continuous, at its ends only), at the end(s) it says (right, left,
-    both) its mark — a triangle on the line, Revit's quartered circle, a square, none — and its words beside the mark,
+    both) its mark — a triangle on the line, professional BIM programs' quartered circle, a square, none — and its words beside the mark,
     towards the drawing: the level and the name in one line, «NAME | level», the name over the line and the level
-    under it (Revit's), or the level over and the name under. mm: metres per mm on paper. A LevelParts. (0.464) model:
+    under it (professional BIM programs'), or the level over and the name under. mm: metres per mm on paper. A LevelParts. (0.464) model:
     the drawing's own span (x0, x1) — with the style's «over» off, the line stops short of it (only its sides drawn)."""
     a = np.array((float(x0) - LEVEL_OVER * mm, float(z)))
     b = np.array((float(x1) + LEVEL_OVER * mm, float(z)))
@@ -259,7 +259,7 @@ def level_parts(z, x0, x1, name, style, mm, decimal=",", model=None):
         if mark == "triangle":                                    # (its tip on the line, its base over it)
             out.filled.append([e.copy(), e + np.array((-s, 1.4 * s)), e + np.array((s, 1.4 * s))])
             inner = e[0] - d * (s + gap)
-        elif mark == "target":                                    # (Revit's: a circle quartered, two quarters full)
+        elif mark == "target":                                    # (professional BIM programs': a circle quartered, two quarters full)
             c = e + np.array((d * s, 0.0))
             ring = _arc(c, s, 0.0, 2 * math.pi, 32)
             out.outline += list(zip(ring, ring[1:]))

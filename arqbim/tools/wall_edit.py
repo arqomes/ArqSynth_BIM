@@ -1,4 +1,4 @@
-"""Split wall and Trim / extend to corner (0.104), as Revit's Split Element and Trim/Extend to Corner.
+"""Split wall and Trim / extend to corner (0.104), as professional BIM programs' Split Element and Trim/Extend to Corner.
 
 Split wall: over a straight wall the point where it would be split is shown, with the two lengths (its middle
 snaps); a click splits it there — or the distance from the nearer end typed. Trim / extend to corner: a click on
@@ -46,7 +46,7 @@ class SplitWallTool(Tool):
         self.gap = self.GAP
 
     def options(self):
-        """(0.300) The gap on the contextual bar: 0 splits end to end (as Revit's Split Element)."""
+        """(0.300) The gap on the contextual bar: 0 splits end to end (as professional BIM programs' Split Element)."""
         return [Option("gap", t("ctx.split_gap"), "length", self.gap)]
 
     def set_option(self, key, value):
@@ -141,13 +141,13 @@ class SplitWallTool(Tool):
 
 
 class SplitGapTool(SplitWallTool):
-    """(0.300) Split with gap, as Revit's: the split tool with a gap from the start (changed on the contextual bar)."""
+    """(0.300) Split with gap, as in professional BIM programs: the split tool with a gap from the start (changed on the contextual bar)."""
     name = "split_gap"
     GAP = 0.02
 
 
 class TrimExtendTool(Tool):
-    """(0.300) Trim / extend to a boundary, as Revit's Trim/Extend Multiple Elements: a click on the wall that is the
+    """(0.300) Trim / extend to a boundary, as professional BIM programs' Trim/Extend Multiple Elements: a click on the wall that is the
     boundary, then a click on each wall to bring to it — on the side that stays. Esc: another boundary; Esc again:
     Select."""
     name = "trim_extend"
@@ -215,7 +215,7 @@ class TrimExtendTool(Tool):
 
 
 class WallJoinsTool(Tool):
-    """(0.301) Wall joins, as Revit's: with «Topo a topo» (Tab or the bar changes it) a click on a wall near one of its
+    """(0.301) Wall joins, as in professional BIM programs: with «Topo a topo» (Tab or the bar changes it) a click on a wall near one of its
     corners makes it run through, the other stopping at its face; with «Meia-esquadria», the corner is mitred. Only
     right-angle corners: at the other angles walls are mitred anyway."""
     name = "wall_joins"

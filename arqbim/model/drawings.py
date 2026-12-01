@@ -29,7 +29,7 @@ ELEMENT_CUT = "el:"            # (0.331) …from the view's hatches by element: 
 PATTERN_LIFT = 0.001   # m: a surface pattern's lines off their face (what is in front of them hides them, not it)
 CUT_HEIGHT = 1.20      # m above the storey level (as the live plan, render.viewport.CUT_HEIGHT)
 TERRAIN_CLASS = "IfcGeographicElement"      # (0.155) a terrain: drawn with its contour lines, not its triangles
-# (0.254) what is cut over what, as Revit joins them: a column's cut takes the place of the walls' it stands in
+# (0.254) what is cut over what, as a professional BIM program joins them: a column's cut takes the place of the walls' it stands in
 CUTS_THROUGH = {"IfcColumn": ("IfcWall", "IfcWallStandardCase")}
 GRID_MARGIN = 1.0      # m beyond an axis's ends kept in a drawing's extent (its bubbles)
 
@@ -462,7 +462,7 @@ def _fills(doc, cut, cut3d, owners, origin, u, v, rule=None, detail="fine", look
         made = _less(parts, cutter) if cutter is not None and not cutter.is_empty else parts
         fills += made
         whose += [owner] * len(made)
-    # (0.320) joined by material as Revit cleans up joins: overlaps to the stronger layer, the walls' corners mitred
+    # (0.320) joined by material as a professional BIM program cleans up joins: overlaps to the stronger layer, the walls' corners mitred
     # and their tees' cores in through the plaster (model/cut_joins.py)
     classes = {owner: getattr(doc.get(owner), "ifc_class", None) for owner in cut_ids}
     strengths = _ask_ifc(doc, "layer_strengths", cut_ids) if across else {}     # (0.334: each layer's, by its type)

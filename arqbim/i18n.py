@@ -68,9 +68,9 @@ _STRINGS = {
     "act.transfer_standards": ("Transferir normas do projeto…", "Transfer project standards…"),
     "rib.short.transfer_standards": ("Transferir normas", "Transfer standards"),
     "tip.transfer_standards": ("Traz para este projeto, de outro projeto aberto ou de um ficheiro, os materiais, "
-                               "padrões e tipos que escolher (como no Revit).",
+                               "padrões e tipos que escolher.",
                                "Brings into this project, from another open project or a file, the materials, "
-                               "patterns and types you choose (as in Revit)."),
+                               "patterns and types you choose."),
     "cmd.transfer_standards": ("Transferir normas do projeto", "Transfer project standards"),
     "transfer.title": ("Transferir normas do projeto", "Transfer project standards"),
     "transfer.from": ("Copiar de:", "Copy from:"),
@@ -145,9 +145,9 @@ _STRINGS = {
     "tip.paste_same_place_key": ("Ctrl+Alt+V: colar no mesmo lugar onde estava (também de outro projeto aberto).",
                                  "Ctrl+Alt+V: paste in the same place it was (also from another open project)."),
     "tip.paste_same_place": ("Cola o que copiou no mesmo lugar onde estava, também vindo de outro projeto aberto "
-                             "(o «Colar alinhado ▸ No mesmo lugar» do Revit).",
+                             "(colar alinhado no mesmo lugar).",
                              "Pastes what you copied in the same place it was, also from another open project "
-                             "(Revit's «Paste Aligned ▸ Same Place»)."),
+                             "(paste aligned to the same place)."),
     # (0.647) the projects' tabs, and the start page's list
     "ptabs.not_saved": ("Ainda não gravado", "Not saved yet"),
     "ptabs.close": ("Fechar projeto", "Close project"),
@@ -408,7 +408,7 @@ _STRINGS = {
     "tree.open_sheet": ("Abrir", "Open"),
     "tree.export_sheet": ("Exportar em PDF…", "Export as PDF…"),
     "tree.remove_sheet": ("Apagar esta folha", "Delete this sheet"),
-    # (0.524) the navigator's controls, as Blender's Outliner
+    # (0.524) the navigator's controls, as 3D modelling programs' Outliner
     "tree.col.locked": ("Selecionável e editável (clique: bloquear; arraste pela coluna para mais linhas)",
                         "Selectable and editable (click: lock; drag down the column for more rows)"),
     "tree.col.hidden": ("Mostrar / ocultar (clique e arraste pela coluna)", "Show / hide (click and drag down the column)"),
@@ -745,17 +745,17 @@ _STRINGS = {
     "sched.by_storey": ("Agrupar por pavimento", "Group by storey"),
     "sched.count_rooms": ("{n} ambientes", "{n} rooms"),
     "sched.by_type": ("Agrupar por tipo", "Group by type"),
-    "sched.export": ("Exportar (Excel, CSV, JSON)…", "Export (Excel, CSV, JSON)…"),
+    "sched.export": ("Exportar (XLSX, CSV, JSON)…", "Export (XLSX, CSV, JSON)…"),
     # (0.477) a table in its tab over the canvas, the side panel «Tabelas»
     "sched.export_short": ("Exportar…", "Export…"),
-    "sched.export_tip": ("A tabela para o Excel (XLSX), CSV, ou JSON para outros programas (KazaFix Cost): números "
+    "sched.export_tip": ("A tabela em XLSX (folha de cálculo), CSV, ou JSON para outros programas (KazaFix Cost): números "
                          "como números, com as unidades.",
-                         "The table to Excel (XLSX), CSV, or JSON for other programs (KazaFix Cost): numbers as "
+                         "The table as XLSX (spreadsheet), CSV, or JSON for other programs (KazaFix Cost): numbers as "
                          "numbers, with their units."),
     "sched.properties": ("Propriedades…", "Properties…"),
-    "sched.properties_tip": ("Os campos, os filtros, a ordem e os grupos da tabela, como as Propriedades da tabela do "
-                             "Revit (a tabela de uma categoria fica uma tabela do projeto).",
-                             "The table's fields, filters, order and groups, as Revit's Schedule Properties (a "
+    "sched.properties_tip": ("Os campos, os filtros, a ordem e os grupos da tabela (a tabela de uma categoria fica "
+                             "uma tabela do projeto).",
+                             "The table's fields, filters, order and groups (a "
                              "category's table becomes one of the project's)."),
     "sched.highlight": ("Realçar no modelo", "Highlight in model"),
     "sched.highlight_tip": ("Escolhe no modelo os elementos das linhas escolhidas (todas, se nenhuma) e enquadra-os.",
@@ -767,8 +767,8 @@ _STRINGS = {
                     "Click a schedule to open it on the canvas. Right button: more commands."),
     "tables.search": ("Procurar tabela…", "Find a schedule…"),
     "tables.new": ("Nova tabela…", "New schedule…"),
-    "tables.new_tip": ("Uma tabela do projeto, como no Revit: a categoria, os campos, os filtros, a ordem e os grupos.",
-                       "A schedule of the project's, as in Revit: the category, fields, filters, order and groups."),
+    "tables.new_tip": ("Uma tabela do projeto: a categoria, os campos, os filtros, a ordem e os grupos.",
+                       "A schedule of the project's: the category, fields, filters, order and groups."),
     "tables.duplicate": ("Duplicar", "Duplicate"),
     "tables.open": ("Abrir", "Open"),
     "tables.put": ("Pôr numa folha nova", "Put on a new sheet"),
@@ -810,8 +810,8 @@ _STRINGS = {
     "grid.align.right": ("À direita", "Right"),
     "grid.align.auto": ("Como vem (os números à direita)", "As it comes (numbers to the right)"),
     "grid.borders": ("Bordas", "Borders"),
-    "grid.borders_tip": ("Linhas à volta das células escolhidas, como no Excel.",
-                         "Lines round the cells chosen, as in Excel."),
+    "grid.borders_tip": ("Linhas à volta das células escolhidas.",
+                         "Lines round the cells chosen."),
     "grid.border.all": ("Todas as bordas", "All borders"),
     "grid.border.outer": ("Contorno", "Outline"),
     "grid.border.thick_outer": ("Contorno grosso", "Thick outline"),
@@ -854,10 +854,10 @@ _STRINGS = {
     "grid.data.tabela": ("Nome da tabela", "Schedule name"),
     "grid.data.n": ("Número de elementos", "Number of elements"),
     "grid.clear": ("Limpar o conteúdo", "Clear contents"),
-    "grid.make_own": ("Formatar como no Excel", "Format as in Excel"),
-    "grid.make_own_tip": ("Faz desta lista uma tabela do projeto, com células como no Excel: títulos, notas, células "
+    "grid.make_own": ("Formatar como folha de cálculo", "Format as a spreadsheet"),
+    "grid.make_own_tip": ("Faz desta lista uma tabela do projeto, com células como numa folha de cálculo: títulos, notas, células "
                           "unidas, bordas, cores e fórmulas.",
-                          "Makes this list a schedule of the project's, with cells as in Excel: titles, notes, merged "
+                          "Makes this list a schedule of the project's, with cells as in a spreadsheet: titles, notes, merged "
                           "cells, borders, colours and formulas."),
     "grid.no_model_cell": ("As linhas dos elementos vêm do modelo: escreva numa linha de título, de notas ou na dos "
                            "totais (botão direito ▸ Inserir ▸ Linha de notas).",
@@ -881,9 +881,9 @@ _STRINGS = {
                            "Choose a cell in the schedule and double-click what to insert."),
     "tables.insert_button": ("Inserir", "Insert"),
     "tables.insert_none": ("Abra uma tabela do projeto para inserir campos, funções e linhas (numa lista: "
-                           "«Formatar como no Excel»).",
+                           "«Formatar como folha de cálculo»).",
                            "Open a schedule of the project's to insert fields, functions and rows (on a list: "
-                           "«Format as in Excel»)."),
+                           "«Format as a spreadsheet»)."),
     "tables.insert_group.columns": ("Colunas (campos)", "Columns (fields)"),
     "tables.insert_group.functions": ("Funções (na célula)", "Functions (in the cell)"),
     "tables.insert_group.data": ("Dados do projeto (na célula)", "Project data (in the cell)"),
@@ -902,17 +902,17 @@ _STRINGS = {
     "sched.col.class": ("Classe IFC", "IFC class"),
     "sched.col.count": ("Quantidade", "Count"),
     "info.schedule_exported": ("Tabela exportada: {f}", "Schedule exported: {f}"),
-    # (0.370) the tables as Excel workbooks too
-    "sched.table_filter": ("Livro do Excel (*.xlsx);;Tabela CSV para o Excel (*.csv);;"
+    # (0.370) the tables as XLSX workbooks too
+    "sched.table_filter": ("Folha de cálculo XLSX (*.xlsx);;Tabela CSV para folhas de cálculo (*.csv);;"
                            "JSON para outros programas — KazaFix Cost (*.json)",
-                           "Excel workbook (*.xlsx);;CSV table for Excel (*.csv);;"
+                           "XLSX spreadsheet (*.xlsx);;CSV table for spreadsheets (*.csv);;"
                            "JSON for other programs — KazaFix Cost (*.json)"),
-    "err.xlsx_missing": ("Para gravar em Excel (XLSX) é preciso a biblioteca openpyxl, que não está instalada. Grave "
-                         "em CSV, que o Excel também abre.",
-                         "Saving as Excel (XLSX) needs the openpyxl library, which is not installed. Save as CSV, "
-                         "which Excel opens too."),
-    "err.table_write": ("Não foi possível gravar «{f}»: {e}. Se estiver aberto no Excel, feche-o e tente outra vez.",
-                        "Could not write \"{f}\": {e}. If it is open in Excel, close it and try again."),
+    "err.xlsx_missing": ("Para gravar em XLSX é preciso a biblioteca openpyxl, que não está instalada. Grave em CSV, "
+                         "que as folhas de cálculo também abrem.",
+                         "Saving as XLSX needs the openpyxl library, which is not installed. Save as CSV, "
+                         "which spreadsheets open too."),
+    "err.table_write": ("Não foi possível gravar «{f}»: {e}. Se estiver aberto noutro programa, feche-o e tente outra vez.",
+                        "Could not write \"{f}\": {e}. If it is open in another program, close it and try again."),
     "tool.section": ("Corte", "Section"),
     "tool.dimension": ("Cota", "Dimension"),
     "tool.dim_exterior": ("Cotas exteriores", "Outside dimensions"),             # (0.399)
@@ -955,8 +955,8 @@ _STRINGS = {
     "disc.manage": ("Gerenciar", "Manage"),
     "disc.render": ("Render", "Render"),
     "disc.collaborate": ("Colaborar", "Collaborate"),
-    "disc.insert": ("Inserir", "Insert"),                     # (0.482, as Revit's)
-    "disc.analyze": ("Analisar", "Analyze"),                  # (0.482, as Revit's)
+    "disc.insert": ("Inserir", "Insert"),                     # (0.482)
+    "disc.analyze": ("Analisar", "Analyze"),                  # (0.482)
     "tip.disc.home": ("Criar, abrir e gravar projetos; exportar; ajuda.",
                       "Make, open and save projects; export; help."),
     "tip.disc.insert": ("Vincular desenhos CAD e nuvens de pontos; importar imagens, modelos 3D, componentes e "
@@ -986,7 +986,7 @@ _STRINGS = {
     "tip.disc.collaborate": ("Notas, trabalho em equipa e colisões.", "Notes, teamwork and clashes."),
     "notice.close": ("Fechar (Esc)", "Close (Esc)"),          # (0.321) the balloon over the view
     # (0.322) a command asking for the elements it needs
-    # (0.326) Copy, Array and the clipboard, as Revit's
+    # (0.326) Copy, Array and the clipboard, as in professional BIM programs
     "tool.copy": ("Copiar", "Copy"),
     "tool.array": ("Matriz", "Array"),
     "hint.array_mode": ("MATRIZ DE {n} CÓPIAS, {how} · ", "ARRAY OF {n} COPIES, {how} · "),
@@ -1001,9 +1001,8 @@ _STRINGS = {
     "tip.copy_clip": ("Guarda o que está selecionado para o colar a seguir.", "Keeps what is selected, to paste it."),
     "tip.paste": ("O que copiou fica no cursor: um clique põe a cópia.", "What you copied is on the cursor: a click "
                   "puts the copy."),
-    "tip.paste_storeys": ("O que copiou, no mesmo sítio, nos pavimentos que escolher (como o «Colar alinhado» do "
-                          "Revit).", "What you copied, in the same place, on the storeys you choose (as Revit's "
-                          "Paste Aligned)."),
+    "tip.paste_storeys": ("O que copiou, no mesmo sítio, nos pavimentos que escolher (colar alinhado).",
+                          "What you copied, in the same place, on the storeys you choose (paste aligned)."),
     "info.clip_copied": ("{n} elemento(s) copiado(s): Ctrl+V cola-os onde clicar; Ctrl+Shift+V noutros pavimentos.",
                          "{n} element(s) copied: Ctrl+V pastes them where you click; Ctrl+Shift+V on other storeys."),
     "info.clip_empty": ("Ainda não copiou nada: selecione e carregue em Ctrl+C (ou no botão).",
@@ -1141,8 +1140,8 @@ _STRINGS = {
     "rib.short.images": ("Imagens\nde fundo", "Background\npictures"),
     "rib.short.show_analytical": ("Modelo\nanalítico", "Analytical\nmodel"),
     "rib.short.view3d_new": ("Nova\nvista 3D", "New\n3D view"),
-    "rib.short.mouse_sketchup": ("Meio\norbita", "Middle\norbits"),
-    "rib.short.mouse_revit": ("Meio\ndesloca", "Middle\npans"),
+    "rib.short.mouse_orbit": ("Meio\norbita", "Middle\norbits"),
+    "rib.short.mouse_pan": ("Meio\ndesloca", "Middle\npans"),
     "rib.short.component_make": ("Fazer\ncomponente", "Make\ncomponent"),
     "rib.short.group_make": ("Fazer\ngrupo", "Make\ngroup"),
     "rib.short.storey_new": ("Novo\npavimento", "New\nstorey"),
@@ -1216,7 +1215,7 @@ _STRINGS = {
     "rib.small.check_ids": ("Requisitos IDS", "IDS requirements"),
     "rib.small.missing_data": ("Dados em falta", "Missing data"),
     "rib.small.check_ifc": ("Verificar IFC", "Check IFC"),
-    # (0.298) the ribbon's panels, as Revit's: each discipline's tools in named groups, in the order they are used
+    # (0.298) the ribbon's panels, as in professional BIM programs: each discipline's tools in named groups, in the order they are used
     "rpanel.file": ("Projeto", "Project"),
     "rpanel.import": ("Importar", "Import"),
     "rpanel.export": ("Exportar", "Export"),
@@ -1244,7 +1243,7 @@ _STRINGS = {
     "rpanel.openings": ("Aberturas", "Openings"),
     "rpanel.floors_roofs": ("Pisos e coberturas", "Floors and roofs"),
     "rpanel.circulation": ("Circulação", "Circulation"),
-    "rpanel.rooms": ("Ambiente e área", "Room & Area"),               # (0.482: Revit's names)
+    "rpanel.rooms": ("Ambiente e área", "Room & Area"),               # (0.482)
     "rpanel.furniture": ("Mobiliário", "Furniture"),
     "rpanel.build": ("Construir", "Build"),
     "rpanel.model": ("Modelo", "Model"),
@@ -1319,13 +1318,13 @@ _STRINGS = {
     "info.gutter_joined": ("Ligada no canto a {n} calha(s).", "Joined at the corner to {n} gutter(s)."),
     "err.gutter_roof": ("Clique numa cobertura, perto do beirado.", "Click a roof, near its eave."),
     "info.gutter": ("Calha de {l} no beirado de {roof} (IFC).", "{l} gutter on {roof}'s eave (IFC)."),
-    # (0.391) the Paint bucket, as SketchUp's
+    # (0.391) the Paint bucket, as in 3D modelling programs
     "tool.paint": ("Pintura", "Paint"),
-    "tip.paint": ("Pinta as faces com um material, como o balde do SketchUp — dos elementos e dos esboços: clique = a "
+    "tip.paint": ("Pinta as faces com um material, com o balde — dos elementos e dos esboços: clique = a "
                   "face, Ctrl = o elemento todo (num esboço: as faces ligadas da mesma cor), Shift = substituir essa "
                   "cor em todo o modelo, Alt = conta-gotas. O material escolhe-se no Navegador de Materiais (um "
                   "clique).",
-                  "Paints faces with a material, as SketchUp's bucket — the elements' and the sketches': click = the "
+                  "Paints faces with a material, with the bucket — the elements' and the sketches': click = the "
                   "face, Ctrl = the whole element (on a sketch: the joined faces of the same colour), Shift = replace "
                   "that colour in the whole model, Alt = eyedropper. The material is chosen in the Materials Browser "
                   "(one click)."),
@@ -2001,13 +2000,13 @@ _STRINGS = {
     "rpanel.tags": ("Etiquetas e tabelas", "Tags and tables"),
     "rpanel.views3d": ("Vistas 3D", "3D views"),
     "rpanel.plans": ("Plantas e cortes", "Plans and sections"),
-    "rpanel.look": ("Gráficos", "Graphics"),                                               # (0.482: Revit's)
+    "rpanel.look": ("Gráficos", "Graphics"),                                               # (0.482)
     "rpanel.camera": ("Câmara", "Camera"),
     "rpanel.windows": ("Janelas", "Windows"),
     "rpanel.mouse": ("Rato", "Mouse"),
     "rpanel.theme": ("Tema", "Theme"),                                                       # (0.338)
     "rpanel.present": ("Apresentação", "Presentation"),
-    "rpanel.geometry": ("Geometria", "Geometry"),                                          # (0.482: Revit's)
+    "rpanel.geometry": ("Geometria", "Geometry"),                                          # (0.482)
     "rpanel.trim": ("Dividir e aparar", "Split and trim"),
     "rpanel.wall_edit": ("Modificar parede", "Modify wall"),
     "rpanel.wall_dims": ("Cotas temporárias", "Temporary dimensions"),
@@ -2016,25 +2015,26 @@ _STRINGS = {
     "rpanel.dims": ("Cotas", "Dimensions"),
     "rib.folded": ("{p} — as ferramentas do painel (a janela é estreita para as mostrar todas)",
                    "{p} — the panel's tools (the window is too narrow to show them all)"),
-    # (0.298) the contextual tabs, as Revit's: they come with what is selected
+    # (0.298) the contextual tabs, as in professional BIM programs: they come with what is selected
     "ctxtab.walls": ("Modificar | Paredes", "Modify | Walls"),
     "tip.ctxtab.walls": ("Os modificadores das paredes selecionadas. Aparece quando se selecionam paredes e sai "
                          "quando a seleção se esvazia (Esc).",
                          "The modifiers of the walls selected. It comes when walls are selected and goes when the "
                          "selection is emptied (Esc)."),
-    "act.mouse_sketchup": ("Botão do meio orbita (como no SketchUp)", "Middle button orbits (as in SketchUp)"),
-    "act.mouse_revit": ("Botão do meio desloca (como no Revit)", "Middle button pans (as in Revit)"),
-    "info.mouse_sketchup": ("Botão do meio: orbitar; Shift + botão do meio: deslocar.",
+    "act.mouse_orbit": ("Botão do meio orbita", "Middle button orbits"),
+    "act.mouse_pan": ("Botão do meio desloca", "Middle button pans"),
+    "info.mouse_orbit": ("Botão do meio: orbitar; Shift + botão do meio: deslocar.",
                             "Middle button: orbit; Shift + middle button: pan."),
-    "info.mouse_revit": ("Botão do meio: deslocar; Shift + botão do meio: orbitar.",
+    "info.mouse_pan": ("Botão do meio: deslocar; Shift + botão do meio: orbitar.",
                          "Middle button: pan; Shift + middle button: orbit."),
     # (0.338) the interface's theme, on this computer
     "act.theme_light": ("Tema claro", "Light theme"),
     "act.theme_dark": ("Tema escuro", "Dark theme"),
     # (0.374) the palettes of the owner's interface study, and «Explorar cores»
-    "act.theme_revit": ("Azul · Revit", "Blue · Revit"),
-    "tip.theme_revit": ("A paleta azul-acinzentada inspirada no Revit.", "The slate-blue palette inspired by Revit."),
-    "info.theme_revit": ("Paleta Azul Revit. Fica assim neste computador.", "Revit Blue palette. Kept on this computer."),
+    "act.theme_ardosia": ("Azul ardósia", "Slate blue"),
+    "tip.theme_ardosia": ("A paleta azul-acinzentada, escura.", "The dark slate-blue palette."),
+    "info.theme_ardosia": ("Paleta Azul ardósia. Fica assim neste computador.",
+                           "Slate blue palette. Kept on this computer."),
     "act.theme_bege": ("Bege", "Beige"),
     "act.theme_areia": ("Areia", "Sand"),
     "act.theme_pedra": ("Pedra", "Stone"),
@@ -2089,7 +2089,7 @@ _STRINGS = {
                         "(para as vistas escuras: Visualizar ▸ Tema ▸ Vistas escuras).",
                         "Dark theme. Kept on this computer; the views and the sheets stay on white paper (for dark "
                         "views: View ▸ Theme ▸ Dark views)."),
-    # (0.341) the views' background dark, apart from the interface's theme (as Revit's canvas theme)
+    # (0.341) the views' background dark, apart from the interface's theme (as professional BIM programs' canvas theme)
     "act.canvas_dark": ("Vistas escuras", "Dark views"),
     "tip.canvas_dark": ("O fundo das vistas (3D, plantas, cortes e alçados) escuro, com as linhas e os textos claros. "
                         "À parte do tema da interface; as folhas e o que se exporta continuam em papel branco.",
@@ -2174,9 +2174,9 @@ _STRINGS = {
     "program.delete": ("Apagar", "Delete"),
     "program.new_name": ("Novo ambiente", "New room"),
     "program.ai": ("Pedir à IA…", "Ask an AI…"),
-    "program.ai_tip": ("Copia um pedido para colar numa IA (ChatGPT, Claude, Gemini…): ela responde com o programa em "
+    "program.ai_tip": ("Copia um pedido para colar num assistente de IA: ele responde com o programa em "
                        "JSON; guarde-o num ficheiro .json e use «Importar…».",
-                       "Copies a request to paste in an AI (ChatGPT, Claude, Gemini…): it answers with the programme "
+                       "Copies a request to paste in an AI assistant: it answers with the programme "
                        "as JSON; save it in a .json file and use «Import…»."),
     "program.ai_what": ("um edifício de {type}", "a {type} building"),
     "program.conflicts": ("Zonas conflitantes ({n}) — verifique:", "Conflicting zones ({n}) — check:"),
@@ -2378,9 +2378,9 @@ _STRINGS = {
     "notes.field_title": ("Título", "Title"),
     "notes.field_description": ("Descrição", "Description"),
     "notes.hint": ("Uma nota guarda onde estava a olhar, os elementos escolhidos e uma imagem. Gravam-se com o projeto "
-                   "(<nome>.bcfzip) e trocam-se com o Revit, ArchiCAD, Solibri… (Exportar / Importar BCF).",
+                   "(<nome>.bcfzip) e trocam-se com outros programas BIM (Exportar / Importar BCF).",
                    "A note keeps where you were looking, the elements selected and a picture. They are saved with "
-                   "the project (<name>.bcfzip) and exchanged with Revit, ArchiCAD, Solibri… (Export / Import BCF)."),
+                   "the project (<name>.bcfzip) and exchanged with other BIM programs (Export / Import BCF)."),
     "notes.filter": ("Notas BCF (*.bcfzip *.bcf)", "BCF notes (*.bcfzip *.bcf)"),
     "notes.error": ("Não foi possível ler {f} como BCF: {e}", "Could not read {f} as BCF: {e}"),
     "act.new_note": ("Nova nota de coordenação (BCF)…", "New coordination note (BCF)…"),
@@ -2788,8 +2788,8 @@ _STRINGS = {
     "props.sheet_type_tip": ("O tipo da folha: papel, orientação e carimbo. Editar tipo… muda-o em todas as folhas "
                              "desse tipo.", "The sheet's type: paper, orientation and title block. Edit type… changes "
                              "it on every sheet of that type."),
-    "props.sheet_edit_type_tip": ("Abre a janela do tipo, como no Revit: papel, orientação, carimbo e o que o carimbo "
-                                  "mostra em todas as folhas.", "Opens the type's window, as in Revit: paper, "
+    "props.sheet_edit_type_tip": ("Abre a janela do tipo: papel, orientação, carimbo e o que o carimbo "
+                                  "mostra em todas as folhas.", "Opens the type's window: paper, "
                                   "orientation, title block and what it shows on every sheet."),
     "props.sheet_number": ("Número da folha", "Sheet number"),
     "props.sheet_number_auto": ("{n} (automático)", "{n} (automatic)"),
@@ -2917,9 +2917,9 @@ _STRINGS = {
                           "local.", "Click a component and place it in the model; right click to keep it in the local "
                           "library."),
     "libp.local_none": ("A pasta está vazia: {folder}\nGuarde aqui componentes do projeto (aba «No projeto» ▸ Guardar na "
-                        "biblioteca local) ou copie para ela ficheiros IFC, SketchUp, Rhino, glTF, OBJ ou STL.",
+                        "biblioteca local) ou copie para ela ficheiros IFC, SKP, 3DM, glTF, OBJ ou STL.",
                         "The folder is empty: {folder}\nKeep project components here («In the project» ▸ Keep in the "
-                        "local library) or copy IFC, SketchUp, Rhino, glTF, OBJ or STL files into it."),
+                        "local library) or copy IFC, SKP, 3DM, glTF, OBJ or STL files into it."),
     "libp.local_hint": ("Um clique traz o componente para o projeto e coloca-o. As pastas são categorias.",
                         "One click brings the component into the project and places it. Folders are categories."),
     "libp.file_info": ("{name}\n({f})", "{name}\n({f})"),
@@ -3114,8 +3114,8 @@ _STRINGS = {
     "matp.kind.emissive": ("Luz (emissivo)", "Light (emissive)"),
     "matp.kind.cloth": ("Tecido", "Cloth"),
     "matp.preset": ("Acabamento", "Finish"),
-    "tip.matp.preset": ("Um acabamento pronto (como os modelos do D5): preenche os valores; depois pode afiná-los.",
-                        "A ready finish (as D5's templates): fills the values; then fine-tune them."),
+    "tip.matp.preset": ("Um acabamento pronto: preenche os valores; depois pode afiná-los.",
+                        "A ready finish: fills the values; then fine-tune them."),
     "matp.preset.custom": ("Personalizado", "Custom"),
     "matp.preset.matte": ("Baço", "Matte"),
     "matp.preset.satin": ("Acetinado", "Satin"),
@@ -3210,7 +3210,7 @@ _STRINGS = {
                                 "Scale set by this view's view template (change it in the template)."),
     "tip.foot.scale_3d": ("Escala: nas plantas, nos cortes e nos alçados.",
                           "Scale: in the plans, the sections and the elevations."),
-    # (0.445) the footer's detail level, as Revit's view control bar
+    # (0.445) the footer's detail level, as professional BIM programs' view control bar
     "tip.foot.detail": ("Nível de detalhe desta vista: {level}. Clique para mudar (Grosso, Médio, Fino).",
                         "This view's detail level: {level}. Click to change it (Coarse, Medium, Fine)."),
     "tip.foot.detail_template": ("Nível de detalhe dado pelo modelo de vista desta vista (mude-o no modelo).",
@@ -3220,9 +3220,9 @@ _STRINGS = {
     "info.dim_permanent": ("Cota permanente de {v} posta na vista (segue as paredes). Ctrl+Z desfaz.",
                            "A permanent {v} dimension put in the view (it follows the walls). Ctrl+Z undoes."),
     # (0.446) how drawing looks (the header's theme button)
-    "act.draw_revit": ("Desenho como no Revit", "Drawing as in Revit"),
+    "act.draw_technical": ("Desenho técnico", "Technical drawing"),
     "act.draw_addon": ("Desenho como no addon ArqSynth", "Drawing as in the ArqSynth addon"),
-    "tip.draw_revit": ("Ao desenhar: o contorno do que se desenha e a linha de localização tracejada, cotas temporárias "
+    "tip.draw_technical": ("Ao desenhar: o contorno do que se desenha e a linha de localização tracejada, cotas temporárias "
                        "com traços nas pontas e o valor a laranja, o ângulo num arco largo, os snaps com símbolos "
                        "magenta (□ ponta, △ meio, ⊥ perpendicular, ↔ horizontal…).",
                        "While drawing: the outline being drawn and its dashed location line, temporary dimensions "
@@ -3232,7 +3232,7 @@ _STRINGS = {
                        "desenha, os snaps com pontos coloridos (como na versão 0.372).",
                        "While drawing: temporary dimensions with arrows and values on dark boxes, the volume being "
                        "drawn, the snaps as coloured dots (as in version 0.372)."),
-    "info.draw_revit": ("Desenho como no Revit.", "Drawing as in Revit."),
+    "info.draw_technical": ("Desenho técnico.", "Technical drawing."),
     "info.draw_addon": ("Desenho como no addon ArqSynth.", "Drawing as in the ArqSynth addon."),
     "foot.detail.coarse": ("Grosso", "Coarse"),
     "foot.detail.medium": ("Médio", "Medium"),
@@ -3503,7 +3503,7 @@ _STRINGS = {
     "mat.err_same_name": ("Já há um material chamado «{name}».", "There is already a material called “{name}”."),
     "mat.err_number": ("Escreva um número (ex.: 1800 ou 0,7), ou deixe em branco.",
                        "Type a number (e.g. 1800 or 0.7), or leave it empty."),
-    # (0.314) its graphics, as Revit's
+    # (0.314) its graphics, as in professional BIM programs
     "mat.category": ("Categoria (trama por omissão)", "Category (default pattern)"),
     "mat.graphics": ("Gráficos", "Graphics"),
     "mat.data": ("Dados", "Data"),
@@ -3539,7 +3539,7 @@ _STRINGS = {
     "tip.patterns": ("Padrões de preenchimento: criar, duplicar e mudar as tramas dos cortes e das superfícies",
                      "Fill patterns: make, duplicate and change the cuts' and the surfaces' hatches"),
     "mat.patterns": ("Padrões de preenchimento…", "Fill patterns…"),
-    # (0.319) choosing a pattern, as in Revit
+    # (0.319) choosing a pattern, as in professional BIM programs
     "pick.title": ("Escolher padrão", "Choose a pattern"),
     "pick.drafting": ("De desenho (medidos no papel)", "Drafting (measured on paper)"),
     "pick.model": ("De modelo (medidos na obra)", "Model (measured on the building)"),
@@ -3708,10 +3708,10 @@ _STRINGS = {
     "types.thickness": ("Espessura", "Thickness"),
     "types.function": ("Função", "Function"),                                                   # (0.334)
     "types.function_tip": ("Onde dois elementos se encontram, no corte, uma camada mais forte (1) atravessa as mais "
-                           "fracas do outro, como no Revit. Automática: a mais grossa é a estrutura, as outras são "
+                           "fracas do outro. Automática: a mais grossa é a estrutura, as outras são "
                            "acabamento.",
                            "Where two elements meet, in the cut, a stronger layer (1) goes through the other's weaker "
-                           "ones, as in Revit. Automatic: the thickest is the structure, the others finishes."),
+                           "ones. Automatic: the thickest is the structure, the others finishes."),
     "types.function.auto": ("Automática", "Automatic"),
     "types.function.structure": ("Estrutura [1]", "Structure [1]"),
     "types.function.substrate": ("Substrato [2]", "Substrate [2]"),
@@ -4339,7 +4339,7 @@ _STRINGS = {
     "slabshape.rect": ("Retângulo", "Rectangle"),
     "slabshape.poly": ("Polígono", "Polygon"),
     "slabshape.circle": ("Círculo", "Circle"),
-    # (0.456) Revit's «Draw» panel on a floor, a ceiling, a slab
+    # (0.456) professional BIM programs' «Draw» panel on a floor, a ceiling, a slab
     "slabshape.poly_in": ("Polígono inscrito", "Inscribed polygon"),
     "slabshape.poly_out": ("Polígono circunscrito", "Circumscribed polygon"),
     "slabshape.ellipse": ("Elipse", "Ellipse"),
@@ -4606,7 +4606,7 @@ _STRINGS = {
     "err.wall_face_none": ("Clique numa laje (não circular) ou numa face horizontal de um esboço.",
                            "Click a slab (not a round one) or a level face of a sketch."),
     "wallshape.wand": ("Varinha mágica (num desenho)", "Magic wand (on a drawing)"),
-    # (0.451) Revit's «Pick Lines» and «Offset»
+    # (0.451) professional BIM programs' «Pick Lines» and «Offset»
     "wallshape.pick": ("Escolher linhas (sobre uma linha ou aresta)", "Pick lines (on a line or an edge)"),
     "hint.wall.pick": ("Escolher linhas — {type}, {ref}: clique numa linha, aresta, face de parede, eixo da grelha ou "
                        "linha de um desenho; a parede fica sobre ela, do lado do rato, com o Afastamento da barra.",
@@ -4635,7 +4635,7 @@ _STRINGS = {
                          "A polygon's side picked: click the dimension's value and type another (an arc: its radius); "
                          "drag its grips to move it. Esc lets it go."),
     "ctx.offset": ("Afastamento", "Offset"),
-    # (0.452) Revit's «Fillet Arc»
+    # (0.452) professional BIM programs' «Fillet Arc»
     "cmd.fillet": ("Arco de concordância", "Fillet arc"),
     "cmd.fillet_radius": ("Raio da concordância", "Fillet radius"),
     "wallshape.fillet": ("Arco de concordância (entre 2 paredes)", "Fillet arc (between 2 walls)"),
@@ -4648,7 +4648,7 @@ _STRINGS = {
                            "Enter. Esc starts again."),
     "tip.fillet_pick": ("Escolha a {n}.ª parede", "Pick wall {n}"),
     "tip.fillet_line": ("Escolha a {n}.ª linha (ou lado de um polígono)", "Pick line {n} (or a polygon's side)"),
-    # (0.453) Revit's «Chain» and «Radius» on the options bar
+    # (0.453) professional BIM programs' «Chain» and «Radius» on the options bar
     "ctx.chain": ("Cadeia", "Chain"),
     "ctx.corner_radius": ("Raio dos cantos", "Corner radius"),
     "info.corner_not_rounded": ("(o canto não foi arredondado: o raio de {r} é grande demais para estes troços)",
@@ -4840,7 +4840,7 @@ _STRINGS = {
     "info.caixilho_inserted": ("{name} pronto · clique numa parede para o colocar.",
                                "{name} ready · click a wall to place it."),
     "info.caixilho_saved": ("{n} tipo(s) de porta / janela guardados.", "{n} door / window type(s) saved."),
-    # (0.304) wall sweep, as Revit's
+    # (0.304) wall sweep, as in professional BIM programs
     "tool.wall_sweep": ("Rodapé / sanca na parede", "Wall sweep"),
     "cmd.wall_sweep": ("Perfil na parede", "Wall sweep"),
     "rib.small.wall_sweep": ("Rodapé na parede", "Wall sweep"),
@@ -4852,7 +4852,7 @@ _STRINGS = {
                         "Click: on the wall's face, on the side the profile goes  ·  Esc: Select"),
     "err.wall_sweep": ("Clique na face de uma parede reta (não numa ponta).",
                        "Click the face of a straight wall (not an end)."),
-    # (0.305) wall reveal, as Revit's
+    # (0.305) wall reveal, as in professional BIM programs
     "tool.wall_reveal": ("Ranhura", "Wall reveal"),
     "cmd.wall_reveal": ("Ranhura", "Wall reveal"),
     "cmd.remove_reveal": ("Tirar ranhura", "Remove reveal"),
@@ -4886,7 +4886,7 @@ _STRINGS = {
     "err.no_reveal": ("Aqui não há ranhura dessa direção.", "No reveal of that direction here."),
     "refuse.reveal_size": ("a ranhura tem de ter de 0,5 a 50 cm de largura e no máximo meia parede de profundidade",
                            "a reveal must be 0.5 to 50 cm wide and at most half the wall deep"),
-    # (0.303) wall opening, as Revit's
+    # (0.303) wall opening, as in professional BIM programs
     "tool.wall_opening": ("Abertura na parede", "Wall opening"),
     "cmd.wall_opening": ("Abertura na parede", "Wall opening"),
     "elem.wall_opening": ("Abertura", "Opening"),
@@ -4918,7 +4918,7 @@ _STRINGS = {
                           "parede). Ctrl+Z desfaz.",
                           "{w} × {h} opening, {z} over the base, in “{wall}” (no door or window; it goes with the "
                           "wall). Ctrl+Z undoes."),
-    # (0.301) wall joins, as Revit's
+    # (0.301) wall joins, as in professional BIM programs
     "tool.wall_joins": ("Junções de paredes", "Wall joins"),
     "cmd.wall_joins": ("Junção de paredes", "Wall join"),
     "ctx.join_style": ("Junção", "Join"),
@@ -5514,7 +5514,7 @@ _STRINGS = {
     "sound.kind.facade": ("Fachada", "Façade"),
     "sound.kind.impact_dwellings": ("Percussão: de outro fogo ou zona comum", "Footsteps: from another dwelling"),
     "sound.kind.impact_commerce": ("Percussão: de comércio ou serviços", "Footsteps: from a shop or office"),
-    # (0.615) design options, as Revit's
+    # (0.615) design options, as in professional BIM programs
     "act.design_options": ("Variantes", "Design options"),
     "options.title": ("Variantes", "Design options"),
     "options.hint": ("Duas ou três soluções para a mesma parte do projeto (a cozinha aberta ou fechada…). As vistas "
@@ -5565,7 +5565,7 @@ _STRINGS = {
     "cmd.option_new": ("Nova opção", "New option"), "cmd.option_put": ("Pôr na opção", "Put in the option"),
     "cmd.option_out": ("Tirar das opções", "Take out of the options"),
     "cmd.option_main": ("Opção principal", "Main option"), "cmd.option_accept": ("Aceitar a opção", "Accept the option"),
-    # (0.605) Demolish, as Revit's hammer
+    # (0.605) Demolish, as professional BIM programs' hammer
     "tool.demolish": ("Demolir", "Demolish"),
     "cmd.demolish": ("Demolir", "Demolish"),
     "cmd.undemolish": ("Voltar a existente", "Back to existing"),
@@ -6740,7 +6740,7 @@ _STRINGS = {
     "drafthatch.cross": ("Cruzada", "Crossed"),
     "drafthatch.solid": ("Cheia (cinzento)", "Solid (grey)"),
     "drafthatch.none": ("Sem trama", "No hatch"),
-    # (0.450) Revit's masking region; the drawing tools side by side on the contextual bar, as Revit's «Draw» panel
+    # (0.450) professional BIM programs' masking region; the drawing tools side by side on the contextual bar, as professional BIM programs' «Draw» panel
     "drafthatch.mask": ("Máscara (branca, esconde o que está por baixo)", "Mask (white, hides what is under it)"),
     "draft.mask": ("Máscara (esconde o que está por baixo)", "Masking region (hides what is under it)"),
     "draft.fillet": ("Arco de concordância (canto de região, máscara, polilinha, retângulo, ou 2 linhas)",
@@ -6765,7 +6765,7 @@ _STRINGS = {
     "draw.circle": ("Círculo", "Circle"),
     "draw.arc": ("Arco", "Arc"),
     "draw.bezier": ("Curva de Bézier", "Bézier curve"),
-    # (0.458) Revit's polygons and ellipses, on the Line's row too
+    # (0.458) professional BIM programs' polygons and ellipses, on the Line's row too
     "draw.poly_in": ("Polígono inscrito (os cantos no círculo)", "Inscribed polygon (its corners on the circle)"),
     "draw.poly_out": ("Polígono circunscrito (os lados tocam o círculo)",
                       "Circumscribed polygon (its sides touch the circle)"),
@@ -6838,7 +6838,7 @@ _STRINGS = {
     # dimensions in a chain, angular (0.122)
     "ctx.dim_kind": ("Cota", "Dimension"),
     "ctx.dim_chain": ("Continuar a cadeia", "Go on with the string"),
-    # (0.399) the one-click dimensions and what is taken on the walls (Revit's «Preferência»)
+    # (0.399) the one-click dimensions and what is taken on the walls (professional BIM programs' «Preferência»)
     "ctx.dim_ref": ("Nas paredes", "On the walls"),
     "dimref.faces": ("Faces de acabamento", "Finish faces"),
     "dimref.core_faces": ("Faces do núcleo (em osso)", "Core faces"),
@@ -6918,7 +6918,7 @@ _STRINGS = {
     "dimkind.linear": ("Linear (horizontal / vertical)", "Linear (level / upright)"),
     "dimkind.angular": ("Angular", "Angular"),
     "dimkind.aligned": ("Alinhada", "Aligned"),
-    # (0.401) the manual dimension as Revit's
+    # (0.401) the manual dimension as in professional BIM programs
     "ctx.dim_pick": ("Escolher", "Pick"),
     "dimpick.single": ("Referências individuais", "Individual references"),
     "dimpick.walls": ("Paredes inteiras", "Entire walls"),
@@ -6943,7 +6943,7 @@ _STRINGS = {
                                 "Edit witness lines: click a wall, axis, corner, door or window to go on with the "
                                 "string (lit in orange; Tab changes it); click one of its witness lines (blue) to take "
                                 "it away; Esc or a click in an empty place ends."),
-    # (0.402) dimension strings edited as Revit's
+    # (0.402) dimension strings edited as in professional BIM programs
     "act.dim_eq": ("IG — igualar", "EQ — make equal"),
     "act.dim_eq_off": ("Tirar o IG", "EQ off"),
     "act.dim_text": ("Texto da cota…", "Dimension text…"),
@@ -6958,10 +6958,10 @@ _STRINGS = {
                      "prefixo, sufixo, texto por cima e por baixo.",
                      "Dimension text (or a double click on the value): change the value (moves the element), a text "
                      "over it, prefix, suffix, words over and under."),
-    "tip.dim_add": ("Editar linhas de chamada (como no Revit): clique em paredes, eixos, esquinas, portas ou janelas "
+    "tip.dim_add": ("Editar linhas de chamada: clique em paredes, eixos, esquinas, portas ou janelas "
                     "para continuar a cadeia; clique numa linha de chamada dela para a tirar; Esc ou um sítio vazio "
                     "termina.",
-                    "Edit witness lines (as Revit's): click walls, axes, corners, doors or windows to go on with the "
+                    "Edit witness lines: click walls, axes, corners, doors or windows to go on with the "
                     "string; click one of its witness lines to take it away; Esc or an empty place ends."),
     "tip.dim_witness": ("Botão direito numa linha de chamada (o quadrado dela): tirá-la — as duas cotas vizinhas "
                         "passam a uma.",
@@ -7009,7 +7009,7 @@ _STRINGS = {
     "info.dim_value": ("Cota com {v}: {e} movido. Ctrl+Z desfaz.", "Dimension made {v}: {e} moved. Ctrl+Z undoes."),
     "info.dim_value_none": ("Não há elemento que se possa mover nas pontas desta cota.",
                             "There is no element at this dimension's ends that can move."),
-    # (0.405) a dimension in the Properties panel, as Revit's; its values and lines dragged with alignments
+    # (0.405) a dimension in the Properties panel, as in professional BIM programs; its values and lines dragged with alignments
     "props.g.dim_type": ("Tipo de cota", "Dimension type"),
     "props.g.dim_values": ("Cota", "Dimension"),
     "props.g.dim_text": ("Texto", "Text"),
@@ -7129,7 +7129,7 @@ _STRINGS = {
     "act.dimension_style": ("Tipos de cota…", "Dimension types…"),
     "cmd.dimension_style": ("Tipos de cota", "Dimension types"),
     "dimstyle.title": ("Tipos de cota", "Dimension types"),
-    # (0.398) the dimension types' editor: every property, as Revit's Type Properties of a dimension
+    # (0.398) the dimension types' editor: every property, as professional BIM programs' Type Properties of a dimension
     "tip.dimension_style": ("Tipos de cota: a aparência das cotas — marcas, linhas, linhas de chamada, texto, unidades "
                             "(milímetros em expoente, arredondamento), altura dos vãos — com uma amostra em papel; "
                             "duplicar, mudar o nome, apagar.",
@@ -7145,7 +7145,7 @@ _STRINGS = {
     "dimtype.preset": ("Começar de:", "Start from:"),
     "dimtype.preset.choose": ("— um aspeto habitual —", "— a usual look —"),
     "dimtype.preset.architecture": ("Arquitetura — traço oblíquo", "Architecture — oblique tick"),
-    "dimtype.preset.heavy": ("Traço grosso (como o Revit)", "Heavy tick (as Revit's)"),
+    "dimtype.preset.heavy": ("Traço grosso", "Heavy tick"),
     "dimtype.preset.engineering": ("Engenharia — setas cheias", "Engineering — filled arrows"),
     "dimtype.preset.raised": ("Metros com milímetros em expoente", "Metres with raised millimetres"),
     "dimtype.preset.centimetres": ("Centímetros com pontos", "Centimetres with dots"),
@@ -7276,7 +7276,7 @@ _STRINGS = {
     "sched.def_category": ("Selecionar campos disponíveis em", "Select available fields from"),
     "sched.def_fields": ("Campos tabelados (na ordem):", "Scheduled fields (in order):"),
     "sched.def_formulas": ("Valores calculados (ƒx):", "Calculated values (ƒx):"),
-    # (0.477) the Properties as Revit's, in tabs
+    # (0.477) the Properties as in professional BIM programs, in tabs
     "sched.tab.fields": ("Campos", "Fields"),
     "sched.tab.filter": ("Filtro", "Filter"),
     "sched.tab.sort": ("Classificar/Agrupar", "Sorting/Grouping"),
@@ -7332,25 +7332,25 @@ _STRINGS = {
     "sheet.template.custom": ("Da empresa (personalizado)", "The company's (custom)"),                # (0.472)
     # DXF (0.129)
     "act.export_dxf": ("Exportar vista (DXF, DWG, SVG)…", "Export view (DXF, DWG, SVG)…"),
-    "dxf.filter": ("Desenho DXF para CAD (*.dxf);;Desenho DWG do AutoCAD (*.dwg);;Desenho SVG (*.svg)",
-                   "DXF drawing for CAD (*.dxf);;AutoCAD DWG drawing (*.dwg);;SVG drawing (*.svg)"),
+    "dxf.filter": ("Desenho DXF para CAD (*.dxf);;Desenho DWG (*.dwg);;Desenho SVG (*.svg)",
+                   "DXF drawing for CAD (*.dxf);;DWG drawing (*.dwg);;SVG drawing (*.svg)"),
     "info.dxf": ("Vista exportada em DXF: {f} ({n} elementos, em metros, textos para 1:{s}).",
                  "View exported as DXF: {f} ({n} entities, in metres, texts for 1:{s})."),
     # (0.369) the view in DWG and in SVG
-    "info.dwg": ("Vista exportada em DWG (AutoCAD 2018): {f} ({n} elementos, em metros, textos para 1:{s}).",
-                 "View exported as DWG (AutoCAD 2018): {f} ({n} entities, in metres, texts for 1:{s})."),
+    "info.dwg": ("Vista exportada em DWG (versão 2018): {f} ({n} elementos, em metros, textos para 1:{s}).",
+                 "View exported as DWG (2018 version): {f} ({n} entities, in metres, texts for 1:{s})."),
     "info.svg_view": ("Vista exportada em SVG: {f}, à escala 1:{s} ({w} × {h} mm).",
                       "View exported as SVG: {f}, at 1:{s} ({w} × {h} mm)."),
     "dwg.working": ("A gravar o DWG…", "Writing the DWG…"),
     "err.dwg_converter_export": ("Para gravar em DWG é preciso o ODA File Converter (gratuito, da Open Design "
-                                 "Alliance) instalado: o desenho passa por DXF e ele converte-o. Grave em DXF, que o "
-                                 "AutoCAD também abre.",
+                                 "Alliance) instalado: o desenho passa por DXF e ele converte-o. Grave em DXF, que os "
+                                 "programas de CAD também abrem.",
                                  "Writing a DWG needs the ODA File Converter (free, from the Open Design Alliance) "
                                  "installed: the drawing goes through a DXF and it converts it. Save as DXF, which "
-                                 "AutoCAD opens too."),
-    "err.dwg_convert_export": ("O ODA File Converter não conseguiu gravar o DWG. Grave em DXF, que o AutoCAD também "
-                               "abre.", "The ODA File Converter could not write the DWG. Save as DXF, which AutoCAD "
-                               "opens too."),
+                                 "CAD programs open too."),
+    "err.dwg_convert_export": ("O ODA File Converter não conseguiu gravar o DWG. Grave em DXF, que os programas de "
+                               "CAD também abrem.", "The ODA File Converter could not write the DWG. Save as DXF, "
+                               "which CAD programs open too."),
     # sheet sets, publishing, PNG / SVG, printing (0.128)
     "tree.export_sheets_png": ("Exportar todas em PNG…", "Export all as PNG…"),
     "tree.export_sheets_svg": ("Exportar todas em SVG…", "Export all as SVG…"),
@@ -7412,7 +7412,7 @@ _STRINGS = {
     "symbols.line.continuous": ("Contínua", "Continuous"),
     "symbols.line.ends": ("Só nas pontas", "Only at its ends"),
     "symbols.mark.triangle": ("Triângulo", "Triangle"),
-    "symbols.mark.target": ("Círculo em quartos (como o Revit)", "Quartered circle (as Revit's)"),
+    "symbols.mark.target": ("Círculo em quartos", "Quartered circle"),
     "symbols.mark.none": ("Nenhuma (só o texto)", "None (the text only)"),
     # (0.462) a level's: a square end, at which end(s), its words
     "symbols.mark.square": ("Quadrado", "Square"),
@@ -8001,7 +8001,7 @@ _STRINGS = {
                       "{n} join(s) let go: the walls stay where they are. Ctrl+Z undoes."),
     "info.unjoined_none": ("As paredes selecionadas não estavam ligadas a outras.",
                            "The walls selected were not joined to others."),
-    # (0.302) Attach / detach base — Revit's, on the tab Modify | Walls
+    # (0.302) Attach / detach base — professional BIM programs', on the tab Modify | Walls
     "act.attach_base": ("Ligar a base", "Attach base"),
     "tip.attach_base": ("As paredes e pilares selecionados descem (ou sobem) até à face de cima da laje ou sapata "
                         "selecionada com eles (Shift + clique), e acompanham-na; o topo fica onde está",
@@ -8022,7 +8022,7 @@ _STRINGS = {
                          "{n} element(s) detached by their base: they stay where they are. Ctrl+Z undoes."),
     "info.detach_base_none": ("Nenhum elemento selecionado está ligado pela base a uma laje ou sapata.",
                               "None of the elements selected is attached by its base to a slab or footing."),
-    # (0.299) Flip wall, Allow joins — Revit's, on the tab Modify | Walls
+    # (0.299) Flip wall, Allow joins — professional BIM programs', on the tab Modify | Walls
     "act.flip_walls": ("Virar a parede", "Flip wall"),
     "tip.flip_walls": ("O interior e o exterior das paredes selecionadas trocam: as camadas passam para o outro lado "
                        "(o isolamento de fora vem para dentro). A parede, as ligações, as portas e as janelas ficam "
@@ -8047,7 +8047,7 @@ _STRINGS = {
                                  "espessura).",
                                  "No free end of the walls selected touches another wall (within half a thickness)."),
     "rib.short.join_wall_ends": ("Ligar as\npontas", "Allow\njoins"),
-    # (0.298) Reset profile, Detach top — Revit's, on the tab Modify | Walls
+    # (0.298) Reset profile, Detach top — professional BIM programs', on the tab Modify | Walls
     "act.reset_profile": ("Repor perfil", "Reset profile"),
     "tip.reset_profile": ("As paredes selecionadas voltam a ser retângulos no alçado, com a altura mais alta do "
                           "perfil (e deixam de seguir uma cobertura)",
@@ -8288,7 +8288,7 @@ _STRINGS = {
                            "Going on from «{name}»: click where the new wall ends (Esc stops)."),     # (0.353)
     "info.wall_end_moved": ("Parede esticada pelo eixo: {l} (Ctrl na ponta: continuar a desenhar daí).",
                             "Wall stretched along its axis: {l} (Ctrl on the end: go on drawing from there)."),  # (0.528)
-    # Groups (Revit model groups) and typical floors
+    # Groups (professional BIM programs model groups) and typical floors
     "act.group_make": ("Criar grupo…", "Make group…"),
     "act.group_ungroup": ("Desagrupar", "Ungroup"),
     "act.repeat_storeys": ("Repetir nos pavimentos…", "Repeat on storeys…"),
@@ -8368,7 +8368,7 @@ _STRINGS = {
                         "Esc cancela.",
                         "Turn the mouse and click (snaps every 15°), or type the angle (e.g. 45) and Enter. "
                         "Esc cancels."),
-    # (0.412) about X, Y or Z, as Blender's R then X / Y / Z
+    # (0.412) about X, Y or Z, as 3D modelling programs' R then X / Y / Z
     "hint.rotate.axis": ("  ·  Eixo {a} — X, Y ou Z muda o eixo.", "  ·  Axis {a} — X, Y or Z changes it."),
     "ctx.rotate_axis": ("Eixo", "Axis"),
     "info.rotate_axis": ("Rodar à volta do eixo {a}, pelo centro (X vermelho, Y verde, Z azul). X, Y ou Z muda o "
@@ -8729,25 +8729,25 @@ _STRINGS = {
                        "quer gravar) e volta à página inicial.",
                        "Closes the view in front (Ctrl+W); the last one closed closes the project (asks whether to "
                        "save) and goes back to the start page."),
-    "tip.mouse_sketchup": ("O botão do meio do rato orbita; com Shift, desloca — como no SketchUp.",
-                           "The mouse's middle button orbits; with Shift, it pans — as in SketchUp."),
-    "tip.mouse_revit": ("O botão do meio do rato desloca; com Shift, orbita — como no Revit.",
-                        "The mouse's middle button pans; with Shift, it orbits — as in Revit."),
+    "tip.mouse_orbit": ("O botão do meio do rato orbita; com Shift, desloca.",
+                           "The mouse's middle button orbits; with Shift, it pans."),
+    "tip.mouse_pan": ("O botão do meio do rato desloca; com Shift, orbita.",
+                        "The mouse's middle button pans; with Shift, it orbits."),
     # (0.348) the model in glTF binary (GLB)
     "act.export_model": ("Exportar modelo 3D…", "Export 3D model…"),
-    "tip.export_model": ("O modelo em 3D: GLB (glTF) para o ArqSynth Presentation, a internet, o Blender, o Twinmotion — "
-                         "as peças por pavimento e categoria, os materiais e os dados de cada elemento —; SKP para o "
-                         "SketchUp e 3DM para o Rhino, com as mesmas etiquetas ou camadas, materiais e dados; OBJ para "
+    "tip.export_model": ("O modelo em 3D: GLB (glTF) para o ArqSynth Presentation, a internet e os programas de "
+                         "render — as peças por pavimento e categoria, os materiais e os dados de cada elemento —; SKP "
+                         "e 3DM, com as mesmas etiquetas ou camadas, materiais e dados; OBJ para "
                          "quase todos os programas 3D; STL para imprimir uma maqueta à escala; USDZ para a realidade "
                          "aumentada no iPhone e no iPad (abre-se sozinho, e põe o modelo em cima da mesa).",
-                         "The model in 3D: GLB (glTF) for the ArqSynth Presentation, the web, Blender, Twinmotion — the "
-                         "parts by storey and category, the materials and each element's data —; SKP for SketchUp and "
-                         "3DM for Rhino, with the same tags or layers, materials and data; OBJ for nearly every 3D "
+                         "The model in 3D: GLB (glTF) for the ArqSynth Presentation, the web and render programs — the "
+                         "parts by storey and category, the materials and each element's data —; SKP and "
+                         "3DM, with the same tags or layers, materials and data; OBJ for nearly every 3D "
                          "program; STL to print a scale model; USDZ for augmented reality on an iPhone or iPad (it opens "
                          "on its own, and puts the model on the table)."),
     "model3d.filter.glb": ("Modelo 3D glTF (*.glb)", "glTF 3D model (*.glb)"),                      # (0.349)
-    "model3d.filter.skp": ("SketchUp (*.skp)", "SketchUp (*.skp)"),                                  # (0.350)
-    "model3d.filter.3dm": ("Rhino (*.3dm)", "Rhino (*.3dm)"),
+    "model3d.filter.skp": ("Modelo 3D SKP (*.skp)", "SKP 3D model (*.skp)"),                                  # (0.350)
+    "model3d.filter.3dm": ("Modelo 3D 3DM (*.3dm)", "3DM 3D model (*.3dm)"),
     "model3d.filter.obj": ("Modelo 3D OBJ, com os materiais (*.obj)", "OBJ 3D model, with its materials (*.obj)"),
     "model3d.filter.stl": ("Impressão 3D STL (*.stl)", "3D printing STL (*.stl)"),
     "model3d.filter.usdz": ("Realidade aumentada USDZ, iPhone e iPad (*.usdz)",                     # (0.371)
@@ -8765,25 +8765,25 @@ _STRINGS = {
                      "Checking whether the realistic render can run here…"),
     "lib.what.render": ("O render realista", "The realistic render"),
     "lib.what.usdz": ("Gravar em USDZ", "Saving as USDZ"),
-    "lib.what.skp": ("Ler e gravar ficheiros do SketchUp", "Reading and saving SketchUp files"),
-    "lib.what.3dm": ("Ler e gravar ficheiros do Rhino", "Reading and saving Rhino files"),
+    "lib.what.skp": ("Ler e gravar ficheiros SKP", "Reading and saving SKP files"),
+    "lib.what.3dm": ("Ler e gravar ficheiros 3DM", "Reading and saving 3DM files"),
     "lib.what.laz": ("Ler nuvens de pontos LAZ", "Reading LAZ point clouds"),
     "lib.what.e57": ("Ler nuvens de pontos E57", "Reading E57 point clouds"),
     "model3d.scale": ("A escala da maqueta (em milímetros):", "The scale model's scale (in millimetres):"),
     # (0.351) 3D models brought in
     "act.import_model": ("Importar modelo 3D…", "Import 3D model…"),
-    "tip.import_model": ("Traz um modelo 3D do SketchUp (SKP), do Rhino (3DM), em glTF / GLB, OBJ ou STL: como "
+    "tip.import_model": ("Traz um modelo 3D em SKP, 3DM, glTF / GLB, OBJ ou STL: como "
                          "componente — mobiliário, equipamento, com as cores dos materiais, colocado com um clique e "
                          "depois na biblioteca — ou como esboço, com as faces inteiras, para editar.",
-                         "Brings in a 3D model from SketchUp (SKP), Rhino (3DM), glTF / GLB, OBJ or STL: as a component "
+                         "Brings in a 3D model in SKP, 3DM, glTF / GLB, OBJ or STL: as a component "
                          "— furniture, equipment, in its materials' colours, placed with a click and then in the "
                          "library — or as a sketch, its faces whole, to edit."),
     "model3d.import_filter": ("Modelos 3D (*.skp *.3dm *.glb *.gltf *.obj *.stl)",
                               "3D models (*.skp *.3dm *.glb *.gltf *.obj *.stl)"),
     "model3d.summary": ("{f}: {tri} triângulos, {n} materiais.", "{f}: {tri} triangles, {n} materials."),
-    "model3d.skipped": ("{n} superfícies vieram sem malha e ficaram de fora: no Rhino, veja-as em Sombreado e grave "
+    "model3d.skipped": ("{n} superfícies vieram sem malha e ficaram de fora: no programa de origem, veja-as em Sombreado e grave "
                         "outra vez.",
-                        "{n} surfaces came without a mesh and were left out: in Rhino, view them Shaded and save "
+                        "{n} surfaces came without a mesh and were left out: in the program they came from, view them Shaded and save "
                         "again."),
     "model3d.as": ("Entra como:", "Comes in as:"),
     "model3d.as.component": ("Componente (mobiliário, equipamento…)", "Component (furniture, equipment…)"),
@@ -9595,11 +9595,12 @@ _STRINGS = {
     "tip.pdf": ("O corte ou alçado que está à frente (senão, a planta do pavimento ativo) em PDF, num A3, à maior escala "
                 "habitual que caiba (Ctrl+P).", "The section or elevation in front (else the active storey's plan) as "
                                                 "a PDF, on A3, at the largest usual scale that fits (Ctrl+P)."),
-    "tip.dxf": ("O corte ou alçado que está à frente (senão, a planta do pavimento ativo) em DXF ou DWG para o AutoCAD e "
-                "outros programas (em metros, cada tipo de linha na sua camada), ou em SVG para o Illustrator, o "
-                "Inkscape e a internet (desenhado como nas folhas, à escala da vista). Escolhe-se no tipo, ao gravar.",
-                "The section or elevation in front (else the active storey's plan) as a DXF or DWG for AutoCAD and the "
-                "others (in metres, each kind of line on its own layer), or as an SVG for Illustrator, Inkscape and "
+    "tip.dxf": ("O corte ou alçado que está à frente (senão, a planta do pavimento ativo) em DXF ou DWG para os "
+                "programas de CAD (em metros, cada tipo de linha na sua camada), ou em SVG para os programas de "
+                "desenho vetorial e a internet (desenhado como nas folhas, à escala da vista). Escolhe-se no tipo, "
+                "ao gravar.",
+                "The section or elevation in front (else the active storey's plan) as a DXF or DWG for CAD programs "
+                "(in metres, each kind of line on its own layer), or as an SVG for vector drawing programs and "
                 "the web (drawn as on the sheets, at the view's scale). Chosen in the type, when saving."),
     "tip.sheets_pdf": ("Todas as folhas do projeto num PDF, uma por página.", "All the project's sheets in one PDF, a "
                                                                               "page each."),
@@ -9681,11 +9682,11 @@ _STRINGS = {
                        "esforços da análise; escolhe as armaduras e pode pô-las no modelo.",
                        "Checks each member by Eurocode 2 (concrete) and the masonry walls by Eurocode 6, with the "
                        "analysis's forces; chooses the reinforcement and can put it in the model."),
-    "tip.rebar_schedule": ("A lista das armaduras do modelo por posição, com os totais; para Excel ou CSV.",
-                           "The model's reinforcement listed by position, with the totals; to Excel or CSV."),
-    "tip.structure_quantities": ("O betão, a cofragem e o aço de cada elemento estrutural, e os totais; para Excel ou "
-                                 "CSV.", "Each structural member's concrete, formwork and steel, and the totals; to "
-                                 "Excel or CSV."),
+    "tip.rebar_schedule": ("A lista das armaduras do modelo por posição, com os totais; em XLSX ou CSV.",
+                           "The model's reinforcement listed by position, with the totals; as XLSX or CSV."),
+    "tip.structure_quantities": ("O betão, a cofragem e o aço de cada elemento estrutural, e os totais; em XLSX ou "
+                                 "CSV.", "Each structural member's concrete, formwork and steel, and the totals; as "
+                                 "XLSX or CSV."),
     "tip.calc_report": ("A memória de cálculo da estrutura (ações, modelo, análise, verificação, quantidades, "
                         "armaduras) numa página HTML ou num PDF.",
                         "The structure's calculation report (actions, model, analysis, check, quantities, "
@@ -10710,10 +10711,9 @@ _STRINGS = {
     # hatches by element in a view (0.331)
     "act.element_hatches": ("Tramas por elemento…", "Hatches by element…"),
     "tip.element_hatches": ("Dá aos elementos selecionados tramas próprias nesta vista — no corte e na superfície —, "
-                            "por cima das da categoria e dos materiais (como «Substituir gráficos na vista ▸ Por "
-                            "elemento» do Revit).",
+                            "por cima das da categoria e dos materiais.",
                             "Gives the selected elements their own hatches in this view — cut and surface —, over "
-                            "their category's and materials' (as Revit's «Override graphics in view ▸ By element»)."),
+                            "their category's and materials'."),
     "pick.element_hatches": ("Clique nos elementos que vão ter tramas próprias nesta vista.",
                              "Click the elements that get their own hatches in this view."),
     "ehatch.title": ("Tramas por elemento", "Hatches by element"),
@@ -10883,7 +10883,7 @@ _STRINGS = {
                  "Cut sizes in millimetres, of the parts as the model has them (edges: how many sides banded). The "
                  "back nailed behind the carcass; the fronts with 3 mm gaps. Check the hardware's sizes with the "
                  "maker."),
-    "cut.export": ("Exportar (Excel, CSV)…", "Export (Excel, CSV)…"),
+    "cut.export": ("Exportar (XLSX, CSV)…", "Export (XLSX, CSV)…"),
     "info.cut_exported": ("Lista de corte exportada para {f}.", "Cut list exported to {f}."),
     "act.structure_quantities": ("Quantidades da estrutura…", "Structure quantities…"),
     "act.calc_report": ("Memória de cálculo…", "Calculation report…"),
@@ -11004,7 +11004,7 @@ _STRINGS = {
                  "soffit, a column's faces, a footing's sides, a slab's soffit and edges; the steel, that of the "
                  "reinforcement put in the model (EC2 check and reinforcement). In red, a steel rate out of the "
                  "usual for its kind (beams 40–220, columns 60–300, footings 15–120 kg/m³)."),
-    "qty.export": ("Exportar (Excel, CSV)…", "Export (Excel, CSV)…"),
+    "qty.export": ("Exportar (XLSX, CSV)…", "Export (XLSX, CSV)…"),
     "info.qty_exported": ("Quantidades da estrutura exportadas para {f}.", "Structure quantities exported to {f}."),
     "report.title": ("Memória de cálculo estrutural — pré-dimensionamento", "Structural calculation report — "
                                                                            "pre-design"),
@@ -11210,7 +11210,7 @@ _STRINGS = {
                    "135°. Comprimentos de corte sem descontos das dobras. Um duplo clique seleciona o conjunto.",
                    "Shapes by BS 8666: 00 straight, 11 one bend, 21 two bends, 51 closed link with 135° hooks. Cut "
                    "lengths without bending deductions. A double-click selects the set."),
-    "rsched.export": ("Exportar (Excel, CSV)…", "Export (Excel, CSV)…"),
+    "rsched.export": ("Exportar (XLSX, CSV)…", "Export (XLSX, CSV)…"),
     "rsched.export_title": ("Exportar a lista de armaduras", "Export the bar schedule"),
     "info.sched_exported": ("Lista de armaduras exportada para {f}.", "Bar schedule exported to {f}."),
     "actions.title": ("Ações e materiais da estrutura", "The structure's actions and materials"),
@@ -11704,7 +11704,7 @@ _STRINGS = {
     "tool.circle": ("Círculo", "Circle"),
     "info.circle": ("Círculo de raio {r} ({n} lados). Puxe-o com Push/Pull: os lados ficam uma superfície lisa.",
                     "Circle of radius {r} ({n} sides). Pull it with Push/Pull: its sides become one smooth surface."),
-    # (0.458) Revit's polygons and ellipses, drawn by the Circle tool
+    # (0.458) professional BIM programs' polygons and ellipses, drawn by the Circle tool
     "hint.polygon.centre_in": ("Polígono inscrito ({n} lados): clique no centro (no chão ou numa face).",
                                "Inscribed polygon ({n} sides): click the centre (on the ground or on a face)."),
     "hint.polygon.centre_out": ("Polígono circunscrito ({n} lados): clique no centro (no chão ou numa face).",
@@ -11812,10 +11812,10 @@ _STRINGS = {
     "tool.bezier": ("Curva de Bézier", "Bézier curve"),
     "cmd.bezier": ("Curva de Bézier", "Bézier curve"),
     "ctx.bezier_steps": ("Segmentos por troço", "Segments per span"),
-    # (0.411, as Blender's: a click a smooth point the curve passes through; a drag its tangent by hand; Alt a corner)
-    "hint.bezier.start": ("Bézier: clique nos pontos por onde a curva passa (fica suave sozinha, como no Blender). "
+    # (0.411, as in 3D modelling programs: a click a smooth point the curve passes through; a drag its tangent by hand; Alt a corner)
+    "hint.bezier.start": ("Bézier: clique nos pontos por onde a curva passa (fica suave sozinha). "
                           "Arrastar: puxa a tangente à mão · Alt + clique: um canto.",
-                          "Bézier: click the points the curve goes through (it is smooth by itself, as in Blender). "
+                          "Bézier: click the points the curve goes through (it is smooth by itself). "
                           "Drag: pull the tangent by hand · Alt + click: a corner."),
     "hint.bezier.next": ("Clique no ponto seguinte (a curva passa por ele, suave) · arrastar: tangente à mão · Alt + "
                          "clique: canto. No 1.º ponto fecha uma face; Enter, Esc, botão direito ou outro clique no "

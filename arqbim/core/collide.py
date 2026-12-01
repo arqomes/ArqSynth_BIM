@@ -1,5 +1,5 @@
 """Walking through the model without going through it (0.83): a step forward is cut short in front of what is
-in the way — a wall, a column, a window, furniture —, as SketchUp's Walk. The body is a few horizontal rays (at
+in the way — a wall, a column, a window, furniture —, as 3D modelling programs' Walk. The body is a few horizontal rays (at
 the eyes and lower, at the waist), each stopping BODY_RADIUS before the face it meets. Doors are walked through
 (they open), and so are spaces and openings.
 

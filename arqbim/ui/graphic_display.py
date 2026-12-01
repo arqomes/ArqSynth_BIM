@@ -1,12 +1,12 @@
-"""(0.590) «Opções de exibição gráfica» — Revit's Graphic Display Options, for the view shown.
+"""(0.590) «Opções de exibição gráfica» — professional BIM programs' Graphic Display Options, for the view shown.
 
-The owner, 2026-11-15 (with a picture of Revit's window): «quero ter ícone para ligar e desligar sol, não somente em 3D,
+The owner, 2026-11-15 (with a picture of programas BIM profissionais window): «quero ter ícone para ligar e desligar sol, não somente em 3D,
 mas em plantas, alçados e cortes. Preciso de opções de exibição gráfica». Kept with the view (its own properties:
 `style`, `edges`, `shadows`, `sun_path`, `display` — view_templates.display_of), or with its view template when the
 template carries them. Each change is seen at once in the view; OK or Aplicar keep it (one undo step), Cancelar puts
 the view back as it was.
 
-Its parts, as Revit's: the model's display (the visual style, its edges, the transparency, the edges' weight), the
+Its parts, as in professional BIM programs: the model's display (the visual style, its edges, the transparency, the edges' weight), the
 shadows (and the 3D view's sun path), the lighting (the sun from the view style or at a date and hour at the project's
 site, the sun's, the ambient light's and the shadows' intensities), the 3D view's background (the program's, a colour,
 a gradient of sky, horizon and ground)."""
@@ -21,7 +21,7 @@ from .material_editor import ColourButton
 
 
 class _Section(QtWidgets.QWidget):
-    """A part of the window under its title, folded or open by a click on it (as Revit's ▾)."""
+    """A part of the window under its title, folded or open by a click on it (as in professional BIM programs ▾)."""
 
     def __init__(self, title):
         super().__init__()

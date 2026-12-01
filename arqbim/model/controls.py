@@ -1,4 +1,4 @@
-"""(0.524) The Project navigator's controls, as Blender's Outliner: on each element (or a whole group / category)
+"""(0.524) The Project navigator's controls, as 3D modelling programs' Outliner: on each element (or a whole group / category)
 whether it can be selected and edited (locked: not), shown, rendered, printed. Kept in the IFC (the pset
 «ArqSynth_Controlo», ifc/model.IfcModel.set_control), read once when a file is opened and then kept up to date with
 the elements each change touched — never by sweeping the model on every edit.

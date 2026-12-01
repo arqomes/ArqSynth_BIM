@@ -83,10 +83,10 @@ class PolyMesh:
     def __init__(self, verts=(), faces=(), hidden=(), voids=(), lines=(), paint=()):
         self.verts = [np.array(v, dtype=float) for v in verts]
         self.faces = [list(f) for f in faces]
-        # (0.392) Each face's paint (the Paint bucket, as SketchUp's): a material key, or None (its own colour).
+        # (0.392) Each face's paint (the Paint bucket, as in 3D modelling programs): a material key, or None (its own colour).
         self.paint = [p or None for p in list(paint)[:len(self.faces)]]
         self.paint += [None] * (len(self.faces) - len(self.paint))
-        # Edges not drawn: helper splits between coplanar faces (SketchUp shows
+        # Edges not drawn: helper splits between coplanar faces (a 3D modelling program shows
         # an imprinted rectangle as a face with a hole; we split the host face instead).
         self.hidden = set(hidden)
         # Through-holes made by Push/Pull: (front polygon points, through vector), in
@@ -435,7 +435,7 @@ class TriMesh:
 
     def soften(self, degrees):
         """(0.555) A free-form surface (a parametric one): its folds under `degrees` softened as its curved parts —
-        not drawn as edges, as Revit's (its borders and real creases still are)."""
+        not drawn as edges, as professional BIM programs' (its borders and real creases still are)."""
         if self.soft_deg == degrees:
             return
         self.soft_deg = float(degrees)
@@ -459,7 +459,7 @@ class TriMesh:
         flat = (counts == 2) & (cos > 1 - 1e-6)                  # a diagonal inside a flat face
         keep = ~flat & ~self._smooth(uniq, counts, cos)
         if self.quiet is not False:                              # (0.563) a finish of many pieces: only the outline
-            q = self.quiet                                       # of each piece's face seen — as Revit's pattern;
+            q = self.quiet                                       # of each piece's face seen — as professional BIM programs' pattern;
             if len(q) == 4:                                      # (0.572) on a cylinder (cx, cy, out, 0): faces
                 c = self.verts[self.tris].mean(axis=1)           # looking out from its axis (or in)
                 rad = c[:, :2] - np.asarray(q[:2])
@@ -510,7 +510,7 @@ class TriMesh:
 
     def _smooth(self, pairs, counts, cos):
         """The edges of a curved surface made of flat strips (a pipe, a round column, a curved wall), hidden as
-        SketchUp softens them (0.69): a small bend (< SMOOTH_DEG) repeated on at least SMOOTH_FAMILY parallel
+        3D modelling programs softens them (0.69): a small bend (< SMOOTH_DEG) repeated on at least SMOOTH_FAMILY parallel
         edges of the same mesh — a single low ridge of a roof stays."""
         if self.soft_deg is not None:            # (0.555) a free-form surface: any small fold
             return (counts == 2) & (cos <= 1 - 1e-6) & (cos > math.cos(math.radians(self.soft_deg)))

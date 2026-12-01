@@ -1,4 +1,4 @@
-"""The contextual bar (0.85; 0.183: the interface's panel 3), as Revit's Options Bar and the ArqSynth Modeler's
+"""The contextual bar (0.85; 0.183: the interface's panel 3), as professional BIM programs' Options Bar and the ArqSynth Modeler's
 header: under the ribbon, it changes with the tool and with what is selected —
 
 - a drawing tool: its name and its settings, changed right there (the type, the height, the wall's reference
@@ -14,7 +14,7 @@ from ..i18n import decimal_sep
 from ..ifc import catalog
 from . import shape_icons, theme, type_thumbs
 
-# (0.450) the choices drawn as a row of icons, as Revit's «Draw» panel — a tool's shape, an arc's way of drawing, the
+# (0.450) the choices drawn as a row of icons, as professional BIM programs' «Draw» panel — a tool's shape, an arc's way of drawing, the
 # drawing tools one goes to from another —, when there is an icon for each of their values (ui/shape_icons.py)
 ICON_KEYS = ("shape", "mode", "draw")
 ICON_PX = 20
@@ -126,7 +126,7 @@ class ContextBar(QtWidgets.QToolBar):
         if option.kind != "toggle" and option.label:              # (0.473: no label — a row of tools speaks for itself)
             self.addWidget(self._label("{}:".format(option.label), "ctx_label"))
         if iconic(option):
-            # (0.450) a row of icons, the one in use lit, each one's name in its tip — as Revit's «Draw» panel
+            # (0.450) a row of icons, the one in use lit, each one's name in its tip — as professional BIM programs' «Draw» panel
             widget = QtWidgets.QWidget(self)
             widget.setProperty("icons", True)
             row = QtWidgets.QHBoxLayout(widget)

@@ -170,8 +170,8 @@ SCENARIOS = {
              "**Novo** (Ctrl+N) e depois **Abrir…** (Ctrl+O) o ficheiro que guardou: volta como estava.",
              "**Ligar um desenho DXF/DWG…** com `planta_cad.dxf`: as linhas ficam no chão, para desenhar por cima.",
              "Na planta (F4), **Exportar vista em PDF…** (Ctrl+P) e **Exportar imagem da vista…**: abra os ficheiros.",
-             "**Exportar modelo 3D…** com «O modelo todo»: em GLB, abra-o no Blender ou num visualizador de glTF na "
-             "internet (as peças por pavimento e categoria, com os materiais); em OBJ, no SketchUp; em STL a 1:100, "
+             "**Exportar modelo 3D…** com «O modelo todo»: em GLB, abra-o num programa de modelação 3D ou num visualizador de glTF na "
+             "internet (as peças por pavimento e categoria, com os materiais); em OBJ, num programa de modelação 3D; em STL a 1:100, "
              "no programa da impressora 3D.",
              "**Ajuda** (F1): no separador «Procurar», escreva «parede» e clique em «Mostrar onde está»."],
     "modeling": ["**Retângulo** (R): clique no chão, escreva `3;2` e Enter.",

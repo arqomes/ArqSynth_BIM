@@ -1,4 +1,4 @@
-"""The view cube (0.79; as Revit's ViewCube, 0.81): in the 3D view's top-right corner, a cube that turns with
+"""The view cube (0.79; as professional BIM programs' ViewCube, 0.81): in the 3D view's top-right corner, a cube that turns with
 the camera, on a compass ring.
 
 - A click on a face looks from that side; on an edge or a corner, from between them (the model framed, the

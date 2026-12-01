@@ -1,4 +1,4 @@
-"""Platform (0.157, Phase 7, step 3 — as Revit's building pad, with slopes): on a terrain (the one selected, or the
+"""Platform (0.157, Phase 7, step 3 — as professional BIM programs' building pad, with slopes): on a terrain (the one selected, or the
 only one), a flat area — a rectangle (two corners) or a polygon (its corners; Enter or a click on the first one
 closes it) — at a height: the ground's where the first corner was clicked, or the one typed ("1,20", Enter). Its
 slopes round it, cut and fill (batters chosen on the contextual bar), down or up to the ground. The volumes of earth

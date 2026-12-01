@@ -1,4 +1,4 @@
-"""Sketch-mode geometry: rectangles and SketchUp-style Push/Pull.
+"""Sketch-mode geometry: rectangles and modelling-program-style Push/Pull.
 
 Pure numpy, no UI. All distances given to these functions are WORLD distances
 (meters), even when the object is rotated or scaled; conversion to object
@@ -57,7 +57,7 @@ def rectangle_matrix(origin, u, v):
     return m
 
 
-CIRCLE_SIDES = 24           # (0.150) a circle's sides, as SketchUp's
+CIRCLE_SIDES = 24           # (0.150) a circle's sides, as in 3D modelling programs
 
 
 def circle_mesh(radius, sides=CIRCLE_SIDES):
@@ -141,7 +141,7 @@ def _add_sides(mesh, ring, top_ring):
 
 def _soften_sides(mesh, ring, top_ring, sides):
     """(0.150) The side faces of a pushed curve (a circle's, an arc's strips) meet at small angles: the edges between
-    them are hidden, as SketchUp softens them — a cylinder, not 24 boards. A box's corners stay."""
+    them are hidden, as a 3D modelling program softens them — a cylinder, not 24 boards. A box's corners stay."""
     limit = np.cos(np.radians(SMOOTH_DEG))
     n = len(sides)
     for i in range(n):
@@ -156,11 +156,11 @@ def push_pull(mesh, fi, matrix, distance, min_thickness=MIN_THICKNESS, keep_star
     - Isolated face (a flat rectangle): becomes a closed prism; the original
       face stays as the base.
     - Face of a solid whose neighbours are perpendicular to the motion (box
-      sides): the face just moves and the neighbours stretch, as in SketchUp.
+      sides): the face just moves and the neighbours stretch, as in 3D modelling programs.
       The motion is clamped so the solid never inverts.
-    - Other faces: extruded with new side faces; the face moves away from where it was (0.310, as SketchUp: the
+    - Other faces: extruded with new side faces; the face moves away from where it was (0.310, as in 3D modelling programs: the
       middle of an offset rectangle pushed down is a tray open on top, pulled up a box with no bottom).
-    - keep_start (SketchUp's Ctrl, «criar sólido», 0.310): a new face is left where it started — what comes out of
+    - keep_start (3D modelling programs' Ctrl, «criar sólido», 0.310): a new face is left where it started — what comes out of
       it is a closed solid whichever way it goes (a box on a box's face, the tray closed on top).
     """
     if abs(distance) < 1e-9:
@@ -211,7 +211,7 @@ def push_pull(mesh, fi, matrix, distance, min_thickness=MIN_THICKNESS, keep_star
             return result
 
     # Pushing into a solid: stop at the face behind, and if the face reaches it,
-    # cut a hole right through (SketchUp behaviour, used to open voids in walls).
+    # cut a hole right through (3D modelling programs behaviour, used to open voids in walls).
     clamped = False
     if distance < 0 and closed:
         back, depth, fits = _face_behind(mesh, fi, matrix, normal_w)
@@ -243,7 +243,7 @@ def push_pull(mesh, fi, matrix, distance, min_thickness=MIN_THICKNESS, keep_star
 def _push_part(mesh, fi, direction, normal_w, matrix, distance, local_offset, min_thickness):
     """Push/Pull a part of a divided face of a solid (the Line tool divided it): along the edges
     where the solid's side is across the motion (a box's side under half its top) that side
-    stretches with it, as in SketchUp; along the others (the line that divided the face, where
+    stretches with it, as in 3D modelling programs; along the others (the line that divided the face, where
     the other part stays) a new side face is made. A corner shared with what does not move is
     doubled. Returns None when it is not such a case (every edge one way or the other)."""
     ring = list(mesh.faces[fi])
@@ -574,7 +574,7 @@ def _strictly_inside(poly, n, p, eps=1e-7):
 
 
 def imprint_polygon(mesh, fi, points, tol=1e-6):
-    """Draw a polygon ON face `fi` (SketchUp imprint): the face is split so the
+    """Draw a polygon ON face `fi` (3D modelling programs imprint): the face is split so the
     polygon becomes its own face, sharing edges with the rest of the solid.
 
     `points` are in object space and must lie on the face plane, strictly inside
@@ -689,10 +689,10 @@ def _imprint_frame(mesh, fi, points, tol=1e-6):
     return fi
 
 
-# ---------------------------------------------------------------- a face picked alone (SketchUp's selection, 0.310)
+# ---------------------------------------------------------------- a face picked alone (3D modelling programs' selection, 0.310)
 
 def surface_faces(mesh, fi):
-    """The faces of the face `fi` is part of, as SketchUp shows one: those joined to it across hidden edges (the four
+    """The faces of the face `fi` is part of, as a 3D modelling program shows one: those joined to it across hidden edges (the four
     strips of an offset's frame, the triangles round a circle drawn on a face, a cylinder's side). A frozenset."""
     across = {}
     for e, fis in mesh.edge_faces().items():
@@ -709,7 +709,7 @@ def surface_faces(mesh, fi):
 
 
 def part_edges(mesh, faces):
-    """The visible edges round and in the faces given: [(a, b)] (their outline, as SketchUp's double click adds)."""
+    """The visible edges round and in the faces given: [(a, b)] (their outline, as 3D modelling programs' double click adds)."""
     faces = set(faces)
     return [e for e, fis in mesh.visible_edges().items() if faces.intersection(fis)]
 
@@ -727,7 +727,7 @@ def compact(mesh):
 
 def remove_faces(mesh, faces, keep_edges=True):
     """Delete on faces picked alone: a new mesh without them. keep_edges: their outline stays as lines where no
-    other face uses it (SketchUp keeps a deleted face's edges); else (picked with their edges, a double click) it
+    other face uses it (a 3D modelling program keeps a deleted face's edges); else (picked with their edges, a double click) it
     goes too. The edges a face left still uses stay its own."""
     faces = set(faces)
     lines = list(mesh.lines)
@@ -742,7 +742,7 @@ def remove_faces(mesh, faces, keep_edges=True):
 
 def move_part(mesh, faces, matrix):
     """Faces picked alone moved (or turned) by `matrix` (object space): a new mesh, the faces beside them stretched
-    as SketchUp's. A face that no longer lies flat is folded into triangles along hidden edges."""
+    As in 3D modelling programs. A face that no longer lies flat is folded into triangles along hidden edges."""
     out = mesh.copy()
     moved = {i for g in faces for i in mesh.faces[g]}
     m = np.asarray(matrix, dtype=float)
@@ -845,7 +845,7 @@ def _insert_on_edge(mesh, a, b, p):
 
 def split_face(mesh, fi, path, tol=1e-6):
     """Divide face `fi` along `path` (object-space points on its plane), as a line drawn across
-    a face in SketchUp: the first and last points on its outline (a corner or an edge), the
+    a face in 3D modelling programs: the first and last points on its outline (a corner or an edge), the
     others inside it, no part of the path outside the face. The face becomes two (fi and a new
     one, both facing as it did). A point on an edge is added to the faces on both sides of the
     edge, so a solid stays closed. Returns the new face's index, or None (mesh left as it was)."""

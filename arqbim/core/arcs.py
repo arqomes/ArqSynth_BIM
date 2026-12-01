@@ -58,7 +58,7 @@ def arc_with_radius(a, b, radius, side):
 
 
 def arc_tangent(a, direction, b):
-    """(0.454) Revit's «Tangent End Arc»: the arc from a, leaving it along `direction` (plan), to b —
+    """(0.454) professional BIM programs' «Tangent End Arc»: the arc from a, leaving it along `direction` (plan), to b —
     (centre, radius, start, sweep), or None when b is straight ahead or behind (no arc turns there)."""
     a, b, d = _xy(a), _xy(b), _xy(direction)
     n = float(np.linalg.norm(d))
@@ -79,7 +79,7 @@ def arc_tangent(a, direction, b):
 
 
 def arc_from_centre(centre, a, b, turn):
-    """(0.454) Revit's «Center-ends Arc»: about `centre`, from a (its radius) to the direction of b, turning
+    """(0.454) professional BIM programs' «Center-ends Arc»: about `centre`, from a (its radius) to the direction of b, turning
     counter-clockwise when `turn` > 0, clockwise otherwise — (centre, radius, start, sweep), or None."""
     c, a, b = _xy(centre), _xy(a), _xy(b)
     radius = float(np.linalg.norm(a - c))

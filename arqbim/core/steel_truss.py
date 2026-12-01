@@ -1,4 +1,4 @@
-"""(0.507) A steel truss — the «treliça» of the plan's step 4 (DetailCraft's Pratt, Warren, Howe): two chords, level
+"""(0.507) A steel truss — the «treliça» of the plan's step 4 (steel detailing programs' Pratt, Warren, Howe): two chords, level
 and parallel, between two points, `height` apart, cut into panels about `panel` m long (an even number, so that it is
 the same both ways from its middle), and its web — verticals and diagonals — between them:
 

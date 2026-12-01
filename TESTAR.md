@@ -164,7 +164,7 @@ Para começar cada teste: abra o programa com **ArqSynth BIM.bat** e, se já est
 5. Clique em **Pôr as armaduras no modelo**: a barra de baixo diz quantos elementos e varões; na coluna **No
    modelo** aparece «estas».
 6. Clique em **Lista de armaduras…**: cada posição com o elemento, o Ø, a quantidade, o comprimento, a forma e o
-   peso; em baixo os totais por diâmetro. Clique em **Exportar CSV…**, grave, e abra o ficheiro no Excel.
+   peso; em baixo os totais por diâmetro. Clique em **Exportar CSV…**, grave, e abra o ficheiro numa folha de cálculo.
 7. Feche as duas janelas. Com nada selecionado, nas **Propriedades** mude o **Estilo visual** para **Raio-X**: vê os
    varões dentro dos pilares, das vigas, da laje e das sapatas.
 8. Clique num estribo de uma viga (no raio X): as Propriedades dizem «Armadura de Viga …», a posição, os varões e o
@@ -180,7 +180,7 @@ Para começar cada teste: abra o programa com **ArqSynth BIM.bat** e, se já est
    estrutura…** (o bloco de betão com as linhas azuis).
 2. A tabela mostra cada pilar, viga, laje e sapata com o betão (m³), a cofragem (m²), o aço (kg) e a taxa (kg/m³);
    em baixo, uma linha por tipo (a negrito) e o **Total**. Uma taxa fora do habitual aparece a vermelho.
-3. Clique em **Exportar CSV…**, grave e abra no Excel.
+3. Clique em **Exportar CSV…**, grave e abra numa folha de cálculo.
 4. Feche. Clique no botão **Memória de cálculo…** (a folha com o carimbo vermelho), escolha onde gravar e deixe o tipo
    **PDF**; clique em Gravar.
 5. Abra o PDF: as nove secções (projeto, materiais, ações, modelo, análise, verificação EC2 de cada elemento,
@@ -221,7 +221,7 @@ Para começar cada teste: abra o programa com **ArqSynth BIM.bat** e, se já est
    **Largura** para `0,80`: o móvel cresce para a direita.
 9. Clique no botão **Lista de corte…** (a placa com as peças marcadas): a tabela das peças (laterais, bases,
    travessas, costas, prateleiras, rodapés, portas, frentes de gaveta) em mm, as orlas, a área de placa e as
-   ferragens. **Exportar CSV…** e abra no Excel.
+   ferragens. **Exportar CSV…** e abra numa folha de cálculo.
 10. Para a lista só de alguns móveis: selecione-os antes de clicar em **Lista de corte…**.
 
 ## 0.170 — Cozinhas e bancada
@@ -668,7 +668,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.537.
    **Estrutura ▸ Peça metálica**, na barra de parâmetros, em **Desenhar**, escolha **Contraventamento em X**, e clique
    em cada pilar — mesmo em cima de uma aresta: fazem-se as duas diagonais.
 
-## 0.536 — Ícones como os do Revit em todos os separadores
+## 0.536 — Ícones como os dos programas BIM profissionais em todos os separadores
 
 Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.536.0** (ou uma versão mais recente). Faça
 **Ctrl+N**.
@@ -695,12 +695,12 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.536.
 3. No cabeçalho, botão da **paleta** ▸ **Tema escuro**: percorra outra vez dois ou três separadores — os desenhos
    continuam legíveis. Volte a **Tema claro**.
 
-## 0.535 — Ícones da fita desenhados como os do Revit (Modelagem, Arquitetura, Estrutura)
+## 0.535 — Ícones da fita desenhados como os dos programas BIM profissionais (Modelagem, Arquitetura, Estrutura)
 
 Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.535.0** (ou uma versão mais recente). Faça
 **Ctrl+N**.
 
-1. Clique no separador **Modelagem**. Os ícones são desenhos novos, a cores e em perspetiva, como os do Revit: **Mover**
+1. Clique no separador **Modelagem**. Os ícones são desenhos novos, a cores e em perspetiva, como os dos programas BIM profissionais: **Mover**
    (setas azuis sobre uma caixa), **Copiar** (duas caixas), **Rodar** (seta azul à volta), **Espelhar**; os pequenos
    **Alinhar**, **Offset**, **Escala**, **Matriz** (três caixas em fila), **Apagar** (caixa com um × vermelho); **Linha**,
    **Arco**, **Retângulo**, **Círculo**, **Push/Pull**.
@@ -712,7 +712,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.535.
 4. Clique em **Estrutura**: **Viga** e **Peça metálica** (perfil I em aço azulado), **Pórtico de nave**, **Sapata** e
    **Sapata combinada** (betão), **Malha eletrossoldada** (rede cor de ferrugem), **Chapa de base**, **Chapa de topo**,
    **Numerar peças**; em **Automático ▾**, vigas, paredes e lajes propostas a **amarelo**.
-5. As cores dizem o material, como no Revit: bege = alvenaria, cinzento = betão, azul-acinzentado = aço, castanho =
+5. As cores dizem o material, como nos programas BIM profissionais: bege = alvenaria, cinzento = betão, azul-acinzentado = aço, castanho =
    madeira, vermelho = telha, azul claro = vidro ou ambiente; **amarelo** = o que o comando faz sozinho, e a
    **estrelinha amarela** = criar.
 6. No cabeçalho, clique no botão da **paleta** (ao lado do **?**) e escolha **Tema escuro**: os desenhos continuam
@@ -755,7 +755,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.526.
 6. Abra uma janela, por exemplo **Visualizar ▸ Estilos de vista** ou **Gerenciar ▸ Materiais**: abre ao centro do
    programa. Arraste-a para um lado, feche e volte a abrir outra: cada uma nova abre ao centro.
 
-## 0.525 — Atalhos de ocultar e isolar (como no Blender)
+## 0.525 — Atalhos de ocultar e isolar (como nos programas de modelação 3D)
 
 Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.525.0**.
 
@@ -767,7 +767,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.525.
 6. Carregue em **Alt+H**: reaparece e o olho volta a abrir.
 7. Também funciona escolhendo as linhas no **Navegador** (Shift ou Ctrl para várias) e carregando nas mesmas teclas.
 
-## 0.524 — Navegador como o Outliner do Blender
+## 0.524 — Navegador como o Outliner dos programas de modelação 3D
 
 Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.524.0**.
 
@@ -927,7 +927,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.514.
 4. A coluna **Peso** é o que a grua levanta (um pilar com as chapas pesa mais do que na lista de material, onde as
    chapas aparecem à parte); o **Centro de gravidade** está em x; y; z (metros).
 5. Em baixo, o total do peso é igual ao total da **lista de material**.
-6. **Exportar** a tabela para Excel: abre com as mesmas colunas.
+6. **Exportar** a tabela para folhas de cálculo: abre com as mesmas colunas.
 
 ## 0.513 — Joelho aparafusado (estrutura metálica, passo 3)
 
@@ -964,7 +964,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.511.
 2. Separador **Estrutura**, painel **Ligação**, **Exportar para fabrico**: escolha uma pasta nova.
 3. Abra a pasta: além dos .nc1 e do corte_de_barras.csv há o **chapas.dxf**.
 4. Abra o P1.nc1 com o Bloco de Notas: perto do fim há um bloco **SI** com «P1» (a marca a gravar na peça).
-5. Abra o chapas.dxf no AutoCAD (ou noutro programa de CAD, ou importe-o numa folha do ArqSynth): as chapas lado a
+5. Abra o chapas.dxf num programa de CAD (ou noutro programa de CAD, ou importe-o numa folha do ArqSynth): as chapas lado a
    lado em milímetros — a chapa de base 400 × 400 com 4 furos, o gousset recortado com 2 furos, a orelha 100 × 110
    com 2 furos —, cada uma com a marca e «n x PL… S275» por baixo.
 
@@ -1130,7 +1130,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.501.
 5. Abra o P1.nc1 com o Bloco de Notas: começa por «ST», tem a marca P1, o aço S275, a quantidade, «HEB200», «I», o
    comprimento em mm e, mais abaixo, o ângulo do corte do topo (a meia-esquadria); acaba em «EN». O Ch1.nc1 (a chapa de
    base) tem um bloco «AK» (o contorno) e um «BO» com os 4 furos de 22 mm.
-6. Abra o corte_de_barras.csv no Excel: uma linha por perfil, com o plano de corte de cada barra.
+6. Abra o corte_de_barras.csv numa folha de cálculo: uma linha por perfil, com o plano de corte de cada barra.
 
 ## 0.500 — Marcas e listas da estrutura metálica (passo 5)
 
@@ -1146,7 +1146,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.500.
    peças)»).
 5. Mude o perfil de **uma** asna (Propriedades, tipo **Viga IPE 200**). Volte à lista: essa asna tem agora uma marca
    nova (V2); as outras continuam V1. Carregue outra vez em **Numerar peças**.
-6. Na tabela, clique em **Exportar** e grave em Excel: a lista abre no Excel com os pesos.
+6. Na tabela, clique em **Exportar** e grave em XLSX: a lista abre numa folha de cálculo com os pesos.
 
 ## 0.499 — Pórtico de nave (estrutura metálica, passo 4)
 
@@ -1271,7 +1271,7 @@ Abra o programa por **`C:\BIM\ArqSynth BIM.bat`**; o título deve dizer **0.494.
    Clique em **Cancelar** para não gravar.
 9. Abra a **planta de estrutura** (Navegador ▸ Plantas de estrutura ▸ Térreo): a etiqueta do pilar diz «P1 HEB 200»
    e a da viga «V1 IPE 300».
-10. Exporte o IFC e abra-o no Revit (ou outro visualizador): os perfis vêm com o nome «HEB200», «IPE300».
+10. Exporte o IFC e abra-o num programa BIM profissional (ou outro visualizador): os perfis vêm com o nome «HEB200», «IPE300».
 
 ## 0.493 — Combinar e recortar volumes de diagrama
 
@@ -1547,7 +1547,7 @@ tenha-o aberto em http://127.0.0.1:3002 (peça-me para o pôr a correr, se não 
 10. No separador **Camadas** (à direita): há **JANELAS · TÉRREO** com as janelas, e **já não há** a pasta «WINDOW».
     Clique no olho de uma janela: desaparecem o caixilho e o vidro juntos.
 
-## 0.482 — A fita organizada como a do Revit
+## 0.482 — A fita organizada como a dos programas BIM profissionais
 
 1. Feche o ArqSynth BIM e abra-o outra vez; o título deve dizer **0.482.0** (ou uma versão mais recente). Faça Ctrl+N.
 2. Olhe para os separadores no topo. Depois da casa vêm, por esta ordem: **Modelagem, Arquitetura, Estrutura,
@@ -1676,13 +1676,13 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
 19. Clique na aba **3D**: voltam o Projeto à esquerda e as Propriedades à direita, como estavam. Todas as paredes
     aparecem, o cubo de vista volta e o 3D tem a mesma largura.
 
-## 0.478 — Tabelas em células como no Excel
+## 0.478 — Tabelas em células como nas folhas de cálculo
 
 1. Feche o ArqSynth BIM e abra-o outra vez; o título deve dizer **0.478.0**. Faça Ctrl+N e desenhe três paredes
    (ferramenta **Parede**), por exemplo com 5, 3 e 8 m.
 2. Na barra lateral (os ícones à esquerda), clique em **Quantidades**. No painel **Tabelas**, clique em **Paredes (3)**:
    abre a lista das paredes na tela.
-3. Na barra de parâmetros, clique em **Formatar como no Excel**. A tabela fica branca, com as colunas A, B, C… e as
+3. Na barra de parâmetros, clique em **Formatar como folha de cálculo**. A tabela fica branca, com as colunas A, B, C… e as
    linhas numeradas:
    - a linha 1 tem os cabeçalhos, depois vêm as paredes e a linha «Total: 3»;
    - por cima da grelha aparece a barra de fórmula (a caixa da célula, «ƒx» e o que está nela);
@@ -1704,7 +1704,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
 10. Clique na célula dessa linha nova por baixo de «Comp. (m)». Na barra de parâmetros clique em **ƒx ▸ Soma da
     coluna**: aparece **16** (5 + 3 + 8), e a barra de fórmula mostra `=SOMA(D:D)`.
 11. Clique na célula ao lado, à direita, e escreva na barra de fórmula `=D7*1,23` (use a letra e o número da célula da
-    soma, como no Excel) e carregue Enter: aparece **19,68**.
+    soma, como nas folhas de cálculo) e carregue Enter: aparece **19,68**.
 12. Vá à vista 3D (aba **3D**), desenhe mais uma parede de 2 m e volte à aba «Tabela — Paredes»: a soma passa a **18**
     e a fórmula ao lado a **22,14**.
 13. Clique numa célula da coluna «Volume» e faça botão direito ▸ **Tirar a coluna «Volume»**: a coluna sai e a soma
@@ -1712,10 +1712,10 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
     e a coluna volta.
 14. Carregue em Ctrl+Z: a coluna Volume sai outra vez. Ctrl+Y: volta.
 15. Clique na célula com 22,14 e carregue na tecla **Delete**: a célula fica vazia e nenhuma parede é apagada.
-16. Clique em **Exportar…**, escolha **Livro do Excel** e grave. Abra o ficheiro no Excel:
+16. Clique em **Exportar…**, escolha **Livro XLSX** e grave. Abra o ficheiro numa folha de cálculo:
     - o título está unido, a negrito e amarelo;
-    - a soma é uma fórmula do Excel (`=SUM(…)`);
-    - mude um comprimento no Excel e a soma muda.
+    - a soma é uma fórmula das folhas de cálculo (`=SUM(…)`);
+    - mude um comprimento numa folha de cálculo e a soma muda.
 17. Clique em **Pôr numa folha ▸ Nova folha**: a tabela aparece na folha com o título amarelo, as notas e o contorno.
 
 ## 0.477 — Tabelas na tela, geridas no painel lateral
@@ -1796,7 +1796,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
 11. Carregue Ctrl+Z (sai a porta): as linhas voltam a verde e a laranja.
 12. Em **Edifício** escolha «Restaurante»: em **Uso** aparecem os usos de um restaurante (sala de refeições, copa
     suja, câmara frigorífica…).
-13. Clique em **Pedir à IA…** (aparece a mensagem) e cole com Ctrl+V numa IA (ChatGPT, Claude…), acrescentando por
+13. Clique em **Pedir à IA…** (aparece a mensagem) e cole com Ctrl+V numa IA (assistentes de IA, Claude…), acrescentando por
     exemplo «com 150 m² em dois pisos». Guarde a resposta num ficheiro `programa.json` e use **Importar…**: a lista
     fica com os ambientes de cada piso, com o uso e a área.
 14. No campo **Piso**, escolha outro piso: a lista mostra os ambientes desse piso; «Todos os pisos» mostra-os todos.
@@ -2130,7 +2130,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
    - o quadro de áreas, com «Fogo A (T2)», os quatro compartimentos, a área útil 72,96 m² e a área bruta 83,64 m²;
    - as regras do CTE por artigo;
    - na porta de entrada, ✓* e, no fim, «Exceções aceites» com a sua justificação.
-4. Volte a clicar em **Ficha de verificação…** e escolha **Folha de cálculo Excel (*.xlsx)** no tipo de ficheiro.
+4. Volte a clicar em **Ficha de verificação…** e escolha **Folha de cálculo XLSX (*.xlsx)** no tipo de ficheiro.
    Abra-a: tem as folhas Resumo, Quadro de áreas, Verificação e Exceções.
 5. No painel Verificação, o botão **Ficha…** faz o mesmo.
 
@@ -2312,7 +2312,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
 10. Clique no separador **Instalações ▸ Louça sanitária**, escolha **Sanita** na barra de cima e clique dentro de um
     ambiente que ainda se chame «Ambiente»: clique nesse ambiente com o Selecionar e veja **Uso: Automático —
     Instalação sanitária (pelo que tem dentro)**.
-11. Grave (Ctrl+S). Se tiver o Revit, abra o IFC: os ambientes têm o tipo (Quarto, Sala…) e há uma zona «Fogo A» com
+11. Grave (Ctrl+S). Se tiver um programa BIM profissional, abra o IFC: os ambientes têm o tipo (Quarto, Sala…) e há uma zona «Fogo A» com
     a tipologia T2.
 
 ## 0.415 — Tipos para os outros elementos, no cabeçalho
@@ -2376,7 +2376,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
     («só rodam à volta da vertical») e a parede fica de pé.
 13. O **Offset** está agora no painel **Modificar**, por baixo de «Dividir com folga» (a tecla F continua a mesma).
 
-## 0.411 — Curva de Bézier como no Blender
+## 0.411 — Curva de Bézier como nos programas de modelação 3D
 
 1. Feche o ArqSynth BIM e abra-o outra vez; o título deve dizer **0.411.0**. Abra a planta (F4) de um projeto novo.
 2. Clique no separador **Modelagem** e, no painel de desenho, em **Curva de Bézier** (o botão pequeno junto de
@@ -2525,7 +2525,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
 6. **Ctrl+Tab** passa de vista em vista (3D, planta…) sem parar na casa.
 7. Mude o tema (Visualizar ▸ Tema ▸ Claro / Escuro): a casa muda de cor com ele.
 
-## 0.402 — Editar as cotas como no Revit
+## 0.402 — Editar as cotas como nos programas BIM profissionais
 
 1. Feche o ArqSynth BIM e abra-o outra vez; o título deve dizer **0.402.0**. Use a planta do teste da 0.401 (as duas
    paredes) e acrescente uma terceira parede paralela a 3 m da segunda (W, clique em 0;7 e em 6;7, Esc).
@@ -2545,7 +2545,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
 10. Escolha a parede do meio (clique nela) e depois clique no número de uma cota presa a ela: aparece a caixa «Novo
     valor»; escreva `4,2` e Enter: a parede move-se.
 
-## 0.401 — A Cota manual como no Revit
+## 0.401 — A Cota manual como nos programas BIM profissionais
 
 1. Feche o ArqSynth BIM e abra-o outra vez; o título deve dizer **0.401.0**. Faça **Ficheiro ▸ Novo** (Ctrl+N).
 2. Faça duas paredes paralelas, a 4 m uma da outra: ferramenta **Parede** (W), clique em 0;0 e em 6;0, Esc; outra
@@ -2615,7 +2615,7 @@ Trabalho). A cópia de `C:\BIM-bateria` é a de outra sessão de trabalho e não
    verticais está deitado ao longo da linha (lê-se da direita), como no papel; as cotas pequenas que não cabem entre
    as linhas de chamada saem para fora.
 4. No painel da direita (com nada escolhido, as propriedades da vista), mude **Escala nas folhas** para **1:50**: as
-   cotas no ecrã ficam com o tamanho que terão numa folha a 1:50 (como no Revit). Volte a **Automática** se quiser.
+   cotas no ecrã ficam com o tamanho que terão numa folha a 1:50 (como nos programas BIM profissionais). Volte a **Automática** se quiser.
 5. **Anotar ▸ Tipos de cota…**: abre a janela nova — à esquerda os tipos do projeto («Estilo do projeto»), ao meio
    as propriedades por grupos (Gráficos, Linhas de chamada, Texto, Unidades e valores, Vãos e cotas iguais), à
    direita uma amostra em papel.
@@ -2685,7 +2685,7 @@ orgânica» saiu da fita.
     cúpula acompanha**.
 11. **Ctrl+Z** uma vez: o anel e a cúpula voltam os dois.
 12. Clique na cúpula; em **Uso** escolha **Cobertura**: a **Classe IFC** passa a IfcRoof (era IfcBuildingElementProxy).
-13. Clique **Lista de peças (CSV)…**, grave, e abra o ficheiro no Excel: uma linha por peça (barras por comprimento
+13. Clique **Lista de peças (CSV)…**, grave, e abra o ficheiro numa folha de cálculo: uma linha por peça (barras por comprimento
     ao milímetro) e o resumo por família no fim.
 
 **B — Uma tampa sobre um contorno**
@@ -2751,7 +2751,7 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
    escritório» já não está na pasta: usado o modelo de fábrica».
 9. `7`: o padrão volta a ser o de fábrica. `9`: grava, na pasta `ArqSynth\formato`, o modelo de fábrica completo, o
    esquema (`schema.json`), a descrição (`FORMATO.md`) e um exemplo curto — para ver o formato. `0` sai.
-10. **Grelha do chão** (no ArqSynth BIM): botão da paleta no cabeçalho ▸ **Grafite** (ou **Azul · Revit**): as linhas
+10. **Grelha do chão** (no ArqSynth BIM): botão da paleta no cabeçalho ▸ **Grafite** (ou **Azul · programas BIM profissionais**): as linhas
     da grelha ficam só um pouco mais claras do que o fundo, discretas. Com **Vistas escuras** ligadas, o mesmo. No
     tema claro normal a grelha fica como sempre esteve.
 
@@ -2768,7 +2768,7 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
    clique no topo: todas as faces ocre do modelo (esboços e elementos) passam a verde — um só **Ctrl+Z** desfaz.
 7. Grave (**Ctrl+S**), feche e abra o projeto: as cores da caixa continuam.
 
-## 0.391 — Pintura (como o balde do SketchUp)
+## 0.391 — Pintura (como o balde dos programas de modelação 3D)
 
 > Mudado na 0.392: os esboços também se pintam — ver a secção 0.392.
 
@@ -3070,7 +3070,7 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
     `#C0392B` e Enter): a interface muda logo e fica guardada. **Repor bege** volta ao bege; **Copiar paleta CSS**
     copia as cores. Feche e abra o programa: fica como deixou.
 
-## 0.373 — Desenho livre como no SketchUp: uma linha sozinha, Offset, Arco, Linha livre, Bézier
+## 0.373 — Desenho livre como nos programas de modelação 3D: uma linha sozinha, Offset, Arco, Linha livre, Bézier
 
 1. Num projeto novo (**Ctrl+N**), clique no separador **Modelagem** (em cima). No painel **Desenhar** estão agora
    **Linha**, **Arco**, **Retângulo** e **Círculo**, e, pequenos, **Linha livre**, **Curva de Bézier** e **Offset**.
@@ -3145,20 +3145,20 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
 6. (Opcional) Num Mac, abra o USDZ no Pré-visualizar ou no Reality Composer: o modelo está em pé, com os pavimentos,
    as categorias e os elementos pelos nomes do programa.
 
-## 0.370 — As tabelas em Excel
+## 0.370 — As tabelas em XLSX
 
 1. Abra um projeto com algumas paredes e carregue em **Ctrl+T** (Tabelas). Escolha **Paredes**.
-2. Clique em **Exportar (Excel, CSV)…**. O nome proposto acaba em **.xlsx**. Em baixo, no tipo, está **Livro do
-   Excel (*.xlsx)**; também há **Tabela CSV para o Excel (*.csv)**. Clique em **Guardar**. A barra azul diz «Tabela
+2. Clique em **Exportar (XLSX, CSV)…**. O nome proposto acaba em **.xlsx**. Em baixo, no tipo, está **Livro do
+   XLSX (*.xlsx)**; também há **Tabela CSV para folhas de cálculo (*.csv)**. Clique em **Guardar**. A barra azul diz «Tabela
    exportada».
-3. Abra o ficheiro no Excel:
+3. Abra o ficheiro numa folha de cálculo:
    - a folha tem o nome da tabela; os títulos estão a negrito, com as setas do filtro, e ficam no topo quando desce;
    - clique numa célula do comprimento: é um **número** (alinhado à direita, com «5,00»). Selecione a coluna: em
-     baixo, o Excel mostra a **Soma**.
-4. Com o ficheiro ainda aberto no Excel, exporte outra vez para o mesmo nome: o programa diz que não conseguiu gravar
-   e para fechar o ficheiro no Excel. Feche-o e exporte outra vez: grava.
-5. Num projeto com estrutura armada, abra **Estrutura ▸ Lista de armaduras…** e clique em **Exportar (Excel, CSV)…**.
-   No Excel, as quantidades, os comprimentos e os pesos são números, com as casas que tinham na janela, e os totais
+     baixo, uma folha de cálculo mostra a **Soma**.
+4. Com o ficheiro ainda aberto numa folha de cálculo, exporte outra vez para o mesmo nome: o programa diz que não conseguiu gravar
+   e para fechar o ficheiro numa folha de cálculo. Feche-o e exporte outra vez: grava.
+5. Num projeto com estrutura armada, abra **Estrutura ▸ Lista de armaduras…** e clique em **Exportar (XLSX, CSV)…**.
+   Numa folha de cálculo, as quantidades, os comprimentos e os pesos são números, com as casas que tinham na janela, e os totais
    ficam no fim.
 6. O mesmo nas **Quantidades da estrutura** e na **Lista de corte** dos móveis.
 
@@ -3167,16 +3167,16 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
 1. Abra a planta de um projeto com paredes e uma porta (**F4**). Para ver as cotas no ficheiro, clique em **Anotar ▸
    Cotar fachadas** (no painel das cotas).
 2. Clique em **Início ▸ Exportar ▸ Exportar vista (DXF, DWG, SVG)…**. No diálogo de gravar, em baixo, no **tipo**,
-   escolha **Desenho DWG do AutoCAD (*.dwg)** e clique em **Guardar**.
-3. A barra azul diz «Vista exportada em DWG (AutoCAD 2018): … elementos, em metros, textos para 1:100».
-4. Abra o DWG no AutoCAD (ou num visualizador de DWG): as paredes cortadas estão na camada **CORTE**, as cotas com os
+   escolha **Desenho DWG dos programas de CAD (*.dwg)** e clique em **Guardar**.
+3. A barra azul diz «Vista exportada em DWG (programas de CAD 2018): … elementos, em metros, textos para 1:100».
+4. Abra o DWG num programa de CAD (ou num visualizador de DWG): as paredes cortadas estão na camada **CORTE**, as cotas com os
    valores, tudo em metros.
 5. Volte a **Exportar vista…** e escolha agora **Desenho SVG (*.svg)**. Clique em **Guardar**. A barra azul diz a
    escala e o tamanho em milímetros.
-6. Abra o SVG no navegador (arraste-o para o Edge ou o Chrome) ou no Inkscape. Deve ver:
+6. Abra o SVG no navegador (arraste-o para o Edge ou o Chrome) ou num programa de desenho vetorial. Deve ver:
    - a planta como no PDF, com a trama **só dentro das paredes**;
    - as cotas e as marcas dos alçados inteiras, nada cortado na borda.
-   No Inkscape, o desenho tem o tamanho certo para a escala (uma parede de 10 m mede 100 mm a 1:100).
+   Num programa de desenho vetorial, o desenho tem o tamanho certo para a escala (uma parede de 10 m mede 100 mm a 1:100).
 7. Folhas em SVG (a correção): no painel **Projeto**, em **Folhas**, clique com o botão direito numa folha com uma
    planta, escolha **Exportar em SVG…** e uma pasta. Abra o SVG no navegador: a trama das paredes já não se espalha
    pela folha.
@@ -3339,7 +3339,7 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
    Enter: a parede estica até a passagem ficar com 90 cm livres. Ctrl+Z desfaz.
 6. Clique numa cota verde de lado, escreva outra medida e Enter: a parede vem para essa distância da outra.
 7. Clique em **Eixo a eixo** no separador verde: as cotas voltam a medir pelos eixos.
-8. **Visualizar ▸ Tema ▸ Vistas escuras**: o comprimento fica amarelo e as relações verdes, como no Blender. Volte ao
+8. **Visualizar ▸ Tema ▸ Vistas escuras**: o comprimento fica amarelo e as relações verdes, como nos programas de modelação 3D. Volte ao
    fundo claro.
 9. Feche e abra o programa e escolha outra parede: as cotas medem como as deixou (eixos ou faces).
 
@@ -3463,7 +3463,7 @@ Ainda sem nada novo dentro do ArqSynth BIM: testa-se com o **`Modelos - verifica
 
 ## 0.351 — Importar modelos 3D
 
-Precisa de um modelo 3D de fora: um móvel descarregado do 3D Warehouse do SketchUp (`.skp`), um ficheiro do Rhino
+Precisa de um modelo 3D de fora: um móvel descarregado do 3D Warehouse dos programas de modelação 3D (`.skp`), um ficheiro dos programas de modelação 3D
 (`.3dm`), ou um `.glb` / `.obj` / `.stl`. Também serve um ficheiro gravado pelo próprio ArqSynth BIM (0.348–0.350).
 
 1. Abra um projeto com uma sala. Clique em **Início ▸ Importar modelo 3D…** (um cubo com uma seta a entrar) e escolha
@@ -3475,7 +3475,7 @@ Precisa de um modelo 3D de fora: um móvel descarregado do 3D Warehouse do Sketc
 
    Carregue em OK.
 3. O balão diz «… está na biblioteca: clique onde o pôr». Leve o rato à planta ou ao 3D: vê-se a caixa do móvel.
-   Carregue em Tab para o rodar 90° e clique: o móvel fica lá, **com as cores do SketchUp**. Clique noutro sítio para
+   Carregue em Tab para o rodar 90° e clique: o móvel fica lá, **com as cores dos programas de modelação 3D**. Clique noutro sítio para
    mais uma cópia; Esc acaba.
 4. No **Navegador do Projeto ▸ Biblioteca ▸ Componentes** está o móvel, com as cópias. Clique com o botão direito ▸
    **Inserir outra cópia…** para pôr outra.
@@ -3488,18 +3488,18 @@ Precisa de um modelo 3D de fora: um móvel descarregado do 3D Warehouse do Sketc
    ficheiro**: fica nas coordenadas do ficheiro.
 7. Importe o mesmo ficheiro com **Entra como: Esboço**: fica um esboço cinzento com as faces inteiras, sem triângulos.
    Use o Empurrar/Puxar numa face.
-8. Do Rhino: um ficheiro com superfícies (não malhas) gravado sem as malhas de visualização diz, em cima na janela,
-   quantas ficaram de fora. No Rhino, mostre o modelo em **Sombreado**, grave, e importe outra vez.
+8. Dos programas de modelação 3D: um ficheiro com superfícies (não malhas) gravado sem as malhas de visualização diz, em cima na janela,
+   quantas ficaram de fora. Num programa de modelação 3d, mostre o modelo em **Sombreado**, grave, e importe outra vez.
 9. Escolha um ficheiro que não seja 3D (por exemplo um `.obj` vazio): o balão diz que não tem nada para trazer.
 10. Ctrl+Z desfaz a importação de uma só vez.
 
-## 0.350 — Exportar para o SketchUp e o Rhino
+## 0.350 — Exportar para um programa de modelação 3D
 
 1. Abra uma casa com paredes, portas, janelas e laje. Clique em **Início ▸ Exportar modelo 3D…**, escolha **O modelo
    todo** e OK.
-2. Na janela de gravar, em **Tipo**, escolha **SketchUp (\*.skp)** e grave. O balão diz «Modelo 3D gravado em …:
+2. Na janela de gravar, em **Tipo**, escolha **Programas de modelação 3D (\*.skp)** e grave. O balão diz «Modelo 3D gravado em …:
    N elementos».
-3. Abra o `.skp` no SketchUp (duplo clique, ou Ficheiro ▸ Abrir). Se for o SketchUp 2021 ou mais recente, ele avisa que
+3. Abra o `.skp` num programa de modelação 3D (duplo clique, ou Ficheiro ▸ Abrir). Se for um programa de modelação 3D 2021 ou mais recente, ele avisa que
    o ficheiro é de uma versão anterior e converte-o: aceite.
 4. Veja:
    - no painel **Etiquetas** (Tags): uma etiqueta por pavimento e categoria, por exemplo «Térreo - Paredes». Desligue
@@ -3508,10 +3508,10 @@ Precisa de um modelo 3D de fora: um móvel descarregado do 3D Warehouse do Sketc
    - as paredes têm as arestas de um desenho, sem os triângulos: uma fachada com uma janela é uma face com um furo;
    - o vidro é transparente; o reboco tem a cor do programa;
    - clique com o botão direito numa parede ▸ **Informação da entidade**: a etiqueta e o nome. Com a extensão
-     «Attribute Inspector» (ou na consola Ruby: `Sketchup.active_model.selection[0].attribute_dictionary("ArqSynth").to_a`)
+     «Attribute Inspector» (ou na consola Ruby: `programas de modelação 3D.active_model.selection[0].attribute_dictionary("ArqSynth").to_a`)
      aparecem o GlobalId, a classe IFC, o tipo, o pavimento e a categoria.
 5. Meça a fachada com a fita métrica: as medidas são as do ArqSynth BIM.
-6. Exporte outra vez e escolha **Rhino (\*.3dm)**. Abra-o no Rhino:
+6. Exporte outra vez e escolha **Programas de modelação 3D (\*.3dm)**. Abra-o num programa de modelação 3D:
    - no painel **Camadas**: uma camada por pavimento e, dentro, uma por categoria («Paredes», «Lajes»…), cada uma na
      sua cor;
    - clique numa parede e abra **Propriedades ▸ Attribute User Text**: GlobalId, ifcClass, type, storey, category;
@@ -3526,7 +3526,7 @@ O botão da 0.348 chama-se agora **Exportar modelo 3D…** (Início ▸ Exportar
    OK.
 2. Na janela de gravar, em **Tipo**, escolha **Modelo 3D OBJ, com os materiais** e grave. Na mesma pasta ficam dois
    ficheiros: o `.obj` e o `.mtl` (os materiais).
-3. Abra o `.obj` no SketchUp (Ficheiro ▸ Importar), no Blender (Ficheiro ▸ Importar ▸ Wavefront) ou noutro programa
+3. Abra o `.obj` num programa de modelação 3D (Ficheiro ▸ Importar), num programa de modelação 3D (Ficheiro ▸ Importar ▸ Wavefront) ou noutro programa
    3D: cada elemento é um objeto com o nome «Térreo/Paredes/Parede_1»; as paredes têm a cor do reboco e o vidro é
    transparente.
 4. Exporte outra vez e escolha **Impressão 3D STL**. O programa pergunta a escala: deixe **1:100** e OK. O balão diz
@@ -3544,12 +3544,12 @@ Feche o ArqSynth BIM e abra-o outra vez (**ArqSynth BIM.bat**). Abra uma casa co
 2. Escolha **O modelo todo** e OK. Escolha onde gravar e o nome. O balão diz «Modelo 3D gravado em …: N elementos,
    N triângulos, N MB».
 3. Abra o ficheiro:
-   - no **Blender** (Ficheiro ▸ Importar ▸ glTF 2.0); ou
+   - no **Programas de modelação 3D** (Ficheiro ▸ Importar ▸ glTF 2.0); ou
    - na internet, num visualizador de glTF: por exemplo, abra `https://gltf-viewer.donmccurdy.com/` e arraste o
      ficheiro para lá.
-4. No Blender, na lista de objetos, veja a árvore: o nome do modelo ▸ o pavimento ▸ Paredes, Lajes, Portas, Janelas
+4. Num programa de modelação 3d, na lista de objetos, veja a árvore: o nome do modelo ▸ o pavimento ▸ Paredes, Lajes, Portas, Janelas
    ▸ cada elemento com o seu nome. As janelas têm vidro transparente e as paredes o reboco por fora.
-5. Clique numa parede no Blender e veja as propriedades personalizadas: GlobalId, ifcClass, type, storey.
+5. Clique numa parede num programa de modelação 3D e veja as propriedades personalizadas: GlobalId, ifcClass, type, storey.
 6. No ArqSynth BIM, escolha uma só parede e exporte outra vez com **Só a seleção**: o ficheiro leva só essa parede.
    Sem nada escolhido, o balão diz «Nada escolhido».
 7. O mesmo botão está em **Render ▸ Apresentação**.
@@ -3954,7 +3954,7 @@ Feche o ArqSynth BIM e abra-o outra vez (**ArqSynth BIM.bat**), para entrar a ve
    Escolha **Folha A3 deitada, a 300 ppp**, clique em **Exportar…** e grave. A imagem é a planta com as tramas das
    paredes e as marcas dos alçados, sobre branco.
 7. Volte à vista 3D (o separador **3D** por cima da vista), exporte outra vez com **Fundo: Transparente (só em
-   PNG)** e grave como PNG: ao pôr a imagem num documento (Word, PowerPoint) ou num programa de imagem, só se vê o
+   PNG)** e grave como PNG: ao pôr a imagem num documento (texto, apresentações) ou num programa de imagem, só se vê o
    edifício, sem fundo.
 8. O mesmo botão está também em **Início ▸ Exportar** (ao lado de «Vista em PDF» e «Vista em DXF»).
 
@@ -4061,7 +4061,7 @@ Preparar:
    canto oposto (a laje fica à cota do topo). Carregue em Esc e depois na barra de **Espaço** (Selecionar).
 4. Clique num sítio vazio do chão, para não ficar nada selecionado.
 
-Ligar o topo (como no Revit: a parede, o botão, a laje):
+Ligar o topo (como nos programas BIM profissionais: a parede, o botão, a laje):
 5. Clique numa parede: aparece o separador verde **Modificar | Paredes**.
 6. Clique em **Ligar o topo**: aparece um balão verde no cimo da vista, «Agora clique na laje ou cobertura a que o
    topo se liga».
@@ -4396,7 +4396,7 @@ Os desenhos com estilo:
     teto, `2,80`, Enter): terceiro piso.
 13. Clique numa face que não está escolhida, por exemplo um lado do volume. O Push/Pull leva só essa face, como antes.
 
-## 0.310 — Faces sozinhas e Push/Pull como no SketchUp
+## 0.310 — Faces sozinhas e Push/Pull como nos programas de modelação 3D
 
 1. No separador **Modelagem**, painel **Desenhar**, clique em **Retângulo**. Clique no chão, escreva `3;2` e carregue
    em Enter.
@@ -4411,7 +4411,7 @@ Os desenhos com estilo:
 6. Carregue em Esc. Clique no meio e carregue em **Delete**. O meio desaparece e fica um buraco na moldura. Carregue em
    Ctrl+Z: o meio volta.
 7. No painel **Desenhar**, clique em **Push/Pull**. Clique no meio, escreva `-0,30` e carregue em Enter. Fica um
-   rebaixo aberto em cima, como no SketchUp: vê-se o fundo e as paredes de dentro.
+   rebaixo aberto em cima, como nos programas de modelação 3D: vê-se o fundo e as paredes de dentro.
 8. Carregue em Ctrl+Z. Carregue no **Ctrl** e largue-o, sem outra tecla:
    - na barra por baixo da fita, **Criar sólido (Ctrl)** fica com visto;
    - a ajuda em baixo começa por «+ SÓLIDO».
@@ -4837,7 +4837,7 @@ Esta versão prepara o Caixilho Studio (0.307); vê-se e testa-se por ele. Antes
 1. Abra um projeto com estrutura e ponha-lhe as armaduras (separador **Estrutura**, **Verificação EC2 e
    armaduras…**, como no teste da 0.166).
 2. Clique numa armadura: as Propriedades e o navegador continuam a mostrá-la no piso do seu elemento.
-3. Grave o IFC e abra-o noutro programa (Revit, BIMcollab Zoom, Solibri…). Na árvore, as armaduras aparecem dentro do
+3. Grave o IFC e abra-o noutro programa (programas BIM profissionais, BIMcollab Zoom, programas de verificação BIM…). Na árvore, as armaduras aparecem dentro do
    seu pilar ou viga, e não soltas no piso.
 4. Mude a secção de uma viga: as armaduras refazem-se e continuam dentro dela.
 
@@ -5451,7 +5451,7 @@ da ligação à IA.
    de cima saem todos cinzentos, também os dos cantos.
 6. No separador **Arquitetura**, clique em **Lista de corte…**: as frentes aparecem como «Frente MDF lacado
    cinzento 18 mm», à parte do «Aglomerado melamínico 18 mm» do corpo.
-7. Grave o projeto em IFC e abra-o noutro programa (por exemplo, o Revit): cada móvel tem o material «Aglomerado
+7. Grave o projeto em IFC e abra-o noutro programa (por exemplo, um programa BIM profissional): cada móvel tem o material «Aglomerado
    melamínico + MDF lacado cinzento», com os constituintes «Corpo» e «Frentes».
 
 ## 0.242 — O forno numa coluna
@@ -5843,7 +5843,7 @@ da ligação à IA.
 2. No diálogo, clique em **Guardar resultados no IFC**: o texto de cima acrescenta «Resultados guardados no IFC.» e
    a barra de baixo diz quantas barras e apoios.
 3. Grave o projeto e abra o IFC num programa de estruturas ou num visualizador de IFC (por exemplo, o BIMcollab ZOOM
-   ou o FreeCAD): no modelo analítico há o grupo de resultados «1,35G+1,50Q», com as reações dos apoios e os momentos
+   ou um programa BIM de código aberto): no modelo analítico há o grupo de resultados «1,35G+1,50Q», com as reações dos apoios e os momentos
    das barras.
 4. Ctrl+Z tira os resultados.
 
@@ -6038,7 +6038,7 @@ da ligação à IA.
    painel **Propriedades** (nada selecionado).
 4. Carregue em Ctrl+P (**Exportar vista em PDF…**) e grave: no PDF, as curvas mestras têm o número escrito ao longo
    delas, rodado, com um fundo branco que interrompe a curva.
-5. Exporte também em DXF (**Exportar vista em DXF…**) e abra no AutoCAD: os números estão na camada CURVAS_MESTRAS.
+5. Exporte também em DXF (**Exportar vista em DXF…**) e abra num programa de CAD: os números estão na camada CURVAS_MESTRAS.
 ## 0.201 — Cores de inclinação nas folhas
 
 1. Abra um projeto com terreno (ou faça um: separador **Terreno ▸ Importar pontos de levantamento…**).

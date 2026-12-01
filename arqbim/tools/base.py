@@ -1,7 +1,7 @@
 """Base class for interactive tools, plus shared inference helpers.
 
 A tool receives pointer events in logical pixels and typed measurements
-(SketchUp's "Measurements" box), and talks to the app through `host`:
+(3D modelling programs' "Measurements" box), and talks to the app through `host`:
     host.doc        Document
     host.viewport   Viewport
     host.set_hint(text), host.set_vcb(text), host.message(text, warning=False)
@@ -15,7 +15,7 @@ import numpy as np
 from ..core.inference import ON_EDGE, ON_FACE, ON_GUIDE, POINT_KINDS
 from ..core.sketch_geometry import face_world_normal, plane_axes, ray_plane
 from ..core.temp_dims import TempAngle, TempDim, across, level_angle
-from ..core.temp_dims import revit as revit_look
+from ..core.temp_dims import technical as technical_look
 from ..core.tracking import CROSSING, FOOT, LOCKED, infer, inference_lines
 from ..i18n import t
 
@@ -25,7 +25,7 @@ DRAG_THRESHOLD_PX = 8
 LEFT, RIGHT, MIDDLE = 1, 2, 3
 SNAPPABLE = POINT_KINDS + (ON_EDGE, ON_GUIDE)   # kinds that give an exact point
 
-# SketchUp's inference colours
+# 3D modelling programs' inference colours
 SNAP_COLORS = {
     "endpoint": (0.07, 0.63, 0.05, 1.0),
     "intersection": (0.55, 0.10, 0.10, 1.0),
@@ -40,7 +40,7 @@ SQUARE_COLOR = (0.85, 0.10, 0.75, 1.0)
 
 @dataclass
 class Option:
-    """One of a tool's settings on the contextual bar (0.85), as Revit's Options Bar: its type, a height, the
+    """One of a tool's settings on the contextual bar (0.85), as professional BIM programs' Options Bar: its type, a height, the
     wall's reference line…"""
     key: str
     label: str
@@ -133,12 +133,12 @@ class Tool:
         pass
 
 
-# (0.450) the drawing tools of lines, side by side on the contextual bar as Revit's «Draw» panel: a click on one goes to
+# (0.450) the drawing tools of lines, side by side on the contextual bar as professional BIM programs' «Draw» panel: a click on one goes to
 # it (straight lines, lines with arcs, a rectangle, a circle, an arc, a Bézier curve, by hand)
 SKETCH_DRAW = ("line", "line_arc", "rectangle", "poly_in", "poly_out", "circle", "arc", "fillet", "bezier", "ellipse",
                "ellipse_part", "freehand", "pick")
-#               (0.451: pick lines; 0.452: a fillet arc between two lines; 0.458: Revit's inscribed and circumscribed
-#               polygons, ellipse and partial ellipse — in Revit's order)
+#               (0.451: pick lines; 0.452: a fillet arc between two lines; 0.458: professional BIM programs' inscribed and circumscribed
+#               polygons, ellipse and partial ellipse — in professional BIM programs' order)
 DRAW_TOOL = {"line_arc": "line", "pick": "line", "fillet": "line",          # (0.458) which tool draws each
              "poly_in": "circle", "poly_out": "circle", "ellipse": "circle", "ellipse_part": "circle"}
 
@@ -168,9 +168,9 @@ def moved_enough(a, b):
 
 def show_snap(viewport, snap, point=None):
     """Coloured marker + tooltip for an inference — a snap or a point found on an alignment
-    (tracking.Inferred) — or a plain marker at `point`. (0.446) As Revit's: its glyph in magenta (□ an end, △ a
+    (tracking.Inferred) — or a plain marker at `point`. (0.446) As professional BIM programs': its glyph in magenta (□ an end, △ a
     middle, ⊥ a foot…) and the edge snapped to lit, no marker."""
-    if revit_look() and hasattr(viewport, "show_glyph"):
+    if technical_look() and hasattr(viewport, "show_glyph"):
         viewport.show_marker(None)
         if snap is None:
             viewport.show_glyph()
@@ -189,7 +189,7 @@ def show_snap(viewport, snap, point=None):
 
 
 def glyph_of(found):
-    """(0.446) The Revit glyph of a snap or a point found (render/viewport.glyph_of)."""
+    """(0.446) The professional BIM programs glyph of a snap or a point found (render/viewport.glyph_of)."""
     from ..render.viewport import glyph_of as of
     return of(found)
 
@@ -280,7 +280,7 @@ def _start_plane(viewport, hit):
 def infer_point(viewport, x, y, last=None, modifiers=(), flat=False, plane=AUTO_PLANE):
     """The point for the mouse with the snaps and the alignments (core/tracking.py), drawing on
     from `last` (or starting: None). The corners near the cursor line it up by themselves (as
-    Revit's); what the cursor rests on is acquired; Shift locks the line in use. flat: only level
+    Professional BIM programs'); what the cursor rests on is acquired; Shift locks the line in use. flat: only level
     lines (walls and slabs: no blue). plane: (point, normal) of the plane drawn on — the
     alignments stay on it (None: anywhere; AUTO_PLANE: the face under the cursor or the storey's
     level when starting, the level through `last` in a plan). Returns (tracking.Inferred or None,
@@ -356,8 +356,8 @@ def drawing_dims(viewport, a, b, normal=None, extra=()):
     angles = []
     if abs(normal[2]) > 0.999 and np.linalg.norm((b - a)[:2]) > 1e-6:
         deg = level_angle(a, b)
-        if revit_look():
-            # (0.446) as Revit's: the angle from a grey reference line along the red axis, a wide arc (as long as
+        if technical_look():
+            # (0.446) as in professional BIM programs: the angle from a grey reference line along the red axis, a wide arc (as long as
             # most of what is drawn, on the screen) — shown upright too (90°), not level (0°, 180°)
             if min(deg % 180.0, 180.0 - deg % 180.0) > 0.05:
                 (x0, y0), (x1, y1) = viewport.project(a), viewport.project(b)
@@ -379,7 +379,7 @@ def outside_dim(a, b, inside, normal=None, key=None):
     return dim
 
 
-ANGLE_STEP = 45.0           # (0.448) drawing on a level snaps every 45° (0°, 45°, 90°…), as Revit's…
+ANGLE_STEP = 45.0           # (0.448) drawing on a level snaps every 45° (0°, 45°, 90°…), as in professional BIM programs…
 ANGLE_SNAP_DEG = 2.5        # …and parallel to the walls and lines there, within this many degrees
 PARALLEL_REACH = 20.0       # m: the walls and lines this near are looked at for it
 _DIRECTIONS = {"key": None, "value": None}
@@ -457,7 +457,7 @@ def snap_tip(kind, degrees):
 
 
 def point_from(viewport, last, normal, x, y, modifiers=()):
-    """The point under the mouse when drawing on from `last` (Line, Move, Rotate), in SketchUp's
+    """The point under the mouse when drawing on from `last` (Line, Move, Rotate), in 3D modelling programs'
     order with the alignments (tracking.infer): Shift's locked line > points (endpoint,
     intersection, midpoint, origin) > where two lines cross (the axes through `last`, the
     alignments with the points acquired, parallel / perpendicular to an acquired edge, its
@@ -466,7 +466,7 @@ def point_from(viewport, last, normal, x, y, modifiers=()):
     followed are shown dashed. Returns (point, tip, marker colour, line colour) or None."""
     from ..render.viewport import PREVIEW
     found, _snap, _hit = infer_point(viewport, x, y, last, modifiers, plane=(np.asarray(last, dtype=float), normal))
-    glyphs = revit_look() and hasattr(viewport, "show_glyph")      # (0.446: Revit's glyph for what is found)
+    glyphs = technical_look() and hasattr(viewport, "show_glyph")      # (0.446: professional BIM programs' glyph for what is found)
     if found is not None:
         viewport.show_alignments(found.lines, found.point)
         tip, marker, line = inferred_style(found)

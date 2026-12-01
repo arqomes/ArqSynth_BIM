@@ -3,7 +3,7 @@ ajustar. Ao desenhar a parede por seleção de aresta, no arco ele só seleciona
 
 A polygon's rounded corner, a circle drawn with the Circle tool, an arc of the Line, a curved wall's face: each is
 kept as straight pieces. The pieces round one picked that lie on one circle, turning the same way by small steps, are
-that arc — picked whole, its centre and radius known (Revit's sketch arc). Pure numpy, in the plan (x, y) of the
+that arc — picked whole, its centre and radius known (professional BIM programs' sketch arc). Pure numpy, in the plan (x, y) of the
 points given (a sketch's own frame for a face on any plane)."""
 
 import math

@@ -1,4 +1,4 @@
-"""(0.318) Manage ▸ Fill patterns…: the patterns materials and the project's graphic style are drawn with, as Revit's
+"""(0.318) Manage ▸ Fill patterns…: the patterns materials and the project's graphic style are drawn with, as in professional BIM programs
 Fill Patterns — the program's (fixed: duplicated to be changed) and the project's, made, named, duplicated, changed
 and deleted. Each measured on paper (drafting: the same at any scale) or on the building (model: tiles, bricks…);
 simple — parallel or crossed lines, an angle and a spacing — or its own families of lines (an angle, where they start,

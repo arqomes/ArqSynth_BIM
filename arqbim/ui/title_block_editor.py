@@ -1,6 +1,6 @@
 """(0.473, the owner: «se o carimbo pudesse abrir na tela e o utilizador usar as ferramentas de desenhos e inserir os
 campos seria melhor e teria maior grau de personalização. Maior liberdade criativa») The company's title block drawn on
-the sheet itself, as Revit's title block family in its editor. «Editar carimbo…» puts the sheet in this mode: the views
+the sheet itself, as professional BIM programs' title block family in its editor. «Editar carimbo…» puts the sheet in this mode: the views
 faded, a faint 5 mm grid round the corner, the title block's drawing on top — its empty fields by their names — and the
 parameters' bar gives
 
@@ -676,7 +676,7 @@ class TitleBlockEditor(QtCore.QObject):
         """The parameters' bar while the title block is drawn: the tools, what is picked (or what the tool draws), the
         title block's commands."""
         from ..tools.base import Option
-        # («Concluir» and «Cancelar» first, always in sight, as Revit's ✓ / ✗ of an edit mode; the title block's own
+        # («Concluir» and «Cancelar» first, always in sight, as in professional BIM programs ✓ / ✗ of an edit mode; the title block's own
         # commands only while nothing is picked nor drawn — then what is picked takes their room)
         items = [("title", t("tbe.title")), ("action", self.act_done), ("action", self.act_cancel), ("separator",),
                  ("option", Option("sheet_tb_tool", "", "buttons", self.tool,

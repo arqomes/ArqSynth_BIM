@@ -1,4 +1,4 @@
-"""(0.414) Types saved and applied — as Revit's types (Type Selector, Duplicate, Edit Type), for the kinds of element that
+"""(0.414) Types saved and applied — as professional BIM programs' types (Type Selector, Duplicate, Edit Type), for the kinds of element that
 had none (ifc/element_types keeps them in the IFC). The owner: «quero todos os elementos IFC tenham tipo, guardado e
 aplicado a outros elementos».
 
@@ -8,7 +8,7 @@ parametric surface's form, modifiers, construction and use, not its curves) and 
 
 - save_type: a type made from an element (and the element tied to it);
 - apply_type: a type's values put on elements of its kind (and them tied to it) — None: tied to none;
-- update_type: an element's values taken to its type and to every element of that type (Revit's «Edit Type»)."""
+- update_type: an element's values taken to its type and to every element of that type (professional BIM programs' «Edit Type»)."""
 
 from dataclasses import dataclass
 from typing import Callable
@@ -118,7 +118,7 @@ CABINET_KEYS = ("kind", "width", "height", "depth", "plinth", "elevation", "fron
 
 
 def _cabinet_values(ifc, guid):
-    """All it is — a piece of furniture's type is its sizes, its fronts and what is inside (as Revit's families)."""
+    """All it is — a piece of furniture's type is its sizes, its fronts and what is inside (as professional BIM programs' families)."""
     c = ifc.cabinet_params(guid)
     return {k: getattr(c, k) for k in CABINET_KEYS if getattr(c, k, None) is not None}
 

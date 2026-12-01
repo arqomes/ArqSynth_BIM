@@ -816,7 +816,7 @@ class Certification(unittest.TestCase):
 
 
 class BaseAndTop(unittest.TestCase):
-    """0.73 (the owner: "base and top constraints, offsets", as Revit's): walls and columns tied to storeys."""
+    """0.73 (the owner: "base and top constraints, offsets", as in professional BIM programs): walls and columns tied to storeys."""
 
     def test_wall_and_column_follow_their_storeys(self):
         doc = Document()
@@ -1159,7 +1159,7 @@ class TypeEditor(unittest.TestCase):
         self.assertEqual(project_types.find_material(doc.ifc, block).Category, block.category)
 
     def test_material_graphics(self):
-        """0.314: a material's graphics, as Revit's — its surface (foreground and background patterns, each in its
+        """0.314: a material's graphics, as in professional BIM programs — its surface (foreground and background patterns, each in its
         colour, its transparency) and its cut (the same) — kept in the IFC (the surface style's Transparency, fill
         area styles «Surface» and «Cut» with a colour and hatchings, the patterns' keys in its parameter), read back
         the same after reopening; valid IFC4; a catalogue material's own (tiles) kept and taken away; another
@@ -3932,7 +3932,7 @@ class SplitGapTrimExtend(unittest.TestCase):
 
 
 class AttachBase(unittest.TestCase):
-    """0.302 (Revit's Attach / Detach Base): a wall and a column on a storey at 0,00 over a slab whose top is at −0,18
+    """0.302 (professional BIM programs' Attach / Detach Base): a wall and a column on a storey at 0,00 over a slab whose top is at −0,18
     — attached by their base they stand on it (base −0,18, top still 2,80); the slab 20 cm lower, they follow; the
     wall let go: the slab lower again, the wall stays and the column follows; nothing tied, nothing let go; undo; the
     IFC valid."""
@@ -3968,7 +3968,7 @@ class AttachBase(unittest.TestCase):
 
 
 class WallOpening(unittest.TestCase):
-    """0.303 (Revit's Wall Opening): a 1,20 × 1,00 opening 2 m along a 6 m wall, 0,90 over its base — a hole right
+    """0.303 (professional BIM programs' Wall Opening): a 1,20 × 1,00 opening 2 m along a 6 m wall, 0,90 over its base — a hole right
     through (its volume less), no door or window, an IfcOpeningElement; the wall moved, it goes along; one past the
     wall's top, or past its end, refused; in a gable profile, one under the gable allowed; undo; the IFC valid."""
 
@@ -4005,7 +4005,7 @@ class WallOpening(unittest.TestCase):
 
 
 class WallSweep(unittest.TestCase):
-    """0.304 (Revit's Wall Sweep): a 10 × 6 m house drawn as a loop, a door in its south wall — a skirting board
+    """0.304 (professional BIM programs' Wall Sweep): a 10 × 6 m house drawn as a loop, a door in its south wall — a skirting board
     clicked on the south wall's inner face runs all round the room (closed), less the door; an outside cornice
     clicked on its outer face runs all round the house; the east wall moved 1 m out, both follow (2 m longer); an L of
     two walls, a sweep on its outer face: from one free end to the other, not closed; the IFC valid."""
@@ -4044,7 +4044,7 @@ class WallSweep(unittest.TestCase):
 
 
 class WallReveal(unittest.TestCase):
-    """0.305 (Revit's Wall Reveal): a 6 m wall with a level reveal 2 × 1 cm on its left face at 1,00 — its volume
+    """0.305 (professional BIM programs' Wall Reveal): a 6 m wall with a level reveal 2 × 1 cm on its left face at 1,00 — its volume
     less by 6 × 0,02 × 0,01; made 2 m longer, the reveal too; a vertical one on its right face at 3,00; split at 5 m,
     both parts keep the level reveal and the first the vertical one; merged again, one level reveal; the vertical one
     taken away; a reveal deeper than half the wall refused; the IFC valid."""
@@ -4078,7 +4078,7 @@ class WallReveal(unittest.TestCase):
 
 
 class WallJoins(unittest.TestCase):
-    """0.301 (Revit's Wall Joins): an L of two walls drawn in a chain — the first runs through the corner (to 5,10),
+    """0.301 (professional BIM programs' Wall Joins): an L of two walls drawn in a chain — the first runs through the corner (to 5,10),
     the second stops at its face; the second made to run through: it reaches 5,10 below the corner and the first
     stops at its face (4,90); mitred: both end at the axes' crossing, cut at 45°, kept when a wall moves (the corner
     still mitred); a corner at 60° refused (mitred anyway); an end with no corner refused; undo; the IFC valid."""
@@ -5041,7 +5041,7 @@ class WallJoinsKept(unittest.TestCase):
 
 
 class Groups(unittest.TestCase):
-    """Grupos (Revit model groups): copies share edits element by element."""
+    """Grupos (professional BIM programs model groups): copies share edits element by element."""
 
     def setUp(self):
         self.doc = Document()
@@ -5490,7 +5490,7 @@ class Schedules(unittest.TestCase):
         self.assertEqual(hatches, {self.w2: "masonry", slab: "concrete", dry: "insulation",
                                    self.door: "wood"})                    # (its type's material since 0.70)
 
-    def test_csv_for_excel(self):
+    def test_csv_for_spreadsheets(self):
         rows = schedules.rows(self.doc, "walls")
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "paredes.csv")
@@ -5500,8 +5500,8 @@ class Schedules(unittest.TestCase):
         self.assertTrue(text.startswith("Nome;Comprimento"))
         self.assertIn(";5,000", text)
 
-    def test_excel_workbook(self):
-        """0.370: a table as an Excel workbook — its numbers as numbers (also those already written as text with the
+    def test_xlsx_workbook(self):
+        """0.370: a table as an XLSX workbook — its numbers as numbers (also those already written as text with the
         decimal comma, their decimals as shown; a code like «01» and «—» kept as text), the headings in bold with a
         filter over the rows before the totals, kept on top; the totals' line as it is; by the path's extension
         (write_table), else a CSV."""
@@ -10635,7 +10635,7 @@ class GltfExport(unittest.TestCase):
         self.assertEqual(stored[entries[1]["file"]], zipfile.ZIP_STORED)
 
     def test_planar_faces(self):
-        """0.350: triangles joined into flat faces, as SketchUp draws them — a box's twelve its six faces (four corners
+        """0.350: triangles joined into flat faces, as a 3D modelling program draws them — a box's twelve its six faces (four corners
         each, counter-clockwise seen from outside), a wall's face with a window triangulated around it one face with
         its hole (clockwise), a fan of triangles on one line's points one face without them; a ring whose hole touches
         its outline at a corner its triangles alone, two squares apart in one plane two faces; a rectangle with a
@@ -10756,10 +10756,10 @@ class GltfExport(unittest.TestCase):
         np.testing.assert_allclose((lo[0] + hi[0], lo[2] + hi[2]), (0.0, 0.0), atol=1e-5)
 
     def test_3dm_skp(self):
-        """0.350: the room in Rhino's 3DM — read back with rhino3dm: metres; a layer a storey with its categories'
+        """0.350: the room in 3DM — read back with rhino3dm: metres; a layer a storey with its categories'
         inside («Storey::Paredes»); each wall's meshes named after it with its GlobalId, class and type as user text,
         on its layer, in its material (the plaster's there, the glass see-through); every triangle's area there — and
-        in SketchUp's SKP, read back with OpenSKP: a group an element, named, tagged «Storey - Paredes», its data in the
+        in SKP, read back with OpenSKP: a group an element, named, tagged «Storey - Paredes», its data in the
         «ArqSynth» dictionary; the faces whole (fewer than the triangles), the same area; inches inside, so the room's
         size in metres when read."""
         from arqbim import libraries
@@ -10914,7 +10914,7 @@ class GltfExport(unittest.TestCase):
                                places=3)
         new.modified = False
 
-    # (0.457) The Rhino file with a block is written in a process of its own, with rhino3dm alone: its
+    # (0.457) The 3DM file with a block is written in a process of its own, with rhino3dm alone: its
     # InstanceDefinitions.Add corrupts memory now and then (a crash, «Segmentation fault») once IfcOpenShell or Qt are
     # loaded in the same process — rhino3dm's, not the program's (which only reads blocks: mesh_import).
     BLOCKS_3DM = r'''
@@ -10946,7 +10946,7 @@ sys.exit(0 if f.Write(sys.argv[1], 7) else 1)
 '''
 
     def test_import_3dm_blocks(self):
-        """0.351: a Rhino file in millimetres with a block placed twice (a box of a material, one moved 2 m and turned)
+        """0.351: a 3DM file in millimetres with a block placed twice (a box of a material, one moved 2 m and turned)
         and a surface saved without its mesh: the two copies read where they are, in metres, in the material's colour,
         the surface counted as left out."""
         from arqbim import libraries
@@ -11821,7 +11821,7 @@ class InsideDimensions(OneClickDimensions):
 
 
 class EditDimensionStrings(unittest.TestCase):
-    """0.402: a string across three parallel walls (axis to axis, 3 + 5 m) edited as Revit's: its line moved off, a
+    """0.402: a string across three parallel walls (axis to axis, 3 + 5 m) edited as in professional BIM programs: its line moved off, a
     value moved apart, IG (the middle wall moved: 4 + 4), the witness line in the middle deleted (one of 8), a
     value typed (the far wall moved), its own words — each one undo step, all kept beside the IFC."""
 
@@ -12348,7 +12348,7 @@ class Dimensions(unittest.TestCase):
 
 
 class FarFromOrigin(unittest.TestCase):
-    """A georeferenced model (Revit's shared coordinates: the site 500 km away) is worked on
+    """A georeferenced model (professional BIM programs' shared coordinates: the site 500 km away) is worked on
     near the origin; the IFC keeps its real coordinates."""
 
     FAR = np.array((512345.0, 4301234.0, 0.0))
@@ -12915,8 +12915,8 @@ class ViewStyles(unittest.TestCase):
         doc.modified = False
 
 
-class DrawingAsRevit(unittest.TestCase):
-    """0.447 — drawing as Revit's (the owner's pictures): a wall being drawn measured to the parallel walls beside it;
+class TechnicalDrawing(unittest.TestCase):
+    """0.447 — drawing as professional BIM programs' (the owner's pictures): a wall being drawn measured to the parallel walls beside it;
     a wall chosen alone with its flip arrow out of its outside face; a temporary dimension made permanent, hung on the
     walls it measures (it follows them)."""
 
@@ -13002,7 +13002,7 @@ class DrawingAsRevit(unittest.TestCase):
             doc.modified = False
 
     def test_pick_lines_and_offset(self):
-        """0.451 — Revit's «Pick Lines» and «Offset» (the owner: «criar por seleção… criar com offset a x distância»):
+        """0.451 — professional BIM programs' «Pick Lines» and «Offset» (the owner: «criar por seleção… criar com offset a x distância»):
         a wall on the line picked, moved by the offset to the mouse's side — its body on that side when drawn by a
         face —; a wall drawn point by point that far to the left of its way."""
         from types import SimpleNamespace
@@ -13039,7 +13039,7 @@ class DrawingAsRevit(unittest.TestCase):
             doc.modified = False
 
     def test_fillet_arc(self):
-        """0.452 — Revit's «Fillet Arc» (the owner: «o arco por seleção de 2 elementos»): two walls in an L, a radius
+        """0.452 — professional BIM programs' «Fillet Arc» (the owner: «o arco por seleção de 2 elementos»): two walls in an L, a radius
         of 1 m — both cut back 1 m from the corner, a curved wall between them, tangent, joined to both; the radius
         from the mouse along the bisector; too big a radius refused."""
         from arqbim.core.fillet import fillet
@@ -13079,7 +13079,7 @@ class DrawingAsRevit(unittest.TestCase):
     def test_fillet_lines(self):
         """0.452 — the fillet arc between two loose lines of one chain (an L): each trimmed to its tangent point (the
         corner they shared split); one undo step. 0.455 (the owner: «o arco não é um arco, mas um monte de segmentos,
-        não dá pra selecionar o raio inteiro para ajustar o raio como no revit»): the arc an arc of its own, picked
+        não dá pra selecionar o raio inteiro para ajustar o raio como nos programas BIM profissionais»): the arc an arc of its own, picked
         whole; its radius changed — the two lines trimmed / stretched, the arc still tangent to both."""
         from arqbim.core import curves
         from arqbim.core.mesh import PolyMesh
@@ -13125,7 +13125,7 @@ class DrawingAsRevit(unittest.TestCase):
     def test_fillet_polygon_and_radius_dimension(self):
         """0.455 — the owner: «tentei fazer isso no polígono, mas não funcionou»: a polygon's corner (a sketch's face)
         rounded, the face whole, going round either way; two sides that make no corner refused. An arc picked alone
-        (Revit's): its radius as a temporary dimension; typed over — a fillet's still tangent to its lines."""
+        (professional BIM programs'): its radius as a temporary dimension; typed over — a fillet's still tangent to its lines."""
         from arqbim.core import curves
         from arqbim.core.mesh import PolyMesh
         from arqbim.model import line_edit
@@ -13221,7 +13221,7 @@ class DrawingAsRevit(unittest.TestCase):
         self.assertTrue(all(abs(float(np.linalg.norm(q - (4.0, 1.0))) - 1.0) < 1e-6 for q in drawn))
 
     def test_chain_and_radius(self):
-        """0.453 — Revit's «Chain» and «Radius» on the Wall's and the Line's bars: with a radius, the chain's corner
+        """0.453 — professional BIM programs' «Chain» and «Radius» on the Wall's and the Line's bars: with a radius, the chain's corner
         rounded (a curved wall between the two, tangent); the chain off, each wall — each line — starts with a click
         of its own."""
         from types import SimpleNamespace
@@ -13261,8 +13261,8 @@ class DrawingAsRevit(unittest.TestCase):
         finally:
             doc.modified = False
 
-    def test_revit_arcs(self):
-        """0.454 — Revit's «Center-ends Arc» and «Tangent End Arc» on the Wall's bar: an arc about a centre, from its
+    def test_technical_arcs(self):
+        """0.454 — professional BIM programs' «Center-ends Arc» and «Tangent End Arc» on the Wall's bar: an arc about a centre, from its
         start, turning the way asked; an arc leaving a wall's end tangent to it (its axis from the wall's axis, whatever
         the line drawn), the next going on from its end — tangent arcs, then straight again."""
         from types import SimpleNamespace
@@ -13341,7 +13341,7 @@ class DrawingAsRevit(unittest.TestCase):
             doc.modified = False
 
     def test_wall_polygons(self):
-        """0.457 — Revit's «Inscribed / Circumscribed Polygon» on the Wall's bar: a hexagon of walls about its centre,
+        """0.457 — professional BIM programs' «Inscribed / Circumscribed Polygon» on the Wall's bar: a hexagon of walls about its centre,
         a corner where clicked (inscribed); an octagon round a circle of 2 m (circumscribed, its radius typed)."""
         from types import SimpleNamespace
         from arqbim.tools.bim_draw import WallTool
@@ -13370,7 +13370,7 @@ class DrawingAsRevit(unittest.TestCase):
             doc.modified = False
 
     def test_line_polygons_and_ellipses(self):
-        """0.458 — the owner: «Faço também os polígonos e a elipse na Linha? — Sim, faz»: on the Line's row, Revit's
+        """0.458 — the owner: «Faço também os polígonos e a elipse na Linha? — Sim, faz»: on the Line's row, professional BIM programs'
         inscribed and circumscribed polygons, ellipse and partial ellipse (the Circle tool draws them) — a hexagon face,
         its corners on the circle; a square round it, its sides touching it; an ellipse face; a half ellipse, a curve
         picked whole: its two half-axes as temporary dimensions, typed over (the line joined at its end follows), its
@@ -13582,8 +13582,8 @@ class DrawingAsRevit(unittest.TestCase):
             doc.modified = False
 
 
-class OutlinesAsRevit(unittest.TestCase):
-    """0.456 — the owner: «Sim, põe» (Revit's «Draw» panel on a floor, a ceiling, a slab): a regular polygon inscribed
+class OutlineDrawTools(unittest.TestCase):
+    """0.456 — the owner: «Sim, põe» (professional BIM programs' «Draw» panel on a floor, a ceiling, a slab): a regular polygon inscribed
     and circumscribed, an ellipse (four Bézier quarters), the outline of the lines picked, the Offset, the corners'
     Radius — and a slab, a ceiling, a floor finish made over them (their curves kept as drawn)."""
 
@@ -13668,8 +13668,8 @@ class OutlinesAsRevit(unittest.TestCase):
             doc.modified = False
 
 
-class RegionOutlinesAsRevit(unittest.TestCase):
-    """0.456 — a region / a mask drawn as a floor's outline (Revit's «Draw» panel on a filled region): a circle (its
+class RegionOutlineDrawTools(unittest.TestCase):
+    """0.456 — a region / a mask drawn as a floor's outline (professional BIM programs' «Draw» panel on a filled region): a circle (its
     four arcs as bulges), a regular polygon, an ellipse (in pieces), the lines picked, a rectangle 10 cm out with its
     corners rounded — through the Desenho 2D tool."""
 
@@ -13785,7 +13785,7 @@ class AlignAnything(unittest.TestCase):
 
 
 class JoinsByMaterial(unittest.TestCase):
-    """0.320 — the cut and the views joined by material, as Revit cleans up joins (model/cut_joins.py,
+    """0.320 — the cut and the views joined by material, as a professional BIM program cleans up joins (model/cut_joins.py,
     model/seen_joins.py): a room's walls cut — their block one ring, the plaster turning the corners in a mitre, the
     thick line only round all that is cut; a wall against another's side — its block in up to the other's block, the
     plaster interrupted; a column in a wall — the wall's fills less it; two walls of a type in a row seen in an
@@ -13935,7 +13935,7 @@ class JoinsByMaterial(unittest.TestCase):
             doc.modified = False
 
     def test_finish_turned_round_ends_and_jambs(self):
-        """0.444 — as Revit's wrapping at ends and at inserts: the plaster turns round a wall's free end and a hole's
+        """0.444 — as professional BIM programs' wrapping at ends and at inserts: the plaster turns round a wall's free end and a hole's
         jambs (2 cm, the block set back), into the jambs of an aluminium door up to its frame; not where a door's
         lining covers the jamb."""
         from shapely.geometry import Point

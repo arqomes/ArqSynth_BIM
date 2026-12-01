@@ -5,7 +5,7 @@
   "title": "Avisos do modelo (não é lei)",
   "instrument": "Verificação do próprio modelo do ArqSynth BIM — o que está mal desenhado, não o que a lei pede",
   "published": "2026-11-06",
-  "source": "Os avisos mais comuns do Revit e do Hestia: paredes sobrepostas, elementos repetidos, ambientes não fechados",
+  "source": "Os avisos mais comuns dos programas BIM profissionais e dos programas BIM de código aberto: paredes sobrepostas, elementos repetidos, ambientes não fechados",
   "status": "em_vigor",
   "fallback": [],
   "notes": "Sempre ligado, em qualquer país. Avisos, nunca incumprimentos. Um aviso aceite (Exceção…) fica com a sua nota.",

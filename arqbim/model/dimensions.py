@@ -1,5 +1,5 @@
 """Dimensions (Phase 3, step 14): a dimension is drawn in a view — the plan of a storey, a
-section, an elevation — and shown there only (on screen and on paper), like Revit's. It
+section, an elevation — and shown there only (on screen and on paper), like professional BIM programs'. It
 measures the distance between two points as seen in its view (in a plan: across the floor),
 its line passing through a third point. An end taken on an element (a wall's corner…) hangs
 on it: it follows when the element is moved or turned.
@@ -35,7 +35,7 @@ class Dimension:
     # from a to b (aligned)
     direction: np.ndarray = None
     style: str = None              # (0.193) its dimension type's name (the project's style's "types"); None: that style
-    # (0.398) the string it is a piece of (Revit's dimension string: the pieces side by side on one line, drawn and
+    # (0.398) the string it is a piece of (professional BIM programs' dimension string: the pieces side by side on one line, drawn and
     # chosen as one), or None (alone)
     chain: str = None
     # (0.398) its own words — {"override": text written over its value, "prefix", "suffix", "above", "below"} —,
@@ -44,7 +44,7 @@ class Dimension:
     eq: bool = False
     # (0.465) made on a typical storey's plan with its replication off («=»): its own — not in its equals' plans
     alone: bool = False
-    # (0.595, Revit's padlock) the length it keeps (m), or None: moving or editing the elements it measures moves the
+    # (0.595, professional BIM programs' padlock) the length it keeps (m), or None: moving or editing the elements it measures moves the
     # one at its other end along, else the change is refused (model/dim_locks)
     lock: float = None
     # (0.595) each end's witness line starting this far from the point measured (m, dragged by its grip), or None: its

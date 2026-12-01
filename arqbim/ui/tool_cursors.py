@@ -1,5 +1,5 @@
 """(0.526, the owner: «tornar o cursor dinâmico que muda consoante a ferramenta ativada») The 3D view's cursor by tool,
-as SketchUp's and Revit's: the arrow to select, a hand to pan, and for the drawing / editing tools a fine cross whose
+as other programs: the arrow to select, a hand to pan, and for the drawing / editing tools a fine cross whose
 centre is the exact point clicked, with the tool's own icon small beside it — so one sees at a glance what a click will
 do. Colours from ui/theme (the cross with an outline that reads on light and dark views)."""
 

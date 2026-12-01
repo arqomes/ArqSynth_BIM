@@ -1,4 +1,4 @@
-"""(0.429) A layered type's section drawn live in the type editor (Aprender com o Hestia, passo 3): its layers side by
+"""(0.429) A layered type's section drawn live in the type editor (Aprender com o open-source BIM programs, passo 3): its layers side by
 side — a wall's from the outside (left) to the inside (right), a slab's / roof's from the top down —, each in its
 material's cut colour and hatch, the lines between them thin and its outline thick, the core marked («núcleo»: the
 layers given the structure function, else the thickest), each thickness written under it and the total. A drawing:

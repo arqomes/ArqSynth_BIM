@@ -5,7 +5,7 @@
 - macOS:   ~/Library/Application Support/ArqSynth
 - Linux:   $XDG_CONFIG_HOME/ArqSynth (~/.config/ArqSynth)
 - the Linux of Windows (WSL) — where ArqSynth BIM runs: the *Windows* folder (/mnt/c/Users/<you>/AppData/Roaming/
-  ArqSynth), so that the suite's Windows programs (the Blender addon…) read the same templates.
+  ArqSynth), so that the suite's Windows programs (the 3D modelling programs addon…) read the same templates.
 
 ARQSYNTH_HOME, when set, is used instead (tests, a folder shared on a network).
 

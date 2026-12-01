@@ -4,8 +4,8 @@ column's ties —, each bar an IfcSweptDiskSolid along its centreline (Body, Adv
 cross-section and cut length, ribbed (TEXTURED); Pset_ReinforcingBarCommon (its position, diameter, length, spacing,
 shape code) and Qto_ReinforcingElementBaseQuantities (how many, their weight); the steel as its material ("Aço A500
 NR"), in its member's storey. Tied to its member (the program's pset: the member, and the design its bars were laid
-out from): removed with it, laid out again on it when its shape changes — as Revit's hosted rebar. (0.285, the
-owner's choice) Its member aggregates it too (IfcRelAggregates — as Tekla's cast unit: the concrete and its bars
+out from): removed with it, laid out again on it when its shape changes — as professional BIM programs' hosted rebar. (0.285, the
+owner's choice) Its member aggregates it too (IfcRelAggregates — as steel detailing programs' cast unit: the concrete and its bars
 one thing to a structural program); being a part, it is no more in the storey itself, but in its member's. The member gets
 Pset_ConcreteElementGeneral (its concrete and steel classes, its cover) and its bars' pitch (Pset_ReinforcementBarPitch
 OfBeam / OfColumn) or count (Pset_ReinforcementBarCountOfIndependentFooting). The positions are numbered over the

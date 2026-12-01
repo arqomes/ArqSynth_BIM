@@ -1,10 +1,10 @@
-"""Navigation tools (0.78), for a mouse with no middle button or a touchpad — as SketchUp's Orbit (O), Pan (H)
+"""Navigation tools (0.78), for a mouse with no middle button or a touchpad — as 3D modelling programs' Orbit (O), Pan (H)
 and Zoom (Z): the left button drags the view. And Zoom window: a box dragged (or two clicks) fills the view
 with what is inside it; then the tool used before comes back.
 
 In a plan or a section Orbit pans: a drawing never turns.
 
-Walking through the model (0.80), as SketchUp's: Position camera (a click where one stands: the eye at 1,60 m
+Walking through the model (0.80), as in 3D modelling programs: Position camera (a click where one stands: the eye at 1,60 m
 over it), Look around (dragging turns the head) and Walk (dragging walks and turns, at the same height; the
 arrow keys too; Shift: up / down; Ctrl: faster). In the 3D view with perspective only."""
 
@@ -181,7 +181,7 @@ class WalkTool(_DragTool):
         speed = WALK_STEP * (3.0 if mods & {"Control", "Ctrl"} else 1.0)
         if "Shift" in mods:
             self.viewport.walk(0.0, -dy * speed, 0.0)
-        else:                                     # (Alt: through the walls, as in SketchUp)
+        else:                                     # (Alt: through the walls, as in 3D modelling programs)
             self._stopped(self.viewport.walk(-dy * speed, 0.0, dx * TURN_STEP, collide="Alt" not in mods))
 
     def arrow(self, key):

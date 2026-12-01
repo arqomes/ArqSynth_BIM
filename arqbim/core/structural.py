@@ -1,4 +1,4 @@
-"""The analytical model of a structure (0.163, Phase 9, step 1), from the physical one — as Revit's analytical
+"""The analytical model of a structure (0.163, Phase 9, step 1), from the physical one — as professional BIM programs' analytical
 model: each column its axis from its base to its top, each beam its axis at its top (the floor's level, where it
 meets the columns and the slab), their ends joined in nodes (a beam's end on a column's axis; a beam resting on
 another — it splits it there); the column bases on footings fixed supports; the slabs panels on their level. Then

@@ -1121,7 +1121,7 @@ def _painted_box(drawing, scale):
 
 
 def write_svg(path, drawing, scale, credit=""):
-    """(0.369) One view alone as an SVG drawing at 1:scale, in millimetres — Inkscape, Illustrator and the browsers
+    """(0.369) One view alone as an SVG drawing at 1:scale, in millimetres — other vector drawing programs and the browsers
     open it at its true size —, painted as on the sheets (paint_drawing) on white paper as big as what it paints
     (its marks and dimensions too) with a margin round it; lines, fills and texts stay vectors. Returns its (w, h)
     in mm."""

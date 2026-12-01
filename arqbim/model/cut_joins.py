@@ -1,4 +1,4 @@
-"""(0.320) What a plan or a section cuts, joined by material as Revit cleans up its joins — only the drawing: each
+"""(0.320) What a plan or a section cuts, joined by material as a professional BIM program cleans up its joins — only the drawing: each
 element keeps its own shape in the IFC.
 
 - Where two elements overlap, the stronger layer stays: the core (an element's thickest layer) over the finishes; of
@@ -26,7 +26,7 @@ MITRE = 20.0         # a closing's corners kept sharp (bevelled only when sharpe
 EDGE = 1e-5          # (0.444) m: a finish turned round an end reaches this far into the layers beside it
 PARALLEL = 0.9       # |cos| over it: two elements' layers run the same way (walls in a row), not across each other
 SAME = 1e-3          # m: two bands this close are one (walls in a row, of one thickness)
-CORE, FINISH = 1, 5  # a layer's strength (as Revit's priorities): an element's core, its other layers
+CORE, FINISH = 1, 5  # a layer's strength (as professional BIM programs' priorities): an element's core, its other layers
 # (of two equally strong layers where they overlap, the element first here wins)
 RANK = {"IfcColumn": 0, "IfcBeam": 1, "IfcMember": 1, "IfcSlab": 2, "IfcFooting": 2, "IfcRoof": 3, "IfcWall": 4,
         "IfcWallStandardCase": 4}
@@ -549,7 +549,7 @@ def _touching(pieces, start):
 
 
 def _wrap_ends(elements, covers=()):
-    """(0.444) As Revit's «wrapping at ends / at inserts»: where a wall's cut ends across its thickness with nothing
+    """(0.444) As professional BIM programs' «wrapping at ends / at inserts»: where a wall's cut ends across its thickness with nothing
     against it — a free end, a hole's jamb, the jambs of a window or a door whose frame is thinner than the wall —, the
     finish of each face (its outermost layer, when it is not the core) turns round the end with its own thickness, up
     to the middle of the core (the whole end when only one face has one); where a frame, a lining (`covers`: a door

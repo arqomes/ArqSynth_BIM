@@ -18,7 +18,7 @@ from . import menus, theme
 from .storeys import level_text
 
 # (0.524, the owner: «controlos para bloquear edição ou não, ocultar, revelar, renderizar ou não, imprimir ou não… um
-# comportamento como no Blender») the columns of icons right of the names, as Blender's Outliner: each a flag of
+# comportamento como no 3D modelling programs») the columns of icons right of the names, as 3D modelling programs' Outliner: each a flag of
 # model/controls (its icon lit = the flag off: selectable, shown, rendered, printed)
 CONTROL_COLUMNS = ("locked", "hidden", "no_render", "no_print")
 ICON_SIZE = 16
@@ -50,7 +50,7 @@ def _control_pixmap(flag, state):
         if state is True:                                   # a padlock, shut
             p.drawRoundedRect(QtCore.QRectF(3.5, 7.5, 9, 6.5), 1.2, 1.2)
             p.drawArc(QtCore.QRectF(5, 2.5, 6, 9), 0, 180 * 16)
-        else:                                               # Blender's arrow: it can be picked
+        else:                                               # 3D modelling programs' arrow: it can be picked
             arrow = QtGui.QPolygonF([QtCore.QPointF(*xy) for xy in
                                      ((4, 2), (4, 13), (7, 10.5), (9.2, 14.5), (10.8, 13.7), (8.7, 9.8), (12.3, 9.8))])
             p.drawPolygon(arrow)
@@ -182,7 +182,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         self.setObjectName("project_tree")
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setHeaderHidden(True)
-        # (0.524) the name, then a column of icons per control (as Blender's Outliner)
+        # (0.524) the name, then a column of icons per control (as 3D modelling programs' Outliner)
         self.tree.setColumnCount(1 + len(CONTROL_COLUMNS))
         header = self.tree.header()
         header.setStretchLastSection(False)
@@ -653,7 +653,7 @@ class ProjectTree(QtWidgets.QDockWidget):
             header.resizeSection(0, NAME_MIN)
 
     def eventFilter(self, obj, event):  # noqa: N802
-        """(0.524) As Blender's Outliner: a click on an icon switches it; dragged down (or up) the column, the same
+        """(0.524) As 3D modelling programs' Outliner: a click on an icon switches it; dragged down (or up) the column, the same
         state on every row the mouse runs over — applied in one undo step when the button is let go."""
         kind = event.type()
         if kind in (QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.Show) and obj in (self.tree, self.tree.viewport()):
@@ -867,7 +867,7 @@ class ProjectTree(QtWidgets.QDockWidget):
 
     def _clicked(self, item, _column):
         key = item.data(0, KEY)
-        if key is not None and key[0] == "sheet":    # (0.470) a sheet: its properties (Revit's), opened on a double one
+        if key is not None and key[0] == "sheet":    # (0.470) a sheet: its properties (professional BIM programs'), opened on a double one
             self._later(self.on_sheet, "props", key[1])
             return
         if key is not None and key[0] in ("view", "views", "lib", "library", "sheetview", "grid"):

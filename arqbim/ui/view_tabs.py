@@ -1,7 +1,7 @@
-"""Tabs over the 3D view, one per open view, as in Revit: the 3D view, a storey's plan, a section,
+"""Tabs over the 3D view, one per open view, as in professional BIM programs: the 3D view, a storey's plan, a section,
 an elevation, a sheet. Clicking a tab shows that view again as it was left (its camera kept);
 closing a tab closes that view only — the project stays open; (0.657) the last one closed by the user closes the
-project, as Revit's (close_asked). Opening a view that has a tab
+project, as professional BIM programs' (close_asked). Opening a view that has a tab
 shows that tab. One view is drawn at a time: the model's views all use the window's 3D canvas,
 the sheets one sheet page. The tabs are saved with the project (state / restore).
 
@@ -189,7 +189,7 @@ class ViewTabs(QtCore.QObject):
 
     def close_asked(self, k):
         """(0.657) The user closes a tab — its ×, its menu, Ctrl+W. The project's last view closed closes the project,
-        as Revit's (the owner: «ao fechar a última janela aberta do projeto, ele volta à página inicial»): the window
+        as professional BIM programs' (the owner: «ao fechar a última janela aberta do projeto, ele volta à página inicial»): the window
         does it (on_last_close — it asks about the changes; not closed after all, the tab stays). The program's own
         closes (close: a view that is gone, a table put away) keep the 3D view instead."""
         if 0 <= k < len(self.keys) and self.keys[k] not in PROGRAM and len(self.models()) == 1 \

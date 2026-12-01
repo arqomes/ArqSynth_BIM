@@ -1,4 +1,4 @@
-"""(0.502) The steel structure's fabrication drawing — «Peças de aço» (DetailCraft's shop drawings, all on one sheet):
+"""(0.502) The steel structure's fabrication drawing — «Peças de aço» (steel detailing programs' shop drawings, all on one sheet):
 each piece mark drawn once, side on, as it is cut (its body seen across its depth: the mitres' angles, the copes'
 notches), with its length and its depth dimensioned and its line of text — mark, section, grade, how many, length,
 weight —; each plate mark seen flat with its holes, its sizes and its holes' positions dimensioned. An ordinary
@@ -176,7 +176,7 @@ def _weld_symbol(lines, ann, at, a, kind, taken=None):
 
 
 def assemblies_drawing(doc, title):
-    """(0.515) The steel assemblies' drawing — «Conjuntos de aço» (the assembly drawings DetailCraft has not): each
+    """(0.515) The steel assemblies' drawing — «Conjuntos de aço» (the assembly drawings a steel detailing program has not): each
     assembly once — a piece with the plates welded to it (a column with its base plate and gussets…), alike ones
     counted —, the piece side on as in the parts drawing with its plates seen the same way, each plate's weld by ISO
     2553's symbol (a fillet: its throat «a», all round or both sides), its length dimensioned and its line of text —

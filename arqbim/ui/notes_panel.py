@@ -1,8 +1,8 @@
 """The Notes panel (Phase 4, step 4): coordination notes (BCF topics) — each with its title,
 state, author, date, the picture of the view it was made in, its description and comments.
 "New note" keeps the view and the elements selected; "Go to the view" brings them back.
-Notes are saved with the project (<name>.bcfzip) and exchanged with Revit, ArchiCAD,
-Solibri… (Import / Export BCF)."""
+Notes are saved with the project (<name>.bcfzip) and exchanged with other professional BIM programs,
+BIM checking programs… (Import / Export BCF)."""
 
 from PySide6 import QtCore, QtGui, QtWidgets
 

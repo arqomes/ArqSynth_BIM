@@ -1,4 +1,4 @@
-"""A view's drawing to DXF (Phase 5, step 6): for AutoCAD and the other CAD programs — what model/drawings.py
+"""A view's drawing to DXF (Phase 5, step 6): for CAD programs and the other CAD programs — what model/drawings.py
 makes (the plan of a storey, a section, an elevation) in metres (1 unit = 1 m), each kind of line on a layer
 of its own: what is cut, what is seen, the hatches, the plan symbols, the dimensions, the 2D drawing and its
 texts, the rooms, the grid, the views' marks. Texts and the marks' sizes are those on paper at the view's scale.
@@ -18,7 +18,7 @@ from . import annotations as notes2d
 from . import graphic_styles as styles_model
 from . import symbols as marks_model
 
-LAYERS = {                     # name -> AutoCAD colour index
+LAYERS = {                     # name -> CAD programs colour index
     "CORTE": 7, "VISTO": 8, "TRAMAS": 9, "SIMBOLOS": 7, "SUBJACENTE": 9, "COTAS": 1, "DESENHO": 7,
     "TEXTOS": 7, "SALAS": 3, "GRELHA": 5, "MARCAS": 7, "ACIMA": 4, "ZONAS_LIVRES": 3,
     "ELETRICIDADE": 6, "CURVAS_NIVEL": 32, "CURVAS_MESTRAS": 34,      # (the terrain's contour lines, 0.155)

@@ -150,7 +150,7 @@ class ProfileTool(_PointTool):
 
 
 class WallSweepTool(ProfileTool):
-    """(0.304) A skirting board, a cornice, a dado rail or an outside cornice on a wall, as Revit's Wall Sweep: a click
+    """(0.304) A skirting board, a cornice, a dado rail or an outside cornice on a wall, as professional BIM programs' Wall Sweep: a click
     on a wall's face — the profile runs along it and along the faces of the walls joined to it on that side (its
     corners mitred) up to a free end, or all round; broken at the doors; it follows the walls when they change. The
     profile and its height over the floor on the contextual bar."""

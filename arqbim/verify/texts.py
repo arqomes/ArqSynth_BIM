@@ -369,10 +369,10 @@ STRINGS = {
     "verify.settings.side": ("Estrema {k} — {l}", "Side {k} — {l}"),
     "tool.lot": ("Lote", "Lot"),
     "rpanel.lot": ("Lote", "Lot"),
-    "tip.lot": ("O lote em planta (como a «linha de propriedade» do Revit): um retângulo, um polígono ou o contorno "
+    "tip.lot": ("O lote em planta (como a «linha de propriedade» dos programas BIM profissionais): um retângulo, um polígono ou o contorno "
                 "do terreno. O Verificador mede nele a implantação, os índices, a cércea e os afastamentos, pelos valores "
                 "do plano municipal escritos nos Regulamentos do projeto.",
-                "The lot in plan (as Revit's property line): a rectangle, a polygon or the terrain's outline. The "
+                "The lot in plan (as professional BIM programs' property line): a rectangle, a polygon or the terrain's outline. The "
                 "Verifier measures on it the footprint, the ratios, the façade height and the setbacks, by the town "
                 "plan's values written in the Project regulations."),
     "ctx.lot_shape": ("Forma", "Shape"),
@@ -411,7 +411,7 @@ STRINGS = {
                          "exceptions — as a PDF or a spreadsheet (XLSX)."),
     "verify.panel.sheet": ("Ficha…", "Sheet…"),
     "sheet.save_title": ("Gravar a ficha de verificação", "Save the verification sheet"),
-    "sheet.filter": ("PDF (*.pdf);;Folha de cálculo Excel (*.xlsx)", "PDF (*.pdf);;Excel spreadsheet (*.xlsx)"),
+    "sheet.filter": ("PDF (*.pdf);;Folha de cálculo XLSX (*.xlsx)", "PDF (*.pdf);;XLSX spreadsheet (*.xlsx)"),
     "sheet.saved": ("Ficha de verificação gravada: {path}", "Verification sheet saved: {path}"),
     "sheet.failed": ("Não foi possível gravar a ficha: {e}", "The sheet could not be saved: {e}"),
     "sheet.none": ("Escolha primeiro os regulamentos do projeto (rodapé ▸ Regulamentos do projeto…).",

@@ -1,7 +1,7 @@
 """Railings (0.115), mixed into IfcModel: an IfcRailing along a path — level, or sloping with a stair's flight —
 with its own body. Pset_RailingCommon.Height, Qto_RailingBaseQuantities.Length.
 
-(0.258) Of a type, as Revit's (core/railing_types): an IfcRailingType (GUARDRAIL; a handrail alone: HANDRAIL) with
+(0.258) Of a type, as professional BIM programs' (core/railing_types): an IfcRailingType (GUARDRAIL; a handrail alone: HANDRAIL) with
 its parts' sizes and materials in ArqSynth_Guarda, and a constituent set of its materials; the railing's body made
 from the type's pieces along its path — each piece styled with its material's colour. The program's presets are made
 in the project the first time they are used; a project's own types are its IfcRailingTypes.

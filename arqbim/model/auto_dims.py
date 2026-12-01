@@ -445,7 +445,7 @@ def _along_walls(doc, walls, room, preference, openings, mm, z, view, tag, style
 
 
 def wall_points(doc, walls, guid, side, preference="faces", openings="jambs", crossing=True):
-    """(0.401, the manual Dimension's «paredes inteiras», as Revit's «Entire walls») A wall measured along itself, on its
+    """(0.401, the manual Dimension's «paredes inteiras», as professional BIM programs' «Entire walls») A wall measured along itself, on its
     face `side` (+1 / -1): its ends (the lines the preference takes on the walls across it there, else its own ends),
     its doors and windows (jambs or middles), the walls that cross it or reach it (their lines) — [(s, point (2,),
     GlobalId, kind)] by s along its axis."""

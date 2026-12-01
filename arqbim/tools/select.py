@@ -1,6 +1,6 @@
-"""Select tool (SketchUp 'Space'): click a volume, element or line to select it; Delete removes it.
+"""Select tool (3D modelling programs 'Space'): click a volume, element or line to select it; Delete removes it.
 
-A sketch's face (0.310, as SketchUp's): a click picks just that face — with the strips joined to it across hidden
+A sketch's face (0.310, as in 3D modelling programs): a click picks just that face — with the strips joined to it across hidden
 edges, an offset's frame is one face —; two clicks in a row, the face and its edges; three, the whole sketch.
 Delete takes the face out (its outline stays as lines), Move / Rotate move just it (model/parts.py).
 
@@ -11,7 +11,7 @@ sketch volume classifies it (pick-to-classify).
 With the section box on (3D), dragging one of its handles (the blue dots in the
 middle of its faces) moves that face of the box.
 
-Temporary dimensions (0.61, as Revit's): an element selected alone shows blue
+Temporary dimensions (0.61, as in professional BIM programs): an element selected alone shows blue
 dimensions — a wall its length and its distances to the walls beside it, a door
 or window its distances to the wall's ends, a line each segment's length. Click
 a value (it turns orange), type the new one, Enter: the element moves or
@@ -28,11 +28,11 @@ the quick edit of what is selected, beside it. A double click on a wall (0.355):
 
 Grid axes (0.72): a click on an axis's bubble, or on its line where nothing else
 is, selects it (Shift: more). Its end grips slide it along itself — the ends of
-the parallel axes lined up with it go too, as Revit keeps bubbles aligned (Ctrl:
+the parallel axes lined up with it go too, as a professional BIM program keeps bubbles aligned (Ctrl:
 this one only); its middle grip moves it across; its temporary dimensions give
 the distance to the axes beside it; Delete removes it.
 
-Dragging an element (0.427, as Revit's and the Hestia's): the button pressed on an element — chosen or not — and the
+Dragging an element (0.427, as in professional BIM programs and the open-source BIM programs'): the button pressed on an element — chosen or not — and the
 mouse moved more than a few pixels: it (its group copy; the selection, if it was in it) moves with the mouse — the
 Move tool's work underneath: the point taken and the point it goes to on the snaps, the ghost, the distance typed,
 Shift holding the direction; the walls joined to it stretch, a door or window slides along its wall; Ctrl held when
@@ -91,7 +91,7 @@ class _GripMove:
     plane: tuple                # (point, normal) of the level it moves on, or None (lines not level)
     target: np.ndarray = None   # where it goes
     dragging: bool = True       # held down (dragged) — or clicked: it follows the mouse to the next click
-    middle: bool = False        # (0.373) a line's middle: clicked (not dragged), it picks that line, as SketchUp's
+    middle: bool = False        # (0.373) a line's middle: clicked (not dragged), it picks that line, as in 3D modelling programs
 
 
 @dataclass
@@ -200,7 +200,7 @@ class _SectionMove:
 
 @dataclass
 class _WallEndMove:
-    """(0.528) A wall's end dragged by its dot, as Revit's: along the wall's own axis (a sloped wall keeps its way);
+    """(0.528) A wall's end dragged by its dot, as in professional BIM programs: along the wall's own axis (a sloped wall keeps its way);
     Ctrl shows the «+» instead, to go on drawing from that end."""
     guid: str
     end: int                    # 0: its start, 1: its end
@@ -215,7 +215,7 @@ class _WallEndMove:
 @dataclass
 class _LevelMove:
     """(0.464) A level's line's end (a section's, an elevation's) or its ring's corner (3D) dragged: all the view's
-    levels follow (aligned, as Revit's)."""
+    levels follow (aligned, as in professional BIM programs)."""
     kind: str                   # "line" | "ring"
     corner: int                 # which grip (level_grips' order)
     grips: list                 # the grips when taken (world)
@@ -266,7 +266,7 @@ def _double_arrow(a, b, head):
 
 
 def door_flips(doc, ids):
-    """(0.359) A door or window chosen alone, as Revit's flip controls: (its GlobalId, [(what, the middle of its arrow)],
+    """(0.359) A door or window chosen alone, as professional BIM programs' flip controls: (its GlobalId, [(what, the middle of its arrow)],
     the arrows' segments) — a door's «hinge» arrow along the wall in front of the side it opens to (its hinges to the
     other jamb) and its «side» arrow across the wall beside it (opening to the other side); a window's «side» only —
     else None."""
@@ -302,9 +302,9 @@ def door_flips(doc, ids):
 
 
 def wall_flips(doc, ids):
-    """(0.447) A straight wall with layers chosen alone, as Revit's flip control: (its GlobalId, [("wall", the middle of
+    """(0.447) A straight wall with layers chosen alone, as professional BIM programs' flip control: (its GlobalId, [("wall", the middle of
     its arrow, a, b)], the arrow's segments) — a double arrow across the wall at its middle, just out of the face its
-    layers start from (its outside, as Revit's) — else None."""
+    layers start from (its outside, as in professional BIM programs) — else None."""
     if len(ids) != 1 or doc.loading:
         return None
     guid = next(iter(ids))
@@ -410,7 +410,7 @@ def selection_dims(doc, ids, faces=False):
             kind = doc.ifc.kind_of(obj.id)
             if kind == "wall":
                 return _wall_dims(doc, obj.id, faces)
-            if kind == "curved_wall":                # (0.459) its radius, as Revit's arc wall
+            if kind == "curved_wall":                # (0.459) its radius, as professional BIM programs' arc wall
                 return _curved_wall_dims(doc, obj.id)
             if kind in ("door", "window") or kind == "curtain_wall" and doc.ifc.host_wall(obj.id):   # (0.188)
                 return _filling_dims(doc, obj.id)
@@ -425,7 +425,7 @@ def selection_dims(doc, ids, faces=False):
 
 
 def arc_radius_dims(obj):
-    """(0.455, Revit's) An arc picked alone: its radius as a temporary dimension, from its centre to its middle — a
+    """(0.455, professional BIM programs') An arc picked alone: its radius as a temporary dimension, from its centre to its middle — a
     click on the value and the radius typed changes it (a fillet's: still tangent to its lines)."""
     c = obj.curve or {}
     if c.get("kind") == "ellipse":                   # (0.458) an ellipse: its two half-axes, each typed over
@@ -511,7 +511,7 @@ def apply_dim(doc, dim, value):
     elif kind == "line":                                  # its end moves along it; the lines joined there follow
         _, i, j = dim.key[1:]
         line_edit.set_length(doc, target, i, j, value)
-    elif kind == "arc_radius":                            # (0.455) an arc's radius, as Revit's: a fillet's still
+    elif kind == "arc_radius":                            # (0.455) an arc's radius, as in professional BIM programs: a fillet's still
         if not line_edit.fillet_radius(doc, target, value):          # tangent to its lines; another about its centre
             obj = doc.get(target)
             scale = float(np.linalg.norm(obj.matrix[:3, 0]))
@@ -568,7 +568,7 @@ class SelectTool(Tool):
         self.drag_elements = True    # (0.427) a drag that starts on an element moves it («Arrastar elementos»)
         self._press_obj = None       # (0.427) the element the button was pressed on (to drag it), or None
         self._drag = None            # (0.427) the Move tool moving what is dragged, while the button is held
-        # (0.459) a polygon's side or arc picked alone, as Revit's sketch line: (obj_id, face index, its first two
+        # (0.459) a polygon's side or arc picked alone, as professional BIM programs' sketch line: (obj_id, face index, its first two
         # corners' indices — kept by an edit, as the corners' numbers are)
         self._side = None
         self._level = None           # (0.464) a level chosen in a section, an elevation or 3D (its index): its grips
@@ -625,7 +625,7 @@ class SelectTool(Tool):
         self._dim_grips = None
         dims = [d for d in self.viewport.selected_dims if d in self.doc.dimensions]
         if dims and not self.viewport.selection and self.viewport.view_plane() is not None:
-            grips = self._string_grips(dims)                # (0.402) a dimension string: its grips, as Revit's
+            grips = self._string_grips(dims)                # (0.402) a dimension string: its grips, as in professional BIM programs
             if grips is not None:
                 self._grip_segments, self._dims, self._ann_grips = [], [], []
                 self.viewport.show_temp_dims([])
@@ -723,7 +723,7 @@ class SelectTool(Tool):
         if self._door_flips is not None:                   # (0.359) a door's flips: their arrows, a grip in each
             self.viewport.show_grips([], [p for _w, p, *_ends in self._door_flips[1]], (), self._door_flips[2])
             return
-        if self._wall_ends is not None:                    # (0.447) a wall's flip arrow, as Revit's, with its «+»
+        if self._wall_ends is not None:                    # (0.447) a wall's flip arrow, as in professional BIM programs, with its «+»
             try:
                 self._door_flips = wall_flips(self.doc, self.viewport.selection)
             except (KeyError, ValueError, TypeError, AttributeError, RuntimeError):
@@ -733,7 +733,7 @@ class SelectTool(Tool):
         self.viewport.show_grips(ends, [(a + b) / 2 for a, b in self._grip_segments], ())
 
     def _show_wall_grips(self):
-        """(0.528) A wall alone: its ends as dots to stretch it along its axis (Revit's); with Ctrl held, as «+» to
+        """(0.528) A wall alone: its ends as dots to stretch it along its axis (professional BIM programs'); with Ctrl held, as «+» to
         go on drawing from there (0.353) — and its flip arrow."""
         if self._wall_ends is None:
             return
@@ -965,7 +965,7 @@ class SelectTool(Tool):
         self._refresh_dims(keep=False)
 
     def _make_permanent(self, dim):
-        """(0.447) As Revit's icon under a temporary dimension: a dimension of this view from its ends, each hung on the
+        """(0.447) As professional BIM programs' icon under a temporary dimension: a dimension of this view from its ends, each hung on the
         wall it lies on (so it follows it), its line where the temporary one's was. One undo step."""
         from ..model import dimensions as dims_model
         view = self.viewport.current_view()
@@ -1037,7 +1037,7 @@ class SelectTool(Tool):
             if d in texts:
                 middles.append(texts[d])
                 kinds.append(("text", d))
-        # (0.595, as Revit's) each witness line: its square in its middle (to another reference), a ring at its end by
+        # (0.595, as in professional BIM programs) each witness line: its square in its middle (to another reference), a ring at its end by
         # the element (the gap); each piece: its padlock, on the far side of the line from its value
         try:
             scale = self.doc.view_settings(self.viewport.current_view()).scale or 100
@@ -1269,7 +1269,7 @@ class SelectTool(Tool):
         self._refresh_dims(keep=False)
 
     def _edit_value(self, dim):
-        """(0.402, as Revit's) A dimension hung on the element selected: its value, typed, moves that element."""
+        """(0.402, as in professional BIM programs) A dimension hung on the element selected: its value, typed, moves that element."""
         ends = [r[0] if r is not None else None for r in dim.refs]
         chosen = [g for g in ends if g is not None and g in self.viewport.selection]
         if not chosen or not hasattr(self.host, "edit_dimension_value"):
@@ -1278,7 +1278,7 @@ class SelectTool(Tool):
         return True
 
     def toggle_dim_lock(self, dim):
-        """(0.595, Revit's padlock) A piece of the string chosen locked at its length now — or freed. One undo step."""
+        """(0.595, professional BIM programs' padlock) A piece of the string chosen locked at its length now — or freed. One undo step."""
         from ..model import dim_edit
         string = set(self._dim_grips[0]) if self._dim_grips is not None else {dim}
         shut = dim.lock is None
@@ -2095,7 +2095,7 @@ class SelectTool(Tool):
             elif self._door_flips is not None and grip[0] == "middle":   # (0.359) a door's flip arrow
                 guid, flips, _segs = self._door_flips
                 what = flips[grip[1]][0]
-                if what == "wall":                        # (0.447) a wall's, as Revit's: its layers turned over
+                if what == "wall":                        # (0.447) a wall's, as in professional BIM programs: its layers turned over
                     flipped = bim.flip_walls(self.doc, [guid])
                     self.host.message(t("info.flip_walls", n=len(flipped)) if flipped else t("info.flip_walls_none"))
                 else:
@@ -2140,7 +2140,7 @@ class SelectTool(Tool):
             self._section = None
             self._refresh_dims(keep=False)
         made = self.viewport.temp_dim_icon_at(x, y) if hasattr(self.viewport, "temp_dim_icon_at") else None
-        if made is not None:                              # (0.447) Revit's icon: the temporary dimension made permanent
+        if made is not None:                              # (0.447) professional BIM programs' icon: the temporary dimension made permanent
             self._make_permanent(made)
             return
         # a temporary dimension's value: type over it — (0.392) not on a double click on a line, whose length's box,
@@ -2168,7 +2168,7 @@ class SelectTool(Tool):
             return                                        # (0.402) an element's dimension: its value typed moves it
         if dim is not None:
             from ..model import dim_edit
-            whole = set(dim_edit.string_of(self.doc, dim))    # (0.402: its whole string, as Revit's)
+            whole = set(dim_edit.string_of(self.doc, dim))    # (0.402: its whole string, as in professional BIM programs)
             now = time.monotonic()
             again = self._dim_click is not None and self._dim_click[0] & whole and now - self._dim_click[1] < 0.45
             self._dim_click = (whole, now)
@@ -2199,7 +2199,7 @@ class SelectTool(Tool):
 
     def _open_mark(self, x, y):
         """In a plan, a click on a section's or an elevation's head says what it is; a second one at once (a
-        double click) opens that view, as Revit's. True if it was a head."""
+        double click) opens that view, as in professional BIM programs. True if it was a head."""
         ref = self.viewport.mark_at(x, y) if self.viewport.current_view() is not None else None
         self.chosen_mark = ref                            # (0.585: what H hides when no element is selected)
         if ref is None:
@@ -2241,7 +2241,7 @@ class SelectTool(Tool):
         return getattr(self.host, "pick_request", None) is not None
 
     def _combine(self, current, picked, modifiers, region=False):
-        """Shift: picked ones in / out; Ctrl: added; Ctrl+Shift: taken out; else: just those (SketchUp's keys).
+        """Shift: picked ones in / out; Ctrl: added; Ctrl+Shift: taken out; else: just those (3D modelling programs' keys).
         (0.322) While a command waits for elements, with no key: a click takes them in or out, a region adds them."""
         mods = set(modifiers or ())
         ctrl = bool(mods & {"Control", "Ctrl", "Meta"})
@@ -2297,10 +2297,10 @@ class SelectTool(Tool):
             self.viewport.select_axes(set())
         line = self._line_part(x, y)
         if line is not None:                              # (0.373) a loose line: just it (its chain, all joined) —
-            self._select_line(*line, modifiers)           # near it, before the face behind it, as SketchUp's edges
+            self._select_line(*line, modifiers)           # near it, before the face behind it, as 3D modelling programs' edges
             return
         side = self._side_part(x, y) if not keep else None
-        if side is not None:                              # (0.459) a polygon's side or arc, as Revit's sketch line
+        if side is not None:                              # (0.459) a polygon's side or arc, as professional BIM programs' sketch line
             self._select_side(*side)
             return
         part = self._face_part(x, y, obj_id) if obj_id is not None else None
@@ -2350,7 +2350,7 @@ class SelectTool(Tool):
         return False
 
     def _face_part(self, x, y, obj_id):
-        """(0.310) The face of a sketch clicked, as SketchUp's: (its faces, clicks in a row on it) — None when the
+        """(0.310) The face of a sketch clicked, as in 3D modelling programs: (its faces, clicks in a row on it) — None when the
         click takes the whole object (an IFC element, a component being edited, a face that is all the sketch, a
         type to classify chosen)."""
         obj = self.doc.get(obj_id)
@@ -2369,7 +2369,7 @@ class SelectTool(Tool):
         return faces, self._part_click[2]
 
     def _line_part(self, x, y):
-        """(0.373) The loose line clicked, as SketchUp's click on an edge: (obj_id, the line's index, clicks in a row
+        """(0.373) The loose line clicked, as 3D modelling programs' click on an edge: (obj_id, the line's index, clicks in a row
         on it) — or None when the click is not near a loose line, or whole objects are asked for (a command waiting,
         a type to classify chosen)."""
         if getattr(self.host, "pending_classify", None) is not None or self._asked():
@@ -2417,7 +2417,7 @@ class SelectTool(Tool):
         self.viewport.select_lines(lines)
         self._say_lines()
 
-    # ------------------------------------------------------------ (0.459) a polygon's sides and arcs, as Revit's sketch
+    # ------------------------------------------------------------ (0.459) a polygon's sides and arcs, as professional BIM programs' sketch
 
     def _side_part(self, x, y):
         """A polygon's side near the click (viewport.face_edge_at): (obj_id, face index, its place) — or None (whole

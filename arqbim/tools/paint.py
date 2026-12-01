@@ -1,16 +1,16 @@
-"""Paint (0.391), as SketchUp's Paint Bucket (B) — the ArqSynth Modeler's «Pintura (balde)»: a material from the
+"""Paint (0.391), as 3D modelling programs' Paint Bucket (B) — the ArqSynth Modeler's «Pintura (balde)»: a material from the
 Materials Browser (it opens beside the view; one click chooses) laid on what is clicked:
 
 - a click: that face of the element (the wall's face, the slab's top, a roof's slope…);
-- Ctrl + click: all the element's faces (SketchUp: the connected faces);
-- Shift + click: every face in the model painted with the clicked face's paint, the new one instead (SketchUp's
+- Ctrl + click: all the element's faces (3D modelling programs: the connected faces);
+- Shift + click: every face in the model painted with the clicked face's paint, the new one instead (3D modelling programs'
   «replace»);
 - Alt + click: the eyedropper — the material of the face clicked becomes the bucket's (its paint, or what it is made
   of there).
 
-«Sem pintura» (SketchUp's Default material) takes the paint off. The paint is the element's (model/paint.py): its
+«Sem pintura» (3D modelling programs' Default material) takes the paint off. The paint is the element's (model/paint.py): its
 type and layers stay as they were. (0.392) A sketch's faces too, each its own (PolyMesh.paint): a click the face
-(its pieces joined by hidden edges), Ctrl the faces joined to it of the same colour — as SketchUp's Ctrl. Esc:
+(its pieces joined by hidden edges), Ctrl the faces joined to it of the same colour — as 3D modelling programs' Ctrl. Esc:
 Select."""
 
 import numpy as np

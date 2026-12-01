@@ -28,14 +28,14 @@ pyquaternion==0.9.9          # used by pye57 (MIT)
 # own (arqbim/render/path_tracer.py). In WSL it needs Ubuntu's libatomic1 (scripts/wsl_setup.sh).
 mitsuba==3.9.1               # physically based renderer, EPFL (BSD-3)
 drjit==1.5.0                 # its just-in-time array library (BSD-3)
-# SketchUp and Rhino files (0.350; the owner's go-ahead 2026-11-02). The SketchUp C SDK has no Linux build: OpenSKP
-# reads SKP 2013 to now (2021+ too) and writes the 2013–2020 format (which every SketchUp opens) without it. It brings
+# SKP and 3DM files (0.350; the owner's go-ahead 2026-11-02). The 3D modelling programs C SDK has no Linux build: OpenSKP
+# reads SKP 2013 to now (2021+ too) and writes the 2013–2020 format (which every a 3D modelling program opens) without it. It brings
 # trimesh, defusedxml and mapbox_earcut (shapely and numpy were here); trimesh also reads glTF, OBJ and STL for the
 # 3D import (0.351, model/mesh_import.py).
-rhino3dm==8.17.0             # Rhino 3DM files, McNeel's openNURBS (MIT)
-openskp==1.4.0               # SketchUp SKP files, reverse-engineered, not Trimble's (MIT)
+rhino3dm==8.17.0             # programas de modelação 3D 3DM files, openNURBS (MIT)
+openskp==1.4.0               # 3D modelling programs SKP files, reverse-engineered, not the vendor's (MIT)
 trimesh==5.2.0               # glTF / OBJ / STL reading, brought by openskp (MIT)
-# Excel workbooks of the schedules (0.370; the owner's go-ahead 2026-11-03)
+# XLSX workbooks of the schedules (0.370; the owner's go-ahead 2026-11-03)
 openpyxl==3.1.5              # XLSX writing (MIT)
 et-xmlfile==2.0.0            # its XML writer (MIT)
 # USDZ, augmented reality on iPhone and iPad (0.371; the owner's go-ahead 2026-11-03): Pixar's USD, no other package

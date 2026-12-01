@@ -52,7 +52,7 @@ class DraftTool(_PointTool):
         self._end = None             # the point under the mouse
         self._fillet = []            # (0.455) the sides picked for a fillet: [(annotation, side, the point 2D)]
         self._fillet_now = None      # …and the fillet under the mouse
-        # (0.456, Revit's «Draw» panel on a filled / masking region) its outline drawn as a polygon point by point, a
+        # (0.456, professional BIM programs' «Draw» panel on a filled / masking region) its outline drawn as a polygon point by point, a
         # rectangle, a circle, a regular polygon, an ellipse or the lines picked — moved by an Offset, its corners
         # rounded by a Radius
         self.outline = "poly"
@@ -73,7 +73,7 @@ class DraftTool(_PointTool):
         return self.shape in ("line", "circle", "rectangle") and len(self._points) == 1
 
     def _outlined(self):
-        """(0.456) A region drawn by one of Revit's other outlines (not point by point)."""
+        """(0.456) A region drawn by one of professional BIM programs' other outlines (not point by point)."""
         return self.shape == "region" and self.outline != "poly"
 
     @property
@@ -82,10 +82,10 @@ class DraftTool(_PointTool):
         return self.shape == "text" and len(self._points) == 1
 
     def options(self):
-        # (0.450) as icons on the bar, as Revit's «Draw» panel — a mask beside the region (a region filled white)
+        # (0.450) as icons on the bar, as professional BIM programs' «Draw» panel — a mask beside the region (a region filled white)
         shapes = [k for k in notes2d.KINDS]
         shapes.insert(shapes.index("region") + 1, "mask")
-        shapes.insert(shapes.index("arc") + 1, "fillet")       # (0.455) Revit's «Fillet Arc» on what is drawn
+        shapes.insert(shapes.index("arc") + 1, "fillet")       # (0.455) professional BIM programs' «Fillet Arc» on what is drawn
         shown = "mask" if self.shape == "region" and self.hatch == "mask" else self.shape
         opts = [Option("shape", t("ctx.draft_shape"), "choice", shown, tuple((k, t("draft." + k)) for k in shapes))]
         if self.shape == "region":                           # (0.456) its outline's shapes, as a floor's
@@ -221,7 +221,7 @@ class DraftTool(_PointTool):
         return notes2d.Annotation(self.viewport.current_view(), self.shape, list(points), hatch=self.hatch,
                                   size=self.size, extra=extra)
 
-    # ------------------------------------------------------------ (0.455) Revit's «Fillet Arc» on what is drawn
+    # ------------------------------------------------------------ (0.455) professional BIM programs' «Fillet Arc» on what is drawn
 
     @staticmethod
     def _corners2(ann, origin, u, v):

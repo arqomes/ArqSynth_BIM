@@ -1,8 +1,8 @@
-"""Move and Rotate (SketchUp 'M' and 'Q'): the transformation matrices. Pure numpy.
+"""Move and Rotate (3D modelling programs 'M' and 'Q'): the transformation matrices. Pure numpy.
 
 Rotations are about a vertical axis: walls, slabs and columns stay upright (an IFC wall must keep its Z axis up), and
 plans rotate as on the drawing board. (0.412) Sketches — lines, faces, curves — turn about X or Y too (rotation_about),
-as in Blender (R, then X / Y / Z).
+as in a 3D program (R, then X / Y / Z).
 """
 
 import math

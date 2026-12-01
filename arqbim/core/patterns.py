@@ -1,4 +1,4 @@
-"""(0.314) Fill patterns, as Revit's and AutoCAD's: each a few families of parallel lines, whole, dashed or dotted.
+"""(0.314) Fill patterns, as other programs: each a few families of parallel lines, whole, dashed or dotted.
 Two kinds:
 
 - drafting patterns, measured on paper in mm, the same at any scale: what is cut (concrete, sand, insulation, earth…);

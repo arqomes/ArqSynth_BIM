@@ -278,7 +278,7 @@ def _band_materials(bands, corners, normals):
 def _wrapped_ends(ifc, obj, corners, normals, n, specs):
     """(0.352) A layered wall's ends lying in the face of a wall joined to it — at an outside corner, the end of the
     one running through shows in the other's face — in that face's material (its plaster going round the corner, as
-    built and as Revit cleans a join), not cut along its own layers."""
+    built and as a professional BIM program cleans a join), not cut along its own layers."""
     ends = (np.abs(normals @ n) < 0.5) & (np.abs(normals[:, 2]) < 0.5)
     if not ends.any() or not hasattr(ifc, "joined_walls"):
         return specs

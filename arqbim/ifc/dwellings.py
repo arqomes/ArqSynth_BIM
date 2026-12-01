@@ -5,7 +5,7 @@
 - the project's verification settings (on IfcProject: the country, the laws checked, the building's use, the kind of
   work, its height);
 - what the Verifier found, written to the file when it is saved and only then: each room's use in IfcSpace.ObjectType
-  and each dwelling an IfcZone (its name; LongName its type «T2»; its rooms by IfcRelAssignsToGroup) — read by Revit and
+  and each dwelling an IfcZone (its name; LongName its type «T2»; its rooms by IfcRelAssignsToGroup) — read by professional BIM programs and
   the other programs. In memory they are found again at every change (verify/reader.py), so they are put in just
   before writing and taken out after (stamped()), and those of a file opened are taken out (strip_dwellings)."""
 

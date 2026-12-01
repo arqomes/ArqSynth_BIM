@@ -1,4 +1,4 @@
-"""Lines that divide faces (SketchUp): a line drawn across a face, from its outline to its
+"""Lines that divide faces (3D modelling programs): a line drawn across a face, from its outline to its
 outline — or a path of lines through it — divides the face in two, and Push/Pull then moves
 one part only. On a sketch the face itself is divided (a line across a box's top: two tops).
 On an IFC wall or slab made by ArqBIM the face is covered by two sketch faces lying on it, of

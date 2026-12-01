@@ -4,16 +4,16 @@ Pedido do dono, 2026-11-17, palavra por palavra:
 
 > «vamos trabalhar para que o programa possa fechar um projeto, sem fechar o programa, e abrir mais de um projeto ao
 > mesmo tempo, os projetos abertos podem fazer troca de configurações e componentes entre eles, preciso de ferramenta
-> de tranferir norma de projeto assim como no revit»
+> de tranferir norma de projeto assim como nos programas BIM profissionais»
 
 São três partes:
 
 1. **Fechar o projeto sem fechar o programa.** O programa volta à página inicial e pergunta «Guardar?» se houver
    alterações.
-2. **Vários projetos abertos ao mesmo tempo**, e passar de um para o outro como no Revit. Cada projeto guarda as suas
+2. **Vários projetos abertos ao mesmo tempo**, e passar de um para o outro como nos programas BIM profissionais. Cada projeto guarda as suas
    vistas e abas. A janela, a fita e os painéis são os mesmos e mostram sempre o projeto da frente.
 3. **Trocar normas e componentes entre projetos abertos:**
-   - a ferramenta **Gerir ▸ Transferir normas do projeto**, como a do Revit;
+   - a ferramenta **Gerir ▸ Transferir normas do projeto**, como a dos programas BIM profissionais;
    - copiar e colar elementos e componentes de um projeto para outro.
 
 Este plano diz primeiro como o programa está montado hoje, depois a direção proposta, as decisões que são do dono e,
@@ -72,7 +72,7 @@ por fim, os passos. Cada passo é uma versão, a começar na 0.645.
 
 ### Onde vivem as «normas» de um projeto
 
-| Norma (como no Revit) | Onde vive no ArqSynth | Como se lê / escreve |
+| Norma (como nos programas BIM profissionais) | Onde vive no ArqSynth | Como se lê / escreve |
 |---|---|---|
 | Tipos de paredes, lajes, coberturas, pilares, vigas, sapatas, tubos… | IFC (tipos) | `project_types.read` / `bim.save_type` |
 | Tipos de portas e janelas | IFC | `project_types.read_openings` / `bim.save_type` |
@@ -133,7 +133,7 @@ A ferramenta que estiver a meio é cancelada antes da troca, como ao abrir um fi
   janelas e padrões passam a ser as do outro (`_refresh_types` corre na troca). Os menus de tipos e a barra de
   parâmetros acompanham.
 - **Só se altera o projeto da frente.** A transferência de normas e o colar trazem **para** o projeto da frente
-  **de** outro, como no Revit. O projeto de origem só é lido. Assim o catálogo global nunca mistura dois projetos.
+  **de** outro, como nos programas BIM profissionais. O projeto de origem só é lido. Assim o catálogo global nunca mistura dois projetos.
 - **As memórias guardadas por `id(doc)` passam a usar um número próprio de cada projeto** (`doc.uid`, que vai e
   vem com o estado).
   - A `revision` passa a ser contada para o programa inteiro, para nunca se repetir entre projetos.
@@ -167,21 +167,21 @@ ficheiro está a ser lido (`_set_loading`), por isso a peça já existe.
      - vê-se sempre o que está aberto e troca-se com um clique;
      - o × fecha o projeto e o * diz que tem alterações por guardar.
    - **(b) Uma lista ▾ no nome do projeto no cabeçalho**, mais **Vista ▸ Janelas ▸ Trocar de projeto**, como o
-     «Alternar janelas» do Revit.
-   - **(c) As abas das vistas de todos os projetos juntas numa só fila**, cada projeto com a sua cor, como no Revit
+     «Alternar janelas» dos programas BIM profissionais.
+   - **(c) As abas das vistas de todos os projetos juntas numa só fila**, cada projeto com a sua cor, como nos programas BIM profissionais
      2020+.
 
-   Em qualquer escolha fica também **Vista ▸ Janelas ▸ Trocar de projeto** (o hábito do Revit) e a página inicial
+   Em qualquer escolha fica também **Vista ▸ Janelas ▸ Trocar de projeto** (o hábito dos programas BIM profissionais) e a página inicial
    mostra os «Projetos abertos».
 2. **Ao fechar o último projeto:**
-   - página inicial sem projeto nenhum, como no Revit — *recomendado*;
+   - página inicial sem projeto nenhum, como nos programas BIM profissionais — *recomendado*;
    - ou abre logo um «Sem título» vazio, como hoje ao arrancar.
 3. **De onde vêm as normas a transferir?**
    - dos projetos abertos **e também de um ficheiro no disco** (por exemplo um modelo da empresa ou um projeto
      antigo, lido sem o mostrar) — *recomendado*;
-   - ou só dos projetos abertos, como no Revit.
+   - ou só dos projetos abertos, como nos programas BIM profissionais.
 4. **Ao colar elementos de outro projeto, quando já há um tipo com o mesmo nome:**
-   - usa o tipo do projeto de destino, como no Revit, e avisa «N tipos duplicados: ficaram os deste projeto» —
+   - usa o tipo do projeto de destino, como nos programas BIM profissionais, e avisa «N tipos duplicados: ficaram os deste projeto» —
      *recomendado*;
    - ou traz o de origem com outro nome («Parede 20 (2)»).
 
@@ -200,7 +200,7 @@ Em todos os passos:
 
 ### Passo 1 — 0.645 Fechar o projeto sem fechar o programa
 
-**Feito na 0.645** (commit dfa5f67). Também ficou o programa a arrancar sem projeto aberto, como no Revit.
+**Feito na 0.645** (commit dfa5f67). Também ficou o programa a arrancar sem projeto aberto, como nos programas BIM profissionais.
 
 - **Ficheiro ▸ Fechar projeto** (e no menu do botão do programa): pergunta «Guardar?» se houver alterações
   (`_confirm_discard`), fecha e mostra a página inicial.
@@ -261,13 +261,13 @@ mesmo documento. O modelo partilhado mostra as reservas do projeto que fica à f
 **Feito na 0.648.** As telhas (tipos com forma) ficam para o passo 7, com os componentes. Os tipos dos outros
 elementos já vieram neste passo.
 
-- **Gerir ▸ Tipos ▸ Transferir normas do projeto** (ícone novo). A janela é como a do Revit:
+- **Gerir ▸ Tipos ▸ Transferir normas do projeto** (ícone novo). A janela é como a dos programas BIM profissionais:
   - **«Copiar de:»** a lista dos outros projetos abertos (e, se o dono quiser, «Ficheiro no disco…», decisão 3);
   - **a lista de categorias com caixas**, mais **Marcar todos** e **Nenhum**: materiais, padrões de preenchimento,
     tipos de paredes, de lajes, de coberturas, de pilares e vigas, de sapatas, de portas, de janelas, de
     guarda-corpos, telhas e tipos dos outros elementos;
   - ao lado de cada categoria, quantos itens tem e quantos já existem no projeto da frente.
-- **Quando um item já existe** (o mesmo nome), aparece a janela do Revit com a lista dos repetidos:
+- **Quando um item já existe** (o mesmo nome), aparece a janela dos programas BIM profissionais com a lista dos repetidos:
   - **Substituir** — o item do projeto da frente fica igual ao de origem, e os elementos que o usam mudam;
   - **Novo apenas** — traz só os que faltam;
   - **Cancelar**.
@@ -302,7 +302,7 @@ As definições que são uma só (estilo das cotas, verificação…) não têm 
 Entre projetos: Ctrl+V ou Colar no mesmo lugar, e depois Repetir nos pavimentos.
 
 - **Ctrl+C** no projeto A, trocar para o B, **Ctrl+V** no cursor, como o Ctrl+V de hoje.
-- **Colar alinhado ▸ No mesmo lugar** (o «Paste Aligned ▸ Same Place» do Revit) e **Nos pavimentos escolhidos**.
+- **Colar alinhado ▸ No mesmo lugar** (o «Paste Aligned ▸ Same Place» dos programas BIM profissionais) e **Nos pavimentos escolhidos**.
 - **A área de transferência guarda o projeto de origem e os ids.** Ao colar, lê o projeto estacionado. Se ele já
   foi fechado, o rodapé diz que a cópia se perdeu.
 - **Paredes, lajes, coberturas, pilares, vigas, escadas, guardas e mobiliário** vêm com:
@@ -312,7 +312,7 @@ Entre projetos: Ctrl+V ou Colar no mesmo lugar, e depois Repetir nos pavimentos.
 - **Pavimentos:** cada elemento vai para o pavimento do B com o mesmo nome. Não havendo, vai para o de cota igual e,
   por fim, para o pavimento ativo, com aviso.
 - **Esboços e linhas** copiam-se como hoje. Ambientes e cotas: só os ambientes. As cotas ficam para depois, como as
-  anotações do Revit, que pedem vista de destino.
+  anotações dos programas BIM profissionais, que pedem vista de destino.
 - **Testes:**
   - copiar uma parede com janela de A para B, no cursor e no mesmo lugar;
   - o tipo repetido;
@@ -333,7 +333,7 @@ projeto»), não no «Editar tipo».
 - Na Biblioteca, uma secção **«Projetos abertos»** com os componentes e os grupos de cada um, com miniatura.
   - Um clique coloca no projeto da frente (como os componentes de um ficheiro hoje, `append_components`).
   - **«Carregar no projeto»** só traz o tipo, sem colocar.
-- Pela página dos tipos, **Editar tipo ▸ Carregar em ▸ (projeto aberto)**, como o «Load into Project» do Revit,
+- Pela página dos tipos, **Editar tipo ▸ Carregar em ▸ (projeto aberto)**, como o «Load into Project» dos programas BIM profissionais,
   para mandar um tipo feito aqui para outro projeto aberto.
   - Esta é a única escrita no projeto que está para trás.
   - É feita trazendo-o à frente por um instante, para respeitar o ponto 2.3.
@@ -350,7 +350,7 @@ projeto»), não no «Editar tipo».
 - **Trabalhos a meio.** Leitura de IFC, render, cálculo das redes e `run_busy`: não se troca de projeto nem se fecha
   enquanto correm.
 - **Modelo partilhado (Colaborar).** As reservas são por projeto. Fechar um projeto partilhado com reservas pergunta
-  se as devolve, como o «Sincronizar e fechar» do Revit.
+  se as devolve, como o «Sincronizar e fechar» dos programas BIM profissionais.
 - **Testes antigos** que dependem de «Novo» substituir o projeto: o gui_smoke abre e cria muitos projetos seguidos.
   - Com o passo 2, cada Novo acrescentaria um projeto.
   - O `gui_smoke` passa a fechar o projeto de cada percurso no fim (`close_all`) para começar sempre limpo.

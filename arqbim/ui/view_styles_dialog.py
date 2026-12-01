@@ -1,4 +1,4 @@
-"""(0.315) View ▸ View styles…: the view styles (model/view_styles.py), as Revit's visual styles and graphic display
+"""(0.315) View ▸ View styles…: the view styles (model/view_styles.py), as professional BIM programs' visual styles and graphic display
 options — the program's (fixed: duplicated to be changed) and the project's, made, named, duplicated, changed and
 deleted. Each: how the faces are seen, their colours, the edges and how thick, the sun's shadows, the materials'
 surface patterns and transparency, what is cut. One undo step when closed with OK (the window: on accepted)."""
@@ -77,7 +77,7 @@ class CategoryHatches(QtWidgets.QDialog):
 
 
 class ElementHatches(QtWidgets.QDialog):
-    """(0.331) Some elements' hatches in one view, as Revit's «Override graphics in view ▸ by element»: their cut and
+    """(0.331) Some elements' hatches in one view, as professional BIM programs' «Override graphics in view ▸ by element»: their cut and
     their surface — each a foreground and a background pattern with its colour (none: their category's, their
     materials'). «Repor» puts theirs back (entry() is then None). current: the hatches they all have (None: none, or
     not the same); own: some of them have hatches of their own here (Repor is offered)."""

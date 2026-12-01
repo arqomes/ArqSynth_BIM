@@ -55,7 +55,7 @@ class SketchObject:
         self.mesh = mesh
         # A component being edited: {"type", "guid", "name", "storey", "component"} (see model.bim.edit_component)
         self.component = dict(component) if component else None
-        # (0.373) Loose lines that are one curve (an arc, a freehand line, a Bézier curve), picked whole as SketchUp's:
+        # (0.373) Loose lines that are one curve (an arc, a freehand line, a Bézier curve), picked whole as in 3D modelling programs:
         # {"kind": "arc" | "freehand" | "bezier" | "curve", …its own data in the sketch's frame} (core/curves.py)
         self.curve = copy.deepcopy(curve) if curve else None
 
@@ -1005,7 +1005,7 @@ class Document:
         return self._views_command(_label("cmd.view_props"), change)
 
     def set_element_hatches(self, view, guids, entry):
-        """(0.331) Some elements' hatches in a view, as Revit's «Override graphics in view ▸ by element»: entry (cut
+        """(0.331) Some elements' hatches in a view, as professional BIM programs' «Override graphics in view ▸ by element»: entry (cut
         foreground, cut background, surface foreground, surface background), each (pattern, colour) or None; None (or
         all four None): back to their category's and materials'. The view's own property, one undo step; False if
         unchanged."""
@@ -1021,7 +1021,7 @@ class Document:
 
     def hide_in_view(self, view, keys, hide=True):
         """(0.585) Elements (GlobalIds) and views' symbols (view_templates.mark_key) hidden in one view — or shown again
-        (hide False; keys None: all of them) —, as Revit's «Hide in view»: not drawn there, on screen nor on paper. The
+        (hide False; keys None: all of them) —, as professional BIM programs' «Hide in view»: not drawn there, on screen nor on paper. The
         view's own property, one undo step; False if unchanged."""
         kept = set(self.view_settings(view).hide)
         if hide:
@@ -1732,7 +1732,7 @@ class Document:
 
     def _put(self, obj):
         if getattr(obj, "is_bim", False) and getattr(self, "ifc", None) is not None:
-            try:                                  # (0.555) a free-form surface: drawn smooth, as Revit's
+            try:                                  # (0.555) a free-form surface: drawn smooth, as in professional BIM programs
                 kind = self.ifc.kind_of(obj.id)
                 if kind == "param_surface" and hasattr(obj.mesh, "soften"):
                     obj.mesh.soften(FREEFORM_SOFT_DEG)

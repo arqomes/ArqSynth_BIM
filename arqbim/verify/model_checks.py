@@ -1,4 +1,4 @@
-"""(0.431) The model's own warnings (Aprender com o Hestia, passo 5 — and the commonest of Revit's): what is wrong with
+"""(0.431) The model's own warnings (Aprender com o open-source BIM programs, passo 5 — and the commonest of professional BIM programs'): what is wrong with
 the model itself, not with a law — walls drawn over each other, the same element twice in the same place, a room no
 longer closed by its walls. Checked by the Verifier like any rule (the pack «Modelo», regulamentos/_geral/modelo.json,
 always on): in the footer's count, the panel (Ir para, Exceção… with its note), the verification sheet."""
@@ -113,7 +113,7 @@ def enclosed(ctx, room_id):
 
 def sharing(ctx, room_id):
     """How many other rooms (inside ones) are in the same closed region as this one — a wall between them taken away
-    (Revit's «multiple rooms in the same enclosed region»)."""
+    (professional BIM programs' «multiple rooms in the same enclosed region»)."""
     room = ctx.facts.rooms.get(room_id)
     if room is None:
         return None

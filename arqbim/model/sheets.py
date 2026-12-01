@@ -102,7 +102,7 @@ class Sheet:
 
     @property
     def kind(self):
-        """(0.470) Its type, as Revit's title block types: its paper, how it stands, its title block's template."""
+        """(0.470) Its type, as professional BIM programs' title block types: its paper, how it stands, its title block's template."""
         return self.paper, bool(self.portrait), self.template
 
 
@@ -222,7 +222,7 @@ CELLS = {
 
 # (0.472, the owner: «um botão editar o carimbo… de forma personalizada de acordo com a sua empresa») the company's own
 # title block («custom»); (0.473, the owner: «se o carimbo pudesse abrir na tela e o utilizador usar as ferramentas de
-# desenhos e inserir os campos… maior liberdade criativa») drawn by hand on the sheet itself, as Revit's title block
+# desenhos e inserir os campos… maior liberdade criativa») drawn by hand on the sheet itself, as professional BIM programs' title block
 # family in its editor: lines, rectangles, texts, pictures (the logo) and fields — a field a box that shows one of each
 # sheet's texts (the project, the drawing, its number, the scale, the date…). Each item's two points ("pts") are mm from
 # the border's inside corner, bottom right (to the left and up: negative), so the title block keeps to that corner on

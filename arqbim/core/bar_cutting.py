@@ -1,4 +1,4 @@
-"""(0.501) Cutting the pieces out of stock bars — DetailCraft's nest: first fit, longest piece first, into bars of the
+"""(0.501) Cutting the pieces out of stock bars — steel detailing programs' nest: first fit, longest piece first, into bars of the
 stock length (12 m, or 6 m), each cut losing the saw's width; what is left of a bar 500 mm or more counted as an
 offcut to use again, the rest as waste. Pure Python."""
 

@@ -1,5 +1,5 @@
 """(0.501) DSTV NC1 — the file the steel fabricators' saws and drills read, one per piece mark (DSTV-NC, the German
-steel construction association's standard, as DetailCraft writes it): the ST block (the piece: order, drawing, phase,
+steel construction association's standard, as a steel detailing program writes it): the ST block (the piece: order, drawing, phase,
 mark, grade, how many, its section and its code, its length and the section's sizes, kg/m, the paint surface per
 metre, the cut angles of its web and flanges at each end), BO (its holes: face, x, y, diameter), AK (a plate's
 outline) and EN. Lengths in mm, two decimals; angles in degrees. Pure Python."""
@@ -49,7 +49,7 @@ def nc1(header, holes=(), contour=None, marking=None):
 
 
 def parse(text):
-    """An NC1 read back (DetailCraft reads them too): {"ST": [values], "BO": [(face, x, y, d)], "AK": [(x, y)]}."""
+    """An NC1 read back (a steel detailing program reads them too): {"ST": [values], "BO": [(face, x, y, d)], "AK": [(x, y)]}."""
     out, block = {"ST": [], "BO": [], "AK": [], "SI": []}, None
     for raw in text.splitlines():
         line = raw.strip()

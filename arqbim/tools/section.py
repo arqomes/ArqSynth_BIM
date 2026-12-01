@@ -1,5 +1,5 @@
 """Section tool (Phase 3, step 2): draw the section line on the storey with two clicks
-(inferences work as for walls), then click on the side to look at — as in ArchiCAD. The
+(inferences work as for walls), then click on the side to look at — as in professional BIM programs. The
 view becomes that section: everything on the near side is taken away, what the plane cuts
 is filled dark, all storeys are shown. F8 (or another view) goes back to 3D; View ▸ Last
 section (F5) comes back to it."""

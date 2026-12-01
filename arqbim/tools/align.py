@@ -1,7 +1,7 @@
-"""Align (0.107), as Revit's AL: a click on a reference — a grid axis, an edge, or a face of a wall — then on a
+"""Align (0.107), as professional BIM programs' AL: a click on a reference — a grid axis, an edge, or a face of a wall — then on a
 face of a wall or a column parallel to it: the element moves across until that face lies on the reference (the
 walls joined to it follow). (0.332) Or, the second click on a line of a surface pattern (a tile's joint, a brick
-course — lit under the mouse, as Revit's): the pattern moves on its face until that line lies on the reference, or
+course — lit under the mouse, as in professional BIM programs): the pattern moves on its face until that line lies on the reference, or
 turns about where the two meet when they are not parallel; kept in the element (ifc/pattern_align.py). The reference
 stays for the next ones; the right button or Esc lets it go.
 
@@ -9,7 +9,7 @@ stays for the next ones; the right button or Esc lets it go.
 projeto») Any element: the reference and what is aligned may be any edge or line under the mouse — a loose line, a
 slab's or a floor's edge, a roof's, a piece of furniture's… — or, a click inside an element, its edge nearest the
 mouse (for what is aligned: the nearest one parallel to the reference, lit). A loose line moves alone (the lines
-joined to it stretch, as Revit's); a door or a window slides along its wall; any other element moves whole."""
+joined to it stretch, as in professional BIM programs); a door or a window slides along its wall; any other element moves whole."""
 
 import math
 

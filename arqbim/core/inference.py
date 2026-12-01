@@ -1,10 +1,10 @@
-"""Inference engine (SketchUp-style snaps).
+"""Inference engine (modelling-program-style snaps).
 
 Finds what the cursor is "on": an endpoint, a midpoint, the origin, an edge or
 a face. Pure numpy: the screen projection is passed in as a function, so the
 engine is testable without a window or GPU.
 
-Priority (as in SketchUp): endpoint > intersection > midpoint > origin >
+Priority (as in 3D modelling programs): endpoint > intersection > midpoint > origin >
 where two edges under the cursor cross (0.60) > on edge > on guide > on face.
 Points hidden behind the face under the cursor are ignored. Guide lines (Tape
 Measure) take part: the cursor snaps along them and to their intersections
@@ -388,7 +388,7 @@ def _within(p, a, u, tol=1e-6):
 
 
 def square_inference(du, dv, tolerance=0.03):
-    """SketchUp's 'square' inference: snap the second side to the first when
+    """3D modelling programs' 'square' inference: snap the second side to the first when
     they differ by less than `tolerance` (relative). Returns (du, dv, snapped)."""
     a, b = abs(du), abs(dv)
     if a > 1e-9 and b > 1e-9 and abs(a - b) <= tolerance * max(a, b):

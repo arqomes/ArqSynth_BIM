@@ -1,6 +1,6 @@
-"""Arc tool (0.373, SketchUp's 'A' — the owner: «preciso de ferramenta de arco nesse grupo»).
+"""Arc tool (0.373, 3D modelling programs' 'A' — the owner: «preciso de ferramenta de arco nesse grupo»).
 
-- Two points (the default, SketchUp's 2-point arc): a click where it starts, a click where it ends (the snaps and
+- Two points (the default, 3D modelling programs' 2-point arc): a click where it starts, a click where it ends (the snaps and
   alignments, or the chord's length typed), then the mouse pulls its bulge out — it clicks into a half circle and
   into the arc tangent to the line it starts from —; a click, or the bulge typed ("0,5"), or its radius ("2r").
 - Centre: a click at the centre, a click where it starts (its radius), then the angle it turns (15° steps; typed).
@@ -8,7 +8,7 @@
 - Sector: as Centre, closed by its two radii into a face (a pie).
 The number of pieces is on the contextual bar ("12s" typed right after an arc changes it). On a sketch's face, an arc
 from its outline to its outline divides it; one that closes an outline with lines drawn before makes the face, as
-SketchUp's. The arc is picked whole and stays an arc (its radius, angle and pieces in its Properties); a value typed
+3D modelling programs'. The arc is picked whole and stays an arc (its radius, angle and pieces in its Properties); a value typed
 right after it corrects it."""
 
 import math
@@ -32,7 +32,7 @@ MODES = ("two", "centre", "three", "pie")
 SEGMENTS = (0, 6, 8, 12, 16, 24, 32, 48)          # 0: by its angle (a piece every 15°)
 SNAP_PX = 10                # the bulge this near a half circle / the tangent arc (on the screen): taken
 MIN_SIZE = 0.001
-SNAPPED_COLOURS = {"half": (0.80, 0.10, 0.70, 1.0),            # magenta: a half circle (as SketchUp's)
+SNAPPED_COLOURS = {"half": (0.80, 0.10, 0.70, 1.0),            # magenta: a half circle (as in 3D modelling programs)
                    "tangent": (0.00, 0.65, 0.80, 1.0)}         # cyan: tangent to the line it starts from
 
 
@@ -68,7 +68,7 @@ class ArcTool(Tool):
     # ------------------------------------------------------------ bar
 
     def options(self):
-        return [draw_option("arc"),                         # (0.450: the drawing tools, as Revit's «Draw» panel)
+        return [draw_option("arc"),                         # (0.450: the drawing tools, as professional BIM programs' «Draw» panel)
                 Option("mode", t("ctx.arc_mode"), "choice", self.mode, tuple((m, t("arcmode." + m)) for m in MODES)),
                 Option("segments", t("ctx.arc_segments"), "choice", self.segments,
                        tuple((s, t("arcseg.auto") if s == 0 else str(s)) for s in SEGMENTS))]

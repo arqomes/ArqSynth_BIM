@@ -1,5 +1,5 @@
 """A 3D space frame solved by its stiffness matrix (0.165, Phase 9, step 3) — the ArqSynth Modeler's
-calc_space_frame (Phase 16A), its algorithm kept, without Blender: six degrees of freedom a node (ux, uy, uz, rx, ry,
+calc_space_frame (Phase 16A), its algorithm kept, without 3D modelling programs: six degrees of freedom a node (ux, uy, uz, rx, ry,
 rz); members with their section (A, Iy, Iz, J), turned by an orientation; loads spread along members (global, kN/m)
 and on nodes; supports fixed or springs; the floors as rigid diaphragms (ux, uy, rz of their nodes tied to one);
 several load cases solved with one factorisation, in symmetric band storage (500 members stay practical); results

@@ -1,4 +1,4 @@
-"""(0.597) A stopwatch on every step of one edit — the measuring rule of the Hestia study (docs/PLANO-ESTRUTURA-FLUIDA.md).
+"""(0.597) A stopwatch on every step of one edit — the measuring rule of the open-source BIM programs study (docs/PLANO-ESTRUTURA-FLUIDA.md).
 
 Document.execute / undo / redo open a record (`begin`) and close it (`end`); the steps timed meanwhile — each follow-up
 of IfcCommand.do, the triangulation, each listener of the document (the 3D view, the window's panels) and the methods

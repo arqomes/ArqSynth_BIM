@@ -111,7 +111,7 @@ def _type_name(spec):
 
 
 GROUP = QtCore.Qt.ItemDataRole.UserRole + 7     # (0.185) a group's row (left out when nothing went in it)
-# (0.396) an element's groups in this order (Revit's: what is edited first, who it is after), whatever order made in
+# (0.396) an element's groups in this order (professional BIM programs': what is edited first, who it is after), whatever order made in
 GROUP_ORDER = ("props.g.parameters", "props.g.slope", "props.g.framing", "props.g.materials", "props.g.identity",
                "props.g.phase", "props.g.ifc")
 DIVIDER_DEFAULT, DIVIDER_LEAST, DIVIDER_MOST = 0.5, 0.25, 0.75   # the names' column: its share of the panel at most
@@ -122,7 +122,7 @@ ARROW = 14                      # (0.659) px at the right of a list's row for it
 
 
 class _LazyTree(QtWidgets.QTreeWidget):
-    """(0.659, as Revit's) The rows' text fields and lists made but not put in the tree: the row shows the value as
+    """(0.659, as in professional BIM programs) The rows' text fields and lists made but not put in the tree: the row shows the value as
     text — a list with its «▾» —, and the field is put there when the row is clicked (ui: PropertiesPanel.eventFilter)
     or when someone asks for it (_Editors, attach_all). Putting a field in a tree is what an element's panel cost —
     ~23 of them, 0,6 ms each, and the panel's layout and painting with them; most are never clicked.
@@ -397,7 +397,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self.quick = quick
         self.setObjectName("quick_properties" if quick else "properties")
         self.tree = _LazyTree()
-        # (0.659) the fields put in their rows when clicked, as Revit's — not the quick edit's, made to be typed in
+        # (0.659) the fields put in their rows when clicked, as in professional BIM programs — not the quick edit's, made to be typed in
         self.tree.lazy = not quick
         self.tree.setColumnCount(2)
         self.tree.setHeaderHidden(True)
@@ -411,7 +411,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self.tree.setAlternatingRowColors(True)
         self.tree.setExpandsOnDoubleClick(False)
         # (0.396) the names' column as wide as its longest name, at most the share of the panel its divider was
-        # dragged to (Revit's); a longer name, a longer value: in two lines, never cut ("…"); the groups folded by
+        # dragged to (professional BIM programs'); a longer name, a longer value: in two lines, never cut ("…"); the groups folded by
         # hand stay folded (remembered)
         self.tree.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Interactive)
         self.tree.header().setStretchLastSection(True)
@@ -504,7 +504,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                                    (combo is None or self.header_sub.text() != combo.currentText()))
 
     def _set_type_combo(self, combo, picture):
-        """(0.313) The type's list on top, under the name — as Revit's Type Selector —, its miniature beside it."""
+        """(0.313) The type's list on top, under the name — as professional BIM programs' Type Selector —, its miniature beside it."""
         self._drop_type_combo()
         self.type_combo = combo
         # (0.476) as wide as a few words — a long type's name whole in the open list only: «A3 horizontal · Completo»
@@ -520,7 +520,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def _header_button(self, action, text, tip, clicked, into=None):
         """(0.432, the owner: «coloque o editar tipo abaixo da aba do tipo») A button on top, right under the type's
-        list — «Editar tipo…» —, as Revit's «Edit Type» under its Type Selector (no more a row of its own in the
+        list — «Editar tipo…» —, as professional BIM programs' «Edit Type» under its Type Selector (no more a row of its own in the
         Identification group); `into`: a row of them (put on top by _header_add)."""
         button = QtWidgets.QPushButton(text)
         button.setObjectName("props_edit_type")
@@ -577,7 +577,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             item.setForeground(col, QtGui.QBrush(QtGui.QColor(colours["group_text"])))
         item.setToolTip(0, t("props.group_tip"))
         item.setData(0, GROUP, True)
-        # (0.396) an element's groups in Revit's order — what is edited first (constraints and dimensions, materials),
+        # (0.396) an element's groups in professional BIM programs' order — what is edited first (constraints and dimensions, materials),
         # then who it is (identification), its phase, its IFC data —, whatever the order they are made in: each put
         # before the first one made that comes after it (put in place now: moving a group later would lose its
         # editors)
@@ -1075,7 +1075,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def _by_type_row(self, key, value, guid):
         """(0.430) A value that comes from the element's type: written with a «tipo» tag beside it — a click on the tag
-        opens the type in the type editor (Editar tipo), as the Hestia's. (Its row's text: «0,20 m (do tipo)».)"""
+        opens the type in the type editor (Editar tipo), as the open-source BIM programs'. (Its row's text: «0,20 m (do tipo)».)"""
         item = self._row(key, t("props.by_type", v=value))
         spec = getattr(self, "_current_type", None)
         if spec is None:
@@ -1172,7 +1172,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
     MANY_SKIP = {"name", "mark"}    # one for each element: not given to many at once
 
     def _show_many(self, doc, ids):
-        """Several elements, as in Revit: on top, what they are — all of them or one category (a list, when they
+        """Several elements, as in professional BIM programs: on top, what they are — all of them or one category (a list, when they
         are of more than one) —, and the properties they have in common: a value they share shown, one that
         differs left blank (a box half ticked). A change made here goes to every one of them (on_edit_many), as
         one undo step. Their name, their GlobalId and the buttons that work on one element are left out."""
@@ -1417,7 +1417,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def show_dimensions(self, doc, dims, plane):
         """(0.193) Dimensions selected: their value (one alone), and their dimension type — the project's style, or
-        one of its types —, changed here for all of them. (0.405, as Revit's) The type on top, in its list (the Type
+        one of its types —, changed here for all of them. (0.405, as in professional BIM programs) The type on top, in its list (the Type
         Selector), «Editar tipo…» beside its properties; the string's: its values (one alone: typed, the element at
         its far end moves), IG, its words (a text over a value alone, a prefix, a suffix, words over and under), the
         values put back in their place; its text's window, references added."""
@@ -1430,7 +1430,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         names = dims_model.type_names(doc.dim_style)
         styles = {d.style if d.style in names else "" for d in dims}
         current = styles.pop() if len(styles) == 1 else None
-        combo = QtWidgets.QComboBox()                   # (the type on top, as Revit's Type Selector)
+        combo = QtWidgets.QComboBox()                   # (the type on top, as professional BIM programs' Type Selector)
         combo.setObjectName("props_type")
         combo.setToolTip(t("ctx.dim_type"))
         choices = [(t("dimtype.project"), "")] + [(n, n) for n in names]
@@ -1456,7 +1456,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         unit = style.get("unit", "m")
         if one is not None and lengths:
             movable = [r for r in one.refs if r is not None and doc.get(r[0]) is not None]
-            if movable:                                  # (typed: the element at its far end moves, as Revit's)
+            if movable:                                  # (typed: the element at its far end moves, as in professional BIM programs)
                 self._length_editor(t("props.dim_value"), lengths[0], "dim_value", one)
             else:
                 self._row(t("props.dim_value"), "{} {}".format(dims_model.text(lengths[0], decimal_sep(), style),
@@ -1467,7 +1467,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                                                                  unit)), bold=True)
         if linear:
             self._check_row(t("props.dim_eq"), "dim_eq", list(linear), all(d.eq for d in linear))
-            # (0.595) Revit's padlock, for the pieces chosen (on the screen: one beside each piece)
+            # (0.595) professional BIM programs' padlock, for the pieces chosen (on the screen: one beside each piece)
             self._check_row(t("props.dim_lock"), "dim_lock", list(linear), all(d.lock is not None for d in linear))
         self._begin(t("props.g.dim_text"))
         notes = [d.note or {} for d in linear] or [{}]
@@ -1591,7 +1591,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
     # ------------------------------------------------------------ the view shown (nothing selected)
 
     def show_view(self, doc, view, label, classes):
-        """The properties of the view shown, as Revit's with nothing selected: its name (a section's
+        """The properties of the view shown, as professional BIM programs' with nothing selected: its name (a section's
         can be changed), its view template, and what it shows — for that view alone, or, with a
         template, the template's (read only). `classes`: () -> the IFC classes in the model (asked
         for when the Visibility window opens)."""
@@ -1617,7 +1617,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         if kind in ("plan", "section", "elevation"):       # (0.315) a drawing's: none — lines, as always — or one
             self._choice_combo(t("props.view_style"), "view_style", view,
                                [(t("props.view_style.none"), None)] + styles, s.drawn_style)
-        # (0.590) Revit's «Opções de exibição gráfica: Editar…» — its window (the light, the shadows, the background…)
+        # (0.590) professional BIM programs' «Opções de exibição gráfica: Editar…» — its window (the light, the shadows, the background…)
         item = self._row(t("props.view_graphics"), "")
         button = QtWidgets.QPushButton(t("props.view_graphics_edit"))
         button.setToolTip(t("props.view_graphics_tip"))
@@ -1691,7 +1691,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def show_sheet(self, doc, sheet, number, kinds, project=""):
         """(0.470, the owner: «A edição do tipo da folha e propriedades devem ficar na coluna de propriedade. E a edição
-        numa janela própria que abre como no revit») A sheet's properties, as Revit's with a sheet chosen: its type on
+        numa janela própria que abre como nos programas BIM profissionais») A sheet's properties, as professional BIM programs' with a sheet chosen: its type on
         top — its paper, how it stands, its title block (kinds: [(label, (paper, portrait, template))]) — with
         «Editar tipo…» under it (the type's own window); its number (blank: its place among the sheets, `number`),
         its name, its sets, its revisions, its views; what its title block shows of the project (the same on every
@@ -2151,7 +2151,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                                                                         0 < abs(v) <= 360 else None)(parse_angle(s)))
                 self._text_editor(t("props.arc_segments"), str(curve.get("segments")), "arc_segments", obj.id,
                                   parse=lambda s: int(s) if s.strip().isdigit() and int(s) >= 2 else None)
-            elif curve.get("kind") == "ellipse":         # (0.458) its two half-axes and pieces, as Revit's radii
+            elif curve.get("kind") == "ellipse":         # (0.458) its two half-axes and pieces, as professional BIM programs' radii
                 scale = float(np.linalg.norm(obj.matrix[:3, 0]))
                 _c, a, b = curves.ellipse_axes(curve)
                 self._length_editor(t("props.ellipse_axis"), float(np.linalg.norm(a)) * scale, "ellipse_axis", obj.id)
@@ -2214,7 +2214,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         shown = current                             # (its miniature: a variant's the mirror image of its type's)
         if current is not None and base != (info["type"] or "") and kind in ("door", "window"):
             shown = catalog.with_design(current, core_joinery.mirrored(catalog.design_of(current)))
-        # (0.313) on top, under its name, as Revit's Type Selector: the types with their miniatures
+        # (0.313) on top, under its name, as professional BIM programs' Type Selector: the types with their miniatures
         combo = type_thumbs.TypeCombo()
         combo.setObjectName("props_type")
         combo.setToolTip(t("props.type"))
@@ -2262,7 +2262,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
     def _element_type_editor(self, doc, kind, guid):
         """(0.414, the owner: «quero todos os elementos IFC tenham tipo, guardado e aplicado a outros elementos») On
-        top, as Revit's Type Selector, the types saved for its kind — one chosen is put on it (on all of them, several
+        top, as professional BIM programs' Type Selector, the types saved for its kind — one chosen is put on it (on all of them, several
         chosen) —, «(sem tipo)» first; under it «Guardar como tipo…» (a new type from it) and «Atualizar o tipo»
         (its changes taken to its type and to the other elements of it)."""
         current = doc.ifc.element_type_of(guid)
@@ -2489,7 +2489,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         self.tree.setItemWidget(item, 1, box)
 
     def _constraint_rows(self, doc, info, guid, height_action):
-        """A wall's or column's base and top, as Revit's (0.73): base storey and offset; top — not connected
+        """A wall's or column's base and top, as professional BIM programs' (0.73): base storey and offset; top — not connected
         (its height typed) or up to a storey, with an offset (its height follows)."""
         c = info.get("constraints")
         height = info["params"]["height"]
@@ -2588,7 +2588,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                 value = float(p.get(k) or 0.0)
                 self._text_editor(label, "{:g}".format(value).replace(".", sep), "connection." + k,
                                   guid, parse=number(k), least=0.0)
-        item = self._row(t("props.connection_equal"), "")             # (0.505) DetailCraft's «copy to equal nodes»
+        item = self._row(t("props.connection_equal"), "")             # (0.505) steel detailing programs' «copy to equal nodes»
         button = QtWidgets.QPushButton(t("props.connection_equal_button"))
         button.setToolTip(t("props.connection_equal_tip"))
         button.clicked.connect(lambda _c=False: self._emit("connection_equal", guid, True))
@@ -2706,7 +2706,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             self._row(t("props.type"), info["type"])
         storeys = doc.storeys() if hasattr(doc, "storeys") else []
         if obj is not None and obj.storey and len(storeys) > 1 and kind not in ("door", "window"):
-            # (0.527) its storey chosen here, as Revit's Level: it goes up / down by the levels' difference
+            # (0.527) its storey chosen here, as professional BIM programs' Level: it goes up / down by the levels' difference
             self._choice_combo(t("props.storey"), "change_storey", guid,
                                [(name, g) for g, name, _z in reversed(storeys)], obj.storey)
             self.editors["change_storey"].setObjectName("props_storey")
@@ -3471,7 +3471,7 @@ class AddPropertyDialog(QtWidgets.QDialog):
 
 
 class VisibilityDialog(QtWidgets.QDialog):
-    """Which categories a view shows (Revit's Visibility/Graphics): a list to tick, OK / Cancel."""
+    """Which categories a view shows (professional BIM programs' Visibility/Graphics): a list to tick, OK / Cancel."""
 
     def __init__(self, parent, label, classes, hidden):
         super().__init__(parent)

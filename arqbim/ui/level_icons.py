@@ -1,5 +1,5 @@
 """(0.465, the owner: «colocar opções visuais em vez de texto») The levels' look chosen by pictures, not words: a row
-of small buttons for each of its settings — the line (dash-dot, dashed, dotted, continuous, at its ends), the end (Revit's
+of small buttons for each of its settings — the line (dash-dot, dashed, dotted, continuous, at its ends), the end (professional BIM programs'
 quartered circle, a square, a triangle, none), at which end, the words (their layout), the colour (swatches) —, each
 drawn as it will look; the words are their tooltips. IconChoice behaves as the list it replaces (currentData,
 findData, setCurrentIndex, currentIndexChanged), so the panel's code and its tests stay as they were."""
@@ -105,7 +105,7 @@ def ends_icon(kind):
 
 
 def label_icon(kind):
-    """The words' layout round the line: «+3,00 Piso», «PISO | +3,00», the name over and the level under (Revit's), or
+    """The words' layout round the line: «+3,00 Piso», «PISO | +3,00», the name over and the level under (professional BIM programs'), or
     the level over and the name under — in small letters."""
     pm, p = _canvas(W + 12, H + 6)
     ink, y = _ink(), (H + 6) / 2

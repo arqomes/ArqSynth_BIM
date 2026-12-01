@@ -4,7 +4,7 @@ height, volume); its finishes in Pset_SpaceCoveringRequirements (floor, walls, c
 
 A room keeps the point it was made from (ArqSynth_Parametros: SalaX, SalaY): when the walls or columns of its
 storey change, its plan is found again from that point (update_spaces, at the end of the same command) — as
-Revit's rooms follow their bounding walls."""
+Professional BIM programs' rooms follow their bounding walls."""
 
 import numpy as np
 

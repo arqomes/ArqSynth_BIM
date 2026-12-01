@@ -1,6 +1,6 @@
 """(0.371) The model as USDZ — Pixar's Universal Scene Description in its zipped package: what an iPhone or an iPad
 opens on its own (AR Quick Look: the model on the table, or in the room at its true size; pinched, smaller) and what
-Apple's Reality Composer, NVIDIA's Omniverse, Blender, Houdini… read. The same elements and materials as the GLB
+Apple's Reality Composer, NVIDIA's Omniverse, 3D modelling programs, Houdini… read. The same elements and materials as the GLB
 (gltf_export.gather): the model ▸ storey ▸ category ▸ element prims, named as the program shows them (their display
 names; their prim names made valid identifiers), each element's data in its customData — GlobalId, IFC class, type,
 storey —; a mesh an element's material, flat (each triangle its own three corners and its normal), never subdivided;

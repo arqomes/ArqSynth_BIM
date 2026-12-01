@@ -1,4 +1,4 @@
-"""(0.402) Dimensions edited as Revit's (the owner, 2026-11-05: «a cotação manual precisa ser como no Revit»): a
+"""(0.402) Dimensions edited as professional BIM programs' (the owner, 2026-11-05: «a cotação manual precisa ser como nos programas BIM profissionais»): a
 dimension string is chosen whole; its line is dragged off or nearer (all its pieces together); a value's text dragged
 apart; a witness line taken to another reference; a witness line deleted (its two pieces become one) or references
 added; «IG» makes its pieces equal (the walls, doors and windows in its middle moved) and writes «IG»; a value typed
@@ -88,7 +88,7 @@ def line_normal(doc, dim, plane):
 def move_line(doc, dims, delta, plane, label, base=None):
     """The string's line moved by `delta` (3D) across itself — all its pieces together. (0.596) With `base` (the point
     taken), every piece goes onto the one line through base + delta — a string whose pieces had drifted apart (each one
-    hung on its own element, one of them moved) is put in line again, as Revit's always is — and all hang on one
+    hung on its own element, one of them moved) is put in line again, as professional BIM programs' always is — and all hang on one
     element (dimensions.string_hold)."""
     delta = np.asarray(delta, dtype=float)
     _along, across = line_normal(doc, dims[0], plane)
@@ -171,7 +171,7 @@ def move_witness(doc, dims, index, point, ref, label):
 
 
 def remove_witness(doc, dims, index, label):
-    """A witness line deleted, as Revit's: the two pieces on each side of it become one; at an end of the string, the
+    """A witness line deleted, as in professional BIM programs: the two pieces on each side of it become one; at an end of the string, the
     piece there goes. A string of one piece is left as it is (False)."""
     found = witness_points(doc, dims)
     if len(dims) < 2 or not 0 <= index < len(found):
@@ -204,7 +204,7 @@ def measured(doc, dim):
 
 
 def set_lock(doc, dims, on, label):
-    """Revit's padlock: the pieces keep their length now (on), or no longer. One undo step."""
+    """professional BIM programs' padlock: the pieces keep their length now (on), or no longer. One undo step."""
     changes = []
     for d in dims:
         value = measured(doc, d) if on else None
@@ -242,7 +242,7 @@ def witness_line(doc, dims, index, plane):
 
 
 def edit_string(doc, old, new, label):
-    """(Revit's «Editar linhas de chamada») A string made again from its references, one added or taken away: `new`
+    """(professional BIM programs' «Editar linhas de chamada») A string made again from its references, one added or taken away: `new`
     (Dimension, one chain) in place of `old` — a piece between the same two points is kept as it was (its padlock, its
     words, its value's place), the others are new (in the old string's chain and type). One undo step. The string now."""
     def span(d, points=None):

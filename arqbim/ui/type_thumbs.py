@@ -1,4 +1,4 @@
-"""(0.313) Each type's miniature, as Revit's Type Selector shows its preview, and the list that picks a type by it:
+"""(0.313) Each type's miniature, as professional BIM programs' Type Selector shows its preview, and the list that picks a type by it:
 
 - a door / window: its design in elevation (core.joinery's pieces in their materials' colours, how its leaves open);
 - a wall: its layers in section, side by side (the outside on the left), each in its material's colour and hatch;
@@ -224,7 +224,7 @@ def _hollow(p, spec, size):
 
 
 class TypeCombo(QtWidgets.QComboBox):
-    """(0.313) A list of types with their miniatures, large, as Revit's Type Selector: on the button the chosen one's
+    """(0.313) A list of types with their miniatures, large, as professional BIM programs' Type Selector: on the button the chosen one's
     name (and a small miniature); open, each type's picture and its name."""
 
     def __init__(self, parent=None):

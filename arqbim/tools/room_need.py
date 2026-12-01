@@ -1,6 +1,6 @@
 """(0.475, the owner: «Para inserir uma área, pode selecionar e colocar no ambiente com clique, ou pegar e arrastar e
 largar no ambiente») A line of the Programme panel clicked: this tool places it — a click inside walls makes that room
-there (or names the room there), as Revit's «Place Room» with a room of its list; the room it would be is shown under
+there (or names the room there), as professional BIM programs' «Place Room» with a room of its list; the room it would be is shown under
 the mouse with its area against the one wanted (green: enough, orange: short). After it, the next line of the storey
 still to place is taken, until Esc (back to Selecionar)."""
 

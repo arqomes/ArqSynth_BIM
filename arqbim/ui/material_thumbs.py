@@ -1,5 +1,5 @@
-"""(0.468) A material's picture as the Materials panel shows it — a cube, as SketchUp's Materials panel, or a sphere, as
-D5 Render's — lit by a sun and a sky: its base colour or picture (else its surface pattern over its shading colour),
+"""(0.468) A material's picture as the Materials panel shows it — a cube, as 3D modelling programs' Materials panel, or a sphere, as
+Render programs' — lit by a sun and a sky: its base colour or picture (else its surface pattern over its shading colour),
 its relief (normal map, or height map), how rough and how metallic, its clear coat, a cloth's sheen, a clear one over a
 chequer, a light one shining. NumPy: each a few milliseconds; the pictures read once each (made smaller).
 

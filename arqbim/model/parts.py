@@ -1,9 +1,9 @@
-"""Faces of sketches picked alone (0.310, SketchUp's click on a face): Delete takes them out, Move / Rotate move or
+"""Faces of sketches picked alone (0.310, 3D modelling programs' click on a face): Delete takes them out, Move / Rotate move or
 turn just them — the faces beside them stretch. One undo step each.
 
 `parts` is the viewport's face_selection: {obj_id: (frozenset of face indices, with their edges)}.
 
-(0.373) Loose lines picked alone (SketchUp's click on an edge): `lines` is the viewport's line_selection — {obj_id:
+(0.373) Loose lines picked alone (3D modelling programs' click on an edge): `lines` is the viewport's line_selection — {obj_id:
 frozenset of indices in the sketch's lines}. Delete takes them out; Move / Rotate move them, the loose lines whose
 ends are at theirs stretch to stay joined (model/line_edit); copies of them, and of faces picked alone, are new
 sketches."""
@@ -24,7 +24,7 @@ def _sketches(doc, parts):
 
 
 def count(doc, parts):
-    """How many faces they are, as SketchUp counts them (an offset's frame of four strips: one)."""
+    """How many faces they are, as a 3D modelling program counts them (an offset's frame of four strips: one)."""
     n = 0
     for obj, faces, _edges in _sketches(doc, parts):
         left = set(faces)
@@ -87,7 +87,7 @@ def segments(doc, parts):
 
 def face_copies(doc, parts):
     """(0.373) The faces picked alone as sketches of their own, where they are (not put in the document): what a copy
-    of them is — the faces and their edges, as SketchUp copies a face."""
+    of them is — the faces and their edges, as a 3D modelling program copies a face."""
     out = []
     for obj, faces, _edges in _sketches(doc, parts):
         mesh = obj.mesh
@@ -141,7 +141,7 @@ def line_segments(doc, lines):
 
 def joined_lines(mesh, start):
     """The lines of a sketch joined to lines[start] through their ends (start's included): their indices — what
-    SketchUp's double click on an edge picks."""
+    3D modelling programs' double click on an edge picks."""
     around = {}
     for k, (a, b) in enumerate(mesh.lines):
         around.setdefault(a, []).append(k)
@@ -206,7 +206,7 @@ def delete_lines(doc, lines):
 
 def transform_lines(doc, lines, matrix, label):
     """The lines moved / turned by `matrix` (world): their ends go, and every loose line's end lying where one of
-    theirs was goes with it (the lines joined there stretch, as SketchUp's). A curve all of whose points went keeps
+    theirs was goes with it (the lines joined there stretch, as in 3D modelling programs). A curve all of whose points went keeps
     its data (moved too); one bent by it is a curve no more. One undo step; their numbers kept. Raises
     line_edit.LineRefused("too_short") when a line would vanish."""
     m = np.asarray(matrix, dtype=float)

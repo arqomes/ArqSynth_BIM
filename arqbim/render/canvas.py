@@ -1,5 +1,5 @@
 """(0.341) The views' canvas — light, as it always was, or dark (Visualizar ▸ Tema ▸ Vistas escuras: the owner's
-«fundo escuro nas vistas», 2026-11-01), as Revit's canvas theme, apart from the interface's.
+«fundo escuro nas vistas», 2026-11-01), as professional BIM programs' canvas theme, apart from the interface's.
 
 On the dark canvas the background is dark and what is grey turns over (ink): black lines, the cut's fill, the
 dimensions' and the texts' ink come light; white and grey faces (the categories' colours, a sketch's, the hidden-line

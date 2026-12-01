@@ -1,5 +1,5 @@
 """CAD drawings linked to a project (0.158, Phase 8, step 1): a plan's DXF laid on a storey as linework, to draw
-over and, later, to make walls, openings and furniture from (as Revit's Link CAD). A view, not IFC — kept in the
+over and, later, to make walls, openings and furniture from (as professional BIM programs' Link CAD). A view, not IFC — kept in the
 file beside the IFC (the key "cad"), the DXF itself where it is (its path relative to the project too), read
 again each time the project opens: a drawing changed in the CAD program is seen as it is now.
 

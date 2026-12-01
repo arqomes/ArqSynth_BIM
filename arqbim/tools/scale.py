@@ -1,8 +1,8 @@
-"""Scale tool (0.153, Phase 7, step 1 — as Revit's Scale): with sketches selected, a click gives the base point (it
+"""Scale tool (0.153, Phase 7, step 1 — as professional BIM programs' Scale): with sketches selected, a click gives the base point (it
 stays where it is); then the factor typed — "2", "0,5", or one per axis "1;1;2" — and Enter, or two clicks: a
 point of the selection and where it goes (the factor their distances' ratio from the base). The selection's
 outline is shown scaled meanwhile. BIM elements are parametric: they are left out (their types, sizes and
-heights say how big they are). (0.206) About the centre, as SketchUp's Ctrl: Ctrl tapped (or the bar's box) — the base
+heights say how big they are). (0.206) About the centre, as 3D modelling programs' Ctrl: Ctrl tapped (or the bar's box) — the base
 is the selection's middle, a click a point of it and the next where it goes; Ctrl held on the first click does
 the same for that once."""
 

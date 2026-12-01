@@ -1,4 +1,4 @@
-"""(0.423) Lot: the lot's outline in plan, as Revit's property line — a rectangle (two corners, or its size typed
+"""(0.423) Lot: the lot's outline in plan, as professional BIM programs' property line — a rectangle (two corners, or its size typed
 "20;30"), a polygon (its corners one by one; a click on the first, or Enter, closes it; Delete takes the last back),
 or the terrain's outline (a click). One lot per project: drawn again, it replaces the one there. Its sides facing the
 street are chosen in the Project regulations (none chosen: the side nearest the entrance)."""

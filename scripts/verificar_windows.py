@@ -17,8 +17,8 @@ NEEDED = [("PySide6.QtWidgets", "a janela"), ("numpy", "os números"), ("ifcopen
           ("wgpu", "a placa gráfica"), ("pygfx", "o 3D"), ("rendercanvas.qt", "a tela 3D"),
           ("manifold3d", "as formas próprias e os diagramas")]
 OPTIONAL = [("uharfbuzz", "letras do 3D (há alternativa)"), ("mitsuba", "o render realista"),
-            ("rhino3dm", "ficheiros do Rhino"), ("openskp", "ficheiros do SketchUp"), ("laspy", "nuvens de pontos LAS"),
-            ("pye57", "nuvens de pontos E57"), ("openpyxl", "tabelas em Excel"), ("pxr", "USDZ")]
+            ("rhino3dm", "ficheiros 3DM"), ("openskp", "ficheiros SKP"), ("laspy", "nuvens de pontos LAS"),
+            ("pye57", "nuvens de pontos E57"), ("openpyxl", "tabelas em XLSX"), ("pxr", "USDZ")]
 
 
 def try_one(name):

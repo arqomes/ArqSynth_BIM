@@ -1,4 +1,4 @@
-"""Rectangle tool (SketchUp 'R'): click, click (or drag); type '3,20;4,50' + Enter.
+"""Rectangle tool (3D modelling programs 'R'): click, click (or drag); type '3,20;4,50' + Enter.
 
 Both corners use inferences (endpoint, midpoint, edge, face, origin) and the
 'square' inference. After finishing, typing new values + Enter resizes the
@@ -70,7 +70,7 @@ class RectangleTool(Tool):
         return t("hint.rect.end") if self._op else t("hint.rect.start")
 
     def options(self):
-        return [draw_option("rectangle")]                   # (0.450: the drawing tools, as Revit's «Draw» panel)
+        return [draw_option("rectangle")]                   # (0.450: the drawing tools, as professional BIM programs' «Draw» panel)
 
     def set_option(self, key, value):
         if key == "draw":
@@ -150,7 +150,7 @@ class RectangleTool(Tool):
             return
         last = self._last
         if last is not None and self.doc.last_command() is last.cmd:
-            # SketchUp: a value typed right after finishing corrects the last rectangle.
+            # 3D modelling programs: a value typed right after finishing corrects the last rectangle.
             self.doc.undo()
             du = last.du if a is None else (-1.0 if last.du < 0 else 1.0) * a
             dv = last.dv if b is None else (-1.0 if last.dv < 0 else 1.0) * b
@@ -205,7 +205,7 @@ class RectangleTool(Tool):
         self.host.message(t("info.next_pp", a=_fmt(abs(du)), b=_fmt(abs(dv))))
 
     def _imprint(self, a, u, v, du, dv, face):
-        """Rectangle drawn inside a face of a volume: split that face (SketchUp
+        """Rectangle drawn inside a face of a volume: split that face (3D modelling programs
         behaviour) so it can be pulled out (balcony) or pushed in (recess).
         Returns the command, or None when the rectangle does not fit in the face."""
         obj = self.doc.get(face[0])

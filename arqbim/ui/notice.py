@@ -13,7 +13,7 @@ of the view cube), word-wrapped to its end:
 A message said in the same turn as a change of tool or of selection (a command that refuses and goes back to Select)
 is not taken down by that change: it is "fresh" until Qt's next turn.
 
-(0.322) A command waiting for the elements it needs (green, as Revit's contextual tab) asks for them: «Clique nas
+(0.322) A command waiting for the elements it needs (green, as professional BIM programs' contextual tab) asks for them: «Clique nas
 paredes…», how many are chosen, Enter / Esc. That request stays until it is answered or cancelled; what is said
 meanwhile (a wrong element clicked) shows over it and, once gone, the request is back.
 """

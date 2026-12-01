@@ -1,4 +1,4 @@
-"""(0.595) Revit's padlock on a dimension (the owner, 2026-11-15: «como bloquear uma cota para impedir que o troço seja
+"""(0.595) programas BIM profissionais padlock on a dimension (the owner, 2026-11-15: «como bloquear uma cota para impedir que o troço seja
 alterado»): a piece locked keeps its length (Dimension.lock). Every change of the model is checked once it is done
 (Document.execute): a locked piece whose length changed because the element at one of its ends moved (or was made
 longer, or of another type) takes the element at its other end along — as far as it needs, along the dimension —; that

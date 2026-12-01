@@ -364,7 +364,7 @@ Fonte: Manual ITED (4.ª edição). Valores «a confirmar».
    - **Relatório de validação** em PDF, com os casos, os valores e as diferenças, que o engenheiro pode anexar.
 2. **Verificar noutro programa.**
    - **Exportar o modelo de cálculo** (nós, barras, apoios, cargas e combinações) num formato de troca de modelos
-     estruturais que os programas de cálculo comerciais leem (o SAF em Excel, ou o IFC estrutural que já existe
+     estruturais que os programas de cálculo comerciais leem (o SAF em XLSX, ou o IFC estrutural que já existe
      desde a 0.163 — confirmar qual o engenheiro parceiro usa).
    - Um botão **Comparar com resultados** lê os esforços que voltam e mostra as diferenças, barra a barra, com cores.
 3. **Fundações (EC7), completar.** Além da tensão no terreno que já se verifica:
@@ -401,7 +401,7 @@ no Windows (o render), por isso o comando pergunta quando é usado e responde co
 2. ~~**Teste das imagens no papel:**~~ (0.603.0) `tests/test_ifc.py::ImagesOnPaper::test_plan_and_dxf` espera um caminho à maneira
    do Linux. É o teste que está mal, não o programa: o teste passa a aceitar as duas formas.
 3. ~~**Bibliotecas no Windows.**~~ (0.603.0: `arqbim/libraries.py`, a mensagem; devolver as bibliotecas fica por
-   decidir com o dono) No arranque pelo Windows ficam de fora os ficheiros do Rhino e do SketchUp, as nuvens
+   decidir com o dono) No arranque pelo Windows ficam de fora os ficheiros 3DM e dos programas de modelação 3D, as nuvens
    LAZ e E57, o render realista e **também a exportação USDZ** (não estava na lista da 0.602). Primeiro, dizer isto no
    próprio programa: o comando fica cinzento com «abra pelo WSL para usar». Depois, decidir com o dono como as
    devolver: versões das bibliotecas que o Smart App Control aceita, ou outro caminho.

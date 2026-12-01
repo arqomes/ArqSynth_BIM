@@ -1,4 +1,4 @@
-"""The railing type editor (0.260), as Revit's Type Properties for railings: the program's railing types and the
+"""The railing type editor (0.260), as professional BIM programs' Type Properties for railings: the program's railing types and the
 project's own — made (duplicating one), changed and removed when no railing is of it. Each part of the type in its
 group: the top rail, the posts and their base plates, what fills it, the bottom rail, a handrail on brackets, the
 glass's base channel — its sizes and materials; a sample (2,40 m of it, seen from the front, in its materials'

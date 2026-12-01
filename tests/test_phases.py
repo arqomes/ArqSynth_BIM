@@ -64,7 +64,7 @@ class DrawingPhase(unittest.TestCase):
         made = bim.copy_objects(doc, [old], [translation((0.0, 5.0, 0.0))], "copiar")
         copies = [g for g in made if doc.get(g) is not None and doc.ifc.by_guid(g).is_a("IfcWall")]
         self.assertTrue(copies)
-        self.assertTrue(all(doc.status_of(g) == "NEW" for g in copies))      # (what is copied is new, as in Revit)
+        self.assertTrue(all(doc.status_of(g) == "NEW" for g in copies))      # (what is copied is new, as in professional BIM programs)
 
     def test_split_keeps_phase(self):
         """0.604: splitting an existing wall is not building a new one — both parts stay existing."""

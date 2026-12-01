@@ -1,7 +1,7 @@
-"""(0.456, the owner: «Sim, põe» — Revit's «Draw» panel on a floor, a ceiling, a slab) The outlines drawn beyond the
+"""(0.456, the owner: «Sim, põe» — professional BIM programs' «Draw» panel on a floor, a ceiling, a slab) The outlines drawn beyond the
 rectangle, the polygon and the circle: a regular polygon inscribed in a circle or circumscribed about it, an ellipse
 (four Bézier quarters), the loop of the lines picked one after another (each corner where one meets the next); an
-outline moved out or in by an offset (Revit's «Offset»), its corners rounded by a radius (Revit's «Radius»).
+outline moved out or in by an offset (professional BIM programs' «Offset»), its corners rounded by a radius (professional BIM programs' «Radius»).
 
 Loops as core/outline_loops' — [corners [(x, y)], sides] (a side None straight, an arc through a point, a Bézier) —,
 counter-clockwise. Pure geometry: no IFC, no Qt."""
@@ -88,7 +88,7 @@ def crossing(p, d, q, e):
 
 
 def picked(lines):
-    """Revit's «Pick Lines» on a floor: the loop of the lines picked one after another — [(a point, its direction)] —,
+    """professional BIM programs' «Pick Lines» on a floor: the loop of the lines picked one after another — [(a point, its direction)] —,
     its corners where each meets the next (the last the first). None with fewer than three, two in a row parallel, or
     a loop that crosses itself."""
     from shapely.geometry import Polygon
@@ -117,7 +117,7 @@ def ccw(loop):
 
 
 def offset(loop, distance):
-    """A straight loop moved out (distance > 0) or in, its corners mitred (Revit's «Offset»). None when it does not
+    """A straight loop moved out (distance > 0) or in, its corners mitred (professional BIM programs' «Offset»). None when it does not
     stay one polygon (moved in too far) or has curved sides."""
     from shapely.geometry import Polygon
     from shapely.geometry.polygon import orient
@@ -153,7 +153,7 @@ def _clean(ring, tol=1e-7):
 
 
 def rounded(loop, radius):
-    """Every corner between two straight sides rounded by an arc of `radius` (Revit's «Radius») — kept, at each, to
+    """Every corner between two straight sides rounded by an arc of `radius` (professional BIM programs' «Radius») — kept, at each, to
     what half of its shorter side allows, so that neighbours never overlap."""
     if loop is None or radius <= 0:
         return loop

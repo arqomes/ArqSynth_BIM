@@ -1,4 +1,4 @@
-"""Alignments (0.60): SketchUp's inference points, Revit's alignment lines, AutoCAD's object
+"""Alignments (0.60): 3D modelling programs' inference points, professional BIM programs' alignment lines, CAD programs' object
 tracking. Pure numpy: the screen projection is passed in, as for the snaps (inference.py).
 
 - A point the cursor rests on for a moment (an endpoint, a midpoint, an intersection…) is
@@ -129,7 +129,7 @@ def inference_lines(tracking, last=None, plan=False, auto=(), plane=None):
     """The lines the cursor can follow: the axes through `last` (the point drawn from), parallel
     and perpendicular to the acquired edges through it, the axis lines through the acquired
     points and through `auto` — the corners near the cursor, lined up with by themselves (0.61,
-    as Revit) — and the acquired edges' extensions. In a plan only what lies flat (no blue).
+    As in professional BIM programs) — and the acquired edges' extensions. In a plan only what lies flat (no blue).
     plane: (point, normal) of the plane drawn on (the floor, a wall's face…) — the points and
     edges are brought onto it and only the axes lying in it are followed (lined up with a wall's
     top corner, the point stays on the floor), but for the axes through `last`."""

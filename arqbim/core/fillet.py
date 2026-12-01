@@ -1,4 +1,4 @@
-"""(0.452) Revit's «Fillet Arc» (the owner: «o arco por seleção de 2 elementos»): the arc of a radius tangent to two
+"""(0.452) professional BIM programs' «Fillet Arc» (the owner: «o arco por seleção de 2 elementos»): the arc of a radius tangent to two
 straight lines — two walls' axes, two lines — on the side of each where it was picked; where it touches each (the end
 of each to bring there), its centre, its start and its sweep. Pure numpy, in the plan."""
 

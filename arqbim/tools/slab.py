@@ -33,10 +33,10 @@ from .bim_draw import CLOSE_PX, MIN_LENGTH, _fmt, _name, _PointTool, length_opti
 from .outline_grips import OutlineGrips
 
 Z = np.array((0.0, 0.0, 1.0))
-# (0.456, Revit's «Draw» panel on a floor) + a regular polygon inscribed / circumscribed, an ellipse, the lines picked
+# (0.456, professional BIM programs' «Draw» panel on a floor) + a regular polygon inscribed / circumscribed, an ellipse, the lines picked
 SHAPES = ("rect", "poly", "circle", "poly_in", "poly_out", "ellipse", "pick", "wand")
 CENTRED = ("circle", "poly_in", "poly_out", "ellipse")      # (0.456) drawn from their centre
-ROUNDED = ("rect", "poly", "poly_in", "poly_out", "pick")   # (0.456) their corners can be rounded (Revit's «Radius»)
+ROUNDED = ("rect", "poly", "poly_in", "poly_out", "pick")   # (0.456) their corners can be rounded (professional BIM programs' «Radius»)
 
 
 def _area(a):
@@ -68,7 +68,7 @@ class SlabTool(_PointTool):
         self._start_ref = None          # before the first click: where a typed distance starts from
         self._du = self._dv = 0.0
         self.sides = 6                  # (0.456) a regular polygon's sides
-        self.offset = 0.0               # (0.456) Revit's «Offset»: the outline this much out (in, negative)…
+        self.offset = 0.0               # (0.456) professional BIM programs' «Offset»: the outline this much out (in, negative)…
         self.radius = 0.0               # …and «Radius»: its corners rounded
         self._axis = None               # (0.456) an ellipse's first axis end
         self._lines = []                # (0.456) the lines picked: [(a point, its direction, the edge)]
@@ -81,7 +81,7 @@ class SlabTool(_PointTool):
         return Option("shape", t(label), "choice", self.shape, tuple((s, t(prefix + s)) for s in self.shapes))
 
     def outline_options(self):
-        """(0.456) Revit's options of a floor's sketch: a polygon's sides, the Offset, the corners' Radius."""
+        """(0.456) professional BIM programs' options of a floor's sketch: a polygon's sides, the Offset, the corners' Radius."""
         opts = []
         if self.shape in ("poly_in", "poly_out"):
             opts.append(Option("sides", t("ctx.sides"), "choice", self.sides,
@@ -175,7 +175,7 @@ class SlabTool(_PointTool):
         self._start_ref = start_reference(snap)
         show_start_reference(self.viewport, self._start_ref, p)
 
-    # ------------------------------------------------------------ (0.456) Revit's other outlines
+    # ------------------------------------------------------------ (0.456) professional BIM programs' other outlines
 
     def _final(self, loop):
         """The loop as it will be made: moved out / in by the Offset, its corners rounded by the Radius (None: it
@@ -303,7 +303,7 @@ class SlabTool(_PointTool):
                 for p, q in zip(edge, other[::-1]))
 
     def _pick_move(self, x, y):
-        """Revit's «Pick Lines» on a floor: the lines clicked one after another make the outline, each corner where one
+        """professional BIM programs' «Pick Lines» on a floor: the lines clicked one after another make the outline, each corner where one
         meets the next; the first clicked again (or Enter) closes it."""
         edge = self._pick_lines_now(x, y)
         z = self.doc.work_level()
@@ -887,7 +887,7 @@ class CeilingTool(SlabTool):
 
     name = "ceiling"
     keys_help = "keys.ceiling"
-    # (0.456, Revit's «Draw» panel) + a circle, a regular polygon inscribed / circumscribed, an ellipse, the lines picked
+    # (0.456, professional BIM programs' «Draw» panel) + a circle, a regular polygon inscribed / circumscribed, an ellipse, the lines picked
     shapes = ("wand", "rect", "poly", "circle", "poly_in", "poly_out", "ellipse", "pick")
 
     def __init__(self, host):

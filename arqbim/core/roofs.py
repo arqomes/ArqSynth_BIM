@@ -23,7 +23,7 @@ HUGE = 1e4
 
 def seat(slope, thickness, wall):
     """(0.275) How much higher than its walls' top a roof's top is over their outer line, its underside resting on
-    their inner top edge (Revit's «Rafter»: the plate measured on the inside of the wall): t / cos a − w · tan a —
+    their inner top edge (professional BIM programs' «Rafter»: the plate measured on the inside of the wall): t / cos a − w · tan a —
     flat, its thickness. slope in degrees, thickness of the roof, wall: the walls' thickness (m). (0.278) Never
     less than SEAT_MIN: a cover thinner than that (tiles, 3 cm, on a 20 cm wall) would let the wall's outer top
     edge through it; it rests over that edge instead, and the gap left over the wall's inner part is the wall

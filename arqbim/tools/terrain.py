@@ -1,4 +1,4 @@
-"""Terrain from points (0.155, Phase 7, step 3 — as Revit's toposurface by placing points): the height typed
+"""Terrain from points (0.155, Phase 7, step 3 — as professional BIM programs' toposurface by placing points): the height typed
 ("12,50", Enter), then clicks where the points at that height are (snaps: a wall's corner, a guide); another
 height typed changes the last point's and the next ones'. Enter makes the terrain through them (at least three,
 not in a line). With a terrain selected, the points are added to it and Enter makes it again."""

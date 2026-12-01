@@ -5,7 +5,7 @@
 
 6 × 4 m, walls 20 cm × 2,80 m, concrete roof slab 12 cm, 2 doors, 4 windows.
 --georreferenciada: the same house with its site 512 km E / 4 301 km N of the IFC origin
-(as Revit's shared coordinates do), to try a model far from the origin.
+(as professional BIM programs' shared coordinates do), to try a model far from the origin.
 """
 
 import os

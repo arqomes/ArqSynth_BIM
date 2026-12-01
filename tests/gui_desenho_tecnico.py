@@ -1,9 +1,9 @@
 """(0.455, the owner: «faça teste em todos esses novos recursos para corrigir os erros») The drawing features as
-Revit's (0.447-0.455) driven in the real window as the owner does — clicks on the plan, the contextual bar's icons,
-values typed — each checked; PASS / FAIL per step and a picture per step (tests/saida_gui/desenho_revit). Off screen,
+Professional BIM programs' (0.447-0.455) driven in the real window as the owner does — clicks on the plan, the contextual bar's icons,
+values typed — each checked; PASS / FAIL per step and a picture per step (tests/saida_gui/desenho_tecnico). Off screen,
 with settings of its own in a temporary folder (the owner's program and settings untouched):
 
-    python tests/gui_desenho_revit.py        (exits 1 when a step fails)"""
+    python tests/gui_desenho_tecnico.py        (exits 1 when a step fails)"""
 import math
 import os
 import sys
@@ -18,7 +18,7 @@ for _name in ("XDG_CONFIG_HOME", "ARQSYNTH_HOME", "ARQBIM_CACHE_DIR"):
     os.environ.setdefault(_name, os.path.join(_HOME, _name.lower()))
     os.makedirs(os.environ[_name], exist_ok=True)
 sys.path.insert(0, ROOT)
-OUT = os.path.join(ROOT, "tests", "saida_gui", "desenho_revit")
+OUT = os.path.join(ROOT, "tests", "saida_gui", "desenho_tecnico")
 os.makedirs(OUT, exist_ok=True)
 
 import numpy as np  # noqa: E402
@@ -370,7 +370,7 @@ def line_fillet():
     from arqbim.core import curves
     arc = arcs[0]
     check("linha_concordancia_raio", abs(curves.arc_radius(arc.curve) - 1.0) < 1e-6, curves.arc_radius(arc.curve))
-    # as Revit's: a click on the arc picks it whole; its radius shown; a click on the value, 0,5 typed
+    # As in professional BIM programs: a click on the arc picks it whole; its radius shown; a click on the value, 0,5 typed
     win.set_tool("select")
     key(Qt.Key.Key_Escape)
     c = np.asarray(arc.curve["centre"], float)
@@ -612,7 +612,7 @@ def click_dim(dim):
 
 
 def line_shapes():
-    """(0.458) On the Line's row, Revit's polygons and ellipses: an inscribed hexagon (its radius typed), a square round
+    """(0.458) On the Line's row, professional BIM programs' polygons and ellipses: an inscribed hexagon (its radius typed), a square round
     a circle of 1 m, an ellipse (its half-axes typed) — faces —, a half ellipse picked whole, its half-axis typed
     over; the ribbon's Circle a circle again."""
     from arqbim.core import curves

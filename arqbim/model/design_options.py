@@ -1,4 +1,4 @@
-"""(0.615) Design options (chapter E of docs/PLANO-RECURSOS-EM-FALTA.md), as Revit's: a set («Cozinha») of options («A —
+"""(0.615) Design options (chapter E of docs/PLANO-RECURSOS-EM-FALTA.md), as in professional BIM programs: a set («Cozinha») of options («A —
 aberta», «B — fechada»), each the elements that make it; the main option of each set is the one the views show, the
 others are hidden — but the option being edited, which is shown instead of its set's main one. What is drawn while an
 option is being edited goes in it. «Aceitar» keeps one option: the set's other options' elements are deleted and the set
@@ -155,7 +155,7 @@ def option_name(doc, option):
 
 
 def not_main(doc):
-    """(0.616) The elements of the options that are not their set's main one — left out of the schedules, as Revit's
+    """(0.616) The elements of the options that are not their set's main one — left out of the schedules, as in professional BIM programs
     (what is built is the main design)."""
     return {e for options in sets(doc).values() for _g, _n, main, elements in options if not main for e in elements}
 

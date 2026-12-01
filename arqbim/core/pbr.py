@@ -1,6 +1,6 @@
-"""(0.468) A material's realistic look, as D5 Render's material editor has it (the owner: «Na criação do material, deve
+"""(0.468) A material's realistic look, as render programs' material editor has it (the owner: «Na criação do material, deve
 ter opção de como vai aparecer na vista, em corte, e na vista realista, colocar suporte a textura, e todos os controlos
-de um material realista, e nesse caso devemos inspirar no D5 Render»):
+de um material realista, e nesse caso devemos inspirar num programa de render»):
 
 - its kind — standard, glass, water, light (emissive), cloth — and how it takes the light: how rough (0 a mirror, 1 a
   chalk), how metallic, how much a non-metal reflects (specular), a clear coat over it (a lacquer, a car's paint), a
@@ -28,7 +28,7 @@ KINDS = ("standard", "glass", "water", "emissive", "cloth")
 SLOTS = ("base", "normal", "roughness", "metallic", "height", "ao", "opacity", "emission")
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".exr", ".hdr")
 FOLDER_NAME = os.path.join("ArqSynth", "Texturas")
-# (each realistic preset, as D5's templates: its kind, roughness, metallic, specular, clear coat, sheen, refraction)
+# (each realistic preset, as render programs' templates: its kind, roughness, metallic, specular, clear coat, sheen, refraction)
 PRESETS = {
     "matte": ("standard", 0.9, 0.0, 0.3, 0.0, 0.0, 1.5),
     "satin": ("standard", 0.5, 0.0, 0.5, 0.0, 0.0, 1.5),
@@ -270,7 +270,7 @@ def find(path, beside=None):
 
 
 def uv(points, normals, look):
-    """The pictures' coordinates (N, 2) of points (N, 3) on faces (normals (N, 3)), in pictures: as SketchUp and Revit
+    """The pictures' coordinates (N, 2) of points (N, 3) on faces (normals (N, 3)), in pictures: as other programs
     lay them on a box — each face by its main direction (a wall's along it and up, a floor's in plan) — then the
     look's size, turn and shift."""
     import numpy as np

@@ -1,4 +1,4 @@
-"""(0.495) The «Peça metálica» tool, as Tekla's Beam and Revit's structural framing: a steel section of the catalogue
+"""(0.495) The «Peça metálica» tool, as steel detailing programs' Beam and professional BIM programs' structural framing: a steel section of the catalogue
 between two points — level, sloped or upright — as a beam, a column, a brace, a purlin or another member, by its
 insertion point and turned about its line; point by point (each piece goes on from the last), Esc ends. Or bracing
 between two columns: a click on each — in X, or one diagonal either way.

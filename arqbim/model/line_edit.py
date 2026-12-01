@@ -102,11 +102,11 @@ def segment_at(doc, obj_id, a, b):
 
 
 def fillet_lines(doc, first, keep_first, second, keep_second, radius, label=None):
-    """(0.452, Revit's «Fillet Arc» on lines) Two loose lines' pieces — first = (obj_id, i, j), second likewise —
+    """(0.452, professional BIM programs' «Fillet Arc» on lines) Two loose lines' pieces — first = (obj_id, i, j), second likewise —
     trimmed / extended to where an arc of `radius`, tangent to both on the side of each where it was picked (keep_*:
     world points), touches them (each its own point there: a corner they shared is split), and the arc drawn between
     them — (0.455, the owner: «o arco não é um arco, mas um monte de segmentos, não dá pra selecionar o raio inteiro
-    para ajustar o raio como no revit») an arc of its own, as the Arc tool's: picked whole, its radius in its
+    para ajustar o raio como nos programas BIM profissionais») an arc of its own, as the Arc tool's: picked whole, its radius in its
     Properties and its temporary dimension (fillet_radius keeps it tangent to the two). One undo step.
     LineRefused("parallel") / ("too_big"). Returns (the fillet, the arc's id)."""
     from ..core import curves
@@ -177,7 +177,7 @@ def face_edge_at(obj, point, tol=1e-3):
 
 
 def fillet_face(doc, first, keep_first, second, keep_second, radius, label=None):
-    """(0.455, the owner: «tentei fazer isso no polígono, mas não funcionou») Revit's «Fillet Arc» on a polygon — a
+    """(0.455, the owner: «tentei fazer isso no polígono, mas não funcionou») professional BIM programs' «Fillet Arc» on a polygon — a
     sketch's flat, level face (an outline closed with the Line tool, a rectangle): the corner between two of its sides
     — first = (obj_id, i, j), second likewise, sharing that corner — rounded by an arc of `radius` tangent to both,
     the face kept whole. One undo step. LineRefused("not_corner" | "not_level" | "parallel" | "too_big")."""
@@ -266,7 +266,7 @@ def tangent_lines(doc, arc_id):
 
 
 def fillet_radius(doc, arc_id, radius, label=None):
-    """(0.455) A fillet arc's radius changed as Revit's: still tangent to the two lines it joins — they are trimmed or
+    """(0.455) A fillet arc's radius changed as in professional BIM programs: still tangent to the two lines it joins — they are trimmed or
     stretched to where the new arc touches them (curve_edit.reshape: the lines at its ends follow). False when the
     arc is not a fillet's (no straight line along each end); LineRefused("too_big") when the lines are too short."""
     from ..core import curves
@@ -296,7 +296,7 @@ def fillet_radius(doc, arc_id, radius, label=None):
     return True
 
 
-# ---------------------------------------------------------------- (0.459) a polygon's sides and arcs, as Revit's sketch
+# ---------------------------------------------------------------- (0.459) a polygon's sides and arcs, as professional BIM programs' sketch
 
 def face_loop(obj, face_k):
     """A polygon's (a flat sketch face's) outline: (its corners' indices, their points in the sketch's own frame) —
@@ -312,7 +312,7 @@ def face_loop(obj, face_k):
 
 def face_run(obj, face_k, k):
     """(0.459, the owner: «não consigo selecionar linhas e arcos no polígono para ajustar») The side k of a polygon
-    (from its corner k to the next) as Revit's sketch picks it: an arc drawn in pieces — a fillet's, a circle's —
+    (from its corner k to the next) as professional BIM programs' sketch picks it: an arc drawn in pieces — a fillet's, a circle's —
     whole: (its corners' indices, the arc_runs.Run in the sketch's frame), else the side alone: (its two corners,
     None)."""
     from ..core import arc_runs
@@ -340,7 +340,7 @@ def set_face_side(doc, obj_id, i, j, length):
 
 def face_arc_radius(doc, obj_id, face_k, run, radius, label=None):
     """(0.459) A polygon's arc drawn in pieces — its corners `run` (indices, in the face's order) — given `radius`
-    (world), as Revit's sketch arc: a fillet's — the sides before and after it straight along its ends — made again
+    (world), as professional BIM programs' sketch arc: a fillet's — the sides before and after it straight along its ends — made again
     between them (they are trimmed or stretched); another about its centre (a circle: the whole). One undo step.
     LineRefused("parallel" | "too_big" | "not_corner")."""
     from ..core import arc_runs

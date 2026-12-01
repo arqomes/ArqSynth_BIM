@@ -22,7 +22,7 @@ PARAMS = "ArqSynth_Parametros"
 GRAPHICS = "Graficos"
 FINISH, FINISH_AUTO = "Acabamento", "auto"
 REAL = "Realista"                 # (0.468) its realistic look, core/pbr's JSON text
-# (0.468) each picture's IfcImageTexture.Mode (as Bonsai and glTF name them)
+# (0.468) each picture's IfcImageTexture.Mode (as in open-source BIM programs and glTF name them)
 MODES = {"base": "DIFFUSE", "normal": "NORMAL", "roughness": "ROUGHNESS", "metallic": "METALLIC",
          "height": "DISPLACEMENT", "ao": "OCCLUSION", "opacity": "OPACITY", "emission": "EMISSIVE"}
 LAYERS = ("Foreground", "Background")
@@ -240,7 +240,7 @@ def _surface_style(material):
 
 
 def _physical(f):
-    """The reflectance method of a physically based look: PHYSICAL (IFC4X3), else NOTDEFINED (IFC4 has none: so Bonsai
+    """The reflectance method of a physically based look: PHYSICAL (IFC4X3), else NOTDEFINED (IFC4 has none: so open-source BIM programs
     keeps its looks there)."""
     import ifcopenshell.ifcopenshell_wrapper as wrapper
     try:
@@ -254,7 +254,7 @@ def _physical(f):
 def write_look(f, material, look, unit):
     """(0.468) A realistic look as other programs read it too: the surface style's shading as an
     IfcSurfaceStyleRendering, physical (PHYSICAL, NOTDEFINED in IFC4) — its roughness the SpecularHighlight (IfcSpecularRoughness), its metallic the
-    SpecularColour (a ratio), its base colour the DiffuseColour (as Bonsai keeps them) —, and its pictures an
+    SpecularColour (a ratio), its base colour the DiffuseColour (as an open-source BIM program keeps them) —, and its pictures an
     IfcSurfaceStyleWithTextures of IfcImageTexture (each its Mode, repeated, sized and turned by its TextureTransform;
     unit: project units a metre). look None: a plain shading again, no pictures."""
     style = _surface_style(material)

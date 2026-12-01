@@ -1,6 +1,6 @@
-"""Parsing and formatting of lengths typed by the user (SketchUp-style VCB).
+"""Parsing and formatting of lengths typed by the user (modelling-program-style VCB).
 
-Pure Python: no Blender imports, so it can be unit-tested anywhere.
+Pure Python: no a 3D modelling program imports, so it can be unit-tested anywhere.
 
 Accepted input (case-insensitive, spaces ignored):
     3.20   3,20   -0,5   320cm   3200mm   3.2m
@@ -172,7 +172,7 @@ _ARRAY_RE = re.compile(r"^(?:[x*](\d+)|(\d+)[x*]|/(\d+))$")
 
 
 def parse_array(text):
-    """A series of copies typed after copying (SketchUp): "3x", "x3" or "*3" -> ("times", 3):
+    """A series of copies typed after copying (3D modelling programs): "3x", "x3" or "*3" -> ("times", 3):
     three copies at the same spacing; "/3" -> ("divide", 3): the distance split in three.
     None if `text` is not that."""
     m = _ARRAY_RE.match(text.strip().lower().replace(" ", ""))
@@ -195,7 +195,7 @@ def format_slope(slope, decimal_sep=","):
 
 
 def format_length(meters, decimal_sep=",", decimals=2, unit=None):
-    """3.2 -> '3,20 m'. Values not exact at this precision get SketchUp's '~':
+    """3.2 -> '3,20 m'. Values not exact at this precision get 3D modelling programs' '~':
     3.4871 -> '~ 3,49 m'. In `unit` (None: the display unit, 0.186): centimetres with a decimal fewer
     ('320,0 cm', to the millimetre), millimetres whole ('3200 mm')."""
     unit = unit or _display["unit"]

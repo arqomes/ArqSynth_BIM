@@ -1,4 +1,4 @@
-"""(0.495) Steel pieces between two points, mixed into IfcModel — the «Peça metálica» tool, as Tekla's and Revit's
+"""(0.495) Steel pieces between two points, mixed into IfcModel — the «Peça metálica» tool, as other programs
 structural framing: any steel section of the catalogue (core/steel) along a line in space — level, sloped or upright —
 as a beam (IfcBeam), a column (IfcColumn), a brace (IfcMember BRACE), a purlin (IfcMember PURLIN) or another member
 (IfcMember MEMBER); its section on the line by one of IFC's nine cardinal points (top middle by default: a beam's top
@@ -77,7 +77,7 @@ def frame(start, end, rotation=0.0):
     return m, length
 
 
-GAP = 0.010                        # m: a steel beam's end short of the column it reaches (Tekla's clearance)
+GAP = 0.010                        # m: a steel beam's end short of the column it reaches (steel detailing programs' clearance)
 
 
 def _reach(column_section, half, x_dir, u, beam_width):

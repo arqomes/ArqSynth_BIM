@@ -1,5 +1,5 @@
-"""(0.497) Steel connections, mixed into IfcModel — as DetailCraft's (each kept only as its kind, the pieces it joins
-and its parameters; its plates, bolts and welds made again from them whenever those pieces change) and Tekla's
+"""(0.497) Steel connections, mixed into IfcModel — as steel detailing programs' (each kept only as its kind, the pieces it joins
+and its parameters; its plates, bolts and welds made again from them whenever those pieces change) and steel detailing programs'
 components. The first: the column's base plate — a plate under the column's foot, its anchor bolts (washer, nut, the
 rod down into the concrete), the column welded all round to it.
 

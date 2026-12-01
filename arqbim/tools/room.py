@@ -1,4 +1,4 @@
-"""Room (0.99), as Revit's: a click inside walls makes a room there — the space between the walls and columns
+"""Room (0.99), as in professional BIM programs: a click inside walls makes a room there — the space between the walls and columns
 of the active storey that holds the point (IfcSpace), with the next number; under the mouse, the room it would
 be is shown first. It follows its walls afterwards. In a plan (or the 3D view, on the active storey's level)."""
 

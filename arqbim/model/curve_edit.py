@@ -135,7 +135,7 @@ def dragged(obj, what, target):
             d = p - a
             anchors[k] = [a + d, hi + d, ho + d]
         else:
-            auto[k] = False                          # (0.411: its tangent set by hand — Blender's «Aligned»)
+            auto[k] = False                          # (0.411: its tangent set by hand — 3D modelling programs' «Aligned»)
             mine, other = (ho, hi) if name == "out" else (hi, ho)
             smooth = np.linalg.norm(other - a) > 1e-9 and \
                 np.linalg.norm(np.cross(mine - a, other - a)) < 1e-6 * max(np.linalg.norm(mine - a), 1.0)

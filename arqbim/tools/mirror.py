@@ -1,4 +1,4 @@
-"""Mirror (0.108), as Revit's Mirror – Draw Axis: with things selected, two clicks give the mirror axis (a line
+"""Mirror (0.108), as professional BIM programs' Mirror – Draw Axis: with things selected, two clicks give the mirror axis (a line
 in plan, with the snaps and alignments); the selection goes to the other side of it — or, Ctrl (or the
 contextual bar), mirror-image copies are made there. While the second point is sought, the selection's outline
 is shown reflected."""

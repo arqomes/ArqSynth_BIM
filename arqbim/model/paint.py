@@ -1,9 +1,9 @@
-"""(0.391) Paint, as SketchUp's Paint Bucket (and the ArqSynth Modeler's «Pintura»): a material laid on a face of an
+"""(0.391) Paint, as 3D modelling programs' Paint Bucket (and the ArqSynth Modeler's «Pintura»): a material laid on a face of an
 element — its colour in the views, on paper and in the render —, or on all its faces, without changing what it is
 made of (its type, its layers). Kept on the element (ArqSynth_Parametros «Pintura»: JSON [[nx, ny, nz, d, key]…]
 — each painted face's plane in the element's own coordinates, so that moving it or turning it carries its paint;
 ["*", key]: all its faces); the triangles of its mesh lying in a painted plane take the material's colour. The
-last one given wins. None = «Sem pintura» (SketchUp's Default material): the face back to its own."""
+last one given wins. None = «Sem pintura» (3D modelling programs' Default material): the face back to its own."""
 
 import json
 
@@ -145,14 +145,14 @@ def material_at(ifc, obj, face, normal, point):
 # ---------------------------------------------------------------- (0.392) the sketches' faces
 
 def sketch_face(mesh, fi):
-    """The faces a click on face `fi` of a sketch paints: the face as SketchUp shows it — its polygons joined across
+    """The faces a click on face `fi` of a sketch paints: the face as a 3D modelling program shows it — its polygons joined across
     hidden edges (a circle drawn on a face, an offset's frame)."""
     from ..core import sketch_geometry as sg
     return sorted(sg.surface_faces(mesh, fi))
 
 
 def sketch_connected(mesh, fi):
-    """SketchUp's Ctrl + click: the faces joined to `fi` by an edge that have the same paint as it (none too)."""
+    """3D modelling programs' Ctrl + click: the faces joined to `fi` by an edge that have the same paint as it (none too)."""
     paint = mesh.painted()
     same = paint[fi] if fi < len(paint) else None
     by_edge = {}
@@ -187,7 +187,7 @@ def paint_sketch(doc, changes, label=None):
 
 
 def replace_in_sketches(doc, old, new):
-    """[(sketch, faces, new)] of the sketches' faces painted `old` (SketchUp's Shift + click)."""
+    """[(sketch, faces, new)] of the sketches' faces painted `old` (3D modelling programs' Shift + click)."""
     found = []
     for obj in doc.sketches():
         faces = [g for g, p in enumerate(obj.mesh.painted()) if p == old]

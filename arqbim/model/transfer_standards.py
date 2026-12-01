@@ -1,7 +1,7 @@
-"""(0.648) Transferir normas do projeto, as Revit's Manage ▸ Transfer Project Standards (docs/PLANO-PROJETOS-ABERTOS.md,
+"""(0.648) Transferir normas do projeto, as professional BIM programs' Manage ▸ Transfer Project Standards (docs/PLANO-PROJETOS-ABERTOS.md,
 step 4): the project in front takes, from another project (one open, or a file on disk), the categories ticked — its
 materials, fill patterns, the types of walls, floors, roofs, columns and beams, footings, the services' segments,
-doors, windows, railings and the other elements' saved types. An item is matched by its name (as Revit's; a pattern
+doors, windows, railings and the other elements' saved types. An item is matched by its name (as in professional BIM programs; a pattern
 by its key, the name its materials give it); one this project already has is «repeated»: replaced (Substituir: made
 as the other project's — the elements of it follow) or left as it is (Novo apenas). What an item needs comes with it
 when this project has not got it: a type's materials, a material's patterns. All in one undo step. Only the project

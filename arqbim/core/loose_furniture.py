@@ -1,7 +1,7 @@
 """(0.440, the owner: «Sim, peças próprias») Loose furniture of the program's own: a catalogue of pieces — beds,
 bedside tables, sofas, an armchair, a chair, tables, a desk, a bookcase, a TV unit, a plant in its pot —, each made from
 its width, depth and height as boxes and cylinders of a material (wood, upholstery, a light fabric, steel, terracotta,
-foliage), as the addon's loose library is placed (ripado_core-style: pure, no Blender) but without its third-party
+foliage), as the addon's loose library is placed (ripado_core-style: pure, no 3D modelling programs) but without its third-party
 files. The piece's own frame: x across its width (−w/2..w/2), y from its front (−d/2, the side one uses it from) to its
 back (+d/2), z up from the floor. Pure Python."""
 

@@ -1,4 +1,4 @@
-"""Tape Measure (SketchUp 'T'): guide lines and measuring.
+"""Tape Measure (3D modelling programs 'T'): guide lines and measuring.
 
 - Click an edge (or a guide line), move away and click: a guide line parallel
   to it through the point under the mouse (on the ground, on a face...), at the
@@ -120,7 +120,7 @@ class TapeTool(Tool):
             return
         last = self._last
         if last is not None and self.doc.last_command() is last.cmd:
-            # SketchUp: a value typed right after finishing corrects the last guide
+            # 3D modelling programs: a value typed right after finishing corrects the last guide
             self.doc.undo()
             self._add_guide(last.edge, last.side, value)
             return
@@ -148,7 +148,7 @@ class TapeTool(Tool):
         self.host.set_hint(self.hint())
 
     def _mouse_point(self, x, y):
-        """Where the mouse is (as in SketchUp, the guide goes through it): an
+        """Where the mouse is (as in 3D modelling programs, the guide goes through it): an
         inferred point, else the face under the cursor, else the tool's plane.
         Returns (point, snap or None)."""
         op = self._op

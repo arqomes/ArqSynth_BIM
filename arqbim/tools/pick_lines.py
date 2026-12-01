@@ -1,6 +1,6 @@
-"""(0.451) Revit's «Pick Lines» (the owner: «criar por seleção»): the line or edge under the mouse — a loose line, a CAD
+"""(0.451) professional BIM programs' «Pick Lines» (the owner: «criar por seleção»): the line or edge under the mouse — a loose line, a CAD
 line drawn as one, any element's level edge (a wall's face in a plan, a slab's side), a grid axis — as a level segment,
-the side of it the mouse is on, and that segment moved by an offset to that side (Revit's «Offset» on the options
+the side of it the mouse is on, and that segment moved by an offset to that side (professional BIM programs' «Offset» on the options
 bar). Shared by the Wall and the Line tools."""
 
 from collections import namedtuple

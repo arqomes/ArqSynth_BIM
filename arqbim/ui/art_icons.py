@@ -1,5 +1,5 @@
-"""(0.535, the owner: «organize também os ícones para serem como dos revit», then «Sim, redesenhar») The ribbon's
-pictures as Revit draws its own — not copies of them: each object seen from above at a three-quarter angle (isometric),
+"""(0.535, the owner: «organize também os ícones para serem como os dos programas BIM profissionais», then «Sim, redesenhar») The ribbon's
+pictures as a professional BIM program draws its own — not copies of them: each object seen from above at a three-quarter angle (isometric),
 its faces in three tones of its material (the top light, the left middle, the right dark), a thin dark outline; the
 marks (arrows, points, the work plane) in blue, what is new in yellow. Drawn in code (nothing to ship or license),
 for the light theme: theme.icon() turns their ink and white for the dark one, their materials stay.
@@ -10,7 +10,7 @@ command not drawn here (its older icon stays).
 
 (0.536) Every tab drawn: Instalações, Inserir, Anotar, Analisar, Massa e Estudos, Terreno, Colaborar, Visualizar,
 Gerenciar, Início and «Modificar | Paredes» after Modelagem, Arquitetura and Estrutura (0.535) — the drawings in plan
-or elevation where Revit's are (dimensions, sections, sheets), in space where it shows the object."""
+or elevation where professional BIM programs' are (dimensions, sections, sheets), in space where it shows the object."""
 
 import math
 
@@ -118,7 +118,7 @@ class Art:
         return pm
 
 
-# ------------------------------------------------------------ Modelagem (Revit's Modify)
+# ------------------------------------------------------------ Modelagem (professional BIM programs' Modify)
 
 def _select(a):
     a.poly([(9, 4), (9, 26), (14, 21), (18, 29), (21, 27.5), (17, 19.5), (24, 19.5)], "paper")
@@ -233,7 +233,7 @@ def _spark(a, centre, r):
             (x - r * 0.28, y + r * 0.28), (x - r, y), (x - r * 0.28, y - r * 0.28)], "yellow", "ink", 0.5)
 
 
-# ------------------------------------------------------------ Arquitetura (Revit's Architecture ▸ Build…)
+# ------------------------------------------------------------ Arquitetura (professional BIM programs' Architecture ▸ Build…)
 
 def _wall(a):
     a.box(0, 0, 0, 6, 1, 3.2, "wall")
@@ -268,7 +268,7 @@ def _window(a):
 
 
 def _loose_furniture(a):
-    for x, y in ((0.1, 0.1), (1.35, 0.1), (0.1, 1.35), (1.35, 1.35)):        # (Revit's «Component»: a chair)
+    for x, y in ((0.1, 0.1), (1.35, 0.1), (0.1, 1.35), (1.35, 1.35)):        # (professional BIM programs' «Component»: a chair)
         a.box(x, y, 0, 0.15, 0.15, 1.0, "wood")
     a.box(0, 0, 1.0, 0.25, 1.6, 1.7, "wood")
     a.box(0, 0, 1.0, 1.6, 1.6, 0.25, "wood")
@@ -379,7 +379,7 @@ def _work_plane(a):
     a.arrow(a.iso(2.5, 2.5, 0), a.iso(2.5, 2.5, 3.2), width=1.5, head=0.3)
 
 
-# ------------------------------------------------------------ Estrutura (Revit's Structure ▸ Structure, Foundation)
+# ------------------------------------------------------------ Estrutura (professional BIM programs' Structure ▸ Structure, Foundation)
 
 def _beam(a):
     a.box(0, 0, 0, 6, 1.6, 0.25, "steel")
@@ -503,7 +503,7 @@ def _split_wall(a):
 
 
 def _demolish(a):
-    """(0.605) Revit's hammer over a wall whose middle is to demolish (yellow, its outline dashed)."""
+    """(0.605) professional BIM programs' hammer over a wall whose middle is to demolish (yellow, its outline dashed)."""
     a.box(0, 0, 0, 2.0, 1, 3, "wall")
     a.box(2.0, 0, 0, 2.0, 1, 3, ("#fbe9a6", "#f2c94c", "#d9a91e"))
     a.box(4.0, 0, 0, 2.0, 1, 3, "wall")
@@ -1262,7 +1262,7 @@ def _digit(a, d, x, y, hgt, colour="ink", width=1.2):
     a.path(path, None, colour, width)
 
 
-# ------------------------------------------------------------ Instalações (Revit's Systems)
+# ------------------------------------------------------------ Instalações (programas BIM profissionais Systems)
 
 def _duct(a):
     a.box(0, 0, 0, 6, 1.8, 1.4, "steel")
@@ -1445,7 +1445,7 @@ def _size_circuits(a):
         a.line((18, y), (29, y), "ink", width)
 
 
-# ------------------------------------------------------------ Inserir (Revit's Insert)
+# ------------------------------------------------------------ Inserir (professional BIM programs' Insert)
 
 def _cad_sheet(a, x, y, w, h):
     a.poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], "paper")
@@ -1521,7 +1521,7 @@ def _terrain_dxf(a):
     a.arrow((31, 18), (24, 25), width=1.6, head=0.4)
 
 
-# ------------------------------------------------------------ Anotar (Revit's Annotate)
+# ------------------------------------------------------------ Anotar (professional BIM programs' Annotate)
 
 def _dim_exterior(a):
     _plan_walls(a, 8, 9, 28, 29)
@@ -1607,7 +1607,7 @@ def _symbol_styles(a):
     a.line((17, 23), (29, 23), "ink", 1.0)
 
 
-# ------------------------------------------------------------ Analisar (Revit's Analyze)
+# ------------------------------------------------------------ Analisar (professional BIM programs' Analyze)
 
 def _frame_lines(a, colour, width=1.6, nodes=True):
     pts = [(6, 29), (6, 11), (26, 11), (26, 29)]
@@ -1903,7 +1903,7 @@ def _slopes(a):
         a.arrow((x, 6), (x, 26), "ink", 1.3, 0.2)
 
 
-# ------------------------------------------------------------ Colaborar (Revit's Collaborate)
+# ------------------------------------------------------------ Colaborar (professional BIM programs' Collaborate)
 
 def _new_note(a):
     a.poly([(4, 6), (26, 6), (26, 22), (20, 28), (4, 28)], "yellow")
@@ -2025,7 +2025,7 @@ def _mouse(a, x, y, s):
     a.path(path, "blue", "ink", 0.6)
 
 
-# ------------------------------------------------------------ Visualizar (Revit's View)
+# ------------------------------------------------------------ Visualizar (professional BIM programs' View)
 
 def _view_styles(a):
     a.box(0, 0, 0, 2.6, 2.6, 2.4, "concrete")
@@ -2320,7 +2320,7 @@ def _theme_studio(a):
         a.circle((x, y), 2.4, c, "ink", 0.6)
 
 
-def _mouse_sketchup(a):
+def _mouse_orbit(a):
     _mouse(a, 10, 17, 8)
     _cube2d(a, 24, 18, 4.5, "concrete")
     path = QtGui.QPainterPath()
@@ -2330,13 +2330,13 @@ def _mouse_sketchup(a):
     a.path(path, None, "blue", 1.2)
 
 
-def _mouse_revit(a):
+def _mouse_pan(a):
     _mouse(a, 10, 17, 8)
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         a.arrow((24 + dx * 1.5, 18 + dy * 1.5), (24 + dx * 6, 18 + dy * 6), width=1.3, head=0.4)
 
 
-# ------------------------------------------------------------ Gerenciar (Revit's Manage)
+# ------------------------------------------------------------ Gerenciar (professional BIM programs' Manage)
 
 def _types(a):
     """A wall's type: its layers (masonry, insulation, plaster), seen at its end."""
@@ -2439,7 +2439,7 @@ def _ai_install(a):
     a.arrow((25, 16), (25, 29), "green", 2.0, 0.4)
 
 
-# ------------------------------------------------------------ Início (Revit's File)
+# ------------------------------------------------------------ Início (programas BIM profissionais File)
 
 def _new(a):
     _page(a, 6, 3, 20, 26)
@@ -2728,7 +2728,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "position_camera": _position_camera, "look_around": _look_around, "walk": _walk, "panels": _panels,
          "next_view": _next_view, "prev_view": _prev_view, "close_view": _close_view,
          "theme_light": _theme_light, "theme_dark": _theme_dark, "canvas_dark": _canvas_dark,
-         "theme_studio": _theme_studio, "mouse_sketchup": _mouse_sketchup, "mouse_revit": _mouse_revit,
+         "theme_studio": _theme_studio, "mouse_orbit": _mouse_orbit, "mouse_pan": _mouse_pan,
          "types": _types, "patterns": _patterns, "type_lists": _type_lists, "phase": _phase,
          "storey_up": _storey_up, "storey_down": _storey_down, "only_active": _only_active, "repeat": _repeat,
          "typical": _typical, "component_edit": _component_edit, "component_close": _component_close,

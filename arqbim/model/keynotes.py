@@ -1,4 +1,4 @@
-"""Keynotes ("notas-chave", 0.194, Phase 5 step 2 — as Revit's): a code and a short text for what an element is made
+"""Keynotes ("notas-chave", 0.194, Phase 5 step 2 — as in professional BIM programs): a code and a short text for what an element is made
 of ("02.02 Alvenaria de tijolo cerâmico 15 cm"), given to its type (all the elements of that type share it) or to
 the element when it has none — in the IFC an IfcClassificationReference of the classification "Notas-chave".
 

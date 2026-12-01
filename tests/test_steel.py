@@ -805,7 +805,7 @@ class PurlinCleats(unittest.TestCase):
 
 
 class EqualNodes(unittest.TestCase):
-    """(0.505) «Aplicar aos nós iguais» — DetailCraft's «copy to equal nodes»."""
+    """(0.505) «Aplicar aos nós iguais» — steel detailing programs' «copy to equal nodes»."""
 
     def _shed(self, **options):
         from arqbim.ifc import catalog

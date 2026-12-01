@@ -1,4 +1,4 @@
-"""(0.351) 3D from other programs, to bring into the project — SketchUp's SKP, Rhino's 3DM, glTF (GLB or glTF), OBJ and
+"""(0.351) 3D from other programs, to bring into the project — SKP, 3DM, glTF (GLB or glTF), OBJ and
 STL —, read as triangles by material (read), then put in metres with Z up (Model3D.parts_m): made a component (an
 IFC type that keeps the shape once, each piece in its material's colour — model/bim.import_model_component) or a
 sketch (sketch_mesh: the triangles joined into whole faces, to edit with Push/Pull).
@@ -6,7 +6,7 @@ sketch (sketch_mesh: the triangles joined into whole faces, to edit with Push/Pu
 - **SKP** (OpenSKP): every group's and component's faces where they are placed, in their materials (an unpainted face
   its group's material, else its tag's colour, as OpenSKP resolves them); each face's front only — a face painted
   otherwise at the back would else lie twice on itself.
-- **3DM** (rhino3dm): the meshes; the surfaces and extrusions by the render meshes Rhino keeps in the file (one saved
+- **3DM** (rhino3dm): the meshes; the surfaces and extrusions by the render meshes a 3D modelling program keeps in the file (one saved
   without them is left out and counted); blocks by their transforms, nested too; each object's material (its own or
   its layer's), else its colour (its own or its layer's); the file's unit.
 - **glTF / GLB** (metres, Y up), **OBJ** (Y up) and **STL** (Z up), by trimesh: the scene's meshes as placed, each
@@ -21,7 +21,7 @@ import numpy as np
 UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "in": 0.0254, "ft": 0.3048}
 DEFAULT_RGB = (0.82, 0.82, 0.80)            # a face with no colour of its own
 KINDS = ("skp", "3dm", "glb", "gltf", "obj", "stl")
-RHINO_UNITS = {"Millimeters": 0.001, "Centimeters": 0.01, "Decimeters": 0.1, "Meters": 1.0, "Kilometers": 1000.0,
+F3DM_UNITS = {"Millimeters": 0.001, "Centimeters": 0.01, "Decimeters": 0.1, "Meters": 1.0, "Kilometers": 1000.0,
                "Microns": 1e-6, "Inches": 0.0254, "Feet": 0.3048, "Yards": 0.9144, "Mils": 2.54e-5}
 NESTING = 16                                # blocks inside blocks: deeper than this, left out
 
@@ -135,7 +135,7 @@ def _read_3dm(path, name):
         raise ValueError("3dm")
     unit = str(f.Settings.ModelUnitSystem).split(".")[-1]
     model = Model3D(name, unit="m", up="z")
-    scale = RHINO_UNITS.get(unit, 1.0)
+    scale = F3DM_UNITS.get(unit, 1.0)
     materials, layers = list(f.Materials), list(f.Layers)
     objects = {str(o.Attributes.Id): o for o in f.Objects}
     definitions = {str(d.Id): d for d in f.InstanceDefinitions}
@@ -149,7 +149,7 @@ def _read_3dm(path, name):
             return m.Name, [v / 255.0 for v in m.DiffuseColor[:3]], 1.0 - float(m.Transparency)
         colour = attr.ObjectColor if attr.ColorSource == rh.ObjectColorSource.ColorFromObject else \
             (layers[attr.LayerIndex].Color if 0 <= attr.LayerIndex < len(layers) else None)
-        if colour is None or tuple(colour[:3]) == (0, 0, 0):      # (black: Rhino's default layer, not a colour)
+        if colour is None or tuple(colour[:3]) == (0, 0, 0):      # (black: 3D modelling programs' default layer, not a colour)
             return "", DEFAULT_RGB, 1.0
         return "", [v / 255.0 for v in colour[:3]], 1.0
 

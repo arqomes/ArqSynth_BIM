@@ -1,4 +1,4 @@
-"""The type editor (0.87), as Revit's Type Properties: the project's types of walls, slabs, roofs (0.278), columns,
+"""The type editor (0.87), as professional BIM programs' Type Properties: the project's types of walls, slabs, roofs (0.278), columns,
 beams, footings, pipes and ducts — made, duplicated, changed (their layers and thicknesses, or their section and
 material; their name) and removed when unused. Applying a change changes every element of that type (one undo
 step, done by the window: on_save).
@@ -213,7 +213,7 @@ class TypeEditor(QtWidgets.QDialog):
         self.materials = QtWidgets.QPushButton(t("act.materials"))       # (0.89: the materials window)
         bottom.addWidget(self.materials)
         bottom.addStretch(1)
-        self.ok = QtWidgets.QPushButton(t("types.ok"))      # (0.429: as Revit's — OK applies and closes)
+        self.ok = QtWidgets.QPushButton(t("types.ok"))      # (0.429: as in professional BIM programs — OK applies and closes)
         self.ok.setDefault(True)
         close = QtWidgets.QPushButton(t("types.cancel"))     # (…Cancel closes, what was not applied left)
         self.apply = QtWidgets.QPushButton(t("types.apply"))
