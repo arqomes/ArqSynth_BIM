@@ -317,8 +317,21 @@ def apply(name, remember=False):
     C.update(theme_of(name))
     app = QtWidgets.QApplication.instance()
     if app is not None:
-        if name != "light":
-            app.setStyle("Fusion")       # (the style that follows a palette whole; set again, every window polished anew)
+        # the style that follows a palette whole (set again, every window polished anew) — (0.660) the light theme's
+        # too: started straight on Windows (0.602) the program kept Windows 11's own style, whose standard palette is
+        # Windows 2000's grey with a black accent; it drew the Properties' buttons and lists nearly unseen
+        if name != "light" or app.style().name().lower() != "fusion":
+            app.setStyle("Fusion")
+        # (0.660) Fusion follows the system's dark mode: the light theme is light whatever Windows is set to (and the
+        # others say which they are, by their window's colour — their palette is all their own)
+        hints = QtGui.QGuiApplication.styleHints()
+        scheme = getattr(QtCore.Qt, "ColorScheme", None)
+        if scheme is not None and hasattr(hints, "setColorScheme"):
+            if name == "light":
+                hints.setColorScheme(scheme.Light)
+            else:
+                dark = palette(name).color(QtGui.QPalette.ColorRole.Window).lightnessF() < 0.5
+                hints.setColorScheme(scheme.Dark if dark else scheme.Light)
         app.setPalette(palette(name))
     if remember:
         QtCore.QSettings("ArqSynth", "ArqSynth BIM").setValue(KEY, name)

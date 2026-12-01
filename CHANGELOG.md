@@ -22,6 +22,15 @@
     - os nomes das bibliotecas (`rhino3dm`, `openskp`);
     - o Claude, no botão que liga o MCP ao Claude Desktop.
   - O histórico do git guarda as versões antigas tal como eram.
+- **Corrigido: no Windows, os botões e as listas das Propriedades quase não se viam no tema claro** («Editar…»,
+  «Guardar como modelo…», «Visibilidade…», «Editar tipo…», a lista do tipo).
+  - Desde a 0.602, com o arranque direto no Windows, o programa ficava com o estilo do Windows 11. A paleta padrão
+    desse estilo é o cinzento antigo do Windows 2000, com a cor de destaque preta.
+  - Agora o tema claro usa o mesmo estilo que sempre teve no Linux (Fusion), e fica claro mesmo com o Windows em
+    modo escuro.
+- **Instalador do Windows:** avisa quando a pasta está num caminho comprido demais para o Windows (o limite de 260
+  caracteres; as bibliotecas do Qt têm ficheiros 170 caracteres abaixo da pasta do programa). Sugere uma pasta curta,
+  por exemplo `C:\ArqSynth BIM`. Antes, a instalação falhava a meio com uma mensagem que falava de falta de internet.
 
 ## 0.659.0 — 2026-12-01
 
