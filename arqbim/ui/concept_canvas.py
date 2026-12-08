@@ -61,6 +61,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._topo = None
         self._kinds = {}
         self._windows = []                      # (0.662) where the rules put the windows now (core.concept.windows)
+        self._floors = None                     # (0.663) {room uid: its floor finish as it would be laid now}
         self._net = {}                          # room uid -> its clear area (between its walls), when regular
         self._fitted = False
         self._press = None                      # what the mouse went down on
@@ -88,6 +89,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._topo = topology.build(boxes) if boxes else None
         self._kinds = sketching.boundary_kinds(concept, self._topo) if self._topo is not None else {}
         self._windows = self._planned_windows()
+        self._floors = None                     # (0.663) worked out when first asked for (floor_of)
         self._net = self._clear_areas(boxes)
         if self.boundary and (self._topo is None or self._topo.segment(self.boundary) is None):
             self.boundary = ""
@@ -115,6 +117,19 @@ class ConceptCanvas(QtWidgets.QWidget):
             return 0, 0.0, 0.0
         from ..model import concept_bim
         return concept_bim.window_share(self.concept, space, self._windows, self._topo)
+
+    def floor_of(self, space):
+        """(0.663) The floor finish the generation would lay in this room now (core.concept.floors.Floor), or None
+        — worked out once for the plan as it is, the first time it is asked for."""
+        if self._topo is None or not space.rect:
+            return None
+        if self._floors is None:
+            from ..model import concept_bim
+            try:
+                self._floors = {f.room: f for f in concept_bim.floors_of(self.concept, self._topo)[0]}
+            except Exception:                           # noqa: BLE001 (not said rather than the panel not shown)
+                self._floors = {}
+        return self._floors.get(space.uid)
 
     def _clear_areas(self, boxes):
         """{room uid: its clear area, m²} of the regular rooms: each rectangle drawn in by half the thickness of the

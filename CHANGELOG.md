@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.663.0 — 2026-12-08
+
+- **Concepção: laje de piso e pavimentos gerados** (etapa E do pedido, segunda parte — §18.6 «Pavimentos. Lajes»).
+  O mesmo «Gerar BIM» que faz paredes, portas, janelas e ambientes passa a pôr a laje de piso e o pavimento de cada
+  compartimento, como elementos do programa que se editam depois. Sem IA e sem Internet.
+  - **Laje de piso:** uma por parte da planta — os compartimentos interiores e as paredes à volta, até à face de fora
+    das paredes exteriores; um pátio fechado fica como furo. O topo fica à cota do piso. O tipo é o do perfil de
+    geração (**Laje de piso**: por omissão a laje de 15 cm; «Não gerar laje» para não a fazer).
+  - **Pavimento:** um por compartimento, entre as faces das paredes (numa fronteira aberta, até à linha). A área
+    confere com a área útil do ambiente no modelo.
+  - **Que acabamento:** o do compartimento (**Pavimento** nas propriedades: «O do perfil de geração», «Sem
+    pavimento» ou um dos 5 acabamentos do programa); senão o do perfil — «Pelo uso do compartimento» (madeira nas
+    salas, quartos, escritório e circulação; cerâmico na cozinha, instalações sanitárias, lavandaria, entrada e
+    arrumos; betão na garagem), um dos 5, ou «Não gerar pavimentos». Um espaço exterior nunca leva laje e só leva
+    pavimento se o arquiteto lho der.
+  - **Antes de gerar** lê-se em cada compartimento «Pavimento previsto: Cerâmico — 14,73 m²»; na lista dos elementos
+    gerados, a laje diz quantos compartimentos tem por cima.
+  - **Gerar de novo não destrói:** como as portas e as janelas — a laje e os pavimentos vão para o sítio novo no
+    lugar; o que foi mudado à mão fica; o que foi apagado à mão não é refeito sem ordem; Bloquear, Independente,
+    Associar e Desligar como nos outros elementos.
+  - **Importante:** a laje gerada **não é um dimensionamento estrutural** — tem a espessura do tipo escolhido e nada
+    mais; o perfil diz isso por baixo das escolhas. Os valores por omissão são escolhas do programa, a confirmar
+    (docs/VALORES-A-CONFIRMAR.md, §15).
+  - **Corrigido de caminho — as pontas das paredes nos cantos:** na 0.661 e 0.662, ao gerar de novo depois de mudar
+    um compartimento, as paredes ficavam sobrepostas nos cantos (em 10 de 10 mudanças medidas, até 1,36 m²) e às
+    vezes uma parede não encurtava («abertura fora da parede»); na casa T3 havia um entalhe no canto da cozinha.
+    Agora há uma só regra para os cantos, a mesma para as paredes, a laje e os pavimentos; as portas e janelas
+    geradas que prendiam uma parede a encurtar saem e voltam a ser feitas onde vão. Medido: 0 m² de paredes
+    sobrepostas, 0 m² de folgas e 0 recusas nas mesmas 10 mudanças, em plantas com espessuras de parede misturadas
+    e em grelhas até 100 compartimentos.
+  - Comandos: `concept.space.update` aceita `floor`; `concept.profile.set` aceita `slab` e `floor`. Um tipo de laje
+    ou um acabamento que não existe é recusado com a razão.
+  - Projetos da 0.662 abrem sem mudança; a geração seguinte acrescenta a laje e os pavimentos e acerta as pontas das
+    paredes (um passo de desfazer).
+  - Por fazer nesta etapa (ditos, não escondidos): a laje só segue a planta toda (não há lajes por zona nem
+    varandas em balanço); o pavimento não entra debaixo das portas; só os 5 acabamentos do programa; o que se muda à
+    mão na laje ou nos pavimentos não volta para a Concepção. Automação por eventos, gravador e outras tipologias
+    continuam pendentes.
+  - Testes: 39 novos (`tests/test_concept_floors.py`); o percurso da janela `concept_tab_flow` ganhou
+    `concepcao_gera_laje_e_pavimentos`. Medido (uma vez cada): a casa T3 gera-se em 0,97 s (era 0,83 s); 100
+    compartimentos, 4,9 s.
+
 ## 0.662.0 — 2026-12-08
 
 - **Concepção: janelas geradas** (etapa E do pedido, primeira parte — §18.4 «Geração de janelas»). O mesmo «Gerar

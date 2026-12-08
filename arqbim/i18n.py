@@ -3181,6 +3181,17 @@ _STRINGS = {
                                       "altura da parede ({expected} {unit}) — fica sem janelas.",
                                       "{rooms}: the window “{note}” (sill + height = {found} {unit}) does not fit "
                                       "the wall's height ({expected} {unit}) — it gets no windows."),
+    # ---- (0.663) laje de piso e pavimentos gerados pela Concepção: elementos para continuar a trabalhar, não um
+    # dimensionamento
+    "concept.kind.slab": ("laje de piso", "floor slab"),
+    "concept.kind.floor": ("pavimento", "floor finish"),
+    "concept.where.plan": ("Planta", "Plan"),
+    "concept.err.no_slab_type": ("O tipo de laje «{name}» não existe no projeto.",
+                                 "The slab type “{name}” is not in the project."),
+    "concept.err.no_floor_finish": ("O acabamento de pavimento «{name}» não existe.",
+                                    "The floor finish “{name}” does not exist."),
+    "concept.issue.floor_no_room": ("{rooms}: entre as paredes não sobra área para um pavimento — fica sem ele.",
+                                    "{rooms}: no area is left between the walls for a floor finish — it gets none."),
     "concept.issue.adopt_too_small": ("{rooms}: ficaria pequeno de mais com a parede onde está no modelo.",
                                       "{rooms}: it would be too small with the wall where it is in the model."),
     "concept.issue.other": ("{rooms}: {code}.", "{rooms}: {code}."),
@@ -3417,6 +3428,38 @@ _STRINGS = {
                                "conforto nem o cumprimento de regulamentos.",
                                "The windows are a starting point: they prove neither daylight, ventilation, comfort "
                                "nor compliance with regulations."),
+    # ---- (0.663) laje de piso e pavimentos
+    "concept.ui.profile.slab": ("Laje de piso", "Floor slab"),
+    "concept.ui.profile.floor": ("Pavimento", "Floor finish"),
+    "concept.ui.profile_tip.slab": ("O tipo da laje feita debaixo dos compartimentos interiores, até à face de fora "
+                                    "das paredes exteriores, com o topo no nível do piso. Só é feita ao gerar a "
+                                    "planta toda. Os espaços exteriores ficam de fora.",
+                                    "The type of the slab made under the indoor rooms, out to the outer face of the "
+                                    "outside walls, its top at the storey's level. Made only when the whole plan is "
+                                    "generated. Outdoor spaces are left out."),
+    "concept.ui.profile_tip.floor": ("O acabamento do pavimento de cada compartimento, entre as faces das suas "
+                                     "paredes. «Pelo uso do compartimento» escolhe madeira, cerâmico ou betão "
+                                     "conforme o uso (sala, cozinha, garagem…). Cada compartimento pode ter o seu.",
+                                     "Each room's floor finish, between the faces of its walls. “By the room's use” "
+                                     "picks wood, tiles or concrete by its use (living room, kitchen, garage…). Each "
+                                     "room may have its own."),
+    "concept.ui.slab_none": ("Não gerar laje", "No slab"),
+    "concept.ui.floor_auto": ("Pelo uso do compartimento", "By the room's use"),
+    "concept.ui.floor_none": ("Não gerar pavimentos", "No floor finishes"),
+    "concept.ui.floor_note": ("A laje é um elemento para continuar o projeto, com a espessura do tipo escolhido: não "
+                              "é um dimensionamento estrutural.",
+                              "The slab is an element to go on designing with, as thick as the type chosen: it is "
+                              "not a structural design."),
+    "concept.ui.slab_rooms": ("{n} compartimento(s)", "{n} room(s)"),
+    "concept.ui.room.floor": ("Pavimento", "Floor finish"),
+    "concept.ui.room.floor_tip": ("O acabamento do pavimento deste compartimento. «O do perfil de geração» segue o "
+                                  "que está escolhido no perfil (sem nada selecionado).",
+                                  "This room's floor finish. “The generation profile's” follows what is chosen in "
+                                  "the profile (with nothing selected)."),
+    "concept.ui.room.floor_none": ("Sem pavimento", "No floor finish"),
+    "concept.ui.room.floor_outdoor": ("Nenhum (espaço exterior)", "None (outdoor space)"),
+    "concept.ui.room.floor_now": ("Pavimento previsto: {finish} — {area} m².", "Floor finish planned: {finish} — "
+                                                                              "{area} m²."),
     "concept.ui.delete": ("Apagar", "Delete"),
     "concept.ui.delete_tip": ("Apaga o que está escolhido na tela (Delete).", "Deletes what is chosen on the board "
                               "(Delete)."),
@@ -3569,10 +3612,11 @@ _STRINGS = {
     "concept.msg.validated": ("Validação: {e} erro(s), {w} aviso(s), {i} nota(s) — a lista está à direita.",
                               "Validation: {e} error(s), {w} warning(s), {i} note(s) — the list is on the right."),
     "concept.msg.generated": ("BIM gerado (geração n.º {rev}): {walls} parede(s), {doors} porta(s), {windows} "
-                              "janela(s) e {spaces} ambiente(s) novos; {changed} elemento(s) atualizado(s), "
-                              "{removed} removido(s).",
+                              "janela(s), {spaces} ambiente(s), {slabs} laje(s) e {floors} pavimento(s) novos; "
+                              "{changed} elemento(s) atualizado(s), {removed} removido(s).",
                               "BIM generated (generation no. {rev}): {walls} wall(s), {doors} door(s), {windows} "
-                              "window(s) and {spaces} room(s) new; {changed} element(s) updated, {removed} removed."),
+                              "window(s), {spaces} room(s), {slabs} slab(s) and {floors} floor finish(es) new; "
+                              "{changed} element(s) updated, {removed} removed."),
     "concept.msg.generated_nothing": ("O modelo já está de acordo com a Concepção: nada a gerar.",
                                       "The model already agrees with the Concept: nothing to generate."),
     "concept.msg.refused": ("{n} ficaram por fazer — veja a validação à direita.",
@@ -3585,12 +3629,12 @@ _STRINGS = {
                                "{n} change(s) of the model cannot be read back and were left as they are."),
     "concept.msg.adopt_nothing": ("O modelo está como a Concepção o gerou: nada a atualizar.",
                                   "The model is as the Concept generated it: nothing to update."),
-    "concept.ask.remove": ("Gerar agora remove do modelo {walls} parede(s), {doors} porta(s), {windows} janela(s) e "
-                           "{spaces} ambiente(s) que deixaram de existir na Concepção.\n\nContinuar? (Desfaz-se com "
-                           "Ctrl+Z.)",
+    "concept.ask.remove": ("Gerar agora remove do modelo {walls} parede(s), {doors} porta(s), {windows} janela(s), "
+                           "{spaces} ambiente(s), {slabs} laje(s) e {floors} pavimento(s) que deixaram de existir na "
+                           "Concepção.\n\nContinuar? (Desfaz-se com Ctrl+Z.)",
                            "Generating now removes from the model {walls} wall(s), {doors} door(s), {windows} "
-                           "window(s) and {spaces} room(s) that are no longer in the Concept.\n\nGo on? (Undone with "
-                           "Ctrl+Z.)"),
+                           "window(s), {spaces} room(s), {slabs} slab(s) and {floors} floor finish(es) that are no "
+                           "longer in the Concept.\n\nGo on? (Undone with Ctrl+Z.)"),
     "concept.ask.clear": ("Limpar a Concepção apaga todos os compartimentos, zonas e relações. O que já foi gerado "
                           "fica no modelo.\n\nContinuar? (Desfaz-se com Ctrl+Z.)",
                           "Clearing the Concept deletes every room, zone and relation. What was generated stays in "

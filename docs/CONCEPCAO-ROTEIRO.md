@@ -4,14 +4,30 @@ Ordem do pedido: etapas A a D primeiro (o fluxo vertical do MVP); E a H só depo
 aceitação. Cada passo fecha com o ciclo completo (auditar, planear, pôr em causa, fazer, testar, inspecionar,
 forçar, criticar, corrigir, voltar a testar, documentar, porta).
 
-## Estado (0.662.0, 2026-12-08)
+## Estado (0.663.0, 2026-12-08)
 
 Etapas **A, B, C e D feitas e testadas** na 0.661.0 (o fluxo vertical do MVP: do compartimento desenhado à mão
-até paredes BIM geradas, editadas e regeneradas). Da etapa **E**, a pedido do dono («Etapa E: janelas»), está feita
-e testada na 0.662.0 a **geração de janelas** (E1); o resto da etapa E e as etapas F a H continuam **pendentes**, à
-espera de ordem. O detalhe de cada fase está em [CONCEPCAO-PROGRESSO.md](CONCEPCAO-PROGRESSO.md); os 30 critérios
-de aceitação, os 8 cenários, as janelas e as medições em
-[CONCEPCAO-MATRIZ-DE-TESTES.md](CONCEPCAO-MATRIZ-DE-TESTES.md).
+até paredes BIM geradas, editadas e regeneradas). Da etapa **E**, a pedido do dono, estão feitas e testadas a
+**geração de janelas** (E1, 0.662.0, «Etapa E: janelas») e a **laje de piso e os pavimentos** (E2, 0.663.0, «Sim,
+siga»); o resto da etapa E (E3, E4) e as etapas F a H continuam **pendentes**, à espera de ordem. O detalhe de cada
+fase está em [CONCEPCAO-PROGRESSO.md](CONCEPCAO-PROGRESSO.md); os 30 critérios de aceitação, os 8 cenários, as
+janelas, a laje, os pavimentos e as medições em [CONCEPCAO-MATRIZ-DE-TESTES.md](CONCEPCAO-MATRIZ-DE-TESTES.md).
+
+Restos da E2, laje e pavimentos (ditos, não escondidos):
+
+- **Não há dimensionamento estrutural** (§18.6 do pedido): a laje tem a espessura do tipo escolhido no perfil.
+- A laje só se gera com a **planta toda** (com «Gerar BIM» só para alguns compartimentos fica como está).
+- **Debaixo das portas** (a soleira, na espessura da parede) não há pavimento: o pavimento acaba na face da parede.
+- Espaços exteriores: nunca laje; pavimento só se o arquiteto lhe der um acabamento (e vai até às linhas do
+  espaço, não há paredes).
+- Os acabamentos são os 5 do programa (cerâmico, madeira, pedra, vinílico, betão afagado), com a espessura de cada
+  um; não há acabamento próprio do utilizador. A tabela «pelo uso» e a laje de 15 cm estão **por confirmar**.
+- Laje ou pavimento alterados à mão ficam «alterado à mão» e não voltam para a Concepção.
+- Tetos falsos, coberturas, revestimentos, rodapés, mobiliário, equipamentos e estruturas (§18.6) continuam por
+  fazer.
+- De caminho, a regra dos cantos das paredes geradas passou a ser uma só (D50 em
+  [CONCEPCAO-DECISOES.md](CONCEPCAO-DECISOES.md)): acabaram as paredes sobrepostas nos cantos de três paredes de
+  espessuras diferentes e ao gerar de novo depois de mudar a planta.
 
 Restos da E1, janelas (ditos, não escondidos):
 
@@ -84,7 +100,7 @@ Restos das etapas A a D (ditos, não escondidos):
 | Passo | O quê | Fase | Estado |
 |---|---|---|---|
 | E1 | Janelas: luz natural, fachada, orientação, comprimento disponível, medidas, peitoril, espaçamento, afastamentos, tipo | 12 (§18.4) | **Feito (0.662.0)** |
-| E2 | Pavimentos e lajes gerados | 12 | Pendente |
+| E2 | Laje de piso (planta toda, até às faces de fora, topo no nível) e pavimento de cada compartimento (entre as faces, acabamento pelo uso ou escolhido) | 12 (§18.6) | **Feito (0.663.0)** |
 | E3 | Automação por eventos; macros e gravador | 14, 17 | Pendente |
 | E4 | Outras tipologias; quantificação | 3 | Pendente |
 
@@ -92,7 +108,7 @@ Restos das etapas A a D (ditos, não escondidos):
 
 | Etapa | O quê |
 |---|---|
-| E | (ver acima) o que falta: pavimentos, lajes; automação por eventos; macros e gravador; outras tipologias; quantificação |
+| E | (ver acima) o que falta: automação por eventos; macros e gravador; outras tipologias; quantificação; tetos falsos, coberturas, revestimentos, rodapés (§18.6) |
 | F | IA opcional: linguagem natural → dados estruturados, pré-visualização, cache, gestor de custos |
 | G | Nível 3 (restrições com solver) e Nível 4 (alternativas), modos angular e orgânico, vários pisos |
 | H | Integração efetiva com o ArqSynth CAD, programação por nós, bibliotecas partilhadas |

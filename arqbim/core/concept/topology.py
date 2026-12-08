@@ -317,6 +317,66 @@ def wall_runs(concept, topo):
     return sorted(accepted, key=rank)
 
 
+def wall_ends(runs, thickness):
+    """(0.663) [(lo, hi)] of each run's wall as it is to stand — where it really begins and ends along its line —,
+    by one rule for every place where walls meet, whatever the order they are made in:
+
+     - a wall that runs on through the place: the others stop at its faces;
+     - else one of the walls that end there fills the corner — the thickest (of the same thickness: the first of
+       wall_runs' order) —: it goes on to the far face of the thickest wall across; the wall in line with it, on
+       the other side, begins where it ends; the walls across stop at its faces.
+
+    So no wall stands over another and no corner is left open. thickness(wall type key) -> m."""
+    half = [max(0.0, float(thickness(run.wall_type) or 0.0)) / 2.0 for run in runs]
+    out = [[run.lo, run.hi] for run in runs]
+    nodes = {}
+    for i, run in enumerate(runs):
+        for end, along in ((0, run.lo), (1, run.hi)):
+            x, y = (run.c, along) if run.orient == "v" else (along, run.c)
+            nodes.setdefault((round(x, 6), round(y, 6)), []).append((i, end))
+
+    def shift(i, end, by):
+        """A wall's end moved `by` away from its own length (negative: back into it)."""
+        out[i][end] += by if end else -by
+
+    for (x, y), arms in sorted(nodes.items()):
+        through = None
+        for i, run in enumerate(runs):
+            c, along = (x, y) if run.orient == "v" else (y, x)
+            if abs(run.c - c) <= EPS and run.lo + EPS < along < run.hi - EPS:
+                through = i
+                break
+        if through is not None:
+            for i, end in arms:
+                if runs[i].orient != runs[through].orient:
+                    shift(i, end, -half[through])
+            continue
+        owner = min(arms, key=lambda arm: (-half[arm[0]], arm[0]))
+        across = max((half[i] for i, _end in arms if runs[i].orient != runs[owner[0]].orient), default=0.0)
+        for i, end in arms:
+            if (i, end) == owner:
+                shift(i, end, across)
+            elif runs[i].orient == runs[owner[0]].orient:
+                shift(i, end, -across)
+            else:
+                shift(i, end, -half[owner[0]])
+    return [(lo, hi) for lo, hi in out]
+
+
+def wall_boxes(concept, topo, thickness, runs=None):
+    """(0.663) [(Run, (x0, y0, x1, y1))] of the walls of a topology: the rectangle each one stands on in plan —
+    centred on its line, as thick as its type, from where it begins to where it ends (wall_ends)."""
+    runs = runs if runs is not None else wall_runs(concept, topo)
+    out = []
+    for run, (lo, hi) in zip(runs, wall_ends(runs, thickness)):
+        half = max(0.0, float(thickness(run.wall_type) or 0.0)) / 2.0
+        if half <= 0.0 or hi - lo <= EPS:
+            continue
+        out.append((run, (run.c - half, lo, run.c + half, hi) if run.orient == "v"
+                    else (lo, run.c - half, hi, run.c + half)))
+    return out
+
+
 def _outdoor(concept, seg):
     a, b = concept.spaces.get(seg.a), concept.spaces.get(seg.b)
     return bool((a is not None and a.exterior) or (b is not None and b.exterior))

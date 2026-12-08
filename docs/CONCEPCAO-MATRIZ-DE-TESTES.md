@@ -1,9 +1,16 @@
-# Concepção — Matriz de testes (0.662.0, 2026-12-08)
+# Concepção — Matriz de testes (0.663.0, 2026-12-08)
 
 Tudo o que está nesta página foi **corrido de facto** nesta data, no WSL (Ubuntu 24.04, Python 3.12, a janela com
 `QT_QPA_PLATFORM=xcb`). Onde um critério não está coberto, está escrito. Nenhum número foi estimado.
 
-## Resultado das baterias — 0.662.0 (janelas)
+## Resultado das baterias — 0.663.0 (laje de piso e pavimentos)
+
+| Bateria | Onde correu | Resultado |
+|---|---|---|
+| Todos os testes automáticos do programa (`unittest discover`) | pasta de trabalho (com o trabalho por gravar de outra sessão), antes dos últimos retoques de texto | **1643 testes, 0 falhas**, 1 213 s. 39 são novos (`tests/test_concept_floors.py`) |
+| A janela, só a Concepção (`concept_tab_flow`) | pasta de trabalho | **19 verificações, 0 falhas** (nova: `concepcao_gera_laje_e_pavimentos`) |
+| A janela, todos os percursos (`gui_smoke.py`) | — | **Não repetida nesta versão** (45 minutos): só mudaram ficheiros da Concepção e textos, nenhum código comum. Valem os números da 0.661, abaixo |
+
 
 | Bateria | Onde correu | Resultado |
 |---|---|---|
@@ -179,6 +186,55 @@ janela).
 - **Leitura:** cada janela custa 12 a 22 ms a gerar (o vão na parede e a forma). Sem janelas, os tempos ficam
   entre 4 % abaixo e 7 % acima dos da 0.661 (512 / 1 077 / 1 781 / 3 481 ms) — com uma execução de cada caso não
   se consegue dizer se a diferença nos 100 compartimentos é real ou variação. «—» = não medido nesta versão.
+
+## Laje de piso e pavimentos (0.663, §18.6 do pedido)
+
+«pavimentos» = `tests/test_concept_floors.py` (39 testes: `Rules` as regras puras, sem modelo; `Generated` a casa
+T3 gerada; `Steps` gerar de novo; `Commands` os comandos e o ficheiro; `Corners` a regra dos cantos das paredes).
+
+| O pedido | Resultado obrigatório | Onde se verifica | Resultado |
+|---|---|---|---|
+| Laje debaixo da planta | Uma por parte, até à face de fora, topo no nível, pátios fechados como furos; nada debaixo dos espaços exteriores | pavimentos `Rules.test_one_room_its_floor_between_the_faces_and_the_slab_to_the_outer_faces`, `test_a_yard_closed_in_is_a_hole_in_the_slab`, `test_a_plan_in_two_parts_has_two_slabs_the_larger_first`, `test_an_outdoor_space_has_no_slab_and_only_the_floor_it_is_given`; `Generated.test_the_slab_its_top_at_the_level_its_type_the_profile_s` | Passa |
+| Pavimento de cada compartimento | Entre as faces das paredes; numa fronteira aberta até à linha; a área útil | `Rules.test_two_rooms_a_thin_wall_between_and_an_open_boundary`, `test_walls_of_two_thicknesses_at_a_corner`; `Generated.test_each_floor_is_the_room_s_clear_area` (±0,03 m² da área do ambiente no modelo) | Passa |
+| Acabamento | O do compartimento, o do perfil, «pelo uso», nenhum | `Rules.test_the_finish_the_room_s_own_then_the_profile_s`; `Generated.test_one_slab_and_a_floor_in_each_indoor_room` | Passa |
+| Sem folgas nem sobreposições | Paredes + pavimentos = laje; nenhuma parede sobre outra; nenhum pavimento dentro de uma parede | `Generated.test_walls_and_floors_cover_the_slab_and_nothing_stands_over_anything`; `Corners` (todos) | Passa |
+| Não é dimensionamento | A nota diz «não é um dimensionamento estrutural» | `Commands.test_the_words_are_there`; janela `concepcao_gera_laje_e_pavimentos` (a nota está no perfil) | Passa |
+| Determinismo | A mesma planta dá a mesma laje e os mesmos pavimentos, por qualquer ordem | `Rules.test_the_same_concept_gives_the_same_whatever_the_order` | Passa |
+| Elementos nativos, um só passo | Laje e pisos do programa, com proveniência; desfazer e refazer | `Generated.test_they_know_what_they_came_from`; `Steps.test_one_step_to_undo_and_generating_again_does_nothing` | Passa |
+| Regenerar | No lugar (acabamento, contorno, tipo — o topo fica); tirados quando deixam de ser pedidos | `Steps.test_a_finish_changed_in_the_concept_changes_in_place`, `test_a_room_made_wider_its_floor_and_the_slab_follow_in_place`, `test_another_slab_type_keeps_its_top`, `test_no_floor_for_a_room_and_none_at_all` | Passa |
+| Alterações manuais | Mudado, apagado ou bloqueado: fica e é dito; não volta para a Concepção | `Steps.test_changed_by_hand_it_is_left_alone_and_said`, `test_deleted_by_hand_it_is_not_made_again_in_silence`, `test_locked_it_is_not_touched` | Passa |
+| Geração parcial | Só os pavimentos dos escolhidos; a laje nunca | `Steps.test_only_some_rooms_their_floors_and_never_the_slab` | Passa |
+| Recusas | Tipo de laje ou acabamento que não existe: recusado em palavras; num ficheiro, bloqueia a geração | `Commands.test_what_is_not_there_is_refused_in_words`, `test_a_type_gone_from_the_project_blocks_the_generation_and_says_so` | Passa |
+| Gravar e abrir | Campos e ligações voltam; ficheiros da 0.662 leem-se (laje 15 cm, «pelo uso») | `Steps.test_saved_and_opened`; `Commands.test_kept_in_the_file_s_words_and_read_from_older_files` | Passa |
+| Cantos das paredes | Uma só regra; gerar de novo depois de mudar a planta e tipos de parede misturados sem sobreposições nem recusas; parede movida à mão não é reposta | `Corners.test_the_one_rule_of_the_corners`, `test_the_walls_boxes_never_stand_over_each_other`, `test_generated_again_after_the_plan_changed`, `test_wall_types_of_every_thickness_mixed`, `test_a_wall_moved_by_hand_is_not_put_back`, `test_a_plan_of_many_rooms` | Passa |
+
+Casa T3: **1 laje** (170,26 m², topo a 0,00, base a −0,15) e **11 pavimentos** — madeira nas salas, quartos, suite e
+circulação, cerâmico na cozinha, lavandaria e nas duas I.S., betão afagado na garagem; nenhum no pátio. Os passos
+do Teste 9 do [guia](CONCEPCAO-GUIA.md) foram corridos um a um pelos comandos antes de serem escritos (o que cada
+um dá é o que lá está); o clique no 3D que escolhe o pavimento e a laje (passos 10 e 11) não foi feito com o rato.
+
+**Medido à parte (scripts de ensaio, não ficam na bateria):** a mesma casa, dez mudanças diferentes de um
+compartimento seguidas de «Gerar BIM» — na 0.662 todas deixavam paredes sobrepostas (0,02 a 1,36 m²) e cinco uma
+parede por encurtar; na 0.663, 0 m² e 0 recusas nas dez. Tipos de parede escolhidos ao acaso (6 espessuras) em 6
+casas T3 e 4 grelhas de 20 compartimentos: 0 m² de sobreposições e de folgas.
+
+**Não coberto:** o pavimento debaixo das portas (não existe: limitação dita); o aspeto da laje e dos pisos na tela
+da Concepção (não se desenham lá — vêem-se no 3D); a pergunta «Continuar?» ao tirá-los (o teste responde por ela).
+
+### Desempenho com laje e pavimentos (0.663)
+
+Medido em 2026-12-08 da mesma maneira (uma execução de cada caso, cada um num processo novo, só os comandos).
+
+| Caso | Gerar BIM | Laje + pavimentos | Gerar de novo sem mudanças | Memória (pico) |
+|---|---:|---:|---:|---:|
+| Casa T3 (12) | 966 ms (0.662: 829 ms) | 1 + 11 | 42 ms | 171 MB |
+| 25 L | 1 298 ms (1 241 ms) | 1 + 25 | 71 ms | 190 MB |
+| 50 L | 2 591 ms (2 100 ms) | 1 + 50 | 165 ms | 224 MB |
+| 100 L | 4 857 ms (4 040 ms) | 1 + 100 | 429 ms | 296 MB |
+
+- Na casa T3, mudar um lado 20 cm e gerar de novo: 256 ms (0.662: 227 ms).
+- **Leitura:** cada pavimento custa cerca de 8 ms a gerar; gerar de novo sem mudanças passou de 195 para 429 ms nos
+  100 compartimentos (lê-se o contorno de cada pavimento e da laje para os comparar). Uma execução de cada caso.
 
 ## Situações extremas (§30)
 

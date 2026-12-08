@@ -2086,8 +2086,10 @@ nativos e editáveis. O roteiro inteiro está em **docs/CONCEPCAO-ROTEIRO.md**; 
 4. ~~**D** — conversão BIM: paredes, portas, ambientes, regeneração não destrutiva, atualizar a partir do BIM.~~
    (0.661.0)
 5. **E** — ~~janelas geradas~~ (0.662.0: compartimentos com «Luz natural», fachadas, área de vão pretendida,
-   afastamentos, orientação; regeneradas sem destruir; não comprovam regulamentos); **por fazer:** pavimentos e
-   lajes gerados; automação por eventos; gravador; outras tipologias — cada parte só com ordem do dono.
+   afastamentos, orientação; regeneradas sem destruir; não comprovam regulamentos); ~~pavimentos e lajes
+   gerados~~ (0.663.0: uma laje de piso por parte da planta, pátios como furos, um pavimento por compartimento até
+   às faces das paredes; uma só regra para as pontas das paredes; não é dimensionamento estrutural); **por fazer:**
+   automação por eventos; gravador; outras tipologias — cada parte só com ordem do dono.
 6. **F** — IA opcional (os mesmos comandos, com pré-visualização, cache e gestor de custos).
 7. **G** — restrições com solver, alternativas, modos angular e orgânico, vários pisos.
 8. **H** — integração com o ArqSynth CAD, programação por nós, bibliotecas partilhadas.
@@ -2097,6 +2099,8 @@ Por decidir com o dono antes de continuar:
 - os tipos por omissão (parede exterior dupla, interior de 15, portas de 80 e de 90 na entrada);
 - os valores das janelas (10 % da área útil em vão, 0,40 m aos cantos, 0,40 m entre janelas e portas, janela de
   120×120): docs/VALORES-A-CONFIRMAR.md §14;
+- a laje e os pavimentos por omissão (laje de 15 cm; madeira nas salas e quartos, cerâmico nas zonas húmidas,
+  betão na garagem): docs/VALORES-A-CONFIRMAR.md §15;
 - por onde seguir depois do MVP (E a H) e que tipologia vem a seguir à habitação.
 ## 5. Como se trabalha cada passo
 

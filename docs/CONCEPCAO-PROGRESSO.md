@@ -1,6 +1,6 @@
 # Concepção — Registo de progresso
 
-Atualizado: 2026-12-08, versão 0.662.0. Estados usados: Pendente · Em desenvolvimento · Em testes · Bloqueado ·
+Atualizado: 2026-12-08, versão 0.663.0. Estados usados: Pendente · Em desenvolvimento · Em testes · Bloqueado ·
 Necessita de revisão · Validado · Concluído. «Validado» quer dizer: feito, com os testes automáticos a passar e
 verificado na janela real; passa a «Concluído» quando o dono do projeto o experimentar e aceitar.
 
@@ -25,7 +25,7 @@ documento.
 | 9 | Regularização geométrica | Validado no modo ortogonal; angular e orgânico Pendentes |
 | 10 | Limites espaciais | Validado para parede, porta, vão aberto e espaço aberto; os outros tipos Pendentes |
 | 11 | Eixos | Validado |
-| 12 | Geração BIM | Validado para paredes, portas, separações, ambientes e eixos (0.661) e para **janelas** (0.662); pavimentos e lajes Pendentes |
+| 12 | Geração BIM | Validado para paredes, portas, separações, ambientes e eixos (0.661), **janelas** (0.662), **laje de piso e pavimentos** (0.663); tetos falsos, coberturas, revestimentos e o resto do §18.6 Pendentes |
 | 13 | Associatividade e regeneração | Validado |
 | 14–19 | Automação, IA, cache, gravador, alternativas, CAD | Pendente (só depois do MVP aceite) |
 | 26 | Validação | Validado |
@@ -227,6 +227,55 @@ alteração (MPL 2.0).
   útil), o regulamento conta o vidro e tem o seu próprio mínimo. Quem quer mais vidro sobe a percentagem no perfil
   ou escolhe um tipo de janela maior.
 
+## Etapa E2 — Laje de piso e pavimentos gerados (fase 12, §18.6 do pedido) — 0.663.0
+
+- **Estado:** Validado.
+- **Objetivo:** o mesmo «Gerar BIM» põe a laje de piso debaixo da planta e o pavimento de cada compartimento, como
+  elementos nativos que se editam depois — sem dimensionamento estrutural (§18.6: «não incluir o dimensionamento
+  estrutural ou de especialidades no primeiro MVP»).
+- **Feito:**
+
+  | O quê | Como ficou |
+  |---|---|
+  | Laje de piso | uma por parte da planta: compartimentos interiores + paredes à volta, até à face de fora das paredes exteriores; pátios fechados = furos; topo no nível do piso; tipo do perfil (**Laje de piso**, por omissão a laje de 15 cm; «Não gerar laje») |
+  | Pavimento | um por compartimento, entre as faces das paredes (numa fronteira aberta, até à linha); a área confere com a área útil do ambiente no modelo (±0,03 m²) |
+  | Acabamento | o do compartimento (**Pavimento**: «O do perfil de geração», «Sem pavimento» ou um dos 5); senão o do perfil (**Pavimento**: «Pelo uso do compartimento», um dos 5, «Não gerar pavimentos») |
+  | Espaços exteriores | nunca laje; pavimento só com acabamento dado pelo arquiteto |
+  | O que está previsto | na coluna da direita, por compartimento: «Pavimento previsto: Cerâmico — 14,73 m²» |
+  | Regeneração | como as portas: no lugar (contorno, tipo, acabamento); alterado à mão fica; apagado à mão não é refeito sem ordem («Planta: laje de piso gerado(a) e depois apagado(a)…»); Bloquear / Independente / Associar / Desligar |
+  | Não é um dimensionamento | nota fixa no perfil, por baixo das escolhas |
+
+- **De caminho — a regra dos cantos das paredes (D50, D51):** para os pavimentos acertarem nas faces das paredes foi
+  preciso que as paredes estivessem onde a regra diz. Medido antes desta versão (0.662, mesma casa e mesmas
+  mudanças): ao gerar de novo depois de mudar um compartimento, **10 de 10 casos** ficavam com paredes sobrepostas
+  nos cantos (até 1,36 m²) e 5 com uma parede por encurtar («opening_outside»); na geração inicial da T3 havia
+  0,10 m² de paredes sobrepostas e um entalhe no canto da cozinha. Agora há **uma só regra** para os cantos
+  (`topology.wall_ends`), aplicada às pontas de cada parede gerada depois de feitas e ligadas; as portas e janelas
+  geradas que prendiam uma parede a encurtar saem e voltam a ser feitas onde vão. Resultado: 0 m² de paredes
+  sobrepostas, 0 m² de folga entre paredes, pavimentos e laje, 0 recusas — nos 10 casos de mudança, em 6 + 4
+  plantas com tipos de parede misturados ao acaso (6 espessuras, 10 a 37 cm) e em grelhas de 12, 30, 40 e 100
+  compartimentos.
+- **Ficheiros criados:** `arqbim/core/concept/floors.py`, `tests/test_concept_floors.py` (39 testes).
+- **Ficheiros modificados:** `arqbim/core/concept/data.py` (`Space.floor`, `Profile.slab`, `Profile.floor`, tipos de
+  ligação `slab` e `floor`), `topology.py` (`wall_ends`, `wall_boxes`), `arqbim/model/concept_bim.py` (plano,
+  geração, ligações, cantos), `concept_commands.py` (parâmetros e verificação), `arqbim/ui/concept_mode.py` e
+  `concept_canvas.py` (campos), `arqbim/i18n.py` (textos pt e en), `tests/test_concept_bim.py` (contagens: 62 → 74
+  ligações), `tests/gui_smoke.py` (`concepcao_gera_laje_e_pavimentos`).
+- **Componentes reutilizados:** `add_slab_outline`, `set_slab_outline`, `set_element_type`, `slab_outline` (a laje
+  do programa); `add_flooring`, `set_flooring`, `set_covering_outline`, `ceiling_params` (o piso do programa); os 5
+  acabamentos e os seus nomes; `set_wall_end`, `wall_joints` (as juntas das paredes); a comparação de três estados.
+- **Decisões:** D42 a D51.
+- **Dependências novas:** nenhuma (shapely e NumPy já estavam).
+- **Problemas encontrados e corrigidos:** as paredes nos cantos de três paredes e ao gerar de novo (acima, vinham
+  da 0.661); durante o trabalho, a área da laje com pátios fechados descontava os furos duas vezes, e uma primeira
+  versão da correção dos cantos fazia parar a geração quando um troço de parede ficava sem comprimento — ambos
+  apanhados pelos testes antes de gravar.
+- **Limitações:** as do [roteiro](CONCEPCAO-ROTEIRO.md) (sem dimensionamento; laje só com a planta toda; sem
+  pavimento debaixo das portas; os 5 acabamentos do programa; não volta para a Concepção).
+- **Riscos:** num projeto da 0.662 já gerado, a geração seguinte acrescenta a laje e os pavimentos e acerta as
+  pontas das paredes nos cantos — é um passo de desfazer; «Não gerar laje» e «Não gerar pavimentos» no perfil
+  evitam a laje e os pavimentos. Valores por omissão por confirmar (D45, D46).
+
 ## Fases 14 a 19
 
 - **Estado:** Pendente. O motor de comandos, o formato e as origens (`rule`, `macro`, `automation`, `event`,
@@ -237,6 +286,17 @@ alteração (MPL 2.0).
 ## Resultados dos testes (2026-12-08, WSL, Python 3.12)
 
 O pormenor (critério a critério, cenários, medições) está na [matriz de testes](CONCEPCAO-MATRIZ-DE-TESTES.md).
+
+**0.663.0 (laje de piso e pavimentos):**
+
+- **Todos os testes automáticos do programa**, na pasta de trabalho: **1643 testes, 0 falhas** (39 novos, da laje
+  e dos pavimentos), 1 213 s.
+- **A Concepção na janela real** (`concept_tab_flow`): **19 verificações, 0 falhas** (a nova é
+  `concepcao_gera_laje_e_pavimentos`).
+- **Todos os percursos da janela: não foram repetidos nesta versão** — só mudaram os ficheiros da Concepção e textos.
+- **Os passos do Teste 9 do guia** foram corridos um a um pelos comandos antes de serem escritos (mensagens, áreas,
+  cotas da laje, o texto da ocorrência ao apagar a laje). Os cliques no 3D dos passos 10 e 11 não foram feitos com
+  o rato.
 
 **0.662.0 (janelas):**
 
@@ -276,23 +336,24 @@ O pormenor (critério a critério, cenários, medições) está na [matriz de te
 - **Convenção dimensional (D8) e tipos por omissão (D17) por confirmar** com o dono: mudam números, não a
   arquitetura.
 - **Trabalho de outra sessão por gravar na mesma pasta:** o commit desta versão leva só as alterações da
-  Concepção; a outra sessão terá de usar um número de versão acima de 0.662.
+  Concepção; a outra sessão terá de usar um número de versão acima de 0.663.
 - **O ficheiro `tests/gui_smoke.py`** é muito grande (28 mil linhas); o percurso da Concepção corre sozinho com
   `ARQBIM_GUI_ONLY=concept_tab_flow`.
 
 ## Próxima etapa
 
-O dono experimenta o MVP e as janelas ([guia e passos de teste](CONCEPCAO-GUIA.md), Teste 8) e decide: confirmar
-D8, D17 e D38 (os valores das janelas); por onde seguir (o resto da E: pavimentos e lajes, automação por eventos,
-gravador; F: IA opcional; G: solver e alternativas; H: CAD) e que tipologia vem a seguir à habitação. Nada disto
-começa sem ordem.
+O dono experimenta o MVP, as janelas e a laje com os pavimentos ([guia e passos de teste](CONCEPCAO-GUIA.md),
+Testes 8 e 9) e decide: confirmar D8, D17, D38 (os valores das janelas), D45 e D46 (acabamentos pelo uso e laje de
+15 cm); por onde seguir (o resto da E: automação por eventos, gravador, tetos falsos, coberturas; F: IA opcional;
+G: solver e alternativas; H: CAD) e que tipologia vem a seguir à habitação. Nada disto começa sem ordem.
 
 ## Como correr os testes
 
 No WSL (Ubuntu 24.04), na pasta do projeto:
 
 - Núcleo e geração: `/opt/arqbim/venv/bin/python -m unittest tests.test_commands tests.test_concept_core
-  tests.test_concept_bim tests.test_concept_windows tests.test_command_mcp tests.test_mcp` (190 testes, 1 minuto)
+  tests.test_concept_bim tests.test_concept_windows tests.test_concept_floors tests.test_command_mcp tests.test_mcp`
+  (229 testes, 1,5 minutos)
 - Tudo: `/opt/arqbim/venv/bin/python -m unittest discover -s tests` (cerca de 20 minutos).
 - A janela, só a Concepção: `QT_QPA_PLATFORM=xcb ARQBIM_GUI_ONLY=concept_tab_flow /opt/arqbim/venv/bin/python
   tests/gui_smoke.py` (com o programa do dono fechado e sem outros testes a correr).

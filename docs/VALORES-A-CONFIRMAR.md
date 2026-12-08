@@ -394,3 +394,27 @@ quais e eu mudo no programa.
 
 Escolhas do programa: a área do vão é a do vão inteiro (largura × altura do tipo); o número de janelas desconta a
 tolerância de área do perfil (5 % por omissão) antes de arredondar para cima; o norte é o do terreno da Concepção.
+
+## 15. Concepção — laje de piso e pavimentos gerados (`arqbim/core/concept/floors.py`, `BY_USE`; `data.py`, `Profile`)
+
+**Não são valores de nenhum regulamento nem um dimensionamento estrutural**: são escolhas do programa para um
+primeiro esboço (0.663). A laje gerada tem a espessura do tipo escolhido e nada mais; quem a dimensiona é o
+projeto de estruturas. Mudam-se na aba **Concepção**: a laje e o pavimento de todo o estudo em **Perfil de
+geração** (sem nada escolhido na tela); o pavimento de um compartimento nas propriedades desse compartimento.
+
+| O quê | Valor por omissão |
+|---|---|
+| Tipo de laje de piso | Laje de concreto 15 cm (`laje_15`), face de cima à cota do piso |
+| Pavimento | «Automático»: o habitual para o uso do compartimento (tabela abaixo) |
+| Menos do que isto não é pavimento nem pátio dentro da laje | 0,05 m² |
+
+| Uso do compartimento | Pavimento habitual |
+|---|---|
+| Estar, refeições, quarto, escritório, circulação | madeira |
+| Cozinha, instalação sanitária, lavandaria, entrada, arrumos | cerâmico |
+| Garagem | betão |
+| Outro uso que não está na tabela | cerâmico |
+
+Escolhas do programa: um espaço exterior só leva pavimento se o arquiteto lho der (o seu próprio, ou «Automático»
+escolhido nesse espaço — então cerâmico); o pavimento ocupa o compartimento até às faces das paredes, sem entrar
+nos vãos das portas.

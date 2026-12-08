@@ -1,12 +1,13 @@
-# Concepção — Guia e passos de teste (0.662)
+# Concepção — Guia e passos de teste (0.663)
 
 **O arquiteto concebe. O ArqSynth desenvolve. O arquiteto valida.**
 
 A «Concepção» é a aba onde se desenha o estudo prévio com compartimentos, zonas e relações; o programa regulariza o
-esboço e gera paredes, portas, janelas, ambientes e eixos BIM verdadeiros, que se editam com as ferramentas de
-sempre. Tudo funciona sem Internet e sem IA.
+esboço e gera paredes, portas, janelas, ambientes, a laje de piso, os pavimentos e os eixos BIM verdadeiros, que se
+editam com as ferramentas de sempre. Tudo funciona sem Internet e sem IA.
 
-**Novo na 0.662: as janelas** — ver o [Teste 8](#teste-8--janelas-0662).
+**Novo na 0.663: a laje de piso e os pavimentos** — ver o [Teste 9](#teste-9--laje-de-piso-e-pavimentos-0663).
+**Na 0.662: as janelas** — ver o [Teste 8](#teste-8--janelas-0662).
 
 ## Onde está cada coisa
 
@@ -33,10 +34,11 @@ botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o qu
 4. Clique em **Regularizar**. Os compartimentos passam a retângulos alinhados, com as fronteiras partilhadas. Cada
    um mostra a sua área útil e a pretendida (por exemplo «24,4 / 25,0 m²»). O rodapé passa a «0 erro(s)».
 5. Na coluna da direita, na lista **Validação**, clique numa linha: a tela mostra o compartimento de que ela fala.
-6. Clique em **Gerar BIM**. Um balão diz «BIM gerado (geração n.º 1): 17 parede(s), 11 porta(s), 8 janela(s) e 11
-   ambiente(s) novos». Na tela, as paredes aparecem com a sua espessura, e as portas e as janelas no sítio.
-7. Clique em **Ver no 3D**: está lá a casa, com paredes, portas, janelas e ambientes verdadeiros. No Navegador há
-   14 eixos.
+6. Clique em **Gerar BIM**. Um balão diz «BIM gerado (geração n.º 1): 17 parede(s), 11 porta(s), 8 janela(s), 11
+   ambiente(s), 1 laje(s) e 11 pavimento(s) novos». Na tela, as paredes aparecem com a sua espessura, e as portas e
+   as janelas no sítio.
+7. Clique em **Ver no 3D**: está lá a casa, com paredes, portas, janelas, ambientes, a laje e os pavimentos
+   verdadeiros. No Navegador há 14 eixos.
 8. Clique numa parede no 3D: é uma parede normal do programa, com o seu tipo e a sua altura nas Propriedades, e
    edita-se com as ferramentas de sempre. (No ficheiro IFC leva também o grupo de propriedades
    «ArqSynth_Concepcao», que diz de que compartimentos veio.)
@@ -164,17 +166,62 @@ o cumprimento de regulamentos.**
     o passo 6, mantém a dele). **Gerar BIM** pergunta e tira as outras; a da cozinha, mexida à mão, fica.
     **Ctrl+Z** repõe.
 
+## Teste 9 — Laje de piso e pavimentos (0.663)
+
+**A laje gerada é um elemento para continuar o projeto, com a espessura do tipo escolhido: não é um dimensionamento
+estrutural.**
+
+1. Projeto novo (**Ctrl+N**), ícone **Concepção**, **Mais ▸ Exemplo: casa T3**, **Regularizar**.
+2. Clique num espaço vazio da tela (nada escolhido). Na coluna da direita, em **Perfil de geração**, por baixo dos
+   campos das janelas: **Laje de piso** — «Laje de concreto 15 cm» — e **Pavimento** — «Pelo uso do
+   compartimento». Por baixo, a nota de que a laje não é um dimensionamento estrutural.
+3. Clique na «Cozinha». Na coluna da direita, no fim dos campos, **Pavimento** está em «O do perfil de geração», e
+   a última linha diz «Pavimento previsto: Cerâmico — 14,73 m²». Clique na «Sala de estar»: «Madeira — 24,42 m²»;
+   na «Garagem»: «Betão afagado — 23,59 m²»; no «Pátio exterior» não aparece nenhum (um espaço exterior só tem o
+   pavimento que lhe der).
+4. Clique em **Gerar BIM**: o balão diz «… 11 ambiente(s), 1 laje(s) e 11 pavimento(s) novos». Em **Elementos
+   gerados** (coluna da direita, em baixo) aparecem «laje de piso — 11 compartimento(s)» e um «pavimento» por
+   compartimento.
+5. Clique em **Ver no 3D**. A laje está debaixo da casa toda, até à face de fora das paredes exteriores (a faixa
+   cinzenta de 15 cm por baixo delas); por cima, dentro de cada compartimento, o pavimento vai de parede a parede.
+   Clique num pavimento: nas Propriedades é um **Piso** normal do programa, com o **Acabamento**.
+6. Volte à Concepção (ícone **Concepção**). Clique na «Sala de estar» e em **Pavimento** escolha **Pedra**: a
+   última linha passa a «Pavimento previsto: Pedra — 24,42 m²». **Gerar BIM**: «1 elemento(s) atualizado(s)» — é
+   **o mesmo pavimento**, com o acabamento trocado.
+7. Clique na «Garagem» e em **Pavimento** escolha **Sem pavimento**. **Gerar BIM**: o programa pergunta antes de
+   tirar 1 pavimento do modelo; responda **Sim** («1 removido(s)»).
+8. Clique no «Pátio exterior» e em **Pavimento** escolha **Pedra** («Pavimento previsto: Pedra — 14,21 m²»).
+   **Gerar BIM**: «1 pavimento(s) novos». A laje fica como estava: debaixo de um espaço exterior nunca há laje.
+9. Clique num espaço vazio da tela e, em **Laje de piso**, escolha **Laje de concreto 12 cm**. **Gerar BIM**: «1
+   elemento(s) atualizado(s)» — a mesma laje, mais fina, com o topo no mesmo sítio (0,00).
+10. **Ver no 3D**, clique no pavimento da cozinha e, nas Propriedades, em **Acabamento** escolha **Vinílico**.
+    Volte à Concepção: em **Elementos gerados** esse pavimento aparece como **alterado à mão**. **Gerar BIM**:
+    «nada a gerar» — fica como o deixou.
+11. **Ver no 3D**, clique na laje (a faixa por baixo das paredes de fora) e carregue em **Delete**. Volte à
+    Concepção: a **Validação** diz «Planta: laje de piso gerado(a) e depois apagado(a) no modelo — não é feito(a)
+    de novo sem ordem sua.» **Gerar BIM**: «nada a gerar» — a laje não volta sozinha. **Ctrl+Z**: a laje volta.
+12. Clique num espaço vazio da tela e, no perfil, escolha **Não gerar laje** em **Laje de piso** e **Não gerar
+    pavimentos** em **Pavimento**. **Gerar BIM** pergunta antes de tirar 1 laje e 8 pavimentos; **Sim**. Ficam
+    3 pavimentos: os da sala de estar e do pátio (têm um acabamento seu, dos passos 6 e 8) e o da cozinha (mexido à
+    mão no passo 10). **Ctrl+Z** repõe.
+
 ## O que esta versão ainda não faz
 
-- Um só piso de cada vez, organização ortogonal (retângulos); pavimentos, lajes e coberturas geram-se depois, com
-  as ferramentas habituais.
+- Um só piso de cada vez, organização ortogonal (retângulos); tetos falsos, coberturas e revestimentos fazem-se
+  depois, com as ferramentas habituais.
+- **Laje e pavimentos:** **não há dimensionamento estrutural** — a laje tem a espessura do tipo; a laje só se gera
+  com a planta toda («Gerar só a seleção» não lhe toca); debaixo das portas (a soleira, na espessura da parede) não
+  há pavimento; os acabamentos são os 5 do programa (Cerâmico, Madeira, Pedra, Vinílico, Betão afagado); a escolha
+  «pelo uso» e a laje de 15 cm são **valores a confirmar**; uma laje ou um pavimento mudados à mão ficam como estão
+  e não voltam para a Concepção.
 - **Janelas:** não se arrastam na tela da Concepção (a posição sai das regras; para uma posição à medida, mova a
   janela no modelo — fica «alterado à mão» e é respeitada); o peitoril e as medidas são os do tipo de janela; só o
   visto «Luz natural» as pede (não há regra de ventilação); **não comprovam iluminação nem regulamentos**. O
   Verificador do programa analisa-as depois, como a quaisquer janelas: com um regulamento ativo pode dizer, por
   exemplo, que a área de vidro de um quarto é pouca (a Concepção conta o vão inteiro, 10 % da área útil; o
   regulamento conta o vidro). Suba a **Área de vão pretendida** no perfil, ou escolha uma janela maior.
-- Espaços exteriores (pátio, varanda) ficam na Concepção e na validação, mas não geram elementos.
+- Espaços exteriores (pátio, varanda) ficam na Concepção e na validação; só geram um pavimento, e só se lhe
+  escolher um acabamento.
 - As outras tipologias (escolas, saúde, comércio…) ainda não têm biblioteca: só habitação unifamiliar e a
   tipologia que o utilizador fizer.
 - «Atualizar a partir do BIM» lê paredes movidas de lado, tipos de parede, portas deslocadas e nomes; uma parede

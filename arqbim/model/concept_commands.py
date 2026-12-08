@@ -6,6 +6,7 @@ elements by their GlobalId)."""
 import math
 
 from ..core.concept import data, library, samples, spatial, validate
+from ..core.concept import floors as floors_core
 from ..core.concept.data import EXTERIOR, BoundaryRule, Relation, Space, Variant, Zone
 from ..i18n import lang, t
 from . import concept_bim, concept_doc
@@ -32,6 +33,8 @@ _SPACE_FIELDS = {
     "need": {"type": "string"}, "shape": {"type": "string", "enum": list(data.SHAPES)},
     # (0.662) its windows: their type ("" the profile's) and how many (0: worked out from its area)
     "window": {"type": "string", "maxLength": 80}, "window_count": {"type": "integer", "minimum": 0, "maximum": 12},
+    # (0.663) its floor finish: "" the profile's, "none" no floor made, else a finish's key ("ceramico"…)
+    "floor": {"type": "string", "maxLength": 40},
 }
 
 
@@ -79,6 +82,8 @@ def issue_text(issue, concept=None):
     kind = t(kind_key) if kind_key in _STRINGS else kind
     found, note = number(issue.found), issue.note
     if issue.code.startswith("bim_"):                   # (what the model did to a generated element: in words)
+        if not names and issue.found == "slab":         # (0.663) the slab is the whole plan's, no room's
+            names = t("concept.where.plan")
         found = t("concept.kind." + found) if "concept.kind." + found in _STRINGS else found
         names = names or str(issue.note or "")
         note = next((t(k + str(issue.note)) for k in ("concept.prop.", "concept.why.")
@@ -245,6 +250,8 @@ def _space_update(doc, p, context):
         raise CommandError("invalid_params", t("concept.err.min_over_max"))
     if values.get("window"):
         _window_type(values["window"])
+    if values.get("floor"):
+        _floor_finish(values["floor"], (floors_core.NONE,))
     for uid in uids:
         space = _room(concept, uid)
         for key, value in values.items():
@@ -519,7 +526,10 @@ _PROFILE = {"exterior_wall": {"type": "string"}, "interior_wall": {"type": "stri
             "window_ratio": {"type": "number", "minimum": 0.0, "maximum": 1.0},
             "window_corner": {"type": "number", "minimum": 0.0, "maximum": 5.0},
             "window_gap": {"type": "number", "minimum": 0.0, "maximum": 5.0},
-            "window_orientation": {"type": "string", "enum": [""] + list(data.COMPASS)}}
+            "window_orientation": {"type": "string", "enum": [""] + list(data.COMPASS)},
+            # (0.663) the floor slab's type ("" none is made) and the rooms' floor finish ("auto" by each room's
+            # use, a finish's key for all, "" none are made)
+            "slab": {"type": "string", "maxLength": 80}, "floor": {"type": "string", "maxLength": 40}}
 
 
 def _window_type(key):
@@ -527,6 +537,12 @@ def _window_type(key):
     spec = concept_bim.opening_spec(key)
     if spec is None or spec.kind != "window":
         raise CommandError("not_found", t("concept.err.no_window_type", name=key))
+
+
+def _floor_finish(key, also=()):
+    """A floor finish's key checked: one of the program's, or one of the words that stand for a choice."""
+    if key not in also and key not in concept_bim.floor_finishes():
+        raise CommandError("not_found", t("concept.err.no_floor_finish", name=key))
 
 
 @command("concept.profile.set", ("Perfil de geração", "Generation profile"), "concept", params=_PROFILE)
@@ -542,6 +558,10 @@ def _profile_set(doc, p, context):
                 raise CommandError("not_found", t("concept.err.no_door_type", name=p[key]))
     if p.get("window"):
         _window_type(p["window"])
+    if p.get("slab") and concept_bim.slab_spec(p["slab"]) is None:
+        raise CommandError("not_found", t("concept.err.no_slab_type", name=p["slab"]))
+    if p.get("floor"):
+        _floor_finish(p["floor"], (floors_core.AUTO,))
     for key in _PROFILE:
         if p.get(key) is not None:
             setattr(concept.profile, key, p[key])

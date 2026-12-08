@@ -32,7 +32,7 @@ BOUNDARY_MADE = ("wall", "door", "virtual")
 BOUNDARY_LATER = ("opening", "glass", "furniture", "outdoor", "undefined")
 BOUNDARY_KINDS = BOUNDARY_MADE + BOUNDARY_LATER
 SIDES = ("N", "E", "S", "W")        # a rectangle's sides in its frame: +y, +x, -y, -x
-LINK_KINDS = ("wall", "door", "window", "separator", "space", "axis")
+LINK_KINDS = ("wall", "door", "window", "separator", "space", "axis", "slab", "floor")
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")     # where a façade looks, clockwise from north
 # a generated element: follows the Concept; follows it but was changed by hand; not to be touched; on its own
 LINK_STATES = ("associative", "manual", "locked", "independent")
@@ -100,6 +100,7 @@ class Space:
     window: str = ""                # (0.662) its windows' type key ("" the profile's)
     window_count: int = 0           # (0.662) how many windows (0: worked out from its area)
     orientation: str = ""           # "N", "NE"… preferred ("" any): where its windows look first
+    floor: str = ""                 # (0.663) its floor finish ("": the profile's; "none": no floor is made for it)
     facade: bool = False            # must touch the outside
     privacy: int = 0                # 0 public … 3 private
     accessible: bool = False
@@ -236,6 +237,10 @@ class Profile:
     window_corner: float = 0.40     # from a window's frame to the room's corner, at least (m)
     window_gap: float = 0.40        # between two windows, and from a window to a door in the same wall (m)
     window_orientation: str = ""    # where windows look first when the room does not say ("": its longest façade)
+    # (0.663) the floor slab under the whole plan and a floor finish in each room: elements to go on working with —
+    # no structure is designed here
+    slab: str = "laje_15"           # the floor slab's type ("": none is generated)
+    floor: str = "auto"             # the rooms' floor finish: "auto" by each room's use, a finish's key, "" none
     near_dist: float = 4.0          # «near» when not said in the relation (m)
     area_tolerance: float = 0.05    # an area within this fraction of the one wanted is met
     fit_areas: bool = True          # free edges moved to reach the areas wanted

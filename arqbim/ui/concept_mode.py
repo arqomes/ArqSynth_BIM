@@ -8,9 +8,10 @@ command refuses is said in the balloon over the board."""
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..core.concept import floors as floors_core
 from ..core.concept import library, sketching, validate
 from ..core.concept.data import COMPASS, EXTERIOR, LINK_KINDS, RELATION_KINDS
-from ..i18n import lang, t
+from ..i18n import _STRINGS, lang, t
 from ..model import commands, concept_bim, concept_commands
 from . import theme
 from .concept_canvas import MIME, ConceptCanvas, number
@@ -97,10 +98,17 @@ def _dot(key, size=10):
     return QtGui.QIcon(pm)
 
 
+def finish_name(key):
+    """(0.663) A floor finish in words (its key when the program has no name for it)."""
+    return t("flooring." + key) if "flooring." + key in _STRINGS else key
+
+
 def link_rooms(link):
     """The rooms a generated element stands for (a door's: the two it joins)."""
     if link.kind == "axis":
         return []
+    if link.kind == "slab":                             # (0.663) the rooms it lies under
+        return [u for u in str((link.base or {}).get("rooms", "")).split("|") if u]
     return concept_bim._rooms((link.base or {}).get("rooms", "") if link.kind == "door" else link.source)
 
 
@@ -475,8 +483,8 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.restyle()
 
     def restyle(self):
-        for label in (self.profile_note, self.window_note, self.room_info, self.relation_state, self.boundary_info,
-                      self.checks_summary, self.made_summary):
+        for label in (self.profile_note, self.window_note, self.floor_note, self.room_info, self.relation_state,
+                      self.boundary_info, self.checks_summary, self.made_summary):
             label.setStyleSheet("QLabel { color: %s; }" % theme.C["note"])
         self.refresh()
 
@@ -541,6 +549,18 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.window_note = QtWidgets.QLabel(t("concept.ui.window_note"))
         self.window_note.setWordWrap(True)
         form.addRow(self.window_note)
+        # (0.663) the floor slab under the plan and the rooms' floor finishes
+        self.profile_slab = self._combo("profile_slab",
+                                        lambda value: self.mode.run("concept.profile.set", {"slab": value or ""}))
+        self.profile_slab.setToolTip(t("concept.ui.profile_tip.slab"))
+        form.addRow(t("concept.ui.profile.slab") + ":", self.profile_slab)
+        self.profile_floor = self._combo("profile_floor",
+                                         lambda value: self.mode.run("concept.profile.set", {"floor": value or ""}))
+        self.profile_floor.setToolTip(t("concept.ui.profile_tip.floor"))
+        form.addRow(t("concept.ui.profile.floor") + ":", self.profile_floor)
+        self.floor_note = QtWidgets.QLabel(t("concept.ui.floor_note"))
+        self.floor_note.setWordWrap(True)
+        form.addRow(self.floor_note)
         self.north = QtWidgets.QSpinBox()
         self.north.setObjectName("concept_north")
         self.north.setRange(-180, 360)
@@ -599,6 +619,10 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.room_orientation.setToolTip(t("concept.ui.room.orientation_tip"))
         self.room_orientation_label = QtWidgets.QLabel(t("concept.ui.room.orientation") + ":")
         form.addRow(self.room_orientation_label, self.room_orientation)
+        # (0.663) its floor finish
+        self.room_floor = self._combo("room_floor", lambda value: self._rooms_set({"floor": value or ""}))
+        self.room_floor.setToolTip(t("concept.ui.room.floor_tip"))
+        form.addRow(t("concept.ui.room.floor") + ":", self.room_floor)
         self.room_info = QtWidgets.QLabel("")
         self.room_info.setWordWrap(True)
         form.addRow(self.room_info)
@@ -697,6 +721,20 @@ class ConceptSide(QtWidgets.QDockWidget):
         box.setCurrentIndex(max(0, box.findData(value)))
 
     @staticmethod
+    def _finishes(box, value, first=(), last=()):
+        """(0.663) The floor finishes in a list: the choices in words (label, value) before and after them."""
+        box.clear()
+        for label, key in first:
+            box.addItem(label, key)
+        for key in concept_bim.floor_finishes():
+            box.addItem(finish_name(key), key)
+        for label, key in last:
+            box.addItem(label, key)
+        if box.findData(value) < 0:                     # (a finish the program no longer has: still said)
+            box.addItem(value, value)
+        box.setCurrentIndex(max(0, box.findData(value)))
+
+    @staticmethod
     def _compass_into(box, first=None):
         """Where windows look first: «the longest façade» (or `first`), then the eight winds."""
         box.addItem(first or t("concept.ui.orient.any"), "")
@@ -762,6 +800,14 @@ class ConceptSide(QtWidgets.QDockWidget):
                     lines.append(t("concept.ui.room.windows_none"))
                 else:
                     lines.append(t("concept.ui.room.windows_off"))
+            # (0.663) its floor finish: the profile's (outdoors: none), none, or one of its own — and what it gets
+            self._finishes(self.room_floor, space.floor, [
+                (t("concept.ui.room.floor_outdoor" if space.exterior else "concept.ui.wall_type_profile"), ""),
+                (t("concept.ui.room.floor_none"), floors_core.NONE)])
+            floor = canvas.floor_of(space)
+            if floor is not None:
+                lines.append(t("concept.ui.room.floor_now", finish=finish_name(floor.finish),
+                               area=number(floor.area)))
             self.room_info.setText("\n".join(lines))
         elif len(rooms) > 1:
             self.box.setTitle(t("concept.ui.selection"))
@@ -837,6 +883,10 @@ class ConceptSide(QtWidgets.QDockWidget):
                         t("concept.ui.window_none"))
             self.profile_orientation.setCurrentIndex(
                 max(0, self.profile_orientation.findData(profile.window_orientation)))
+            self._types(self.profile_slab, [s for s in catalog.types() if s.kind == "slab"], profile.slab,
+                        t("concept.ui.slab_none"))
+            self._finishes(self.profile_floor, profile.floor, [(t("concept.ui.floor_auto"), floors_core.AUTO)],
+                           [(t("concept.ui.floor_none"), "")])
             self.north.setValue(int(round(concept.site.north)))
             self.site_remove.setVisible(bool(concept.site.rect))
 
@@ -885,6 +935,8 @@ class ConceptSide(QtWidgets.QDockWidget):
                 continue
             where = ", ".join(concept.spaces[u].name if u in concept.spaces else u for u in rooms) \
                 or str(link.source)
+            if link.kind == "slab":                     # (0.663) under the whole plan: how many rooms, not their names
+                where = t("concept.ui.slab_rooms", n=len(rooms))
             rows.append((STATE_ORDER.index(state) if state in STATE_ORDER else 9,
                          LINK_KINDS.index(link.kind) if link.kind in LINK_KINDS else 9,
                          where, link, state))
@@ -1287,7 +1339,7 @@ class ConceptMode(QtCore.QObject):
         marks = {}
         order = {state: k for k, state in enumerate(STATE_ORDER)}
         for link, state, _what in self.known:
-            for uid in link_rooms(link) if link.kind in ("space", "wall", "door", "window") else ():
+            for uid in link_rooms(link) if link.kind in ("space", "wall", "door", "window", "floor") else ():
                 if uid not in marks or order.get(state, 9) < order.get(marks[uid], 9):
                     marks[uid] = state
         self.canvas.set_issues(self.issues, marks)
@@ -1472,10 +1524,11 @@ class ConceptMode(QtCore.QObject):
         ahead = commands.run(self.doc, "concept.generate", dict(params), origin="manual", preview=True)
         if ahead.ok and not ahead.data.get("blocked"):
             will = ahead.data.get("will") or {}
-            gone = {kind: will.get(kind, {}).get("remove", 0) for kind in ("walls", "doors", "windows", "spaces")}
+            gone = {kind: will.get(kind, {}).get("remove", 0) for kind in concept_bim.ELEMENTS}
             if any(gone.values()) and not self._ask(t("concept.ask.remove", walls=gone["walls"],
                                                       doors=gone["doors"], windows=gone["windows"],
-                                                      spaces=gone["spaces"])):
+                                                      spaces=gone["spaces"], slabs=gone["slabs"],
+                                                      floors=gone["floors"])):
                 return None
         result = self._busy("concept.generate", params)
         if not result.ok:
@@ -1487,7 +1540,8 @@ class ConceptMode(QtCore.QObject):
         else:
             text = t("concept.msg.generated", rev=data.get("revision", 0), walls=data["walls"].get("created", 0),
                      doors=data["doors"].get("created", 0), windows=data["windows"].get("created", 0),
-                     spaces=data["spaces"].get("created", 0),
+                     spaces=data["spaces"].get("created", 0), slabs=data["slabs"].get("created", 0),
+                     floors=data["floors"].get("created", 0),
                      changed=len(result.changed), removed=len(result.removed))
             if data.get("refused"):
                 text += " " + t("concept.msg.refused", n=len(data["refused"]))

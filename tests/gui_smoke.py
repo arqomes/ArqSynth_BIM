@@ -28226,8 +28226,12 @@ def concept_tab_flow():
     message counting them); the profile's page has the window's type, share of the floor, distances and facing, and
     the note that they prove nothing; a room's page has «Luz natural», the type, how many and the facing, and says
     how many it will have; «Luz natural» unticked and generated again: one window fewer (Ctrl+Z twice: back).
+    0.663 — the floor slab and the floor finishes: the same «Gerar BIM» makes 1 slab and 11 finishes (counted in the
+    message, listed as generated); the profile's page has the slab's type, the finish and the note that the slab is
+    no structural design; a room's page has its finish and says which it will have; another chosen and generated
+    again: the same element, in stone (Ctrl+Z twice: back).
     Captured: 661_concepcao_esboco.png, 661_concepcao_regular.png, 661_concepcao_gerado.png, 661_concepcao_3d.png,
-    662_concepcao_janelas.png."""
+    662_concepcao_janelas.png, 663_concepcao_pavimentos.png."""
     from arqbim.ifc import catalog
     from arqbim.model import bim as bim_actions
     from arqbim.model import concept_bim
@@ -28516,6 +28520,47 @@ def concept_tab_flow():
     check("concepcao_gera_janelas", ok, "modelo={} tela={} perfil={} compartimento={} ({!r}) sem_luz={} depois={} "
           "de_volta={}".format(made_windows, drawn_windows, profile_shown, room_shown, room_words, unticked, fewer,
                                back))
+    # (0.663) the floor slab and the floor finishes: made by the same «Gerar BIM» (1 slab, 11 finishes — none in the
+    # outdoor yard), counted in the message and listed; the profile's page has the slab's type, the finish («by the
+    # room's use») and the note that the slab is no structural design; a room's page has its finish and says which
+    # it will have; another finish chosen there and generated again: the same element, in stone (Ctrl+Z twice: back)
+    def floorings():
+        return bim_actions._coverings(doc.ifc, "FLOORING")
+
+    made_slabs, made_floors = len(doc.ifc.file.by_type("IfcSlab")), floorings()
+    rows = [side.made.topLevelItem(r).text(0) for r in range(side.made.topLevelItemCount())]
+    listed_floors = (sum(1 for r in rows if r.startswith("laje de piso")), sum(1 for r in rows if r.startswith("pavimento")))
+    board.select()
+    pump(150)
+    profile_shown = side.profile_slab.currentData() == "laje_15" and side.profile_floor.currentData() == "auto" \
+        and side.profile_slab.isVisibleTo(side) and "estrutural" in side.floor_note.text()
+    kitchen = doc.concept.spaces["cozinha"]
+    board_click((kitchen.rect[0] + kitchen.rect[2]) / 2.0, (kitchen.rect[1] + kitchen.rect[3]) / 2.0 + 0.8)
+    room_words = side.room_info.text()
+    room_shown = side.pages.currentIndex() == side.page_of["room"] and side.room_floor.currentData() == "" \
+        and side.room_floor.isVisibleTo(side) and "Pavimento previsto: Cerâmico" in room_words
+    shot("663_concepcao_pavimentos.png")
+    floor_link = next(k for k in doc.concept.links if k.kind == "floor" and k.source == "cozinha#f")
+    side.room_floor.setCurrentIndex(side.room_floor.findData("pedra"))
+    side.room_floor.activated.emit(side.room_floor.currentIndex())
+    pump(300)
+    chosen = doc.concept.spaces["cozinha"].floor == "pedra" and "Pavimento previsto: Pedra" in side.room_info.text()
+    mode.act_generate.trigger()
+    pump(600)
+    in_stone = concept_bim._floor_now(doc.ifc, floor_link.guid)["finish"] == "pedra" and floorings() == made_floors
+    win.act_undo.trigger()
+    pump(400)
+    win.act_undo.trigger()
+    pump(400)
+    board.select()
+    pump(150)
+    back = concept_bim._floor_now(doc.ifc, floor_link.guid)["finish"] == "ceramico" \
+        and doc.concept.spaces["cozinha"].floor == "" and census() == made
+    ok = (made_slabs, made_floors) == (1, 11) and listed_floors == (1, 11) and "1 laje(s)" in message_made \
+        and "11 pavimento(s)" in message_made and profile_shown and room_shown and chosen and in_stone and back
+    check("concepcao_gera_laje_e_pavimentos", ok, "modelo={} listados={} perfil={} compartimento={} ({!r}) escolhido={} "
+          "em_pedra={} de_volta={} mensagem={!r}".format((made_slabs, made_floors), listed_floors, profile_shown,
+                                                         room_shown, room_words, chosen, in_stone, back, message_made))
     # «Ver no 3D»: the model's view, the BIM's columns as they were — the tab stays
     mode.act_3d.trigger()
     pump(800)

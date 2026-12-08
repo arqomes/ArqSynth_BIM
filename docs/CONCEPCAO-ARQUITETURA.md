@@ -159,6 +159,42 @@ ventilação, conforto nem regulamentos, e a interface diz isso.
   outra coisa (`_taken` → `occupied`). O lado de fora da janela é a face oposta ao compartimento.
 - **Não há caminho de volta:** `adopt()` devolve as janelas mexidas à mão na lista do que não leu (D40).
 
+## 5b. Laje de piso e pavimentos (`core/concept/floors.py`) — 0.663
+
+Regras determinísticas, no núcleo (sem Qt nem IFC), no referencial da Concepção. **Não são um dimensionamento**: a
+laje tem a espessura do tipo escolhido, e a interface diz isso.
+
+- **As paredes** (`bands()` → `topology.wall_boxes`): o retângulo onde cada parede gerada fica — centrado no seu
+  limite, com a espessura do tipo, as pontas onde a regra dos cantos as deixa (`topology.wall_ends`, D50). O
+  gerador põe as paredes do modelo exatamente aí (passo 4b), por isso os pavimentos acertam nas faces.
+- **A laje** (`slabs()`): a união dos retângulos dos compartimentos interiores e das paredes que lhes tocam; uma
+  laje por parte (a maior primeiro, `slab#<n>`), com os pátios fechados (≥ `MIN_AREA`) como furos. Os espaços
+  exteriores ficam de fora.
+- **O pavimento** (`floors()`): o retângulo do compartimento menos as paredes; a maior parte que sobra
+  (`<compartimento>#f`). Nada sobra → `floor_no_room` (aviso, categoria «função»).
+- **O acabamento** (`finish_of()`): o do compartimento (`Space.floor`: um dos acabamentos, ou `"none"`); senão o do
+  perfil (`Profile.floor`: `"auto"` → `BY_USE` pelo uso do compartimento, um acabamento, ou `""` nenhum); espaço
+  exterior: só o seu.
+- **Contornos** canónicos (`_ring`: sentido direto, a partir do canto mais baixo à esquerda, sem cantos a meio de um
+  lado), guardados numa lista plana (`pack` / `unpack`) e comparados pela área da diferença simétrica (`same`).
+- **No gerador** (`plan` → `lying()`; `generate` passos 8 e 9): `Link` do tipo `slab` (fotografia: contorno
+  pretendido `shape_w`, tipo `key`, compartimentos `rooms`; e o que o modelo tem, `shape` e `type`) e `floor`
+  (`shape_w`, `key` = acabamento; `shape`, `finish`). Comparação de três estados por «geometria» e «tipo»; atualizar
+  no lugar (`set_slab_outline`, `set_element_type` — o topo fica; `set_flooring`, `set_covering_outline`). A laje
+  nasce com `add_slab_outline(tipo, contorno, nível − espessura, …, furos)` e o pavimento com
+  `add_flooring(contorno, nível, …, acabamento)`. A laje só entra no plano quando se gera a planta toda.
+- **Não há caminho de volta:** `adopt()` devolve a laje e os pavimentos mexidos à mão na lista do que não leu (D49).
+
+### A regra dos cantos das paredes (`topology.wall_ends`) — 0.663
+
+Num sítio onde paredes se encontram: se uma passa direita, as outras param nas faces dela; senão a mais grossa
+(em igualdade, a primeira de `wall_runs`) enche o canto até à face de fora da mais grossa que lhe chega de través,
+a que está em linha com ela começa onde ela acaba e as de través param nas faces dela. Em `generate` as paredes
+continuam a ser feitas e ligadas como antes (`_make_wall`, `_join_end`, `ifc.rejoin`, com `_meeting` e `_in_line`
+para não refazer um canto já cheio); no passo 4b cada parede gerada (não as movidas à mão) é levada às pontas da
+regra (`set_wall_end`). Uma parede que a Concepção encurta e que tem portas ou janelas geradas que ficariam de fora
+solta-as primeiro (`release`) e elas voltam a ser feitas onde vão (D51).
+
 ## 6. Interface (`ui/concept_mode.py`, `ui/concept_canvas.py`)
 
 O padrão do ArqSynth Presentation, sem refazer a janela:
@@ -184,8 +220,9 @@ O padrão do ArqSynth Presentation, sem refazer a janela:
   legais», zonas (Nova zona, Atribuir, Cor…, Apagar, Escolher os compartimentos da zona).
 - **Coluna da direita** (`ConceptSide`): propriedades do que está escolhido (perfil de geração — com o tipo de
   janela, a área de vão pretendida, os afastamentos e a orientação (0.662) —, um compartimento — com «Luz
-  natural», o tipo, o número e a orientação das janelas e a linha «Janelas previstas» —, vários, uma relação, uma
-  fronteira), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
+  natural», o tipo, o número e a orientação das janelas e a linha «Janelas previstas» —; desde a 0.663 o perfil tem
+  também **Laje de piso** e **Pavimento** com a nota «não é um dimensionamento estrutural», e o compartimento o seu
+  **Pavimento** e a linha «Pavimento previsto»; vários, uma relação, uma fronteira), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
   com o seu estado (associado, alterado à mão, bloqueado, independente, apagado no modelo) e os botões Bloquear,
   Independente, Associar e Desligar.
 - **Barra de parâmetros** (`ConceptMode.context_items`): Selecionar, Compartimento, Forma livre, Relação (com o
@@ -195,9 +232,12 @@ O padrão do ArqSynth Presentation, sem refazer a janela:
   n.º e elementos gerados.
 - **Atualização**: a tela redesenha-se logo; as colunas e a validação refazem-se numa volta do ciclo de eventos
   (`refresh_soon`), para um arrasto não refazer listas a cada passo.
-- **Gerar** pergunta só quando a geração tiraria do modelo paredes, portas ou ambientes; «Não» não toca em nada.
+- **Gerar** pergunta só quando a geração tiraria do modelo elementos gerados (paredes, portas, janelas, ambientes,
+  laje, pavimentos); «Não» não toca em nada.
 ## 7. O que fica preparado e não feito
 
 IA (adaptador, cache, custos), gravador de automações, alternativas automáticas, modos angular e orgânico, vários
-pisos, integração efetiva com o ArqSynth CAD. O formato e o motor de comandos já os admitem; ver o
+pisos, integração efetiva com o ArqSynth CAD; do §18.6, tetos falsos, coberturas, revestimentos, rodapés,
+mobiliário, equipamentos e estruturas (os tipos de ligação novos entram em `data.LINK_KINDS`, como `slab` e
+`floor`). O formato e o motor de comandos já os admitem; ver o
 [roteiro](CONCEPCAO-ROTEIRO.md).

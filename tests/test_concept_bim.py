@@ -118,7 +118,7 @@ class Kept(Base):
         again = Document()
         again.open(path)
         self.assertEqual(data.to_dict(again.concept), data.to_dict(doc.concept))
-        self.assertEqual(len(again.concept.links), 62)
+        self.assertEqual(len(again.concept.links), 74)
         self.assertEqual(states(again), {})                             # (each element found again, as generated)
         self.assertEqual(again.concept.spaces["sala"].outline, doc.concept.spaces["sala"].outline)  # (the sketch too)
         result = self.ok(again, "concept.generate")
@@ -416,15 +416,17 @@ class Generated(Base):
         self.assertEqual(len(doc.grids), 14)
         self.assertEqual(counts(result), {"walls": {"created": 17}, "doors": {"created": 11},
                                           "windows": {"created": 8}, "separators": {"created": 1},
-                                          "spaces": {"created": 11}, "axes": {"created": 14}})
+                                          "spaces": {"created": 11}, "slabs": {"created": 1},
+                                          "floors": {"created": 11}, "axes": {"created": 14}})
         self.assertEqual((result.data["refused"], result.data["issues"], result.data["revision"]), ([], [], 1))
         self.assertEqual(sorted(result.created), sorted(k.guid for k in doc.concept.links))
-        self.assertEqual(len(result.created), 62)
+        self.assertEqual(len(result.created), 74)
         self.assertEqual((result.changed, result.removed), ([], []))
         self.assertEqual(doc.undo_mark(), self.before + 1)               # (everything in one step)
         self.assertEqual(self.preview.data["will"], {"walls": {"new": 17}, "doors": {"new": 11},
                                                      "windows": {"new": 8}, "separators": {"new": 1},
-                                                     "spaces": {"new": 11}, "axes": {"new": 14}})
+                                                     "spaces": {"new": 11}, "slabs": {"new": 1},
+                                                     "floors": {"new": 11}, "axes": {"new": 14}})
 
     def test_one_wall_for_each_shared_boundary(self):
         doc = self.doc
@@ -552,7 +554,8 @@ class Steps(Base):
         mark, revision, made = doc.undo_mark(), doc.concept.revision, ids(doc)
         result = self.ok(doc, "concept.generate")
         self.assertEqual(counts(result), {"walls": {"kept": 17}, "doors": {"kept": 11}, "windows": {"kept": 8},
-                                          "separators": {"kept": 1}, "spaces": {"kept": 11}, "axes": {"kept": 14}})
+                                          "separators": {"kept": 1}, "spaces": {"kept": 11}, "slabs": {"kept": 1},
+                                          "floors": {"kept": 11}, "axes": {"kept": 14}})
         self.assertEqual((result.undo_steps, doc.undo_mark(), doc.concept.revision), (0, mark, revision))
         self.assertEqual(ids(doc), made)
         self.assertEqual(run(doc, "concept.generate", preview=True).data["will"], {})
@@ -620,7 +623,7 @@ class Again(Base):
         self.assertEqual(result.undo_steps, 1)
         now = ids(doc)
         same = [key for key in now if made.get(key) == now[key]]
-        self.assertEqual(len(same), 61)                                  # (all but the axis that follows the wall)
+        self.assertEqual(len(same), 73)                                  # (all but the axis that follows the wall)
         self.assertEqual(now[("wall", "quarto1|quarto2")], made[("wall", "quarto1|quarto2")])
         self.assertEqual(wall_axis(doc, "quarto1|quarto2")[::2], [9.55, 9.55])
         areas = concept_bim.measured(doc)
@@ -785,7 +788,7 @@ class Again(Base):
         self.assertEqual(counts(result)["walls"], {"created": 1, "updated": 3, "removed": 2, "kept": 12})
         self.assertEqual(result.data["refused"], [])
         guids = set(made.values())
-        self.assertEqual(len([k for k in doc.concept.links if k.guid in guids]), 59)   # (all the rest: the same)
+        self.assertEqual(len([k for k in doc.concept.links if k.guid in guids]), 71)   # (all the rest: the same)
         self.assertEqual(census(doc), {"IfcWall": 16, "IfcDoor": 12, "IfcSpace": 12, "IfcVirtualElement": 1})
         self.assertAlmostEqual(concept_bim.measured(doc)["escritorio"], 3.36, places=1)
         self.assertEqual(states(doc), {})
@@ -809,7 +812,8 @@ class Again(Base):
         move_boundary(doc, "garagem", "sala", 5.3)
         preview = run(doc, "concept.generate", {"only": ["quarto1"]}, preview=True)
         self.assertEqual(preview.data["will"], {"walls": {"update": 1}, "doors": {"update": 1},
-                                                "windows": {"update": 1}, "spaces": {"update": 1}})
+                                                "windows": {"update": 1}, "spaces": {"update": 1},
+                                                "floors": {"update": 1}})   # (0.663: its floor follows)
         self.ok(doc, "concept.generate", {"only": ["quarto1"]})
         self.assertEqual(wall_axis(doc, "quarto1|quarto2")[::2], [9.55, 9.55])
         self.assertEqual(wall_axis(doc, "garagem|sala")[::2], [5.05, 5.05])      # (not asked for: as it was)
@@ -882,7 +886,8 @@ class BackFromTheModel(Base):
         self.assertEqual(concept.spaces["sala"].name, "Sala grande")
         self.assertGreater(concept.relations["r11"].position, 0.6)
         self.assertEqual(states(doc), {})
-        self.assertEqual(run(doc, "concept.generate", preview=True).data["will"], {})
+        # (0.663) the wall is now thicker in the Concept too: the floors beside it are to be drawn to its faces
+        self.assertEqual(run(doc, "concept.generate", preview=True).data["will"], {"floors": {"update": 2}})
 
     def test_what_cannot_be_read_back_is_said(self):
         doc = fresh()
@@ -1022,7 +1027,7 @@ class Repeated(Base):
 
         first, second = fresh(sketch=True), fresh(sketch=True)
         self.assertEqual(made(first), made(second))
-        self.assertEqual(len(made(first)), 62)
+        self.assertEqual(len(made(first)), 74)
         self.assertEqual({u: s.rect for u, s in first.concept.spaces.items()},
                          {u: s.rect for u, s in second.concept.spaces.items()})
         self.assertEqual(concept_bim.measured(first), concept_bim.measured(second))

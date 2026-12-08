@@ -15,7 +15,12 @@ adopt(doc) is the way back: walls moved, types and names changed in the model ar
 
 (0.662) Windows: for each room that wants natural light, in its walls to the outside, where the rules of
 core/concept/windows put them — made, followed and left alone exactly as the doors are. They are a starting point
-for the design, never a check of regulations or of comfort."""
+for the design, never a check of regulations or of comfort.
+
+(0.663) What lies under the rooms: the floor slab of the whole plan (to the outer faces of the outside walls, its top
+at the storey's level) and a floor finish in each room (between the faces of its walls), where the rules of
+core/concept/floors put them — the program's own slab and floor finish, followed in place and left alone when
+changed by hand as everything else is. No structure is designed."""
 
 from dataclasses import dataclass, field
 
@@ -24,11 +29,12 @@ import numpy as np
 from ..core import rooms as rooms_core
 from ..core.concept import axes as axes_core
 from ..core.concept import data, spatial, topology, validate
+from ..core.concept import floors as floors_core
 from ..core.concept import windows as windows_core
 from ..core.concept.data import EXTERIOR, Link
 from ..core.concept.validate import ERROR, INFO, WARNING, Issue
 from ..core.openings import clamp_s, fits
-from ..core.walls import can_join, find_joint, horizontal_dir, joint
+from ..core.walls import axis_crossing, can_join, find_joint, horizontal_dir, joint
 from ..i18n import lang, t
 from ..ifc import catalog
 from . import concept_doc
@@ -38,7 +44,9 @@ PSET = "ArqSynth_Concepcao"     # what an element generated from the Concept say
 RULE = "concept.generate"
 TOL = 1e-3                      # m: nearer than this is the same place
 STATES = ("associative", "manual", "locked", "independent", "deleted")
-KINDS = ("walls", "doors", "windows", "separators", "spaces", "axes")       # a Plan's lists, a report's parts
+KINDS = ("walls", "doors", "windows", "separators", "spaces", "slabs", "floors", "axes")    # a Plan's lists, a
+#                                                                                           report's parts
+ELEMENTS = tuple(k for k in KINDS if k != "axes")       # those that are elements of the model (an axis is not)
 
 
 # ---------------------------------------------------------------- what the catalogue says
@@ -54,6 +62,38 @@ def opening_spec(key):
 def thickness_of(key):
     spec = wall_spec(key)
     return float(spec.thickness) if spec is not None else 0.20
+
+
+def slab_spec(key):
+    """(0.663) The slab type of this key, or None."""
+    spec = catalog.BY_KEY.get(key) or next((s for s in catalog.types() if s.key == key), None)
+    return spec if spec is not None and spec.kind == "slab" else None
+
+
+def floor_finishes():
+    """(0.663) The floor finishes the program has: [key] (ifc/coverings.FLOORINGS)."""
+    from ..ifc.coverings import FLOORINGS
+    return list(FLOORINGS)
+
+
+def slabs_of(concept, topo=None):
+    """(0.663) [core.concept.floors.Slab] of the Concept as it is now, with the project's wall thicknesses — []
+    when the profile asks for no slab."""
+    if not concept.profile.slab:
+        return []
+    return floors_core.slabs(concept, topo if topo is not None else _topo_of(concept), thickness_of)
+
+
+def floors_of(concept, topo=None):
+    """(0.663) ([core.concept.floors.Floor], [Issue]) of the Concept as it is now: each room's floor finish, between
+    the faces of its walls."""
+    return floors_core.floors(concept, topo if topo is not None else _topo_of(concept), thickness_of)
+
+
+def _pack_w(concept, outline, holes=()):
+    """An outline (and its holes) of the Concept's frame, packed in the project's coordinates."""
+    to_plan = concept.frame.to_plan
+    return floors_core.pack([to_plan(p) for p in outline], [[to_plan(p) for p in h] for h in holes])
 
 
 def door_key(concept, rel):
@@ -177,6 +217,7 @@ def check(doc, concept=None, topo=None, known=None):
     topo = topo if topo is not None else _topo_of(concept)
     issues = validate.check(concept, topo, thickness_of, door_width_of(concept), conflict, needs)
     issues += windows_of(concept, topo)[1]              # (0.662) the windows that could not be put where asked
+    issues += floors_of(concept, topo)[1]               # (0.663) the rooms with no floor left between their walls
     return validate.ordered(issues + link_issues(doc, concept, known))
 
 
@@ -215,6 +256,17 @@ def _space_now(ifc, guid):
     return {"name": space.LongName or ""}
 
 
+def _slab_now(ifc, guid):
+    info = ifc.slab_outline(guid)
+    return {"shape": floors_core.pack(info["outline"], info["holes"]), "type": _type_name(ifc, guid)}
+
+
+def _floor_now(ifc, guid):
+    plan = ifc.ceiling_params(guid)                     # (a floor finish keeps its plan as a ceiling does)
+    return {"shape": floors_core.pack(plan["outline"], plan["holes"]),
+            "finish": str(ifc._params(ifc.by_guid(guid)).get("Acabamento") or "")}
+
+
 def _near(a, b, tol=TOL):
     return a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
 
@@ -247,6 +299,18 @@ def differs(doc, link):
         elif link.kind == "space":
             if _space_now(doc.ifc, link.guid)["name"] != base.get("name"):
                 out.add("name")
+        elif link.kind == "slab":
+            now = _slab_now(doc.ifc, link.guid)
+            if not floors_core.same(now["shape"], base.get("shape")):
+                out.add("geometry")
+            if now["type"] != base.get("type"):
+                out.add("type")
+        elif link.kind == "floor":
+            now = _floor_now(doc.ifc, link.guid)
+            if not floors_core.same(now["shape"], base.get("shape")):
+                out.add("geometry")
+            if now["finish"] != base.get("finish"):
+                out.add("type")
         elif link.kind == "axis":
             axis = next(a for a in doc.grids if a.uid == link.guid)
             if not _near([*axis.start, *axis.end], base.get("ends")):
@@ -280,9 +344,9 @@ def link_issues(doc, concept=None, known=None):
     out = []
     for link, state, _what in (known if known is not None else states(doc, concept)):
         if state == "deleted":
-            rooms = [] if link.kind == "axis" else _rooms(
+            rooms = [] if link.kind in ("axis", "slab") else _rooms(
                 (link.base or {}).get("rooms", "") if link.kind == "door" else link.source)
-            out.append(Issue("bim_deleted", WARNING if link.kind in ("wall", "door", "window", "space") else INFO, "bim",
+            out.append(Issue("bim_deleted", INFO if link.kind in ("separator", "axis") else WARNING, "bim",
                              rooms, element=link.guid,
                              relation=link.source if link.kind == "door" else "", found=link.kind, fix="restore",
                              note=link.source))
@@ -321,8 +385,11 @@ class Plan:
     windows: list = field(default_factory=list)         # (0.662) the same, of the windows
     separators: list = field(default_factory=list)
     spaces: list = field(default_factory=list)
+    slabs: list = field(default_factory=list)           # (0.663) the floor slab(s) of the whole plan
+    floors: list = field(default_factory=list)          # (0.663) a floor finish for each room
     axes: list = field(default_factory=list)
     host: dict = field(default_factory=dict)            # boundary (Segment.uid) -> index in `walls` of its wall
+    ends: dict = field(default_factory=dict)            # (0.663) a run's source -> (lo, hi): topology.wall_ends
     manual: dict = field(default_factory=dict)          # element id -> what the model had changed of it, before
     states: dict = field(default_factory=dict)          # element id -> (state, what differs), read once
     touched: set = field(default_factory=set)           # the elements the generation changed the shape of
@@ -415,6 +482,11 @@ def plan(doc, only=None, with_axes=True, concept=None):
     for key in sorted({windows_core.type_key(regular, s) for s in regular.spaces.values()
                        if windows_core.wants(regular, s) and window_size(s) is None}):
         out.issues.append(Issue("unknown_type", ERROR, "bim", found=key, fix="profile"))
+    if concept.profile.slab and slab_spec(concept.profile.slab) is None:        # (0.663)
+        out.issues.append(Issue("unknown_type", ERROR, "bim", found=concept.profile.slab, fix="profile"))
+    known_finishes = set(floor_finishes())
+    for key in sorted({floors_core.finish_of(regular, s) for s in regular.spaces.values()} - known_finishes - {""}):
+        out.issues.append(Issue("unknown_type", ERROR, "bim", found=key, fix="profile"))
     out.issues = validate.ordered(out.issues)
     out.blocked = [i for i in out.issues if i.severity == ERROR and (i.category == "bim" or only is None or any(
         u in only for u in i.spaces) or not i.spaces)]
@@ -424,6 +496,7 @@ def plan(doc, only=None, with_axes=True, concept=None):
 
     # ---- walls: each run of boundaries against the walls generated before, by the boundaries they share
     runs = topology.wall_runs(regular, topo)
+    out.ends = {run.source: ends for run, ends in zip(runs, topology.wall_ends(runs, thickness_of))}
     old = [k for k in concept.links if k.kind == "wall"]
     pairs = []
     for i, link in enumerate(old):
@@ -632,6 +705,52 @@ def plan(doc, only=None, with_axes=True, concept=None):
         if uid not in seen and _in_scope(only, uid):
             out.spaces.append(("new", None, wants[uid], set()))
 
+    # ---- (0.663) the floor slab (the whole plan's: not made for a part of it) and each room's floor finish
+    def lying(kind, links, wants, whole):
+        """The slabs or the floor finishes generated before against those wanted now, as the doors are: in place
+        when only the Concept changed, left when changed by hand, never made again when deleted by hand."""
+        rows, seen = [], set()
+        for link in links:
+            want = wants.get(link.source)
+            rooms = [] if whole else _rooms(link.source)
+            scope = only is None if whole else _in_scope(only, link.source)
+            state, _what = out.state_of(doc, link)
+            if want is not None:
+                seen.add(link.source)
+            if state == "deleted":                      # taken out by hand: never made again in silence
+                rows.append(("frozen" if want is not None or not scope else "drop", link, want, set()))
+            elif not scope or state in ("locked", "independent"):
+                rows.append(("frozen", link, want, set()))
+            elif want is None:
+                if state == "manual":
+                    rows.append(("orphan", link, None, set()))
+                    out.issues.append(Issue("bim_orphan", WARNING, "bim", rooms, element=link.guid, found=kind,
+                                            note="manual", fix="detach"))
+                else:
+                    rows.append(("remove", link, None, set()))
+            else:
+                if floors_core.same((link.base or {}).get("shape_w"), want["shape_w"]):
+                    want["shape_w"] = list(link.base["shape_w"])        # (the same outline, written another way)
+                mode, todo = _three_way(out, doc, link, want, {"geometry": ("shape_w", want["shape_w"]),
+                                                               "type": ("key", want["key"])}, kind, rooms)
+                rows.append((mode, link, want, todo))
+        for source in sorted(wants):
+            if source not in seen and (only is None if whole else _in_scope(only, source)):
+                rows.append(("new", None, wants[source], set()))
+        return rows
+
+    wants = {}
+    if only is None:
+        for part in slabs_of(regular, topo):
+            wants[part.source] = {"source": part.source, "key": profile.slab, "rooms": list(part.rooms),
+                                  "shape_w": _pack_w(regular, part.outline, part.holes)}
+    out.slabs = lying("slab", [k for k in concept.links if k.kind == "slab"], wants, True)
+    wants = {}
+    for floor in floors_of(regular, topo)[0]:
+        wants[floor.source] = {"source": floor.source, "key": floor.finish, "rooms": [floor.room],
+                               "shape_w": _pack_w(regular, floor.outline)}
+    out.floors = lying("floor", [k for k in concept.links if k.kind == "floor"], wants, False)
+
     # ---- composition axes (the whole plan's: not made for a part of it)
     if with_axes and only is None:
         wants = {}
@@ -692,12 +811,65 @@ def _reset_axis(ifc, guid, start, end):
     ifc.set_wall_cuts(guid, start=180.0, end=0.0)
 
 
+def _meeting(point, direction, known, thickness):
+    """core.walls.find_joint for the walls of a generation — with a third wall at a corner already made (0.663):
+    where a wall's end comes to the end of two walls joined there, one of them already runs through the corner (it
+    was made longer, to the other's far face); the third stops on that one's face, as at a T, instead of making
+    the corner again with it — which pulled its end back and left a notch in the corner, on the side of the
+    thicker wall. Tells them apart by the axes alone: the wall that runs through has its axis past the crossing."""
+    found = find_joint(point, direction, known, thickness)
+    if found is None or found[1] == "mid":
+        return found
+    p = np.asarray(point, dtype=float)
+    for guid, s, e, t_wall in known:
+        s, e = np.asarray(s, dtype=float), np.asarray(e, dtype=float)
+        d = horizontal_dir(s, e)
+        if abs(s[2] - p[2]) > 1e-4 or d is None or not can_join(direction, d):
+            continue
+        c = axis_crossing(p, direction, s, d)
+        if c is None:
+            continue
+        sin = abs(float(direction[0] * d[1] - direction[1] * d[0]))
+        if float(np.linalg.norm((c - p)[:2])) > max(t_wall, thickness) / 2.0 / sin + 1e-4:
+            continue
+        along, length = float((c - s)[:2].dot(d[:2])), float(np.linalg.norm((e - s)[:2]))
+        if 1e-3 < along < length - 1e-3:
+            return guid, "mid", d, t_wall
+    return found
+
+
+def _in_line(point, inward, known, reach=1.0):
+    """(0.663) Where a wall's end has to stop short of `point` because a wall in line with it — coming from the
+    other side — already goes past there (it was made longer to fill the corner the two share with the walls
+    across): that wall's own end, or None. inward: from the end into the wall's own length. Without this the two
+    stood one over the other in the corner."""
+    p = np.asarray(point, dtype=float)
+    for _guid, s, e, _t in known:
+        s, e = np.asarray(s, dtype=float), np.asarray(e, dtype=float)
+        d = horizontal_dir(s, e)
+        if d is None or abs(s[2] - p[2]) > 1e-4 or abs(float(inward[0] * d[1] - inward[1] * d[0])) > 1e-6:
+            continue                                    # another level, or not along the same way
+        w = (p - s)[:2]
+        if abs(float(w[0] * d[1] - w[1] * d[0])) > 1e-4:
+            continue                                    # beside it, not in line
+        ahead = sorted((float((tip - p)[:2].dot(inward[:2])), k) for k, tip in enumerate((s, e)))
+        (far, _k0), (near, k1) = ahead                  # how far each of its ends is into this wall's side
+        if far < -1e-4 and 1e-4 < near <= reach:
+            return (s, e)[k1].copy()
+    return None
+
+
 def _join_end(ifc, guid, my_end, known, changed):
     """An existing wall's end joined to the wall it ends on (a corner, a T) as a new wall's is (bim._make_wall):
     the other runs through, this one stops at its face. True when joined."""
     s, e, thickness = ifc.wall_axis(guid)
     d = horizontal_dir(s, e)
-    found = find_joint(s if my_end == "start" else e, d, [k for k in known if k[0] != guid], thickness)
+    others = [k for k in known if k[0] != guid]
+    stop = _in_line(s if my_end == "start" else e, d if my_end == "start" else -d, others)
+    if stop is not None:                                # (0.663) a wall in line already fills the corner
+        ifc.set_wall_end(guid, my_end, stop, 180.0 if my_end == "start" else 0.0)
+        return True
+    found = _meeting(s if my_end == "start" else e, d, others, thickness)
     if found is None or not can_join(d, found[2]):
         return False
     other, where = found[0], found[1]
@@ -763,6 +935,7 @@ def generate(doc, only=None, with_axes=True, label=None):
     {"ok", "issues" (validate.Issue), "walls" / "doors" / "separators" / "spaces" / "axes": {"created",
     "updated", "removed", "kept": [ids]}, "refused": [(kind, id, why)], "created" / "changed" / "removed": [ids]}.
     With issues that block (ok False) nothing is touched."""
+    from ..core import outline_loops
     from ..ifc.edit import PARAM_PSET, EditRefused
     from . import bim, commands
     todo = plan(doc, only, with_axes)
@@ -782,7 +955,7 @@ def generate(doc, only=None, with_axes=True, label=None):
     height = float(concept.profile.wall_height)
     known = [k for k in bim.wall_axes(doc)]
     wall_guid = {}                                      # index in todo.walls -> the wall's GlobalId
-    made = {"walls": {}, "doors": {}, "windows": {}, "separators": {}, "spaces": {}}    # index in the plan's list -> GlobalId
+    made = {kind: {} for kind in ELEMENTS}              # index in the plan's list -> GlobalId
     cmd = IfcCommand(label, None)
 
     def ends_of(run):
@@ -796,9 +969,28 @@ def generate(doc, only=None, with_axes=True, label=None):
                 return
         known.append((guid,) + tuple(ifc.wall_axis(guid)))
 
+    def release(ifc, wall, index):
+        """(0.663) The generated doors and windows of a wall that the Concept is moving anyway, or that belong to
+        another wall now (not those moved by hand), taken out of it, to be made again where they go once the walls
+        are in place — so that a wall made shorter is not held back by a window whose room went elsewhere. True
+        when any was taken out."""
+        hosted, freed = set(_hosted(ifc, wall)), False
+        for kind in ("doors", "windows"):
+            rows = getattr(todo, kind)
+            for i, (mode, link, want, what) in enumerate(rows):
+                if mode in ("update", "keep") and want is not None and link.guid in hosted \
+                        and ("geometry" in what or todo.host.get(want["seg"]) != index) \
+                        and "geometry" not in todo.manual.get(link.guid, ()):
+                    ifc.remove([link.guid])
+                    report[kind]["removed"].append(link.guid)
+                    rows[i] = ("new", None, want, set())
+                    freed = True
+        return freed
+
     def action(ifc):
         # 1. what is no longer in the Concept, and was not touched by hand, goes
-        gone = [x[1].guid for kind in ("doors", "windows", "walls", "separators", "spaces") for x in getattr(todo, kind)
+        gone = [x[1].guid for kind in ("doors", "windows", "walls", "separators", "spaces", "slabs", "floors")
+                for x in getattr(todo, kind)
                 if x[0] == "remove" or (x[0] == "update" and kind == "separators")]
         gone = [g for g in gone if ifc.by_guid(g) is not None]
         if gone:
@@ -818,7 +1010,12 @@ def generate(doc, only=None, with_axes=True, label=None):
                 if "height" in what:
                     ifc.resize_wall(guid, height=height, detach=False)
                 if "geometry" in what:
-                    _reset_axis(ifc, guid, *ends_of(run))
+                    try:
+                        _reset_axis(ifc, guid, *ends_of(run))
+                    except EditRefused:                 # (0.663) a door or window would be left outside it:
+                        if not release(ifc, guid, index):   # those the Concept moves anyway are made again after
+                            raise
+                        _reset_axis(ifc, guid, *ends_of(run))
                     reset.append(index)
             except EditRefused as exc:                  # (left as it is, to be tried again: its link is not touched)
                 report["refused"].append(("wall", guid, exc.code))
@@ -829,14 +1026,24 @@ def generate(doc, only=None, with_axes=True, label=None):
             report["walls"]["updated"].append(guid)
         # 3. the new walls, those the others meet first (topology.wall_runs' order)
         prefix = t("elem.wall")
+        loose = []                                      # (guid, end) of the new walls' ends that met nothing
         for index, (mode, _link, run, _what) in enumerate(todo.walls):
             if mode != "new":
                 continue
             start, end = ends_of(run)
             direction = horizontal_dir(start, end)
             spec = wall_spec(run.wall_type)
-            sj = find_joint(start, direction, known, spec.thickness)
-            ej = find_joint(end, direction, known, spec.thickness)
+            # (0.663) where a wall in line already fills the corner this one stops at its end, joined to nothing;
+            # where one already runs through the corner this one meets its face (_meeting)
+            stop_s, stop_e = _in_line(start, direction, known), _in_line(end, -direction, known)
+            ahead = float(((stop_e if stop_e is not None else end)
+                           - (stop_s if stop_s is not None else start))[:2].dot(direction[:2]))
+            if ahead < 0.05:                            # (nothing would be left of it: made as the boundary runs)
+                stop_s = stop_e = None
+            start = stop_s if stop_s is not None else start
+            end = stop_e if stop_e is not None else end
+            sj = None if stop_s is not None else _meeting(start, direction, known, spec.thickness)
+            ej = None if stop_e is not None else _meeting(end, direction, known, spec.thickness)
             guid = bim._make_wall(ifc, start, end, spec, height, None, None, sj and sj[:3], ej and ej[:3], storey,
                                   language, prefix, cmd.changed)
             for k, item in enumerate(known):            # (the walls it joined were trimmed / extended)
@@ -846,10 +1053,21 @@ def generate(doc, only=None, with_axes=True, label=None):
             wall_guid[index] = made["walls"][index] = guid
             _stamp(ifc, guid, run.source, revision)
             report["walls"]["created"].append(guid)
+            loose += [(guid, where) for where, joint_, stop in (("start", sj, stop_s), ("end", ej, stop_e))
+                      if joint_ is None and stop is None]
+        # (0.663) an end that met no wall when it was made, and now stands on one made after it (the longer wall
+        # ending on the side of a shorter one): it stops at that wall's face, as if made after it
+        for guid, where in loose:
+            if any(where == (j[2] if j[1] == guid else j[4]) for j in ifc.wall_joints(guid)):
+                continue                                # (a wall made after it joined that end already)
+            if _join_end(ifc, guid, where, known, cmd.changed):
+                refresh(guid, ifc)
         # 4. the moved walls joined again where they are now; those joined to them follow
         for index in reset:
             guid = todo.walls[index][1].guid
             for end in ("start", "end"):
+                if any(end == (j[2] if j[1] == guid else j[4]) for j in ifc.wall_joints(guid)):
+                    continue                            # (0.663) a new wall made the joint at that end already
                 _join_end(ifc, guid, end, known, cmd.changed)
             refresh(guid, ifc)
         updated = [todo.walls[i][1].guid for i in range(len(todo.walls)) if todo.walls[i][0] == "update"]
@@ -862,6 +1080,32 @@ def generate(doc, only=None, with_axes=True, label=None):
                     refresh(item[0], ifc)
                     if item[0] not in cmd.changed:
                         cmd.changed.append(item[0])
+        # 4b. (0.663) every generated wall's ends where the one rule of the corners puts them (topology.wall_ends),
+        # whatever the order the walls were made and joined in: none over another, no corner left open — and the
+        # floors, drawn by the same rule, against their faces. A wall moved by hand is the architect's.
+        for index, (mode, _link, run, _what) in enumerate(todo.walls):
+            guid = wall_guid.get(index)
+            if guid is None or run is None or mode not in ("new", "update", "keep") \
+                    or run.source not in todo.ends or "geometry" in todo.manual.get(guid, ()):
+                continue
+            lo, hi = todo.ends[run.source]
+            a, b = ((run.c, lo), (run.c, hi)) if run.orient == "v" else ((lo, run.c), (hi, run.c))
+            a, b = _point(concept, *a, level), _point(concept, *b, level)
+            s, e, _t = ifc.wall_axis(guid)
+            if float((e - s)[:2].dot((b - a)[:2])) < 0.0:
+                a, b = b, a
+            moved = False
+            for end, now, want, cut in (("start", s, a, 180.0), ("end", e, b, 0.0)):
+                if float(np.linalg.norm((now - want)[:2])) > 1e-4:
+                    try:
+                        ifc.set_wall_end(guid, end, want, cut)
+                        moved = True
+                    except EditRefused:                 # (a door or window put there by hand would be left out)
+                        pass
+            if moved:
+                refresh(guid, ifc)
+                if mode != "new" and guid not in cmd.changed:
+                    cmd.changed.append(guid)
         # 5. room separators
         for index, (mode, link, want, _what) in enumerate(todo.separators):
             if mode not in ("new", "update"):
@@ -1015,6 +1259,61 @@ def generate(doc, only=None, with_axes=True, label=None):
             made["spaces"][index] = guid
             _stamp(ifc, guid, want["source"], revision)
             report["spaces"]["created"].append(guid)
+        # 8. (0.663) the floor slab: its top at the storey's level, its edge the outer faces of the outside walls
+        for index, (mode, link, want, what) in enumerate(todo.slabs):
+            if mode not in ("new", "update"):
+                continue
+            spec = slab_spec(want["key"])
+            outline, holes = floors_core.unpack(want["shape_w"])
+            if mode == "update":
+                try:
+                    if "geometry" in what:
+                        ifc.set_slab_outline(link.guid, outline, holes=holes)
+                    if "type" in what:
+                        ifc.set_element_type(link.guid, spec, language)
+                except EditRefused as exc:              # (left as it is, to be tried again: its link is not touched)
+                    report["refused"].append(("slab", link.guid, exc.code))
+                    todo.slabs[index] = ("refused", link, want, set())
+                    continue
+                if link.guid not in cmd.changed:
+                    cmd.changed.append(link.guid)
+                report["slabs"]["updated"].append(link.guid)
+                continue
+            name = "{} {}".format(t("elem.slab"), ifc.count("IfcSlab") + 1)
+            guid = ifc.add_slab_outline(spec, outline, level - float(spec.thickness), name, language, storey=storey,
+                                        holes=holes).GlobalId
+            made["slabs"][index] = guid
+            _stamp(ifc, guid, want["source"], revision)
+            report["slabs"]["created"].append(guid)
+        # 9. (0.663) each room's floor finish, laid on the level between the faces of its walls
+        for index, (mode, link, want, what) in enumerate(todo.floors):
+            if mode not in ("new", "update"):
+                continue
+            outline, _holes = floors_core.unpack(want["shape_w"])
+            if mode == "update":
+                try:
+                    if "type" in what:
+                        ifc.set_flooring(link.guid, want["key"], language)
+                    if "geometry" in what:
+                        ifc.set_covering_outline(link.guid, outline_loops.plain([outline]))
+                except EditRefused as exc:
+                    report["refused"].append(("floor", link.guid, exc.code))
+                    todo.floors[index] = ("refused", link, want, set())
+                    continue
+                if link.guid not in cmd.changed:
+                    cmd.changed.append(link.guid)
+                report["floors"]["updated"].append(link.guid)
+                continue
+            name = "{} {}".format(t("elem.flooring"), bim._coverings(ifc, "FLOORING") + 1)
+            try:
+                guid = ifc.add_flooring(outline, level, name, want["key"], (), language, storey=storey).GlobalId
+            except EditRefused as exc:
+                report["refused"].append(("floor", want["source"], exc.code))
+                todo.floors[index] = ("skip", None, want, set())
+                continue
+            made["floors"][index] = guid
+            _stamp(ifc, guid, want["source"], revision)
+            report["floors"]["created"].append(guid)
         # what was made here is new, not changed: only the elements that were there before follow as changed
         todo.touched = set(cmd.changed)
         new = {g for kind in made.values() for g in kind.values()}
@@ -1033,7 +1332,7 @@ def generate(doc, only=None, with_axes=True, label=None):
         doc.execute(concept_doc.ConceptChange(label, data.to_dict(doc.concept), after, cmd))
         if grids is not None:
             bim.set_grid(doc, grids, label)
-    for kind in ("walls", "doors", "windows", "separators", "spaces"):
+    for kind in ELEMENTS:
         report[kind]["removed"] += [x[1].guid for x in getattr(todo, kind) if x[0] == "remove"]
         report[kind]["kept"] = [x[1].guid for x in getattr(todo, kind)
                                 if x[0] in ("keep", "frozen", "orphan") and x[1] is not None]
@@ -1188,6 +1487,28 @@ def _linked(doc, todo, made, wall_guid, report):
             info = ifc.space_info(old.guid) or {}
             old.base["area"] = round(float(info.get("area", old.base.get("area", 0.0))), 4)
         links.append(old)
+    for kind, one, read, groups in (                    # (0.663) the floor slab and the floor finishes
+            ("slabs", "slab", _slab_now, {"geometry": ("shape_w", "shape"), "type": ("key", "type")}),
+            ("floors", "floor", _floor_now, {"geometry": ("shape_w", "shape"), "type": ("key", "finish")})):
+        for index, (mode, old, want, _what) in enumerate(getattr(todo, kind)):
+            if mode in ("remove", "drop", "skip"):
+                continue
+            if mode == "new":
+                guid = made[kind].get(index)
+                if guid is not None:
+                    base = {"shape_w": want["shape_w"], "key": want["key"], "rooms": "|".join(want["rooms"])}
+                    links.append(link(one, guid, want["source"], dict(base, **read(ifc, guid))))
+                continue
+            if want is not None and mode in ("update", "keep"):
+                now = {}
+                if mode == "update":
+                    try:
+                        now = read(ifc, old.guid)
+                    except Exception:                   # noqa: BLE001
+                        now = {}
+                old = merged(old, {"shape_w": want["shape_w"], "key": want["key"]}, now, groups)
+                old.base["rooms"] = "|".join(want["rooms"])
+            links.append(old)
     for mode, old, want, _what in todo.axes:
         if mode in ("remove", "drop"):
             continue
@@ -1256,6 +1577,10 @@ def _now(doc, link):
             return _door_now(doc.ifc, link.guid)
         if link.kind == "space":
             return _space_now(doc.ifc, link.guid)
+        if link.kind == "slab":
+            return _slab_now(doc.ifc, link.guid)
+        if link.kind == "floor":
+            return _floor_now(doc.ifc, link.guid)
         if link.kind == "axis":
             axis = next(a for a in doc.grids if a.uid == link.guid)
             return {"ends": [float(v) for v in (*axis.start, *axis.end)]}
@@ -1332,6 +1657,8 @@ def adopt(doc, label=None):
                 report["moved"].append(link.guid)
         elif link.kind == "window":                     # (0.662) a window has no place of its own in the Concept:
             report["left"].append((link.guid, "window"))    # moved or changed by hand, it stays the architect's
+        elif link.kind in ("slab", "floor"):            # (0.663) nor has the slab's edge or a room's floor: what
+            report["left"].append((link.guid, link.kind))   # was changed by hand stays as it is
         elif link.kind == "space" and "name" in what:
             space = concept.spaces.get(link.source)
             if space is not None:
