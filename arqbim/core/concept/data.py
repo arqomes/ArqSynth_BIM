@@ -32,7 +32,8 @@ BOUNDARY_MADE = ("wall", "door", "virtual")
 BOUNDARY_LATER = ("opening", "glass", "furniture", "outdoor", "undefined")
 BOUNDARY_KINDS = BOUNDARY_MADE + BOUNDARY_LATER
 SIDES = ("N", "E", "S", "W")        # a rectangle's sides in its frame: +y, +x, -y, -x
-LINK_KINDS = ("wall", "door", "separator", "space", "axis")
+LINK_KINDS = ("wall", "door", "window", "separator", "space", "axis")
+COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")     # where a façade looks, clockwise from north
 # a generated element: follows the Concept; follows it but was changed by hand; not to be touched; on its own
 LINK_STATES = ("associative", "manual", "locked", "independent")
 EXTERIOR = ""                       # the other end of a relation / boundary that is the outside
@@ -94,9 +95,11 @@ class Space:
     ratio: float = 0.0              # longer / shorter side preferred (0: any)
     height: float = 0.0             # ceiling height (0: the profile's)
     occupancy: int = 0
-    daylight: bool = False
+    daylight: bool = False          # wants natural light: windows are generated for it (core/concept/windows)
     ventilation: bool = False
-    orientation: str = ""           # "N", "NE"… preferred ("" any)
+    window: str = ""                # (0.662) its windows' type key ("" the profile's)
+    window_count: int = 0           # (0.662) how many windows (0: worked out from its area)
+    orientation: str = ""           # "N", "NE"… preferred ("" any): where its windows look first
     facade: bool = False            # must touch the outside
     privacy: int = 0                # 0 public … 3 private
     accessible: bool = False
@@ -226,6 +229,13 @@ class Profile:
     overlap_fix: float = 0.60       # an overlap up to this deep is resolved; deeper is a conflict (m)
     min_shared: float = 0.60        # two rooms are adjacent when they share at least this much boundary (m)
     door_clearance: float = 0.10    # from a door's frame to the corner (m)
+    # (0.662) windows: a design starting point for the rooms that want natural light — nothing here is a check
+    # of regulations or of comfort
+    window: str = "janela_120"      # the window type ("" none are generated)
+    window_ratio: float = 0.10      # opening area aimed at, as a fraction of the room's floor area (0: one window)
+    window_corner: float = 0.40     # from a window's frame to the room's corner, at least (m)
+    window_gap: float = 0.40        # between two windows, and from a window to a door in the same wall (m)
+    window_orientation: str = ""    # where windows look first when the room does not say ("": its longest façade)
     near_dist: float = 4.0          # «near» when not said in the relation (m)
     area_tolerance: float = 0.05    # an area within this fraction of the one wanted is met
     fit_areas: bool = True          # free edges moved to reach the areas wanted
@@ -523,6 +533,10 @@ def from_dict(data, problems=None):
             if getattr(made, name) <= 0:
                 setattr(made, name, getattr(usual, name))
         made.module = max(0.0, made.module)
+        made.window_ratio = min(1.0, max(0.0, made.window_ratio))
+        made.window_corner, made.window_gap = max(0.0, made.window_corner), max(0.0, made.window_gap)
+        if made.window_orientation not in COMPASS:
+            made.window_orientation = ""
         made.weights = {k: _num(made.weights.get(k), v, least=0.0) for k, v in usual.weights.items()}
         concept.profile = made
 
@@ -548,6 +562,9 @@ def from_dict(data, problems=None):
             if getattr(space, name) < 0:
                 problems.append("space «{}»: negative {} taken as not said".format(space.name, name))
                 setattr(space, name, 0.0)
+        space.window_count = max(0, space.window_count)
+        if space.orientation not in COMPASS:
+            space.orientation = ""
         space.locks = [k for k in space.locks if k in LOCKS]
         space.must = [k for k in space.must if k in MUSTS]
         if space.origin not in ORIGINS:

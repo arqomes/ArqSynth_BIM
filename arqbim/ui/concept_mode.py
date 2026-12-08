@@ -9,7 +9,7 @@ command refuses is said in the balloon over the board."""
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.concept import library, sketching, validate
-from ..core.concept.data import EXTERIOR, LINK_KINDS, RELATION_KINDS
+from ..core.concept.data import COMPASS, EXTERIOR, LINK_KINDS, RELATION_KINDS
 from ..i18n import lang, t
 from ..model import commands, concept_bim, concept_commands
 from . import theme
@@ -20,6 +20,8 @@ RIGHT_WIDTH = 300
 STATE_ORDER = ("deleted", "manual", "locked", "independent", "associative")
 MUST_SIZES = ("min_area", "max_area", "min_width", "min_length")
 BOUNDARY_OFFERED = ("auto", "wall", "virtual")     # what this version generates (the others: a later stage)
+PERCENT = ("window_ratio",)     # the profile's numbers written as a percentage (kept as a fraction)
+WINDOW_COUNTS = 6               # a room's windows: «automatic», or 1 … this many
 
 
 def _parse(text):
@@ -473,7 +475,7 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.restyle()
 
     def restyle(self):
-        for label in (self.profile_note, self.room_info, self.relation_state, self.boundary_info,
+        for label in (self.profile_note, self.window_note, self.room_info, self.relation_state, self.boundary_info,
                       self.checks_summary, self.made_summary):
             label.setStyleSheet("QLabel { color: %s; }" % theme.C["note"])
         self.refresh()
@@ -520,6 +522,25 @@ class ConceptSide(QtWidgets.QDockWidget):
                                      lambda on: self.mode.run("concept.profile.set", {"fit_areas": on}),
                                      t("concept.ui.profile_tip.fit_areas"))
         form.addRow(self.fit_areas)
+        # (0.662) the windows of the rooms that want natural light
+        self.profile_window = self._combo("profile_window",
+                                          lambda value: self.mode.run("concept.profile.set", {"window": value or ""}))
+        self.profile_window.setToolTip(t("concept.ui.profile_tip.window"))
+        form.addRow(t("concept.ui.profile.window") + ":", self.profile_window)
+        for key in ("window_ratio", "window_corner", "window_gap"):
+            edit = self._edit("profile_" + key, lambda k=key: self._profile_number(k))
+            edit.setToolTip(t("concept.ui.profile_tip." + key))
+            form.addRow(t("concept.ui.profile." + key) + ":", edit)
+            self.profile_edits[key] = edit
+        self.profile_orientation = self._combo(
+            "profile_window_orientation",
+            lambda value: self.mode.run("concept.profile.set", {"window_orientation": value or ""}))
+        self._compass_into(self.profile_orientation)
+        self.profile_orientation.setToolTip(t("concept.ui.profile_tip.window_orientation"))
+        form.addRow(t("concept.ui.profile.window_orientation") + ":", self.profile_orientation)
+        self.window_note = QtWidgets.QLabel(t("concept.ui.window_note"))
+        self.window_note.setWordWrap(True)
+        form.addRow(self.window_note)
         self.north = QtWidgets.QSpinBox()
         self.north.setObjectName("concept_north")
         self.north.setRange(-180, 360)
@@ -557,6 +578,27 @@ class ConceptSide(QtWidgets.QDockWidget):
                                        lambda on: self._rooms_set({"locked": on}), t("concept.ui.room.locked_tip"))
         for box in (self.room_must, self.room_facade, self.room_exterior, self.room_locked):
             form.addRow(box)
+        # (0.662) its windows
+        self.room_daylight = self._check("room_daylight", t("concept.ui.room.daylight"),
+                                         lambda on: self._rooms_set({"daylight": on}), t("concept.ui.room.daylight_tip"))
+        form.addRow(self.room_daylight)
+        self.room_window = self._combo("room_window", lambda value: self._rooms_set({"window": value or ""}))
+        self.room_window_label = QtWidgets.QLabel(t("concept.ui.room.window") + ":")
+        form.addRow(self.room_window_label, self.room_window)
+        self.room_window_count = self._combo("room_window_count",
+                                             lambda value: self._rooms_set({"window_count": int(value or 0)}))
+        self.room_window_count.addItem(t("concept.ui.room.window_auto"), 0)
+        for n in range(1, WINDOW_COUNTS + 1):
+            self.room_window_count.addItem(str(n), n)
+        self.room_window_count.setToolTip(t("concept.ui.room.window_count_tip"))
+        self.room_window_count_label = QtWidgets.QLabel(t("concept.ui.room.window_count") + ":")
+        form.addRow(self.room_window_count_label, self.room_window_count)
+        self.room_orientation = self._combo("room_orientation",
+                                            lambda value: self._rooms_set({"orientation": value or ""}))
+        self._compass_into(self.room_orientation, t("concept.ui.orient.profile"))
+        self.room_orientation.setToolTip(t("concept.ui.room.orientation_tip"))
+        self.room_orientation_label = QtWidgets.QLabel(t("concept.ui.room.orientation") + ":")
+        form.addRow(self.room_orientation_label, self.room_orientation)
         self.room_info = QtWidgets.QLabel("")
         self.room_info.setWordWrap(True)
         form.addRow(self.room_info)
@@ -654,6 +696,13 @@ class ConceptSide(QtWidgets.QDockWidget):
             box.addItem(value, value)
         box.setCurrentIndex(max(0, box.findData(value)))
 
+    @staticmethod
+    def _compass_into(box, first=None):
+        """Where windows look first: «the longest façade» (or `first`), then the eight winds."""
+        box.addItem(first or t("concept.ui.orient.any"), "")
+        for wind in COMPASS:
+            box.addItem(t("concept.compass." + wind), wind)
+
     def _zones_into(self, box, value):
         box.clear()
         box.addItem(t("concept.ui.zone_none"), "")
@@ -689,6 +738,30 @@ class ConceptSide(QtWidgets.QDockWidget):
             clear = self.mode.measured.get(space.uid)
             if clear is not None:
                 lines.append(t("concept.ui.room.area_model", area=number(clear)))
+            # (0.662) its windows: asked for, of which type, how many — and what the rules give it now
+            windows = [s for s in catalog.openings() if s.kind == "window"]
+            self.room_daylight.setChecked(bool(space.daylight))
+            self.room_daylight.setEnabled(not space.exterior)
+            self._types(self.room_window, windows, space.window, t("concept.ui.wall_type_profile"))
+            index = self.room_window_count.findData(int(space.window_count))
+            if index < 0:                               # (more than the list offers, read from a file: still said)
+                self.room_window_count.addItem(str(int(space.window_count)), int(space.window_count))
+                index = self.room_window_count.count() - 1
+            self.room_window_count.setCurrentIndex(index)
+            self.room_orientation.setCurrentIndex(max(0, self.room_orientation.findData(space.orientation)))
+            lit = bool(space.daylight and not space.exterior)
+            for w in (self.room_window, self.room_window_label, self.room_window_count,
+                      self.room_window_count_label, self.room_orientation, self.room_orientation_label):
+                w.setVisible(lit)
+            if lit:
+                count, opening, part = canvas.window_share(space)
+                if count:
+                    lines.append(t("concept.ui.room.windows_now", n=count, area=number(opening),
+                                   part=number(part * 100.0, 0)))
+                elif concept.profile.window or space.window:
+                    lines.append(t("concept.ui.room.windows_none"))
+                else:
+                    lines.append(t("concept.ui.room.windows_off"))
             self.room_info.setText("\n".join(lines))
         elif len(rooms) > 1:
             self.box.setTitle(t("concept.ui.selection"))
@@ -757,8 +830,13 @@ class ConceptSide(QtWidgets.QDockWidget):
             for key, box in self.profile_boxes.items():
                 self._types(box, walls if key.endswith("wall") else doors, getattr(profile, key))
             for key, edit in self.profile_edits.items():
-                edit.setText(number(getattr(profile, key)))
+                value = float(getattr(profile, key))
+                edit.setText(number(value * 100.0, 0) if key in PERCENT else number(value))
             self.fit_areas.setChecked(bool(profile.fit_areas))
+            self._types(self.profile_window, [s for s in catalog.openings() if s.kind == "window"], profile.window,
+                        t("concept.ui.window_none"))
+            self.profile_orientation.setCurrentIndex(
+                max(0, self.profile_orientation.findData(profile.window_orientation)))
             self.north.setValue(int(round(concept.site.north)))
             self.site_remove.setVisible(bool(concept.site.rect))
 
@@ -922,7 +1000,9 @@ class ConceptSide(QtWidgets.QDockWidget):
 
     def _profile_number(self, key):
         edit = self.profile_edits[key]
-        value = _parse(edit.text())
+        value = _parse(edit.text().replace("%", ""))
+        if value is not None and key in PERCENT:
+            value = value / 100.0
         if value is None:
             self._bad(edit)
         elif abs(value - float(getattr(self.mode.concept.profile, key))) > 1e-9:
@@ -1207,7 +1287,7 @@ class ConceptMode(QtCore.QObject):
         marks = {}
         order = {state: k for k, state in enumerate(STATE_ORDER)}
         for link, state, _what in self.known:
-            for uid in link_rooms(link) if link.kind in ("space", "wall", "door") else ():
+            for uid in link_rooms(link) if link.kind in ("space", "wall", "door", "window") else ():
                 if uid not in marks or order.get(state, 9) < order.get(marks[uid], 9):
                     marks[uid] = state
         self.canvas.set_issues(self.issues, marks)
@@ -1392,20 +1472,22 @@ class ConceptMode(QtCore.QObject):
         ahead = commands.run(self.doc, "concept.generate", dict(params), origin="manual", preview=True)
         if ahead.ok and not ahead.data.get("blocked"):
             will = ahead.data.get("will") or {}
-            gone = {kind: will.get(kind, {}).get("remove", 0) for kind in ("walls", "doors", "spaces")}
+            gone = {kind: will.get(kind, {}).get("remove", 0) for kind in ("walls", "doors", "windows", "spaces")}
             if any(gone.values()) and not self._ask(t("concept.ask.remove", walls=gone["walls"],
-                                                      doors=gone["doors"], spaces=gone["spaces"])):
+                                                      doors=gone["doors"], windows=gone["windows"],
+                                                      spaces=gone["spaces"])):
                 return None
         result = self._busy("concept.generate", params)
         if not result.ok:
             return result
         data = result.data
-        made = sum(data[kind].get("created", 0) for kind in ("walls", "doors", "separators", "spaces", "axes"))
+        made = sum(data[kind].get("created", 0) for kind in concept_bim.KINDS)
         if not (result.created or result.changed or result.removed):
             self.win.message(t("concept.msg.generated_nothing"))
         else:
             text = t("concept.msg.generated", rev=data.get("revision", 0), walls=data["walls"].get("created", 0),
-                     doors=data["doors"].get("created", 0), spaces=data["spaces"].get("created", 0),
+                     doors=data["doors"].get("created", 0), windows=data["windows"].get("created", 0),
+                     spaces=data["spaces"].get("created", 0),
                      changed=len(result.changed), removed=len(result.removed))
             if data.get("refused"):
                 text += " " + t("concept.msg.refused", n=len(data["refused"]))

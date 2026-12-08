@@ -376,3 +376,21 @@ proteção desenhada sai da luminosidade do material; a pala mede-se da face ext
 vão em toda a largura; os obstáculos do horizonte não entram; a inércia térmica é escolhida pelo arquiteto, não
 calculada. Por conferir também: se a regra do REH em vigor compara
 gT ou gT · Fo · Ff, e se a soma dos vãos do compartimento conta os virados a norte.
+
+## 14. Concepção — janelas geradas (`arqbim/core/concept/data.py`, `Profile`)
+
+**Não são valores de nenhum regulamento**: são escolhas do programa para um primeiro esboço (0.662), e as janelas
+geradas não comprovam iluminação natural, ventilação nem conforto. Mudam-se na aba **Concepção**, sem nada
+escolhido na tela, em **Perfil de geração** (coluna da direita); se o dono quiser outros valores de fábrica, diga
+quais e eu mudo no programa.
+
+| O quê | Valor por omissão |
+|---|---|
+| Tipo de janela | 120×120, peitoril a 1,00 m (`janela_120`) |
+| Área de vão pretendida | 10 % da área útil do compartimento |
+| Janela ao canto, no mínimo | 0,40 m |
+| Entre janelas e portas, no mínimo | 0,40 m |
+| Janelas viradas a | sem preferência (a fachada com o troço livre mais comprido) |
+
+Escolhas do programa: a área do vão é a do vão inteiro (largura × altura do tipo); o número de janelas desconta a
+tolerância de área do perfil (5 % por omissão) antes de arredondar para cima; o norte é o do terreno da Concepção.

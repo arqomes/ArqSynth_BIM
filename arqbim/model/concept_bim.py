@@ -11,7 +11,11 @@ height, its name). What only the Concept changed is brought to the model, in pla
 its doors, what is dimensioned to it); what only the model changed stays as the architect left it; changed on both
 sides, the model wins and the conflict is said. Nothing made by hand is ever removed in silence.
 
-adopt(doc) is the way back: walls moved, types and names changed in the model are read into the Concept."""
+adopt(doc) is the way back: walls moved, types and names changed in the model are read into the Concept.
+
+(0.662) Windows: for each room that wants natural light, in its walls to the outside, where the rules of
+core/concept/windows put them — made, followed and left alone exactly as the doors are. They are a starting point
+for the design, never a check of regulations or of comfort."""
 
 from dataclasses import dataclass, field
 
@@ -20,6 +24,7 @@ import numpy as np
 from ..core import rooms as rooms_core
 from ..core.concept import axes as axes_core
 from ..core.concept import data, spatial, topology, validate
+from ..core.concept import windows as windows_core
 from ..core.concept.data import EXTERIOR, Link
 from ..core.concept.validate import ERROR, INFO, WARNING, Issue
 from ..core.openings import clamp_s, fits
@@ -33,6 +38,7 @@ PSET = "ArqSynth_Concepcao"     # what an element generated from the Concept say
 RULE = "concept.generate"
 TOL = 1e-3                      # m: nearer than this is the same place
 STATES = ("associative", "manual", "locked", "independent", "deleted")
+KINDS = ("walls", "doors", "windows", "separators", "spaces", "axes")       # a Plan's lists, a report's parts
 
 
 # ---------------------------------------------------------------- what the catalogue says
@@ -62,6 +68,76 @@ def door_width_of(concept):
         spec = opening_spec(door_key(concept, rel))
         return float(spec.width) if spec is not None else 0.80
     return width
+
+
+def door_seat(concept, topo, rel, hosted=None):
+    """Where the door of a relation of access goes: (its boundary, its type's key, its width, its middle along
+    the boundary — None when the boundary is too short for it). None when it has no wall to be in, or its type
+    is not known. hosted: only these boundaries (uids) have a wall."""
+    if rel.kind not in ("access", "circulation") or rel.access != "door":
+        return None
+    if rel.b == EXTERIOR:
+        segs = [s for s in topo.segments if not s.shared and rel.a in (s.a, s.b)]
+    else:
+        segs = topo.of(rel.pair())
+    segs = [s for s in segs if topology.is_wall(topology.kind_of(concept, s)[0])
+            and (hosted is None or s.uid in hosted)]
+    if not segs:
+        return None
+    seg = sorted(segs, key=lambda s: (-round(s.length, 6), s.uid))[0]
+    key = door_key(concept, rel)
+    spec = opening_spec(key)
+    if spec is None:
+        return None
+    width, profile = float(spec.width), concept.profile
+    if seg.length + 1e-9 < width + 2.0 * profile.door_clearance:
+        return seg, key, width, None
+    margin = min(profile.door_clearance + thickness_of(profile.exterior_wall) / 2.0, (seg.length - width) / 2.0)
+    centre = seg.lo + seg.length * rel.position
+    centre = min(max(centre, seg.lo + margin + width / 2.0), seg.hi - margin - width / 2.0)
+    return seg, key, width, centre
+
+
+def door_spans(concept, topo):
+    """[(boundary uid, middle along it, width)] of the doors the Concept's relations ask for: what a window has to
+    keep clear of."""
+    out = []
+    for rel in sorted(concept.relations.values(), key=lambda r: r.uid):
+        seat = door_seat(concept, topo, rel)
+        if seat is not None and seat[3] is not None:
+            out.append((seat[0].uid, float(seat[3]), float(seat[2])))
+    return out
+
+
+def window_size_of(concept):
+    """fn(room) -> (type key, width, height, sill) of the windows of a room — its own type's, else the profile's
+    —, or None when that is not a window type the project has."""
+    def size(space):
+        key = windows_core.type_key(concept, space)
+        spec = opening_spec(key) if key else None
+        if spec is None or spec.kind != "window":
+            return None
+        return key, float(spec.width), float(spec.height), float(spec.sill)
+    return size
+
+
+def _topo_of(concept):
+    return topology.build(validate.boxes_of(concept), concept.profile.snap * 2.0)
+
+
+def windows_of(concept, topo=None):
+    """([core.concept.windows.Window], [Issue]) of the Concept as it is now, with the project's own window types,
+    wall thicknesses and doors: where its windows would go. A design starting point — it checks no regulation."""
+    topo = topo if topo is not None else _topo_of(concept)
+    return windows_core.place(concept, topo, window_size_of(concept), thickness_of, door_spans(concept, topo))
+
+
+def window_share(concept, space, found=None, topo=None):
+    """(how many windows, their opening area in m², that area as a fraction of the room's clear floor area) of a
+    room, as the rules put them now. Sizes only."""
+    topo = topo if topo is not None else _topo_of(concept)
+    found = found if found is not None else windows_of(concept, topo)[0]
+    return windows_core.share(concept, topo, space, found, window_size_of(concept), thickness_of)
 
 
 def storey_of(doc, concept=None):
@@ -98,7 +174,9 @@ def check(doc, concept=None, topo=None, known=None):
         def conflict(use_a, use_b):
             rule = program_rules.conflict_of(building, use_a, use_b, rules) if use_a and use_b else None
             return (rule[2] or "{} | {}".format(rule[0], rule[1])) if rule else None
+    topo = topo if topo is not None else _topo_of(concept)
     issues = validate.check(concept, topo, thickness_of, door_width_of(concept), conflict, needs)
+    issues += windows_of(concept, topo)[1]              # (0.662) the windows that could not be put where asked
     return validate.ordered(issues + link_issues(doc, concept, known))
 
 
@@ -160,7 +238,7 @@ def differs(doc, link):
                 out.add("type")
             if abs(now["height"] - float(base.get("height", now["height"]))) > TOL:
                 out.add("height")
-        elif link.kind == "door":
+        elif link.kind in ("door", "window"):
             now = _door_now(doc.ifc, link.guid)
             if now["wall"] != base.get("wall") or not _near(now["at"], base.get("at")):
                 out.add("geometry")
@@ -204,7 +282,7 @@ def link_issues(doc, concept=None, known=None):
         if state == "deleted":
             rooms = [] if link.kind == "axis" else _rooms(
                 (link.base or {}).get("rooms", "") if link.kind == "door" else link.source)
-            out.append(Issue("bim_deleted", WARNING if link.kind in ("wall", "door", "space") else INFO, "bim",
+            out.append(Issue("bim_deleted", WARNING if link.kind in ("wall", "door", "window", "space") else INFO, "bim",
                              rooms, element=link.guid,
                              relation=link.source if link.kind == "door" else "", found=link.kind, fix="restore",
                              note=link.source))
@@ -240,6 +318,7 @@ class Plan:
     walls: list = field(default_factory=list)           # (mode, Link or None, Run or None, what): mode "new" |
     #                                                     "update" | "keep" | "remove" | "orphan" | "frozen" | "drop"
     doors: list = field(default_factory=list)           # (mode, Link or None, want or None, what)
+    windows: list = field(default_factory=list)         # (0.662) the same, of the windows
     separators: list = field(default_factory=list)
     spaces: list = field(default_factory=list)
     axes: list = field(default_factory=list)
@@ -257,7 +336,7 @@ class Plan:
 
     def counts(self):
         out = {}
-        for kind in ("walls", "doors", "separators", "spaces", "axes"):
+        for kind in KINDS:
             for mode, *_rest in getattr(self, kind):
                 if mode in ("new", "update", "remove"):
                     out.setdefault(kind, {}).setdefault(mode, 0)
@@ -266,8 +345,7 @@ class Plan:
 
     def nothing_to_do(self):
         """Nothing to make, change or remove — and no link to an element that is gone to let go of."""
-        return not self.counts() and not any(x[0] == "drop" for kind in ("walls", "doors", "separators", "spaces",
-                                                                         "axes") for x in getattr(self, kind))
+        return not self.counts() and not any(x[0] == "drop" for kind in KINDS for x in getattr(self, kind))
 
 
 def _in_scope(only, source):
@@ -333,6 +411,10 @@ def plan(doc, only=None, with_axes=True, concept=None):
     for key in sorted({concept.profile.door, concept.profile.exterior_door}):
         if opening_spec(key) is None:
             out.issues.append(Issue("unknown_type", ERROR, "bim", found=key, fix="profile"))
+    window_size = window_size_of(regular)
+    for key in sorted({windows_core.type_key(regular, s) for s in regular.spaces.values()
+                       if windows_core.wants(regular, s) and window_size(s) is None}):
+        out.issues.append(Issue("unknown_type", ERROR, "bim", found=key, fix="profile"))
     out.issues = validate.ordered(out.issues)
     out.blocked = [i for i in out.issues if i.severity == ERROR and (i.category == "bim" or only is None or any(
         u in only for u in i.spaces) or not i.spaces)]
@@ -386,7 +468,7 @@ def plan(doc, only=None, with_axes=True, concept=None):
             out.walls.append(("frozen", link, None, set()))
         else:
             gone.append((link, state))
-    doors_of = {k.guid: k for k in concept.links if k.kind == "door"}
+    doors_of = {k.guid: k for k in concept.links if k.kind in ("door", "window")}
     for link, state in gone:
         theirs = [g for g in _hosted(doc.ifc, link.guid)]
         touched = [g for g in theirs if g not in doors_of or out.state_of(doc, doors_of[g])[0] != "associative"]
@@ -400,29 +482,17 @@ def plan(doc, only=None, with_axes=True, concept=None):
     removed_walls = {w[1].guid for w in out.walls if w[0] == "remove"}
 
     # ---- doors: one for each relation of access across a boundary that is a wall
-    width_of = door_width_of(regular)
     wants = {}
     for rel in sorted(regular.relations.values(), key=lambda r: r.uid):
-        if rel.kind not in ("access", "circulation") or rel.access != "door":
+        seat = door_seat(regular, topo, rel, out.host)
+        if seat is None:
             continue
-        if rel.b == EXTERIOR:
-            segs = [s for s in topo.segments if not s.shared and rel.a in (s.a, s.b)]
-        else:
-            segs = topo.of(rel.pair())
-        segs = [s for s in segs if topology.is_wall(topology.kind_of(regular, s)[0]) and s.uid in out.host]
-        if not segs:
-            continue
-        seg = sorted(segs, key=lambda s: (-round(s.length, 6), s.uid))[0]
-        key = door_key(regular, rel)
-        width = float(opening_spec(key).width)
-        if seg.length + 1e-9 < width + 2.0 * profile.door_clearance:
+        seg, key, width, centre = seat
+        if centre is None:
             out.issues.append(Issue("door_no_room", WARNING, "bim", [u for u in (rel.a, rel.b) if u],
                                     relation=rel.uid, expected=round(width + 2.0 * profile.door_clearance, 3),
                                     found=round(seg.length, 3), unit="m", fix="resize"))
             continue
-        margin = min(profile.door_clearance + thickness_of(profile.exterior_wall) / 2.0, (seg.length - width) / 2.0)
-        centre = seg.lo + seg.length * rel.position
-        centre = min(max(centre, seg.lo + margin + width / 2.0), seg.hi - margin - width / 2.0)
         at = (seg.c, centre) if seg.orient == "v" else (centre, seg.c)
         wants[rel.uid] = {"source": rel.uid, "seg": seg.uid, "key": key,
                           "at_w": [round(float(v), 6) for v in _point(regular, *at, level)[:2]],
@@ -458,6 +528,50 @@ def plan(doc, only=None, with_axes=True, concept=None):
     for uid in sorted(wants):
         if uid not in seen and _in_scope(only, "|".join(wants[uid]["rooms"])):
             out.doors.append(("new", None, wants[uid], set()))
+
+    # ---- windows (0.662): where core/concept/windows puts them, in the walls to the outside of the rooms that
+    # want natural light — clear of every door asked for, in or out of what is being generated now
+    found, _said = windows_core.place(regular, topo, window_size, thickness_of, door_spans(regular, topo))
+    wants = {}
+    for win in found:
+        if win.seg not in out.host:
+            continue
+        box = regular.spaces[win.room].box()
+        wants[win.source] = {"source": win.source, "seg": win.seg, "key": win.key, "rooms": [win.room],
+                             "at_w": [round(float(v), 6) for v in _point(regular, *win.at(), level)[:2]],
+                             "inside_w": [round(float(v), 6) for v in _point(
+                                 regular, (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0, level)[:2]]}
+    seen = set()
+    for link in [k for k in concept.links if k.kind == "window"]:
+        want = wants.get(link.source)
+        rooms = _rooms(link.source)
+        scope = _in_scope(only, link.source)
+        state, what = out.state_of(doc, link)
+        lost = state != "deleted" and (link.base or {}).get("wall") in removed_walls
+        if want is not None:
+            seen.add(link.source)
+        if state == "deleted" and not lost:             # taken out by hand: never made again in silence
+            out.windows.append(("frozen" if want is not None else "drop", link, want, set()))
+        elif lost:                                      # its wall goes: the window with it; made again if still wanted
+            out.windows.append(("remove", link, None, set()))
+            if want is not None and scope:
+                out.windows.append(("new", None, want, set()))
+        elif not scope or state in ("locked", "independent"):
+            out.windows.append(("frozen", link, want, set()))
+        elif want is None:
+            if state == "manual":
+                out.windows.append(("orphan", link, None, set()))
+                out.issues.append(Issue("bim_orphan", WARNING, "bim", rooms, element=link.guid, found="window",
+                                        note="manual", fix="detach"))
+            else:
+                out.windows.append(("remove", link, None, set()))
+        else:
+            mode, todo = _three_way(out, doc, link, want, {"geometry": ("at_w", want["at_w"]),
+                                                           "type": ("key", want["key"])}, "window", rooms)
+            out.windows.append((mode, link, want, todo))
+    for source in sorted(wants):
+        if source not in seen and _in_scope(only, source):
+            out.windows.append(("new", None, wants[source], set()))
 
     # ---- separators: where two indoor rooms are one open space
     wants = {}
@@ -606,6 +720,38 @@ def _free_regions(ifc, storey):
     return rooms_core.regions(ifc.storey_obstacles(storey, separators=True))
 
 
+def _taken(ifc, wall, frame, s, width, but=None):
+    """Whether the stretch s … s + width of a wall (along it, in its frame) runs into a door or window already in
+    it — one put there by hand, most likely. but: the opening being moved itself."""
+    for guid in _hosted(ifc, wall):
+        if guid == but:
+            continue
+        try:
+            _wall, at, other = ifc.filling_place(guid)
+        except Exception:                               # noqa: BLE001 (not a door or window in a straight wall)
+            continue
+        middle = float(frame.to_local(np.array((at[0], at[1], frame.z0)))[0])
+        if middle - other / 2.0 < s + width - TOL and middle + other / 2.0 > s + TOL:
+            return True
+    return False
+
+
+def _retype_window(ifc, guid, st, spec, s, language):
+    """A window brought to another type, its sill that type's, its left edge at `s`: by the steps that fit in the
+    wall at each one (the type is changed with the left edge and the sill it has; a larger one would not fit
+    where a smaller did). Raises EditRefused before anything is changed when it cannot be as asked."""
+    from ..ifc.edit import EditRefused
+    frame = st["frame"]
+    if not fits(frame, spec.width, spec.height, spec.sill):
+        raise EditRefused("no_room")
+    if spec.width > st["width"] + 1e-9:
+        ifc.move_filling(guid, s=s)
+    if spec.height > st["height"] + 1e-9:
+        ifc.move_filling(guid, sill=spec.sill)
+    ifc.set_filling_type(guid, spec, language)
+    ifc.move_filling(guid, s=s, sill=spec.sill)
+
+
 def _stamp(ifc, guid, source, revision):
     """Where a generated element came from, written in it (it goes with the IFC to any other program)."""
     for prop, value in (("Origem", source), ("Regra", RULE), ("Algoritmo", spatial.ALGO), ("Revisao", int(revision))):
@@ -622,12 +768,12 @@ def generate(doc, only=None, with_axes=True, label=None):
     todo = plan(doc, only, with_axes)
     report = {"ok": not todo.blocked, "issues": todo.issues, "refused": [], "created": [], "changed": [],
               "removed": [], "revision": doc.concept.revision}
-    for kind in ("walls", "doors", "separators", "spaces", "axes"):
+    for kind in KINDS:
         report[kind] = {"created": [], "updated": [], "removed": [], "kept": []}
     if todo.blocked:
         return report
     if todo.nothing_to_do():                            # (the model is as the Concept asks: no step to undo)
-        for kind in ("walls", "doors", "separators", "spaces", "axes"):
+        for kind in KINDS:
             report[kind]["kept"] = [x[1].guid for x in getattr(todo, kind) if x[1] is not None]
         return report
     concept, storey, level = doc.concept, todo.storey, todo.level
@@ -636,7 +782,7 @@ def generate(doc, only=None, with_axes=True, label=None):
     height = float(concept.profile.wall_height)
     known = [k for k in bim.wall_axes(doc)]
     wall_guid = {}                                      # index in todo.walls -> the wall's GlobalId
-    made = {"walls": {}, "doors": {}, "separators": {}, "spaces": {}}    # index in the plan's list -> GlobalId
+    made = {"walls": {}, "doors": {}, "windows": {}, "separators": {}, "spaces": {}}    # index in the plan's list -> GlobalId
     cmd = IfcCommand(label, None)
 
     def ends_of(run):
@@ -652,7 +798,7 @@ def generate(doc, only=None, with_axes=True, label=None):
 
     def action(ifc):
         # 1. what is no longer in the Concept, and was not touched by hand, goes
-        gone = [x[1].guid for kind in ("doors", "walls", "separators", "spaces") for x in getattr(todo, kind)
+        gone = [x[1].guid for kind in ("doors", "windows", "walls", "separators", "spaces") for x in getattr(todo, kind)
                 if x[0] == "remove" or (x[0] == "update" and kind == "separators")]
         gone = [g for g in gone if ifc.by_guid(g) is not None]
         if gone:
@@ -772,6 +918,62 @@ def generate(doc, only=None, with_axes=True, label=None):
             _stamp(ifc, guid, want["source"], revision)
             report["doors"]["created"].append(guid)
             todo.doors[index] = ("new", None, want, set())
+        # 6b. (0.662) windows, their outer side (the sill's) to the outside
+        for index, (mode, link, want, what) in enumerate(todo.windows):
+            if mode not in ("new", "update"):
+                continue
+            host = wall_guid.get(todo.host.get(want["seg"]))
+            spec = opening_spec(want["key"])
+            point = np.array((want["at_w"][0], want["at_w"][1], level))
+            if mode == "update":
+                try:
+                    st = ifc.filling_state(link.guid)
+                    frame = st["frame"]
+                    by_hand = "geometry" in todo.manual.get(link.guid, ())
+                    if st["wall"] != host and "geometry" in what:   # on another wall now: this one goes, a new one
+                        ifc.remove([link.guid])
+                        report["windows"]["removed"].append(link.guid)
+                        mode = "new"
+                    else:
+                        width = spec.width if "type" in what else st["width"]
+                        middle = st["s"] + st["width"] / 2.0 if by_hand else frame.to_local(point)[0]
+                        s = clamp_s(frame, middle - width / 2.0, width)
+                        if _taken(ifc, st["wall"], frame, s, width, link.guid):
+                            raise EditRefused("occupied")
+                        if "type" in what:
+                            _retype_window(ifc, link.guid, st, spec, s, language)
+                        else:
+                            ifc.move_filling(link.guid, s=s)
+                except (EditRefused, ValueError) as exc:
+                    report["refused"].append(("window", link.guid, getattr(exc, "code", str(exc))))
+                    todo.windows[index] = ("refused", link, want, set())
+                    continue
+                if mode == "update":
+                    cmd.changed += [g for g in (link.guid, st["wall"]) if g not in cmd.changed]
+                    report["windows"]["updated"].append(link.guid)
+                    continue
+            if host is None or ifc.by_guid(host) is None:
+                report["refused"].append(("window", want["source"], "no_wall"))
+                todo.windows[index] = ("skip", link, want, set())
+                continue
+            frame = ifc.element_frame(host)
+            s = clamp_s(frame, frame.to_local(point)[0] - spec.width / 2.0, spec.width)
+            why = "no_room" if not fits(frame, spec.width, spec.height, spec.sill) else (
+                "occupied" if _taken(ifc, host, frame, s, spec.width) else "")
+            if why:
+                report["refused"].append(("window", want["source"], why))
+                todo.windows[index] = ("skip", link, want, set())
+                continue
+            inside = frame.to_local(np.array((want["inside_w"][0], want["inside_w"][1], level)))[1]
+            side = -1 if inside > (frame.y0 + frame.y1) / 2.0 else 1     # the face away from the room
+            name = "{} {}".format(t("elem.window"), ifc.count("IfcWindow") + 1)
+            guid = ifc.add_opening(host, spec, frame, s, side, name, language).GlobalId
+            made["windows"][index] = guid
+            if host not in cmd.changed:
+                cmd.changed.append(host)
+            _stamp(ifc, guid, want["source"], revision)
+            report["windows"]["created"].append(guid)
+            todo.windows[index] = ("new", None, want, set())
         # 7. rooms, each from a point inside it, between the walls now there
         number, free = None, None
         needs = {n.uid: n for n in ifc.room_program()} if hasattr(ifc, "room_program") else {}
@@ -831,7 +1033,7 @@ def generate(doc, only=None, with_axes=True, label=None):
         doc.execute(concept_doc.ConceptChange(label, data.to_dict(doc.concept), after, cmd))
         if grids is not None:
             bim.set_grid(doc, grids, label)
-    for kind in ("walls", "doors", "separators", "spaces"):
+    for kind in ("walls", "doors", "windows", "separators", "spaces"):
         report[kind]["removed"] += [x[1].guid for x in getattr(todo, kind) if x[0] == "remove"]
         report[kind]["kept"] = [x[1].guid for x in getattr(todo, kind)
                                 if x[0] in ("keep", "frozen", "orphan") and x[1] is not None]
@@ -942,6 +1144,25 @@ def _linked(doc, todo, made, wall_guid, report):
             old = merged(old, {"at_w": want["at_w"], "key": want["key"]}, now,
                          {"geometry": ("at_w", "at", "wall"), "type": ("key", "type")})
         links.append(old)
+    for index, (mode, old, want, _what) in enumerate(todo.windows):
+        if mode in ("remove", "drop", "skip"):
+            continue
+        if mode == "new":
+            guid = made["windows"].get(index)
+            if guid is not None:
+                base = {"at_w": want["at_w"], "key": want["key"], "rooms": "|".join(want["rooms"])}
+                links.append(link("window", guid, want["source"], dict(base, **_door_now(ifc, guid))))
+            continue
+        if want is not None and mode in ("update", "keep"):
+            now = {}
+            if mode == "update" or (old.base or {}).get("wall") in todo.touched:
+                try:
+                    now = _door_now(ifc, old.guid)
+                except Exception:                       # noqa: BLE001
+                    now = {}
+            old = merged(old, {"at_w": want["at_w"], "key": want["key"]}, now,
+                         {"geometry": ("at_w", "at", "wall"), "type": ("key", "type")})
+        links.append(old)
     for index, (mode, old, want, _what) in enumerate(todo.separators):
         if mode in ("remove", "drop"):
             continue
@@ -1031,7 +1252,7 @@ def _now(doc, link):
     try:
         if link.kind == "wall":
             return _wall_now(doc.ifc, link.guid)
-        if link.kind == "door":
+        if link.kind in ("door", "window"):
             return _door_now(doc.ifc, link.guid)
         if link.kind == "space":
             return _space_now(doc.ifc, link.guid)
@@ -1109,6 +1330,8 @@ def adopt(doc, label=None):
                     if seg.b in boxes:
                         boxes[seg.b][high_i] = new_c
                 report["moved"].append(link.guid)
+        elif link.kind == "window":                     # (0.662) a window has no place of its own in the Concept:
+            report["left"].append((link.guid, "window"))    # moved or changed by hand, it stays the architect's
         elif link.kind == "space" and "name" in what:
             space = concept.spaces.get(link.source)
             if space is not None:

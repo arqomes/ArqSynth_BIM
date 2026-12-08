@@ -1,6 +1,6 @@
 # Concepção — Registo de progresso
 
-Atualizado: 2026-12-08, versão 0.661.0. Estados usados: Pendente · Em desenvolvimento · Em testes · Bloqueado ·
+Atualizado: 2026-12-08, versão 0.662.0. Estados usados: Pendente · Em desenvolvimento · Em testes · Bloqueado ·
 Necessita de revisão · Validado · Concluído. «Validado» quer dizer: feito, com os testes automáticos a passar e
 verificado na janela real; passa a «Concluído» quando o dono do projeto o experimentar e aceitar.
 
@@ -25,7 +25,7 @@ documento.
 | 9 | Regularização geométrica | Validado no modo ortogonal; angular e orgânico Pendentes |
 | 10 | Limites espaciais | Validado para parede, porta, vão aberto e espaço aberto; os outros tipos Pendentes |
 | 11 | Eixos | Validado |
-| 12 | Geração BIM | Validado para paredes, portas, separações, ambientes e eixos; janelas, pavimentos e lajes Pendentes |
+| 12 | Geração BIM | Validado para paredes, portas, separações, ambientes e eixos (0.661) e para **janelas** (0.662); pavimentos e lajes Pendentes |
 | 13 | Associatividade e regeneração | Validado |
 | 14–19 | Automação, IA, cache, gravador, alternativas, CAD | Pendente (só depois do MVP aceite) |
 | 26 | Validação | Validado |
@@ -175,6 +175,58 @@ alteração (MPL 2.0).
   ativo no teste (CTE), as portas interiores de 80 cm do perfil por omissão são assinaladas (largura útil 0,76 m,
   mínimo 0,90 m «valor a confirmar»). Não é um defeito da geração: é a escolha D17, que o dono deve confirmar.
 
+## Etapa E1 — Janelas geradas (fase 12, §18.4 do pedido) — 0.662.0
+
+- **Estado:** Validado.
+- **Objetivo:** o mesmo «Gerar BIM» põe as janelas dos compartimentos que pedem luz natural, por regras
+  determinísticas, sem as apresentar como comprovação de coisa nenhuma.
+- **Feito, ponto por ponto do pedido:**
+
+  | O pedido (§18.4) | Como ficou |
+  |---|---|
+  | Necessidade de iluminação natural | o visto **Luz natural (gera janelas)** de cada compartimento (`Space.daylight`); só interiores |
+  | Contacto com fachada | só fronteiras que são parede para fora ou para um espaço exterior (pátio, varanda); sem fachada → aviso |
+  | Orientação | **Janelas viradas a** (N, NE, E, SE, S, SO, O, NO) no compartimento ou no perfil; conta o norte do terreno |
+  | Comprimento disponível | troços livres da fachada, descontados cantos e portas; a fachada com o troço livre mais comprido primeiro |
+  | Dimensões | largura e altura do tipo de janela; mais alta do que a parede → aviso e não se gera |
+  | Peitoril | o do tipo de janela |
+  | Espaçamento | as janelas repartem-se por igual no troço; nunca mais perto umas das outras (nem das portas) do que o afastamento do perfil |
+  | Afastamentos | ao canto (0,40 m) e entre janelas e portas (0,40 m), ambos do perfil de geração |
+  | Tipo de janela | o do perfil, ou o do compartimento; «Não gerar janelas» desliga |
+  | Não apresentar como comprovação | nota fixa no perfil e em cada compartimento; ocorrências na categoria «função» |
+
+- **Quantas:** as pedidas pelo arquiteto (**N.º de janelas**), ou as precisas para a **área de vão pretendida**
+  (10 % da área útil, por omissão). Menos do que as pedidas → aviso; menos do que a percentagem → nota.
+- **Regeneração:** como as portas — atualizada no lugar quando o compartimento mexe; movida ou trocada à mão fica;
+  apagada à mão não é refeita sem ordem; o que o arquiteto pôs na parede (uma janela sua, uma porta) é respeitado
+  (a janela gerada que lhe ficaria por cima é recusada e dita). Bloquear / Independente / Associar / Desligar
+  funcionam nas janelas.
+- **Ficheiros criados:** `arqbim/core/concept/windows.py`, `tests/test_concept_windows.py`.
+- **Ficheiros modificados:** `arqbim/core/concept/data.py` (campos novos), `samples.py` (a entrada do T3),
+  `arqbim/model/concept_bim.py` (plano, geração, ligações), `concept_commands.py` (parâmetros),
+  `arqbim/ui/concept_mode.py` e `concept_canvas.py` (campos e desenho), `arqbim/i18n.py` (39 textos, pt e en),
+  `tests/test_concept_bim.py` (contagens: 54 → 62 ligações), `tests/gui_smoke.py` (`concepcao_gera_janelas`).
+- **Componentes reutilizados:** `add_opening`, `move_filling`, `set_filling_type`, `filling_state` (os mesmos das
+  portas), o catálogo de tipos de janela, a orientação automática das janelas do programa, a comparação de três
+  estados, a topologia.
+- **Decisões:** D33 a D41.
+- **Dependências novas:** nenhuma.
+- **Problemas encontrados e corrigidos:** com afastamentos de 0,60 m a sala do exemplo ficava sem janelas (a porta
+  de entrada a meio da fachada) — afastamentos a 0,40 m e a entrada do exemplo a 15 % da fachada; a contagem pedia
+  duas janelas a compartimentos de 14,5 m² por um arredondamento — passou a descontar a tolerância de área; a
+  janela da cozinha ia para a parede do pátio por esta ter mais comprimento total livre — passou a contar o troço
+  livre mais comprido.
+- **Limitações:** as do [roteiro](CONCEPCAO-ROTEIRO.md) (sem sítio próprio na Concepção; peitoril do tipo; só luz
+  natural; só fachadas direitas).
+- **Riscos:** os valores por omissão estão por confirmar (D38); num projeto da 0.661 já gerado, a geração seguinte
+  acrescenta janelas — é um passo de desfazer, e «Não gerar janelas» no perfil evita-o.
+- **A dizer ao dono:** depois de gerar, o Verificador analisa as janelas como quaisquer outras. Com o regulamento
+  que estava ativo no teste (CTE), o quarto de 12 m² com uma janela de 120×120 é assinalado: «área de vidro para o
+  exterior 0,78 m² — mínimo 1,51 m² (valor a confirmar)». Não é um defeito da geração — é a prova de que as
+  janelas geradas **não são** uma verificação: a regra da Concepção conta a área do vão inteiro (10 % da área
+  útil), o regulamento conta o vidro e tem o seu próprio mínimo. Quem quer mais vidro sobe a percentagem no perfil
+  ou escolhe um tipo de janela maior.
+
 ## Fases 14 a 19
 
 - **Estado:** Pendente. O motor de comandos, o formato e as origens (`rule`, `macro`, `automation`, `event`,
@@ -186,7 +238,23 @@ alteração (MPL 2.0).
 
 O pormenor (critério a critério, cenários, medições) está na [matriz de testes](CONCEPCAO-MATRIZ-DE-TESTES.md).
 
-- **Todos os testes automáticos do programa**, sobre exatamente o que foi gravado nesta versão: 1567 testes, 0
+**0.662.0 (janelas):**
+
+- **Todos os testes automáticos do programa**, sobre exatamente o que foi gravado nesta versão: **1604 testes, 0
+  falhas** (37 novos, das janelas), 1 188 s. Na pasta de trabalho, com o trabalho por gravar da outra sessão: 1604
+  testes, 0 falhas, 1 185 s.
+- **A Concepção na janela real** (`concept_tab_flow`), sobre exatamente o que foi gravado: **18 verificações, 0
+  falhas** (a nova é `concepcao_gera_janelas`).
+- **Todos os percursos da janela: não foram repetidos nesta versão.** Esta versão só mexeu nos ficheiros da
+  Concepção e em textos; nenhum código comum do programa mudou (ao contrário da 0.661). Os números abaixo são os
+  da 0.661.
+- **Os passos do Teste 8 do guia** foram corridos um a um pelos comandos; dois passos que eu tinha escrito de
+  cabeça estavam errados e foram corrigidos (num quarto de 3,15 m não cabem duas janelas de 1,20 m com os
+  afastamentos; a suite virada a norte fica com uma janela a norte e outra a poente).
+
+**0.661.0 (etapas A a D):**
+
+- **Todos os testes automáticos do programa**, sobre exatamente o que foi gravado nessa versão: 1567 testes, 0
   falhas (144 novos).
 - **A Concepção na janela real** (`concept_tab_flow`): 17 verificações, 0 falhas.
 - **Todos os percursos da janela:** 752 verificações, 743 passam; as 9 que falham são as mesmas que falham sem este
@@ -196,7 +264,8 @@ O pormenor (critério a critério, cenários, medições) está na [matriz de te
 - **Os 8 cenários da casa T3:** 8 passam.
 - **Medido:** casa T3 gerada em 0,65 s; 100 compartimentos regularizados em 0,15 s e gerados em 3,5 s; gerar de
   novo sem mudanças, 0,02 s (T3) a 0,23 s (100); pico de memória de 163 MB (T3) a 258 MB (100 compartimentos com o
-  modelo gerado).
+  modelo gerado). **Com as janelas (0.662):** casa T3 em 0,83 s (8 janelas); 100 compartimentos com luz natural em
+  todos, 4,0 s (27 janelas) e 268 MB.
 - **Não coberto por testes automáticos:** o gesto de arrastar do sistema, as janelas de pergunta, o tema escuro, o
   Windows nativo, mais de 100 compartimentos.
 - **Deixado pelos testes na pasta:** a bateria da janela grava de novo `exemplos/Casa de teste completa.ifc` e
@@ -207,22 +276,23 @@ O pormenor (critério a critério, cenários, medições) está na [matriz de te
 - **Convenção dimensional (D8) e tipos por omissão (D17) por confirmar** com o dono: mudam números, não a
   arquitetura.
 - **Trabalho de outra sessão por gravar na mesma pasta:** o commit desta versão leva só as alterações da
-  Concepção; a outra sessão terá de usar um número de versão acima de 0.661.
+  Concepção; a outra sessão terá de usar um número de versão acima de 0.662.
 - **O ficheiro `tests/gui_smoke.py`** é muito grande (28 mil linhas); o percurso da Concepção corre sozinho com
   `ARQBIM_GUI_ONLY=concept_tab_flow`.
 
 ## Próxima etapa
 
-O dono experimenta o MVP ([guia e passos de teste](CONCEPCAO-GUIA.md)) e decide: confirmar D8 e D17; por onde
-seguir (E: janelas, pavimentos, automação; F: IA opcional; G: solver e alternativas; H: CAD) e que tipologia vem a
-seguir à habitação.
+O dono experimenta o MVP e as janelas ([guia e passos de teste](CONCEPCAO-GUIA.md), Teste 8) e decide: confirmar
+D8, D17 e D38 (os valores das janelas); por onde seguir (o resto da E: pavimentos e lajes, automação por eventos,
+gravador; F: IA opcional; G: solver e alternativas; H: CAD) e que tipologia vem a seguir à habitação. Nada disto
+começa sem ordem.
 
 ## Como correr os testes
 
 No WSL (Ubuntu 24.04), na pasta do projeto:
 
 - Núcleo e geração: `/opt/arqbim/venv/bin/python -m unittest tests.test_commands tests.test_concept_core
-  tests.test_concept_bim tests.test_command_mcp tests.test_mcp`
+  tests.test_concept_bim tests.test_concept_windows tests.test_command_mcp tests.test_mcp` (190 testes, 1 minuto)
 - Tudo: `/opt/arqbim/venv/bin/python -m unittest discover -s tests` (cerca de 20 minutos).
 - A janela, só a Concepção: `QT_QPA_PLATFORM=xcb ARQBIM_GUI_ONLY=concept_tab_flow /opt/arqbim/venv/bin/python
   tests/gui_smoke.py` (com o programa do dono fechado e sem outros testes a correr).

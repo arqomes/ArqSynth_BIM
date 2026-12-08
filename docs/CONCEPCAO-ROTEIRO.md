@@ -4,13 +4,28 @@ Ordem do pedido: etapas A a D primeiro (o fluxo vertical do MVP); E a H só depo
 aceitação. Cada passo fecha com o ciclo completo (auditar, planear, pôr em causa, fazer, testar, inspecionar,
 forçar, criticar, corrigir, voltar a testar, documentar, porta).
 
-## Estado (0.661.0, 2026-12-08)
+## Estado (0.662.0, 2026-12-08)
 
-Etapas **A, B, C e D feitas e testadas** numa só versão (o fluxo vertical do MVP: do compartimento desenhado à mão
-até paredes BIM geradas, editadas e regeneradas). O detalhe de cada fase está em
-[CONCEPCAO-PROGRESSO.md](CONCEPCAO-PROGRESSO.md); os 30 critérios de aceitação, os 8 cenários e as medições em
-[CONCEPCAO-MATRIZ-DE-TESTES.md](CONCEPCAO-MATRIZ-DE-TESTES.md). Etapas E a H: **pendentes**, à espera de o dono
-validar o MVP e dizer por onde seguir.
+Etapas **A, B, C e D feitas e testadas** na 0.661.0 (o fluxo vertical do MVP: do compartimento desenhado à mão
+até paredes BIM geradas, editadas e regeneradas). Da etapa **E**, a pedido do dono («Etapa E: janelas»), está feita
+e testada na 0.662.0 a **geração de janelas** (E1); o resto da etapa E e as etapas F a H continuam **pendentes**, à
+espera de ordem. O detalhe de cada fase está em [CONCEPCAO-PROGRESSO.md](CONCEPCAO-PROGRESSO.md); os 30 critérios
+de aceitação, os 8 cenários, as janelas e as medições em
+[CONCEPCAO-MATRIZ-DE-TESTES.md](CONCEPCAO-MATRIZ-DE-TESTES.md).
+
+Restos da E1, janelas (ditos, não escondidos):
+
+- A janela gerada **não tem sítio próprio na Concepção**: é calculada pelas regras. Movida ou trocada de tipo à mão
+  no modelo fica «alterado à mão» e a geração respeita-a, mas «Atualizar a partir do BIM» não a traz de volta (não
+  há para onde). Uma janela que as regras mudam de parede é trocada por uma nova (como as portas), não movida.
+- Com «Não gerar janelas» no perfil, um compartimento com tipo de janela próprio continua a recebê-las (é assim
+  que se pede «só este compartimento»).
+- O **peitoril** e as medidas são sempre os do tipo de janela; não há peitoril por compartimento.
+- Só o visto **Luz natural** pede janelas: não há regra de ventilação, de vistas nem de privacidade.
+- Só fachadas direitas (o modo ortogonal); uma janela nunca é encolhida nem trocada por uma mais estreita para
+  caber — a falta é dita na validação.
+- As janelas **não comprovam** iluminação natural, ventilação, conforto nem regulamentos (§18.4 do pedido); os
+  valores por omissão (10 %, 0,40 m, 0,40 m) estão por confirmar com o dono.
 
 Restos das etapas A a D (ditos, não escondidos):
 
@@ -64,11 +79,20 @@ Restos das etapas A a D (ditos, não escondidos):
 | D3 | Atualizar a Concepção a partir do BIM (paredes deslocadas) | 13 |
 | D4 | Projeto T3 de referência, os 8 cenários, os 30 critérios de aceitação, 10 / 25 / 50 / 100 compartimentos | 28–30 |
 
+## Etapa E — Mais elementos e automação (uma parte de cada vez, com ordem do dono)
+
+| Passo | O quê | Fase | Estado |
+|---|---|---|---|
+| E1 | Janelas: luz natural, fachada, orientação, comprimento disponível, medidas, peitoril, espaçamento, afastamentos, tipo | 12 (§18.4) | **Feito (0.662.0)** |
+| E2 | Pavimentos e lajes gerados | 12 | Pendente |
+| E3 | Automação por eventos; macros e gravador | 14, 17 | Pendente |
+| E4 | Outras tipologias; quantificação | 3 | Pendente |
+
 ## Depois do MVP (não começar sem o fluxo validado)
 
 | Etapa | O quê |
 |---|---|
-| E | Janelas, pavimentos, lajes; automação por eventos; macros e gravador; outras tipologias; quantificação |
+| E | (ver acima) o que falta: pavimentos, lajes; automação por eventos; macros e gravador; outras tipologias; quantificação |
 | F | IA opcional: linguagem natural → dados estruturados, pré-visualização, cache, gestor de custos |
 | G | Nível 3 (restrições com solver) e Nível 4 (alternativas), modos angular e orgânico, vários pisos |
 | H | Integração efetiva com o ArqSynth CAD, programação por nós, bibliotecas partilhadas |

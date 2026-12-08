@@ -127,6 +127,38 @@ Sequência: esboço → regularização → geometria aprovada → eixos → BIM
   por comando (`core/rooms.region_at`, `IfcModel.update_spaces`) — melhoria que serve todo o programa — e a
   posição de uma porta lê-se sem medir a parede inteira (`IfcModel.filling_place`).
 
+## 5a. Janelas (`core/concept/windows.py`) — 0.662
+
+Regras determinísticas, no núcleo (sem Qt nem IFC). **Não são uma verificação**: não comprovam iluminação natural,
+ventilação, conforto nem regulamentos, e a interface diz isso.
+
+- **Entrada:** a Concepção, a topologia, o tamanho de cada tipo de janela (`size_of(key) → largura, altura,
+  peitoril`, dado pelo catálogo em `model/concept_bim.window_size_of`), a espessura das paredes e os vãos das
+  portas (`concept_bim.door_spans`). **Saída:** `place(...) → (janelas, ocorrências)`.
+- **Quem:** `wants(concept, space)` — compartimento interior, com `daylight`, e um tipo de janela (o seu, `window`,
+  ou o do perfil; os dois vazios = nenhuma).
+- **Fachadas:** `facades()` — as fronteiras do compartimento que são parede para fora ou para um espaço exterior.
+  Um espaço aberto (sem parede) não é fachada.
+- **Quantas:** `count_wanted()` — `window_count` do compartimento, ou
+  `ceil(window_ratio × área útil × (1 − area_tolerance) / (largura × altura))`, no mínimo 1.
+- **Onde:** em cada fachada, os troços livres (`_free`): fora dos cantos (`window_corner` + meia espessura da
+  parede exterior) e das portas (± `window_gap`). As fachadas ordenam-se por: virada ao lado preferido
+  (`orientation` do compartimento, ou `window_orientation` do perfil; `facing()` usa o norte do terreno), depois o
+  troço livre mais comprido, depois o identificador da fronteira. As janelas repartem-se por igual no troço
+  (`_spread`), nunca a menos de `window_gap` umas das outras; as que não cabem numa fachada vão para a seguinte.
+- **Identidade:** `"<compartimento>#w<índice>"`, pela ordem acima — a origem (`Link.source`) do elemento gerado.
+- **Ocorrências** (categoria «função»): `window_too_tall` (peitoril + altura não cabem na parede),
+  `window_no_facade`, `window_no_room` (nenhum troço livre chega para a largura), `window_fewer` (aviso se o número
+  foi pedido pelo arquiteto, nota se foi calculado).
+- **Quem chama:** `concept_bim.check()` (validação), a tela (`ConceptCanvas._planned_windows`, para as desenhar
+  antes de gerar), `concept_bim.plan()` (o plano de geração) e `window_share()` (n.º, área de vão, parte da área
+  útil — a linha «Janelas previstas» das propriedades).
+- **No gerador** (`plan` / `generate`, passo 6b): como as portas — `Link` do tipo `window` com a fotografia do que
+  foi gerado (posição, tipo, compartimento), comparação de três estados, atualizar no lugar (`move_filling`,
+  `_retype_window`), trocar por uma nova quando muda de parede, recusar e dizer quando o sítio está ocupado por
+  outra coisa (`_taken` → `occupied`). O lado de fora da janela é a face oposta ao compartimento.
+- **Não há caminho de volta:** `adopt()` devolve as janelas mexidas à mão na lista do que não leu (D40).
+
 ## 6. Interface (`ui/concept_mode.py`, `ui/concept_canvas.py`)
 
 O padrão do ArqSynth Presentation, sem refazer a janela:
@@ -150,8 +182,10 @@ O padrão do ArqSynth Presentation, sem refazer a janela:
 - **Coluna da esquerda** (`ConceptPanel`, 270 px): tipologia, pavimento, modo Livre / Dimensionado, biblioteca e
   programa (área recomendada, colocados / previstos), totais, a nota «valores recomendados — não são valores
   legais», zonas (Nova zona, Atribuir, Cor…, Apagar, Escolher os compartimentos da zona).
-- **Coluna da direita** (`ConceptSide`): propriedades do que está escolhido (perfil de geração, um compartimento,
-  vários, uma relação, uma fronteira), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
+- **Coluna da direita** (`ConceptSide`): propriedades do que está escolhido (perfil de geração — com o tipo de
+  janela, a área de vão pretendida, os afastamentos e a orientação (0.662) —, um compartimento — com «Luz
+  natural», o tipo, o número e a orientação das janelas e a linha «Janelas previstas» —, vários, uma relação, uma
+  fronteira), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
   com o seu estado (associado, alterado à mão, bloqueado, independente, apagado no modelo) e os botões Bloquear,
   Independente, Associar e Desligar.
 - **Barra de parâmetros** (`ConceptMode.context_items`): Selecionar, Compartimento, Forma livre, Relação (com o

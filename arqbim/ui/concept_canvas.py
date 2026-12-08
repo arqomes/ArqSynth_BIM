@@ -60,6 +60,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         self.show_grid = True
         self._topo = None
         self._kinds = {}
+        self._windows = []                      # (0.662) where the rules put the windows now (core.concept.windows)
         self._net = {}                          # room uid -> its clear area (between its walls), when regular
         self._fitted = False
         self._press = None                      # what the mouse went down on
@@ -86,6 +87,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         boxes = {s.uid: tuple(s.rect) for s in concept.spaces.values() if s.rect}
         self._topo = topology.build(boxes) if boxes else None
         self._kinds = sketching.boundary_kinds(concept, self._topo) if self._topo is not None else {}
+        self._windows = self._planned_windows()
         self._net = self._clear_areas(boxes)
         if self.boundary and (self._topo is None or self._topo.segment(self.boundary) is None):
             self.boundary = ""
@@ -96,6 +98,23 @@ class ConceptCanvas(QtWidgets.QWidget):
         if before != (self.rooms, self.relation, self.boundary):
             self.selection_changed.emit()
         self.update()
+
+    def _planned_windows(self):
+        """Where the windows of the regular rooms would go now, as the generation will put them."""
+        if self._topo is None:
+            return []
+        from ..model import concept_bim
+        try:
+            return concept_bim.windows_of(self.concept, self._topo)[0]
+        except Exception:                               # noqa: BLE001 (not drawn rather than the board not shown)
+            return []
+
+    def window_share(self, space):
+        """(how many, opening area m², fraction of the clear floor area) of a room's windows as drawn here."""
+        if self._topo is None or not space.rect:
+            return 0, 0.0, 0.0
+        from ..model import concept_bim
+        return concept_bim.window_share(self.concept, space, self._windows, self._topo)
 
     def _clear_areas(self, boxes):
         """{room uid: its clear area, m²} of the regular rooms: each rectangle drawn in by half the thickness of the
@@ -841,6 +860,22 @@ class ConceptCanvas(QtWidgets.QWidget):
             path = QtGui.QPainterPath(leaf)
             path.quadTo(QtCore.QPointF(leaf.x() + (b.x() - a.x()), leaf.y() + (b.y() - a.y())), b)
             p.drawPath(path)
+        # (0.662) the windows: a gap in the wall with its frame and its glass, where the rules put them
+        for window in self._windows:
+            ends = window.ends()
+            a, b = self.to_screen(*ends[0]), self.to_screen(*ends[1])
+            wall_px = max(4.0, concept_bim.thickness_of(self._kinds.get(window.seg, ("wall", ""))[1]) * self.scale)
+            p.setPen(QtGui.QPen(theme.colour("canvas"), wall_px + 1.5, QtCore.Qt.PenStyle.SolidLine,
+                                QtCore.Qt.PenCapStyle.FlatCap))
+            p.drawLine(a, b)
+            length = max(1e-6, ((b.x() - a.x()) ** 2 + (b.y() - a.y()) ** 2) ** 0.5)
+            nx, ny = -(b.y() - a.y()) / length * wall_px / 2.0, (b.x() - a.x()) / length * wall_px / 2.0
+            p.setPen(QtGui.QPen(theme.colour("accent_strong"), 1.3))
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+            p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(a.x() + nx, a.y() + ny), QtCore.QPointF(b.x() + nx, b.y() + ny),
+                                           QtCore.QPointF(b.x() - nx, b.y() - ny),
+                                           QtCore.QPointF(a.x() - nx, a.y() - ny)]))
+            p.drawLine(a, b)
 
     def _relation_state(self, rel):
         """True met, False not met, None not known yet (a room of it not regular, or a kind not checked)."""

@@ -28222,7 +28222,12 @@ def concept_tab_flow():
     the 3D view as wide as before), a wall's type changed by hand in the model: back on the board it is «alterado à
     mão», generating again leaves it as it is; «Bloquear». A room deleted: generating asks before taking its elements
     out of the model, and «Não» touches nothing. The icon again: its tab closed, everything as before.
-    Captured: 661_concepcao_esboco.png, 661_concepcao_regular.png, 661_concepcao_gerado.png, 661_concepcao_3d.png."""
+    0.662 — windows: the same «Gerar BIM» makes the 8 windows of the house (in the model and drawn on the board, the
+    message counting them); the profile's page has the window's type, share of the floor, distances and facing, and
+    the note that they prove nothing; a room's page has «Luz natural», the type, how many and the facing, and says
+    how many it will have; «Luz natural» unticked and generated again: one window fewer (Ctrl+Z twice: back).
+    Captured: 661_concepcao_esboco.png, 661_concepcao_regular.png, 661_concepcao_gerado.png, 661_concepcao_3d.png,
+    662_concepcao_janelas.png."""
     from arqbim.ifc import catalog
     from arqbim.model import bim as bim_actions
     from arqbim.model import concept_bim
@@ -28458,6 +28463,7 @@ def concept_tab_flow():
     mode.act_generate.trigger()
     pump(800)
     made = census()
+    message_made = win.last_message or ""
     concept = doc.concept
     listed = side.made.topLevelItemCount()
     win.act_undo.trigger()
@@ -28471,6 +28477,45 @@ def concept_tab_flow():
     shot("661_concepcao_gerado.png")
     check("concepcao_gera_bim", ok, "antes={} gerado={} listados={}/{} desfeito={} refeito={} mensagem={!r}".format(
         before, made, listed, len(concept.links), undone, again, win.last_message))
+    # (0.662) the windows: made for the rooms that want natural light (8 in this house), drawn on the board, their
+    # rules in the profile; a room's «Luz natural» unticked on the right: its window off the board, and taken out
+    # of the model by the next generation (asked first); Ctrl+Z twice brings it all back
+    def windows_in_model():
+        return len(doc.ifc.file.by_type("IfcWindow"))
+
+    made_windows = windows_in_model()
+    drawn_windows = len(board._windows)
+    board.select()
+    pump(150)
+    profile_shown = side.pages.currentIndex() == side.page_of["profile"] \
+        and side.profile_window.currentData() == "janela_120" and side.profile_edits["window_ratio"].text() == "10" \
+        and "regulamentos" in side.window_note.text()
+    bedroom = doc.concept.spaces["quarto2"]
+    board_click((bedroom.rect[0] + bedroom.rect[2]) / 2.0, (bedroom.rect[1] + bedroom.rect[3]) / 2.0 + 0.8)
+    room_shown = side.pages.currentIndex() == side.page_of["room"] and side.room_daylight.isChecked() \
+        and side.room_window.isVisibleTo(side) and "Janelas previstas: 1" in side.room_info.text()
+    room_words = side.room_info.text()
+    shot("662_concepcao_janelas.png")
+    side.room_daylight.click()
+    pump(300)
+    unticked = not doc.concept.spaces["quarto2"].daylight and len(board._windows) == drawn_windows - 1 \
+        and not side.room_window.isVisibleTo(side)
+    mode.act_generate.trigger()
+    pump(600)
+    fewer = windows_in_model()
+    win.act_undo.trigger()
+    pump(400)
+    win.act_undo.trigger()
+    pump(400)
+    board.select()
+    pump(150)
+    back = windows_in_model() == made_windows and doc.concept.spaces["quarto2"].daylight \
+        and len(board._windows) == drawn_windows and census() == made
+    ok = made_windows == 8 and drawn_windows == 8 and "8 janela(s)" in message_made and profile_shown and room_shown \
+        and unticked and fewer == 7 and back
+    check("concepcao_gera_janelas", ok, "modelo={} tela={} perfil={} compartimento={} ({!r}) sem_luz={} depois={} "
+          "de_volta={}".format(made_windows, drawn_windows, profile_shown, room_shown, room_words, unticked, fewer,
+                               back))
     # «Ver no 3D»: the model's view, the BIM's columns as they were — the tab stays
     mode.act_3d.trigger()
     pump(800)

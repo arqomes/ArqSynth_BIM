@@ -3163,6 +3163,24 @@ _STRINGS = {
     "concept.issue.door_no_room": ("{rooms}: a fronteira ({found} {unit}) não chega para a porta ({expected} {unit}).",
                                    "{rooms}: the boundary ({found} {unit}) is too short for the door ({expected} "
                                    "{unit})."),
+    # ---- (0.662) janelas geradas pela Concepção: um ponto de partida, nunca uma verificação de regulamentos
+    "concept.err.no_window_type": ("O tipo de janela «{name}» não existe no projeto.",
+                                   "The window type “{name}” is not in the project."),
+    "concept.kind.window": ("janela", "window"),
+    "concept.issue.window_no_facade": ("{rooms}: pede luz natural e não tem nenhuma parede para o exterior — fica "
+                                       "sem janelas.",
+                                       "{rooms}: asks for natural light and has no wall to the outside — it gets "
+                                       "no windows."),
+    "concept.issue.window_no_room": ("{rooms}: nenhuma parede exterior tem comprimento livre para uma janela de "
+                                     "{expected} {unit} (o maior troço livre tem {found} {unit}) — fica sem janelas.",
+                                     "{rooms}: no outside wall has free length for a window of {expected} {unit} "
+                                     "(the longest free stretch is {found} {unit}) — it gets no windows."),
+    "concept.issue.window_fewer": ("{rooms}: cabem {found} janela(s) das {expected} pretendidas.",
+                                   "{rooms}: {found} window(s) fit of the {expected} wanted."),
+    "concept.issue.window_too_tall": ("{rooms}: a janela «{note}» (peitoril + altura = {found} {unit}) não cabe na "
+                                      "altura da parede ({expected} {unit}) — fica sem janelas.",
+                                      "{rooms}: the window “{note}” (sill + height = {found} {unit}) does not fit "
+                                      "the wall's height ({expected} {unit}) — it gets no windows."),
     "concept.issue.adopt_too_small": ("{rooms}: ficaria pequeno de mais com a parede onde está no modelo.",
                                       "{rooms}: it would be too small with the wall where it is in the model."),
     "concept.issue.other": ("{rooms}: {code}.", "{rooms}: {code}."),
@@ -3327,6 +3345,78 @@ _STRINGS = {
     "concept.ui.room.not_regular": ("Por regularizar (ainda um esboço).", "Not regular yet (still a sketch)."),
     "concept.ui.room.area_now": ("Área pelos eixos das paredes: {area} m²", "Area by the walls' axes: {area} m²"),
     "concept.ui.room.area_model": ("Área útil no modelo: {area} m²", "Clear area in the model: {area} m²"),
+    # ---- (0.662) as janelas, na aba «Concepção»
+    "concept.ui.room.daylight": ("Luz natural (gera janelas)", "Natural light (makes windows)"),
+    "concept.ui.room.daylight_tip": ("Com o visto, ao gerar o BIM este compartimento recebe janelas nas suas paredes "
+                                     "para o exterior. Sem o visto, não recebe nenhuma.",
+                                     "Ticked, generating BIM gives this room windows in its walls to the outside. "
+                                     "Unticked, it gets none."),
+    "concept.ui.room.window": ("Tipo de janela", "Window type"),
+    "concept.ui.room.window_count": ("N.º de janelas", "Windows"),
+    "concept.ui.room.window_auto": ("Automático", "Automatic"),
+    "concept.ui.room.window_count_tip": ("Automático: as janelas que forem precisas para a área de vão pretendida no "
+                                         "perfil de geração. Um número: exatamente essas, se couberem.",
+                                         "Automatic: as many windows as it takes for the opening area aimed at in "
+                                         "the generation profile. A number: exactly that many, if they fit."),
+    "concept.ui.room.orientation": ("Janelas viradas a", "Windows facing"),
+    "concept.ui.room.orientation_tip": ("A fachada preferida para as janelas deste compartimento. Se não tiver "
+                                        "parede exterior para esse lado, usa a mais próxima.",
+                                        "The façade preferred for this room's windows. With no outside wall on "
+                                        "that side, the nearest one is used."),
+    "concept.ui.room.windows_now": ("Janelas previstas: {n} — {area} m² de vão ({part} % da área útil). É só "
+                                    "geometria: não comprova iluminação nem regulamentos.",
+                                    "Windows planned: {n} — {area} m² of opening ({part} % of the clear area). "
+                                    "Geometry only: it proves neither daylight nor regulations."),
+    "concept.ui.room.windows_none": ("Janelas previstas: nenhuma — veja a validação.",
+                                     "Windows planned: none — see the validation."),
+    "concept.ui.room.windows_off": ("Janelas: o perfil de geração está em «Não gerar janelas». Escolha acima um tipo "
+                                    "de janela para este compartimento as ter.",
+                                    "Windows: the generation profile is set to “No windows”. Choose a window type "
+                                    "above for this room to have them."),
+    "concept.ui.orient.any": ("A fachada mais comprida", "The longest façade"),
+    "concept.ui.orient.profile": ("A do perfil de geração", "The generation profile's"),
+    "concept.compass.N": ("Norte", "North"),
+    "concept.compass.NE": ("Nordeste", "North-east"),
+    "concept.compass.E": ("Nascente (este)", "East"),
+    "concept.compass.SE": ("Sudeste", "South-east"),
+    "concept.compass.S": ("Sul", "South"),
+    "concept.compass.SW": ("Sudoeste", "South-west"),
+    "concept.compass.W": ("Poente (oeste)", "West"),
+    "concept.compass.NW": ("Noroeste", "North-west"),
+    "concept.ui.profile.window": ("Janela", "Window"),
+    "concept.ui.profile.window_ratio": ("Área de vão pretendida (% da área)", "Opening area aimed at (% of floor)"),
+    "concept.ui.profile.window_corner": ("Janela ao canto, no mínimo (m)", "Window to corner, at least (m)"),
+    "concept.ui.profile.window_gap": ("Entre janelas e portas, no mínimo (m)", "Between windows and doors, at least (m)"),
+    "concept.ui.profile.window_orientation": ("Janelas viradas a", "Windows facing"),
+    "concept.ui.profile_tip.window": ("O tipo de janela dos compartimentos com «Luz natural». O peitoril e as medidas "
+                                      "são os do tipo. Com «Não gerar janelas» só as recebem os compartimentos que "
+                                      "tiverem um tipo de janela próprio.",
+                                      "The window type of the rooms with “Natural light”. The sill and the sizes are "
+                                      "the type's. With “No windows” only rooms with a window type of their own get "
+                                      "them."),
+    "concept.ui.profile_tip.window_ratio": ("As janelas de cada compartimento somam, pelo menos, esta parte da sua "
+                                            "área útil (0: uma janela por compartimento). É um ponto de partida de "
+                                            "projeto, não uma verificação regulamentar.",
+                                            "Each room's windows add up to at least this part of its clear floor "
+                                            "area (0: one window a room). A design starting point, not a check of "
+                                            "regulations."),
+    "concept.ui.profile_tip.window_corner": ("Distância mínima do aro da janela à parede que chega ao canto do "
+                                             "compartimento.",
+                                             "The least distance from the window's frame to the wall across at the "
+                                             "room's corner."),
+    "concept.ui.profile_tip.window_gap": ("Distância mínima entre duas janelas e entre uma janela e uma porta na "
+                                          "mesma parede.",
+                                          "The least distance between two windows, and between a window and a door "
+                                          "in the same wall."),
+    "concept.ui.profile_tip.window_orientation": ("A fachada onde as janelas vão primeiro, quando o compartimento não "
+                                                  "diz outra. Conta com o norte indicado abaixo.",
+                                                  "The façade windows go to first, when the room does not say "
+                                                  "another. It uses the north given below."),
+    "concept.ui.window_none": ("Não gerar janelas", "No windows"),
+    "concept.ui.window_note": ("As janelas são um ponto de partida: não comprovam iluminação natural, ventilação, "
+                               "conforto nem o cumprimento de regulamentos.",
+                               "The windows are a starting point: they prove neither daylight, ventilation, comfort "
+                               "nor compliance with regulations."),
     "concept.ui.delete": ("Apagar", "Delete"),
     "concept.ui.delete_tip": ("Apaga o que está escolhido na tela (Delete).", "Deletes what is chosen on the board "
                               "(Delete)."),
@@ -3478,10 +3568,11 @@ _STRINGS = {
                                 "the right."),
     "concept.msg.validated": ("Validação: {e} erro(s), {w} aviso(s), {i} nota(s) — a lista está à direita.",
                               "Validation: {e} error(s), {w} warning(s), {i} note(s) — the list is on the right."),
-    "concept.msg.generated": ("BIM gerado (geração n.º {rev}): {walls} parede(s), {doors} porta(s) e {spaces} "
-                              "ambiente(s) novos; {changed} elemento(s) atualizado(s), {removed} removido(s).",
-                              "BIM generated (generation no. {rev}): {walls} wall(s), {doors} door(s) and {spaces} "
-                              "room(s) new; {changed} element(s) updated, {removed} removed."),
+    "concept.msg.generated": ("BIM gerado (geração n.º {rev}): {walls} parede(s), {doors} porta(s), {windows} "
+                              "janela(s) e {spaces} ambiente(s) novos; {changed} elemento(s) atualizado(s), "
+                              "{removed} removido(s).",
+                              "BIM generated (generation no. {rev}): {walls} wall(s), {doors} door(s), {windows} "
+                              "window(s) and {spaces} room(s) new; {changed} element(s) updated, {removed} removed."),
     "concept.msg.generated_nothing": ("O modelo já está de acordo com a Concepção: nada a gerar.",
                                       "The model already agrees with the Concept: nothing to generate."),
     "concept.msg.refused": ("{n} ficaram por fazer — veja a validação à direita.",
@@ -3494,10 +3585,12 @@ _STRINGS = {
                                "{n} change(s) of the model cannot be read back and were left as they are."),
     "concept.msg.adopt_nothing": ("O modelo está como a Concepção o gerou: nada a atualizar.",
                                   "The model is as the Concept generated it: nothing to update."),
-    "concept.ask.remove": ("Gerar agora remove do modelo {walls} parede(s), {doors} porta(s) e {spaces} ambiente(s) "
-                           "que deixaram de existir na Concepção.\n\nContinuar? (Desfaz-se com Ctrl+Z.)",
-                           "Generating now removes from the model {walls} wall(s), {doors} door(s) and {spaces} "
-                           "room(s) that are no longer in the Concept.\n\nGo on? (Undone with Ctrl+Z.)"),
+    "concept.ask.remove": ("Gerar agora remove do modelo {walls} parede(s), {doors} porta(s), {windows} janela(s) e "
+                           "{spaces} ambiente(s) que deixaram de existir na Concepção.\n\nContinuar? (Desfaz-se com "
+                           "Ctrl+Z.)",
+                           "Generating now removes from the model {walls} wall(s), {doors} door(s), {windows} "
+                           "window(s) and {spaces} room(s) that are no longer in the Concept.\n\nGo on? (Undone with "
+                           "Ctrl+Z.)"),
     "concept.ask.clear": ("Limpar a Concepção apaga todos os compartimentos, zonas e relações. O que já foi gerado "
                           "fica no modelo.\n\nContinuar? (Desfaz-se com Ctrl+Z.)",
                           "Clearing the Concept deletes every room, zone and relation. What was generated stays in "

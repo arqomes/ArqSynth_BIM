@@ -1,13 +1,26 @@
-# Concepção — Matriz de testes (0.661.0, 2026-12-08)
+# Concepção — Matriz de testes (0.662.0, 2026-12-08)
 
 Tudo o que está nesta página foi **corrido de facto** nesta data, no WSL (Ubuntu 24.04, Python 3.12, a janela com
 `QT_QPA_PLATFORM=xcb`). Onde um critério não está coberto, está escrito. Nenhum número foi estimado.
+
+## Resultado das baterias — 0.662.0 (janelas)
+
+| Bateria | Onde correu | Resultado |
+|---|---|---|
+| Todos os testes automáticos do programa (`unittest discover`) | sobre **exatamente o que foi gravado** nesta versão | **1604 testes, 0 falhas**, 1 188 s. 37 são novos (`tests/test_concept_windows.py`) |
+| Os mesmos, na pasta de trabalho (com o trabalho por gravar de outra sessão), antes dos últimos retoques de texto | pasta de trabalho | 1604 testes, 0 falhas, 1 185 s |
+| Os testes da Concepção, depois dos últimos retoques (janelas 37, projeto 61, núcleo 60, comandos 19, MCP 4 e 9) | pasta de trabalho | 190 testes, 0 falhas, 55 s |
+| A janela, só a Concepção (`concept_tab_flow`) | sobre exatamente o que foi gravado | **18 verificações, 0 falhas** (nova: `concepcao_gera_janelas`) |
+| A janela, todos os percursos (`gui_smoke.py`) | — | **Não repetida nesta versão** (45 minutos): só mudaram ficheiros da Concepção e textos, nenhum código comum. Valem os números da 0.661, abaixo |
+
+O que se segue até «Janelas geradas» é o registo da 0.661.0 (etapas A a D); os testes que cita continuam a passar
+(estão dentro dos 1604).
 
 - «núcleo» = `tests/test_concept_core.py` · «projeto» = `tests/test_concept_bim.py` · «comandos» =
   `tests/test_commands.py` · «MCP» = `tests/test_command_mcp.py` · «janela» = o percurso `concept_tab_flow` de
   `tests/gui_smoke.py`, feito com o rato e o teclado na janela real.
 
-## Resultado das baterias
+## Resultado das baterias — 0.661.0
 
 | Bateria | Onde correu | Resultado |
 |---|---|---|
@@ -74,7 +87,8 @@ sozinho, com e sem este trabalho, e também logo a seguir ao percurso da Concep�
 | 7. Alterações manuais após geração | `test_7_changed_by_hand_after_generating` | Passa |
 | 8. Regeneração parcial | `test_8_part_of_it_generated_again` | Passa |
 
-Gerado da casa T3: 17 paredes, 11 portas, 11 ambientes, 1 separação de ambientes, 14 eixos; 54 ligações. Desvio
+Gerado da casa T3: 17 paredes, 11 portas, 8 janelas (desde a 0.662), 11 ambientes, 1 separação de ambientes, 14
+eixos; 62 ligações (54 na 0.661). Desvio
 máximo entre a área útil pedida e a medida no modelo: abaixo de 5 % em todos os compartimentos (verificado em
 `Generated.test_rooms_have_their_clear_area`).
 
@@ -110,6 +124,61 @@ esboço. Os tempos mudam alguns milissegundos de execução para execução.
   antes, 1 148 s agora, com mais testes).
 - Os testes automáticos `Stress.test_10_rooms` a `test_100_rooms` repetem estes casos com limites folgados (20, 30,
   45 e 90 s) para apanhar uma regressão grande, não para medir.
+
+## Janelas geradas (0.662, §18.4 do pedido)
+
+«janelas» = `tests/test_concept_windows.py` (37 testes: `Rules` são as regras puras, sem modelo; `House` a casa T3
+gerada; `Again` gerar de novo; `Commands` os comandos e o ficheiro).
+
+| O pedido | Resultado obrigatório | Onde se verifica | Resultado |
+|---|---|---|---|
+| Necessidade de iluminação natural | Só quem pede luz natural recebe janelas | janelas `Rules.test_a_room_that_wants_light_gets_windows_for_its_area`, `test_no_light_asked_no_window`; `Again.test_no_more_light_asked_its_windows_go_but_not_one_changed_by_hand` | Passa |
+| Contacto com fachada | Janelas só em paredes para o exterior; sem fachada é dito | `Rules.test_a_wall_to_an_outdoor_space_is_a_facade_and_an_open_boundary_is_not`, `test_what_cannot_be_met_is_said`; `House.test_each_in_an_outside_wall_of_its_room_where_planned` | Passa |
+| Orientação | A fachada preferida primeiro (compartimento, depois perfil), contando o norte | `Rules.test_where_they_look` | Passa |
+| Comprimento disponível | O troço livre mais comprido primeiro; o resto na fachada seguinte | `Rules.test_the_longest_free_stretch_first_and_the_rest_in_the_next` | Passa |
+| Dimensões e peitoril | As do tipo de janela; mais alta do que a parede é dito e não se gera | `House.test_each_in_an_outside_wall_of_its_room_where_planned` (1,20 × 1,20, peitoril 1,00), `Again.test_the_type_changed_in_place_its_sill_with_it`, `Rules.test_what_cannot_be_met_is_said` | Passa |
+| Espaçamento e afastamentos | Longe dos cantos, das portas e umas das outras; nunca mais perto do que o afastamento | `Rules.test_clear_of_corners_doors_and_each_other`, `test_never_nearer_than_the_gap`; `House.test_clear_of_the_doors_and_of_each_other_in_the_model` (medido no modelo gerado) | Passa |
+| Tipo de janela | O do perfil ou o do compartimento; um tipo que não existe é recusado | `Rules.test_the_profile_turns_them_off_and_a_room_has_its_own_type`; `Commands.test_the_profile_and_the_room_through_their_commands`, `test_a_type_the_project_does_not_have_stops_the_generation` | Passa |
+| Quantas | As pedidas, ou as da área de vão pretendida (com a tolerância) | `Rules.test_how_many`, `test_share`; `Again.test_how_many_changed` | Passa |
+| Não apresentar como comprovação | A nota diz que não comprovam; nenhuma ocorrência de regulamento | `House.test_said_in_words` (o texto «não comprovam» na nota); janela `concepcao_gera_janelas` (a nota está no perfil) | Passa |
+| Determinismo | A mesma planta dá as mesmas janelas, por qualquer ordem | `Rules.test_the_same_whatever_the_order`; `Again.test_the_same_in_two_projects` | Passa |
+| Elementos nativos, um só passo | Janelas do programa, na parede certa, o lado de fora para fora, com proveniência; desfazer e refazer | `House.test_made_in_the_same_step_each_knowing_where_it_came_from`, `test_their_outer_side_to_the_outside`; `Again.test_undo_and_redo` | Passa |
+| Regenerar sem alterações | Nenhuma janela repetida, nenhum passo de desfazer | `Again.test_generating_again_changes_nothing` | Passa |
+| Regenerar com a Concepção mudada | A mesma janela, no sítio novo | `Again.test_a_room_made_wider_its_window_follows_in_place`, `test_the_type_changed_in_place_its_sill_with_it` | Passa |
+| Alterações manuais | Movida, trocada ou apagada à mão: fica, e é dito | `Again.test_moved_by_hand_it_stays_and_a_conflict_is_said`, `test_the_type_changed_by_hand_stays`, `test_deleted_by_hand_it_is_not_made_again_in_silence`, `test_locked_and_independent_are_not_touched` | Passa |
+| O que o arquiteto pôs na parede | A janela gerada não fica por cima: é recusada e dita | `Again.test_what_the_architect_put_in_the_wall_is_kept_clear_of` | Passa |
+| Geração parcial, compartimento apagado, perfil desligado | Só o pedido muda | `Again.test_only_some_rooms`, `test_a_room_taken_away_takes_its_windows`, `test_turned_off_in_the_profile` | Passa |
+| Gravar e abrir | Campos e ligações voltam; ficheiros da 0.661 leem-se | `Rules.test_kept_in_the_file_and_read_safely`; `Commands.test_saved_and_opened` | Passa |
+
+Casa T3: **8 janelas** — sala de estar 2 (sul), suite 2 (poente), cozinha 1 e sala de jantar 1 (sul), quarto 01 e
+quarto 02 1 cada (norte); nenhuma ocorrência de janelas; nenhuma recusada. Os passos do Teste 8 do
+[guia](CONCEPCAO-GUIA.md) foram corridos um a um pelos comandos antes de serem escritos (o que cada um dá é o que lá
+está).
+
+**Não coberto:** fachadas que não são direitas (não existem no modo ortogonal); o aspeto das janelas na tela no tema
+escuro; a pergunta «Continuar?» ao tirar janelas (o teste responde por ela).
+
+### Desempenho com janelas (0.662)
+
+Medido em 2026-12-08 da mesma maneira que a tabela acima (uma execução de cada caso, cada um num processo novo, só
+os comandos). «L» = os mesmos casos com **Luz natural em todos os compartimentos** (só os que têm fachada recebem
+janela).
+
+| Caso | Gerar BIM | Janelas | Gerar de novo sem mudanças | Memória (pico) |
+|---|---:|---:|---:|---:|
+| Casa T3 (12) | 829 ms (0.661: 648 ms) | 8 | 28 ms | 169 MB |
+| 10 compartimentos, sem luz natural | 493 ms | 0 | — | — |
+| 25 compartimentos, sem luz natural | 1 044 ms | 0 | — | — |
+| 50 compartimentos, sem luz natural | 1 865 ms | 0 | — | — |
+| 100 compartimentos, sem luz natural | 3 719 ms | 0 | — | — |
+| 25 L | 1 241 ms | 13 | 43 ms | 185 MB |
+| 50 L | 2 100 ms | 20 | 102 ms | 213 MB |
+| 100 L | 4 040 ms | 27 | 195 ms | 268 MB |
+
+- Na casa T3, mudar um lado 20 cm e gerar de novo: 227 ms.
+- **Leitura:** cada janela custa 12 a 22 ms a gerar (o vão na parede e a forma). Sem janelas, os tempos ficam
+  entre 4 % abaixo e 7 % acima dos da 0.661 (512 / 1 077 / 1 781 / 3 481 ms) — com uma execução de cada caso não
+  se consegue dizer se a diferença nos 100 compartimentos é real ou variação. «—» = não medido nesta versão.
 
 ## Situações extremas (§30)
 

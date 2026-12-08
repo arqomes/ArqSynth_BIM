@@ -81,6 +81,8 @@ def t3_house(sketch=False, regular=True):
         rel = Relation(uid="r{:02d}".format(index), a=a, b=b, kind=kind, required=required)
         if kind == "apart":
             rel.min_dist = 1.0
+        if b == EXTERIOR:                               # (0.662) the way in by the corner: the façade free for windows
+            rel.position = 0.15
         concept.relations[rel.uid] = rel
     concept.boundaries[pair_key("sala", "jantar")] = BoundaryRule(kind="virtual")
     return concept

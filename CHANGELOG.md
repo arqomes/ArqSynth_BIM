@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.662.0 — 2026-12-08
+
+- **Concepção: janelas geradas** (etapa E do pedido, primeira parte — §18.4 «Geração de janelas»). O mesmo «Gerar
+  BIM» que faz paredes, portas e ambientes passa a pôr as janelas. Sem IA e sem Internet; a mesma planta dá sempre
+  as mesmas janelas.
+  - **Quem recebe janelas:** os compartimentos interiores com o visto **Luz natural (gera janelas)** — na
+    biblioteca de habitação, as salas, a cozinha, os quartos, a suite e o escritório já o trazem.
+  - **Onde:** só nas fachadas do compartimento (paredes para fora ou para um pátio, varanda ou terraço), a pelo
+    menos 0,40 m dos cantos e a 0,40 m das portas e das outras janelas (valores do perfil), repartidas por igual
+    no troço livre. Escolhe-se primeiro a fachada virada ao lado preferido (**Janelas viradas a**: Norte, Nordeste…
+    do compartimento ou do perfil); sem preferência, a que tem o troço livre mais comprido.
+  - **Quantas:** as que forem precisas para a **área de vão pretendida** — 10 % da área útil, por omissão — com a
+    tolerância de área do perfil; ou o número que o arquiteto escrever em **N.º de janelas** (1 a 6).
+  - **Que janela:** o tipo do perfil de geração (por omissão a de 120×120, peitoril a 1,00 m) ou o que se escolher
+    para cada compartimento. A largura, a altura e o **peitoril são os do tipo**. Com «Não gerar janelas» no perfil
+    só recebem janelas os compartimentos que tiverem um tipo de janela próprio.
+  - **Na tela** as janelas aparecem na parede antes de gerar; nas propriedades do compartimento lê-se «Janelas
+    previstas: 1 — 1,44 m² de vão (12 % da área útil)».
+  - **O que não cabe é dito** na Validação: compartimento sem fachada, fachada sem espaço, menos janelas do que as
+    pedidas, janela mais alta do que a parede. Nunca se encolhe nem se encavalita uma janela para caber.
+  - **Gerar de novo não destrói:** a janela mudada de sítio ou de tipo à mão fica como está («alterado à mão»); a
+    que foi apagada à mão não é refeita sem ordem; quando o compartimento muda, as janelas vão para o sítio novo
+    **no lugar** (a mesma janela; se tiver de mudar de parede é trocada por uma nova, como as portas). Tirar o
+    visto «Luz natural» tira as janelas desse compartimento na geração seguinte, depois de perguntar — menos as
+    que foram mexidas à mão, que ficam e são ditas.
+  - **Importante:** as janelas geradas são um **ponto de partida de desenho**. Não comprovam iluminação natural,
+    ventilação, conforto nem o cumprimento de regulamentos — a interface diz isso no perfil e em cada compartimento.
+    Os valores por omissão (10 %, 0,40 m, 0,40 m) são escolhas do programa, a confirmar (ver
+    docs/VALORES-A-CONFIRMAR.md, §14). O Verificador analisa as janelas geradas como quaisquer outras e pode
+    assinalá-las (por exemplo «área de vidro para o exterior 0,78 m² — mínimo 1,51 m²» num quarto de 12 m², com o
+    regulamento que estava ativo no teste): a Concepção conta o vão inteiro, o regulamento conta o vidro.
+  - **Casa T3 de exemplo:** 8 janelas (sala de estar 2 a sul, suite 2 a poente, cozinha e sala de jantar 1 a sul
+    cada, os dois quartos 1 a norte cada). A porta de entrada do exemplo passou para junto do canto (15 % da
+    fachada), para a sala ficar com a fachada livre.
+  - Comandos: `concept.space.update` aceita `window`, `window_count` e `orientation`; `concept.profile.set` aceita
+    `window`, `window_ratio`, `window_corner`, `window_gap` e `window_orientation`. Um tipo de janela que não
+    existe é recusado com a razão.
+  - Projetos da 0.661 abrem sem mudança; como o perfil por omissão passa a ter janela, a geração seguinte
+    acrescenta as janelas (um passo de desfazer).
+  - Por fazer nesta etapa (ditos, não escondidos): a janela gerada não tem sítio próprio na Concepção — movida à
+    mão no modelo fica «alterado à mão», e «Atualizar a partir do BIM» não a lê; o peitoril é sempre o do tipo; só
+    a luz natural pede janelas (não há regra de ventilação); só fachadas direitas. Pavimentos, lajes, automação
+    por eventos, gravador e outras tipologias continuam pendentes.
+  - As ocorrências que contam coisas dizem números inteiros («colocados 1 de 2», não «1,00 de 2,00»).
+  - Testes: 37 novos (`tests/test_concept_windows.py`); o percurso da janela `concept_tab_flow` ganhou
+    `concepcao_gera_janelas`. Medido: a casa T3 gera-se em 0,83 s (era 0,65 s sem janelas); 100 compartimentos com
+    luz natural em todos, 4,0 s.
+
 ## 0.661.0 — 2026-12-08
 
 - **Concepção: do estudo prévio ao BIM, sem IA e sem Internet** (pedido do dono: «Concept, Spatial Engine &

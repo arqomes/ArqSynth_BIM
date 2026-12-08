@@ -24,13 +24,14 @@ _SPACE_FIELDS = {
     "ratio": _POS, "height": _POS, "occupancy": {"type": "integer", "minimum": 0},
     "daylight": {"type": "boolean"}, "ventilation": {"type": "boolean"}, "facade": {"type": "boolean"},
     "accessible": {"type": "boolean"}, "exterior": {"type": "boolean"}, "approved": {"type": "boolean"},
-    "locked": {"type": "boolean"}, "orientation": {"type": "string", "enum": ["", "N", "NE", "E", "SE", "S", "SW",
-                                                                             "W", "NW"]},
+    "locked": {"type": "boolean"}, "orientation": {"type": "string", "enum": [""] + list(data.COMPASS)},
     "privacy": {"type": "integer", "minimum": 0, "maximum": 3}, "priority": {"type": "integer", "minimum": 0,
                                                                             "maximum": 100},
     "must": {"type": "array", "items": {"type": "string", "enum": list(data.MUSTS)}},
     "locks": {"type": "array", "items": {"type": "string", "enum": list(data.LOCKS)}},
     "need": {"type": "string"}, "shape": {"type": "string", "enum": list(data.SHAPES)},
+    # (0.662) its windows: their type ("" the profile's) and how many (0: worked out from its area)
+    "window": {"type": "string", "maxLength": 80}, "window_count": {"type": "integer", "minimum": 0, "maximum": 12},
 }
 
 
@@ -70,6 +71,8 @@ def issue_text(issue, concept=None):
     def number(value):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return str(value if value is not None else "")
+        if isinstance(value, int):                      # (0.662: how many of something, not «1,00 janela(s)»)
+            return str(value)
         return ("{:.2f}".format(value)).replace(".", "," if lang() == "pt" else ".")
     kind = issue.code[len("relation_"):] if issue.code.startswith("relation_") else str(issue.found or "")
     kind_key = "concept.rel." + kind
@@ -240,6 +243,8 @@ def _space_update(doc, p, context):
         raise CommandError("not_found", t("concept.err.no_zone"))
     if values.get("max_area") and values.get("min_area") and values["max_area"] < values["min_area"]:
         raise CommandError("invalid_params", t("concept.err.min_over_max"))
+    if values.get("window"):
+        _window_type(values["window"])
     for uid in uids:
         space = _room(concept, uid)
         for key, value in values.items():
@@ -507,7 +512,21 @@ _PROFILE = {"exterior_wall": {"type": "string"}, "interior_wall": {"type": "stri
             "overlap_fix": {"type": "number", "minimum": 0.0, "maximum": 5.0},
             "area_tolerance": {"type": "number", "minimum": 0.0, "maximum": 0.5},
             "fit_areas": {"type": "boolean"}, "axis_min_length": {"type": "number", "minimum": 0.1},
-            "near_dist": {"type": "number", "minimum": 0.1}}
+            "near_dist": {"type": "number", "minimum": 0.1},
+            # (0.662) windows: their type ("" none are made), the opening area aimed at as a fraction of the floor,
+            # how far from the corners and from each other, where they look first
+            "window": {"type": "string", "maxLength": 80},
+            "window_ratio": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+            "window_corner": {"type": "number", "minimum": 0.0, "maximum": 5.0},
+            "window_gap": {"type": "number", "minimum": 0.0, "maximum": 5.0},
+            "window_orientation": {"type": "string", "enum": [""] + list(data.COMPASS)}}
+
+
+def _window_type(key):
+    """A window type's key checked: one the project has, and a window's."""
+    spec = concept_bim.opening_spec(key)
+    if spec is None or spec.kind != "window":
+        raise CommandError("not_found", t("concept.err.no_window_type", name=key))
 
 
 @command("concept.profile.set", ("Perfil de geração", "Generation profile"), "concept", params=_PROFILE)
@@ -521,6 +540,8 @@ def _profile_set(doc, p, context):
             spec = concept_bim.opening_spec(p[key])
             if spec is None or spec.kind != "door":
                 raise CommandError("not_found", t("concept.err.no_door_type", name=p[key]))
+    if p.get("window"):
+        _window_type(p["window"])
     for key in _PROFILE:
         if p.get(key) is not None:
             setattr(concept.profile, key, p[key])
@@ -596,7 +617,7 @@ def _generate(doc, p, context):
         raise CommandError("blocked", t("concept.err.blocked", n=len(blocking),
                                         first=issue_text(blocking[0], doc.concept) if blocking else ""))
     out = {key: report[key] for key in ("created", "changed", "removed", "revision")}
-    for kind in ("walls", "doors", "separators", "spaces", "axes"):
+    for kind in concept_bim.KINDS:
         out[kind] = {k: len(v) for k, v in report[kind].items()}
     out["refused"] = [list(r) for r in report["refused"]]
     out["issues"] = [issue_dict(i) for i in report["issues"][:200]]

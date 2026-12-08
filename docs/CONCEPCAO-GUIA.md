@@ -1,10 +1,12 @@
-# Concepção — Guia e passos de teste (0.661)
+# Concepção — Guia e passos de teste (0.662)
 
 **O arquiteto concebe. O ArqSynth desenvolve. O arquiteto valida.**
 
 A «Concepção» é a aba onde se desenha o estudo prévio com compartimentos, zonas e relações; o programa regulariza o
-esboço e gera paredes, portas, ambientes e eixos BIM verdadeiros, que se editam com as ferramentas de sempre. Tudo
-funciona sem Internet e sem IA.
+esboço e gera paredes, portas, janelas, ambientes e eixos BIM verdadeiros, que se editam com as ferramentas de
+sempre. Tudo funciona sem Internet e sem IA.
+
+**Novo na 0.662: as janelas** — ver o [Teste 8](#teste-8--janelas-0662).
 
 ## Onde está cada coisa
 
@@ -31,9 +33,10 @@ botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o qu
 4. Clique em **Regularizar**. Os compartimentos passam a retângulos alinhados, com as fronteiras partilhadas. Cada
    um mostra a sua área útil e a pretendida (por exemplo «24,4 / 25,0 m²»). O rodapé passa a «0 erro(s)».
 5. Na coluna da direita, na lista **Validação**, clique numa linha: a tela mostra o compartimento de que ela fala.
-6. Clique em **Gerar BIM**. Um balão diz «BIM gerado (geração n.º 1): 17 parede(s), 11 porta(s) e 11 ambiente(s)
-   novos». Na tela, as paredes aparecem com a sua espessura e as portas no sítio.
-7. Clique em **Ver no 3D**: está lá a casa, com paredes, portas e ambientes verdadeiros. No Navegador há 14 eixos.
+6. Clique em **Gerar BIM**. Um balão diz «BIM gerado (geração n.º 1): 17 parede(s), 11 porta(s), 8 janela(s) e 11
+   ambiente(s) novos». Na tela, as paredes aparecem com a sua espessura, e as portas e as janelas no sítio.
+7. Clique em **Ver no 3D**: está lá a casa, com paredes, portas, janelas e ambientes verdadeiros. No Navegador há
+   14 eixos.
 8. Clique numa parede no 3D: é uma parede normal do programa, com o seu tipo e a sua altura nas Propriedades, e
    edita-se com as ferramentas de sempre. (No ficheiro IFC leva também o grupo de propriedades
    «ArqSynth_Concepcao», que diz de que compartimentos veio.)
@@ -117,10 +120,60 @@ botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o qu
 2. Clique no ícone **Concepção**: os compartimentos, zonas, relações e a lista dos elementos gerados estão lá.
 3. Clique em **Gerar BIM**: «nada a gerar» — não aparece nenhuma parede repetida.
 
+## Teste 8 — Janelas (0.662)
+
+**As janelas geradas são um ponto de partida de desenho. Não comprovam iluminação natural, ventilação, conforto nem
+o cumprimento de regulamentos.**
+
+1. Projeto novo (**Ctrl+N**), ícone **Concepção**, **Mais ▸ Exemplo: casa T3**, **Regularizar**.
+2. Antes de gerar, olhe para a tela: nas paredes de fora da sala, da cozinha, da sala de jantar, dos quartos e da
+   suite já estão desenhadas as janelas previstas (um retângulo estreito com uma linha ao meio, a cor de destaque).
+   A garagem, as instalações sanitárias, a lavandaria e a circulação não têm: não pedem luz natural.
+3. Clique num espaço vazio da tela (nada escolhido). Na coluna da direita, em **Perfil de geração**, estão os
+   campos das janelas: **Janela** (o tipo), **Área de vão pretendida (% da área)** — 10 —, **Janela ao canto, no
+   mínimo (m)** — 0,40 —, **Entre janelas e portas, no mínimo (m)** — 0,40 —, e **Janelas viradas a**. Por baixo, a
+   nota de que as janelas não comprovam nada.
+4. Clique em **Gerar BIM**: o balão conta «8 janela(s)». Clique em **Ver no 3D**: a sala tem 2 janelas a sul, a
+   suite 2 a poente, a cozinha e a sala de jantar 1 a sul cada, e cada quarto 1 a norte. São janelas normais do
+   programa: clique numa e veja o tipo e o peitoril (1,00 m) nas Propriedades.
+5. Volte à Concepção (ícone **Concepção**). Clique no «Quarto 02». Na coluna da direita, por baixo de
+   **Bloqueado**: o visto **Luz natural (gera janelas)**, **Tipo de janela**, **N.º de janelas** e **Janelas
+   viradas a**; no fim, «Janelas previstas: 1 — 1,44 m² de vão (12 % da área útil)…».
+6. Em **Tipo de janela** escolha **Janela 150×120 (peitoril 1,00)**: a janela do quarto fica mais larga na tela e a
+   linha de baixo passa a «1 — 1,80 m² de vão (15 % da área útil)». Clique em **Gerar BIM**: o balão diz «1
+   elemento(s) atualizado(s)» — é **a mesma janela**, com o tipo trocado no lugar.
+7. Em **N.º de janelas** escolha **2**: na fachada deste quarto não cabem duas janelas com os afastamentos, e o
+   programa não as aperta — na lista **Validação** aparece o aviso «Quarto 02: cabem 1 janela(s) das 2
+   pretendidas.» Volte a pôr **Automático**.
+8. Clique na «Suite» e em **Janelas viradas a** escolha **Norte**: uma das janelas passa para a parede norte na
+   tela; a outra fica a poente (a norte só cabe uma). **Gerar BIM**: a que mudou de parede é trocada por uma nova
+   nessa parede; a outra é acertada no lugar.
+9. Clique na «Sala de estar» e em **N.º de janelas** escolha **1**: fica uma só janela, a meio do troço livre.
+   **Gerar BIM**: o programa pergunta antes de tirar uma janela do modelo; responda **Sim**.
+10. Clique em **Ver no 3D** e mova à mão a janela da cozinha uns 30 cm ao longo da parede (ferramenta Mover). Volte
+    à Concepção: em **Elementos gerados** essa janela aparece como **alterado à mão**. **Gerar BIM**: «nada a
+    gerar» — fica onde a pôs.
+11. Clique no «Quarto 01» e tire o visto **Luz natural (gera janelas)**: a janela dele desaparece da tela. **Gerar
+    BIM**: o programa pergunta; **Sim** tira-a do modelo. Faça o mesmo na «Cozinha»: a janela dela, que foi movida
+    à mão no passo 10, **não é tirada** — fica no modelo, e a Validação diz que é uma janela gerada que já não
+    corresponde a nada na Concepção.
+12. Clique na «I.S. comum» (não tem parede para fora) e ponha-lhe o visto **Luz natural**: a Validação diz «I.S.
+    comum: pede luz natural e não tem nenhuma parede para o exterior — fica sem janelas.» Tire o visto.
+13. Clique num espaço vazio da tela e, no **Perfil de geração**, em **Janela**, escolha **Não gerar janelas**:
+    ficam sem janelas os compartimentos que não têm um tipo de janela próprio (o «Quarto 02», que tem o seu desde
+    o passo 6, mantém a dele). **Gerar BIM** pergunta e tira as outras; a da cozinha, mexida à mão, fica.
+    **Ctrl+Z** repõe.
+
 ## O que esta versão ainda não faz
 
-- Um só piso de cada vez, organização ortogonal (retângulos); janelas, pavimentos, lajes e coberturas geram-se
-  depois, com as ferramentas habituais.
+- Um só piso de cada vez, organização ortogonal (retângulos); pavimentos, lajes e coberturas geram-se depois, com
+  as ferramentas habituais.
+- **Janelas:** não se arrastam na tela da Concepção (a posição sai das regras; para uma posição à medida, mova a
+  janela no modelo — fica «alterado à mão» e é respeitada); o peitoril e as medidas são os do tipo de janela; só o
+  visto «Luz natural» as pede (não há regra de ventilação); **não comprovam iluminação nem regulamentos**. O
+  Verificador do programa analisa-as depois, como a quaisquer janelas: com um regulamento ativo pode dizer, por
+  exemplo, que a área de vidro de um quarto é pouca (a Concepção conta o vão inteiro, 10 % da área útil; o
+  regulamento conta o vidro). Suba a **Área de vão pretendida** no perfil, ou escolha uma janela maior.
 - Espaços exteriores (pátio, varanda) ficam na Concepção e na validação, mas não geram elementos.
 - As outras tipologias (escolas, saúde, comércio…) ainda não têm biblioteca: só habitação unifamiliar e a
   tipologia que o utilizador fizer.
