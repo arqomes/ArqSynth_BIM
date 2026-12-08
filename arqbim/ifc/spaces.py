@@ -62,9 +62,12 @@ class SpaceMixin:
         above = sorted(level for _g, _n, level in self.storeys() if level > z + 1e-6)
         return (above[0] - z) if above else DEFAULT_HEIGHT
 
-    def add_space(self, storey_guid, point, name, number, lang="pt"):
-        """A room where `point` (plan) is, between the storey's walls; None if it is not enclosed there."""
-        polygon = self.room_region(storey_guid, point)
+    def add_space(self, storey_guid, point, name, number, lang="pt", polygon=None):
+        """A room where `point` (plan) is, between the storey's walls; None if it is not enclosed there. (0.661)
+        polygon: its region when it was already found (many rooms made at once: the walls joined once, not once
+        for each)."""
+        if polygon is None:
+            polygon = self.room_region(storey_guid, point)
         if polygon is None:
             return None
         f = self.file
@@ -110,15 +113,22 @@ class SpaceMixin:
             "NetFloorArea": area, "GrossFloorArea": area, "NetPerimeter": perimeter * u, "Height": height * u,
             "NetVolume": area * height})
 
-    def update_space(self, guid):
+    def update_space(self, guid, free=None):
         """A room's plan found again from its point (its walls changed); left as it was if no longer enclosed.
-        True if it changed."""
+        True if it changed. (0.661) free: {storey: its enclosed regions} found as they are asked for — the rooms of
+        a storey updated together join its walls once, not once for each room."""
         space = self.by_guid(guid)
         params = self._params(space)
         storey = self.space_storey(guid)
         if storey is None or "SalaX" not in params:
             return False
-        polygon = self.room_region(storey, (float(params["SalaX"]), float(params["SalaY"])))
+        point = (float(params["SalaX"]), float(params["SalaY"]))
+        if free is None:
+            polygon = self.room_region(storey, point)
+        else:
+            if storey not in free:
+                free[storey] = rooms.regions(self.storey_obstacles(storey, separators=True))
+            polygon = rooms.region_at(free[storey], point)
         if polygon is None:
             return False
         before = self.space_info(guid)
@@ -131,8 +141,11 @@ class SpaceMixin:
     def update_spaces(self, storeys):
         """The rooms of these storeys found again (their walls changed). Returns those that changed."""
         wanted = set(storeys)
+        if not wanted:
+            return []
+        free = {}
         return [s.GlobalId for s in self.file.by_type("IfcSpace")
-                if self.space_storey(s.GlobalId) in wanted and self.update_space(s.GlobalId)]
+                if self.space_storey(s.GlobalId) in wanted and self.update_space(s.GlobalId, free)]
 
     def set_space_data(self, guid, name=None, number=None, finishes=None, external=None):
         """A room's name, number and finishes ({"FloorCovering": …, "WallCovering": …, "CeilingCovering": …});

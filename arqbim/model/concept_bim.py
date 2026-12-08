@@ -1,0 +1,1174 @@
+"""(0.661) From the Concept to the model, and back (docs/CONCEPCAO-ARQUITETURA.md §5).
+
+generate(doc) makes native elements from the Concept's regular plan — a wall for each run of boundaries (one wall
+between two rooms, never two), a door for each relation of access, a room separator where two rooms are one open
+space, a room (IfcSpace) for each compartment, the composition axes — in one undo step, each element knowing what
+it came from (a Link in the Concept, and the property set ArqSynth_Concepcao in the IFC).
+
+Generating again does not destroy: each element is compared three ways — what was generated then (the link's
+`base`), what it is in the model now, what the Concept asks now — one property at a time (where it is, its type, its
+height, its name). What only the Concept changed is brought to the model, in place (the element keeps its GlobalId,
+its doors, what is dimensioned to it); what only the model changed stays as the architect left it; changed on both
+sides, the model wins and the conflict is said. Nothing made by hand is ever removed in silence.
+
+adopt(doc) is the way back: walls moved, types and names changed in the model are read into the Concept."""
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from ..core import rooms as rooms_core
+from ..core.concept import axes as axes_core
+from ..core.concept import data, spatial, topology, validate
+from ..core.concept.data import EXTERIOR, Link
+from ..core.concept.validate import ERROR, INFO, WARNING, Issue
+from ..core.openings import clamp_s, fits
+from ..core.walls import can_join, find_joint, horizontal_dir, joint
+from ..i18n import lang, t
+from ..ifc import catalog
+from . import concept_doc
+from .document import GridAxis, IfcCommand
+
+PSET = "ArqSynth_Concepcao"     # what an element generated from the Concept says of where it came from
+RULE = "concept.generate"
+TOL = 1e-3                      # m: nearer than this is the same place
+STATES = ("associative", "manual", "locked", "independent", "deleted")
+
+
+# ---------------------------------------------------------------- what the catalogue says
+
+def wall_spec(key):
+    return catalog.BY_KEY.get(key) or next((s for s in catalog.types() if s.key == key and s.kind == "wall"), None)
+
+
+def opening_spec(key):
+    return catalog.OPENING_BY_KEY.get(key) or next((s for s in catalog.openings() if s.key == key), None)
+
+
+def thickness_of(key):
+    spec = wall_spec(key)
+    return float(spec.thickness) if spec is not None else 0.20
+
+
+def door_key(concept, rel):
+    return concept.profile.exterior_door if rel.b == EXTERIOR else concept.profile.door
+
+
+def door_width_of(concept):
+    """fn(relation) -> the width its door will have (the relation's own, else its type's)."""
+    def width(rel):
+        if rel.width > 0:
+            return float(rel.width)
+        spec = opening_spec(door_key(concept, rel))
+        return float(spec.width) if spec is not None else 0.80
+    return width
+
+
+def storey_of(doc, concept=None):
+    """The storey the Concept is on: its own when it is still there, else the one being worked on."""
+    concept = concept if concept is not None else doc.concept
+    known = [g for g, _n, _z in doc.ifc.storeys()]
+    if concept.storey in known:
+        return concept.storey
+    return doc.active_storey if doc.active_storey in known else (known[0] if known else None)
+
+
+def _level(doc, storey):
+    return float(next((z for g, _n, z in doc.ifc.storeys() if g == storey), 0.0))
+
+
+# ---------------------------------------------------------------- validation, with the project's rules
+
+def check(doc, concept=None, topo=None, known=None):
+    """Every issue of the Concept (core/concept/validate) checked with the project's own: the walls' real
+    thicknesses, the doors' widths, the programme's lines not placed yet and its conflicting uses — and what has
+    happened in the model to the elements generated from it."""
+    concept = concept if concept is not None else doc.concept
+    ifc = doc.ifc
+    needs, conflict = None, None
+    if hasattr(ifc, "room_program"):
+        from . import program_rules
+        try:
+            building, rules = ifc.room_program_type(), ifc.room_program_rules()
+            needs = [(n.uid, n.name, n.count) for n in ifc.room_program()
+                     if any(s.need for s in concept.spaces.values())] or None
+        except Exception:                               # noqa: BLE001 (a programme that cannot be read: none)
+            building, rules = None, []
+
+        def conflict(use_a, use_b):
+            rule = program_rules.conflict_of(building, use_a, use_b, rules) if use_a and use_b else None
+            return (rule[2] or "{} | {}".format(rule[0], rule[1])) if rule else None
+    issues = validate.check(concept, topo, thickness_of, door_width_of(concept), conflict, needs)
+    return validate.ordered(issues + link_issues(doc, concept, known))
+
+
+# ---------------------------------------------------------------- reading the model
+
+def _type_name(ifc, guid):
+    import ifcopenshell.util.element as util
+    element = ifc.by_guid(guid)
+    found = util.get_type(element) if element is not None else None
+    return (found.Name or "") if found is not None else ""
+
+
+def _key_of_type(name, kind="wall"):
+    """The catalogue key of a type by its name (the IFC keeps the name), or None."""
+    specs = catalog.types() if kind == "wall" else catalog.openings()
+    for spec in specs:
+        if spec.kind == kind and name and name in (spec.name_pt, spec.name_en):
+            return spec.key
+    return None
+
+
+def _wall_now(ifc, guid):
+    s, e, _t = ifc.wall_axis(guid)
+    _length, height, _thickness = ifc.wall_params(guid)
+    return {"axis": [round(float(v), 5) for v in (s[0], s[1], e[0], e[1])], "type": _type_name(ifc, guid),
+            "height": round(float(height), 5)}
+
+
+def _door_now(ifc, guid):
+    wall, at, _width = ifc.filling_place(guid)
+    return {"wall": wall, "at": [round(at[0], 5), round(at[1], 5)], "type": _type_name(ifc, guid)}
+
+
+def _space_now(ifc, guid):
+    space = ifc.by_guid(guid)
+    return {"name": space.LongName or ""}
+
+
+def _near(a, b, tol=TOL):
+    return a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
+
+
+def _alive(doc, link):
+    if link.kind == "axis":
+        return any(a.uid == link.guid for a in doc.grids)
+    return doc.ifc.by_guid(link.guid) is not None
+
+
+def differs(doc, link):
+    """What of a generated element is no longer as it was generated: a set of "geometry", "type", "height",
+    "name" — changed in the model since (by hand, or by another tool)."""
+    base, out = link.base or {}, set()
+    try:
+        if link.kind == "wall":
+            now = _wall_now(doc.ifc, link.guid)
+            if not _near(now["axis"], base.get("axis")):
+                out.add("geometry")
+            if now["type"] != base.get("type"):
+                out.add("type")
+            if abs(now["height"] - float(base.get("height", now["height"]))) > TOL:
+                out.add("height")
+        elif link.kind == "door":
+            now = _door_now(doc.ifc, link.guid)
+            if now["wall"] != base.get("wall") or not _near(now["at"], base.get("at")):
+                out.add("geometry")
+            if now["type"] != base.get("type"):
+                out.add("type")
+        elif link.kind == "space":
+            if _space_now(doc.ifc, link.guid)["name"] != base.get("name"):
+                out.add("name")
+        elif link.kind == "axis":
+            axis = next(a for a in doc.grids if a.uid == link.guid)
+            if not _near([*axis.start, *axis.end], base.get("ends")):
+                out.add("geometry")
+    except Exception:                                   # noqa: BLE001 (no longer what it was made as: changed)
+        out.add("geometry")
+    return out
+
+
+def link_state(doc, link):
+    """(state, what differs): "deleted" when the element is gone from the model; the architect's "locked" or
+    "independent"; else "manual" when it was changed in the model since it was generated, "associative" when it
+    is as generated."""
+    if not _alive(doc, link):
+        return "deleted", set()
+    if link.state in ("locked", "independent"):
+        return link.state, set()
+    what = differs(doc, link)
+    return ("manual" if what else "associative"), what
+
+
+def states(doc, concept=None):
+    """[(Link, state, what differs)] of every generated element."""
+    concept = concept if concept is not None else doc.concept
+    return [(link,) + link_state(doc, link) for link in concept.links]
+
+
+def link_issues(doc, concept=None, known=None):
+    """What the model did to the generated elements, as issues: those deleted by hand (never made again in
+    silence) — the changed ones are not issues, they are the architect's. known: states(), when already read."""
+    out = []
+    for link, state, _what in (known if known is not None else states(doc, concept)):
+        if state == "deleted":
+            rooms = [] if link.kind == "axis" else _rooms(
+                (link.base or {}).get("rooms", "") if link.kind == "door" else link.source)
+            out.append(Issue("bim_deleted", WARNING if link.kind in ("wall", "door", "space") else INFO, "bim",
+                             rooms, element=link.guid,
+                             relation=link.source if link.kind == "door" else "", found=link.kind, fix="restore",
+                             note=link.source))
+    return out
+
+
+def _rooms(source):
+    """The rooms a link's source names ("a|b+a|N", "a|b#1", a room's uid)."""
+    out = []
+    for key in str(source).split("+"):
+        parts = key.split("#")[0].split("|")
+        rooms = parts[:1] if len(parts) == 2 and parts[1] in data.SIDES else parts
+        out += [r for r in rooms if r and r not in out]
+    return out
+
+
+def _hosted(ifc, guid):
+    element = ifc.by_guid(guid)
+    return [f.RelatedBuildingElement.GlobalId for rel in (getattr(element, "HasOpenings", None) or ())
+            for f in (rel.RelatedOpeningElement.HasFillings or ())]
+
+
+# ---------------------------------------------------------------- the plan of a generation
+
+@dataclass
+class Plan:
+    """What generating now would do — worked out without touching anything (the preview)."""
+    storey: str = ""
+    level: float = 0.0
+    revision: int = 0
+    blocked: list = field(default_factory=list)         # the issues that stop it (nothing is generated)
+    issues: list = field(default_factory=list)          # everything worth saying, the conflicts found included
+    walls: list = field(default_factory=list)           # (mode, Link or None, Run or None, what): mode "new" |
+    #                                                     "update" | "keep" | "remove" | "orphan" | "frozen" | "drop"
+    doors: list = field(default_factory=list)           # (mode, Link or None, want or None, what)
+    separators: list = field(default_factory=list)
+    spaces: list = field(default_factory=list)
+    axes: list = field(default_factory=list)
+    host: dict = field(default_factory=dict)            # boundary (Segment.uid) -> index in `walls` of its wall
+    manual: dict = field(default_factory=dict)          # element id -> what the model had changed of it, before
+    states: dict = field(default_factory=dict)          # element id -> (state, what differs), read once
+    touched: set = field(default_factory=set)           # the elements the generation changed the shape of
+    topo: object = None
+
+    def state_of(self, doc, link):
+        found = self.states.get(link.guid)
+        if found is None:
+            found = self.states[link.guid] = link_state(doc, link)
+        return found
+
+    def counts(self):
+        out = {}
+        for kind in ("walls", "doors", "separators", "spaces", "axes"):
+            for mode, *_rest in getattr(self, kind):
+                if mode in ("new", "update", "remove"):
+                    out.setdefault(kind, {}).setdefault(mode, 0)
+                    out[kind][mode] += 1
+        return out
+
+    def nothing_to_do(self):
+        """Nothing to make, change or remove — and no link to an element that is gone to let go of."""
+        return not self.counts() and not any(x[0] == "drop" for kind in ("walls", "doors", "separators", "spaces",
+                                                                         "axes") for x in getattr(self, kind))
+
+
+def _in_scope(only, source):
+    return only is None or any(r in only for r in _rooms(source))
+
+
+def _point(concept, x, y, z):
+    px, py = concept.frame.to_plan((x, y))
+    return np.array((float(px), float(py), float(z)))
+
+
+def _three_way(plan, doc, link, wanted, groups, kind, rooms=()):
+    """One generated element compared three ways. groups: {property: (the key in the link's base of what was
+    wanted then, what is wanted now)}. Returns (mode, the properties to bring to the model)."""
+    state, changed_in_model = plan.state_of(doc, link)
+    if state == "deleted":
+        return "frozen", set()
+    if state in ("locked", "independent"):
+        return "frozen", set()
+    plan.manual[link.guid] = set(changed_in_model)
+    todo = set()
+    for prop, (key, now) in groups.items():
+        was = (link.base or {}).get(key)
+        same = _near(was, now) if isinstance(now, (list, tuple)) else (
+            abs(float(was) - float(now)) <= TOL if isinstance(now, float) and was is not None else was == now)
+        if same:
+            continue
+        if prop in changed_in_model:                    # changed on both sides: the model wins, and it is said
+            plan.issues.append(Issue("bim_conflict", WARNING, "bim", list(rooms), element=link.guid, found=kind,
+                                     note=prop, fix="adopt"))
+        else:
+            todo.add(prop)
+    return ("update" if todo else "keep"), todo
+
+
+def plan(doc, only=None, with_axes=True, concept=None):
+    """The Plan of generating from the document's Concept now. only: the rooms (uids) to generate for — what
+    touches none of them is left exactly as it is."""
+    concept = concept if concept is not None else doc.concept
+    only = set(only) if only is not None else None
+    out = Plan(storey=storey_of(doc, concept) or "", revision=int(concept.revision) + 1)
+    out.level = _level(doc, out.storey)
+    rough = [s.uid for s in concept.ordered() if not s.rect and (s.w > 0 or s.outline or s.target_area > 0)]
+    boxes = {s.uid: tuple(s.rect) for s in concept.spaces.values() if s.rect}
+    out.topo = topo = topology.build(boxes, concept.profile.snap * 2.0)
+    regular = data.copy(concept)
+    for uid in rough:
+        del regular.spaces[uid]
+    regular.relations = {k: r for k, r in regular.relations.items() if r.a not in rough and r.b not in rough}
+    known = states(doc, concept)                        # (each element read once: a wall of many doors is slow)
+    out.states = {link.guid: (state, what) for link, state, what in known}
+    out.issues = check(doc, regular, topo, known)
+    if rough:
+        out.issues.append(Issue("not_regular", ERROR, "bim", rough, fix="regularise"))
+    if not out.storey:
+        out.issues.append(Issue("no_storey", ERROR, "bim"))
+    if not boxes:
+        out.issues.append(Issue("nothing_to_generate", ERROR, "bim", fix="place"))
+    for key in sorted({concept.profile.exterior_wall, concept.profile.interior_wall}
+                      | {r.wall_type for r in concept.boundaries.values() if r.wall_type}):
+        if wall_spec(key) is None:
+            out.issues.append(Issue("unknown_type", ERROR, "bim", found=key, fix="profile"))
+    for key in sorted({concept.profile.door, concept.profile.exterior_door}):
+        if opening_spec(key) is None:
+            out.issues.append(Issue("unknown_type", ERROR, "bim", found=key, fix="profile"))
+    out.issues = validate.ordered(out.issues)
+    out.blocked = [i for i in out.issues if i.severity == ERROR and (i.category == "bim" or only is None or any(
+        u in only for u in i.spaces) or not i.spaces)]
+    if out.blocked:
+        return out
+    profile, level = concept.profile, out.level
+
+    # ---- walls: each run of boundaries against the walls generated before, by the boundaries they share
+    runs = topology.wall_runs(regular, topo)
+    old = [k for k in concept.links if k.kind == "wall"]
+    pairs = []
+    for i, link in enumerate(old):
+        keys = set(link.source.split("+"))
+        for j, run in enumerate(runs):
+            shared = len(keys & set(run.keys))
+            if shared:
+                pairs.append((-shared, i, j))
+    of_link, of_run = {}, {}
+    for _shared, i, j in sorted(pairs):
+        if i not in of_link and j not in of_run:
+            of_link[i], of_run[j] = j, i
+    for j, run in enumerate(runs):
+        if not _in_scope(only, run.source):
+            if j in of_run:
+                out.walls.append(("frozen", old[of_run[j]], run, set()))
+                for key in run.keys:
+                    out.host[key] = len(out.walls) - 1
+            continue
+        a, b = run.ends()
+        wanted = {"run": [round(float(v), 6) for v in (*_point(regular, *a, level)[:2], *_point(regular, *b, level)[:2])],
+                  "key": run.wall_type, "height_w": float(profile.wall_height)}
+        if j in of_run:
+            link = old[of_run[j]]
+            mode, what = _three_way(out, doc, link, wanted, {"geometry": ("run", wanted["run"]),
+                                                             "type": ("key", wanted["key"]),
+                                                             "height": ("height_w", wanted["height_w"])},
+                                    "wall", _rooms(run.source))
+            out.walls.append((mode, link, run, what))
+        else:
+            out.walls.append(("new", None, run, set()))
+        for key in run.keys:
+            out.host[key] = len(out.walls) - 1
+    gone = []
+    for i, link in enumerate(old):
+        if i in of_link:
+            continue
+        state, what = out.state_of(doc, link)
+        if state == "deleted":
+            out.walls.append(("drop", link, None, set()))       # gone from the model and from the Concept
+        elif not _in_scope(only, link.source) or state in ("locked", "independent"):
+            out.walls.append(("frozen", link, None, set()))
+        else:
+            gone.append((link, state))
+    doors_of = {k.guid: k for k in concept.links if k.kind == "door"}
+    for link, state in gone:
+        theirs = [g for g in _hosted(doc.ifc, link.guid)]
+        touched = [g for g in theirs if g not in doors_of or out.state_of(doc, doors_of[g])[0] != "associative"]
+        if state == "manual" or touched:                # changed by hand, or holding what the architect put in it
+            out.walls.append(("orphan", link, None, set()))
+            out.issues.append(Issue("bim_orphan", WARNING, "bim", _rooms(link.source), element=link.guid,
+                                    found="wall", note="hosted" if touched and state != "manual" else "manual",
+                                    fix="detach"))
+        else:
+            out.walls.append(("remove", link, None, set()))
+    removed_walls = {w[1].guid for w in out.walls if w[0] == "remove"}
+
+    # ---- doors: one for each relation of access across a boundary that is a wall
+    width_of = door_width_of(regular)
+    wants = {}
+    for rel in sorted(regular.relations.values(), key=lambda r: r.uid):
+        if rel.kind not in ("access", "circulation") or rel.access != "door":
+            continue
+        if rel.b == EXTERIOR:
+            segs = [s for s in topo.segments if not s.shared and rel.a in (s.a, s.b)]
+        else:
+            segs = topo.of(rel.pair())
+        segs = [s for s in segs if topology.is_wall(topology.kind_of(regular, s)[0]) and s.uid in out.host]
+        if not segs:
+            continue
+        seg = sorted(segs, key=lambda s: (-round(s.length, 6), s.uid))[0]
+        key = door_key(regular, rel)
+        width = float(opening_spec(key).width)
+        if seg.length + 1e-9 < width + 2.0 * profile.door_clearance:
+            out.issues.append(Issue("door_no_room", WARNING, "bim", [u for u in (rel.a, rel.b) if u],
+                                    relation=rel.uid, expected=round(width + 2.0 * profile.door_clearance, 3),
+                                    found=round(seg.length, 3), unit="m", fix="resize"))
+            continue
+        margin = min(profile.door_clearance + thickness_of(profile.exterior_wall) / 2.0, (seg.length - width) / 2.0)
+        centre = seg.lo + seg.length * rel.position
+        centre = min(max(centre, seg.lo + margin + width / 2.0), seg.hi - margin - width / 2.0)
+        at = (seg.c, centre) if seg.orient == "v" else (centre, seg.c)
+        wants[rel.uid] = {"source": rel.uid, "seg": seg.uid, "key": key,
+                          "at_w": [round(float(v), 6) for v in _point(regular, *at, level)[:2]],
+                          "rooms": [u for u in (rel.a, rel.b) if u]}
+    seen = set()
+    for link in [k for k in concept.links if k.kind == "door"]:
+        want = wants.get(link.source)
+        scope = _in_scope(only, "|".join(want["rooms"])) if want else _in_scope(
+            only, "|".join(_rooms((link.base or {}).get("rooms", ""))))
+        state, what = out.state_of(doc, link)
+        lost = state != "deleted" and (link.base or {}).get("wall") in removed_walls
+        if want is not None:
+            seen.add(link.source)
+        if state == "deleted" and not lost:
+            out.doors.append(("frozen" if want is not None else "drop", link, want, set()))
+        elif lost:                                      # its wall goes: the door with it; made again if still wanted
+            out.doors.append(("remove", link, None, set()))
+            if want is not None and scope:
+                out.doors.append(("new", None, want, set()))
+        elif not scope or state in ("locked", "independent"):
+            out.doors.append(("frozen", link, want, set()))
+        elif want is None:
+            if state == "manual":
+                out.doors.append(("orphan", link, None, set()))
+                out.issues.append(Issue("bim_orphan", WARNING, "bim", _rooms((link.base or {}).get("rooms", "")),
+                                        element=link.guid, found="door", note="manual", fix="detach"))
+            else:
+                out.doors.append(("remove", link, None, set()))
+        else:
+            mode, todo = _three_way(out, doc, link, want, {"geometry": ("at_w", want["at_w"]),
+                                                           "type": ("key", want["key"])}, "door", want["rooms"])
+            out.doors.append((mode, link, want, todo))
+    for uid in sorted(wants):
+        if uid not in seen and _in_scope(only, "|".join(wants[uid]["rooms"])):
+            out.doors.append(("new", None, wants[uid], set()))
+
+    # ---- separators: where two indoor rooms are one open space
+    wants = {}
+    for seg in topo.segments:
+        a, b = regular.spaces.get(seg.a), regular.spaces.get(seg.b)
+        if seg.shared and a is not None and b is not None and not a.exterior and not b.exterior \
+                and topology.kind_of(regular, seg)[0] == "virtual":
+            p, q = seg.ends()
+            wants[seg.uid] = {"source": seg.uid, "ends": [round(float(v), 6) for v in (
+                *_point(regular, *p, level)[:2], *_point(regular, *q, level)[:2])]}
+    seen = set()
+    for link in [k for k in concept.links if k.kind == "separator"]:
+        want, alive = wants.get(link.source), _alive(doc, link)
+        if want is not None:
+            seen.add(link.source)
+        if not _in_scope(only, link.source) or link.state in ("locked", "independent"):
+            out.separators.append(("frozen", link, want, set()))
+        elif not alive:
+            out.separators.append(("frozen" if want is not None else "drop", link, want, set()))
+        elif want is None:
+            out.separators.append(("remove", link, None, set()))
+        elif _near(want["ends"], (link.base or {}).get("ends")):
+            out.separators.append(("keep", link, want, set()))
+        else:
+            out.separators.append(("update", link, want, {"geometry"}))
+    for uid in sorted(wants):
+        if uid not in seen and _in_scope(only, uid):
+            out.separators.append(("new", None, wants[uid], set()))
+
+    # ---- rooms
+    wants = {}
+    for space in regular.ordered():
+        if space.exterior or not space.rect:
+            continue
+        x0, y0, x1, y1 = space.rect
+        wants[space.uid] = {"source": space.uid, "name_w": space.name or space.code or space.uid,
+                            "seed_w": [round(float(v), 6) for v in _point(regular, (x0 + x1) / 2.0, (y0 + y1) / 2.0,
+                                                                          level)[:2]],
+                            "use": space.use, "need": space.need}
+    seen = set()
+    for link in [k for k in concept.links if k.kind == "space"]:
+        want = wants.get(link.source)
+        state, what = out.state_of(doc, link)
+        if want is not None:
+            seen.add(link.source)
+        if state == "deleted":
+            out.spaces.append(("frozen" if want is not None else "drop", link, want, set()))
+        elif not _in_scope(only, link.source) or state in ("locked", "independent"):
+            out.spaces.append(("frozen", link, want, set()))
+        elif want is None:
+            out.spaces.append(("remove", link, None, set()))    # (a room's name changed by hand goes with the room)
+        else:
+            mode, todo = _three_way(out, doc, link, want, {"name": ("name_w", want["name_w"]),
+                                                           "seed": ("seed_w", want["seed_w"])}, "space",
+                                    [link.source])
+            out.spaces.append((mode, link, want, todo))
+    for uid in wants:
+        if uid not in seen and _in_scope(only, uid):
+            out.spaces.append(("new", None, wants[uid], set()))
+
+    # ---- composition axes (the whole plan's: not made for a part of it)
+    if with_axes and only is None:
+        wants = {}
+        for axis in axes_core.axes(regular, topo):
+            p, q = axis.ends()
+            wants[axis.source] = {"source": axis.source, "numbered": axis.orient == "v",
+                                  "ends": [round(float(v), 6) for v in (*_point(regular, *p, level)[:2],
+                                                                        *_point(regular, *q, level)[:2])]}
+        seen = set()
+        for link in [k for k in concept.links if k.kind == "axis"]:
+            want = wants.get(link.source)
+            state, what = out.state_of(doc, link)
+            if want is not None:
+                seen.add(link.source)
+            if state == "deleted":
+                out.axes.append(("frozen" if want is not None else "drop", link, want, set()))
+            elif state in ("locked", "independent", "manual"):
+                out.axes.append(("frozen", link, want, set()))  # (an axis moved by hand is the architect's)
+            elif want is None:
+                out.axes.append(("remove", link, None, set()))
+            elif _near(want["ends"], (link.base or {}).get("ends")):
+                out.axes.append(("keep", link, want, set()))
+            else:
+                out.axes.append(("update", link, want, {"geometry"}))
+        for source in wants:
+            if source not in seen:
+                out.axes.append(("new", None, wants[source], set()))
+    else:
+        out.axes = [("frozen", k, None, set()) for k in concept.links if k.kind == "axis"]
+    out.issues = validate.ordered(out.issues)
+    return out
+
+
+# ---------------------------------------------------------------- doing it
+
+def _reset_axis(ifc, guid, start, end):
+    """A wall brought to the axis start -> end (the same way it runs), its ends square and let go of their joints
+    — to be joined again where it is now. Raises EditRefused before anything is changed when a door or window in
+    it would be left outside."""
+    from ..ifc.edit import EditRefused
+    s, e, _t = ifc.wall_axis(guid)
+    d, want = horizontal_dir(s, e), horizontal_dir(start, end)
+    if d is None or want is None or float(np.dot(d[:2], want[:2])) < 0.999:
+        raise EditRefused("turned")
+    at_start = float((s - start)[:2].dot(d[:2]))
+    at_end = float((end - e)[:2].dot(d[:2]))
+    if abs(at_start) > 1e-9 or abs(at_end) > 1e-9:
+        ifc.resize_wall(guid, at_start=at_start, at_end=at_end)
+    for rel, through, through_end, _butt, butt_end in ifc.wall_joints(guid):
+        if (through_end if through == guid else butt_end) != "path":
+            ifc.file.remove(rel)
+    s, _e, _t = ifc.wall_axis(guid)
+    move = np.asarray(start, dtype=float) - s
+    if float(np.linalg.norm(move[:2])) > 1e-9:
+        m = np.eye(4)
+        m[:2, 3] = move[:2]
+        ifc.transform(guid, m)
+    ifc.set_wall_cuts(guid, start=180.0, end=0.0)
+
+
+def _join_end(ifc, guid, my_end, known, changed):
+    """An existing wall's end joined to the wall it ends on (a corner, a T) as a new wall's is (bim._make_wall):
+    the other runs through, this one stops at its face. True when joined."""
+    s, e, thickness = ifc.wall_axis(guid)
+    d = horizontal_dir(s, e)
+    found = find_joint(s if my_end == "start" else e, d, [k for k in known if k[0] != guid], thickness)
+    if found is None or not can_join(d, found[2]):
+        return False
+    other, where = found[0], found[1]
+    other_end = "path" if where == "mid" else where
+    os_, oe, other_thickness = ifc.wall_axis(other)
+    result = joint((os_, oe), other_thickness, other_end, (s, e), thickness, my_end)
+    if result is None:
+        return False
+    ifc.set_wall_end(guid, my_end, *result["butt"])
+    if result["through"] is not None:
+        ifc.set_wall_end(other, other_end, *result["through"])
+        if other not in changed:
+            changed.append(other)
+    ifc.connect_walls(other, other_end, guid, my_end)
+    return True
+
+
+def _free_regions(ifc, storey):
+    """The enclosed regions between a storey's walls, columns and room separators — every room's at once."""
+    return rooms_core.regions(ifc.storey_obstacles(storey, separators=True))
+
+
+def _stamp(ifc, guid, source, revision):
+    """Where a generated element came from, written in it (it goes with the IFC to any other program)."""
+    for prop, value in (("Origem", source), ("Regra", RULE), ("Algoritmo", spatial.ALGO), ("Revisao", int(revision))):
+        ifc.set_property(guid, PSET, prop, value)
+
+
+def generate(doc, only=None, with_axes=True, label=None):
+    """BIM generated (or generated again) from the document's Concept, in one undo step. Returns the report:
+    {"ok", "issues" (validate.Issue), "walls" / "doors" / "separators" / "spaces" / "axes": {"created",
+    "updated", "removed", "kept": [ids]}, "refused": [(kind, id, why)], "created" / "changed" / "removed": [ids]}.
+    With issues that block (ok False) nothing is touched."""
+    from ..ifc.edit import PARAM_PSET, EditRefused
+    from . import bim, commands
+    todo = plan(doc, only, with_axes)
+    report = {"ok": not todo.blocked, "issues": todo.issues, "refused": [], "created": [], "changed": [],
+              "removed": [], "revision": doc.concept.revision}
+    for kind in ("walls", "doors", "separators", "spaces", "axes"):
+        report[kind] = {"created": [], "updated": [], "removed": [], "kept": []}
+    if todo.blocked:
+        return report
+    if todo.nothing_to_do():                            # (the model is as the Concept asks: no step to undo)
+        for kind in ("walls", "doors", "separators", "spaces", "axes"):
+            report[kind]["kept"] = [x[1].guid for x in getattr(todo, kind) if x[1] is not None]
+        return report
+    concept, storey, level = doc.concept, todo.storey, todo.level
+    language, revision = lang(), todo.revision
+    label = label or t("cmd.concept_generate")
+    height = float(concept.profile.wall_height)
+    known = [k for k in bim.wall_axes(doc)]
+    wall_guid = {}                                      # index in todo.walls -> the wall's GlobalId
+    made = {"walls": {}, "doors": {}, "separators": {}, "spaces": {}}    # index in the plan's list -> GlobalId
+    cmd = IfcCommand(label, None)
+
+    def ends_of(run):
+        a, b = run.ends()
+        return _point(concept, *a, level), _point(concept, *b, level)
+
+    def refresh(guid, ifc):
+        for k, item in enumerate(known):
+            if item[0] == guid:
+                known[k] = (guid,) + tuple(ifc.wall_axis(guid))
+                return
+        known.append((guid,) + tuple(ifc.wall_axis(guid)))
+
+    def action(ifc):
+        # 1. what is no longer in the Concept, and was not touched by hand, goes
+        gone = [x[1].guid for kind in ("doors", "walls", "separators", "spaces") for x in getattr(todo, kind)
+                if x[0] == "remove" or (x[0] == "update" and kind == "separators")]
+        gone = [g for g in gone if ifc.by_guid(g) is not None]
+        if gone:
+            ifc.remove(gone)
+            known[:] = [k for k in known if k[0] not in gone]
+        # 2. the walls the Concept moved, in place: to their new axis, their joints let go
+        reset = []
+        for index, (mode, link, run, what) in enumerate(todo.walls):
+            if link is not None and mode in ("update", "keep", "frozen", "orphan") and ifc.by_guid(link.guid) is not None:
+                wall_guid[index] = link.guid
+            if mode != "update":
+                continue
+            guid = link.guid
+            try:
+                if "type" in what:
+                    ifc.set_element_type(guid, wall_spec(run.wall_type), language)
+                if "height" in what:
+                    ifc.resize_wall(guid, height=height, detach=False)
+                if "geometry" in what:
+                    _reset_axis(ifc, guid, *ends_of(run))
+                    reset.append(index)
+            except EditRefused as exc:                  # (left as it is, to be tried again: its link is not touched)
+                report["refused"].append(("wall", guid, exc.code))
+                todo.walls[index] = ("refused", link, run, set())
+                continue
+            refresh(guid, ifc)
+            cmd.changed.append(guid)
+            report["walls"]["updated"].append(guid)
+        # 3. the new walls, those the others meet first (topology.wall_runs' order)
+        prefix = t("elem.wall")
+        for index, (mode, _link, run, _what) in enumerate(todo.walls):
+            if mode != "new":
+                continue
+            start, end = ends_of(run)
+            direction = horizontal_dir(start, end)
+            spec = wall_spec(run.wall_type)
+            sj = find_joint(start, direction, known, spec.thickness)
+            ej = find_joint(end, direction, known, spec.thickness)
+            guid = bim._make_wall(ifc, start, end, spec, height, None, None, sj and sj[:3], ej and ej[:3], storey,
+                                  language, prefix, cmd.changed)
+            for k, item in enumerate(known):            # (the walls it joined were trimmed / extended)
+                if item[0] in cmd.changed:
+                    known[k] = (item[0],) + tuple(ifc.wall_axis(item[0]))
+            known.append((guid,) + tuple(ifc.wall_axis(guid)))
+            wall_guid[index] = made["walls"][index] = guid
+            _stamp(ifc, guid, run.source, revision)
+            report["walls"]["created"].append(guid)
+        # 4. the moved walls joined again where they are now; those joined to them follow
+        for index in reset:
+            guid = todo.walls[index][1].guid
+            for end in ("start", "end"):
+                _join_end(ifc, guid, end, known, cmd.changed)
+            refresh(guid, ifc)
+        updated = [todo.walls[i][1].guid for i in range(len(todo.walls)) if todo.walls[i][0] == "update"]
+        if updated:
+            before = {k[0]: tuple(map(tuple, k[1:3])) for k in known}
+            ifc.rejoin(updated)
+            for item in list(known):
+                now = tuple(ifc.wall_axis(item[0]))
+                if tuple(map(tuple, now[:2])) != before[item[0]]:
+                    refresh(item[0], ifc)
+                    if item[0] not in cmd.changed:
+                        cmd.changed.append(item[0])
+        # 5. room separators
+        for index, (mode, link, want, _what) in enumerate(todo.separators):
+            if mode not in ("new", "update"):
+                continue
+            e = want["ends"]
+            name = "{} {}".format(t("elem.separator"), ifc.count("IfcVirtualElement") + 1)
+            guid = ifc.add_separator((e[0], e[1]), (e[2], e[3]), name, storey).GlobalId
+            made["separators"][index] = guid
+            _stamp(ifc, guid, want["source"], revision)
+            report["separators"]["created" if mode == "new" else "updated"].append(guid)
+        # 6. doors
+        for index, (mode, link, want, what) in enumerate(todo.doors):
+            if mode not in ("new", "update"):
+                continue
+            host = wall_guid.get(todo.host.get(want["seg"]))
+            spec = opening_spec(want["key"])
+            point = np.array((want["at_w"][0], want["at_w"][1], level))
+            if mode == "update":
+                try:
+                    st = ifc.filling_state(link.guid)
+                    if "type" in what:
+                        ifc.set_filling_type(link.guid, spec, language)
+                    if "geometry" in what and st["wall"] == host:
+                        frame = st["frame"]
+                        ifc.move_filling(link.guid, s=clamp_s(frame, frame.to_local(point)[0] - spec.width / 2.0,
+                                                              spec.width))
+                    elif "geometry" in what:            # on another wall now: this one goes, a new one is made
+                        ifc.remove([link.guid])
+                        report["doors"]["removed"].append(link.guid)
+                        mode = "new"
+                except (EditRefused, ValueError) as exc:
+                    report["refused"].append(("door", link.guid, getattr(exc, "code", str(exc))))
+                    todo.doors[index] = ("refused", link, want, set())
+                    continue
+                if mode == "update":
+                    cmd.changed += [g for g in (link.guid, st["wall"]) if g not in cmd.changed]
+                    report["doors"]["updated"].append(link.guid)
+                    continue
+            if host is None or ifc.by_guid(host) is None:
+                report["refused"].append(("door", want["source"], "no_wall"))
+                todo.doors[index] = ("skip", link, want, set())
+                continue
+            frame = ifc.element_frame(host)
+            if not fits(frame, spec.width, spec.height, spec.sill):
+                report["refused"].append(("door", want["source"], "no_room"))
+                todo.doors[index] = ("skip", link, want, set())
+                continue
+            s = clamp_s(frame, frame.to_local(point)[0] - spec.width / 2.0, spec.width)
+            name = "{} {}".format(t("elem.door"), ifc.count("IfcDoor") + 1)
+            guid = ifc.add_opening(host, spec, frame, s, -1, name, language).GlobalId
+            made["doors"][index] = guid
+            if host not in cmd.changed:
+                cmd.changed.append(host)
+            _stamp(ifc, guid, want["source"], revision)
+            report["doors"]["created"].append(guid)
+            todo.doors[index] = ("new", None, want, set())
+        # 7. rooms, each from a point inside it, between the walls now there
+        number, free = None, None
+        needs = {n.uid: n for n in ifc.room_program()} if hasattr(ifc, "room_program") else {}
+        for index, (mode, link, want, what) in enumerate(todo.spaces):
+            if mode == "update":
+                if "seed" in what:
+                    ifc.set_property(link.guid, PARAM_PSET, "SalaX", float(want["seed_w"][0]))
+                    ifc.set_property(link.guid, PARAM_PSET, "SalaY", float(want["seed_w"][1]))
+                    ifc.update_space(link.guid)
+                if "name" in what:
+                    ifc.set_space_data(link.guid, name=want["name_w"])
+                if link.guid not in cmd.changed:
+                    cmd.changed.append(link.guid)
+                report["spaces"]["updated"].append(link.guid)
+            if mode != "new":
+                continue
+            if number is None:                          # (the walls joined once for all the rooms, not once for each)
+                number = int(ifc.next_space_number(storey))
+                free = _free_regions(ifc, storey)
+            seed = tuple(want["seed_w"])
+            region = rooms_core.region_at(free, seed)
+            space = ifc.add_space(storey, seed, want["name_w"], number, language, polygon=region) \
+                if region is not None else None
+            if space is None:                           # (not closed in: an open side with nothing said of it)
+                report["refused"].append(("space", want["source"], "not_enclosed"))
+                todo.spaces[index] = ("skip", None, want, set())
+                continue
+            number += 1
+            guid = space.GlobalId
+            need = needs.get(want["need"]) if want["need"] else None
+            if need is not None:
+                ifc.set_room_need(guid, need)
+                ifc.set_space_data(guid, name=want["name_w"])
+            elif want["use"]:
+                from . import program_rules
+                use = program_rules.verifier_use(want["use"])
+                if use:
+                    ifc.set_space_use(guid, use)
+            made["spaces"][index] = guid
+            _stamp(ifc, guid, want["source"], revision)
+            report["spaces"]["created"].append(guid)
+        # what was made here is new, not changed: only the elements that were there before follow as changed
+        todo.touched = set(cmd.changed)
+        new = {g for kind in made.values() for g in kind.values()}
+        cmd.changed[:] = [g for g in cmd.changed if g not in new]
+        return report
+
+    cmd.action = action
+
+    def after(_result):
+        return data.to_dict(_linked(doc, todo, made, wall_guid, report))
+
+    grids = None
+    if any(x[0] in ("new", "update", "remove") for x in todo.axes):
+        grids = _grids(doc, todo, report)
+    with commands.transaction(doc, label):
+        doc.execute(concept_doc.ConceptChange(label, data.to_dict(doc.concept), after, cmd))
+        if grids is not None:
+            bim.set_grid(doc, grids, label)
+    for kind in ("walls", "doors", "separators", "spaces"):
+        report[kind]["removed"] += [x[1].guid for x in getattr(todo, kind) if x[0] == "remove"]
+        report[kind]["kept"] = [x[1].guid for x in getattr(todo, kind)
+                                if x[0] in ("keep", "frozen", "orphan") and x[1] is not None]
+        report["created"] += report[kind]["created"]
+        report["changed"] += report[kind]["updated"]
+        report["removed"] += report[kind]["removed"]
+    report["created"] += report["axes"]["created"]
+    report["removed"] += report["axes"]["removed"]
+    report["revision"] = doc.concept.revision
+    return report
+
+
+def _grids(doc, todo, report):
+    """The document's grid with the plan's axes put in it and taken out: the new [GridAxis]. The axes made are
+    written in the plan (their uid is their id)."""
+    from . import bim
+    leaving = {x[1].guid for x in todo.axes if x[0] in ("remove", "update")}
+    grids = [a for a in doc.grids if a.uid not in leaving]
+    report["axes"]["removed"] += sorted(x[1].guid for x in todo.axes if x[0] == "remove")
+    for index, (mode, link, want, what) in enumerate(todo.axes):
+        if mode not in ("new", "update"):
+            continue
+        e = want["ends"]
+        axis = GridAxis(bim.next_grid_tag(grids, want["numbered"]), (e[0], e[1]), (e[2], e[3]))
+        if mode == "update":
+            old = next((a for a in doc.grids if a.uid == link.guid), None)
+            if old is not None:
+                axis.tag, axis.uid = old.tag, old.uid   # (the same axis, moved: its tag and what is tied to it)
+        grids.append(axis)
+        todo.axes[index] = (mode, link, dict(want, uid=axis.uid), what)
+        report["axes"]["created" if mode == "new" else "updated"].append(axis.uid)
+    return grids
+
+
+def _linked(doc, todo, made, wall_guid, report):
+    """The Concept after a generation: its links as they are now — the new elements', the kept ones' with what
+    was generated this time (what the model changed by hand keeps what it was generated as, so that it goes on
+    being seen as changed)."""
+    ifc = doc.ifc
+    concept = data.copy(doc.concept)
+    concept.revision = todo.revision
+    concept.storey = todo.storey
+    links = []
+
+    def link(kind, guid, source, base):
+        return Link(guid=guid, kind=kind, source=source, rule=RULE, algo=spatial.ALGO, revision=todo.revision,
+                    state="associative", base=base)
+
+    def merged(old, wanted, now, groups):
+        """An element kept: each property the model had not changed (before this generation) takes what is wanted
+        and what is there now; the ones it had changed keep what they were generated as."""
+        changed = todo.manual.get(old.guid, set())
+        base = dict(old.base or {})
+        for prop, keys in groups.items():
+            if prop in changed:
+                continue
+            for key in keys:
+                if key in wanted:
+                    base[key] = wanted[key]
+                elif key in now:
+                    base[key] = now[key]
+        old.base = base
+        old.state = "manual" if changed else "associative"
+        return old
+
+    for index, (mode, old, run, _what) in enumerate(todo.walls):
+        if mode in ("remove", "drop"):
+            continue
+        if mode == "new":
+            guid = made["walls"].get(index)
+            if guid is None:
+                continue
+            a, b = run.ends()
+            wanted = {"run": [round(float(v), 6) for v in (*_point(concept, *a, todo.level)[:2],
+                                                           *_point(concept, *b, todo.level)[:2])],
+                      "key": run.wall_type, "height_w": float(concept.profile.wall_height)}
+            links.append(link("wall", guid, run.source, dict(wanted, **_wall_now(ifc, guid))))
+            continue
+        if run is not None and mode in ("update", "keep"):
+            a, b = run.ends()
+            wanted = {"run": [round(float(v), 6) for v in (*_point(concept, *a, todo.level)[:2],
+                                                           *_point(concept, *b, todo.level)[:2])],
+                      "key": run.wall_type, "height_w": float(concept.profile.wall_height)}
+            old.source = run.source
+            try:
+                now = _wall_now(ifc, old.guid)
+            except Exception:                           # noqa: BLE001
+                now = {}
+            old = merged(old, wanted, now, {"geometry": ("run", "axis"), "type": ("key", "type"),
+                                            "height": ("height_w", "height")})
+        links.append(old)
+    for index, (mode, old, want, _what) in enumerate(todo.doors):
+        if mode in ("remove", "drop", "skip"):
+            continue
+        if mode == "new":
+            guid = made["doors"].get(index)
+            if guid is not None:
+                base = {"at_w": want["at_w"], "key": want["key"], "rooms": "|".join(want["rooms"])}
+                links.append(link("door", guid, want["source"], dict(base, **_door_now(ifc, guid))))
+            continue
+        if want is not None and mode in ("update", "keep"):
+            now = {}
+            if mode == "update" or (old.base or {}).get("wall") in todo.touched:
+                try:
+                    now = _door_now(ifc, old.guid)
+                except Exception:                       # noqa: BLE001
+                    now = {}
+            old = merged(old, {"at_w": want["at_w"], "key": want["key"]}, now,
+                         {"geometry": ("at_w", "at", "wall"), "type": ("key", "type")})
+        links.append(old)
+    for index, (mode, old, want, _what) in enumerate(todo.separators):
+        if mode in ("remove", "drop"):
+            continue
+        if mode in ("new", "update"):
+            guid = made["separators"].get(index)
+            if guid is not None:
+                links.append(link("separator", guid, want["source"], {"ends": want["ends"]}))
+            continue
+        links.append(old)
+    for index, (mode, old, want, _what) in enumerate(todo.spaces):
+        if mode in ("remove", "drop", "skip"):
+            continue
+        if mode == "new":
+            guid = made["spaces"].get(index)
+            if guid is not None:
+                info = ifc.space_info(guid) or {}
+                base = {"name_w": want["name_w"], "seed_w": want["seed_w"], "area": round(float(info.get("area", 0.0)), 4)}
+                links.append(link("space", guid, want["source"], dict(base, **_space_now(ifc, guid))))
+            continue
+        if want is not None and mode in ("update", "keep"):
+            old = merged(old, {"name_w": want["name_w"], "seed_w": want["seed_w"]}, _space_now(ifc, old.guid),
+                         {"name": ("name_w", "name"), "seed": ("seed_w",)})
+            info = ifc.space_info(old.guid) or {}
+            old.base["area"] = round(float(info.get("area", old.base.get("area", 0.0))), 4)
+        links.append(old)
+    for mode, old, want, _what in todo.axes:
+        if mode in ("remove", "drop"):
+            continue
+        if mode in ("new", "update") and want is not None and want.get("uid"):
+            links.append(link("axis", want["uid"], want["source"], {"ends": want["ends"]}))
+            continue
+        links.append(old)
+    concept.links = links
+    return concept
+
+
+# ---------------------------------------------------------------- what was generated, afterwards
+
+def measured(doc, concept=None):
+    """{room uid: the clear area (m²) of its room in the model}, for the rooms generated and still there."""
+    concept = concept if concept is not None else doc.concept
+    out = {}
+    for link in concept.links:
+        if link.kind == "space" and doc.ifc.by_guid(link.guid) is not None:
+            info = doc.ifc.space_info(link.guid)
+            if info is not None:
+                out[link.source] = float(info["area"])
+    return out
+
+
+def set_state(doc, guids, state, label=None):
+    """The architect's word on generated elements: "locked" (never touched by a generation), "independent" (no
+    longer follows the Concept), "associative" (follows it again, as it is now: what it is in the model becomes
+    what it was generated as). One undo step. How many were changed."""
+    if state not in ("locked", "independent", "associative"):
+        raise ValueError("state")
+    wanted = set(guids)
+    concept = concept_doc.draft(doc)
+    count = 0
+    for link in concept.links:
+        if link.guid not in wanted or not _alive(doc, link):
+            continue
+        if state == "associative":
+            link.state = "associative"
+            link.base = dict(link.base or {}, **_now(doc, link))
+        else:
+            link.state = state
+        count += 1
+    if count:
+        concept_doc.apply(doc, label or t("cmd.concept_link_state"), concept)
+    return count
+
+
+def forget(doc, guids, label=None):
+    """Links forgotten: the elements (those still there) stay in the model as they are, on their own; what they
+    came from is generated again next time. How many."""
+    wanted = set(guids)
+    concept = concept_doc.draft(doc)
+    before = len(concept.links)
+    concept.links = [k for k in concept.links if k.guid not in wanted]
+    if len(concept.links) != before:
+        concept_doc.apply(doc, label or t("cmd.concept_link_forget"), concept)
+    return before - len(concept.links)
+
+
+def _now(doc, link):
+    try:
+        if link.kind == "wall":
+            return _wall_now(doc.ifc, link.guid)
+        if link.kind == "door":
+            return _door_now(doc.ifc, link.guid)
+        if link.kind == "space":
+            return _space_now(doc.ifc, link.guid)
+        if link.kind == "axis":
+            axis = next(a for a in doc.grids if a.uid == link.guid)
+            return {"ends": [float(v) for v in (*axis.start, *axis.end)]}
+    except Exception:                                   # noqa: BLE001
+        pass
+    return {}
+
+
+def adopt(doc, label=None):
+    """The model read back into the Concept (one undo step; the model is not touched): a generated wall moved
+    sideways moves the rooms' sides it stands on; its type changed becomes its boundaries' rule; a door moved
+    along its wall, its relation's position; a room renamed, its compartment's name. What cannot be read back (a
+    wall turned, or only made longer) is said and left as a change made by hand. Returns {"moved": [guid],
+    "types": [guid], "doors": [guid], "names": [guid], "left": [(guid, why)], "issues": [Issue]}."""
+    concept = concept_doc.draft(doc)
+    frame = concept.frame
+    report = {"moved": [], "types": [], "doors": [], "names": [], "left": [], "issues": []}
+    boxes = {s.uid: list(s.rect) for s in concept.spaces.values() if s.rect}
+    topo = topology.build({u: tuple(b) for u, b in boxes.items()})
+    edge_of = {"E": 2, "W": 0, "N": 3, "S": 1}
+    for link, state, what in states(doc, concept):
+        if state != "manual":
+            continue
+        if link.kind == "wall":
+            now = _wall_now(doc.ifc, link.guid)
+            if "type" in what:
+                key = _key_of_type(now["type"])
+                if key is None:
+                    report["left"].append((link.guid, "unknown_type"))
+                else:
+                    for seg_uid in link.source.split("+"):
+                        rule = concept.boundaries.get(seg_uid) or data.BoundaryRule(kind="wall")
+                        if rule.kind not in ("wall", "door"):
+                            continue
+                        seg = topo.segment(seg_uid)
+                        if seg is not None and topology.kind_of(concept, seg)[0] == "door" \
+                                and seg_uid not in concept.boundaries:
+                            rule.kind = "door"
+                        rule.wall_type = key
+                        concept.boundaries[seg_uid] = rule
+                    link.base = dict(link.base, key=key, type=now["type"])
+                    report["types"].append(link.guid)
+            if "height" in what:
+                report["left"].append((link.guid, "height"))
+            if "geometry" in what:
+                was, axis = link.base.get("axis") or [], now["axis"]
+                s, e = frame.from_plan(axis[:2]), frame.from_plan(axis[2:])
+                ws, we = (frame.from_plan(was[:2]), frame.from_plan(was[2:])) if len(was) == 4 else (None, None)
+                if ws is None:
+                    report["left"].append((link.guid, "geometry"))
+                    continue
+                along = 1 if abs(ws[0] - we[0]) <= TOL else 0       # the axis it runs along (1: a line x = c)
+                if abs(s[1 - along] - e[1 - along]) > TOL:
+                    report["left"].append((link.guid, "turned"))
+                    continue
+                old_c, new_c = ws[1 - along], round((s[1 - along] + e[1 - along]) / 2.0, 6)
+                if abs(new_c - old_c) <= TOL:
+                    report["left"].append((link.guid, "length"))    # only its ends: nothing of the rooms to move
+                    continue
+                for seg_uid in link.source.split("+"):
+                    key = seg_uid.split("#")[0]
+                    parts = key.split("|")
+                    if len(parts) == 2 and parts[1] in data.SIDES and parts[0] in boxes:
+                        boxes[parts[0]][edge_of[parts[1]]] = new_c
+                        continue
+                    seg = topo.segment(seg_uid)
+                    if seg is None:
+                        continue
+                    low_i, high_i = (2, 0) if seg.orient == "v" else (3, 1)
+                    if seg.a in boxes:
+                        boxes[seg.a][low_i] = new_c
+                    if seg.b in boxes:
+                        boxes[seg.b][high_i] = new_c
+                report["moved"].append(link.guid)
+        elif link.kind == "space" and "name" in what:
+            space = concept.spaces.get(link.source)
+            if space is not None:
+                space.name = _space_now(doc.ifc, link.guid)["name"]
+                link.base = dict(link.base, name=space.name, name_w=space.name)
+                report["names"].append(link.guid)
+    for uid, box in boxes.items():
+        if box[2] - box[0] < spatial.LEAST_SIZE or box[3] - box[1] < spatial.LEAST_SIZE:
+            report["issues"].append(Issue("adopt_too_small", ERROR, "bim", [uid]))
+        concept.spaces[uid].rect = [float(v) for v in box]
+    new_topo = topology.build({u: tuple(b) for u, b in boxes.items()})
+    for a, b, area, _dx, _dy in new_topo.overlaps:
+        report["issues"].append(Issue("overlap", ERROR, "geometry", [a, b], found=round(area, 3), unit="m²"))
+    if validate.blocking(report["issues"]):
+        return report
+    # the doors moved along their walls: where on the boundary they are now
+    for link, state, what in states(doc, concept):
+        if link.kind != "door" or state != "manual" or "geometry" not in what:
+            continue
+        rel = concept.relations.get(link.source)
+        now = _door_now(doc.ifc, link.guid)
+        if rel is None or now["wall"] != link.base.get("wall"):
+            report["left"].append((link.guid, "rehosted"))
+            continue
+        at = frame.from_plan(now["at"])
+        segs = [s for s in (new_topo.of(rel.pair()) if rel.b != EXTERIOR else
+                            [s for s in new_topo.segments if not s.shared and rel.a in (s.a, s.b)])
+                if abs((at[0] if s.orient == "v" else at[1]) - s.c) <= 0.5 and s.length > TOL]
+        if not segs:
+            report["left"].append((link.guid, "off_boundary"))
+            continue
+        seg = min(segs, key=lambda s: abs((at[0] if s.orient == "v" else at[1]) - s.c))
+        along = at[1] if seg.orient == "v" else at[0]
+        rel.position = round(min(1.0, max(0.0, (along - seg.lo) / seg.length)), 4)
+        link.base = dict(link.base, at=now["at"], at_w=now["at"])
+        report["doors"].append(link.guid)
+    # the walls that are now where the Concept says are as generated again
+    level = _level(doc, storey_of(doc, concept))
+    runs = {run.source: run for run in topology.wall_runs(concept, new_topo)}
+    for link in concept.links:
+        if link.kind != "wall" or link.guid not in report["moved"]:
+            continue
+        run = next((r for r in runs.values() if set(r.keys) & set(link.source.split("+"))), None)
+        if run is None:
+            continue
+        a, b = run.ends()
+        link.base = dict(link.base, run=[round(float(v), 6) for v in (*_point(concept, *a, level)[:2],
+                                                                      *_point(concept, *b, level)[:2])],
+                         **{k: v for k, v in _wall_now(doc.ifc, link.guid).items() if k == "axis"})
+    if report["moved"]:                                 # (the walls joined to those moved stretched with them)
+        for link in concept.links:
+            if link.kind == "wall" and link.guid not in report["moved"] and _alive(doc, link) \
+                    and link.state == "associative":
+                run = next((r for r in runs.values() if set(r.keys) & set(link.source.split("+"))), None)
+                if run is None:
+                    continue
+                now = _wall_now(doc.ifc, link.guid)
+                a, b = run.ends()
+                want = [*_point(concept, *a, level)[:2], *_point(concept, *b, level)[:2]]
+                if _near(now["axis"], want, 0.5) and differs(doc, link) == {"geometry"}:
+                    link.base = dict(link.base, run=[round(float(v), 6) for v in want], axis=now["axis"])
+    concept_doc.apply(doc, label or t("cmd.concept_adopt"), concept)
+    return report

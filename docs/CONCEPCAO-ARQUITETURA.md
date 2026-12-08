@@ -1,0 +1,169 @@
+# Concepção — Arquitetura
+
+Como o módulo novo encaixa no que existe. Os nomes do pedido (Command Engine, Spatial Engine…) são os conceitos; os
+nomes dos ficheiros seguem as pastas do projeto (`core` = contas puras, `model` = documento, `ifc` = IFC, `ui` =
+janela).
+
+## 1. Camadas
+
+```
+ui/concept_mode.py      a aba «Concepção», a tela 2D, as duas colunas, a barra de parâmetros
+ui/concept_canvas.py    a tela (QPainter): balões, pegas, relações, cotas — sem contas próprias
+        │  chama só comandos registados
+        ▼
+model/commands.py       MOTOR DE COMANDOS: registo, validação, transação, origem, diário
+model/concept_commands.py   os comandos da Concepção e os comandos BIM que ela usa, registados
+model/concept_doc.py    a Concepção no documento: guardar, abrir, desfazer (ConceptChange)
+model/concept_bim.py    GERADOR BIM: plano de geração, comparação de três estados, execução num só IfcCommand
+        │
+        ▼
+core/concept/           NÚCLEO PURO (sem Qt, sem IFC, sem documento) — o que o ArqSynth CAD pode reaproveitar
+    data.py             modelo de dados + formato de intercâmbio «arqsynth-concept» (versão, migração)
+    library.py          tipologias e modelos de compartimento
+    spatial.py          MOTOR ESPACIAL: regularização ortogonal, restrições, avaliação
+    topology.py         limites partilhados, nós, espaços residuais
+    axes.py             eixos de composição a partir dos limites
+    validate.py         MOTOR DE VALIDAÇÃO: ocorrências geométricas, dimensionais, funcionais
+```
+
+Regra: **a interface, os algoritmos, a automação e a IA passam todos por `model/commands.run()`**. Ninguém mexe em
+`doc.concept` nem no IFC por fora.
+
+## 2. Motor de comandos (`model/commands.py`)
+
+Um comando registado tem: `id` estável (`concept.space.create`), nome, categoria, versão, esquema dos parâmetros,
+pré-condição, função que o executa e, opcionalmente, função de pré-visualização.
+
+```python
+result = commands.run(doc, "concept.space.create", {"name": "Sala", "target_area": 25}, origin="manual")
+result.ok, result.created, result.changed, result.removed, result.data, result.error
+```
+
+- **Validação** antes de tudo: tipos, obrigatórios, enumerações, mínimos e máximos, chaves a mais recusadas.
+- **Transação**: tudo o que o comando executar no documento fica **um** passo de desfazer; se falhar a meio, o que
+  já tinha feito é desfeito (`Document.rollback_to`) e o resultado diz porquê. Dentro de um `IfcCommand` continua a
+  valer o retrocesso do IfcOpenShell.
+- **Pré-visualização**: `commands.run(..., preview=True)` valida, verifica a pré-condição e devolve o que o comando
+  faria, sem tocar no documento.
+- **Origem**: `manual`, `rule`, `spatial`, `macro`, `automation`, `event`, `local_language`, `ai_cache`,
+  `ai_external`. Fica no diário (`doc.command_log`, em memória, e num ficheiro local quando ligado).
+- Os comandos antigos (`doc.execute(IfcCommand…)`) continuam a funcionar sem mudança; o motor é uma camada por cima,
+  e os comandos BIM que a geração usa ficam também registados (`bim.walls.create`…).
+- O MCP ganha duas ferramentas — `commands` (lista) e `command` (executa) — para a IA usar os mesmos comandos.
+
+## 3. Modelo de dados (`core/concept/data.py`)
+
+Um **compartimento conceptual** é um objeto com identidade (uid), não uma forma desenhada.
+
+| Entidade | Para quê |
+|---|---|
+| `ConceptProject` | o contentor: tipologia, modo (livre / dimensionado), referencial local, perfil de geração |
+| `ConceptSpace` | o compartimento: intenção (áreas, mínimos, proporção, requisitos), esboço, geometria regular, bloqueios |
+| `Zone` | zona funcional (com zona-mãe: hierarquia) |
+| `Relation` | ligação entre dois compartimentos (comunicação, adjacência, proximidade, separação…) |
+| `Site` | limite de implantação (retângulo no MVP) |
+| `BoundaryRule` | a classificação de um limite: parede, porta, virtual… |
+| `Profile` | perfil de geração: tipos de parede, alturas, porta, tolerâncias, pesos |
+| `Link` | ligação a um elemento BIM gerado: de onde veio, regra, revisão, estado, fotografia do que foi gerado |
+| `Variant` | uma disposição guardada, para repor |
+
+**Intenção e geometria ficam separadas** em cada compartimento:
+
+| Grandeza | Onde vive |
+|---|---|
+| área pretendida | `target_area` (nunca é substituída pelo resultado) |
+| área do balão | calculada do esboço (`sketch`) |
+| área regular | calculada do retângulo regularizado (`rect`) |
+| área útil prevista | retângulo menos meia espessura das paredes de cada lado |
+| área útil medida | lida do `IfcSpace` gerado (`Qto_SpaceBaseQuantities`) |
+
+**Gravação.** No ficheiro ao lado do IFC (`.arqsynthbim`), chave `concept`, com
+`{"format": "arqsynth-concept", "version": 1, …}`. Ao abrir: versão mais velha é migrada passo a passo; versão mais
+nova do que o programa é lida no que se conhece e **o resto é guardado tal como veio** (`extra`), para não se perder
+ao gravar. O mesmo dicionário é o formato de intercâmbio para o ArqSynth CAD.
+
+**Desfazer.** `ConceptChange` guarda o antes e o depois (só do que mudou) e marca `__concept__`.
+
+## 4. Motor espacial (`core/concept/spatial.py`, `topology.py`)
+
+Sem IA e sem aleatoriedade: os compartimentos são sempre percorridos pela mesma ordem (prioridade, depois uid).
+
+1. **Retângulo de partida** de cada compartimento (o desenhado; ou a envolvente do balão, levada à área pretendida).
+2. **Alinhamento**: as coordenadas das arestas são agrupadas dentro da tolerância; os bloqueados são âncoras.
+3. **Sobreposições pequenas** são resolvidas levando a aresta comum ao meio; as grandes são **conflito**.
+4. **Implantação**: o que sai fora por pouco é encostado; o resto é conflito.
+5. **Ajuste de área** só por arestas livres e só em compartimentos não bloqueados.
+6. **Topologia**: limites partilhados, limites exteriores, nós (L, T, X), espaços residuais.
+7. **Verificação** das restrições obrigatórias, separada da **avaliação** (pesos normalizados).
+
+Resultado com estado explícito: `valid`, `partial`, `invalid`, `undetermined`. Uma restrição obrigatória nunca é
+relaxada em silêncio: aparece como ocorrência.
+
+## 5. Gerador BIM (`model/concept_bim.py`)
+
+Sequência: esboço → regularização → geometria aprovada → eixos → BIM.
+
+- **Plano de geração** (sem tocar no modelo): paredes (um troço por limite entre dois nós, juntando os que seguem
+  em linha com o mesmo tipo e sem cruzamento), separações de ambientes (limites virtuais), portas (uma por relação
+  de comunicação), ambientes (um por compartimento), eixos.
+- **Comparação de três estados** por elemento e por propriedade: o que foi gerado da última vez (`Link.base`), o que
+  o BIM tem agora, o que a Concepção propõe agora.
+  - proposta = última geração → não se toca (as mexidas manuais ficam);
+  - BIM = última geração e proposta diferente → atualiza-se o elemento **no lugar** (mesmo GlobalId);
+  - os três diferentes → **conflito**: fica o BIM e a validação diz qual a propriedade (`bim_conflict`).
+- **Execução**: um só `IfcCommand` (paredes com `_make_wall`, portas com `add_opening`, separações, ambientes,
+  proveniência em `ArqSynth_Concepcao`) + eixos + ligações, tudo um passo de desfazer.
+- **Estados de cada elemento gerado**: associativo, associativo com alterações manuais, bloqueado, independente —
+  e «apagado no modelo» (nunca refeito sem ordem: `bim_deleted`).
+- **Atualizar no lugar**: uma parede que a Concepção mexeu é levada ao eixo novo (`_reset_axis`), solta dos
+  encontros antigos e unida de novo (`_join_end`, `ifc.rejoin`); mantém o GlobalId, as portas e o que lhe está
+  cotado. Recusas (uma porta ficaria de fora) ficam no relatório (`refused`) e tentam-se na geração seguinte.
+- **Sem nada para fazer** não há passo de desfazer nem sobe a revisão.
+- **Caminho de volta** (`adopt`): parede movida de lado → lados dos compartimentos; tipo mudado → regra do limite;
+  porta movida ao longo da parede → posição da relação; nome do ambiente → nome do compartimento. O que não se
+  consegue ler (parede rodada, só o comprimento, altura, porta noutra parede) é dito e fica como alteração manual.
+- **Custo** (medido, 2026-12-08, WSL): casa T3 0,8 s a gerar e 0,1 s a gerar de novo sem mudanças; 100
+  compartimentos 3,4 s e 0,3 s. Para isto as regiões dos ambientes de um piso passaram a ser calculadas uma vez
+  por comando (`core/rooms.region_at`, `IfcModel.update_spaces`) — melhoria que serve todo o programa — e a
+  posição de uma porta lê-se sem medir a parede inteira (`IfcModel.filling_place`).
+
+## 6. Interface (`ui/concept_mode.py`, `ui/concept_canvas.py`)
+
+O padrão do ArqSynth Presentation, sem refazer a janela:
+
+- **Entrada**: ícone «Concepção» na barra da esquerda (`MODULES`, `MainWindow.set_module`) → abre a aba fixa
+  «Concepção» (`view_tabs.CONCEPT`, antes da do Presentation) e troca as colunas; o mesmo ícone fecha-a. As colunas
+  do BIM voltam com a largura que tinham (`ConceptMode.enter` / `leave`); a janela não cresce.
+- **Tela** (`ConceptCanvas`, QPainter puro — nenhum 3D enquanto se organizam compartimentos): grelha de 1 m e
+  escala, limite do terreno e norte, zonas por trás, compartimentos (bolha, forma livre ou retângulo; nome, área
+  útil / área pretendida, cadeado, marca de «alterado à mão»), fronteiras como vão ser geradas (parede com a sua
+  espessura, parede exterior, separação aberta), portas, relações com a cor do estado (cumprida / por cumprir).
+  - A tela **só pede**: cada alteração sai como um comando (`asked(id, params)`) que o `ConceptMode.run` corre com
+    `commands.run(..., origin="manual")` — exatamente o que uma automação ou uma IA correria.
+  - O que está por baixo do rato, onde um lado apanha o dos vizinhos e como estica uma pega vêm de
+    `core/concept/sketching.py` (sem Qt, com testes próprios).
+  - Gestos: clique escolhe (Shift junta), arrastar move (Ctrl: sem apanhar os vizinhos), pegas esticam, caixa
+    escolhe vários, roda do rato aproxima, botão do meio ou Alt+arrastar desloca, F enquadra, setas movem 10 cm
+    (Shift: 1 cm), Delete apaga, Esc / botão direito volta a Selecionar.
+  - Um compartimento da biblioteca **arrasta-se** da lista para a tela (`LibraryTree.mimeData` →
+    `dragEnterEvent` / `dropEvent`), ou clica-se na lista e depois na tela (fica «na mão» até Esc).
+- **Coluna da esquerda** (`ConceptPanel`, 270 px): tipologia, pavimento, modo Livre / Dimensionado, biblioteca e
+  programa (área recomendada, colocados / previstos), totais, a nota «valores recomendados — não são valores
+  legais», zonas (Nova zona, Atribuir, Cor…, Apagar, Escolher os compartimentos da zona).
+- **Coluna da direita** (`ConceptSide`): propriedades do que está escolhido (perfil de geração, um compartimento,
+  vários, uma relação, uma fronteira), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
+  com o seu estado (associado, alterado à mão, bloqueado, independente, apagado no modelo) e os botões Bloquear,
+  Independente, Associar e Desligar.
+- **Barra de parâmetros** (`ConceptMode.context_items`): Selecionar, Compartimento, Forma livre, Relação (com o
+  tipo), Terreno · Regularizar, Validar, Gerar BIM · Ver no 3D · Mais (Gerar só a seleção, Atualizar a partir do
+  BIM, variantes, enquadrar, mostrar relações / grelha, exemplo T3, limpar).
+- **Rodapé**: compartimentos e área bruta, área útil pretendida, quantos por regularizar, erros e avisos, geração
+  n.º e elementos gerados.
+- **Atualização**: a tela redesenha-se logo; as colunas e a validação refazem-se numa volta do ciclo de eventos
+  (`refresh_soon`), para um arrasto não refazer listas a cada passo.
+- **Gerar** pergunta só quando a geração tiraria do modelo paredes, portas ou ambientes; «Não» não toca em nada.
+## 7. O que fica preparado e não feito
+
+IA (adaptador, cache, custos), gravador de automações, alternativas automáticas, modos angular e orgânico, vários
+pisos, integração efetiva com o ArqSynth CAD. O formato e o motor de comandos já os admitem; ver o
+[roteiro](CONCEPCAO-ROTEIRO.md).

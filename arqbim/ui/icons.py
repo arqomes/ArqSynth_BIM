@@ -1865,6 +1865,15 @@ def module_icon(name):
         p.setBrush(QtGui.QColor("#333333"))
         for cx, cy in ((7, 10.5), (10, 10.5), (22, 21.5), (25, 21.5)):    # (the holes on the cards)
             p.drawEllipse(QtCore.QPointF(cx, cy), 1.1, 1.1)
+    elif name == "concept":                              # (0.661) the Concept: bubbles joined, one already a room
+        p.setPen(_pen(BLUE, 1.6))
+        p.drawLine(QtCore.QPointF(11, 11), QtCore.QPointF(22, 10))
+        p.drawLine(QtCore.QPointF(11, 11), QtCore.QPointF(14, 22))
+        p.setPen(_pen(INK, 1.5))
+        p.setBrush(QtGui.QColor("#ffffff"))
+        p.drawEllipse(QtCore.QPointF(10, 11), 6.5, 5.5)
+        p.drawEllipse(QtCore.QPointF(23, 9.5), 4.5, 4.0)
+        p.drawRect(QtCore.QRectF(9, 18, 13, 9))
     p.end()
     return theme.icon(pm)
 

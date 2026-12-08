@@ -2074,6 +2074,26 @@ Por decidir com o dono antes de começar:
 - o engenheiro parceiro para validar a estrutura;
 - o caminho para as bibliotecas bloqueadas no Windows.
 
+### Concepção: do estudo prévio ao BIM (pedido do dono do projeto, 2026-12-08)
+«O arquitecto concebe. O ArqSynth desenvolve. O arquitecto valida.» O arquiteto desenha compartimentos, zonas,
+relações e o limite do terreno; algoritmos determinísticos (sem IA, sem Internet) regularizam e geram elementos BIM
+nativos e editáveis. O roteiro inteiro está em **docs/CONCEPCAO-ROTEIRO.md**; o estado de cada fase em
+**docs/CONCEPCAO-PROGRESSO.md**; os critérios de aceitação e os resultados em **docs/CONCEPCAO-MATRIZ-DE-TESTES.md**.
+
+1. ~~**A** — fundação: auditoria, motor de comandos, modelo de dados.~~ (0.661.0)
+2. ~~**B** — concepção visual: biblioteca de habitação, aba «Concepção», balões, zonas, relações.~~ (0.661.0)
+3. ~~**C** — geometria: regularização ortogonal, topologia, fronteiras, eixos, validação.~~ (0.661.0)
+4. ~~**D** — conversão BIM: paredes, portas, ambientes, regeneração não destrutiva, atualizar a partir do BIM.~~
+   (0.661.0)
+5. **E** — janelas, pavimentos e lajes gerados; automação por eventos; gravador; outras tipologias.
+6. **F** — IA opcional (os mesmos comandos, com pré-visualização, cache e gestor de custos).
+7. **G** — restrições com solver, alternativas, modos angular e orgânico, vários pisos.
+8. **H** — integração com o ArqSynth CAD, programação por nós, bibliotecas partilhadas.
+
+Por decidir com o dono antes de continuar:
+- a convenção dimensional (o limite do compartimento é o eixo da parede; as áreas pedidas são úteis);
+- os tipos por omissão (parede exterior dupla, interior de 15, portas de 80 e de 90 na entrada);
+- por onde seguir depois do MVP (E a H) e que tipologia vem a seguir à habitação.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

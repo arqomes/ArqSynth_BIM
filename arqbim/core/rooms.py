@@ -54,6 +54,16 @@ def regions(obstacles, gap=GAP):
             if part.geom_type == "Polygon" and part.exterior.distance(domain.exterior) >= 1e-9]
 
 
+def region_at(found, point):
+    """(0.661) The one of regions()'s that holds `point`, as region() gives it — None: the point in a wall, or not
+    enclosed. For many rooms looked for at once (the walls joined once, not once for each room)."""
+    here = Point(point)
+    for part in found or ():
+        if part.contains(here):
+            return part.simplify(1e-4)
+    return None
+
+
 def outline(polygon):
     """([(x, y)] round its outside, counter-clockwise, without the repeated last point; [[(x, y)]] each hole)."""
     from shapely.geometry.polygon import orient

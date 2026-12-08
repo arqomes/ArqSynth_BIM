@@ -29,3 +29,12 @@ def user_dir(base, *parts):
 def local_base():
     """The user's application data folder (Windows' LOCALAPPDATA; the home folder elsewhere)."""
     return os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+
+
+def concept_library():
+    """(0.661) The file of the user's own Concept typologies and room templates (ARQSYNTH_HOME's when set: the
+    tests' own folder)."""
+    home = os.environ.get("ARQSYNTH_HOME")
+    if home:
+        return os.path.join(home, "concepcao", "tipologias.json")
+    return user_dir(local_base(), "concepcao", "tipologias.json")

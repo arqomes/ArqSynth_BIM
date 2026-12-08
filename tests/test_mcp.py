@@ -51,13 +51,16 @@ class McpProtocol(unittest.TestCase):
         names = [t["name"] for t in listed]
         self.assertEqual(names, ["summary", "query", "get", "create", "edit", "delete", "undo", "file",
                                  "graph_nodes", "graph", "graph_eval", "graph_apply",     # (0.543: the Visual Graph)
-                                 "covering"])                                             # (0.570: Revestimentos)
+                                 "covering",                                              # (0.570: Revestimentos)
+                                 "commands", "command"])                                  # (0.661: the commands)
         self.assertTrue(next(t for t in listed if t["name"] == "query")["annotations"]["readOnlyHint"])
         self.assertEqual(self.server.handle({"jsonrpc": "2.0", "id": 5, "method": "nope"})["error"]["code"], -32601)
         size = len(json.dumps(listed, ensure_ascii=False, separators=(",", ":")))
-        self.assertLess(size, 4900)                         # (about a thousand tokens, all the tools; 0.570: one
+        self.assertLess(size, 5550)                         # (about a thousand tokens, all the tools; 0.570: one
         #                                                      more tool for the Revestimentos, ~150 tokens; 0.584:
-        #                                                      additionalProperties false — wrong keys refused)
+        #                                                      additionalProperties false — wrong keys refused;
+        #                                                      0.661: the two of the commands, ~150 tokens — every
+        #                                                      command to come is reached by them, none more a tool)
 
 
 class McpDuRestaurante(unittest.TestCase):

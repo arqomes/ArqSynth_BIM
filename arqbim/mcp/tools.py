@@ -657,7 +657,13 @@ def definitions(live=False):
          False),
         ("file", "action new|open|save; path (save: the same file if none). Not kept when the server stops: save.",
          _strict({"action": {"type": "string"}, "path": {"type": "string"}}, ["action"]), file_, False),
-    ] + _graph_definitions() + _covering_definitions()
+    ] + _graph_definitions() + _covering_definitions() + _command_definitions()
+
+
+def _command_definitions():
+    """(0.661) The command engine's tools: every registered command by its name, checked as the window's are."""
+    from . import command_tools
+    return command_tools.definitions(_strict)
 
 
 def _graph_definitions():

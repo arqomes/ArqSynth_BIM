@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.661.0 — 2026-12-08
+
+- **Concepção: do estudo prévio ao BIM, sem IA e sem Internet** (pedido do dono: «Concept, Spatial Engine &
+  Deterministic Automation», etapas A a D — o fluxo vertical do MVP). O arquiteto concebe, o programa desenvolve, o
+  arquiteto valida.
+  - **Ícone «Concepção» na barra da esquerda** → aba «Concepção» com uma tela de desenho em planta, a biblioteca e
+    o programa à esquerda, propriedades, validação e elementos gerados à direita, as ferramentas na barra por cima
+    e o estado no rodapé. O mesmo ícone fecha-a; as colunas e a janela ficam com o tamanho que tinham.
+  - **Compartimentos:** arrastam-se da biblioteca de habitação unifamiliar (20 modelos, com áreas e larguras
+    **recomendadas — não são valores legais**) ou desenham-se — balão (modo Livre), retângulo com medidas (modo
+    Dimensionado) ou forma livre à mão. Movem-se, esticam-se pelas pegas, bloqueiam-se; cada um guarda a área
+    pretendida, mínima e máxima, a largura mínima e o que é obrigatório.
+  - **Zonas** (social, privada, serviço, circulação, exterior ou com o nome que se der), com cor; uma zona
+    escolhe-se inteira e move-se de uma vez.
+  - **Relações:** acesso (uma porta, ou um vão aberto), adjacência, proximidade, afastamento, circulação,
+    dependência; uma relação com «fora» é a entrada. Cada uma mostra se está cumprida.
+  - **Regularizar:** o esboço passa a retângulos alinhados, sem sobreposições, com fronteiras partilhadas, a chegar
+    às áreas pretendidas (que são áreas **úteis**, entre faces de paredes). O que está bloqueado não sai do sítio.
+    O mesmo esboço dá sempre o mesmo resultado. O que não se consegue resolver é dito, nunca escondido.
+  - **Fronteiras:** parede (interior ou exterior, pelo que está de cada lado), espaço aberto sem parede, ou o que
+    o arquiteto disser para cada uma.
+  - **Validação** geométrica, dimensional e funcional, com erro / aviso / nota / sugestão; um clique na lista
+    mostra onde.
+  - **Gerar BIM:** paredes (uma por fronteira partilhada, unidas nos encontros), portas onde há relação de acesso,
+    separações de ambientes nos espaços abertos, ambientes com nome e área, e eixos de composição — elementos
+    normais do programa, num só passo de desfazer, cada um a saber de que compartimentos veio.
+  - **Gerar de novo não destrói:** o que só a Concepção mudou vai ao modelo **no lugar** (a mesma parede, com as
+    suas portas e cotas); o que foi alterado à mão no modelo fica, e é dito; um conflito é assinalado; o que foi
+    apagado à mão não é refeito sem ordem. Cada elemento gerado pode ficar associado, bloqueado ou independente.
+    Quando a geração tiraria elementos do modelo, pergunta primeiro.
+  - **Atualizar a partir do BIM:** uma parede movida de lado, um tipo de parede, uma porta deslocada ou um nome
+    mudados no modelo voltam à Concepção.
+  - **Variantes** da disposição (guardar e repor), **exemplo: casa T3** (12 compartimentos, 161 m²), gravado com o
+    projeto (formato `arqsynth-concept`, com versão e migração).
+- **Motor de comandos** (`model/commands.py`): cada operação da Concepção é um comando com nome, parâmetros
+  verificados, pré-visualização, um passo de desfazer, retrocesso se falhar a meio, e a origem registada (manual,
+  automação, IA…). A janela, as automações futuras e uma IA usam exatamente os mesmos comandos.
+  - Pela ligação MCP há duas ferramentas novas, `commands` (lista) e `command` (correr um comando registado): uma
+    IA não tem outra porta, nem corre código seu.
+- **Mais rápido em todo o programa:** as regiões dos ambientes de um piso calculam-se uma vez por comando, e a
+  posição de uma porta lê-se sem medir a parede inteira.
+- **Fica para depois do MVP validado** (docs/CONCEPCAO-ROTEIRO.md): janelas e pavimentos gerados, outras
+  tipologias, vários pisos, motor de automação e gravador, IA opcional, alternativas automáticas, integração com o
+  ArqSynth CAD.
+- Documentos: `docs/CONCEPCAO-GUIA.md` (como se usa e passos de teste), `-AUDITORIA`, `-ARQUITETURA`, `-DECISOES`,
+  `-ROTEIRO`, `-PROGRESSO`, `-MATRIZ-DE-TESTES`.
 ## 0.660.0 — 2026-12-01
 
 - **Sem nomes de programas comerciais, na interface, no código e nos documentos** (pedido do dono, antes de publicar

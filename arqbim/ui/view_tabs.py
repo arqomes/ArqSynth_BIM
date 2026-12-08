@@ -19,19 +19,24 @@ from ..i18n import t
 
 THREE_D = ("3d",)
 START = ("start",)                  # (0.387) the start page: a tab, but not the project's (no camera, not saved)
-NO_CAMERA = ("sheet", "start", "table")     # (0.477: a table, in its tab as a sheet: ("table", its ref))
+NO_CAMERA = ("sheet", "start", "table", "concept")  # (0.477: a table, in its tab as a sheet: ("table", its ref))
 # (0.479) the ArqSynth Presentation's interface in a tab of its own — the 3D view with the Presentation's columns
 # (ui/presentation_mode.py), its camera kept as a view's. (0.481, the owner: «ao abrir não precisa vir com a janela de
 # ArqSynth aberta na aba de janelas, apenas quero o ícone da aba da esquerda e quando ativado, abre a janela») not there
 # until the left bar's icon opens it; closed with its × or the icon again; kept last, not dragged, not saved with the
 # project, not in Ctrl+Tab's round
 PRESENT = ("presentation",)
+# (0.661) the Concept's drawing board in a tab of its own (ui/concept_mode.py): as the Presentation's — opened by the
+# left bar's icon, closed with its × or the icon again, kept at the end (before the Presentation's), not dragged, not
+# saved with the project's views (the Concept itself is the project's), not in Ctrl+Tab's round, no camera
+CONCEPT = ("concept",)
 FIXED = (START,)                    # (no ×)
-PROGRAM = (START, PRESENT)          # the program's tabs, not the project's views
+LAST = (CONCEPT, PRESENT)           # the program's tabs kept at the end, in this order
+PROGRAM = (START,) + LAST           # the program's tabs, not the project's views
 
 
 class ViewTabs(QtCore.QObject):
-    def __init__(self, bar, show, label, camera, set_camera, home_icon=None, present_icon=None):
+    def __init__(self, bar, show, label, camera, set_camera, home_icon=None, present_icon=None, concept_icon=None):
         """bar: the QTabBar. show(key): the window shows that view; label(key): its tab's name;
         camera() / set_camera(state): the view's camera as it is / as it was; home_icon(): the start page's house
         (0.403); present_icon(): (0.479) the ArqSynth Presentation tab's icon."""
@@ -40,6 +45,7 @@ class ViewTabs(QtCore.QObject):
         self._show, self._label, self._camera, self._set_camera = show, label, camera, set_camera
         self._home_icon = home_icon
         self._present_icon = present_icon
+        self._last_icons = {PRESENT: present_icon, CONCEPT: concept_icon}   # (0.661)
         self.keys = []              # per tab, its view
         self.cameras = {}           # view -> its camera when it was left
         self._shown = None          # the view on screen (its camera is kept when another is shown)
@@ -76,15 +82,19 @@ class ViewTabs(QtCore.QObject):
             self.bar.setTabButton(0, side, None)             # (no ×)
         self.bar.blockSignals(blocked)
 
-    def _add_present(self):
-        """(0.479) The ArqSynth Presentation's tab, the last one (with its ×: 0.481) — added quietly (shown by open)."""
+    def _add_present(self, key=PRESENT):
+        """(0.479) The ArqSynth Presentation's tab, the last one (with its ×: 0.481) — added quietly (shown by open).
+        (0.661) The Concept's the same way, before the Presentation's."""
         blocked = self.bar.blockSignals(True)
-        self.keys.append(PRESENT)
-        if self._present_icon is not None:
-            k = self.bar.addTab(self._present_icon(), self._label(PRESENT))
+        after = [k for k in LAST[LAST.index(key) + 1:] if k in self.keys]
+        k = self.keys.index(after[0]) if after else len(self.keys)
+        self.keys.insert(k, key)
+        icon = self._last_icons.get(key)
+        if icon is not None:
+            self.bar.insertTab(k, icon(), self._label(key))
         else:
-            k = self.bar.addTab(self._label(PRESENT))
-        self.bar.setTabToolTip(k, self._label(PRESENT))
+            self.bar.insertTab(k, self._label(key))
+        self.bar.setTabToolTip(k, self._label(key))
         self.bar.blockSignals(blocked)
 
     def _text(self, key):
@@ -108,15 +118,18 @@ class ViewTabs(QtCore.QObject):
         """The house back in the first place (a tab was dragged before it); (0.479) the Presentation's in the last."""
         if START in self.keys and self.keys.index(START) != 0:
             self.bar.moveTab(self.keys.index(START), 0)          # (keys follow: tabMoved)
-        if PRESENT in self.keys and self.keys.index(PRESENT) != len(self.keys) - 1:
-            self.bar.moveTab(self.keys.index(PRESENT), len(self.keys) - 1)
+        tail = [key for key in LAST if key in self.keys]        # (0.661: the Concept's, then the Presentation's)
+        if tail and self.keys[len(self.keys) - len(tail):] != tail:
+            for key in tail:
+                self.bar.moveTab(self.keys.index(key), len(self.keys) - 1)
 
     def retheme(self):
         """The house in the theme's colours (the theme changed); (0.479) the Presentation's icon too."""
         if START in self.keys and self._home_icon is not None:
             self.bar.setTabIcon(self.keys.index(START), self._home_icon())
-        if PRESENT in self.keys and self._present_icon is not None:
-            self.bar.setTabIcon(self.keys.index(PRESENT), self._present_icon())
+        for key in LAST:
+            if key in self.keys and self._last_icons.get(key) is not None:
+                self.bar.setTabIcon(self.keys.index(key), self._last_icons[key]())
 
     def models(self):
         """The tabs' views but the start page (0.479: and the Presentation's)."""
@@ -132,8 +145,8 @@ class ViewTabs(QtCore.QObject):
         if self.home_only and key != START:                 # (0.645: no project open — nothing else to show)
             return
         self._ensure_home()
-        if key == PRESENT and key not in self.keys:        # (0.481: opened by the left bar's icon, last)
-            self._add_present()
+        if key in LAST and key not in self.keys:           # (0.481: opened by the left bar's icon, last)
+            self._add_present(key)
         if key in self.keys:
             k = self.keys.index(key)
             if k != self.bar.currentIndex():
@@ -142,8 +155,9 @@ class ViewTabs(QtCore.QObject):
                 self._enter(key)
             return
         k = max(self.bar.currentIndex() + 1, 1)
-        if PRESENT in self.keys:                            # (0.479: never after the Presentation's)
-            k = min(k, self.keys.index(PRESENT))
+        for last in LAST:                                   # (0.479: never after the Presentation's; 0.661)
+            if last in self.keys:
+                k = min(k, self.keys.index(last))
         self.keys.insert(k, key)
         self.bar.insertTab(k, self._text(key))              # (the first tab: shown by _changed)
         self.bar.setTabToolTip(k, self._label(key))
@@ -177,7 +191,7 @@ class ViewTabs(QtCore.QObject):
         if key == self._shown:
             self._shown = None                              # (its camera is not kept by the tabs)
         behaviour = self.bar.selectionBehaviorOnRemove()
-        if k < len(self.keys) and self.keys[k] == PRESENT:  # (0.479: the one on its left, not the Presentation's)
+        if k < len(self.keys) and self.keys[k] in LAST:     # (0.479: the one on its left, not the Presentation's)
             self.bar.setSelectionBehaviorOnRemove(QtWidgets.QTabBar.SelectionBehavior.SelectLeftTab)
         self.bar.removeTab(k)                               # (the tab that becomes current is shown)
         self.bar.setSelectionBehaviorOnRemove(behaviour)

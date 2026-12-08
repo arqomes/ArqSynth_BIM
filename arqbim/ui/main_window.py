@@ -341,8 +341,10 @@ class MainWindow(QtWidgets.QMainWindow):
                                         self.viewport.camera_snapshot, self.viewport.restore_camera,
                                         home_icon=lambda: ribbon.header_icon("home", theme.colour("text")),   # (0.403)
                                         present_icon=lambda: presentation_glyphs.icon(                        # (0.479)
-                                            "scene", theme.colour("accent"), 16))
+                                            "scene", theme.colour("accent"), 16),
+                                        concept_icon=lambda: icons.module_icon("concept"))                    # (0.661)
         self.presentation_mode = None             # (0.479) the ArqSynth Presentation tab (made with the panels)
+        self.concept_mode = None                  # (0.661) the «Concepção» tab (made with the panels)
         self.views.on_leave = self._left_view
         self.views.on_last_close = lambda: self.close_project()     # (0.657: the last view closed — the project)
         self.setWindowIcon(icons.app_icon())
@@ -2445,7 +2447,7 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ the compact bar and its modules (0.184)
 
     # (0.468, the owner: «A aba materiais eu quero que fique antes da aba biblioteca»)
-    MODULES = ("project", "storeys", "materials", "library", "sheets", "rooms", "quantities", "rules",
+    MODULES = ("project", "storeys", "materials", "library", "sheets", "rooms", "concept", "quantities", "rules",
                "presentation", "graph", "settings")  # (0.480, the owner's mark: the ArqSynth Presentation after the
     #                                                   rules; 0.540: the Visual Graph, its own window)
     LEFT_MODULES = {"project": "tree_panel", "library": "library_panel", "sheets": "tree_panel",    # (0.466: its own)
@@ -2522,6 +2524,10 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import presentation_mode
         self.presentation_mode = presentation_mode.PresentationMode(self)
         self.viewport.selection_listeners.append(lambda ids: self.presentation_mode.selection_changed(ids))
+        # (0.661) the «Concepção» tab: its drawing board, its two columns and its tools, hidden until its icon opens
+        # it (ui/concept_mode.py)
+        from . import concept_mode
+        self.concept_mode = concept_mode.ConceptMode(self)
         for w in (self.canvas, getattr(self.canvas, "_subwidget", None)):        # (its names dropped on the view)
             if w is not None:
                 w.setAcceptDrops(True)
@@ -2540,7 +2546,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for name in self.MODULES:
             act = QtGui.QAction(icons.module_icon(name), t("mod." + name), self)
             act.setToolTip("{}\n{}".format(t("mod." + name), t("tip.mod." + name)))
-            if name in self.LEFT_MODULES or name == "presentation":
+            if name in self.LEFT_MODULES or name in ("presentation", "concept"):
                 act.setCheckable(True)
                 group.addAction(act)
             act.triggered.connect(lambda _=False, n=name: self.set_module(n))
@@ -2582,6 +2588,8 @@ class MainWindow(QtWidgets.QMainWindow):
         (0.479) The ArqSynth Presentation in front: put away first (0.481: its tab closed — the BIM's columns back)."""
         if self.presentation_shown():
             self.close_presentation()
+        if self.concept_shown():                            # (0.661)
+            self.close_concept()
         for p in self.left_panels:
             if p is not panel and p.isVisible():
                 p.hide()
@@ -2615,6 +2623,25 @@ class MainWindow(QtWidgets.QMainWindow):
                 acts[before].setChecked(True)
             else:
                 acts["presentation"].setChecked(False)
+
+    def _program_module(self, name, on):
+        """(0.661) The same for another of the program's tabs (the «Concepção»): its icon lit while it is in front;
+        after it, the module that was lit before."""
+        acts = getattr(self, "module_actions", None)
+        if not acts or name not in acts:
+            return
+        if on:
+            if self.module != name:
+                self._module_before_tab = self.module
+            self.module = name
+            acts[name].setChecked(True)
+        elif self.module == name:
+            before = getattr(self, "_module_before_tab", None)
+            self.module = before
+            if before in acts and before != name and acts[before].isCheckable():
+                acts[before].setChecked(True)
+            else:
+                acts[name].setChecked(False)
 
     def chosen_walls(self):
         """(0.541) The walls chosen in the model (their GlobalIds), in a stable order."""
@@ -2844,6 +2871,10 @@ class MainWindow(QtWidgets.QMainWindow):
         presenting = attr is not None and self.presentation_shown()
         if presenting:                                         # (0.479: the BIM's columns back, its panel up;
             self.close_presentation()                          #  0.481: the Presentation's tab closed)
+        conceiving = attr is not None and self.concept_shown()  # (0.661: the same from the «Concepção» tab)
+        if conceiving:
+            self.close_concept()
+            presenting = True
         if attr is not None:
             panel = getattr(self, attr)
             in_view = panel.isVisible() and not panel.visibleRegion().isEmpty()
@@ -2864,6 +2895,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.close_presentation()
             else:
                 self.show_presentation_tab()
+        elif name == "concept":                             # (0.661) the «Concepção» tab — again: put away
+            if self.concept_shown():
+                self.close_concept()
+            else:
+                self.show_concept_tab()
         elif name == "settings":
             menu = QtWidgets.QMenu(self)
             menu.addActions([self.act_mouse_orbit, self.act_mouse_pan])
@@ -2891,6 +2927,8 @@ class MainWindow(QtWidgets.QMainWindow):
         tool = self.tool
         if tool is None:
             return []
+        if self.concept_shown():                    # (0.661) the «Concepção» tab: the board's tools and commands
+            return self.concept_mode.context_items()
         if self.presentation_shown() and tool.name == "select":    # (0.479) the Presentation tab's commands
             return self.presentation_mode.context_items()
         if self.table_shown():                      # (0.477) a table: its commands (Propriedades…, Exportar…)
@@ -3425,6 +3463,8 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ commands
 
     def set_tool(self, name):
+        if name != "select" and self.concept_shown():   # (0.661) a modelling tool chosen from the Concept's board:
+            self.views.open(self._live_3d())            # the model's view first — there is nothing to draw on there
         if name in ("mirror", "scale") and self.tool is not None and self._pick_first(name):
             return
         plan = self._plan_for(name)
@@ -4550,7 +4590,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.props.restyle()
         self.quick.restyle()                               # (0.354)
         for panel in (getattr(self, "program_panel", None), getattr(self, "materials_panel", None),
-                      getattr(self, "presentation_mode", None)):                                         # (0.479)
+                      getattr(self, "presentation_mode", None), getattr(self, "concept_mode", None)):    # (0.479, 0.661)
             if panel is not None:                          # (0.357; 0.363: their notes, the thumbnails' cards; 0.474:
                 panel.restyle()                            # the Materials panel's notes)
         if getattr(self, "_help", None) is not None:       # (the Help panel, once F1 made it)
@@ -4814,7 +4854,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._props_sheet = None                    # (0.470: a sheet chosen in the navigator: no longer)
         kind = key[0]
         if hasattr(self, "view_control"):           # (0.585) the view control bar: under a view or a sheet
-            self.view_control.setVisible(kind not in ("start", "table"))
+            self.view_control.setVisible(kind not in ("start", "table", "concept"))
         if self.reveal_hidden:                      # (0.585: «Revelar elementos ocultos» is the view's, for now)
             self.reveal_hidden = False
             self.reveal_label.hide()
@@ -4823,6 +4863,10 @@ class MainWindow(QtWidgets.QMainWindow):
         mode = self.presentation_mode
         if mode is not None and mode.active and kind != "presentation":
             mode.leave()                           # (0.479: the BIM's columns back as they were)
+        cmode = self.concept_mode
+        if cmode is not None and cmode.active and kind != "concept":
+            cmode.leave()                          # (0.661: the same; the 3D canvas back — a sheet's, a table's or
+            self.canvas.show()                     #  the start page's branch below hides it again)
         if kind == "start":                        # (0.387) the start page: the side panels step aside
             if self.start_page is None:
                 self.start_page = self._make_start_page()
@@ -4841,6 +4885,16 @@ class MainWindow(QtWidgets.QMainWindow):
             self._start_scroll.hide()
             self._step_docks_aside(False)
             self.canvas.show()                     # (a sheet's branch below hides it again)
+        if kind == "concept":                      # (0.661) the Concept's drawing board, in place of the canvas
+            self.canvas.hide()
+            if self.sheet_window is not None:
+                self.sheet_window.hide()
+            if self.table_shown():
+                self.schedules_panel.hide()
+                self._tables_insert()
+            self._tick_plan(False)
+            cmode.enter()
+            return
         if kind == "table":                        # (0.477) a table, in place of the canvas as a sheet
             self.canvas.hide()
             if self.sheet_window is not None:
@@ -5040,6 +5094,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return t("tab.start")
         if key[0] == "presentation":                             # (0.479)
             return t("pmode.title")
+        if key[0] == "concept":                                  # (0.661)
+            return t("mod.concept")
         if key[0] == "3d":
             view = self.doc.view3d(key[1]) if len(key) > 1 else None
             return view.name if view is not None else t("tab.3d")
@@ -5103,6 +5159,30 @@ class MainWindow(QtWidgets.QMainWindow):
             back = self._live_3d()
         self.views.open(back)                       # (the view it came from first: no other tab shown on the way)
         self.views.close(self.views.keys.index(view_tabs.PRESENT))
+        return True
+
+    def concept_shown(self):
+        """(0.661) The «Concepção» tab is in front (its board instead of the 3D canvas, its columns)."""
+        return getattr(self, "concept_mode", None) is not None and self.concept_mode.active
+
+    def show_concept_tab(self):
+        """(0.661) The Concept's drawing board in front — its tab opened by the left bar's icon; the view it came from
+        remembered."""
+        current = self.views.current()
+        if current is not None and current not in view_tabs.PROGRAM:
+            self.concept_mode.came_from = current
+        self.views.open(view_tabs.CONCEPT)
+        return self.concept_mode
+
+    def close_concept(self):
+        """(0.661) The Concept's board put away: its tab closed, the view it came from shown again."""
+        if view_tabs.CONCEPT not in self.views.keys:
+            return False
+        back = getattr(self.concept_mode, "came_from", None)
+        if back is None or back not in self.views.keys:
+            back = self._live_3d()
+        self.views.open(back)
+        self.views.close(self.views.keys.index(view_tabs.CONCEPT))
         return True
 
     def thumbnail_now(self):
@@ -5199,6 +5279,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def _delete(self):
         """Delete: on a sheet, the view picked there comes off the sheet (nothing of the model is
         deleted); else what the tool has selected."""
+        if self.concept_shown():                  # (0.661) the Concept's board: what is chosen on it
+            self.concept_mode.delete()
+            return
         if self.sheet_shown():
             if self.sheet_window.editor is not None:                          # (0.473) the title block drawn
                 self.sheet_window.editor.delete_picked()
@@ -9429,6 +9512,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.doc.new()
         if self.presentation_mode is not None:    # (0.479: nothing chosen, nothing hidden)
             self.presentation_mode.reset()
+        if self.concept_mode is not None:         # (0.661)
+            self.concept_mode.reset()
         self.views.reset()                        # (only the 3D view's tab)
         self.viewport.set_view("iso")
 
@@ -9487,6 +9572,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.set_box(False, store=False)
         if self.presentation_mode is not None:    # (0.479: nothing chosen, nothing hidden)
             self.presentation_mode.reset()
+        if self.concept_mode is not None:         # (0.661)
+            self.concept_mode.reset()
         self.views.reset()                        # (only the 3D view's tab)
         start = time.perf_counter()
         name = os.path.basename(path)
@@ -9755,6 +9842,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.set_box(False, store=False)
         if self.presentation_mode is not None:    # (nothing chosen, nothing hidden)
             self.presentation_mode.reset()
+        if self.concept_mode is not None:         # (0.661)
+            self.concept_mode.reset()
         clip = self._clipboard                    # (0.650: emptied if its elements were that project's)
         if clip and (len(clip) < 4 or clip[3] is self.projects.front):
             self._clipboard = None
@@ -9793,6 +9882,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.set_box(False, store=False)
         if self.presentation_mode is not None:
             self.presentation_mode.reset()
+        if self.concept_mode is not None:         # (0.661)
+            self.concept_mode.reset()
         parked, slot.doc = slot.doc, None
         self.projects.front = slot
         self.doc.unpark(parked)
@@ -10076,6 +10167,9 @@ class MainWindow(QtWidgets.QMainWindow):
             # element — the site's place); its layers only when elements changed — while it is not in front, they are
             # made again when it is
             QtCore.QTimer.singleShot(0, lambda c=changed, r=removed: mode.refresh(changed=c, removed=r))
+        cmode = getattr(self, "concept_mode", None)
+        if cmode is not None:                               # (0.661) the Concept's board and columns, when in front
+            cmode.refresh(changed, removed)
         if hasattr(self, "views") and not self.doc.loading:
             # tabs of views that are gone closed, names again (out of the document's notification)
             QtCore.QTimer.singleShot(0, lambda: self.views.refresh(self._view_exists))
@@ -12333,7 +12427,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 obj in (self.canvas, getattr(self.canvas, "_subwidget", None)):
             return self._room_drop(event, et)       # (0.357) a name of the programme dragged onto the view
         if et in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.ShortcutOverride) and \
-                (self.sheet_shown() or self.start_shown()):
+                (self.sheet_shown() or self.start_shown() or self.concept_shown()):
             return False                            # (a sheet, the start page: no measurements typed for the 3D tools)
         if et in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.ShortcutOverride) \
                 and event.key() != Key.Key_Control:

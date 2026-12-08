@@ -3020,6 +3020,488 @@ _STRINGS = {
     "mod.rules": ("Regras gráficas", "Graphic rules"),
     "mod.presentation": ("ArqSynth Presentation", "ArqSynth Presentation"),
     "mod.graph": ("Gráfico Visual", "Visual Graph"),            # (0.540)
+    # ---- (0.661) Concepção: compartimentos como intenção, o motor espacial e a geração de BIM
+    "mod.concept": ("Concepção", "Concept"),
+    "tip.mod.concept": ("Concepção: desenhar os compartimentos, as zonas e as relações; o programa regulariza a planta "
+                        "e gera as paredes, as portas e os ambientes. Outra vez (ou outro ícone): o BIM.",
+                        "Concept: draw the rooms, the zones and the relations; the program regularises the plan and "
+                        "generates the walls, the doors and the rooms. Again (or another icon): the BIM."),
+    "cmd.concept_generate": ("Gerar BIM da Concepção", "Generate BIM from the Concept"),
+    "cmd.concept_link_state": ("Estado do elemento gerado", "Generated element's state"),
+    "cmd.concept_link_forget": ("Desligar da Concepção", "Detach from the Concept"),
+    "cmd.concept_adopt": ("Atualizar a Concepção a partir do BIM", "Update the Concept from BIM"),
+    "concept.room": ("Compartimento", "Room"),
+    "concept.zone": ("Zona", "Zone"),
+    "concept.variant": ("Variante", "Variant"),
+    "concept.outside": ("Exterior", "Outside"),
+    "concept.rel.access": ("Acesso", "Access"),
+    "concept.rel.adjacent": ("Adjacência", "Adjacency"),
+    "concept.rel.near": ("Proximidade", "Nearness"),
+    "concept.rel.apart": ("Afastamento", "Separation"),
+    "concept.rel.circulation": ("Circulação", "Circulation"),
+    "concept.rel.depends": ("Dependência", "Dependency"),
+    "concept.rel.vertical": ("Relação vertical", "Vertical relation"),
+    "concept.err.no_room": ("Não há nenhum compartimento com a identificação «{uid}».", "There is no room with the "
+                                                                                       "id “{uid}”."),
+    "concept.err.no_typology": ("A tipologia «{name}» não existe na biblioteca.", "The typology “{name}” is not in the "
+                                                                                "library."),
+    "concept.err.no_storey": ("Esse pavimento já não existe no projeto.", "That storey is no longer in the project."),
+    "concept.err.no_template": ("O compartimento-tipo «{name}» não existe nesta tipologia.",
+                                "The room template “{name}” is not in this typology."),
+    "concept.err.room_exists": ("Já há um compartimento com a identificação «{uid}».", "There is already a room with "
+                                                                                      "the id “{uid}”."),
+    "concept.err.no_zone": ("Essa zona não existe.", "That zone does not exist."),
+    "concept.err.no_zone_kind": ("O tipo de zona «{kind}» não existe.", "The zone kind “{kind}” does not exist."),
+    "concept.err.zone_inside_itself": ("Uma zona não pode ficar dentro de si própria.", "A zone cannot be inside "
+                                                                                      "itself."),
+    "concept.err.too_small": ("As medidas dadas não fazem um compartimento (cada lado tem de ter pelo menos 30 cm).",
+                              "The sizes given do not make a room (each side must be at least 30 cm)."),
+    "concept.err.crossed": ("A forma desenhada cruza-se a si própria: desenhe o contorno sem laços.",
+                            "The shape drawn crosses itself: draw the outline without loops."),
+    "concept.err.min_over_max": ("A área mínima não pode ser maior do que a área máxima.",
+                                 "The least area cannot be more than the greatest area."),
+    "concept.err.locked": ("«{name}» está bloqueado: desbloqueie-o para o mover.", "“{name}” is locked: unlock it to "
+                                                                                 "move it."),
+    "concept.err.locked_size": ("«{name}» tem essa medida bloqueada.", "“{name}” has that size locked."),
+    "concept.err.outside_only_access": ("Com o exterior só há relações de acesso ou de circulação.",
+                                        "With the outside there are only relations of access or circulation."),
+    "concept.err.same_room": ("Uma relação liga dois compartimentos diferentes.", "A relation joins two different "
+                                                                                "rooms."),
+    "concept.err.relation_exists": ("Esses dois compartimentos já têm uma relação desse tipo.",
+                                    "Those two rooms already have a relation of that kind."),
+    "concept.err.no_relation": ("Essa relação não existe.", "That relation does not exist."),
+    "concept.err.no_boundary": ("Essa fronteira não existe entre os compartimentos de agora.",
+                                "That boundary does not exist between the rooms there are now."),
+    "concept.err.no_wall_type": ("O tipo de parede «{name}» não existe no projeto.", "The wall type “{name}” is not in "
+                                                                                  "the project."),
+    "concept.err.no_door_type": ("O tipo de porta «{name}» não existe no projeto.", "The door type “{name}” is not in "
+                                                                                 "the project."),
+    "concept.err.no_rooms": ("Ainda não há compartimentos na Concepção.", "There are no rooms in the Concept yet."),
+    "concept.err.not_empty": ("A Concepção já tem compartimentos: o exemplo só se carrega numa Concepção vazia.",
+                              "The Concept already has rooms: the example is only loaded into an empty Concept."),
+    "concept.err.cancelled": ("Regularização cancelada: nada foi alterado.", "Regularisation cancelled: nothing was "
+                                                                            "changed."),
+    "concept.err.blocked": ("Não foi gerado nada: há {n} erro(s) por resolver. O primeiro: {first}",
+                            "Nothing was generated: there are {n} error(s) to solve. The first: {first}"),
+    "concept.err.no_link": ("Esse elemento não foi gerado pela Concepção.", "That element was not generated by the "
+                                                                           "Concept."),
+    "concept.err.no_variant": ("Essa variante não existe.", "That variant does not exist."),
+    "concept.issue.no_geometry": ("{rooms}: sem medidas — dê-lhe uma área ou desenhe-o.",
+                                  "{rooms}: no size — give it an area or draw it."),
+    "concept.issue.sketch_crosses_itself": ("{rooms}: a forma desenhada cruza-se a si própria.",
+                                            "{rooms}: the shape drawn crosses itself."),
+    "concept.issue.overlap": ("{rooms}: sobrepõem-se em {found} {unit}.", "{rooms}: they overlap by {found} {unit}."),
+    "concept.issue.outside_site": ("{rooms}: sai {found} {unit} para fora do limite do terreno.",
+                                   "{rooms}: {found} {unit} outside the site limit."),
+    "concept.issue.leftover_hole": ("Espaço fechado entre compartimentos sem uso: {found} {unit}.",
+                                    "Closed space between rooms with no use: {found} {unit}."),
+    "concept.issue.leftover_gap": ("Folga estreita entre compartimentos: {found} {unit}.",
+                                   "Narrow gap between rooms: {found} {unit}."),
+    "concept.issue.boundary_not_made": ("{rooms}: fronteira classificada como «{found}», que esta versão ainda não "
+                                        "gera — fica sem parede.",
+                                        "{rooms}: boundary classified as “{found}”, which this version does not "
+                                        "generate yet — it is left without a wall."),
+    "concept.issue.min_area": ("{rooms}: área {found} {unit}, abaixo do mínimo pedido ({expected} {unit}).",
+                               "{rooms}: area {found} {unit}, under the least asked ({expected} {unit})."),
+    "concept.issue.max_area": ("{rooms}: área {found} {unit}, acima do máximo pedido ({expected} {unit}).",
+                               "{rooms}: area {found} {unit}, over the most asked ({expected} {unit})."),
+    "concept.issue.min_width": ("{rooms}: largura livre {found} {unit}, abaixo do mínimo pedido ({expected} {unit}).",
+                                "{rooms}: clear width {found} {unit}, under the least asked ({expected} {unit})."),
+    "concept.issue.min_length": ("{rooms}: comprimento livre {found} {unit}, abaixo do mínimo pedido ({expected} "
+                                 "{unit}).",
+                                 "{rooms}: clear length {found} {unit}, under the least asked ({expected} {unit})."),
+    "concept.issue.area_off": ("{rooms}: área {found} {unit} para {expected} {unit} pretendidos.",
+                               "{rooms}: area {found} {unit} for {expected} {unit} wanted."),
+    "concept.issue.no_facade": ("{rooms}: pede fachada e não toca no exterior.", "{rooms}: asks for a façade and does "
+                                                                                "not touch the outside."),
+    "concept.issue.relation": ("{rooms}: relação de {kind} por cumprir (pedido {expected} {unit}, existe {found} "
+                               "{unit}).",
+                               "{rooms}: relation of {kind} not met (asked {expected} {unit}, there is {found} "
+                               "{unit})."),
+    "concept.issue.relation_not_checked": ("{rooms}: a relação vertical fica registada; esta versão ainda não a "
+                                           "verifica.",
+                                           "{rooms}: the vertical relation is kept; this version does not check it "
+                                           "yet."),
+    "concept.issue.conflicting_uses": ("{rooms}: usos que não devem comunicar diretamente ({note}).",
+                                       "{rooms}: uses that should not open into each other ({note})."),
+    "concept.issue.no_access": ("{rooms}: sem acesso a partir do resto da casa.", "{rooms}: no access from the rest "
+                                                                                 "of the building."),
+    "concept.issue.not_placed": ("Programa: «{note}» — colocados {found} de {expected}.",
+                                 "Programme: “{note}” — {found} of {expected} placed."),
+    "concept.issue.bim_deleted": ("{rooms}: {found} gerado(a) e depois apagado(a) no modelo — não é feito(a) de novo "
+                                  "sem ordem sua.",
+                                  "{rooms}: generated {found} deleted in the model since — it is not made again "
+                                  "unless you say so."),
+    "concept.issue.bim_conflict": ("{rooms}: {found} alterado(a) na Concepção e no modelo ({note}) — fica como está "
+                                   "no modelo.",
+                                   "{rooms}: {found} changed in the Concept and in the model ({note}) — it stays as "
+                                   "it is in the model."),
+    "concept.issue.bim_orphan": ("{rooms}: {found} gerado(a) que já não corresponde a nada na Concepção — mantido(a) "
+                                 "({note}).",
+                                 "{rooms}: generated {found} that no longer answers to anything in the Concept — "
+                                 "kept ({note})."),
+    "concept.kind.wall": ("parede", "wall"),
+    "concept.kind.door": ("porta", "door"),
+    "concept.kind.space": ("ambiente", "room"),
+    "concept.kind.separator": ("separador de ambientes", "room separator"),
+    "concept.kind.axis": ("eixo", "axis"),
+    "concept.prop.geometry": ("posição", "position"),
+    "concept.prop.type": ("tipo", "type"),
+    "concept.prop.height": ("altura", "height"),
+    "concept.prop.name": ("nome", "name"),
+    "concept.prop.seed": ("posição", "position"),
+    "concept.why.manual": ("foi alterado à mão", "it was changed by hand"),
+    "concept.why.hosted": ("tem portas ou janelas postas à mão", "it holds doors or windows put in by hand"),
+    "concept.issue.not_regular": ("{rooms}: ainda por regularizar — use «Regularizar» antes de gerar.",
+                                  "{rooms}: not regularised yet — use “Regularise” before generating."),
+    "concept.issue.no_storey": ("O projeto não tem nenhum pavimento onde gerar.", "The project has no storey to "
+                                                                                 "generate on."),
+    "concept.issue.nothing_to_generate": ("Não há compartimentos regularizados para gerar.",
+                                          "There are no regular rooms to generate from."),
+    "concept.issue.unknown_type": ("O tipo «{found}» do perfil de geração não existe no projeto.",
+                                   "The type “{found}” of the generation profile is not in the project."),
+    "concept.issue.door_no_room": ("{rooms}: a fronteira ({found} {unit}) não chega para a porta ({expected} {unit}).",
+                                   "{rooms}: the boundary ({found} {unit}) is too short for the door ({expected} "
+                                   "{unit})."),
+    "concept.issue.adopt_too_small": ("{rooms}: ficaria pequeno de mais com a parede onde está no modelo.",
+                                      "{rooms}: it would be too small with the wall where it is in the model."),
+    "concept.issue.other": ("{rooms}: {code}.", "{rooms}: {code}."),
+    # ---- (0.661) a aba «Concepção»: a tela, as duas colunas, a barra de parâmetros, o rodapé
+    "concept.board.empty": ("Comece por aqui: escolha um compartimento na lista à esquerda e clique na tela onde o "
+                            "quer, ou use «Compartimento» na barra de cima para o desenhar.\n«Mais ▸ Exemplo: casa "
+                            "T3» mostra um exemplo completo.",
+                            "Start here: pick a room in the list on the left and click on the board where you want "
+                            "it, or use “Room” on the bar above to draw it.\n“More ▸ Example: T3 house” shows a "
+                            "complete example."),
+    "concept.hint.select": ("Clique para escolher (Shift junta); arraste para mover; puxe as pegas para redimensionar. "
+                            "Roda do rato: zoom. Botão do meio: deslocar a tela. F: enquadrar tudo.",
+                            "Click to choose (Shift adds); drag to move; pull the handles to resize. Wheel: zoom. "
+                            "Middle button: pan the board. F: frame everything."),
+    "concept.hint.room": ("Compartimento: arraste um retângulo na tela, ou clique para um de 12 m². Esc termina.",
+                          "Room: drag a rectangle on the board, or click for one of 12 m². Esc ends."),
+    "concept.hint.free": ("Forma livre: desenhe o contorno do compartimento sem levantar o botão e feche-o perto do "
+                          "início. Esc termina.",
+                          "Free shape: draw the room's outline without letting go of the button and close it near "
+                          "where it began. Esc ends."),
+    "concept.hint.relation_a": ("Relação: clique no primeiro compartimento. Esc termina.",
+                                "Relation: click the first room. Esc ends."),
+    "concept.hint.relation_b": ("Relação: clique no segundo compartimento — ou fora de todos, para a entrada a partir "
+                                "do exterior.",
+                                "Relation: click the second room — or outside them all, for the way in from "
+                                "outside."),
+    "concept.hint.site": ("Terreno: arraste um retângulo — o limite dentro do qual a casa tem de ficar.",
+                          "Site: drag a rectangle — the limit the house must stay inside."),
+    "concept.hint.place": ("Clique na tela onde quer este compartimento (pode colocar vários). Esc larga-o.",
+                           "Click on the board where you want this room (you may place several). Esc lets go."),
+    "concept.hint.locked": ("Este compartimento está bloqueado: desbloqueie-o nas propriedades para o mover.",
+                            "This room is locked: unlock it in its properties to move it."),
+    "concept.hint.free_again": ("A forma ficou aberta ou pequena de mais: desenhe-a de novo, fechando-a perto do "
+                                "início.",
+                                "The shape was left open or too small: draw it again, closing it near where it "
+                                "began."),
+    "concept.rel.mark.access": ("A", "A"),
+    "concept.rel.mark.adjacent": ("J", "J"),
+    "concept.rel.mark.near": ("P", "N"),
+    "concept.rel.mark.apart": ("L", "F"),
+    "concept.rel.mark.circulation": ("C", "C"),
+    "concept.rel.mark.depends": ("D", "D"),
+    "concept.rel.mark.vertical": ("V", "V"),
+    "concept.ui.typology": ("Tipologia", "Typology"),
+    "concept.ui.typology_later": ("A biblioteca desta versão tem a habitação unifamiliar e uma tipologia vazia, para "
+                                  "compartimentos seus. As outras (habitação coletiva, educação, saúde, comércio…) "
+                                  "entram numa etapa seguinte.",
+                                  "This version's library has the single-family house and an empty typology, for "
+                                  "rooms of your own. The others (housing blocks, education, health, retail…) come "
+                                  "in a later stage."),
+    "concept.ui.storey": ("Pavimento", "Storey"),
+    "concept.ui.storey_active": ("O pavimento ativo", "The active storey"),
+    "concept.ui.mode.free": ("Livre", "Free"),
+    "concept.ui.mode.dimensioned": ("Dimensionado", "Dimensioned"),
+    "concept.ui.mode_tip.free": ("Livre: os compartimentos são bolhas, postas à mão sem rigor; «Regularizar» "
+                                 "transforma-as em retângulos alinhados.",
+                                 "Free: the rooms are bubbles, placed by hand without rigour; “Regularise” turns "
+                                 "them into aligned rectangles."),
+    "concept.ui.mode_tip.dimensioned": ("Dimensionado: cada compartimento novo é já um retângulo com as medidas que "
+                                        "desenhar.",
+                                        "Dimensioned: each new room is a rectangle already, with the sizes you "
+                                        "draw."),
+    "concept.ui.library_hint": ("Arraste um compartimento da lista para a tela — ou clique nele e depois na tela, "
+                                "onde o quer.",
+                                "Drag a room from the list to the board — or click it and then the board, where "
+                                "you want it."),
+    "concept.ui.col.room": ("Compartimento", "Room"),
+    "concept.ui.col.area": ("m²", "m²"),
+    "concept.ui.col.placed": ("Coloc.", "Placed"),
+    "concept.ui.col.placed_tip": ("Colocados / previstos no programa desta tipologia.",
+                                  "Placed / wanted by this typology's programme."),
+    "concept.ui.col.element": ("Elemento", "Element"),
+    "concept.ui.col.state": ("Estado", "State"),
+    "concept.ui.own": ("Outros compartimentos", "Other rooms"),
+    "concept.ui.template_tip": ("{name}: {area} m² para começar, largura de {width} m ou mais — valores recomendados, "
+                                "que pode mudar.",
+                                "{name}: {area} m² to start from, {width} m wide or more — recommended values, which "
+                                "you may change."),
+    "concept.ui.totals": ("Programa: {placed} de {wanted} colocados · {area} de {wanted_area} m²",
+                          "Programme: {placed} of {wanted} placed · {area} of {wanted_area} m²"),
+    "concept.ui.recommended": ("As áreas da lista são valores recomendados para um primeiro esboço — não são valores "
+                               "legais.",
+                               "The list's areas are values recommended for a first sketch — they are not legal "
+                               "values."),
+    "concept.ui.zones": ("Zonas", "Zones"),
+    "concept.ui.zone_new": ("Nova zona", "New zone"),
+    "concept.ui.zone_new_tip": ("Uma zona nova: social, privada, de serviço… ou com o nome que lhe der.",
+                                "A new zone: living, private, service… or with the name you give it."),
+    "concept.ui.zone_own": ("Outra…", "Another…"),
+    "concept.ui.zone_name": ("Nome da zona", "Zone's name"),
+    "concept.ui.zone_none": ("Sem zona", "No zone"),
+    "concept.ui.zone_assign": ("Atribuir", "Assign"),
+    "concept.ui.zone_assign_tip": ("Põe os compartimentos escolhidos na tela na zona escolhida nesta lista (sem zona "
+                                   "escolhida: tira-os da zona em que estão).",
+                                   "Puts the rooms chosen on the board in the zone chosen in this list (no zone "
+                                   "chosen: takes them out of theirs)."),
+    "concept.ui.zone_colour": ("Cor…", "Colour…"),
+    "concept.ui.zone_colour_tip": ("A cor da zona escolhida (a dos seus compartimentos na tela).",
+                                   "The chosen zone's colour (its rooms' on the board)."),
+    "concept.ui.zone_delete": ("Apagar", "Delete"),
+    "concept.ui.zone_delete_tip": ("Apaga a zona escolhida; os seus compartimentos ficam.",
+                                   "Deletes the chosen zone; its rooms stay."),
+    "concept.ui.zone_pick": ("Escolher os compartimentos da zona", "Select the zone's rooms"),
+    "concept.ui.zone_pick_tip": ("Escolhe na tela todos os compartimentos da zona: arrastando um, movem-se todos "
+                                 "juntos e as relações entre eles ficam.",
+                                 "Selects all the zone's rooms on the board: drag one and they all move together, "
+                                 "their relations kept."),
+    "concept.ui.side": ("Propriedades da Concepção", "Concept properties"),
+    "concept.ui.selection": ("Seleção", "Selection"),
+    "concept.ui.relation": ("Relação", "Relation"),
+    "concept.ui.boundary": ("Fronteira", "Boundary"),
+    "concept.ui.profile": ("Perfil de geração", "Generation profile"),
+    "concept.ui.nothing": ("Nada escolhido na tela: aqui está o perfil com que a Concepção é regularizada e "
+                           "transformada em BIM.",
+                           "Nothing chosen on the board: here is the profile the Concept is regularised and turned "
+                           "into BIM with."),
+    "concept.ui.profile.exterior_wall": ("Parede exterior", "Exterior wall"),
+    "concept.ui.profile.interior_wall": ("Parede interior", "Interior wall"),
+    "concept.ui.profile.door": ("Porta interior", "Interior door"),
+    "concept.ui.profile.exterior_door": ("Porta exterior", "Exterior door"),
+    "concept.ui.profile.wall_height": ("Altura das paredes (m)", "Wall height (m)"),
+    "concept.ui.profile.snap": ("Alinhar lados a menos de (m)", "Align sides nearer than (m)"),
+    "concept.ui.profile.module": ("Arredondar medidas a (m)", "Round sizes to (m)"),
+    "concept.ui.profile.fit_areas": ("Ajustar às áreas pretendidas", "Fit to the areas wanted"),
+    "concept.ui.profile_tip.wall_height": ("A altura das paredes geradas.", "The generated walls' height."),
+    "concept.ui.profile_tip.snap": ("Ao regularizar, dois lados a menos desta distância ficam no mesmo alinhamento.",
+                                    "When regularising, two sides nearer than this end on the same alignment."),
+    "concept.ui.profile_tip.module": ("Ao regularizar, as medidas são arredondadas a este valor (0: não arredonda).",
+                                      "When regularising, the sizes are rounded to this value (0: not rounded)."),
+    "concept.ui.profile_tip.fit_areas": ("Ao regularizar, os lados livres movem-se para chegar à área pretendida de "
+                                         "cada compartimento.",
+                                         "When regularising, the free sides move to reach each room's wanted area."),
+    "concept.ui.north": ("Norte", "North"),
+    "concept.ui.north_tip": ("Para onde fica o norte na tela: 90° é para cima, 0° para a direita.",
+                             "Where north is on the board: 90° is up, 0° to the right."),
+    "concept.ui.site_remove": ("Retirar o limite do terreno", "Remove the site limit"),
+    "concept.ui.site_remove_tip": ("Retira o retângulo do terreno; os compartimentos ficam.",
+                                   "Removes the site's rectangle; the rooms stay."),
+    "concept.ui.room.name": ("Nome", "Name"),
+    "concept.ui.room.zone": ("Zona", "Zone"),
+    "concept.ui.room.target_area": ("Área pretendida (m²)", "Area wanted (m²)"),
+    "concept.ui.room.min_area": ("Área mínima (m²)", "Least area (m²)"),
+    "concept.ui.room.max_area": ("Área máxima (m²)", "Most area (m²)"),
+    "concept.ui.room.min_width": ("Largura mínima (m)", "Least width (m)"),
+    "concept.ui.room.w": ("Largura (m)", "Width (m)"),
+    "concept.ui.room.h": ("Profundidade (m)", "Depth (m)"),
+    "concept.ui.room.must": ("Os mínimos são obrigatórios", "The limits are requirements"),
+    "concept.ui.room.must_tip": ("Com o visto, uma área ou largura fora dos limites dados é um erro e impede a "
+                                 "geração; sem ele, é só um aviso.",
+                                 "Ticked, an area or width outside the limits given is an error and stops the "
+                                 "generation; unticked, only a warning."),
+    "concept.ui.room.facade": ("Pede fachada", "Asks for a façade"),
+    "concept.ui.room.exterior": ("Espaço exterior", "Outdoor space"),
+    "concept.ui.room.exterior_tip": ("Um pátio, uma varanda: sem paredes próprias. Nesta versão não gera elementos "
+                                     "BIM.",
+                                     "A patio, a balcony: no walls of its own. In this version it generates no BIM "
+                                     "elements."),
+    "concept.ui.room.locked": ("Bloqueado", "Locked"),
+    "concept.ui.room.locked_tip": ("Bloqueado, não se move nem muda de medidas — nem à mão, nem ao regularizar.",
+                                   "Locked, it neither moves nor changes size — by hand or when regularising."),
+    "concept.ui.room.regular": ("Regularizado.", "Regular."),
+    "concept.ui.room.not_regular": ("Por regularizar (ainda um esboço).", "Not regular yet (still a sketch)."),
+    "concept.ui.room.area_now": ("Área pelos eixos das paredes: {area} m²", "Area by the walls' axes: {area} m²"),
+    "concept.ui.room.area_model": ("Área útil no modelo: {area} m²", "Clear area in the model: {area} m²"),
+    "concept.ui.delete": ("Apagar", "Delete"),
+    "concept.ui.delete_tip": ("Apaga o que está escolhido na tela (Delete).", "Deletes what is chosen on the board "
+                              "(Delete)."),
+    "concept.ui.n_rooms": ("{n} compartimentos escolhidos · {area} m²", "{n} rooms chosen · {area} m²"),
+    "concept.ui.regularise_these": ("Regularizar estes", "Regularise these"),
+    "concept.ui.regularise_these_tip": ("Regulariza só os compartimentos escolhidos; os outros ficam como estão.",
+                                        "Regularises the chosen rooms only; the others stay as they are."),
+    "concept.ui.rel.kind": ("Tipo", "Kind"),
+    "concept.ui.rel.required": ("Obrigatória", "Required"),
+    "concept.ui.rel.required_tip": ("Obrigatória: por cumprir, é um erro e impede a geração. Sem o visto é um desejo: "
+                                    "por cumprir, só um aviso.",
+                                    "Required: not met, it is an error and stops the generation. Unticked it is a "
+                                    "wish: not met, only a warning."),
+    "concept.ui.rel.access": ("Passagem", "Passage"),
+    "concept.ui.rel.access.door": ("Porta", "Door"),
+    "concept.ui.rel.access.opening": ("Vão aberto", "Open passage"),
+    "concept.ui.rel.width": ("Largura (m)", "Width (m)"),
+    "concept.ui.rel.width_auto": ("a do tipo de porta", "the door type's"),
+    "concept.ui.rel.position": ("Posição", "Position"),
+    "concept.ui.rel.position_tip": ("Onde fica a porta ao longo da fronteira entre os dois compartimentos: 50 % é a "
+                                    "meio.",
+                                    "Where the door is along the boundary between the two rooms: 50 % is the "
+                                    "middle."),
+    "concept.ui.rel.min_dist": ("Distância mínima (m)", "Least distance (m)"),
+    "concept.ui.rel.max_dist": ("Distância máxima (m)", "Most distance (m)"),
+    "concept.ui.rel.unknown": ("Só se sabe se está cumprida depois de regularizar.",
+                               "Whether it is met is only known after regularising."),
+    "concept.ui.rel.met": ("Cumprida.", "Met."),
+    "concept.ui.rel.not_met": ("Por cumprir: pedido {expected} {unit}, existe {found} {unit}.",
+                               "Not met: asked {expected} {unit}, there is {found} {unit}."),
+    "concept.ui.bkind.auto": ("Automático", "Automatic"),
+    "concept.ui.bkind.wall": ("Parede", "Wall"),
+    "concept.ui.bkind.virtual": ("Espaço aberto (sem parede)", "Open space (no wall)"),
+    "concept.ui.wall_type": ("Tipo de parede", "Wall type"),
+    "concept.ui.wall_type_profile": ("O do perfil de geração", "The generation profile's"),
+    "concept.ui.boundary_info": ("Comprimento: {length} m. Vai ser gerada como: {kind}.",
+                                 "Length: {length} m. It will be generated as: {kind}."),
+    "concept.ui.checks": ("Validação", "Validation"),
+    "concept.ui.checks_empty": ("Ainda sem compartimentos.", "No rooms yet."),
+    "concept.ui.checks_none": ("Nada a assinalar.", "Nothing to point out."),
+    "concept.ui.checks_summary": ("{e} erro(s) · {w} aviso(s) · {i} nota(s). Clique numa linha para ver onde.",
+                                  "{e} error(s) · {w} warning(s) · {i} note(s). Click a line to see where."),
+    "concept.ui.severity.error": ("Erro: impede a geração de BIM.", "Error: it stops the generation of BIM."),
+    "concept.ui.severity.warning": ("Aviso: não impede a geração.", "Warning: it does not stop the generation."),
+    "concept.ui.severity.info": ("Nota.", "Note."),
+    "concept.ui.severity.suggestion": ("Sugestão.", "Suggestion."),
+    "concept.ui.made": ("Elementos gerados", "Generated elements"),
+    "concept.ui.made_none": ("Ainda não foi gerado nada no modelo.", "Nothing has been generated in the model yet."),
+    "concept.ui.made_summary": ("{n} elementos (geração n.º {rev})", "{n} elements (generation no. {rev})"),
+    "concept.ui.made_of_selection": ("só os da seleção", "the selection's only"),
+    "concept.state.associative": ("associado", "associative"),
+    "concept.state.manual": ("alterado à mão", "changed by hand"),
+    "concept.state.locked": ("bloqueado", "locked"),
+    "concept.state.independent": ("independente", "independent"),
+    "concept.state.deleted": ("apagado", "deleted"),
+    "concept.ui.link.locked": ("Bloquear", "Lock"),
+    "concept.ui.link.independent": ("Independente", "Independent"),
+    "concept.ui.link.associative": ("Associar", "Associate"),
+    "concept.ui.link.forget": ("Desligar", "Detach"),
+    "concept.ui.link_tip.locked": ("Bloqueado: nenhuma geração lhe toca, mude a Concepção o que mudar.",
+                                   "Locked: no generation touches it, whatever changes in the Concept."),
+    "concept.ui.link_tip.independent": ("Independente: deixa de seguir a Concepção, mas continua registado como "
+                                        "vindo dela.",
+                                        "Independent: it no longer follows the Concept, but stays recorded as coming "
+                                        "from it."),
+    "concept.ui.link_tip.associative": ("Associar: volta a seguir a Concepção, a partir de como está agora no modelo.",
+                                        "Associate: it follows the Concept again, from how it is in the model now."),
+    "concept.ui.link_tip.forget": ("Desligar: o elemento fica no modelo por conta própria; a Concepção esquece-o e "
+                                   "gera outro no seu lugar da próxima vez.",
+                                   "Detach: the element stays in the model on its own; the Concept forgets it and "
+                                   "generates another in its place next time."),
+    "concept.tool.select": ("Selecionar", "Select"),
+    "concept.tool.room": ("Compartimento", "Room"),
+    "concept.tool.free": ("Forma livre", "Free shape"),
+    "concept.tool.relation": ("Relação", "Relation"),
+    "concept.tool.site": ("Terreno", "Site"),
+    "concept.tool_tip.select": ("Escolher, mover e redimensionar compartimentos; escolher relações e fronteiras.",
+                                "Choose, move and resize rooms; choose relations and boundaries."),
+    "concept.tool_tip.room": ("Desenhar um compartimento: arrastar um retângulo, ou clicar para um de 12 m².",
+                              "Draw a room: drag a rectangle, or click for one of 12 m²."),
+    "concept.tool_tip.free": ("Desenhar um compartimento à mão livre; ao regularizar passa a retângulo.",
+                              "Draw a room freehand; regularising makes it a rectangle."),
+    "concept.tool_tip.relation": ("Ligar dois compartimentos por uma relação: clicar num e depois no outro.",
+                                  "Join two rooms by a relation: click one and then the other."),
+    "concept.tool_tip.site": ("Desenhar o limite do terreno: arrastar um retângulo.",
+                              "Draw the site's limit: drag a rectangle."),
+    "concept.tool_tip.relation_kind": ("O tipo da relação a desenhar. Acesso: uma porta entre os dois. Adjacência: "
+                                       "lado a lado. Proximidade e afastamento: perto ou longe.",
+                                       "The kind of relation to draw. Access: a door between the two. Adjacency: "
+                                       "side by side. Nearness and separation: near or far."),
+    "concept.act.regularise": ("Regularizar", "Regularise"),
+    "concept.act.validate": ("Validar", "Validate"),
+    "concept.act.generate": ("Gerar BIM", "Generate BIM"),
+    "concept.act.generate_selection": ("Gerar só a seleção", "Generate the selection only"),
+    "concept.act.adopt": ("Atualizar a partir do BIM", "Update from the BIM"),
+    "concept.act.show3d": ("Ver no 3D", "See in 3D"),
+    "concept.act.more": ("Mais", "More"),
+    "concept.act.sample": ("Exemplo: casa T3", "Example: T3 house"),
+    "concept.act.clear": ("Limpar a Concepção", "Clear the Concept"),
+    "concept.act.variant_save": ("Guardar variante", "Save variant"),
+    "concept.act.variant_restore": ("Variantes guardadas", "Saved variants"),
+    "concept.act.variant_use": ("Repor esta disposição", "Bring this layout back"),
+    "concept.act.variant_delete": ("Apagar a variante", "Delete the variant"),
+    "concept.act.fit": ("Enquadrar tudo (F)", "Frame everything (F)"),
+    "concept.act.show_relations": ("Mostrar relações", "Show relations"),
+    "concept.act.show_grid": ("Mostrar grelha", "Show grid"),
+    "concept.act_tip.regularise": ("Transforma o esboço em retângulos alinhados, com fronteiras partilhadas, sem "
+                                   "sobreposições, a chegar às áreas pretendidas. Desfaz-se com Ctrl+Z.",
+                                   "Turns the sketch into aligned rectangles, with shared boundaries, no overlaps, "
+                                   "reaching the areas wanted. Undone with Ctrl+Z."),
+    "concept.act_tip.validate": ("Verifica a Concepção e diz o que encontrou; a lista está na coluna da direita.",
+                                 "Checks the Concept and says what it found; the list is in the right column."),
+    "concept.act_tip.generate": ("Gera no modelo as paredes, as portas, os ambientes e os eixos desta Concepção. O "
+                                 "que já foi gerado é atualizado; o que alterou à mão no modelo não é destruído.",
+                                 "Generates the walls, doors, rooms and axes of this Concept in the model. What was "
+                                 "generated before is updated; what you changed by hand in the model is not "
+                                 "destroyed."),
+    "concept.act_tip.generate_selection": ("Gera só o que pertence aos compartimentos escolhidos.",
+                                           "Generates only what belongs to the chosen rooms."),
+    "concept.act_tip.adopt": ("Lê o modelo e traz para a Concepção o que lá foi alterado à mão: paredes movidas, "
+                              "tipos de parede, portas deslocadas, nomes.",
+                              "Reads the model and brings to the Concept what was changed there by hand: walls "
+                              "moved, wall types, doors shifted, names."),
+    "concept.act_tip.show3d": ("Mostra o modelo na vista 3D; o ícone da Concepção traz de volta a esta tela.",
+                               "Shows the model in the 3D view; the Concept's icon brings you back to this board."),
+    "concept.act_tip.sample": ("Carrega uma casa T3 de exemplo (12 compartimentos), em esboço: experimente "
+                               "«Regularizar» e «Gerar BIM». Só numa Concepção vazia.",
+                               "Loads an example T3 house (12 rooms), as a sketch: try “Regularise” and “Generate "
+                               "BIM”. Only in an empty Concept."),
+    "concept.act_tip.clear": ("Apaga os compartimentos, as zonas e as relações. O que foi gerado fica no modelo.",
+                              "Deletes the rooms, the zones and the relations. What was generated stays in the "
+                              "model."),
+    "concept.act_tip.variant_save": ("Guarda a disposição de agora para poder voltar a ela.",
+                                     "Keeps the layout as it is now, to come back to."),
+    "concept.act_tip.fit": ("Mostra todos os compartimentos e o terreno na tela.",
+                            "Shows every room and the site on the board."),
+    "concept.act_tip.show_relations": ("Mostra ou esconde as linhas das relações.",
+                                       "Shows or hides the relations' lines."),
+    "concept.act_tip.show_grid": ("Mostra ou esconde a grelha de 1 m.", "Shows or hides the 1 m grid."),
+    "concept.status.empty": ("Concepção vazia", "Empty Concept"),
+    "concept.status.rooms": ("{n} compartimento(s) · área bruta {area} m²", "{n} room(s) · gross area {area} m²"),
+    "concept.status.target": ("área útil pretendida {area} m²", "clear area wanted {area} m²"),
+    "concept.status.pending": ("{n} por regularizar", "{n} not regular yet"),
+    "concept.status.issues": ("{e} erro(s), {w} aviso(s)", "{e} error(s), {w} warning(s)"),
+    "concept.status.bim": ("BIM: geração n.º {rev}, {n} elementos", "BIM: generation no. {rev}, {n} elements"),
+    "concept.msg.regularised": ("Regularizado: {n} compartimento(s) acertado(s). {e} erro(s), {w} aviso(s) — a lista "
+                                "está à direita.",
+                                "Regularised: {n} room(s) set right. {e} error(s), {w} warning(s) — the list is on "
+                                "the right."),
+    "concept.msg.validated": ("Validação: {e} erro(s), {w} aviso(s), {i} nota(s) — a lista está à direita.",
+                              "Validation: {e} error(s), {w} warning(s), {i} note(s) — the list is on the right."),
+    "concept.msg.generated": ("BIM gerado (geração n.º {rev}): {walls} parede(s), {doors} porta(s) e {spaces} "
+                              "ambiente(s) novos; {changed} elemento(s) atualizado(s), {removed} removido(s).",
+                              "BIM generated (generation no. {rev}): {walls} wall(s), {doors} door(s) and {spaces} "
+                              "room(s) new; {changed} element(s) updated, {removed} removed."),
+    "concept.msg.generated_nothing": ("O modelo já está de acordo com a Concepção: nada a gerar.",
+                                      "The model already agrees with the Concept: nothing to generate."),
+    "concept.msg.refused": ("{n} ficaram por fazer — veja a validação à direita.",
+                            "{n} were left undone — see the validation on the right."),
+    "concept.msg.adopted": ("Concepção atualizada a partir do modelo: {moved} parede(s) movida(s), {types} tipo(s) de "
+                            "parede, {doors} porta(s), {names} nome(s).",
+                            "Concept updated from the model: {moved} wall(s) moved, {types} wall type(s), {doors} "
+                            "door(s), {names} name(s)."),
+    "concept.msg.adopt_left": ("{n} alteração(ões) do modelo não se conseguem ler de volta e ficaram como estão.",
+                               "{n} change(s) of the model cannot be read back and were left as they are."),
+    "concept.msg.adopt_nothing": ("O modelo está como a Concepção o gerou: nada a atualizar.",
+                                  "The model is as the Concept generated it: nothing to update."),
+    "concept.ask.remove": ("Gerar agora remove do modelo {walls} parede(s), {doors} porta(s) e {spaces} ambiente(s) "
+                           "que deixaram de existir na Concepção.\n\nContinuar? (Desfaz-se com Ctrl+Z.)",
+                           "Generating now removes from the model {walls} wall(s), {doors} door(s) and {spaces} "
+                           "room(s) that are no longer in the Concept.\n\nGo on? (Undone with Ctrl+Z.)"),
+    "concept.ask.clear": ("Limpar a Concepção apaga todos os compartimentos, zonas e relações. O que já foi gerado "
+                          "fica no modelo.\n\nContinuar? (Desfaz-se com Ctrl+Z.)",
+                          "Clearing the Concept deletes every room, zone and relation. What was generated stays in "
+                          "the model.\n\nGo on? (Undone with Ctrl+Z.)"),
     "tip.mod.graph": ("Operadores guardados (painéis perfurados…): aplicar à parede escolhida, criar novo ou editar "
                       "no Gráfico Visual, sobre a face da parede.",
                       "Saved operators (perforated panels…): apply to the chosen wall, make a new one or edit it in "

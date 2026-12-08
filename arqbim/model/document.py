@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..core import perf
+from ..core.concept import data as concept_data
 from ..core.mesh import PolyMesh, TriMesh
 from ..i18n import lang
 
@@ -166,8 +167,9 @@ NOTES_CHANGED = "__notes__"     # marker: the coordination notes (BCF) changed
 IMAGES_CHANGED = "__images__"   # marker: the background images changed (0.154)
 CAD_CHANGED = "__cad__"         # marker: the CAD drawings linked changed (0.158)
 CLOUD_CHANGED = "__clouds__"    # marker: the point clouds linked changed (0.161)
+CONCEPT_CHANGED = "__concept__"  # marker: the Concept (rooms, zones, relations: core/concept) changed (0.661)
 ALL_MARKERS = frozenset({GUIDES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED, GRID_CHANGED, DIMS_CHANGED, NOTES_CHANGED,
-                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED})
+                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED})
 
 
 _LAST_REVISION = [0]
@@ -613,6 +615,10 @@ class Document:
         self.grids = []             # GridAxis: the structural grid's axes (kept in the .arqbim file; IfcGrid in the IFC)
         self.grid_settings = dict(GRID_DEFAULTS)    # its tags, dimensions, bubbles (0.91; kept in the .arqbim file)
         self._grid_dims = {}        # view -> the grid's dimensions drawn in it (made again when the grid changes)
+        self.concept = concept_data.Concept()   # (0.661) the Concept: rooms as intent, zones, relations and what was
+        #                             generated from them (core/concept; kept in the .arqbim file, changed only by
+        #                             model/concept_doc.ConceptChange)
+        self.command_log = []       # (0.661) the journal of the commands run by name (model/commands.py)
         self.title_block = {}       # the sheets' title block: sheets.TITLE_FIELDS -> text (kept in the .arqbim file)
         self.open_views = None      # the window's view tabs as saved ({"tabs": [{"key", "camera"}], "current"}): set
         #                             by the window before saving, read back at opening (ui/view_tabs.py)
@@ -773,6 +779,20 @@ class Document:
             del self._undo[mark:]
             self._undo.append(JoinedCommand(commands, label))
         return len(commands)
+
+    def rollback_to(self, mark):
+        """(0.661) The commands executed since undo_mark() gave `mark` undone and forgotten — as if they had not
+        been started (a group of commands that failed half-way: model/commands.transaction); how many they were.
+        They do not go to the redo list."""
+        done = self._undo[mark:]
+        if not done:
+            return 0
+        with self.ifc.remembering():
+            for cmd in reversed(done):
+                cmd.undo(self)
+            del self._undo[mark:]
+            self._notify()
+        return len(done)
 
     def can_undo(self):
         return bool(self._undo)
@@ -1507,7 +1527,9 @@ class Document:
             self.grid_settings = _read_grid_settings(side) if path else dict(GRID_DEFAULTS)
             # (0.412) the storey's level for a new project; (0.413) the one kept with a project opened
             self.work_plane = _read_work_plane(side, ifc_model.origin) if path else None
-        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED}
+            self.concept = _read_concept(side, ifc_model.origin) if path else concept_data.Concept()     # (0.661)
+        self.command_log = []
+        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED}
         if path and not self.grids and hasattr(ifc_model, "read_grids"):
             self.grids = [GridAxis(*axis) for axis in ifc_model.read_grids()]      # (a grid from another program)
         self._grid_dims = {}
@@ -1618,7 +1640,9 @@ class Document:
             self.grids = _read_grids(side, origin)
             self.grid_settings = _read_grid_settings(side)
             self.work_plane = _read_work_plane(side, origin)         # (0.413)
-        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED}
+            self.concept = _read_concept(side, origin)               # (0.661)
+        self.command_log = []
+        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED}
         self._grid_dims = {}
         self._changed.add(GRID_CHANGED)
         self.notes = _read_notes(preview.path)
@@ -1695,7 +1719,7 @@ class Document:
                         self.grid_settings, self.annotations, self.dim_style, self.graphic_style,
                         self.schedule_defs, self.details, self.clash_status, self.images, self.cad_links,
                         self.cloud_links, self.view_styles, self.presentation, self.panoramas,
-                        work_plane=self.work_plane)
+                        work_plane=self.work_plane, concept=self.concept)
         notes_path = notes_file(path)
         if self.notes or os.path.exists(notes_path):      # (no notes left: the file is kept, empty)
             notes_model.save(self.notes, notes_path, os.path.splitext(os.path.basename(path))[0])
@@ -2136,7 +2160,7 @@ def _write_sketches(path, sketches, guides=(), origin=(0.0, 0.0, 0.0), sections=
                     sheets=(), dimensions=(), templates=(), view_templates=None, title_block=None, open_views=None,
                     view_props=None, views3d=(), grids=(), grid_settings=None, annotations=(), dim_style=None,
                     graphic_style=None, schedule_defs=(), details=(), clash_status=None, images=(), cad_links=(),
-                    cloud_links=(), view_styles=(), presentation=None, panoramas=(), work_plane=None):
+                    cloud_links=(), view_styles=(), presentation=None, panoramas=(), work_plane=None, concept=None):
     """Sketches, guides, the named sections and the dimensions in the program's coordinates, with
     the model origin they are relative to; the sheets (in mm on paper) and their title block; the
     views' templates and own properties."""
@@ -2207,6 +2231,10 @@ def _write_sketches(path, sketches, guides=(), origin=(0.0, 0.0, 0.0), sections=
     if work_plane is not None:                          # (0.413) the work plane set
         from . import work_plane as work_plane_model
         data["work_plane"] = work_plane_model.to_dict(work_plane)
+    if concept is not None and not concept.empty():     # (0.661) the Concept, in its own versioned format
+        data["concept"] = concept_data.to_dict(concept)
+    elif concept is not None and getattr(concept, "unread", None):
+        data["concept"] = concept.unread                # (what could not be read is not thrown away)
     if title_block:
         data["title_block"] = dict(title_block)
     if open_views:
@@ -2330,6 +2358,26 @@ def _read_grid_settings(path):
     except (TypeError, ValueError):
         pass
     return out
+
+
+def _read_concept(path, origin=(0.0, 0.0, 0.0)):
+    """(0.661) The Concept saved beside an IFC file (an empty one when there is none, or it cannot be read), its
+    frame in the program's coordinates. What this version does not know of it is kept to be written back."""
+    try:
+        data = _sidecar_data(path)
+    except (OSError, ValueError):
+        return concept_data.Concept()
+    found = data.get("concept") if isinstance(data, dict) else None
+    if not found:
+        return concept_data.Concept()
+    try:
+        shift = np.array(data.get("origin", (0.0, 0.0, 0.0)), dtype=float) - np.asarray(origin, dtype=float)
+        concept = concept_data.from_dict(concept_data.shifted(found, float(shift[0]), float(shift[1])))
+    except (TypeError, ValueError, IndexError, AttributeError, KeyError):
+        concept = concept_data.Concept()
+    if concept.empty():                 # (not one this version can read: kept as it is, written back on saving)
+        concept.unread = found
+    return concept
 
 
 def _read_grids(path, origin=(0.0, 0.0, 0.0)):

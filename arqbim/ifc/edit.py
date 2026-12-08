@@ -1986,6 +1986,28 @@ class EditMixin:
                 "s": float(lo[0]), "sill": float(lo[2] - frame.z0), "width": float(hi[0] - lo[0]),
                 "height": float(hi[2] - lo[2]), "side": self._filling_side(e, m)}
 
+    def filling_place(self, guid):
+        """(0.661) Where a door/window is, without measuring its wall (filling_state does, and a wall of many
+        openings is slow to measure): (its wall's GlobalId, the plan point (x, y) of its middle on the wall's axis,
+        its width). In a straight wall; in any other, through filling_state."""
+        e, kind = self._require(guid, "door", "window", "curtain_wall")
+        if kind != "curtain_wall" and e.FillsVoids:
+            opening = e.FillsVoids[0].RelatingOpeningElement
+            wall = opening.VoidsElements[0].RelatingBuildingElement
+            if self.kind_of(wall.GlobalId) == "wall":
+                m = self._placement_si(wall)
+                lo, hi = self._local_aabb(opening, m)
+                p = m @ np.array(((lo[0] + hi[0]) / 2.0, 0.0, 0.0, 1.0))
+                start, end, _thickness = self.wall_axis(wall.GlobalId)
+                d = np.asarray(end, dtype=float)[:2] - np.asarray(start, dtype=float)[:2]
+                d = d / max(float(np.linalg.norm(d)), 1e-12)
+                at = np.asarray(start, dtype=float)[:2] + d * float((p[:2] - np.asarray(start, dtype=float)[:2]) @ d)
+                return wall.GlobalId, (float(at[0]), float(at[1])), float(hi[0] - lo[0])
+        st = self.filling_state(guid)
+        frame = st["frame"]
+        at = frame.to_world((st["s"] + st["width"] / 2.0, (frame.y0 + frame.y1) / 2.0, frame.z0))
+        return st["wall"], (float(at[0]), float(at[1])), float(st["width"])
+
     def _check_fits(self, st, s, sill, width, height):
         f = st["frame"]
         if s < f.x0 + EDGE_CLEARANCE - 1e-9 or s + width > f.x0 + f.length - EDGE_CLEARANCE + 1e-9:

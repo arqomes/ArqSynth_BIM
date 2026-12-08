@@ -286,6 +286,9 @@ def shot(name):
             painter.drawPixmap(win.notice.mapTo(win, QtCore.QPoint(0, 0)), win.notice.grab())
         if win.quick.isVisible():                    # (0.354) the quick edit over the view
             painter.drawPixmap(win.quick.mapTo(win, QtCore.QPoint(0, 0)), win.quick.grab())
+        board = getattr(getattr(win, "concept_mode", None), "canvas", None)
+        if board is not None and board.isVisible():  # (0.661) the Concept's drawing board, in the 3D canvas's place
+            painter.drawPixmap(board.mapTo(win, QtCore.QPoint(0, 0)), board.grab())
         mode = getattr(win, "presentation_mode", None)
         if mode is not None and mode.player.isVisible():   # (0.481) the Presentation's scenes' player under the 3D
             painter.drawPixmap(mode.player.mapTo(win, QtCore.QPoint(0, 0)), mode.player.grab())
@@ -721,6 +724,7 @@ def bim_flow():
     presentation_package_flow()
     panorama_flow()
     presentation_tab_flow()
+    concept_tab_flow()
     scene_effects_flow()
     scene_diagrams_flow()
     diagram_editing_flow()
@@ -28202,6 +28206,339 @@ def grafico_visual():
         pump(200)
     win.set_module("project")
     pump(100)
+
+
+def concept_tab_flow():
+    """0.661 — The «Concepção» tab (docs/CONCEPCAO-ARQUITETURA.md §6): no tab at first; the left bar's icon opens it
+    (before the Presentation's, its ×): the drawing board in place of the 3D canvas, the Concept's two columns in
+    place of the BIM's (neither wider than its column, the window not grown), its tools on the parameters' bar, how
+    it stands on the footer. A room of the library taken and placed with a click (its zone made, chosen), another
+    dragged from the list and dropped on the board; another drawn with the «Compartimento» tool; moved by dragging
+    and stretched by a handle (Ctrl+Z); a relation of access drawn between the two; a name and an area written in
+    the right column; Delete. The example T3 house: 12 bubbles; a zone's rooms chosen by «Escolher os compartimentos
+    da zona» and moved whole (the others where they were, the relations as they were; Ctrl+Z);
+    «Regularizar» (every room a rectangle, no error), «Gerar BIM» (17 walls, 11 doors, 11 rooms in the model, each
+    listed as generated; Ctrl+Z takes them all back, Ctrl+Y brings them again), «Ver no 3D» (the BIM's columns and
+    the 3D view as wide as before), a wall's type changed by hand in the model: back on the board it is «alterado à
+    mão», generating again leaves it as it is; «Bloquear». A room deleted: generating asks before taking its elements
+    out of the model, and «Não» touches nothing. The icon again: its tab closed, everything as before.
+    Captured: 661_concepcao_esboco.png, 661_concepcao_regular.png, 661_concepcao_gerado.png, 661_concepcao_3d.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import concept_bim
+    from arqbim.ui import view_tabs
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    win.resize(1280, 740)
+    win.open_view("3d", None)
+    if not win.tree_panel.isVisible():
+        win.set_module("project")
+    pump(400)
+    win.resizeDocks([win.tree_panel], [LEFT_COLUMN], Qt.Orientation.Horizontal)
+    pump(300)
+    mode, bar = win.concept_mode, win.view_bar
+    board, panel, side = mode.canvas, mode.panel, mode.side
+    mode.confirm = lambda _text: True                       # (the questions' windows would stop an automated run)
+    size, width, right = win.size(), canvas.width(), win.props.width()
+    left_before = [d for d in win.left_panels if d.isVisible()]
+    no_tab = view_tabs.CONCEPT not in win.views.keys
+    icon = win.module_bar.widgetForAction(win.module_actions["concept"])
+
+    def census():
+        return tuple(len(doc.ifc.file.by_type(c)) for c in ("IfcWall", "IfcDoor", "IfcSpace"))
+
+    def at_plan(x, y):
+        p = board.to_screen(x, y)
+        return qp(p.x(), p.y())
+
+    def board_click(x, y, modifiers=Qt.KeyboardModifier.NoModifier):
+        move_event(board, at_plan(x, y), Qt.MouseButton.NoButton)
+        QtTest.QTest.mouseClick(board, Qt.MouseButton.LeftButton, modifiers, at_plan(x, y))
+        pump(150)
+
+    def board_drag(a, b, modifiers=Qt.KeyboardModifier.NoModifier):
+        pa, pb = at_plan(*a), at_plan(*b)
+        move_event(board, pa, Qt.MouseButton.NoButton)
+        QtTest.QTest.mousePress(board, Qt.MouseButton.LeftButton, modifiers, pa)
+        for k in range(1, 7):
+            q = QtCore.QPoint(int(round(pa.x() + (pb.x() - pa.x()) * k / 6.0)),
+                              int(round(pa.y() + (pb.y() - pa.y()) * k / 6.0)))
+            move_event(board, q, Qt.MouseButton.LeftButton, modifiers)
+            pump(20)
+        QtTest.QTest.mouseRelease(board, Qt.MouseButton.LeftButton, modifiers, pb)
+        pump(200)
+
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(600)
+    k = win.views.keys.index(view_tabs.CONCEPT) if view_tabs.CONCEPT in win.views.keys else -1
+    opened = k == len(win.views.keys) - 1 and bar.tabText(k) == "Concepção" and \
+        win.views.current() == view_tabs.CONCEPT and bool(bar.tabButton(k, QtWidgets.QTabBar.ButtonPosition.RightSide)
+                                                          or bar.tabButton(k, QtWidgets.QTabBar.ButtonPosition.LeftSide))
+    titles = [w.text() for w in win.context_bar.findChildren(QtWidgets.QLabel)]
+    swapped = mode.active and board.isVisible() and not canvas.isVisible() and panel.isVisible() \
+        and side.isVisible() and not win.props.isVisible() and not any(d.isVisible() for d in win.left_panels) \
+        and win.module_actions["concept"].isChecked() and "Concepção" in titles and mode.tools.isVisible() \
+        and mode.status.isVisible() and not win.view_control.isVisible()
+    fits = panel.minimumSizeHint().width() <= LEFT_COLUMN and side.minimumSizeHint().width() <= right \
+        and abs(panel.width() - LEFT_COLUMN) <= 2 and abs(side.width() - right) <= 2 and win.size() == size
+    check("concepcao_abre_a_aba", no_tab and opened and swapped and fits,
+          "sem_aba={} aberta={} trocou={} cabe={} (esq {}/{} dir {}/{} mín {} e {}) janela {}→{} barra={}".format(
+              no_tab, opened, swapped, fits, panel.width(), LEFT_COLUMN, side.width(), right,
+              panel.minimumSizeHint().width(), side.minimumSizeHint().width(), size, win.size(), titles))
+    # a room of the library: taken in the list, placed with a click on the board
+    item = next(panel.tree.topLevelItem(g).child(c) for g in range(panel.tree.topLevelItemCount())
+                for c in range(panel.tree.topLevelItem(g).childCount())
+                if panel.tree.topLevelItem(g).child(c).data(0, Qt.ItemDataRole.UserRole) == "sala_estar")
+    panel.tree.scrollToItem(item)
+    QtTest.QTest.mouseClick(panel.tree.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                            panel.tree.visualItemRect(item).center())
+    pump(200)
+    in_hand = board.template == "sala_estar" and board.ghost is not None
+    board_click(3.0, 3.0)
+    key_on = QtTest.QTest.keyClick
+    key_on(board, Qt.Key.Key_Escape)
+    pump(150)
+    concept = doc.concept
+    rooms = list(concept.spaces.values())
+    living = rooms[0] if rooms else None
+    placed = len(rooms) == 1 and living.name == "Sala de estar" and living.template == "sala_estar" \
+        and abs(living.x - 3.0) < 0.05 and abs(living.y - 3.0) < 0.05 and living.zone in concept.zones \
+        and concept.zones[living.zone].kind == "social" and board.rooms == [living.uid] \
+        and board.tool == "select" and not board.template and bool(living.rect)
+    check("concepcao_coloca_da_biblioteca", in_hand and placed,
+          "na_mão={} compartimentos={} escolhido={} ferramenta={}".format(
+              in_hand, [(s.name, round(s.x, 2), round(s.y, 2), s.rect) for s in rooms], board.rooms, board.tool))
+    # the same by dragging: a room of the list dropped on the board (that one room: nothing left in hand)
+    kitchen = next(panel.tree.topLevelItem(g).child(c) for g in range(panel.tree.topLevelItemCount())
+                   for c in range(panel.tree.topLevelItem(g).childCount())
+                   if panel.tree.topLevelItem(g).child(c).data(0, Qt.ItemDataRole.UserRole) == "cozinha")
+    carried = panel.tree.mimeData([kitchen])
+    over = board.to_screen(3.0, 9.0)
+    import warnings
+    with warnings.catch_warnings():                         # (Qt calls this constructor an old one; it has no other)
+        warnings.simplefilter("ignore", DeprecationWarning)
+        entering = QtGui.QDragEnterEvent(over.toPoint(), Qt.DropAction.CopyAction, carried,
+                                         Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    board.dragEnterEvent(entering)
+    shown = board.template == "cozinha" and board.ghost is not None and board._hover_point is not None
+    board.dropEvent(QtGui.QDropEvent(over, Qt.DropAction.CopyAction, carried, Qt.MouseButton.LeftButton,
+                                     Qt.KeyboardModifier.NoModifier))
+    pump(200)
+    dropped = [s for s in doc.concept.spaces.values() if s.template == "cozinha"]
+    ok = shown and len(dropped) == 1 and abs(dropped[0].x - 3.0) < 0.3 and abs(dropped[0].y - 9.0) < 0.3 \
+        and board.tool == "select" and not board.template and board.rooms == [dropped[0].uid] \
+        and panel.tree.dragEnabled() and panel.tree.mimeData([panel.tree.topLevelItem(0)]) is None
+    check("concepcao_arrasta_da_biblioteca", ok, "na_tela={} largados={} escolhido={} ferramenta={}".format(
+        shown, [(s.name, round(s.x, 2), round(s.y, 2)) for s in dropped], board.rooms, board.tool))
+    if dropped:
+        mode.run("concept.space.delete", {"uids": [dropped[0].uid]})
+        pump(150)
+    # another drawn with the «Compartimento» tool: the rectangle dragged
+    QtTest.QTest.mouseClick(mode.tools.buttons["room"], Qt.MouseButton.LeftButton)
+    pump(150)
+    board_drag((8.0, 2.0), (11.0, 6.0))                          # (away from the other room's sides, which catch)
+    key_on(board, Qt.Key.Key_Escape)
+    pump(150)
+    concept = doc.concept
+    drawn = next((s for s in concept.spaces.values() if s.uid != living.uid), None)
+    ok = drawn is not None and drawn.rect is not None and abs(drawn.rect[2] - drawn.rect[0] - 3.0) < 0.06 \
+        and abs(drawn.rect[3] - drawn.rect[1] - 4.0) < 0.06 and board.rooms == [drawn.uid]
+    check("concepcao_desenha_compartimento", ok, "desenhado={}".format(drawn.rect if drawn is not None else None))
+    # moved by dragging (Ctrl: no catching of the other's sides), stretched by its east handle, undone
+    box = tuple(drawn.box())
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    board_drag((cx, cy), (cx + 2.0, cy + 1.0), Qt.KeyboardModifier.ControlModifier)
+    moved = tuple(doc.concept.spaces[drawn.uid].box())
+    board_click(cx + 2.0, cy + 1.0)
+    board_drag((moved[2], (moved[1] + moved[3]) / 2.0), (moved[2] + 1.5, (moved[1] + moved[3]) / 2.0),
+               Qt.KeyboardModifier.ControlModifier)
+    wider = tuple(doc.concept.spaces[drawn.uid].box())
+    win.act_undo.trigger()
+    pump(200)
+    back = tuple(doc.concept.spaces[drawn.uid].box())
+    ok = abs(moved[0] - box[0] - 2.0) < 0.06 and abs(moved[1] - box[1] - 1.0) < 0.06 \
+        and abs(wider[2] - moved[2] - 1.5) < 0.06 and abs(wider[0] - moved[0]) < 1e-6 \
+        and all(abs(a - b) < 1e-6 for a, b in zip(back, moved))
+    check("concepcao_move_e_estica", ok, "antes={} movido={} esticado={} desfeito={}".format(
+        [round(v, 2) for v in box], [round(v, 2) for v in moved], [round(v, 2) for v in wider],
+        [round(v, 2) for v in back]))
+    # a relation of access between the two: the tool, one room clicked and then the other
+    QtTest.QTest.mouseClick(mode.tools.buttons["relation"], Qt.MouseButton.LeftButton)
+    pump(150)
+    kind_shown = mode.tools.kind.isVisible()
+    board_click(3.0, 3.0)
+    board_click((moved[0] + moved[2]) / 2.0, (moved[1] + moved[3]) / 2.0)
+    key_on(board, Qt.Key.Key_Escape)
+    pump(200)
+    concept = doc.concept
+    rel = next(iter(concept.relations.values()), None)
+    ok = kind_shown and rel is not None and rel.kind == "access" and {rel.a, rel.b} == {living.uid, drawn.uid} \
+        and board.relation == rel.uid and side.pages.currentIndex() == side.page_of["relation"] \
+        and "Sala de estar" in side.relation_title.text()
+    check("concepcao_relacao", ok, "relação={} escolhida={} página={} título={!r}".format(
+        (rel.kind, rel.a, rel.b) if rel is not None else None, board.relation, side.pages.currentIndex(),
+        side.relation_title.text()))
+    # the right column: the room chosen, its name and its area written
+    board_click(3.0, 3.0)
+    page = side.pages.currentIndex() == side.page_of["room"] and side.room_name.text() == "Sala de estar"
+    side.room_name.setFocus()
+    side.room_name.selectAll()
+    QtTest.QTest.keyClicks(side.room_name, "Sala grande")
+    key_on(side.room_name, Qt.Key.Key_Return)
+    pump(200)
+    field = side.room_edits["target_area"]
+    field.setFocus()
+    field.selectAll()
+    QtTest.QTest.keyClicks(field, "30,5")
+    key_on(field, Qt.Key.Key_Return)
+    pump(200)
+    now = doc.concept.spaces[living.uid]
+    ok = page and now.name == "Sala grande" and abs(now.target_area - 30.5) < 1e-9
+    check("concepcao_propriedades", ok, "página={} nome={!r} área={}".format(page, now.name, now.target_area))
+    # Delete: the room chosen, and its relation with it
+    board.setFocus()
+    board_click((moved[0] + moved[2]) / 2.0, (moved[1] + moved[3]) / 2.0)
+    key_on(board, Qt.Key.Key_Delete)
+    pump(200)
+    ok = list(doc.concept.spaces) == [living.uid] and not doc.concept.relations
+    check("concepcao_apaga", ok, "compartimentos={} relações={}".format(len(doc.concept.spaces),
+                                                                        len(doc.concept.relations)))
+    # the example house: cleared first (asked), the T3 loaded as a sketch
+    mode.act_clear.trigger()
+    pump(200)
+    emptied = not doc.concept.spaces and mode.act_sample.isEnabled()
+    mode.act_sample.trigger()
+    pump(400)
+    concept = doc.concept
+    sketch = len(concept.spaces) == 12 and not any(s.rect for s in concept.spaces.values()) \
+        and "12" in mode.status.text()
+    shot("661_concepcao_esboco.png")
+    check("concepcao_exemplo_t3", emptied and sketch, "limpa={} compartimentos={} rodapé={!r}".format(
+        emptied, len(concept.spaces), mode.status.text()))
+    # a zone moved whole: its rooms chosen by the zones' list, one dragged, all of them moved by as much and what
+    # relates them as it was; Ctrl+Z
+    counts = {z: [s.uid for s in concept.spaces.values() if s.zone == z] for z in concept.zones}
+    zone = max(counts, key=lambda z: len(counts[z]))
+    row = next(panel.zones.topLevelItem(k) for k in range(panel.zones.topLevelItemCount())
+               if panel.zones.topLevelItem(k).data(0, Qt.ItemDataRole.UserRole) == zone)
+    panel.zones.setCurrentItem(row)
+    pump(100)
+    QtTest.QTest.mouseClick(panel.zone_pick, Qt.MouseButton.LeftButton)
+    pump(200)
+    picked = sorted(board.rooms) == sorted(counts[zone]) and len(counts[zone]) >= 3
+    before = {u: (concept.spaces[u].x, concept.spaces[u].y) for u in concept.spaces}
+    related = sorted((r.a, r.b, r.kind) for r in concept.relations.values())
+    grip = concept.spaces[counts[zone][0]]
+    board_drag((grip.x, grip.y), (grip.x + 1.0, grip.y + 0.5), Qt.KeyboardModifier.ControlModifier)
+    now = doc.concept
+    shifts = {u: (round(now.spaces[u].x - before[u][0], 2), round(now.spaces[u].y - before[u][1], 2))
+              for u in before}
+    whole = all((abs(shifts[u][0] - shifts[grip.uid][0]) < 0.011 and abs(shifts[u][1] - shifts[grip.uid][1]) < 0.011)
+                for u in counts[zone]) and abs(shifts[grip.uid][0] - 1.0) < 0.1 \
+        and abs(shifts[grip.uid][1] - 0.5) < 0.1 \
+        and all(shifts[u] == (0.0, 0.0) for u in before if u not in counts[zone]) \
+        and sorted((r.a, r.b, r.kind) for r in now.relations.values()) == related
+    doc.undo()
+    pump(250)
+    back = all(abs(doc.concept.spaces[u].x - before[u][0]) < 1e-6 and abs(doc.concept.spaces[u].y - before[u][1]) < 1e-6
+               for u in before)
+    check("concepcao_move_a_zona", picked and whole and back, "escolhidos={}/{} deslocação={} inteira={} desfeito={}".format(
+        len(board.rooms), len(counts[zone]), shifts.get(grip.uid), whole, back))
+    board.select()
+    mode.act_regularise.trigger()
+    pump(500)
+    concept = doc.concept
+    errors = [i.code for i in mode.issues if i.severity == "error"]
+    ok = all(s.rect for s in concept.spaces.values()) and not errors and side.checks.count() == len(mode.issues)
+    shot("661_concepcao_regular.png")
+    check("concepcao_regulariza", ok, "regulares={}/12 erros={} avisos={} linhas={}".format(
+        sum(1 for s in concept.spaces.values() if s.rect), errors, len(mode.issues), side.checks.count()))
+    # «Gerar BIM»: the walls, the doors and the rooms in the model, each listed; undone and done again
+    before = census()
+    mode.act_generate.trigger()
+    pump(800)
+    made = census()
+    concept = doc.concept
+    listed = side.made.topLevelItemCount()
+    win.act_undo.trigger()
+    pump(500)
+    undone = census()
+    win.act_redo.trigger()
+    pump(500)
+    again = census()
+    ok = before == (0, 0, 0) and made == (17, 11, 11) and listed == len(concept.links) > 30 \
+        and undone == (0, 0, 0) and again == made and mode.active
+    shot("661_concepcao_gerado.png")
+    check("concepcao_gera_bim", ok, "antes={} gerado={} listados={}/{} desfeito={} refeito={} mensagem={!r}".format(
+        before, made, listed, len(concept.links), undone, again, win.last_message))
+    # «Ver no 3D»: the model's view, the BIM's columns as they were — the tab stays
+    mode.act_3d.trigger()
+    pump(800)
+    win.set_view("iso")
+    vp.zoom_extents()
+    pump(600)
+    ok = not mode.active and canvas.isVisible() and not board.isVisible() and win.props.isVisible() \
+        and [d for d in win.left_panels if d.isVisible()] == left_before and abs(canvas.width() - width) <= 2 \
+        and win.size() == size and view_tabs.CONCEPT in win.views.keys and len(doc.objects) >= 17
+    shot("661_concepcao_3d.png")
+    check("concepcao_ver_no_3d", ok, "ativa={} vista_3d={}→{} px janela={}→{} painéis={}".format(
+        mode.active, width, canvas.width(), size, win.size(), [d.objectName() for d in win.left_panels
+                                                              if d.isVisible()]))
+    # a wall's type changed by hand in the model: back on the board it is «alterado à mão»; generating again
+    # leaves it as it is; «Bloquear»
+    wall = next(k for k in doc.concept.links if k.kind == "wall"
+                and concept_bim._key_of_type(k.base.get("type")) == "parede_alv_15")
+    bim_actions.set_type(doc, wall.guid, catalog.BY_KEY["parede_alv_20"])
+    pump(300)
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(600)
+    state = next((s for k, s, _w in mode.known if k.guid == wall.guid), None)
+    row = next((side.made.topLevelItem(r) for r in range(side.made.topLevelItemCount())
+                if side.made.topLevelItem(r).data(0, Qt.ItemDataRole.UserRole) == wall.guid), None)
+    said = row is not None and row.text(1) == "alterado à mão"
+    mode.act_generate.trigger()
+    pump(600)
+    kept = concept_bim._key_of_type(concept_bim._wall_now(doc.ifc, wall.guid)["type"]) == "parede_alv_20" \
+        and census() == made
+    row = next((side.made.topLevelItem(r) for r in range(side.made.topLevelItemCount())
+                if side.made.topLevelItem(r).data(0, Qt.ItemDataRole.UserRole) == wall.guid), None)
+    if row is not None:
+        side.made.clearSelection()
+        row.setSelected(True)
+        pump(100)
+        QtTest.QTest.mouseClick(side.state_buttons["locked"], Qt.MouseButton.LeftButton)
+        pump(300)
+    locked = next((k.state for k in doc.concept.links if k.guid == wall.guid), None) == "locked"
+    check("concepcao_respeita_o_que_foi_alterado", mode.active and state == "manual" and said and kept and locked,
+          "estado={} dito={} mantido={} bloqueado={} mensagem={!r}".format(state, said, kept, locked,
+                                                                         win.last_message))
+    # a generation that would take elements out of the model asks first; «Não»: nothing of the model touched
+    gone = next(s.uid for s in doc.concept.spaces.values() if s.name.startswith("Lavandaria"))
+    mode.run("concept.space.delete", {"uids": [gone]})
+    pump(300)
+    asked = []
+    mode.confirm = lambda text: bool(asked.append(text))
+    revision, mark, there = doc.concept.revision, doc.undo_mark(), census()
+    mode.act_generate.trigger()
+    pump(500)
+    untouched = census() == there == made and doc.concept.revision == revision and doc.undo_mark() == mark
+    mode.confirm = lambda _text: True
+    win.act_undo.trigger()                                  # (the room back in the Concept)
+    pump(400)
+    check("concepcao_cancela_a_geracao", len(asked) == 1 and untouched and gone in doc.concept.spaces,
+          "perguntou={} modelo={}→{} intacto={} compartimento_de_volta={}".format(
+              len(asked), there, census(), untouched, gone in doc.concept.spaces))
+    # the icon again: its tab closed, everything as before
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(600)
+    ok = not mode.active and view_tabs.CONCEPT not in win.views.keys and canvas.isVisible() \
+        and not board.isVisible() and not panel.isVisible() and not side.isVisible() and win.props.isVisible() \
+        and [d for d in win.left_panels if d.isVisible()] == left_before and abs(canvas.width() - width) <= 2 \
+        and win.size() == size and not win.module_actions["concept"].isChecked() and win.view_control.isVisible()
+    check("concepcao_fecha_a_aba", ok, "ativa={} aba={} vista_3d={}→{} px janela={}→{}".format(
+        mode.active, view_tabs.CONCEPT in win.views.keys, width, canvas.width(), size, win.size()))
+    mode.confirm = None
+    doc.modified = False
 
 
 try:
