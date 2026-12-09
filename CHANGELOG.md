@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.669.0 — 2026-12-09
+
+- **Os blocos vinculados desenhados nas folhas do conjunto** (quarto passo do vínculo de projetos, «atualização e
+  acabamento» — ver docs/PLANO-VINCULO-DE-PROJETOS.md). Até aqui os blocos viam-se só no ecrã; agora as vistas do
+  conjunto postas em folha — e o PDF, o DXF e as imagens dessas folhas — desenham-nos também.
+  - **Plantas do conjunto:** cada bloco aparece onde está no terreno (rodado e deslocado), **cortado como na planta
+    dele**: as paredes com as suas camadas e as tramas dos seus materiais, as portas com a folha aberta e o **arco de
+    abertura**, os ambientes com o nome e a área. **Cada bloco é cortado à altura da sua própria planta** — um bloco
+    numa plataforma 1,5 m mais alta é cortado 1,20 m acima do piso dele, não 1,20 m acima do piso do conjunto.
+  - **Alçados, cortes e vistas 3D do conjunto:** os blocos entram com as suas linhas, cortes e sinais de abertura
+    das portas e janelas; **um edifício esconde o que está atrás dele** (do conjunto ou de outro bloco). Os alçados
+    ficam com a largura de todos os edifícios, e as marcas dos alçados na planta ficam à volta de todos.
+  - **No ecrã**, numa planta ou num corte do conjunto, o que se corta dos blocos fica tramado como o do conjunto, e
+    as portas dos blocos têm o arco de abertura.
+  - Um bloco escondido em **Projetos vinculados** (ou com o ficheiro por ler) não se desenha. Quando um bloco é
+    gravado e o conjunto o lê outra vez, as folhas do conjunto acompanham.
+  - **Limites deste passo:** no ecrã, a planta do conjunto ainda corta todos os blocos à altura do pavimento do
+    conjunto (nas folhas cada um já é cortado à sua); falta selecionar um bloco com um clique, pôr as tabelas
+    somadas numa folha e as folhas dos blocos numa aba.
+
 ## 0.668.0 — 2026-12-09
 
 - **As tabelas, os materiais e as áreas dos blocos no conjunto** (pedido do dono: o vínculo com «tabelas e outros

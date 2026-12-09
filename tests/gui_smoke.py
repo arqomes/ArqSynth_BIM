@@ -1066,6 +1066,7 @@ def bim_flow():
     project_link_flow()               # (0.666: um bloco vinculado num conjunto)
     linked_sheets_flow()              # (0.667: as folhas dos blocos no conjunto)
     linked_tables_flow()              # (0.668: as tabelas e as áreas dos blocos no conjunto)
+    linked_drawings_flow()            # (0.669: os blocos nos desenhos e nas folhas do conjunto)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3661,6 +3662,107 @@ def _linked_tables_flow():
           "somadas={} {} {} escrita={} escolha={} {} desfeito={} barra={!r}".format(
               added, walls, rooms, written, chosen, {k: v for k, v in seen.items() if k != "listed"}, back,
               win.last_message))
+
+
+def linked_drawings_flow():
+    with several_projects():
+        _linked_drawings_flow()
+
+
+def _linked_drawings_flow():
+    """0.669 (step 4 of the links: «folhas do conjunto a desenhar os blocos, a planta de cada bloco à sua altura de
+    corte, o arco das portas»): a block — four walls, a door, a room — saved; the set, a wall of its own, links it and
+    turns it a quarter, 20 m away. Its plan on screen: the block's cut hatched, its door's swing drawn; a sheet of the
+    set with its plan and its south elevation: the block's walls cut, its door's swing, «Sala» labelled, the elevation
+    as wide as both buildings; written to PDF; a wall added in the block and saved: the set's sheet follows.
+    Captured: 669_planta_do_conjunto.png, 669_folha_do_conjunto.png."""
+    import dataclasses
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import project_links as links_model
+    from arqbim.model.document import ProjectLinksChange
+    from arqbim.ui import pdf as pdf_writer
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)]
+    walls = []
+    for k in range(4):
+        (x0, y0), (x1, y1) = corners[k], corners[(k + 1) % 4]
+        walls.append(bim_actions.add_wall(doc, np.array((x0, y0, 0.0)), np.array((x1, y1, 0.0)), spec))
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"],
+                            bim_actions.wall_frame(doc, walls[0]), 2.0, 1)
+    bim_actions.add_room(doc, (3.0, 2.0), "Sala")
+    pump(300)
+    path_d = os.path.join(OUT, "bloco_desenhos.ifc")
+    win.save_to(path_d)
+    pump(300)
+    slot_b = win.projects.front
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, -5.0, 0.0)), np.array((10.0, -5.0, 0.0)), spec)
+    pump(300)
+    link = win.link_project(path_d)
+    pump(600)
+    if link is not None:
+        doc.execute(ProjectLinksChange(doc.project_links, [dataclasses.replace(link, origin=(20.0, 0.0, 0.0),
+                                                                                angle=90.0)], "rodar"))
+    pump(600)
+    ground = sorted(doc.storeys(), key=lambda s: s[2])[0][0]
+    win.open_view("plan", ground)
+    pump(600)
+    vp.zoom_extents()
+    pump(500)
+
+    def linked(owner):
+        return isinstance(owner, str) and links_model.split_id(owner) is not None
+
+    hatched = any(linked(o) for o in vp._hatch_parts)
+    swing = any(linked(o) for o in vp._symbol_owner)
+    win.grab().save(os.path.join(OUT, "669_planta_do_conjunto.png"))
+    doc.make_sheets([("Implantação", [("plan", ground), ("elevation", "S")])], "A3", "full")
+    pump(300)
+    sheet = doc.sheets[-1]
+    made = win.make_drawings(sheet.views, fresh=True)
+    plan_d = made.get(win.drawing_key("plan", ground))
+    elev = made.get(win.drawing_key("elevation", "S"))
+    on_paper = plan_d is not None and len(plan_d.cut) > 1 and len(plan_d.symbols) > 0 and \
+        any(r[1] == "Sala" for r in plan_d.rooms)
+    box = elev.bounds() if elev is not None else None
+    wide = box is not None and float(box[1][0] - box[0][0]) > 19.0
+    pages = win._sheet_pages([sheet])
+    path_pdf = os.path.join(OUT, "669_folha_do_conjunto.pdf")
+    if os.path.exists(path_pdf):
+        os.remove(path_pdf)
+    pdf_writer.write_sheets(path_pdf, pages)
+    written = os.path.exists(path_pdf) and pdf_writer.page_count(path_pdf) == 1
+    for path in pdf_writer.write_images(OUT, pages, "png", dpi=100):
+        os.replace(path, os.path.join(OUT, "669_folha_do_conjunto.png"))
+    count = len(plan_d.cut) if plan_d is not None else 0
+    slot_set = win.projects.front
+    win.switch_project(slot_b)                       # the block worked on in its own tab and saved
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, 2.0, 0.0)), np.array((6.0, 2.0, 0.0)), spec)
+    pump(300)
+    time.sleep(0.05)
+    win.save_to(path_d)
+    pump(300)
+    win.switch_project(slot_set)
+    pump(800)
+    again = win.make_drawings(sheet.views).get(win.drawing_key("plan", ground))
+    followed = again is not None and len(again.cut) > count
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("desenhos_dos_blocos", hatched and swing and on_paper and wide and written and followed,
+          "tramado={} arco={} folha={} {} alcado={} {} pdf={} acompanha={} {}->{}".format(
+              hatched, swing, on_paper, None if plan_d is None else (len(plan_d.cut), len(plan_d.symbols),
+                                                                    [r[1] for r in plan_d.rooms]),
+              wide, None if box is None else np.round(box, 2).tolist(), written, followed, count,
+              None if again is None else len(again.cut)))
 
 
 def library_open_flow():

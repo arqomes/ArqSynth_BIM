@@ -3066,6 +3066,7 @@ class Viewport:
         key = (tuple(view), tuple(np.round(n, 6)), round(offset, 6), settings.detail, settings.rule, look,
                settings.scale, catalog.GENERATION, repr(getattr(self.doc, "graphic_style", None)),
                tuple(sorted((settings.elements or {}).items())),             # (0.331: its hatches by element)
+               tuple(sorted((uid, k) for uid, (k, _ids, _b) in self._link_objects.items())),   # (0.669: the blocks)
                frozenset((o.id, id(o.mesh)) for o in objects),
                tuple((owner, np.round(ring, 4).tobytes()) for ring, owner in gaps))
         if key != self._hatch_key:
@@ -3090,7 +3091,44 @@ class Viewport:
             gstyle = styles_model.clean(getattr(self.doc, "graphic_style", None))
             self._hatch_parts = cut_hatches.build(fills, whose, own, gstyle, settings.scale or HATCH_SCALE,
                                                   origin, u, v, n * HATCH_DEPTH, cache=kept["build"])
+            if self._link_objects:
+                self._add_link_hatches(view, n, offset, origin, u, v, settings, look, gstyle)
         self._assemble_cut_hatches()
+
+    def _add_link_hatches(self, view, n, offset, origin, u, v, settings, look, gstyle):
+        """(0.669) The linked blocks' cut hatched in a plan or a section as the set's own (each block with its own
+        materials and layers: model/link_drawings.py) — at the screen's plane (the set's cut: one plane for all, as the
+        batches are clipped); a plan only the block storeys on its storey."""
+        from ..model import cut_hatches, drawings, link_drawings
+        from ..model import project_links as links_model
+        storeys = self.doc.storeys() if self.plan else None
+        for p in link_drawings.placed(self.doc):
+            if p.link.uid not in self._link_objects:
+                continue
+            on = None
+            if self.plan:
+                on = {g for g, s in links_model.storeys_in_set(p.link, storeys).items() if s == view[1]}
+                lowest = min(p.doc.storeys(), key=lambda s: s[2])[0] if p.doc.storeys() else None
+            objects = [o for o in p.doc.objects.values() if link_drawings.shown(p.doc, o, settings)
+                       and (on is None or o.storey in on or (o.storey is None and lowest in on))]
+            if not objects:
+                continue
+            nb, off, ob, ub, vb = p.frame(n, offset, origin, u, v)
+            try:
+                fills, own, whose = drawings.cut_fills(p.doc, objects, nb, off, ob, ub, vb, settings.rule,
+                                                       settings.detail, look)
+            except Exception:                           # noqa: BLE001 (a block's file the cut cannot read: not hatched)
+                continue
+            if not fills:
+                continue
+            built = cut_hatches.build(fills, whose, own, gstyle, settings.scale or HATCH_SCALE, origin, u, v,
+                                      n * HATCH_DEPTH)
+            for owner, arrays in built.items():
+                if owner is not None and owner != cut_hatches.SEAMS:
+                    owner = links_model.element_id(p.link, owner)          # (its element, as the batches name it)
+                before = self._hatch_parts.get(owner)
+                self._hatch_parts[owner] = arrays if before is None else tuple(
+                    b if not len(a) else a if not len(b) else np.concatenate((b, a)) for b, a in zip(before, arrays))
 
     def _cut_hatches_3d(self):
         """(0.491) In the 3D view, what its cuts go through — the Presentation tab's planes, the section box — filled as
@@ -3939,11 +3977,30 @@ class Viewport:
                  and batch.key[1] not in self.hidden_classes
                  and (batch.key[3] is None or batch.key[3] not in self.hidden_phases)]     # (0.606: a phase hidden)
         found = self.doc.plan_symbols(doors) if doors else {}
+        if self._link_objects:                      # (0.669: the linked blocks' doors, their swing too)
+            found = dict(found, **self._link_door_symbols(active))
         if not found:
             return
         segs = np.concatenate(list(found.values()))
         segs[:, :, 2] = self.cut_level() - SYMBOL_DEPTH
         self._show_symbol_lines(segs, found)
+
+    def _link_door_symbols(self, storey):
+        """(0.669) {linked element's id: (K, 2, 3) segments in the set} of the plan symbols of the doors of the blocks'
+        storeys on this storey of the set."""
+        from ..model import link_drawings
+        from ..model import project_links as links_model
+        out = {}
+        storeys = self.doc.storeys()
+        for p in link_drawings.placed(self.doc):
+            if p.link.uid not in self._link_objects:
+                continue
+            on = {g for g, s in links_model.storeys_in_set(p.link, storeys).items() if s == storey}
+            doors = [o.id for o in p.doc.objects.values() if o.is_bim and o.ifc_class == "IfcDoor" and o.storey in on
+                     and o.ifc_class not in self.hidden_classes]
+            for guid, segs in (p.doc.plan_symbols(doors) if doors else {}).items():
+                out[links_model.element_id(p.link, guid)] = p.to_set(np.asarray(segs, dtype=float))
+        return out
 
     def _show_elevation_signs(self):
         """(0.292) In a section or an elevation: the doors' and windows' signs of how they open, on both faces of

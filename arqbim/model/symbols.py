@@ -50,9 +50,15 @@ class Mark:
 
 
 def extent(doc):
-    """(lo, hi) in plan of the building (its IFC elements as shown), or None."""
+    """(lo, hi) in plan of the building (its IFC elements as shown), or None. (0.669) A set's linked blocks in it too:
+    the elevation marks stand round all its buildings."""
     boxes = [o.mesh.bounds() for o in doc.objects.values() if o.is_bim and len(o.mesh.verts)]
     boxes = [b for b in boxes if b is not None]
+    if getattr(doc, "project_links", None):
+        from . import link_drawings
+        more = link_drawings.bounds(doc)
+        if more is not None:
+            boxes.append(more)
     if not boxes:
         return None
     lo = np.min([b[0] for b in boxes], axis=0)

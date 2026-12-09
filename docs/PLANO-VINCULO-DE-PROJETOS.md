@@ -36,6 +36,13 @@ outros parâmetros.»
    linha a linha com a coluna «Bloco», por tipo ou por bloco; as tabelas já feitas em cada bloco, vistas no
    conjunto; exportar; caixas «Tabelas» e «Ambientes e áreas» em cada vínculo.
 4. **Atualização e acabamento**: o que falta da lista do §5.
+   - ~~**Os blocos nas folhas do conjunto**~~ (0.669.0): plantas, cortes, alçados e vistas 3D do conjunto — nas
+     folhas, em PDF, DXF e imagem — desenham os blocos com as suas camadas, tramas, portas com arco e ambientes;
+     cada bloco cortado à altura da planta dele; um edifício esconde o que está atrás; no ecrã da planta, as tramas
+     e os arcos das portas dos blocos.
+   - Selecionar um bloco com um clique na tela.
+   - As tabelas somadas numa folha do conjunto e no painel Tabelas.
+   - As folhas dos blocos numa aba e nos conjuntos de folhas a publicar.
 
 ## 4. Como está feito (para quem programa)
 
@@ -57,6 +64,11 @@ outros parâmetros.»
 - `model/link_tables.py` e `ui/link_tables.py` (0.668): as linhas de uma tabela são as de `schedules.rows` do
   conjunto e do `Document` de cada bloco que a traz, cada uma com o nome do bloco; os materiais vêm das camadas de
   cada elemento (`IfcModel.material_layers`) e do volume da sua forma. Nada se grava no conjunto.
+- `model/link_drawings.py` (0.669): um bloco desenha-se nas vistas do conjunto com o código de desenho de sempre
+  (`drawings._draw`) e o `Document` dele, no plano e no papel do conjunto escritos nas coordenadas do bloco
+  (`Placed.frame`); o resultado junta-se ao desenho do conjunto (`merge`). Numa planta, cada pavimento do bloco
+  corta-se à sua cota mais a altura de corte da planta dele; num corte, alçado ou 3D, os triângulos dos outros
+  edifícios escondem (`_draw(…, others)`). `drawings.plan/section(…, links=False)` desenha só o conjunto.
 
 ## 5. Limites conhecidos (por fazer ou por decidir)
 
@@ -66,12 +78,13 @@ outros parâmetros.»
 - As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas); não se exportam para PNG/SVG nem
   entram nos conjuntos de folhas a publicar. As vistas dessas folhas mostram só o bloco, como no ficheiro dele.
 
-- Uma planta do conjunto corta todos os blocos à mesma altura (a do pavimento do conjunto): um bloco numa
-  plataforma mais alta é cortado mais abaixo do que na planta dele.
-- As portas dos blocos não têm o arco de abertura na planta do conjunto; os elementos dos blocos aparecem com as
-  cores da categoria.
-- As folhas **do conjunto** (as vistas postas em folha, o PDF, o DXF) ainda não desenham os blocos — só o ecrã.
+- **No ecrã**, a planta do conjunto ainda corta todos os blocos à mesma altura (a do pavimento do conjunto): um
+  bloco numa plataforma mais alta é cortado mais abaixo do que na planta dele (ou não aparece, se estiver todo
+  acima do corte). **Nas folhas** (0.669) cada bloco já é cortado à altura da sua planta. No 3D do ecrã os
+  elementos dos blocos aparecem com as cores da categoria.
 - Um bloco não se seleciona com um clique na tela: escolhe-se em «Projetos vinculados».
+- As cotas e as anotações desenhadas num bloco não aparecem nas folhas do conjunto (só a geometria, os ambientes e
+  os símbolos das portas); as do conjunto, sim.
 - Mover com o rato é em planta (X, Y); a cota escreve-se.
 - Vínculos dentro de vínculos (um bloco que por sua vez vincula outro) não se mostram.
 - O programa não vigia a pasta: um bloco gravado noutro computador aparece ao abrir o conjunto, ao voltar a ele
@@ -80,9 +93,10 @@ outros parâmetros.»
 ## 6. Como testar
 
 Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py`,
-`tests/test_link_sheets.py` e `tests/test_link_tables.py`, que usam o código da própria janela para as folhas e
-para exportar) e pelo percurso com o rato na janela real (`project_link_flow`, `linked_sheets_flow` e
-`linked_tables_flow` de `tests/gui_smoke.py`), corrido a 2026-12-09 no Linux do Windows (WSL): os três passam.
+`tests/test_link_sheets.py`, `tests/test_link_tables.py` e `tests/test_link_drawings.py`, que usam o código da
+própria janela para as folhas e para exportar) e pelo percurso na janela real (`project_link_flow`,
+`linked_sheets_flow`, `linked_tables_flow` e `linked_drawings_flow` de `tests/gui_smoke.py`), corrido a 2026-12-09
+no Linux do Windows (WSL): os quatro passam.
 No Windows nativo a janela real não foi conduzida por testes.
 
 ### 6.1 Preparar dois blocos (uma vez)
@@ -167,3 +181,22 @@ No Windows nativo a janela real não foi conduzida por testes.
     dentro da casa. Grave (**Ctrl+S**) e volte à aba do projeto **Conjunto**.
 11. Abra **Tabelas dos blocos**, escolha **Ambientes: quadro de áreas** e «Somado por bloco»: o Bloco A com um
     ambiente e a sua área. (O Bloco B é outro ficheiro: não tem o ambiente.)
+
+### 6.6 Os blocos nas folhas do conjunto (0.669)
+
+1. Com o `Conjunto` aberto (os blocos A e B no sítio, como em 6.2), na barra de ícones da esquerda clique em
+   **Folhas**. Clique com o botão direito em **Folhas (0)** e escolha **Folhas por pavimento…**. Marque **Uma folha
+   com os quatro alçados** e clique em **OK**.
+2. Faça **duplo clique** na folha do pavimento **Térreo**. Na folha veem-se os dois blocos onde estão no terreno, o
+   B rodado: as paredes cortadas com as tramas (tijolo, reboco…), as portas com o **arco de abertura**, e os nomes
+   e áreas dos ambientes, se os blocos os tiverem.
+3. O bloco B está 1,5 m mais alto: na folha aparece cortado como na planta dele (vê-se a porta e as janelas
+   cortadas), e não pelas paredes de baixo.
+4. Feche a folha e faça **duplo clique** na folha dos alçados. Cada alçado tem os dois blocos; onde um fica atrás
+   do outro, as linhas de trás não se veem.
+5. Clique com o botão direito em **Folhas (2)** e escolha **Exportar todas em PDF…**. Abra o PDF: os blocos estão lá,
+   como na folha.
+6. Abra **Inserir ▸ Vincular ▸ Projetos vinculados**, escolha **B — Bloco B** e desmarque **Visível**. Feche. Abra
+   outra vez a folha do Térreo: só o bloco A. Volte a marcar **Visível**.
+7. Carregue em **F4** (planta do ecrã): as paredes cortadas dos blocos têm as tramas e as portas o arco. (No ecrã
+   o bloco B, mais alto, ainda é cortado à altura do conjunto — ver §5.)

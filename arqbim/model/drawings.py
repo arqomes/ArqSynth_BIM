@@ -280,7 +280,7 @@ def _shown(doc, obj, settings):
 
 @material_looks.one_pass()                      # (0.352: each wall's layers read once)
 def _draw(doc, objects, normal, offset, origin, u, v, title, hidden=True, rule=None, detail="fine", look=None,
-          elements=None, covers=(), hidden_phases=None):
+          elements=None, covers=(), hidden_phases=None, others=None):
     """hidden: leave out the edges that something in front hides (the drawing is seen along `normal`).
     covers (0.444): outlines of what covers the walls' jambs but is not among `objects` (a plan's doors drawn by their
     symbols: their linings' pieces) — no finish turned round them.
@@ -289,7 +289,8 @@ def _draw(doc, objects, normal, offset, origin, u, v, title, hidden=True, rule=N
     layers ("fine"). look (0.315): the view's style (view_styles.ViewStyle) — the faces seen painted (shaded or in
     consistent colours, by category or by material), the materials' surface patterns on them, what is cut (each
     material's patterns, the category's, solid, empty); None: lines, as always. elements (0.331): the view's hatches
-    by element (view_templates.Settings.elements), over all those."""
+    by element (view_templates.Settings.elements), over all those. others (0.669): more triangles (T, 3, 3), in
+    `doc`'s coordinates, that hide what is behind them — another building of the set (model/link_drawings.py)."""
     cut, edges, triangles, owners, cut3d = [], [], [], [], []
     n = np.asarray(normal, dtype=float)
     painted = look is not None and look.faces in ("shaded", "consistent")
@@ -349,6 +350,8 @@ def _draw(doc, objects, normal, offset, origin, u, v, title, hidden=True, rule=N
             _surface_of(seen, n, offset, surface)
     edges = np.concatenate(edges) if edges else np.zeros((0, 2, 3))
     occluders = np.concatenate(triangles) if triangles else np.zeros((0, 3, 3))
+    if others is not None and len(others):                       # (0.669: the set's other buildings)
+        occluders = np.concatenate((occluders, np.asarray(others, dtype=float).reshape(-1, 3, 3)))
     if hidden and len(edges):
         lines = drawing2d.hidden_lines_removed(occluders, edges, n, offset, origin, u, v)
     else:
@@ -825,12 +828,13 @@ def _add_dimensions(doc, drawing, view, origin, u, v):
     return drawing
 
 
-def plan(doc, storey, title, cut_height=None, underlay=True):
+def plan(doc, storey, title, cut_height=None, underlay=True, links=True):
     """The plan of `storey` (GlobalId), cut `cut_height` (default: its view's) above its level: its
     elements only — and those of the storeys down to its view depth (0.65) — but those of the
     classes its view hides. Doors with a plan symbol in the IFC (linings, the leaf open, the swing
     arc) are drawn by it, not by their cut. With the dimensions drawn in that plan; its underlay
-    storey in grey; only its crop region; what is cut as its detail level says."""
+    storey in grey; only its crop region; what is cut as its detail level says. (0.669) links: the set's linked
+    blocks on that storey drawn too, each cut at its own plan's height (model/link_drawings.py)."""
     settings = doc.view_settings(("plan", storey))
     cut_height = settings.cut_height if cut_height is None else cut_height
     levels = [(g, z) for g, _n, z in doc.storeys()]
@@ -877,6 +881,13 @@ def plan(doc, storey, title, cut_height=None, underlay=True):
                                                   level + cut_height)
     drawing.escape = escape_lines(doc, storey) if getattr(settings, "escape", False) else []     # (0.624)
     drawing.pipe_sizes = pipe_sizes(doc, storey, settings) if getattr(settings, "pipe_sizes", False) else []  # (0.635)
+    if links and getattr(doc, "project_links", None):        # (0.669: the set's blocks, each cut at its own height)
+        from . import link_drawings
+        link_drawings.add_to_plan(doc, drawing, storey, settings, drawn_look(doc, settings))
+        if drawing.contours:                                 # (the terrain's lines under the blocks hidden)
+            drawing.contours = terrain_contours(doc, [o for o in objects if o.ifc_class == TERRAIN_CLASS],
+                                                level + cut_height, drawing._occluders, -(level + cut_height),
+                                                origin, u, v)
     if settings.crop is not None:
         drawing = crop(drawing, settings.crop)
     if underlay and settings.underlay in ("below", "above"):
@@ -1136,7 +1147,7 @@ def underlay_storey(doc, storey, which):
 def underlay_lines(doc, storey, bounds=None):
     """The plan of `storey` as plain lines (its cut outlines and what it sees), for another plan's
     underlay — inside `bounds` (lowest, highest corner) when given."""
-    other = plan(doc, storey, "", underlay=False)
+    other = plan(doc, storey, "", underlay=False, links=False)
     segs = [other.lines.reshape(-1, 2, 2)] if len(other.lines) else []
     for ring in other.cut if other.outline is None else other.outline:     # (0.320: joined, no line between walls)
         ring = np.asarray(ring, dtype=float)
@@ -1266,9 +1277,10 @@ def detail_drawing(doc, uid, title):
     return out
 
 
-def section(doc, point, normal, title, view=None):
+def section(doc, point, normal, title, view=None, links=True):
     """The section through `point` looking along `normal` (horizontal): every storey, heights
-    as they are (the drawing's 0 is the model's 0). view: its key, for its dimensions."""
+    as they are (the drawing's 0 is the model's 0). view: its key, for its dimensions. (0.669) links: the set's
+    linked blocks cut and seen too, each building hiding what is behind it (model/link_drawings.py)."""
     n = np.asarray(normal, dtype=float)
     n = n / np.linalg.norm(n)
     right = np.cross(n, (0.0, 0.0, 1.0))                            # to the right when looking along n
@@ -1277,16 +1289,38 @@ def section(doc, point, normal, title, view=None):
     origin = np.array((point[0], point[1], 0.0))
     offset = float(n @ np.asarray(point, dtype=float))
     up = np.array((0.0, 0.0, 1.0))
+    look = drawn_look(doc, settings)
+    parts = _link_parts(doc, settings, n, offset) if links else []
     drawing = _draw(doc, objects, n, offset, origin, right, up, title, rule=settings.rule, detail=settings.detail,
-                    look=drawn_look(doc, settings), elements=settings.elements)
+                    look=look, elements=settings.elements, others=_link_others(parts))
     phase_legend(doc, objects, settings.rule, drawing)          # (0.607)
     drawing.symbols = opening_signs(doc, objects, n, offset, origin, right, up, drawing._occluders)   # (0.292)
+    if parts:                                                   # (0.669: the set's blocks)
+        from . import link_drawings
+        link_drawings.add_to_view(doc, drawing, parts, link_drawings.triangles(objects, n, offset), n, offset,
+                                  origin, right, up, settings, look)
     drawing.levels = marks_model.level_marks(doc)                   # (its storeys' levels, 0.121)
     if settings.levels and len(settings.levels) == 2:               # (0.464: their ends where a hand put them)
         drawing.level_ends = tuple(float(c) for c in settings.levels)
     drawing.images = facade_images(doc, n, float(n @ np.asarray(point, dtype=float)), origin, right,
                                    np.array((0.0, 0.0, 1.0)))      # (the photos on its facades, 0.208)
     return _add_dimensions(doc, drawing, view, origin, right, np.array((0.0, 0.0, 1.0)))
+
+
+def _link_parts(doc, settings, n, offset):
+    """(0.669) The set's linked blocks in a section / elevation / 3D view (link_drawings.view_parts), or []."""
+    if not getattr(doc, "project_links", None):
+        return []
+    from . import link_drawings
+    return link_drawings.view_parts(doc, settings, n, offset)
+
+
+def _link_others(parts):
+    """(0.669) The blocks' triangles that hide the set's own lines, or None."""
+    if not parts:
+        return None
+    from . import link_drawings
+    return link_drawings.others_for(parts, None, None)
 
 
 def opening_signs(doc, objects, normal, offset, origin, u, v, occluders=None):
@@ -1319,6 +1353,11 @@ def elevation_plane(doc, side):
     model (nothing is cut), looking at its centre from that side. None if there is no model."""
     boxes = [o.mesh.bounds() for o in doc.objects.values() if o.is_bim]
     boxes = [b for b in boxes if b is not None]
+    if getattr(doc, "project_links", None):                     # (0.669: behind the set's blocks too)
+        from . import link_drawings
+        more = link_drawings.bounds(doc)
+        if more is not None:
+            boxes.append(more)
     if not boxes:
         return None
     lo = np.min([b[0] for b in boxes], axis=0)
@@ -1357,6 +1396,11 @@ def view3d_drawing(doc, uid, title):
     settings = doc.view_settings(("3d", uid) if uid else ("3d",))
     objects = [o for o in doc.objects.values() if o.is_bim and _shown(doc, o, settings)]
     boxes = [o.mesh.bounds() for o in objects if o.mesh.bounds() is not None]
+    if getattr(doc, "project_links", None):                     # (0.669: the set's blocks in it too)
+        from . import link_drawings
+        more = link_drawings.bounds(doc)
+        if more is not None:
+            boxes.append(more)
     if not boxes:
         return Drawing(title)
     lo = np.min([b[0] for b in boxes], axis=0)
@@ -1364,8 +1408,14 @@ def view3d_drawing(doc, uid, title):
     centre, radius = (lo + hi) / 2, float(np.linalg.norm(hi - lo)) / 2
     # (0.315) its view style painted on paper — the usual looks (shaded, hidden lines…) as always, in lines
     look = drawn_look(doc, settings, settings.style if settings.style not in PLAIN_LOOKS else "")
-    drawing = _draw(doc, objects, n, float(n @ centre) - radius - 1.0, centre, right, up, title, detail="coarse",
-                    look=look, elements=settings.elements)
+    offset = float(n @ centre) - radius - 1.0
+    parts = _link_parts(doc, settings, n, offset)
+    drawing = _draw(doc, objects, n, offset, centre, right, up, title, detail="coarse",
+                    look=look, elements=settings.elements, others=_link_others(parts))
+    if parts:                                                   # (0.669: the set's blocks)
+        from . import link_drawings
+        link_drawings.add_to_view(doc, drawing, parts, link_drawings.triangles(objects, n, offset), n, offset,
+                                  centre, right, up, settings, look, signs=False, detail="coarse")
     drawing.cut, drawing.fills, drawing.hatch, drawing.outline = [], [], [], []   # (nothing is cut: the plane is
     #                                                                               behind all)
     return drawing
