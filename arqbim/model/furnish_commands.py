@@ -129,8 +129,8 @@ def _m(value):
                                "default": layouts.DEFAULT_OBJECTIVE},
                  "bedroom": {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto"}})
 def _rooms(doc, p, context):
-    """Each room (these, those of these storeys, or all) furnished with the programme of its use — today bedrooms
-    and home offices —, the pieces placed where their use, the doors, the windows and the ways through allow, in one
+    """Each room (these, those of these storeys, or all) furnished with the programme of its use — today bedrooms,
+    living and dining rooms and home offices —, the pieces placed where their use, the doors, the windows and the ways through allow, in one
     undo step. What the architect placed or moved stays and counts; what the program placed before and would place
     the same stays the element it is. A room whose use has no programme yet is said, not furnished."""
     facts, rooms = _asked(doc, p)
@@ -140,12 +140,14 @@ def _rooms(doc, p, context):
     profile = objs.PROFILES[p["profile"]]
     levels = {g: z for g, _n, z in doc.storeys()}
     told, changes, without = [], [], []
+    from . import program_rules                         # (0.678) a home with a dining room: its living room has
+    dining = "refeicoes" in set(program_rules.room_uses(doc, facts).values())     # no dining table of its own
     for guid in rooms:
         room = furnish.read_room(doc, guid, facts, known)
         if room is None:
             continue
         fact = facts.rooms[guid]
-        programme, why = programs.for_room(room.use, room.name, room.area, p["bedroom"], own)
+        programme, why = programs.for_room(room.use, room.name, room.area, p["bedroom"], own, dining)
         if programme is None:
             without.append({"room": guid, "name": room.name, "use": room.use})
             continue

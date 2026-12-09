@@ -29574,6 +29574,7 @@ def automation_flow():
           "recolhido={} navegador={} janela={}→{}".format(folded, win.tree_panel.isVisible(), size, win.size()))
     automation_rooms_part(panel)                            # (0.675)
     automation_furnish_part(panel)                          # (0.677)
+    automation_living_part(panel)                           # (0.678) automacao: salas
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29767,6 +29768,94 @@ def automation_furnish_part(panel):
         pump(250)
     check("automacao_mobilar_desfaz", furniture() == [] and win.size() == size,
           "mobília={} janela={}→{}".format(furniture(), size, win.size()))
+    win.set_module("project")
+    pump(300)
+
+
+def automation_living_part(panel):
+    """0.678 — (in automation_flow) a living room from the automation panel: 6,00 × 4,00 inside, its door and a
+    window, no dining room in the project; «Mobilar os compartimentos» says «Sala de estar e jantar» and places
+    the sofa with its coffee table, the TV unit turned to the sofa on its axis, and the dining table with its six
+    chairs — every piece inside the room, none in the door's swing, the strip between the sofa and the TV free —,
+    one undo step; «Verificar circulação e colisões» on what was made: nothing broken (a chair under the edge of
+    its table is not a collision); again: nothing doubled. Captured: 678_automacao_mobilar_sala.png."""
+    from shapely.geometry import Polygon
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import furnish as furnish_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (6.2, 0.0, 0.0), (6.2, 4.2, 0.0),
+                                                                   (0.0, 4.2, 0.0))],
+                                      catalog.BY_KEY["parede_alv_20"])
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_150"], frame, frame.x0 + 2.2, -1)
+    room = bim_actions.add_room(doc, (3.1, 2.1), "Sala")
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    panel.choose("native:mobilar")
+    pump(200)
+    mark = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    read = furnish_model.read_room(doc, room)
+    at = {}
+    for i in read.items:
+        at.setdefault(i.piece or "?", []).append(i)
+    count = {k: len(v) for k, v in sorted(at.items())}
+    floor = read.polygon.buffer(0.006)
+    swing = Polygon([(0.4, 0.1), (1.2, 0.1), (1.2, 0.9), (0.4, 0.9)])
+    inside = all(Polygon(i.ring).difference(floor).area < 1e-6 for i in read.items)
+    off_door = all(Polygon(i.ring).intersection(swing).area < 1e-3 for i in read.items)
+    faces = between = False
+    if "sofa_3" in at and "movel_tv" in at and "mesa_centro" in at:
+        sofa, tv, low = at["sofa_3"][0], at["movel_tv"][0], at["mesa_centro"][0]
+        a = math.radians(sofa.angle)
+        front, across = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
+        v = (tv.x - sofa.x, tv.y - sofa.y)
+        far = v[0] * front[0] + v[1] * front[1]
+        faces = (round((tv.angle - sofa.angle) % 360.0) == 180 and abs(v[0] * across[0] + v[1] * across[1]) < 0.13
+                 and 1.8 < far < 6.0)
+        # the strip between the coffee table and the TV, 90 cm wide: nothing in it
+        near = sofa.size[1] / 2 + 0.45 + low.size[1] + 0.05
+        strip = Polygon([(sofa.x + front[0] * d + across[0] * k * 0.45, sofa.y + front[1] * d + across[1] * k * 0.45)
+                         for d, k in ((near, -1), (near, 1), (far - tv.size[1] / 2 - 0.02, 1),
+                                      (far - tv.size[1] / 2 - 0.02, -1))])
+        between = all(Polygon(i.ring).intersection(strip).area < 1.1e-3 for i in read.items)
+    drawn = all(doc.get(i.key) is not None and doc.get(i.key).mesh is not None for i in read.items)
+    shot("678_automacao_mobilar_sala.png")
+    check("automacao_mobila_a_sala",
+          ran is not None and ran.state == "done" and doc.undo_mark() == mark + 1
+          and [count.get(k, 0) for k in ("sofa_3", "mesa_centro", "movel_tv", "mesa_jantar_6", "cadeira")]
+          == [1, 1, 1, 1, 6] and inside and off_door and faces and between and drawn
+          and "Sala (Sala de estar e jantar)" in said and win.size() == size,
+          "estado={} um_passo={} peças={} dentro={} fora_da_porta={} tv_de_frente={} faixa_livre={} desenhada={} "
+          "janela={}→{} dito={!r}".format(getattr(ran, "state", None), doc.undo_mark() - mark, count, inside,
+                                          off_door, faces, between, drawn, size, win.size(), said[:260]))
+    before = sorted(i.key for i in read.items)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(900)
+    again = sorted(i.key for i in furnish_model.read_room(doc, room).items)
+    check("automacao_mobilar_a_sala_outra_vez_nao_duplica", again == before and doc.undo_mark() == mark + 1,
+          "os_mesmos={} desfazer={}→{}".format(again == before, mark + 1, doc.undo_mark()))
+    panel.choose("native:verificar_mobiliario")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(700)
+    checked = panel.result.toPlainText()
+    check("automacao_verifica_a_sala", panel.last_run.state == "done" and "0 problema(s)" in checked,
+          "estado={} dito={!r}".format(panel.last_run.state, checked[:240]))
+    while doc.undo_mark() > mark:
+        win.act_undo.trigger()
+        pump(250)
     win.set_module("project")
     pump(300)
 

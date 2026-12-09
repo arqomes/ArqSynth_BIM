@@ -18,6 +18,17 @@ ROLES = ("programme", "recommended", "optional")
 GAP = 0.02                      # m: between a bed and its bedside table
 TUCK = 0.15                     # m: a chair this far under its desk
 DOUBLE_FROM = 10.5              # m²: a bedroom this large is furnished as a double one when its name does not say
+# (0.678) living and dining rooms
+SOFA_TABLE = objs.SOFA_FRONT    # m: between a sofa and its coffee table (the legs of who sits)
+VIEW_LEAST, VIEW_MOST = 1.80, 4.50      # m: from a sofa's front to the TV it faces
+VIEW_BEST = 3.00                # m: …and the distance preferred
+VIEW_OFF = 0.60                 # m: how far off the sofa's axis the TV's middle may be
+VIEW_TURN = 20.0                # degrees: how far from squarely facing it
+VIEW_WIDTH = 1.00               # m: the strip between them kept clear (nothing stands between a sofa and its TV)
+ARMCHAIR_GAP = 0.45             # m: between an armchair and the coffee table it is turned to
+COMMON_FROM = 18.0              # m²: a living room this large, in a home with no dining room, has the dining table too
+DINING_MOST = 30.0              # m²: a dining room larger than this is not a home's (a canteen: no programme yet)
+RELATIONS = ("facing", "at")
 PREFS = ("not_door_wall", "away_door", "near_door", "centred", "corner", "not_window_wall", "near_window",
          "long_wall")
 
@@ -156,6 +167,50 @@ def single(library, key, prefs=(), wall=None):
                     wall=wall or obj.wall)
 
 
+def sofa(library, key, table=True, prefs=()):
+    """(0.678) A sofa, its back to a wall, with its coffee table SOFA_TABLE in front of it."""
+    obj = library.get(key)
+    parts = [Part(key, "sofa")]
+    names = obj.names
+    if table:
+        low = library.get("mesa_centro")
+        parts.append(Part("mesa_centro", "mesa_centro", 0.0, -obj.size[1] / 2 - SOFA_TABLE - low.size[1] / 2))
+        names = (obj.names[0] + " + mesa de centro", obj.names[1] + " + coffee table")
+    return _centred(key + ("+mesa" if table else ""), parts, library, prefs=tuple(prefs), names=names)
+
+
+def dining(library, key, ends=True, wall=False, prefs=()):
+    """(0.678) A dining table with its chairs tucked TUCK under it: two at each long side and, with `ends`, one at
+    each end (1,80 m: 6 seats; 1,20 m without ends: 4). `wall`: a long side against a wall — two chairs at the
+    other and one at each end (4 seats)."""
+    obj, chair = library.get(key), library.get("cadeira")
+    w, d, _h = obj.size
+    cd = chair.size[1]
+    parts = [Part(key, "mesa", mode=1 if wall else 0)]
+    out = d / 2 + cd / 2 - TUCK
+    for k, x in enumerate((-w / 4, w / 4)):
+        parts.append(Part("cadeira", "cadeira_f{}".format(k + 1), x, -out, 180.0))
+        if not wall:
+            parts.append(Part("cadeira", "cadeira_t{}".format(k + 1), x, out, 0.0))
+    if ends or wall:
+        at = w / 2 + cd / 2 - TUCK
+        parts.append(Part("cadeira", "cadeira_e", -at, 0.0, 90.0))
+        parts.append(Part("cadeira", "cadeira_d", at, 0.0, 270.0))
+    seats = len(parts) - 1
+    tag = "{}+{}{}".format(key, seats, "p" if wall else "")
+    names = ("Mesa de jantar com {} cadeiras{}".format(seats, " (encostada)" if wall else ""),
+             "Dining table with {} chairs{}".format(seats, " (against a wall)" if wall else ""))
+    return _centred(tag, parts, library, prefs=tuple(prefs), names=names, wall="back" if wall else "free")
+
+
+def armchair_spots(library):
+    """Where an armchair stands by a sofa, in the sofa's frame: at either end of the coffee table, turned to it."""
+    seat, low, long_ = library.get("poltrona"), library.get("mesa_centro"), library.get("sofa_3")
+    x = low.size[0] / 2 + ARMCHAIR_GAP + seat.size[1] / 2
+    y = -(long_.size[1] / 2 + SOFA_TABLE + max(low.size[1], seat.size[0]) / 2)
+    return ((-x, y, 90.0), (x, y, 270.0))
+
+
 # ---------------------------------------------------------------- the programmes
 
 @dataclass(frozen=True)
@@ -165,6 +220,21 @@ class Need:
     category: str               # the objects' category that meets it when one is already in the room
     units: tuple                # the alternatives, the preferred first
     names: tuple = ("", "")
+    relations: tuple = ()       # (Relation, …): where it stands by another piece of the room
+
+
+@dataclass(frozen=True)
+class Relation:
+    """(0.678) How a need stands by another piece: "facing" — in front of it, turned to it, between `least` and
+    `most` from its front, its middle no more than `off` from the other's axis, the strip between them kept clear;
+    "at" — at one of these spots of the other's own frame ((dx, dy, angle), …: an armchair by a sofa). With no
+    piece of that category in the room, the need is placed as any other."""
+    kind: str                   # RELATIONS
+    category: str               # the other piece's category ("sofa")
+    least: float = 0.0
+    most: float = 0.0
+    off: float = 0.0
+    spots: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -180,6 +250,9 @@ _BED = (("not_door_wall", 1.0), ("not_window_wall", 0.8), ("away_door", 0.5))
 _WARDROBE = (("corner", 1.0), ("not_window_wall", 0.6), ("near_door", 0.4))
 _DESK = (("near_window", 1.0), ("corner", 0.3))
 _SHELF = (("corner", 0.8), ("not_window_wall", 0.6))
+_SOFA = (("long_wall", 0.8), ("not_door_wall", 0.8), ("centred", 0.5), ("away_door", 0.4), ("not_window_wall", 0.3))
+_PLANT = (("corner", 1.0), ("near_window", 0.6))
+_TABLE_WALL = (("not_door_wall", 1.0), ("centred", 0.5), ("near_window", 0.3))
 
 
 def own(library=None):
@@ -195,7 +268,25 @@ def own(library=None):
     shelf = (single(lib, "estante", _SHELF),)
     n_bed, n_wardrobe = ("Cama", "Bed"), ("Roupeiro", "Wardrobe")
     n_desk, n_shelf = ("Secretária", "Desk"), ("Estante", "Bookcase")
+    # (0.678) the living room: the sofa with its coffee table, the TV in front of it, an armchair at the table's
+    # end; the dining room: the table with its chairs — both in a living room large enough, with no dining room
+    seat = Need("sofa", "programme", "sofa",
+                (sofa(lib, "sofa_3", True, _SOFA), sofa(lib, "sofa_2", True, _SOFA), sofa(lib, "sofa_3", False, _SOFA),
+                 sofa(lib, "sofa_2", False, _SOFA)), ("Sofá", "Sofa"))
+    tv = Need("tv", "recommended", "tv", (single(lib, "movel_tv"),), ("Móvel de TV", "TV unit"),
+              (Relation("facing", "sofa", VIEW_LEAST, VIEW_MOST, VIEW_OFF),))
+    armchair = Need("poltrona", "optional", "armchair", (single(lib, "poltrona"),), ("Poltrona", "Armchair"),
+                    (Relation("at", "sofa", spots=armchair_spots(lib)),))
+    plant = Need("planta", "optional", "plant", (single(lib, "planta", _PLANT, wall="back"),), ("Planta", "Plant"))
+    books = Need("estante", "optional", "shelf", shelf, n_shelf)
+    table = Need("mesa", "programme", "dining_table",
+                 (dining(lib, "mesa_jantar_6"), dining(lib, "mesa_jantar_4", ends=False),
+                  dining(lib, "mesa_jantar_4", wall=True, prefs=_TABLE_WALL)), ("Mesa de jantar", "Dining table"))
     found = (
+        Programme("sala_estar", ("Sala de estar", "Living room"), "estar", (seat, tv, armchair, books, plant)),
+        Programme("sala_comum", ("Sala de estar e jantar", "Living and dining room"), "estar",
+                  (seat, table, tv, armchair, books, plant)),
+        Programme("sala_jantar", ("Sala de jantar", "Dining room"), "refeicoes", (table, plant)),
         Programme("quarto_casal", ("Quarto de casal", "Double bedroom"), "quarto", (
             Need("cama", "programme", "bed", double, n_bed),
             Need("roupeiro", "programme", "wardrobe", wide, n_wardrobe),
@@ -213,12 +304,16 @@ def own(library=None):
 
 _DOUBLE_WORDS = ("casal", "suite", "suíte", "principal", "master", "double")
 _SINGLE_WORDS = ("individual", "solteiro", "single", "criança", "crianca", "filho", "filha", "hóspede", "hospede")
+_DINING_WORDS = ("jantar", "refeiç", "refeic", "comum", "dining")
+_RULED = ("quarto_casal", "quarto_individual", "sala_estar", "sala_comum", "sala_jantar")   # (chosen by the rules here)
 
 
-def for_room(use, name="", area=0.0, bedroom="auto", programmes=None):
+def for_room(use, name="", area=0.0, bedroom="auto", programmes=None, dining_elsewhere=False):
     """The programme a room of this use is furnished with: (Programme or None, why — a code for the words). A
     bedroom: as its name says (casal, suite; individual, solteiro), else by its area (DOUBLE_FROM), unless
-    `bedroom` says ("casal" / "individual")."""
+    `bedroom` says ("casal" / "individual"). (0.678) A living room: with the dining table too when its name says
+    so (jantar, comum), or when it is COMMON_FROM or more and the home has no dining room (`dining_elsewhere`
+    False). A dining room: a home's (up to DINING_MOST; a canteen has no programme yet)."""
     found = programmes or own()
     words = " {} ".format((name or "").lower())
     for programme in found.values():                    # (a programme made for rooms called so: the user's own)
@@ -234,9 +329,20 @@ def for_room(use, name="", area=0.0, bedroom="auto", programmes=None):
         return found.get("quarto_casal" if area >= DOUBLE_FROM - 1e-9 else "quarto_individual"), "area"
     chosen = None                                       # (the last one of the use: the user's over the program's)
     for programme in found.values():
-        if programme.use == use and not programme.match and not programme.key.startswith("quarto_"):
+        if programme.use == use and not programme.match and programme.key not in _RULED:
             chosen = programme
-    return (chosen, "use") if chosen is not None else (None, "none")
+    if chosen is not None:
+        return chosen, "use"
+    if use == "estar":
+        if any(w in words for w in _DINING_WORDS) and "sala_comum" in found:
+            return found["sala_comum"], "name"
+        if not dining_elsewhere and area >= COMMON_FROM - 1e-9 and "sala_comum" in found:
+            return found["sala_comum"], "area"
+        if "sala_estar" in found:
+            return found["sala_estar"], "use"
+    if use == "refeicoes" and area <= DINING_MOST + 1e-9 and "sala_jantar" in found:
+        return found["sala_jantar"], "use"
+    return None, "none"
 
 
 # ---------------------------------------------------------------- the user's own programmes
@@ -263,6 +369,14 @@ def _unit_of(raw, library):
         return wardrobe(library, float(raw["width"]), prefs)
     if kind == "desk":
         return desk(library, prefs)
+    if kind == "sofa":
+        if library.get(raw.get("object")) is None:
+            raise ValueError("unknown object: {!r}".format(raw.get("object")))
+        return sofa(library, raw["object"], bool(raw.get("table", True)), prefs)
+    if kind == "dining":
+        if library.get(raw.get("object")) is None:
+            raise ValueError("unknown object: {!r}".format(raw.get("object")))
+        return dining(library, raw["object"], bool(raw.get("ends", True)), bool(raw.get("wall", False)), prefs)
     key = raw.get("object")
     if library.get(key) is None:
         raise ValueError("unknown object: {!r}".format(key))
@@ -298,7 +412,17 @@ def from_dict(data, library=None, base=None):
                     raise ValueError("a need has its slot and at least one unit")
                 names = tuple(need.get("names") or (need["slot"], need["slot"]))
                 category = need.get("category") or lib.get(units[0].parts[0].obj).category
-                needs.append(Need(str(need["slot"]), role, str(category), units, (names + names)[:2]))
+                relations = []
+                for rel in need.get("relations") or ():
+                    if rel.get("kind") not in RELATIONS or not rel.get("category"):
+                        raise ValueError("a relation has its kind ({}) and the other's category".format(
+                            ", ".join(RELATIONS)))
+                    relations.append(Relation(
+                        rel["kind"], str(rel["category"]), float(rel.get("least", VIEW_LEAST)),
+                        float(rel.get("most", VIEW_MOST)), float(rel.get("off", VIEW_OFF)),
+                        tuple((float(s[0]), float(s[1]), float(s[2])) for s in rel.get("spots") or ())))
+                needs.append(Need(str(need["slot"]), role, str(category), units, (names + names)[:2],
+                                  tuple(relations)))
             if not needs:
                 raise ValueError("a programme has at least one need")
             names = tuple(raw.get("names") or (key, key))

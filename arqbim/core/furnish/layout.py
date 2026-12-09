@@ -10,8 +10,11 @@ arrangements are then scored, each criterion kept with its figure so the choice 
 import math
 from dataclasses import dataclass, field
 
+from . import envelopes
 from . import flow as flows
+from . import programs
 from . import scene as scenes
+from .envelopes import Envelope
 
 STEP = 0.25                     # m: a unit tried every this much along a side
 BEAMS = (3, 8, 24)              # places tried for each alternative of a need: few, then more when nothing is found
@@ -26,12 +29,15 @@ AGAINST = 0.25                  # what each thing that counts against a place ta
 DEAD = "dead"                   # a strip beside a unit too narrow to stand in
 DEAD_AREA = 0.05                # m²: a strip smaller than this is a joint, not a strip
 DEAD_SHARE = 0.5                # …and dead when more than this much of it is out of everyone's way
+CLEAR_ROUND = 1.20              # m: a free-standing unit with this much floor all round it is as well placed as can be
 
 OBJECTIVES = {                  # what each asks for most: the criteria's weights
-    "balanced": {"circulation": 0.25, "free": 0.20, "places": 0.30, "windows": 0.10, "extras": 0.10, "wanted": 0.05},
+    "balanced": {"circulation": 0.25, "free": 0.20, "places": 0.30, "windows": 0.10, "extras": 0.10, "wanted": 0.05,
+                 "relations": 0.20},
     "circulation": {"circulation": 0.50, "free": 0.20, "places": 0.15, "windows": 0.05, "extras": 0.05,
-                    "wanted": 0.05},
-    "free": {"circulation": 0.20, "free": 0.50, "places": 0.15, "windows": 0.10, "extras": 0.0, "wanted": 0.05},
+                    "wanted": 0.05, "relations": 0.15},
+    "free": {"circulation": 0.20, "free": 0.50, "places": 0.15, "windows": 0.10, "extras": 0.0, "wanted": 0.05,
+             "relations": 0.15},
 }
 DEFAULT_OBJECTIVE = "balanced"
 
@@ -170,46 +176,164 @@ def dead_gaps(scene, thing, standing, width, depth):
     return dead
 
 
+def _front(angle):
+    """The way a piece turned `angle` degrees faces (its front is its −y), and its own x."""
+    a = math.radians(angle)
+    return (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
+
+
+def anchor_of(scene, standing, category):
+    """(0.678) The piece of a category among what stands — the one a relation is to: (x, y, angle, width, depth,
+    the hull of the unit it is part of), or None."""
+    for s in standing:
+        if s.unit is not None:
+            for _part, obj, (px, py), angle, (w, d, _h) in s.unit.places(scene.library, s.x, s.y, s.angle):
+                if obj.category == category:
+                    return (px, py, angle, w, d, s.hull)
+        elif s.item is not None and s.item.piece and s.item.size is not None:
+            obj = scene.library.get(s.item.piece)
+            if obj is not None and obj.category == category:
+                return (s.item.x, s.item.y, s.item.angle, s.item.size[0], s.item.size[1], s.hull)
+    return None
+
+
+def _facing(scene, relation, anchor, thing, width, depth):
+    """Whether a thing stands in front of the piece it is to face, turned to it: (how well 0…1, the strip between
+    them — to be kept clear), or None."""
+    from shapely.geometry import MultiPoint
+    ax, ay, a_angle, _aw, ad, hull = anchor
+    f, x_dir = _front(a_angle)
+    g, tx_dir = _front(thing.angle)
+    if f[0] * g[0] + f[1] * g[1] > -math.cos(math.radians(programs.VIEW_TURN)):
+        return None                                     # (not turned to it)
+    c = (ax + f[0] * ad / 2.0, ay + f[1] * ad / 2.0)                    # (the middle of the other's front)
+    t = (thing.x + g[0] * depth / 2.0, thing.y + g[1] * depth / 2.0)   # (…and of its own)
+    v = (t[0] - c[0], t[1] - c[1])
+    along = v[0] * f[0] + v[1] * f[1]
+    aside = v[0] * x_dir[0] + v[1] * x_dir[1]
+    if not relation.least - 1e-6 <= along <= relation.most + 1e-6 or abs(aside) > relation.off + 1e-6:
+        return None
+    # the strip between them, from what stands in front of the other (its coffee table) to this one
+    parts = [] if hull is None else [hull] if hull.geom_type == "Polygon" else list(getattr(hull, "geoms", ()))
+    reach = max(((px - ax) * f[0] + (py - ay) * f[1] for part in parts for px, py in part.exterior.coords),
+                default=ad / 2.0)
+    start = min(max(reach - ad / 2.0, 0.0) + 0.02, along)
+    half = min(programs.VIEW_WIDTH, width) / 2.0
+    near = (c[0] + f[0] * start, c[1] + f[1] * start)
+    strip = MultiPoint([(near[0] - x_dir[0] * half, near[1] - x_dir[1] * half),
+                        (near[0] + x_dir[0] * half, near[1] + x_dir[1] * half),
+                        (t[0] - tx_dir[0] * half, t[1] - tx_dir[1] * half),
+                        (t[0] + tx_dir[0] * half, t[1] + tx_dir[1] * half)]).convex_hull
+    centred = 1.0 - abs(aside) / max(relation.off, 1e-6)
+    far = 1.0 - min(abs(along - programs.VIEW_BEST) / max(relation.most - relation.least, 1e-6), 1.0)
+    return 0.7 * centred + 0.3 * far, (strip if strip.geom_type == "Polygon" and strip.area > 1e-3 else None)
+
+
+def _related(scene, need, thing, standing, width, depth):
+    """A thing against its need's "facing" relations: None — it will not do —, or how well it does (0…1; 1.0 with
+    no relation to anything in the room). The strip to keep clear is added to what the thing needs round it."""
+    score = 1.0
+    for relation in getattr(need, "relations", ()) or ():
+        if relation.kind != "facing":
+            continue
+        anchor = anchor_of(scene, standing, relation.category)
+        if anchor is None:
+            continue
+        found = _facing(scene, relation, anchor, thing, width, depth)
+        if found is None:
+            return None
+        score = min(score, found[0])
+        if found[1] is not None:
+            thing.around.append((Envelope(envelopes.USE, "front", 0.0, label="ver"), found[1], "ver"))
+    return score
+
+
+def _refused(scene, need, thing, standing, width, depth, tally):
+    """The one gate of a place tried: False — it may stand there (its relation's score in thing.score) —, else
+    True, the reason counted."""
+    related = _related(scene, need, thing, standing, width, depth)
+    why = scenes.RELATION if related is None else scene.refuses(thing, standing)
+    if why is not None:
+        if tally is not None:
+            tally[why] = tally.get(why, 0) + 1
+        return True
+    thing.score = related
+    return False
+
+
 def candidates(scene, need, unit, standing, tally=None):
     """The places a unit may stand among what is there, the best first: [Standing] — each with its place's score,
     the ways not yet looked at. `tally`: {reason: count} of what ruled the others out, added to."""
     x0, y0, x1, y1 = unit.extent(scene.library)
     width, depth = x1 - x0, y1 - y0
     out = []
-    if unit.wall == "back":
+    spots = [(relation, anchor_of(scene, standing, relation.category))
+             for relation in getattr(need, "relations", ()) or () if relation.kind == "at"]
+    spots = [(relation, anchor) for relation, anchor in spots if anchor is not None]
+    facing = any(r.kind == "facing" and anchor_of(scene, standing, r.category) is not None
+                 for r in getattr(need, "relations", ()) or ())
+    if spots:                                           # (0.678) by another piece: only at its spots
+        for relation, (ax, ay, a_angle, _aw, _ad, _hull) in spots:
+            c, s = math.cos(math.radians(a_angle)), math.sin(math.radians(a_angle))
+            for k, (dx, dy, turn) in enumerate(relation.spots):
+                thing = scene.standing(unit, ax + dx * c - dy * s, ay + dx * s + dy * c, (a_angle + turn) % 360.0,
+                                       need)
+                if _refused(scene, need, thing, standing, width, depth, tally):
+                    continue
+                thing.score, thing.why = 1.0 - 0.05 * k, [("at", 1.0, 1.0)]
+                thing.score = max(thing.score - AGAINST * sum(share for _c, _l, share in thing.soft), 0.0)
+                out.append(thing)
+    elif unit.wall == "back":
         for side in scene.sides:
             angle = _angle_of(side.inward)
             for s in _positions(scene, side, width, standing):
                 centre = side.p + side.along * (s + width / 2.0) + side.inward * (depth / 2.0)
                 thing = scene.standing(unit, float(centre[0]), float(centre[1]), angle, need, side.index, s)
-                why = scene.refuses(thing, standing)
-                if why is not None:
-                    if tally is not None:
-                        tally[why] = tally.get(why, 0) + 1
+                if _refused(scene, need, thing, standing, width, depth, tally):
                     continue
+                related = thing.score
                 gaps = dead_gaps(scene, thing, standing, width, depth)
                 if gaps:
                     thing.soft.append((DEAD, "", float(gaps)))
                 thing.score, thing.why = place_score(scene, thing, side, width)
+                if facing:                              # (where its relation puts it counts most)
+                    thing.score = 0.3 * thing.score + 0.7 * related
+                    thing.why = thing.why + [("facing", round(related, 3), 0.7)]
                 out.append(thing)
     else:
+        # a unit that stands free (a dining table with its chairs): tried on a grid, square to the room's longest
+        # side and across it; the best place is the middle of the largest room left — the most floor all round
+        from shapely.geometry import Point
+        from shapely.prepared import prep
+        from .room import rectangle
         bx0, by0, bx1, by1 = scene.floor.bounds
         longest = max(scene.sides, key=lambda s: s.length, default=None)
         base = math.degrees(math.atan2(longest.along[1], longest.along[0])) if longest is not None else 0.0
-        nx, ny = int((bx1 - bx0) / STEP) + 1, int((by1 - by0) / STEP) + 1
+        middle_of = scene.floor.centroid                    # (the grid goes through the middle of the room)
+        ox = middle_of.x - math.ceil((middle_of.x - bx0) / STEP) * STEP
+        oy = middle_of.y - math.ceil((middle_of.y - by0) / STEP) * STEP
+        nx, ny = int((bx1 - ox) / STEP) + 1, int((by1 - oy) / STEP) + 1
+        free = scene.free(standing)
+        room_left = prep(free)
+        edge = free.boundary
         for angle in (base % 360.0, (base + 90.0) % 360.0):
             for i in range(nx + 1):
                 for j in range(ny + 1):
-                    thing = scene.standing(unit, bx0 + i * STEP, by0 + j * STEP, angle, need)
-                    why = scene.refuses(thing, standing)
-                    if why is not None:
+                    x, y = ox + i * STEP, oy + j * STEP
+                    box = rectangle(x, y, angle, x0, y0, x1, y1)
+                    if not room_left.contains(box):         # (through a wall or over something: not looked at)
                         if tally is not None:
-                            tally[why] = tally.get(why, 0) + 1
+                            code = scenes.OUTSIDE if not scene.inside.contains(box) else scenes.COLLIDES
+                            tally[code] = tally.get(code, 0) + 1
                         continue
-                    thing.score, thing.why = place_score(scene, thing, None, width)
-                    c = scene.floor.centroid                # (free units: nearer the middle of the room first)
-                    thing.score = max(thing.score - 0.3 * math.hypot(thing.x - c.x, thing.y - c.y) /
-                                      scene.diagonal, 0.0)
+                    thing = scene.standing(unit, x, y, angle, need)
+                    if _refused(scene, need, thing, standing, width, depth, tally):
+                        continue
+                    liked, thing.why = place_score(scene, thing, None, width)
+                    round_it = min(edge.distance(box) / CLEAR_ROUND, 1.0)
+                    middle = min(edge.distance(Point(x, y)) / max(scene.diagonal / 4.0, 1e-6), 1.0)
+                    thing.why = thing.why + [("clear_round", round(round_it, 3), 0.4), ("middle", round(middle, 3), 0.4)]
+                    thing.score = max(0.2 * liked + 0.4 * round_it + 0.4 * middle, 0.0)
                     out.append(thing)
     out.sort(key=lambda t: (-round(t.score, 6), t.side if t.side is not None else -1, round(t.along, 3),
                             round(t.x, 3), round(t.y, 3), t.angle))
@@ -217,21 +341,37 @@ def candidates(scene, need, unit, standing, tally=None):
 
 
 def _beam(scene, found, standing, count, tally=None):
-    """The best `count` of some places that leave every way open, no two of them close together on one side."""
-    kept = []
-    for thing in found:
+    """The best `count` of some places that leave every way open, no two of them close together on one side.
+    (0.678) The best place of each side of the room first, then the next best ones: with three places to try, a
+    sofa is tried against three walls — not three times against the one it likes most (the TV that must face it
+    may only have its wall on another)."""
+    kept, later, sides = [], [], set()
+
+    def take(thing):
         if any(k.side == thing.side and thing.side is not None and abs(k.along - thing.along) < APART or
                thing.side is None and math.hypot(k.x - thing.x, k.y - thing.y) < APART and k.angle == thing.angle
                for k in kept):
-            continue
+            return
         why = scene.cut(standing + [thing])
         if why is not None:
             if tally is not None:
                 tally[why] = tally.get(why, 0) + 1
-            continue
+            return
         kept.append(thing)
+        sides.add(thing.side)
+
+    for thing in found:
         if len(kept) >= count:
             break
+        if count > 1 and thing.side is not None and thing.side in sides:
+            later.append(thing)
+        else:
+            take(thing)
+    for thing in later:
+        if len(kept) >= count:
+            break
+        take(thing)
+    kept.sort(key=lambda t: -round(t.score, 6))         # (stable: the best first, as they were found)
     return kept
 
 
@@ -258,9 +398,12 @@ def _search(scene, needs, beam, relaxed, budget):
         need = needs[i]
         before = len(leaves)
         standing = scene.fixed + placed
+        # (0.678) what the programme asks for is tried in several places; what it recommends in two; an optional
+        # piece in its best place only — the arrangements differ by where the main pieces are, not the plant
+        wide = beam if need.role == "programme" else min(beam, 2) if need.role == "recommended" else 1
         for unit in need.units:
             budget[0] -= 1
-            for thing in _beam(scene, candidates(scene, need, unit, standing), standing, beam):
+            for thing in _beam(scene, candidates(scene, need, unit, standing), standing, wide):
                 go(i + 1, placed + [thing], skipped)
                 if len(leaves) >= MOST_LEAVES or budget[0] <= 0:
                     return
@@ -306,6 +449,10 @@ def _criteria(scene, placed, skipped, needs, objective, full):
     if extras:
         got = sum(1 for n in extras if n not in skipped)
         out.append(("extras", got / len(extras), weights["extras"], {"placed": got, "of": len(extras)}))
+    related = [(s.key, value) for s in placed for name, value, _w in s.why if name == "facing"]
+    if related:                                         # (0.678) how squarely what faces another piece faces it
+        out.append(("relations", sum(v for _k, v in related) / len(related), weights.get("relations", 0.0),
+                    {"facing": related}))
     wanted = [share for s in placed for code, _l, share in s.soft if code != scenes.WINDOW]
     out.append(("wanted", 1.0 - min(sum(wanted) / max(len(placed), 1), 1.0), weights["wanted"],
                 {"against": [(s.key, s.soft) for s in placed if s.soft]}))
@@ -353,6 +500,15 @@ def arrange(scene, programme, objective=DEFAULT_OBJECTIVE, keep=KEEP):
             needs.append(need)
     order = {role: k for k, role in enumerate(("programme", "recommended", "optional"))}
     needs.sort(key=lambda n: order.get(n.role, 9))      # (stable: the programme's own order within a role)
+    # (0.678) what faces another piece is placed right after it, whatever its role: the strip between a sofa and
+    # its TV is taken before the dining table looks for the middle of the room. (Going back still gives the table
+    # its place when the TV would leave it none: a piece not of the programme is left out on that branch.)
+    for need in [n for n in needs if any(r.kind == "facing" for r in n.relations)]:
+        to = {r.category for r in need.relations if r.kind == "facing"}
+        first = next((k for k, n in enumerate(needs) if n.category in to), None)
+        if first is not None and needs.index(need) > first + 1:
+            needs.remove(need)
+            needs.insert(first + 1, need)
     budget = [MOST_NODES]
     leaves = []
     for relaxed in (False, True):

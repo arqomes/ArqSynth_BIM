@@ -61,7 +61,8 @@ Cada objeto tem, além da peça que o desenha (`maker`: peça solta ou armário)
 | `uses` | funções de compartimento compatíveis |
 | `size`, `widths` | dimensões reais; larguras autorizadas pela família (nunca deformado fora delas — pedir outra é recusado) |
 | `wall` | como se relaciona com a parede: costas encostadas, livre |
-| `light` | peça leve que se afasta para passar ou usar (a cadeira): pode estar numa zona de uso |
+| `light` | peça leve que se afasta para passar ou usar (a cadeira): pode estar numa zona de uso — mas não no varrimento nem na aproximação de uma porta (0.678) |
+| `under` | (0.678) quanto uma cadeira entra debaixo do seu bordo (mesa de jantar, secretária: 0,30 m); 0 = nada. Uma cadeira arrumada até aí não é colisão; mais fundo, ou debaixo de outro móvel, é |
 | `modes` | os envelopes, em **modos** de uso (ex.: cama de solteiro usada pela esquerda *ou* pela direita) |
 
 A altura (de `size`) é comparada com o peitoril de cada janela: mais alto, não pode ficar à frente dela; mais
@@ -132,7 +133,24 @@ prioridade e alternativas por ordem de preferência (a maior primeiro; não cabe
 Ordem que nenhuma pontuação troca: primeiro o que é **do programa**, depois o **recomendado**; os **opcionais** só
 entram se não tirarem lugar aos outros nem à circulação, e são pesados pela pontuação.
 
-Programas de origem (0.677): **quarto de casal** (cama de casal com 2, 1 ou nenhuma mesa de cabeceira; roupeiro de
+**Relações entre peças (0.678)** — uma necessidade pode dizer como fica em relação a outra peça do compartimento
+(posta pelo programa ou à mão):
+
+| Relação | O que pede | Exemplo |
+|---|---|---|
+| `facing` (em frente a) | virada para a outra (até 20° de desvio), entre `least` e `most` da frente dela, com o meio a não mais de `off` do eixo dela; a faixa entre as duas (1,00 m de largura, a partir do que a outra tem à frente) passa a ser **espaço de uso**: nada lá é posto e tem de caber no compartimento | o móvel de TV e o sofá: 1,80–4,50 m, 0,60 m |
+| `at` (junto a) | num dos lugares dados no referencial da outra (`spots`: dx, dy, ângulo) | a poltrona no topo da mesa de centro, virada para ela |
+
+Quem tem uma relação `facing` é colocado logo a seguir à peça a que se liga, seja qual for o seu papel — a faixa de
+visão é tomada antes de a mesa de jantar procurar o meio da sala. Se a relação não se consegue cumprir, a peça
+**não é posta** (motivo «relação») e é dita; nunca fica de lado. Sem a outra peça no compartimento, é colocada como
+qualquer outra.
+
+Programas de origem: **sala de estar** (0.678: sofá de 3 ou de 2 lugares com ou sem mesa de centro; móvel de TV
+recomendado, em frente ao sofá; poltrona, estante e planta opcionais), **sala de jantar** (0.678: mesa de 1,80 m com
+6 cadeiras, de 1,20 m com 4, ou de 1,20 m encostada à parede com 4; planta opcional — só até 30 m²: maior é um
+refeitório, ainda sem programa), **sala de estar e jantar** (0.678: as duas; escolhida quando o nome o diz —
+«jantar», «comum» — ou quando a sala tem 18 m² ou mais e o projeto não tem sala de refeições), **quarto de casal** (cama de casal com 2, 1 ou nenhuma mesa de cabeceira; roupeiro de
 2,00 a 1,00 m; secretária opcional), **quarto individual** (cama de solteiro com ou sem mesa; roupeiro de 1,50 a
 0,80 m; secretária recomendada), **escritório** (secretária com cadeira; estante recomendada). Um quarto é de casal
 ou individual pelo nome («casal», «suite», «individual», «solteiro»…), senão pela área (a partir de 10,5 m², de
@@ -151,6 +169,12 @@ casal), ou como se pedir na automação.
      {"slot": "estante", "role": "optional", "units": [{"kind": "single", "object": "estante"}]}]}]}
 ```
 
+Conjuntos (`kind`): `bed` (cama com mesas de cabeceira), `wardrobe`, `desk` (secretária com cadeira), `single` (uma
+peça), e desde a 0.678 `sofa` (`object`, `table`: com mesa de centro) e `dining` (`object`, `ends`: cadeiras nos
+topos, `wall`: encostada). Relações, na necessidade:
+`"relations": [{"kind": "facing", "category": "sofa", "least": 1.8, "most": 4.5, "off": 0.6}]` ou
+`{"kind": "at", "category": "sofa", "spots": [[-1.43, -1.33, 90], [1.43, -1.33, 270]]}`.
+
 Com a chave de um programa de origem, toma o lugar dele; com `match`, é o dos compartimentos dessa função com uma
 dessas palavras no nome; com chave nova e sem `match`, passa a ser o programa dessa função (assim se dá programa a
 uma função que o programa ainda não tem). Uma entrada errada (objeto que não existe, largura fora da família) é
@@ -165,10 +189,14 @@ Determinística — as mesmas condições dão a mesma solução; não há sorte
 2. **Seleção** — o programa da função; unidades já satisfeitas pelo que existe saem da lista.
 3. **Áreas** — proibidas (portas), condicionadas (janelas), livres.
 4. **Candidatos** — por unidade: cada lado reto do compartimento × posições (cantos, centro do lado, encostado ao
-   que já está, passo regular) × modos de uso; unidades livres: eixos do compartimento.
+   que já está, passo regular) × modos de uso. **Unidades livres** (0.678 — a mesa de jantar com as cadeiras): uma
+   grelha de 25 cm que passa pelo centro do compartimento, paralela e perpendicular ao lado maior; a melhor posição
+   é o meio do maior espaço que sobra (mais chão a toda a volta). Unidades com relação `at`: só os lugares dados.
 5. **Filtragem** — fora os que violam um «nunca» (§3) ou cortam um percurso obrigatório (§5).
 6. **Composição** — primeiro as do programa e as mais difíceis; **retrocesso** quando uma escolha impede a
-   seguinte; feixe limitado dos melhores candidatos de cada unidade.
+   seguinte; feixe limitado dos melhores candidatos de cada unidade — desde a 0.678 o melhor de **cada parede**
+   primeiro (o sofá é experimentado em paredes diferentes), e mais largo para o que é do programa (3) do que para
+   o recomendado (2) e o opcional (1).
 7. **Pontuação** — só de soluções que cumprem tudo o que é obrigatório.
 8. **Validação** — cada posição e a solução completa passam pelos mesmos testes (`scene.py`) com que se verifica o
    mobiliário feito à mão (`check.py`).
@@ -180,7 +208,8 @@ Determinística — as mesmas condições dão a mesma solução; não há sorte
 
 `pontuação = Σ peso × critério`, cada critério entre 0 e 1 e guardado com a frase que o explica: largura do
 percurso mais apertado, área livre contínua, janelas desimpedidas, relações (cabeceira fora da parede da porta,
-secretária junto à luz…), opcionais colocadas. Os objetivos («Equilíbrio», «Circulação mais larga», «Mais área livre» — este sem os
+secretária junto à luz…), opcionais colocadas e, desde a 0.678, **relações** (quão centrado e a que distância fica
+o que está em frente a outra peça). Os objetivos («Equilíbrio», «Circulação mais larga», «Mais área livre» — este sem os
 opcionais) mudam os pesos. Uma pontuação alta **não é uma certificação**.
 
 ### Sem solução
@@ -207,7 +236,7 @@ Nunca é apagado nem substituído mobiliário manual.
 | Comando | O que faz | Estado |
 |---|---|---|
 | `doc.furnish.check` | Verifica o mobiliário que existe: colisões físicas e funcionais, portas, janelas, percursos com largura, manobra. Não altera nada | Testada (0.677) |
-| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer | Testada (0.677) — quartos e escritórios |
+| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678) |
 | `doc.furnish.clear` | Tira o mobiliário automático intacto | Testada (0.677) |
 
 Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
@@ -232,7 +261,7 @@ ajustáveis por ficheiro.
 |---|---|---|
 | 1 | Fundação geométrica: objetos inteligentes, envelopes, compartimento, aberturas, colisões | **Testada (0.677)** |
 | 2 | Circulação: área percorrível, alcance, larguras, manobra | **Testada (0.677)** |
-| 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Em desenvolvimento** — quartos (casal, individual) e escritório com secretária testados (0.677); salas de estar e de jantar por fazer |
+| 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Testada** — quartos (casal, individual) e escritório com secretária (0.677); salas de estar, de jantar e de estar e jantar (0.678). Limites no §12 |
 | 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | Planeada |
 | 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada, 3 objetivos e alternativas calculadas já existem (0.677); falta mostrar e escolher as alternativas na janela e o cadeado de um objeto |
 | 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
@@ -243,12 +272,19 @@ ajustáveis por ficheiro.
 
 ## 12. Limitações conhecidas
 
-Na 0.677.0:
+Na 0.678.0:
 
-- **Só quartos e escritórios têm programa.** Salas, cozinhas, instalações sanitárias e as outras funções são ditas
-  no resultado («função ainda sem programa») e não são mobiladas. O utilizador pode descrever um programa num
-  ficheiro (§6), mas as relações entre peças (sofá virado para a televisão, cadeiras à volta da mesa) ainda não
-  existem: cada unidade é colocada por si.
+- **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar e escritórios.** Cozinhas,
+  instalações sanitárias, refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
+  resultado («função ainda sem programa») e não são mobiladas. O utilizador pode descrever um programa num
+  ficheiro (§6).
+- **Sala de estar**: o sofá fica sempre encostado a uma parede (não é posto no meio da sala a dividir zonas) e o
+  móvel de TV precisa de **parede em frente ao sofá** entre 1,80 m e 4,50 m — sem ela não é posto, e é dito. Não
+  há sofás de canto na biblioteca. A poltrona só é experimentada nos dois topos da mesa de centro.
+- **Mesa de jantar**: retangular, de 4 ou 6 lugares, paralela ou perpendicular ao lado maior da sala; não há
+  aparador nem mesas redondas ou extensíveis. **Na sala de estar e jantar o programa não sabe qual é a porta da
+  cozinha**: a mesa vai para o maior espaço livre, não para junto dela.
+- **Uma sala de estar e jantar demora 1 a 2 s** a mobilar (um quarto, 0,1 a 0,3 s).
 - **As alternativas são calculadas mas não se escolhem na janela**: é aplicada a melhor; o resultado diz quantas
   outras havia. Trocar de objetivo («Preferir») dá outra solução.
 - **Uma peça recomendada não faz encolher uma do programa**: se a secretária só coubesse com um roupeiro menor,
@@ -269,7 +305,7 @@ Na 0.677.0:
 - **Modo conceptual** (mobilar ainda na Concepção, antes de gerar o BIM) e a ligação às tipologias da Concepção:
   por fazer. Hoje mobila-se o modelo BIM (Ambientes).
 - **Perfis de circulação**: três de origem; não há ainda editor na janela (mudam-se por ficheiro ou pedindo).
-- **Edifícios grandes**: cada compartimento demora 0,1 a 0,3 s; não há ainda barra de progresso por compartimento
+- **Edifícios grandes**: não há ainda barra de progresso por compartimento
   (a da automação é por passo).
 - Os valores ergonómicos são **propostas por confirmar** (`docs/VALORES-A-CONFIRMAR.md` §17). O programa não declara
   conformidade regulamentar, de acessibilidade ou outra: o perfil «Cadeira de rodas» só pede mais largura e um

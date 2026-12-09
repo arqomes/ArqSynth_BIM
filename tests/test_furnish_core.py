@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shapely.geometry import Polygon, box  # noqa: E402
+from shapely.geometry import Point, Polygon, box  # noqa: E402
 
 from arqbim.core.furnish import check as checks  # noqa: E402
 from arqbim.core.furnish import envelopes as env  # noqa: E402
@@ -445,7 +445,7 @@ class TheUsersProgrammes(unittest.TestCase):
     def test_read_over_the_programs_own(self):
         found, wrong = programs.from_dict(self.DATA, LIB)
         self.assertEqual(sorted(found), ["escritorio", "quarto_casal", "quarto_hospedes", "quarto_individual",
-                                         "sala"])
+                                         "sala", "sala_comum", "sala_estar", "sala_jantar"])
         self.assertEqual(len(wrong), 5)                                         # (each said; the others stand)
         guest = found["quarto_hospedes"]
         self.assertEqual([(n.slot, n.role, n.category, len(n.units)) for n in guest.needs],
@@ -459,7 +459,8 @@ class TheUsersProgrammes(unittest.TestCase):
                          (found["quarto_hospedes"], "name"))
         self.assertEqual(programs.for_room("quarto", "Quarto 1", 14.0, programmes=found)[0].key, "quarto_casal")
         self.assertEqual(programs.for_room("estar", "Sala", 20.0, programmes=found), (found["sala"], "use"))
-        self.assertEqual(programs.for_room("estar", "Sala", 20.0), (None, "none"))   # (the program has none yet)
+        self.assertEqual(programs.for_room("estar", "Sala", 20.0)[0].key, "sala_comum")     # (0.678: the program's)
+        self.assertEqual(programs.for_room("lavandaria", "Lavandaria", 6.0), (None, "none"))  # (it has none yet)
 
     def test_they_are_arranged_as_the_programs_own(self):
         found, _wrong = programs.from_dict(self.DATA, LIB)
@@ -474,6 +475,194 @@ class TheUsersProgrammes(unittest.TestCase):
         best = result.layouts[0]
         checker.assert_works(sc, best)
         self.assertEqual(sorted(units(best)), ["sofa", "tv"])
+
+
+class LivingAndDining(unittest.TestCase):
+    """0.678 — the living room (a sofa with its coffee table, the TV in front of it, an armchair at the table's
+    end) and the dining table with its chairs."""
+
+    works = Bedrooms("assert_works").assert_works
+
+    def pieces(self, lay):
+        """{part slot: (object key, x, y, angle, (w, d, h))} of an arrangement — each piece where it is made."""
+        out = {}
+        for s in lay.placed:
+            for part, obj, (x, y), angle, size in s.unit.places(LIB, s.x, s.y, s.angle):
+                out[part.slot if len(s.unit.parts) > 1 or part.slot != obj.key else s.key] = (obj.key, x, y, angle,
+                                                                                              size)
+        return out
+
+    def test_which_programme(self):
+        def of(use, name, area, **more):
+            found, why = programs.for_room(use, name, area, **more)
+            return (found.key if found else None, why)
+        self.assertEqual(of("estar", "Sala", 17.9), ("sala_estar", "use"))
+        self.assertEqual(of("estar", "Sala", 18.0), ("sala_comum", "area"))
+        self.assertEqual(of("estar", "Sala", 30.0, dining_elsewhere=True), ("sala_estar", "use"))
+        self.assertEqual(of("estar", "Sala de estar e jantar", 14.0, dining_elsewhere=True), ("sala_comum", "name"))
+        self.assertEqual(of("refeicoes", "Sala de jantar", 12.0), ("sala_jantar", "use"))
+        self.assertEqual(of("refeicoes", "Refeitório", 80.0), (None, "none"))       # (a canteen: none yet)
+
+    def test_a_dining_set_is_a_table_with_its_chairs_tucked_under(self):
+        six = programs.dining(LIB, "mesa_jantar_6")
+        self.assertEqual((six.key, six.wall, len(six.parts)), ("mesa_jantar_6+6", "free", 7))
+        places = {part.slot: (x, y, angle) for part, _o, (x, y), angle, _s in six.places(LIB, 0.0, 0.0, 0.0)}
+        tx, ty, _a = places["mesa"]
+        # at each long side two chairs 15 cm under the table (0,90 deep: its edge at 0,45; a chair 0,50 deep)
+        for slot, side, facing in (("cadeira_f1", -1, 180.0), ("cadeira_f2", -1, 180.0), ("cadeira_t1", 1, 0.0),
+                                   ("cadeira_t2", 1, 0.0)):
+            x, y, angle = places[slot]
+            self.assertAlmostEqual(y - ty, side * (0.45 + 0.25 - 0.15))
+            self.assertAlmostEqual(abs(x - tx), 0.45)
+            self.assertEqual(angle, facing)                 # (turned to the table)
+        self.assertAlmostEqual(places["cadeira_e"][0] - tx, -(0.90 + 0.25 - 0.15))
+        self.assertEqual((places["cadeira_e"][2], places["cadeira_d"][2]), (90.0, 270.0))
+        four = programs.dining(LIB, "mesa_jantar_4", ends=False)
+        wall = programs.dining(LIB, "mesa_jantar_4", wall=True)
+        self.assertEqual((four.key, len(four.parts), wall.key, wall.wall, len(wall.parts)),
+                         ("mesa_jantar_4+4", 5, "mesa_jantar_4+4p", "back", 5))
+        # against a wall: nothing of it behind the table's back, and no chairs' space asked there
+        _bodies, around = wall.shapes(LIB, 0.0, 0.0, 0.0)
+        top = max(y for _p, _o, poly, _h in _bodies for _x, y in poly.exterior.coords)
+        self.assertAlmostEqual(top, wall.extent(LIB)[3])
+        self.assertEqual(sorted(e.side for _p, e, _poly in around), ["front", "left", "right"])
+
+    def test_a_living_room_the_tv_faces_the_sofa(self):
+        r = room(4.0, 4.0, window=(1.2, 1.6), use="estar", name="Sala de estar")
+        sc, result = arrange(r, PROGRAMMES["sala_estar"])
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual(best.skipped, [])
+        found = self.pieces(best)
+        _k, sx, sy, s_angle, (sw, sd, _h) = found["sofa"]
+        _k, tx, ty, t_angle, (tw, td, _h) = found["tv"]
+        self.assertEqual((found["sofa"][0], (t_angle - s_angle) % 360.0), ("sofa_3", 180.0))   # (turned to it)
+        front = (math.sin(math.radians(s_angle)), -math.cos(math.radians(s_angle)))
+        across = (math.cos(math.radians(s_angle)), math.sin(math.radians(s_angle)))
+        v = (tx - sx, ty - sy)
+        along = v[0] * front[0] + v[1] * front[1] - sd / 2 - td / 2         # (front to front)
+        aside = v[0] * across[0] + v[1] * across[1]
+        self.assertTrue(programs.VIEW_LEAST <= along <= programs.VIEW_MOST, along)
+        self.assertLess(abs(aside), 0.13)                                    # (on its axis, to a step of the grid)
+        # the coffee table 45 cm in front of the sofa, on its axis
+        _k, cx, cy, _a, (_cw, cd, _h) = found["mesa_centro"]
+        c = (cx - sx, cy - sy)
+        self.assertAlmostEqual(c[0] * front[0] + c[1] * front[1] - sd / 2 - cd / 2, programs.SOFA_TABLE)
+        self.assertAlmostEqual(c[0] * across[0] + c[1] * across[1], 0.0)
+        # nothing stands between the sofa and the TV but that table
+        between = Polygon([(sx + front[0] * (sd / 2 + programs.SOFA_TABLE + cd + 0.05) + across[0] * k * 0.45,
+                            sy + front[1] * (sd / 2 + programs.SOFA_TABLE + cd + 0.05) + across[1] * k * 0.45)
+                           for k in (-1, 1)] +
+                          [(tx - front[0] * (td / 2 + 0.02) + across[0] * k * 0.45,
+                            ty - front[1] * (td / 2 + 0.02) + across[1] * k * 0.45) for k in (1, -1)])
+        for _key, label, poly, _h in bodies(best):
+            self.assertLess(poly.intersection(between).area, 1.1e-3, label)
+        # the armchair at an end of the coffee table, turned to it
+        _k, ax, ay, a_angle, _size = found["poltrona"]
+        a_front = (math.sin(math.radians(a_angle)), -math.cos(math.radians(a_angle)))
+        to_table = (cx - ax, cy - ay)
+        reach = math.hypot(*to_table)
+        self.assertGreater((to_table[0] * a_front[0] + to_table[1] * a_front[1]) / reach, 0.95)
+        gap = abs(to_table[0] * a_front[0] + to_table[1] * a_front[1]) - 0.55 - 0.425   # (edge to edge)
+        self.assertAlmostEqual(gap, programs.ARMCHAIR_GAP, places=3)
+        self.assertEqual([k for k, _v, _w, _d in best.criteria if k == "relations"], ["relations"])
+
+    def test_the_tv_faces_a_sofa_placed_by_hand(self):
+        mine = piece("sofa_3", 2.0, 3.55, 0.0, "o_meu_sofa")              # (its back to the north wall)
+        r = room(4.0, 4.0, window=None, door=(3.0, 0.8), items=[mine], use="estar", name="Sala")
+        sc, result = arrange(r, PROGRAMMES["sala_estar"])
+        best = result.layouts[0]
+        self.assertEqual([n.slot for n, _k in result.satisfied], ["sofa"])
+        tv = units(best)["tv"]
+        self.assertEqual((tv.angle, round(tv.x, 2)), (180.0, 2.0))         # (on the south wall, on the sofa's axis)
+        self.works(sc, best)
+
+    def test_no_wall_in_front_of_the_sofa_no_tv_and_it_is_said(self):
+        # a sofa by hand turned to a wall 5,5 m away — farther than a TV is watched from
+        mine = piece("sofa_3", 3.0, 6.05, 0.0, "o_meu_sofa")
+        r = room(6.0, 6.5, window=None, door=(0.3, 0.8), items=[mine], use="estar", name="Sala")
+        _sc, result = arrange(r, PROGRAMMES["sala_estar"])
+        best = result.layouts[0]
+        self.assertNotIn("tv", units(best))
+        missing = {m.need.slot: m for m in result.missing}
+        self.assertEqual(set(missing["tv"].reasons), {scene.RELATION})
+
+    def test_a_living_and_dining_room(self):
+        r = room(6.0, 4.0, door=(0.3, 0.9), window=(1.5, 3.0), use="estar", name="Sala")
+        prog, why = programs.for_room(r.use, r.name, r.area, programmes=PROGRAMMES)
+        self.assertEqual((prog.key, why), ("sala_comum", "area"))
+        sc, result = arrange(r, prog)
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual([n.slot for n in best.skipped], [])
+        placed = units(best)
+        table = placed["mesa"]
+        self.assertEqual((table.unit.key, len(table.bodies)), ("mesa_jantar_6+6", 7))
+        # 60 cm round the table — on its four sides — inside the room and with nothing in it but its own chairs
+        others = [poly for s in best.placed if s is not table for poly, _h, light, _l in s.bodies if not light]
+        for e, zone, _label in table.around:
+            self.assertAlmostEqual(e.depth, 0.60)
+            self.assertLess(zone.difference(sc.floor).area, 1e-6)
+            for poly in others:
+                self.assertLess(zone.intersection(poly).area, 1.1e-3)
+        # …and not between the sofa and its TV (the strip the TV keeps clear)
+        strip = [zone for e, zone, label in placed["tv"].around if label == "ver"]
+        self.assertEqual(len(strip), 1)
+        for poly, _h, _light, label in table.bodies:
+            self.assertLess(poly.intersection(strip[0]).area, 1.1e-3, label)
+        # a person gets from the door to each side of the table
+        free = sc.free(sc.fixed + best.placed)
+        for _e, zone, _label in table.around:
+            self.assertTrue(flows.joined(free, ADULT.passage, sc.approaches[0], zone))
+
+    def test_a_dining_room_and_a_small_one(self):
+        sc, result = arrange(room(3.6, 3.2, window=(1.0, 1.6), use="refeicoes", name="Sala de jantar"))
+        best = result.layouts[0]
+        self.works(sc, best)
+        table = units(best)["mesa"]
+        self.assertEqual(table.unit.key, "mesa_jantar_6+6")
+        self.assertLess(math.hypot(table.x - 1.8, table.y - 1.6), 0.6)      # (about the middle of the room)
+        sc, result = arrange(room(2.6, 2.8, door=(0.2, 0.8), window=(0.8, 1.2), use="refeicoes",
+                                  name="Sala de jantar"))
+        self.works(sc, result.layouts[0])
+        self.assertEqual(units(result.layouts[0])["mesa"].unit.key, "mesa_jantar_4+4")
+
+    def test_too_narrow_for_chairs_all_round_the_table_goes_against_a_wall(self):
+        # 1,90 m wide: the table across (0,80) with 60 cm at each side asks for 2,00
+        sc, result = arrange(room(1.9, 3.0, door=(0.2, 0.8), window=None, use="refeicoes", name="Sala de jantar"))
+        best = result.layouts[0]
+        self.works(sc, best)
+        table = units(best)["mesa"]
+        self.assertEqual(table.unit.key, "mesa_jantar_4+4p")
+        self.assertIsNotNone(table.side)
+        back = max(table.bodies[0][0].exterior.coords, key=lambda p: -sc.floor.exterior.distance(Point(*p)))
+        self.assertLess(sc.floor.exterior.distance(Point(*back)), 0.006)    # (its long side on the wall)
+
+    def test_a_chair_in_a_doors_swing_is_in_its_way(self):
+        chair = piece("cadeira", 0.7, 0.4, 0.0)
+        report = checks.check(scene.Scene(room(window=None, items=[chair]), LIB, ADULT))
+        self.assertEqual([(i.code, i.key) for i in report.hard()], [(scene.DOOR, "cadeira")])
+
+    def test_a_chair_goes_under_the_edge_of_a_table_and_no_further(self):
+        table = piece("mesa_jantar_6", 2.0, 2.0, 0.0, "mesa")              # (0,90 deep: its edge at y = 1,55)
+
+        def hard(*chairs):
+            r = room(4.0, 4.0, window=None, items=[table] + list(chairs))
+            return sorted((i.code, i.key) for i in checks.check(scene.Scene(r, LIB, ADULT)).hard())
+        self.assertEqual(hard(piece("cadeira", 2.0, 1.45, 180.0, "c")), [])          # (15 cm under it)
+        self.assertEqual(hard(piece("cadeira", 2.0, 1.55, 180.0, "c")), [])          # (25 cm)
+        self.assertEqual(hard(piece("cadeira", 2.0, 1.75, 180.0, "c")),              # (45 cm: in the table)
+                         [(scene.COLLIDES, "c"), (scene.COLLIDES, "mesa")])
+        # …and under nothing else: a chair 15 cm into a bookcase is in its place
+        shelf = piece("estante", 0.175, 2.0, 90.0, "estante")
+        self.assertIn((scene.COLLIDES, "c"), hard(shelf, piece("cadeira", 0.45, 2.0, 0.0, "c")))
+
+    def test_the_same_living_room_the_same_arrangement(self):
+        def told():
+            _sc, result = arrange(room(6.0, 4.0, door=(0.3, 0.9), window=(1.5, 3.0), use="estar", name="Sala"))
+            return [[(s.key, s.unit.key, s.side, round(s.x, 4), round(s.y, 4), s.angle) for s in lay.placed] +
+                    [lay.score] for lay in result.layouts]
+        self.assertEqual(told(), told())
 
 
 class Checking(unittest.TestCase):

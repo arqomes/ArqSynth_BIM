@@ -26,6 +26,7 @@ class SmartObject:
     uses: tuple = ()            # the rooms' uses it is for (model/program_rules.USES)
     wall: str = "back"
     light: bool = False         # moved with a hand (a chair): it may stand in a use space
+    under: float = 0.0          # (0.678) m: how far a chair goes under its edge (a table, a desk); 0: not at all
     modes: tuple = ((),)        # ways of using it, each its envelopes; the first that is free is the one
 
     def envelopes(self, mode=0):
@@ -54,8 +55,12 @@ DESK_SEAT = 0.75                # m: the chair pulled out
 SHELF_FRONT = 0.60
 SOFA_FRONT = 0.45               # m: the legs of who sits
 TABLE_ROUND = 0.60              # m: round a dining table, its chairs pulled out
+SEAT_UNDER = 0.30               # m: how far a chair goes under the edge of a table or a desk
 
 _FOOT = Envelope(USE, "front", FOOT_OF_BED, soft=True, label="pés")
+# (0.678) a dining table: its chairs pulled out all round — or, its back against a wall, on the three other sides
+_TABLE = (tuple(Envelope(USE, s, TABLE_ROUND, label="cadeiras") for s in SIDES),
+          tuple(Envelope(USE, s, TABLE_ROUND, label="cadeiras") for s in ("front", "left", "right")))
 _OWN = (
     SmartObject("cama_casal", "loose", "cama_casal", "bed", ("Cama de casal", "Double bed"), (1.70, 2.10, 0.95),
                 uses=("quarto",), modes=(_side(SIDE_OF_BED, HEAD_OF_BED) + (_FOOT,),)),
@@ -69,7 +74,7 @@ _OWN = (
                 modes=((Envelope(MOVE, "front", WARDROBE_DOORS, label="portas"),
                         Envelope(USE, "front", WARDROBE_FRONT, label="frente")),)),
     SmartObject("secretaria", "loose", "secretaria", "desk", ("Secretária", "Desk"), (1.20, 0.60, 0.75),
-                uses=("quarto", "escritorio"), modes=((Envelope(USE, "front", DESK_SEAT, label="cadeira"),),)),
+                uses=("quarto", "escritorio"), modes=((Envelope(USE, "front", DESK_SEAT, label="cadeira"),),), under=SEAT_UNDER),
     SmartObject("cadeira", "loose", "cadeira", "seat", ("Cadeira", "Chair"), (0.45, 0.50, 0.85),
                 uses=("quarto", "escritorio", "refeicoes", "estar"), wall="free", light=True),
     SmartObject("estante", "loose", "estante", "shelf", ("Estante", "Bookcase"), (0.80, 0.35, 1.80),
@@ -87,12 +92,10 @@ _OWN = (
                 uses=("estar",)),
     SmartObject("mesa_jantar_6", "loose", "mesa_jantar_6", "dining_table",
                 ("Mesa de jantar (6 lugares)", "Dining table (6 seats)"), (1.80, 0.90, 0.75),
-                uses=("refeicoes", "estar"), wall="free",
-                modes=(tuple(Envelope(USE, s, TABLE_ROUND, label="cadeiras") for s in SIDES),)),
+                uses=("refeicoes", "estar"), wall="free", modes=_TABLE, under=SEAT_UNDER),
     SmartObject("mesa_jantar_4", "loose", "mesa_jantar_4", "dining_table",
                 ("Mesa de jantar (4 lugares)", "Dining table (4 seats)"), (1.20, 0.80, 0.75),
-                uses=("refeicoes", "estar"), wall="free",
-                modes=(tuple(Envelope(USE, s, TABLE_ROUND, label="cadeiras") for s in SIDES),)),
+                uses=("refeicoes", "estar"), wall="free", modes=_TABLE, under=SEAT_UNDER),
     SmartObject("planta", "loose", "planta", "plant", ("Planta em vaso", "Potted plant"), (0.45, 0.45, 1.20),
                 wall="free"),
 )
@@ -167,6 +170,8 @@ def from_dict(data, base=None):
         got["uses"] = tuple(str(v) for v in data["uses"])
     if "light" in data:
         got["light"] = bool(data["light"])
+    if "under" in data:
+        got["under"] = max(float(data["under"]), 0.0)
     if "modes" in data:
         got["modes"] = tuple(tuple(_envelope(e) for e in mode) for mode in data["modes"]) or ((),)
     missing = [f for f in ("maker", "piece", "category", "names", "size") if f not in got]

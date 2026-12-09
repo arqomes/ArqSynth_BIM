@@ -70,16 +70,18 @@ def _by_scope(step_id, command, params):
 # key, (name pt, en), (about pt, en), category, inputs, steps
 _FLOWS = (
     ("mobilar", ("Mobilar os compartimentos", "Furnish the rooms"),
-     ("Coloca em cada quarto e escritório o mobiliário do seu programa — cama, mesas de cabeceira, roupeiro, "
-      "secretária —, deixando livres o espaço de uso de cada peça, as portas, as janelas e as passagens. O que "
-      "colocou ou moveu à mão fica e conta. Correr outra vez não duplica. As medidas são recomendações "
-      "ergonómicas, não exigências legais. Outras funções (sala, cozinha, instalação sanitária) ainda não têm "
-      "programa: são ditas no resultado, não mobiladas.",
-      "Places in each bedroom and home office the furniture of its programme — bed, bedside tables, wardrobe, desk "
-      "—, keeping free each piece's use space, the doors, the windows and the ways through. What you placed or "
-      "moved by hand stays and counts. Run again, nothing is doubled. The measures are ergonomic recommendations, "
-      "not legal requirements. Other uses (living room, kitchen, bathroom) have no programme yet: they are said in "
-      "the result, not furnished."),
+     ("Coloca em cada quarto, sala e escritório o mobiliário do seu programa — cama, mesas de cabeceira e "
+      "roupeiro; sofá com mesa de centro, móvel de TV em frente e poltrona; mesa de jantar com cadeiras; secretária "
+      "—, deixando livres o espaço de uso de cada peça, as portas, as janelas e as passagens. O que colocou ou "
+      "moveu à mão fica e conta. Correr outra vez não duplica. As medidas são recomendações ergonómicas, não "
+      "exigências legais. Outras funções (cozinha, instalação sanitária) ainda não têm programa: são ditas no "
+      "resultado, não mobiladas.",
+      "Places in each bedroom, living or dining room and home office the furniture of its programme — bed, bedside "
+      "tables and wardrobe; sofa with its coffee table, the TV unit in front of it and an armchair; dining table "
+      "with its chairs; desk —, keeping free each piece's use space, the doors, the windows and the ways through. "
+      "What you placed or moved by hand stays and counts. Run again, nothing is doubled. The measures are ergonomic "
+      "recommendations, not legal requirements. Other uses (kitchen, bathroom) have no programme yet: they are "
+      "said in the result, not furnished."),
      "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "aim": _AIM, "who": _WHO},
      _by_where("mobilar", "doc.furnish.rooms",
                {"objective": {"$input": "aim"}, "profile": {"$input": "who"}, "bedroom": {"$input": "bedroom"}})),

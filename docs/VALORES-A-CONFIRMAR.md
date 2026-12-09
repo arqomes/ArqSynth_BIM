@@ -503,6 +503,23 @@ ter os seus: diga-me quais, ou escreva-os em `<pasta da suite>/mobilar/objetos.j
 | Secretária | opcional no quarto de casal; recomendada no individual |
 | Uma faixa ao lado de um móvel conta como «sem uso» quando | mais de metade dela não é alcançada por uma pessoa com a largura do perfil |
 
+Salas (0.678):
+
+| Valor | O que é | Proposta |
+|---|---|---|
+| Sofá — mesa de centro | entre a frente do sofá e a mesa de centro | 0,45 m |
+| Sofá — móvel de TV | da frente do sofá à frente do móvel | entre 1,80 m e 4,50 m (preferida: 3,00 m) |
+| Desvio do móvel de TV | quanto o meio do móvel pode estar fora do eixo do sofá; e quanto pode estar rodado | 0,60 m; 20° |
+| Faixa de visão | largura da faixa entre a mesa de centro e o móvel de TV onde nada é posto | 1,00 m |
+| Poltrona | do topo da mesa de centro à poltrona, virada para a mesa | 0,45 m |
+| Cadeira debaixo da mesa | quanto uma cadeira arrumada entra debaixo do tampo (mesa de jantar, secretária) sem ser colisão | até 0,30 m (o programa arruma-as a 0,15 m) |
+| Mesa livre «bem posta» | chão a toda a volta a partir do qual mais não melhora a pontuação | 1,20 m |
+| Sala de estar com mesa de jantar | a partir de que área, quando o projeto não tem sala de refeições | 18 m² |
+| Sala de jantar de habitação | até que área (maior: refeitório, sem programa) | 30 m² |
+| Mesas experimentadas | da maior para a menor | 1,80 × 0,90 m com 6 cadeiras; 1,20 × 0,80 m com 4; 1,20 × 0,80 m encostada, com 4 |
+| Preferências de lugar | sofá: parede maior, fora da parede da porta, centrado, longe da porta, fora da parede da janela; planta: ao canto, perto da janela; móvel de TV recomendado; poltrona, estante e planta opcionais |
+
 Por confirmar com o dono: se estes espaços são os que usa; se o perfil «Cadeira de rodas» deve seguir os valores
 das normas de acessibilidade em vigor (hoje são valores correntes, **não verificados contra a norma** — o programa
-não declara conformidade); e a área a partir da qual um quarto é de casal.
+não declara conformidade); a área a partir da qual um quarto é de casal; e, nas salas, as distâncias ao móvel de
+TV e a área a partir da qual a sala de estar recebe a mesa de jantar.

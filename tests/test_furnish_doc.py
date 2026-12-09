@@ -253,6 +253,88 @@ class Furnishing(unittest.TestCase):
         self.assertEqual((one.ok, len(one.data["rooms"])), (True, 1))
 
 
+class LivingRooms(unittest.TestCase):
+    """0.678 — living and dining rooms of a project."""
+
+    def house(self, dining_room=False):
+        """A living room 6,00 × 4,00 inside (door south, window north) and, with `dining_room`, a dining room
+        3,40 × 4,00 beside it with its own door: (doc, living, dining or None)."""
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        width = 9.8 if dining_room else 6.2
+        walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (width, 0.0, 0.0),
+                                                               (width, 4.2, 0.0), (0.0, 4.2, 0.0))], spec)
+        frame = bim.wall_frame(doc, walls[0])
+        bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+        frame = bim.wall_frame(doc, walls[2])
+        bim.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_150"], frame, frame.x0 + width - 4.0, -1)
+        dining = None
+        if dining_room:
+            bim.add_wall(doc, np.array((6.2, 0.0, 0.0)), np.array((6.2, 4.2, 0.0)), spec)
+            frame = bim.wall_frame(doc, walls[0])
+            bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 6.8, -1)
+        living = bim.add_room(doc, (3.1, 2.1), "Sala")
+        if dining_room:
+            dining = bim.add_room(doc, (8.0, 2.1), "Sala de jantar")
+        return doc, living, dining
+
+    def test_a_living_room_with_no_dining_room_has_the_table_too(self):
+        doc, living, _none = self.house()
+        self.assertEqual(furnish.read_room(doc, living).use, "estar")
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        told = result.data["rooms"][0]
+        self.assertEqual((told["programme"], told["why"], doc.undo_mark() - mark), ("sala_comum", "area", 1))
+        found = keys(doc)
+        self.assertEqual([found.count(k) for k in ("sofa_3", "mesa_centro", "movel_tv", "mesa_jantar_6", "cadeira")],
+                         [1, 1, 1, 1, 6])
+        self.assertEqual([m for m in told["missing"] if m["role"] != "optional"], [])
+        self.assertIn("relations", [c["key"] for c in told["criteria"]])
+        # the TV turned to the sofa, on its axis
+        at = {v[0]: v for v in pieces(doc).values() if v[0] in ("sofa_3", "movel_tv")}
+        self.assertEqual((at["movel_tv"][3] - at["sofa_3"][3]) % 360.0, 180.0)
+        # what was made works as it stands, read back from the project — and is the same when asked again
+        checked = commands.run(doc, "doc.furnish.check", {})
+        self.assertEqual((checked.data["hard"], checked.data["checked"]), (0, 1))
+        before, steps = pieces(doc), doc.undo_mark()
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((pieces(doc), doc.undo_mark(), again.created, again.removed), (before, steps, [], []))
+        doc.undo()
+        self.assertEqual(keys(doc), [])
+
+    def test_a_home_with_a_dining_room_each_room_its_own(self):
+        doc, living, dining = self.house(dining_room=True)
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        told = {r["room"]: r for r in result.data["rooms"]}
+        self.assertEqual((told[living]["programme"], told[dining]["programme"]), ("sala_estar", "sala_jantar"))
+        in_living = sorted(i.piece for i in furnish.read_room(doc, living).items)
+        in_dining = sorted(i.piece for i in furnish.read_room(doc, dining).items)
+        self.assertNotIn("mesa_jantar_6", in_living)
+        self.assertIn("sofa_3", in_living)
+        self.assertTrue(any(k.startswith("mesa_jantar") for k in in_dining), in_dining)
+        self.assertGreaterEqual(in_dining.count("cadeira"), 4)
+        self.assertEqual(commands.run(doc, "doc.furnish.check", {}).data["hard"], 0)
+
+    def test_a_chair_moved_by_hand_stays_and_the_rest_is_not_doubled(self):
+        doc, living, _none = self.house()
+        commands.run(doc, "doc.furnish.rooms", {})
+        chair = next(g for g, v in pieces(doc).items() if v[0] == "cadeira")
+        table = next(v for v in pieces(doc).values() if v[0] == "mesa_jantar_6")
+        was = pieces(doc)[chair]
+        shift = np.eye(4)                                   # (pulled 20 cm away from the table)
+        away = np.array((was[1] - table[1], was[2] - table[2], 0.0))
+        shift[:3, 3] = away / np.linalg.norm(away) * 0.2
+        bim.transform_objects(doc, [chair], shift, "mover")
+        moved = pieces(doc)[chair]
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(again.ok, again.message)
+        self.assertEqual(pieces(doc)[chair], moved)
+        found = keys(doc)
+        self.assertEqual((found.count("mesa_jantar_6"), found.count("sofa_3"), found.count("movel_tv")), (1, 1, 1))
+
+
 class Checking(unittest.TestCase):
     def test_furniture_placed_by_hand_that_does_not_work(self):
         doc, _room, _door, _window, _walls = bedroom()

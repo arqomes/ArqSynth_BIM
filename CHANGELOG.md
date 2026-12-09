@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.678.0 — 2026-12-09
+
+- **AutoFurnishing: salas de estar e de jantar.** «Mobilar os compartimentos» (aba **Automação** ▸ AutoFurnishing)
+  passa a mobilar também as salas:
+  - **Sala de estar** — o sofá (de 3 lugares; de 2 quando não cabe) encostado a uma parede, com a **mesa de centro**
+    a 45 cm; o **móvel de TV em frente ao sofá**, virado para ele e no seu eixo, entre 1,80 m e 4,50 m; quando há
+    lugar, uma poltrona no topo da mesa de centro, uma estante e uma planta num canto.
+  - **Sala de jantar** — a **mesa com as cadeiras**: 1,80 m com seis, 1,20 m com quatro; numa sala estreita, a mesa
+    de 1,20 m com um lado comprido encostado à parede (quatro lugares). À volta da mesa ficam 60 cm para afastar as
+    cadeiras e passar.
+  - **Sala de estar e jantar** — as duas coisas na mesma sala. É o que o programa faz quando o nome da sala o diz
+    («Sala de estar e jantar», «Sala comum») ou quando a sala tem 18 m² ou mais **e o projeto não tem sala de
+    jantar**. Havendo sala de jantar, a sala de estar não recebe mesa.
+- **Entre o sofá e a TV não fica nada.** A faixa de visão (1,00 m de largura, da mesa de centro ao móvel) é espaço de
+  uso: nem a mesa de jantar, nem uma estante, nem uma poltrona são postas ali. Se não houver parede em frente ao
+  sofá à distância certa, o móvel de TV **não é posto e o resultado diz porquê** — não fica de lado.
+- **Um sofá posto por si conta**: o programa põe o móvel de TV em frente a ele e arruma o resto à volta.
+- **Uma cadeira arrumada debaixo da mesa não é uma colisão.** As cadeiras entram até 30 cm debaixo do tampo de uma
+  mesa de jantar ou de uma secretária; mais do que isso, ou debaixo de outro móvel, é apontado em «Verificar
+  circulação e colisões». Uma cadeira no varrimento de uma porta passou a ser apontada (antes só os móveis pesados).
+- As distribuições experimentadas são mais variadas: o sofá (como a cama) é experimentado encostado a paredes
+  diferentes, e não três vezes à mesma.
+- Uma sala de refeições com mais de 30 m² (um refeitório) ainda não tem programa: é dita no resultado.
+- Nos seus programas (`mobilar/programas.json`) há dois conjuntos novos — `"sofa"` e `"dining"` — e as relações
+  entre peças (`"relations"`: «em frente a», «junto a»). O formato está em docs/ARQSYNTH_AUTOFURNISHING.md.
+- **As medidas novas são recomendações, por confirmar consigo** (docs/VALORES-A-CONFIRMAR.md, §17): distância ao
+  ecrã, faixa de visão, 60 cm à volta da mesa, 30 cm de cadeira debaixo do tampo, 18 m² e 30 m².
 ## 0.677.0 — 2026-12-09
 
 - **AutoFurnishing: o programa mobila quartos e escritórios** (módulo novo do motor de automação — ver
