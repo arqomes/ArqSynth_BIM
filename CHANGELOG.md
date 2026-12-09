@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.680.0 — 2026-12-09
+
+- **AutoFurnishing: cozinhas.** O programa passa a fazer a cozinha: na aba **Automação** ▸ AutoFurnishing há uma
+  automação nova, **Equipar as cozinhas** (só essas), e «Mobilar os compartimentos» também as trata. A bancada é
+  **feita à medida das paredes livres de cada cozinha**, com os móveis e os aparelhos do próprio programa (os de
+  Arquitetura ▸ Cozinha, Móvel e Eletrodoméstico, com as ligações de água, esgoto e eletricidade):
+  - móveis inferiores com **uma bancada (tampo) única**, recortada para o lava-loiça e para a placa;
+  - lava-loiça, máquina de lavar loiça ao lado dele, placa com o **forno por baixo** e o **exaustor por cima**,
+    frigorífico na ponta;
+  - móveis superiores por cima dos inferiores (o campo **Móveis superiores** dispensa-os).
+- **Três formas**, escolhidas pelo que cabe: em linha; em **L** à volta de um canto (com móvel de canto); em linha
+  com o **frigorífico noutra parede**, nas cozinhas pequenas.
+- **Pela ordem de trabalho**: frigorífico → lava-loiça → bancada de preparação (60 cm; 30 no mínimo) → placa → 30 cm
+  de móvel depois da placa.
+- **O que fica sempre livre**: 90 cm à frente da bancada, do frigorífico e da máquina; as portas e as passagens.
+  **Nada alto à frente de uma janela** (frigorífico, exaustor, móveis superiores); o **lava-loiça vai, se puder,
+  para debaixo da janela**.
+- **Quando não cabe tudo**, sai primeiro a máquina de lavar loiça, depois o frigorífico passa para outra parede, a
+  bancada de preparação encolhe e sai o móvel depois da placa. Se não houver 1,70 m de parede livre e lugar para
+  o frigorífico, **não é posta meia cozinha**: o resultado diz que a bancada não tem lugar e porquê.
+- O resultado diz a forma e o comprimento da bancada e o **triângulo de trabalho** (lava-loiça — placa —
+  frigorífico; o melhor é entre 3,60 e 6,60 m).
+- Numa cozinha com **12 m² ou mais** é posta também uma mesa com 4 cadeiras, se couber.
+- Um móvel inferior posto ou movido à mão conta como a bancada do arquiteto: o programa não lhe mexe nem tira o
+  resto.
+- «Verificar circulação e colisões» passa a ver os aparelhos e os móveis de cozinha; uma peça por cima de outra
+  (móvel superior sobre a bancada) deixou de contar como sobreposição.
+- **Ainda não faz**: cozinha em U, em duas linhas paralelas, com ilha ou península; placa a gás, forno em coluna,
+  micro-ondas, máquina de lavar roupa. Não sabe onde estão as prumadas nem a conduta do exaustor.
+- **As medidas são recomendações, por confirmar consigo** (docs/VALORES-A-CONFIRMAR.md, §17 «Cozinhas»). Não é uma
+  verificação regulamentar.
+
 ## 0.679.0 — 2026-12-09
 
 - **AutoFurnishing: instalações sanitárias.** O programa passa a equipar as casas de banho com as **louças do

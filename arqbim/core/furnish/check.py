@@ -35,6 +35,15 @@ def check(scene):
     it that works, when one does."""
     report = Report(things=len(scene.fixed))
     things = list(scene.fixed)
+    # (0.680) first each thing in the way of using it that works, whatever the order they come in: a corner unit
+    # read before the unit round the corner is not «used from its front» when that one is looked at
+    for k, thing in enumerate(things):
+        if thing.item is None:
+            continue
+        others = [t for j, t in enumerate(things) if j != k]
+        ways = scene.ways_of(thing.item)
+        if len(ways) > 1:
+            things[k] = next((way for way in ways if scene.refuses(way, others) is None), things[k])
     for k, thing in enumerate(things):
         others = [t for j, t in enumerate(things) if j != k]
         ways = scene.ways_of(thing.item) if thing.item is not None else [thing]

@@ -96,6 +96,8 @@ def furnish_lines(step_run):
             if room.get("score") is not None and room.get("throat") is not None:
                 words += t("auto.data.furnish_figures", throat=_number(room["throat"], 2),
                            free=_number(room.get("free_area") or 0.0, 1), score=_number(room["score"], 2))
+            if (room.get("kitchen") or {}).get("triangle"):     # (0.680) sink — hob — fridge, their fronts' middles
+                words += t("auto.data.furnish_triangle", m=_number(room["kitchen"]["triangle"], 2))
             lines.append(words)
             lines += ["    " + m["text"] for m in room["missing"] if m["role"] == "programme"]
     elif step_run.command == "doc.furnish.check":

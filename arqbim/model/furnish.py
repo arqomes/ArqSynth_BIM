@@ -24,8 +24,9 @@ REACH = 0.60                    # m: an opening this far from a room's outline i
 WARDROBE_DEPTH = 0.60           # m: a wardrobe's carcass and fronts (core/cabinets: 0.58 + 0.018)
 # what stands on a room's floor (its walls and columns are its outline already)
 STANDING = ("IfcFurniture", "IfcSystemFurnitureElement", "IfcFurnishingElement", "IfcSanitaryTerminal",
-            "IfcElectricAppliance", "IfcBuildingElementProxy", "IfcStair", "IfcStairFlight", "IfcRamp",
+            "IfcElectricAppliance", "IfcBurner", "IfcBuildingElementProxy", "IfcStair", "IfcStairFlight", "IfcRamp",
             "IfcTransportElement")
+APPLIANCES = ("IfcElectricAppliance", "IfcBurner")     # (0.680) a kitchen's: core/appliances
 
 
 def library():
@@ -92,16 +93,20 @@ def _piece(doc, obj, known):
     across, its front towards −y) — or None: not one of the program's pieces."""
     ifc = doc.ifc
     e = ifc.by_guid(obj.id)
-    if e is None or obj.ifc_class not in ("IfcFurniture", "IfcSanitaryTerminal"):
+    if e is None or obj.ifc_class not in ("IfcFurniture", "IfcSanitaryTerminal") + APPLIANCES:
         return None
     params = ifc._params(e)
     m = ifc.placement(obj.id)
     x_dir = np.asarray(m[:3, 0], dtype=float)
     angle = math.degrees(math.atan2(x_dir[1], x_dir[0])) % 360.0
-    if obj.ifc_class == "IfcSanitaryTerminal":
+    if obj.ifc_class == "IfcSanitaryTerminal" or obj.ifc_class in APPLIANCES:
         # (0.679) a sanitary fixture of the program's: its origin the middle of its back, its body towards its
-        # +y — half a turn from the loose pieces', as a cabinet
-        found = known.of_piece("fixture", params.get("Louca")) if ifc.kind_of(obj.id) == "fixture" else None
+        # +y — half a turn from the loose pieces', as a cabinet; (0.680) a kitchen's appliance: the same
+        if obj.ifc_class in APPLIANCES:
+            found = known.of_piece("appliance", params.get("Aparelho")) if params.get("Elemento") == "appliance" \
+                else None
+        else:
+            found = known.of_piece("fixture", params.get("Louca")) if ifc.kind_of(obj.id) == "fixture" else None
         if found is None:
             return None
         w, d, h = found.size
@@ -148,6 +153,8 @@ def _items(doc, guid, storey, level, floor, known):
             continue
         if obj.ifc_class not in STANDING or obj.storey != storey:
             continue
+        if obj.ifc_class == "IfcSystemFurnitureElement" and doc.ifc.kind_of(obj.id) == "worktop":
+            continue                                    # (0.680: it is its base units', which are read)
         bounds = obj.mesh.bounds()
         if bounds is None:
             continue
@@ -299,7 +306,7 @@ def pieces_of(scene, layout, room_guid):
         for part, obj, (x, y), angle, size in thing.unit.places(scene.library, thing.x, thing.y, thing.angle):
             out.append({"need": thing.need.slot, "slot": part.slot, "unit": thing.unit.key, "obj": obj,
                         "x": float(x), "y": float(y), "angle": float(angle) % 360.0, "size": tuple(size),
-                        "room": room_guid})
+                        "room": room_guid, "make": dict(part.make)})
     return out
 
 
@@ -310,7 +317,7 @@ def _make(ifc, piece, level, storey, language):
     if obj.maker == "cabinet":
         a = math.radians(angle)
         back = np.array((x - math.sin(a) * d / 2.0, y + math.cos(a) * d / 2.0, level))   # (its +y: its back)
-        cabinet = core_cab.Cabinet.of(obj.piece, width=w)
+        cabinet = core_cab.Cabinet.of(obj.piece, width=w, **(piece.get("make") or {}))
         from ..i18n import t
         name = "{} {}".format(t("elem.cabinet." + cabinet.kind),
                               sum(1 for c in ifc.cabinets().values() if c.kind == cabinet.kind) + 1)
@@ -321,6 +328,14 @@ def _make(ifc, piece, level, storey, language):
         from ..i18n import t
         name = "{} {}".format(t("elem.fixture." + obj.piece), ifc.count("IfcSanitaryTerminal") + 1)
         element = ifc.add_fixture(back, (angle + 180.0) % 360.0, obj.piece, name, storey=storey)
+    elif obj.maker == "appliance":                      # (0.680) a kitchen's: its back's middle, as a fixture
+        a = math.radians(angle)
+        back = np.array((x - math.sin(a) * d / 2.0, y + math.cos(a) * d / 2.0, level))
+        from ..i18n import t
+        n = sum(1 for cls in APPLIANCES for e in ifc.file.by_type(cls)
+                if ifc._params(e).get("Aparelho") == obj.piece) + 1
+        element = ifc.add_appliance(back, (angle + 180.0) % 360.0, obj.piece,
+                                    "{} {}".format(t("appliance." + obj.piece), n), language, storey=storey)
     else:
         label = core_loose.PIECES[obj.piece][2][0 if language == "pt" else 1]
         n = sum(1 for e in ifc.file.by_type("IfcFurniture") if ifc._params(e).get("Peca") == obj.piece) + 1
@@ -339,9 +354,14 @@ def apply(doc, changes, label):
     [GlobalId], kept — how many stayed); nothing to do: no step."""
     from .document import IfcCommand
     language = lang()
-    remove, make, kept = [], [], 0
+    remove, make, kept, tops = [], [], 0, []
+
+    def bench(piece):                                   # (0.680) a kitchen's base unit: a worktop goes over them
+        return piece["obj"].maker == "cabinet" and piece["obj"].piece == "base"
+
     for _room, storey, level, there, wanted in changes:
         left = list(there)
+        stay, new = [], []
         for piece in wanted:
             same = next((item for item in left if item.auto.get("need") == piece["need"]
                          and item.auto.get("slot") == piece["slot"] and item.piece == piece["obj"].key
@@ -349,16 +369,31 @@ def apply(doc, changes, label):
             if same is not None:
                 left.remove(same)
                 kept += 1
+                if bench(piece):
+                    stay.append(same.key)
             else:
                 make.append((piece, level, storey))
+                if bench(piece):
+                    new.append(len(make) - 1)
         remove += [item.key for item in left]
+        if new:
+            tops.append((stay, new))
     if not remove and not make:
         return [], [], kept
 
     def action(ifc):
         if remove:
             ifc.remove(list(remove))
-        return [_make(ifc, piece, level, storey, language) for piece, level, storey in make]
+        made = [_make(ifc, piece, level, storey, language) for piece, level, storey in make]
+        from ..i18n import t
+        for stay, new in tops:                          # (0.680) one worktop over a bench's base units: over those
+            for guid in list(ifc.worktops()):           # that stayed and the new ones — the one there was, made again
+                if set(ifc.worktop_hosts(guid)) & set(stay):
+                    ifc.remove([guid])
+            hosts = sorted(stay + [made[k] for k in new])
+            made.append(ifc.add_worktop(hosts, "{} {}".format(t("elem.worktop"), len(ifc.worktops()) + 1),
+                                        language).GlobalId)
+        return made
 
     made = doc.execute(IfcCommand(label, action)).result or []
     return list(made), list(remove), kept

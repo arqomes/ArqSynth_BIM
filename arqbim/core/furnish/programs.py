@@ -32,6 +32,9 @@ DINING_MOST = 30.0              # m²: a dining room larger than this is not a h
 # (0.679) bathrooms
 BESIDE = 0.25                   # m: between a WC and the bidet beside it
 SERVICE_UNDER = 2.5             # m²: a sanitary room smaller than this has a WC and a washbasin only
+# (0.680) kitchens
+KITCHEN_TABLE_FROM = 12.0       # m²: a kitchen this large has a table for meals too, when there is room for it
+FITS = ("kitchen",)             # the needs whose alternatives are made for each room
 RELATIONS = ("facing", "at")
 PREFS = ("wet_wall", "out_of_sight", "not_door_wall", "away_door", "near_door", "centred", "corner", "not_window_wall", "near_window",
          "long_wall")
@@ -46,6 +49,7 @@ class Part:
     angle: float = 0.0          # degrees, in the unit's frame (0: facing as the unit)
     width: float = None         # one of the widths its family allows (None: its own)
     mode: int = 0               # which of its ways of being used
+    make: tuple = ()            # (0.680) ((name, value), …) what its maker is told besides (a base unit's fronts)
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,11 @@ class Unit:
     wall: str = "back"          # "back": its back against a wall | "free"
     prefs: tuple = ()           # ((PREFS name, weight), …): where it is better
     names: tuple = ("", "")
+    at: tuple = None            # (0.680) (x, y, angle, side, along): a unit made for one place of one room (a
+    #                             kitchen, core/furnish/kitchen.py) — tried there only
+    merit: float = None         # …how good it is there (0…1), and why ((name, value, weight), …)
+    why: tuple = ()
+    facts: tuple = ()           # …and what is said of it ((name, value), …: its length, its work triangle)
 
     def boxes(self, library):
         """Its pieces' footprints in its own frame: [(Part, object, (x0, y0, x1, y1) of the piece's frame, w, d, h)]."""
@@ -82,7 +91,8 @@ class Unit:
             def placed(rect, part=part):
                 return Polygon([_turn(px, py, x, y, angle)
                                 for px, py in _corners(part.x, part.y, part.angle, rect)])
-            bodies.append((part, obj, placed((-w / 2, -d / 2, w / 2, d / 2)), h))
+            if not obj.housed:                          # (0.680: a sink, a hob: in the unit they are set in)
+                bodies.append((part, obj, placed((-w / 2, -d / 2, w / 2, d / 2)), h))
             for e in obj.envelopes(part.mode):
                 around.append((part, e, placed(e.rect(w, d))))
         return bodies, around
@@ -247,6 +257,7 @@ class Need:
     units: tuple                # the alternatives, the preferred first
     names: tuple = ("", "")
     relations: tuple = ()       # (Relation, …): where it stands by another piece of the room
+    fit: str = ""               # (0.680) "kitchen": its alternatives are made for each room (core/furnish/kitchen.py)
 
 
 @dataclass(frozen=True)
@@ -329,7 +340,16 @@ def own(library=None):
                  ("Lavatório ou lava-mãos", "Washbasin or hand basin"))
     bidet = Need("bide", "optional", "bidet", (single(lib, "bide"),), ("Bidé", "Bidet"),
                  (Relation("at", "wc", spots=beside_spots(lib)),))
+    # (0.680) the kitchen: its bench — base units with the sink and the hob in the worktop, the oven under the
+    # hob, the dishwasher, the fridge, the wall units and the hood — made for the room (kitchen.py); a large one: a
+    # table for meals when it fits
+    bench = Need("bancada", "programme", "kitchen", (), ("Bancada de cozinha", "Kitchen bench"), fit="kitchen")
+    meals = Need("mesa", "optional", "dining_table",
+                 (dining(lib, "mesa_jantar_4", ends=False), dining(lib, "mesa_jantar_4", wall=True, prefs=_TABLE_WALL)),
+                 ("Mesa de refeições", "Table for meals"))
     found = (
+        Programme("cozinha", ("Cozinha", "Kitchen"), "cozinha", (bench,)),
+        Programme("cozinha_refeicoes", ("Cozinha com mesa", "Kitchen with a table"), "cozinha", (bench, meals)),
         Programme("is_banho", ("Casa de banho", "Bathroom"), "sanitario", (bathing, wc, basin, bidet)),
         Programme("is_servico", ("Instalação sanitária de serviço", "Cloakroom"), "sanitario", (wc, small)),
         Programme("sala_estar", ("Sala de estar", "Living room"), "estar", (seat, tv, armchair, books, plant)),
@@ -357,7 +377,7 @@ _DINING_WORDS = ("jantar", "refeiç", "refeic", "comum", "dining")
 _SERVICE_WORDS = ("lavabo", "serviço", "servico", "social", "visitas", "cloak")
 _BATH_WORDS = ("banho", "suite", "suíte", "completa", "bath")
 _RULED = ("quarto_casal", "quarto_individual", "sala_estar", "sala_comum", "sala_jantar", "is_banho",
-          "is_servico")                                 # (chosen by the rules here)
+          "is_servico", "cozinha", "cozinha_refeicoes")     # (chosen by the rules here)
 
 
 def for_room(use, name="", area=0.0, bedroom="auto", programmes=None, dining_elsewhere=False):
@@ -401,6 +421,10 @@ def for_room(use, name="", area=0.0, bedroom="auto", programmes=None, dining_els
         if any(w in words for w in _BATH_WORDS):
             return found["is_banho"], "name"
         return found["is_servico" if area < SERVICE_UNDER - 1e-9 else "is_banho"], "area"
+    if use == "cozinha" and "cozinha" in found:         # (0.680) a large one: with a table for meals
+        if area >= KITCHEN_TABLE_FROM - 1e-9 and "cozinha_refeicoes" in found:
+            return found["cozinha_refeicoes"], "area"
+        return found["cozinha"], "use"
     return None, "none"
 
 
@@ -467,10 +491,13 @@ def from_dict(data, library=None, base=None):
                 if role not in ROLES:
                     raise ValueError("role must be one of: " + ", ".join(ROLES))
                 units = tuple(_unit_of(u, lib) for u in need.get("units") or ())
-                if not need.get("slot") or not units:
+                fit = str(need.get("fit") or "")            # (0.680: "kitchen" — its units are made for each room)
+                if fit and fit not in FITS:
+                    raise ValueError("fit must be one of: " + ", ".join(FITS))
+                if not need.get("slot") or not (units or fit):
                     raise ValueError("a need has its slot and at least one unit")
                 names = tuple(need.get("names") or (need["slot"], need["slot"]))
-                category = need.get("category") or lib.get(units[0].parts[0].obj).category
+                category = need.get("category") or (fit if fit else lib.get(units[0].parts[0].obj).category)
                 relations = []
                 for rel in need.get("relations") or ():
                     if rel.get("kind") not in RELATIONS or not rel.get("category"):
@@ -481,7 +508,7 @@ def from_dict(data, library=None, base=None):
                         float(rel.get("most", VIEW_MOST)), float(rel.get("off", VIEW_OFF)),
                         tuple((float(s[0]), float(s[1]), float(s[2])) for s in rel.get("spots") or ())))
                 needs.append(Need(str(need["slot"]), role, str(category), units, (names + names)[:2],
-                                  tuple(relations)))
+                                  tuple(relations), fit))
             if not needs:
                 raise ValueError("a programme has at least one need")
             names = tuple(raw.get("names") or (key, key))

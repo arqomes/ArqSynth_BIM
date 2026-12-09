@@ -16,6 +16,8 @@ from .programs import Part, Unit
 EDGE = 0.005                    # m: a body this far into a wall is against it
 AREA = 1e-3                     # m²: two things this much over each other are not (10 cm²)
 HIGH = 1.90                     # m: something whose underside is this high is not on the floor (a wall unit)
+LEVEL = 0.03                    # m: (0.680) two things this much into each other's height are still one over the other
+HOSTED = 0.5                    # a thing set in another (a sink): this much of it over its host, it is no body of its own
 
 # why a position will not do — the codes the words are made from
 OUTSIDE, DOOR, CLOSED, WINDOW, COLLIDES, BLOCKS_USE, USE_OUTSIDE, USE_BLOCKED, PATH, TURNING = (
@@ -44,11 +46,21 @@ class Standing:
     soft: list = field(default_factory=list)    # [(code, label, share)] what counts against it
     item: object = None
     cores: list = None                          # (0.678) of each body, what no chair may enter (None: all of it)
+    bases: list = None                          # (0.680) of each body, its underside over the floor (None: 0)
+    sills: list = None                          # (0.680) of each body, whether it is made to stand under a window
 
     def __post_init__(self):
         self.hull = unary_union([b[0] for b in self.bodies]) if self.bodies else None
         if self.cores is None:
             self.cores = [None] * len(self.bodies)
+        if self.bases is None:
+            self.bases = [0.0] * len(self.bodies)
+        if self.sills is None:
+            self.sills = [False] * len(self.bodies)
+
+    def levels(self):
+        """Of each body, (its underside, its top) over the floor."""
+        return [(base, body[1]) for base, body in zip(self.bases, self.bodies)]
 
     def hard(self):
         return [(e, poly, label) for e, poly, label in self.around
@@ -69,9 +81,13 @@ def _core(poly, obj):
     return poly.buffer(-obj.under, join_style=2) if obj is not None and obj.under > 0.0 else None
 
 
-def _collide(a, a_light, a_core, b, b_light, b_core):
-    """Whether two bodies are in each other's place. A chair pushed under the edge of a table is not in its."""
+def _collide(a, a_light, a_core, b, b_light, b_core, a_level=None, b_level=None):
+    """Whether two bodies are in each other's place. A chair pushed under the edge of a table is not in its;
+    (0.680) nor is a wall unit in that of the base unit under it (their levels: (underside, top))."""
     if not _over(a, b):
+        return False
+    if a_level is not None and b_level is not None and (
+            a_level[0] >= b_level[1] - LEVEL or b_level[0] >= a_level[1] - LEVEL):
         return False
     if a_light and not b_light and b_core is not None:
         return _over(a, b_core)
@@ -97,9 +113,26 @@ class Scene:
         self.diagonal = max(math.hypot(x1 - x0, y1 - y0), 1e-6)
         self.doors = [((o.a[0] + o.b[0]) / 2.0, (o.a[1] + o.b[1]) / 2.0) for o in room.doors()]
         self.lights = [((o.a[0] + o.b[0]) / 2.0, (o.a[1] + o.b[1]) / 2.0) for o in room.windows()]
-        self.fixed = [s for s in (self._of_item(item) for item in room.items) if s is not None]
+        self.options = {}                               # (0.680) what the command was asked ("upper": wall units)
+        self.fit_tally = {}                             # …and why a need made for the room has no alternative
+        hosts = [i.polygon for i in room.items if not self._housed(i)]
+        self.fixed = [s for s in (self._of_item(item) for item in room.items
+                                  if not (self._housed(item) and self._hosted(item, hosts))) if s is not None]
 
     # ------------------------------------------------------------ what is already there
+
+    def _housed(self, item):
+        obj = self.library.get(item.piece) if item.piece else None
+        return obj is not None and obj.housed
+
+    @staticmethod
+    def _hosted(item, hosts):
+        """(0.680) Whether a thing set in another is over one (a sink over its base unit): not a body of its own."""
+        poly = item.polygon
+        if not poly.is_valid:
+            poly = poly.buffer(0)
+        return poly.area > 0.0 and any(poly.intersection(h).area >= HOSTED * poly.area for h in hosts
+                                       if h.is_valid and h.intersects(poly))
 
     def _of_item(self, item):
         """Something in the room as a Standing: a piece the library knows, with the spaces it is used from (the
@@ -125,14 +158,16 @@ class Scene:
         poly = item.polygon if poly is None else poly
         obj = self.library.get(item.piece) if item.piece else None
         if obj is None or item.size is None:
-            return [Standing(item.key, [(poly, item.height, False, item.name or item.key)], fixed=True, item=item)]
+            return [Standing(item.key, [(poly, item.height, False, item.name or item.key)], fixed=True, item=item,
+                             bases=[max(float(item.base), 0.0)])]
         w, d, h = item.size
         out = []
         for mode in range(max(len(obj.modes), 1)):
             around = [(e, rectangle(item.x, item.y, item.angle, *e.rect(w, d)), e.label)
                       for e in obj.envelopes(mode)]
             out.append(Standing(item.key, [(poly, h, obj.light, item.name or obj.names[0])], around, fixed=True,
-                                item=item, cores=[_core(poly, obj)]))
+                                item=item, cores=[_core(poly, obj)], bases=[max(float(item.base), obj.raised)],
+                                sills=[obj.sill]))
         return out
 
     def standing(self, unit, x, y, angle, need=None, side=None, along=0.0):
@@ -142,7 +177,9 @@ class Scene:
                         [(poly, h, obj.light, obj.names[0]) for _part, obj, poly, h in bodies],
                         [(e, poly, e.label) for _part, e, poly in around],
                         unit=unit, need=need, x=x, y=y, angle=angle, side=side, along=along,
-                        cores=[_core(poly, obj) for _part, obj, poly, _h in bodies])
+                        cores=[_core(poly, obj) for _part, obj, poly, _h in bodies],
+                        bases=[obj.raised for _part, obj, _poly, _h in bodies],
+                        sills=[obj.sill for _part, obj, _poly, _h in bodies])
 
     # ------------------------------------------------------------ may it stand there
 
@@ -150,7 +187,7 @@ class Scene:
         """Why a Standing cannot be where it is among `others` — the first reason's code (REASONS, without the ways:
         those are `cut`) —, or None. What only counts against it is left in thing.soft."""
         thing.soft = []
-        for poly, height, light, label in thing.bodies:
+        for (poly, height, light, label), sill in zip(thing.bodies, thing.sills):
             if poly.difference(self.inside).area > AREA:
                 return OUTSIDE
             # (0.678: a chair too — light things may stand where something is used from, not in a door's way)
@@ -161,15 +198,16 @@ class Scene:
                     verdict = env.over_window(height, opening.sill, light)
                     if verdict == env.NEVER:
                         return WINDOW
-                    if verdict == env.AVOID:
+                    if verdict == env.AVOID and not sill:   # (0.680: a kitchen's bench is made for there)
                         thing.soft.append((WINDOW, label, 1.0))
         for other in others:
             if other is thing or other.hull is None:
                 continue
             if thing.hull.intersects(other.hull):
-                for (poly, _h, light, _label), core in zip(thing.bodies, thing.cores):
-                    for (theirs, _h2, light2, _label2), core2 in zip(other.bodies, other.cores):
-                        if _collide(poly, light, core, theirs, light2, core2):
+                for (poly, _h, light, _label), core, level in zip(thing.bodies, thing.cores, thing.levels()):
+                    for (theirs, _h2, light2, _label2), core2, level2 in zip(other.bodies, other.cores,
+                                                                              other.levels()):
+                        if _collide(poly, light, core, theirs, light2, core2, level, level2):
                             return COLLIDES
             for e, zone, _label in other.hard():
                 if any(not light and _over(poly, zone) for poly, _h, light, _l in thing.bodies):

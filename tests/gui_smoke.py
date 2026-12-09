@@ -29576,6 +29576,7 @@ def automation_flow():
     automation_furnish_part(panel)                          # (0.677)
     automation_living_part(panel)                           # (0.678) automacao: salas
     automation_bath_part(panel)                             # (0.679) automacao: instalações sanitárias
+    automation_kitchen_part(panel)                          # (0.680) automacao: cozinhas
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29857,6 +29858,122 @@ def automation_living_part(panel):
     while doc.undo_mark() > mark:
         win.act_undo.trigger()
         pump(250)
+    win.set_module("project")
+    pump(300)
+
+
+def automation_kitchen_part(panel):
+    """0.680 — (in automation_flow) a kitchen from the automation panel: 3,00 × 3,60 inside, its door and a
+    window; «Equipar as cozinhas» listed under AutoFurnishing; Executar makes its bench — the program's own base
+    units with one worktop over them, the sink and the hob set in it, the oven under the hob, the hood over it, the
+    dishwasher, the fridge, wall units —, in an L with one corner unit, inside the room, none in the door's swing, nothing
+    tall in front of the window, drawn, one undo step; the result says the work triangle; «Verificar circulação e
+    colisões»: nothing broken; again: nothing doubled; without wall units: they go, the worktop stays; Ctrl+Z
+    takes all away. Captured: 680_automacao_cozinha.png (plan), 680_automacao_cozinha_3d.png."""
+    from shapely.geometry import Polygon
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import furnish as furnish_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (3.2, 0.0, 0.0), (3.2, 3.8, 0.0),
+                                                                   (0.0, 3.8, 0.0))],
+                                      catalog.BY_KEY["parede_alv_20"])
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 1.0, -1)
+    room = bim_actions.add_room(doc, (1.6, 1.9), "Cozinha")
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    listed = panel.choose("native:equipar_cozinhas")
+    pump(200)
+    mark = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    read = furnish_model.read_room(doc, room)
+    count = {}
+    for i in read.items:
+        count[i.piece or "?"] = count.get(i.piece or "?", 0) + 1
+    floor = read.polygon
+    swing = Polygon([(0.4, 0.1), (1.2, 0.1), (1.2, 0.9), (0.4, 0.9)])
+    (wa, wb), = [(o.a, o.b) for o in read.windows()]        # (in front of the window: 50 cm into the room)
+    window = Polygon([wa, wb, (wb[0], wb[1] - 0.5), (wa[0], wa[1] - 0.5)])
+    corner = [doc.ifc.cabinet_params(i.key) for i in read.items if i.piece == "armario_base"]
+    in_l = sum(1 for c in corner if c.blind > 0.0) == 1
+    inside = all(Polygon(i.ring).difference(floor.buffer(0.006)).area < 1e-6 for i in read.items)
+    off_door = all(Polygon(i.ring).intersection(swing).area < 1e-3 for i in read.items)
+    low = all(i.height <= 1.0 + 1e-6 for i in read.items if Polygon(i.ring).intersection(window).area > 1e-3)
+    tops = doc.ifc.worktops()
+    bases = [i.key for i in read.items if i.piece == "armario_base"]
+    one_top = len(tops) == 1 and sorted(doc.ifc.worktop_hosts(next(iter(tops)))) == sorted(bases)
+    drawn = all(doc.get(i.key) is not None and doc.get(i.key).mesh is not None for i in read.items)
+    shot("680_automacao_cozinha.png")
+    check("automacao_equipa_a_cozinha",
+          listed and ran is not None and ran.state == "done" and doc.undo_mark() == mark + 1
+          and all(count.get(k) == 1 for k in ("lava_loica", "placa", "forno", "exaustor", "frigorifico"))
+          and count.get("armario_base", 0) >= 3 and count.get("armario_parede", 0) >= 1 and one_top
+          and inside and off_door and low and drawn and in_l and "Bancada em L" in said
+          and "triângulo de trabalho" in said and win.size() == size,
+          "listada={} estado={} um_passo={} peças={} um_tampo={} dentro={} fora_da_porta={} baixo_na_janela={} "
+          "desenhadas={} em_L={} janela={}→{} dito={!r}".format(
+              listed, getattr(ran, "state", None), doc.undo_mark() - mark, count, one_top, inside, off_door, low,
+              drawn, in_l, size, win.size(), said[:330]))
+    win.open_view("3d", None)                               # (seen with the two walls in front taken out of sight)
+    pump(800)
+    vp.set_hidden_elements([walls[0], walls[1]])
+    vp.zoom_extents()
+    pump(700)
+    shot("680_automacao_cozinha_3d.png")
+    vp.set_hidden_elements([])
+    win.open_view("plan", doc.active_storey)
+    pump(500)
+    panel.choose("native:verificar_mobiliario")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(800)
+    checked = panel.result.toPlainText()
+    check("automacao_verifica_a_cozinha", panel.last_run.state == "done" and "0 problema(s)" in checked,
+          "estado={} dito={!r}".format(panel.last_run.state, checked[:240]))
+    panel.choose("native:equipar_cozinhas")
+    pump(200)
+    steps, before = doc.undo_mark(), sorted(i.key for i in read.items)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    check("automacao_equipar_a_cozinha_outra_vez_nao_duplica",
+          sorted(i.key for i in furnish_model.read_room(doc, room).items) == before and doc.undo_mark() == steps
+          and len(doc.ifc.worktops()) == 1,
+          "os_mesmos={} desfazer={}→{} tampos={}".format(
+              sorted(i.key for i in furnish_model.read_room(doc, room).items) == before, steps, doc.undo_mark(),
+              len(doc.ifc.worktops())))
+    editor = getattr(panel._editors.get("upper"), "__self__", None)     # (the box «Móveis superiores»)
+    if editor is not None:
+        editor.setChecked(False)
+        pump(150)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    after = furnish_model.read_room(doc, room).items
+    check("automacao_cozinha_sem_moveis_superiores",
+          editor is not None and not any(i.piece == "armario_parede" for i in after)
+          and sorted(i.key for i in after if i.piece == "armario_base") == sorted(bases)
+          and len(doc.ifc.worktops()) == 1 and doc.undo_mark() == steps + 1,
+          "campo={} superiores={} os_mesmos_inferiores={} tampos={} desfazer={}→{}".format(
+              editor is not None, sum(1 for i in after if i.piece == "armario_parede"),
+              sorted(i.key for i in after if i.piece == "armario_base") == sorted(bases), len(doc.ifc.worktops()),
+              steps, doc.undo_mark()))
+    while doc.undo_mark() > mark:
+        win.act_undo.trigger()
+        pump(250)
+    check("automacao_equipar_a_cozinha_desfaz",
+          furnish_model.read_room(doc, room).items == [] and not doc.ifc.worktops() and win.size() == size,
+          "peças={} tampos={} janela={}→{}".format(len(furnish_model.read_room(doc, room).items),
+                                                   len(doc.ifc.worktops()), size, win.size()))
     win.set_module("project")
     pump(300)
 

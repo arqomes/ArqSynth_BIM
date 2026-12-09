@@ -534,7 +534,27 @@ Instalações sanitárias (0.679):
 | Ordem do programa | o que se deixa de fora primeiro quando não cabe tudo | casa de banho: bidé (opcional), lavatório, sanita, banho; a banheira dá lugar à base de duche antes de se desistir de uma louça |
 | Preferências de lugar | banho: ao canto, longe da porta; sanita: fora da vista da porta, na parede das outras louças; lavatório: na parede das outras louças, perto da porta, fora da parede da janela; bidé opcional |
 
-Por confirmar com o dono: se estes espaços são os que usa; se o perfil «Cadeira de rodas» deve seguir os valores
+Cozinhas (0.680):
+
+| Valor | O que é | Proposta |
+|---|---|---|
+| Frente da bancada | livre à frente dos móveis inferiores, do frigorífico e da máquina de lavar loiça | 0,90 m |
+| Bancada de preparação | entre o lava-loiça (ou a máquina) e a placa | 0,60 m; 0,30 m no mínimo, quando não cabe mais |
+| Depois da placa | móvel entre a placa e o fim da bancada ou a parede | 0,30 m (dispensado em último caso) |
+| Placa junto ao canto de um L | do móvel de canto até à placa | 0,30 m pelo menos |
+| Comprimento de uma bancada em linha | o máximo que o programa faz | 4,80 m |
+| Perna de cozedura de um L | móveis depois da placa, no máximo | 1,80 m |
+| Parede mínima | troço livre seguido para haver bancada (lava-loiça + bancada + placa) | 1,70 m |
+| Triângulo de trabalho | soma das distâncias entre os meios das frentes do lava-loiça, da placa e do frigorífico, no seu melhor | entre 3,60 e 6,60 m |
+| Móveis superiores | do chão à base e ao topo; fundo | 1,45 m e 2,17 m; 0,35 m (os do programa) |
+| Módulos | larguras dos móveis | 30, 40, 45, 50, 60, 80, 90, 100 e 120 cm (as do programa) |
+| Mesa na cozinha | área a partir da qual a cozinha recebe mesa (1,20 × 0,80 m, 4 cadeiras), se couber | 12 m² |
+| Mérito de uma bancada | pesos | lava-loiça debaixo da janela 0,25; triângulo 0,25; comprimento (até 3,60 m) 0,20; frigorífico mais perto da porta que a placa 0,15; 1,20 m livres à frente do lava-loiça 0,15 |
+| O que sai primeiro quando não cabe | por ordem | máquina de lavar loiça; frigorífico para outra parede; preparação para 0,30 m; móvel depois da placa |
+
+Por confirmar com o dono: se estes espaços são os que usa; nas cozinhas, os 0,90 m à frente da bancada (com 1,00 ou
+1,10 m as cozinhas estreitas deixam de ter bancada), o triângulo de trabalho, se a máquina de lavar loiça deve ser
+sempre posta, a altura dos móveis superiores e a área a partir da qual a cozinha recebe mesa; se o perfil «Cadeira de rodas» deve seguir os valores
 das normas de acessibilidade em vigor (hoje são valores correntes, **não verificados contra a norma** — o programa
 não declara conformidade); a área a partir da qual um quarto é de casal; e, nas salas, as distâncias ao móvel de
 TV e a área a partir da qual a sala de estar recebe a mesa de jantar; nas instalações sanitárias, os 0,70 m à frente

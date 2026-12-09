@@ -318,6 +318,15 @@ def candidates(scene, need, unit, standing, tally=None):
     x0, y0, x1, y1 = unit.extent(scene.library)
     width, depth = x1 - x0, y1 - y0
     out = []
+    if unit.at is not None:                             # (0.680) made for one place of this room: tried there
+        x, y, angle, side, along = unit.at
+        thing = scene.standing(unit, x, y, angle, need, side, along)
+        if _refused(scene, need, thing, standing, width, depth, tally):
+            return []
+        thing.why = list(unit.why)
+        thing.score = max((unit.merit if unit.merit is not None else thing.score)
+                          - AGAINST * sum(share for _c, _l, share in thing.soft), 0.0)
+        return [thing]
     spots = [(relation, anchor_of(scene, standing, relation.category))
              for relation in getattr(need, "relations", ()) or () if relation.kind == "at"]
     spots = [(relation, anchor) for relation, anchor in spots if anchor is not None]
@@ -430,6 +439,16 @@ def _beam(scene, found, standing, count, tally=None):
     return kept
 
 
+def _fitted(scene, need):
+    """(0.680) A need whose alternatives are made for each room (a kitchen's bench, kitchen.py), with those of
+    this one; any other need, as it is."""
+    if getattr(need, "fit", "") == "kitchen":
+        import dataclasses
+        from . import kitchen
+        return dataclasses.replace(need, units=tuple(kitchen.units(scene, need)))
+    return need
+
+
 def _met_by(scene, need):
     """What already in the room meets a need: an object of the need's category (its Standing), or None."""
     for s in scene.fixed:
@@ -527,6 +546,9 @@ def why_not(scene, need, standing):
     """Why a need has no place among what stands: Missing — what ruled its places out, how many, and whether it
     would fit the room with only what the architect put there."""
     tally, tried = {}, 0
+    if not need.units and getattr(need, "fit", ""):     # (0.680) made for the room, and none could be
+        tally = dict(scene.fit_tally.get(need.slot) or {})
+        return Missing(need, tally, False, sum(tally.values()))
     for unit in need.units:
         found = candidates(scene, need, unit, standing, tally)
         tried += len(found) + 0
@@ -555,6 +577,7 @@ def arrange(scene, programme, objective=DEFAULT_OBJECTIVE, keep=KEEP):
             needs.append(need)
     order = {role: k for k, role in enumerate(("programme", "recommended", "optional"))}
     needs.sort(key=lambda n: order.get(n.role, 9))      # (stable: the programme's own order within a role)
+    needs = [_fitted(scene, need) for need in needs]    # (0.680) a kitchen's bench: made for this room
     # (0.678) what faces another piece is placed right after it, whatever its role: the strip between a sofa and
     # its TV is taken before the dining table looks for the middle of the room. (Going back still gives the table
     # its place when the TV would leave it none: a piece not of the programme is left out on that branch.)

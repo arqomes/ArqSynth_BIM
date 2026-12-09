@@ -155,6 +155,12 @@ STRINGS = {
     "furnish.reason.turning": ("não deixava espaço de manobra", "it would leave no room to turn"),
     "furnish.missing": ("«{what}» não tem lugar: {n} posições experimentadas, a maior parte porque {why}.",
                         "«{what}» has no place: {n} positions tried, most because {why}."),
+    "furnish.missing.no_wall": ("«{what}» não tem lugar: não há parede livre com pelo menos 1,70 m seguidos (lava-loiça, "
+                                "bancada e placa), sem portas nem janelas mais baixas que a bancada, e 0,90 m "
+                                "livres à frente. Veja a posição da porta ou a forma do compartimento.",
+                                "«{what}» has no place: no free wall at least 1.70 m long (sink, bench and hob), "
+                                "with no doors or windows lower than the bench, and 0.90 m free in front of it. "
+                                "See the door's position or the room's shape."),
     "furnish.missing.none": ("«{what}» não tem lugar: nenhuma parede livre tem o comprimento necessário.",
                              "«{what}» has no place: no free wall is long enough."),
     "furnish.missing.alone": ("Caberia sem as outras peças: pode trocar uma delas por uma menor ou dispensar uma "
@@ -166,7 +172,7 @@ STRINGS = {
                              "It does not fit even alone: consider a smaller piece, the door's or window's place, or "
                              "the room's shape (proposals — the program changes no walls or openings)."),
     "auto.data.furnish": (": {n} peça(s) em {k} compartimento(s)", ": {n} piece(s) in {k} room(s)"),
-    "auto.data.furnish_none": (": nenhum compartimento com programa de equipamento (hoje: quartos, salas, escritórios e instalações sanitárias)",
+    "auto.data.furnish_none": (": nenhum compartimento com programa de equipamento (hoje: quartos, salas, escritórios, instalações sanitárias e cozinhas)",
                                ": no room with an equipment programme (today: bedrooms, living and dining rooms, home offices, bathrooms)"),
     "auto.data.furnish_same": (" — já estavam postas, ficaram como estavam", " — already placed, left as they were"),
     "auto.data.furnish_without": ("; {n} compartimento(s) de função ainda sem programa",
@@ -176,6 +182,7 @@ STRINGS = {
     "auto.data.furnish_room": ("{room} ({programme}): {placed}", "{room} ({programme}): {placed}"),
     "auto.data.furnish_figures": (" — passagem mais apertada {throat} m, {free} m² livres, pontuação {score}",
                                   " — narrowest way {throat} m, {free} m² free, score {score}"),
+    "auto.data.furnish_triangle": ("; triângulo de trabalho {m} m", "; work triangle {m} m"),
     "auto.data.furnish_nothing": ("nada colocado", "nothing placed"),
     "auto.data.furnish_check": (": {k} compartimento(s) verificados — {h} problema(s), {s} aviso(s)",
                                 ": {k} room(s) checked — {h} problem(s), {s} warning(s)"),

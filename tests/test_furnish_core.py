@@ -17,7 +17,7 @@ from shapely.geometry import Point, Polygon, box  # noqa: E402
 from arqbim.core.furnish import check as checks  # noqa: E402
 from arqbim.core.furnish import envelopes as env  # noqa: E402
 from arqbim.core.furnish import flow as flows  # noqa: E402
-from arqbim.core.furnish import layout, objects, programs, scene  # noqa: E402
+from arqbim.core.furnish import kitchen, layout, objects, programs, scene  # noqa: E402
 from arqbim.core.furnish.room import Item, Opening, Room, rectangle  # noqa: E402
 
 LIB = objects.own()
@@ -326,7 +326,7 @@ class Bedrooms(unittest.TestCase):
         self.assertEqual(programs.for_room("quarto", "Quarto 2", 10.5)[0].key, "quarto_casal")
         self.assertEqual(programs.for_room("quarto", "Quarto 2", 10.4)[0].key, "quarto_individual")
         self.assertEqual(programs.for_room("quarto", "Quarto", 30.0, "individual")[1], "asked")
-        self.assertEqual(programs.for_room("cozinha", "Cozinha", 9.0), (None, "none"))
+        self.assertEqual(programs.for_room("garagem", "Garagem", 18.0), (None, "none"))
 
     def test_an_l_shaped_bedroom(self):
         ell = room(outline=[(0, 0), (5, 0), (5, 3), (2.5, 3), (2.5, 5), (0, 5)], window=None)
@@ -444,7 +444,8 @@ class TheUsersProgrammes(unittest.TestCase):
 
     def test_read_over_the_programs_own(self):
         found, wrong = programs.from_dict(self.DATA, LIB)
-        self.assertEqual(sorted(found), ["escritorio", "is_banho", "is_servico", "quarto_casal", "quarto_hospedes",
+        self.assertEqual(sorted(found), ["cozinha", "cozinha_refeicoes", "escritorio", "is_banho", "is_servico",
+                                         "quarto_casal", "quarto_hospedes",
                                          "quarto_individual", "sala", "sala_comum", "sala_estar", "sala_jantar"])
         self.assertEqual(len(wrong), 5)                                         # (each said; the others stand)
         guest = found["quarto_hospedes"]
@@ -807,6 +808,192 @@ class Bathrooms(unittest.TestCase):
             return [[(s.key, s.unit.key, s.side, round(s.x, 4), round(s.y, 4), s.angle) for s in lay.placed] +
                     [lay.score] for lay in result.layouts]
         self.assertEqual(told(), told())
+
+
+class Kitchens(unittest.TestCase):
+    """0.680 — kitchens: a bench made to the room's free walls (in a line, in an L, the fridge on another wall), in
+    the order of work, 90 cm free in front of it, nothing tall in front of a window, the sink under it, wall units
+    over the base units, the work triangle; what is said when no wall takes a bench."""
+
+    works = Bedrooms("assert_works").assert_works
+
+    def kitchen(self, width=3.0, depth=3.6, door=(0.3, 0.8), window=(0.9, 1.2), name="Cozinha", **more):
+        return room(width, depth, door=door, window=window, use="cozinha", name=name, **more)
+
+    def bench(self, r, upper=True, programme=None):
+        sc = scene.Scene(r, LIB, ADULT)
+        sc.options["upper"] = upper
+        prog = programme or programs.for_room(r.use, r.name, r.area, programmes=PROGRAMMES)[0]
+        result = layout.arrange(sc, prog)
+        best = result.layouts[0]
+        return sc, result, best, units(best).get("bancada")
+
+    @staticmethod
+    def parts(s):
+        """What a bench is made of: [(object, x, y, angle, width, depth, what the maker is told)]."""
+        return [(obj.key, round(x, 3), round(y, 3), round(angle) % 360, round(w, 3), round(d, 3), dict(part.make))
+                for part, obj, (x, y), angle, (w, d, _h) in s.unit.places(LIB, s.x, s.y, s.angle)]
+
+    def one(self, s, key):
+        found = [p for p in self.parts(s) if p[0] == key]
+        self.assertEqual(len(found), 1, key)
+        return found[0]
+
+    def test_which_programme(self):
+        self.assertEqual([(p.key, why) for p, why in (programs.for_room("cozinha", "Cozinha", 11.9),
+                                                      programs.for_room("cozinha", "Cozinha", 12.0))],
+                         [("cozinha", "use"), ("cozinha_refeicoes", "area")])
+        self.assertEqual([(n.slot, n.role, n.fit) for n in PROGRAMMES["cozinha_refeicoes"].needs],
+                         [("bancada", "programme", "kitchen"), ("mesa", "optional", "")])
+        self.assertEqual(PROGRAMMES["cozinha"].needs[0].units, ())      # (made for each room, not read from a list)
+
+    def test_the_library(self):
+        base, upper, hob = LIB.get("armario_base"), LIB.get("armario_parede"), LIB.get("placa")
+        self.assertEqual((base.size, base.sill, base.housed, base.raised), ((0.60, 0.60, 0.87), True, False, 0.0))
+        self.assertEqual((upper.raised, upper.size[2], upper.size[1]), objects.WALL_UNIT)
+        self.assertEqual([len(m) for m in base.modes], [1, 0])          # (a corner unit: no front of its own)
+        self.assertEqual((base.modes[0][0].kind, base.modes[0][0].depth), (env.USE, objects.BENCH_FRONT))
+        self.assertTrue(hob.housed and LIB.get("forno").housed and LIB.get("lava_loica").housed)
+        self.assertFalse(LIB.get("frigorifico").housed or LIB.get("maquina_loica").housed)
+        for key in ("frigorifico", "maquina_loica"):
+            self.assertEqual(LIB.get(key).modes[0][0].depth, objects.BENCH_FRONT, key)
+        self.assertTrue(all(LIB.get(k).uses == ("cozinha",) for k in (
+            "armario_base", "armario_parede", "lava_loica", "placa", "forno", "exaustor", "maquina_loica",
+            "frigorifico")))
+
+    def test_one_over_the_other_does_not_collide(self):
+        low = box(0, 0, 0.6, 0.6)
+        self.assertTrue(scene._collide(low, False, None, low, False, None))
+        self.assertFalse(scene._collide(low, False, None, low, False, None, (0.0, 0.87), (1.45, 2.17)))
+        self.assertTrue(scene._collide(low, False, None, low, False, None, (0.0, 0.87), (0.50, 1.20)))
+        # (a hob set 1,5 cm into the top of its unit is over it: less than scene.LEVEL is not one in the other)
+        self.assertFalse(scene._collide(low, False, None, low, False, None, (0.0, 0.87), (0.855, 0.905)))
+        # a wall unit standing by hand over a base unit: each may stay; a wall unit over the door's way may not
+        r = self.kitchen(window=None, items=[piece("armario_base", 2.7, 1.5, 270.0, "b"),
+                                             piece("armario_parede", 2.825, 1.5, 270.0, "p")])
+        report = checks.check(scene.Scene(r, LIB, ADULT))
+        self.assertEqual([i.code for i in report.hard()], [])
+
+    def test_a_bench_in_a_line(self):
+        sc, result, best, s = self.bench(self.kitchen(5.0, 2.2, door=(0.1, 0.8), window=(1.5, 1.2)))
+        self.works(sc, best)
+        self.assertEqual(best.skipped, [])
+        facts = dict(s.unit.facts)
+        self.assertEqual((facts["shape"], facts["dishwasher"], facts["fridge_apart"]), ("line", True, False))
+        self.assertAlmostEqual(facts["length"], 4.2)
+        got = self.parts(s)
+        self.assertTrue(all(p[3] == 0 for p in got))                    # (all against the north wall, facing south)
+        # in the order of work: fridge, sink, dishwasher beside it, a bench to prepare on, hob
+        at = {k: self.one(s, k)[1] for k in ("frigorifico", "lava_loica", "maquina_loica", "placa", "forno",
+                                             "exaustor")}
+        self.assertLess(at["frigorifico"], at["lava_loica"])
+        self.assertLess(at["lava_loica"], at["maquina_loica"])
+        self.assertLess(at["maquina_loica"], at["placa"])
+        self.assertEqual((at["forno"], at["exaustor"]), (at["placa"], at["placa"]))     # (under it, over it)
+        bases = sorted((p[1] - p[4] / 2, p[1] + p[4] / 2) for p in got if p[0] in ("armario_base", "maquina_loica"))
+        for (_a0, a1), (b0, _b1) in zip(bases, bases[1:]):
+            self.assertAlmostEqual(a1, b0, places=2)                    # (one run: no gap, none over another)
+        prep = [b1 - b0 for b0, b1 in bases if at["maquina_loica"] < (b0 + b1) / 2 < at["placa"] - 0.3]
+        self.assertGreaterEqual(sum(prep), kitchen.PREP)
+        self.assertTrue(any(b0 > at["placa"] for b0, _b1 in bases))     # (a base unit beyond the hob)
+        # the sink and the hob each in a base unit of its own; the oven's housing open, with no shelf
+        housing = next(p for p in got if p[0] == "armario_base" and abs(p[1] - at["placa"]) < 1e-6)
+        self.assertEqual((housing[6].get("fronts"), housing[6].get("shelves")), ("open", 0))
+        self.assertTrue(any(p[0] == "armario_base" and abs(p[1] - at["lava_loica"]) < 1e-6 and p[4] == 0.8
+                            for p in got))
+        # 90 cm free in front of the whole of it; nothing tall in front of the window (1,50 … 2,70)
+        front = box(bases[0][0], 2.2 - 0.6 - 0.9, bases[-1][1], 2.2 - 0.6)
+        self.assertLess(front.difference(sc.floor).area, 1e-6)
+        for p in got:
+            if p[0] in ("armario_parede", "frigorifico", "exaustor"):
+                self.assertFalse(p[1] - p[4] / 2 < 2.7 - 0.01 and p[1] + p[4] / 2 > 1.5 + 0.01, p)
+        self.assertTrue(any(p[0] == "armario_parede" for p in got))
+        self.assertIn("Bancada em linha de 4,20 m", s.unit.names[0])
+        self.assertIn("in a line", s.unit.names[1])
+
+    def test_an_l_round_a_corner_with_the_sink_under_the_window(self):
+        sc, result, best, s = self.bench(self.kitchen())
+        self.works(sc, best)
+        facts = dict(s.unit.facts)
+        self.assertEqual((facts["shape"], facts["dishwasher"], facts["fridge_apart"]), ("L", True, False))
+        got = self.parts(s)
+        corner = [p for p in got if p[6].get("blind")]
+        self.assertEqual(len(corner), 1)                                # (one corner unit, flush in the corner)
+        self.assertEqual((corner[0][4], corner[0][1] + corner[0][4] / 2), (kitchen.CORNER, 3.0))
+        sink, hob, fridge = (self.one(s, k) for k in ("lava_loica", "placa", "frigorifico"))
+        self.assertEqual((sink[3], hob[3]), (0, 270))                   # (one leg on the north wall, one on the east)
+        self.assertTrue(sink[1] - 0.4 < 2.1 and sink[1] + 0.4 > 0.9)    # (the sink under the window: 0,90 … 2,10)
+        self.assertGreater(dict((n, v) for n, v, _w in s.why)["window"], 0.5)
+        self.assertFalse(fridge[1] + 0.3 > 0.9 + 0.01)                  # (the fridge not in front of it)
+        # the work triangle: the middles of the fronts of the sink, the hob and the fridge
+        f = lambda p: (p[1], p[2] - 0.3) if p[3] == 0 else (p[1] - 0.3, p[2])       # noqa: E731
+        a, b, c = f(sink), f(hob), (fridge[1], 3.6 - 0.6)
+        around = math.dist(a, b) + math.dist(b, c) + math.dist(c, a)
+        self.assertAlmostEqual(facts["triangle"], around, places=1)
+        self.assertTrue(kitchen.TRIANGLE[0] <= facts["triangle"] <= kitchen.TRIANGLE[1])
+        self.assertGreaterEqual(best.metrics["throat"], ADULT.passage)
+        self.assertEqual([w for _n, _v, w in s.why], [w for _n, w in kitchen.WEIGHTS])
+        self.assertTrue(0.0 < s.unit.merit <= 1.0 and isinstance(s.unit.merit, float))
+
+    def test_a_small_kitchen_with_the_fridge_on_another_wall(self):
+        sc, result, best, s = self.bench(self.kitchen(2.0, 3.2, door=(0.05, 0.8), window=(0.4, 1.2)))
+        self.works(sc, best)
+        facts = dict(s.unit.facts)
+        self.assertEqual((facts["shape"], facts["dishwasher"], facts["fridge_apart"]), ("line", False, True))
+        got = self.parts(s)
+        self.assertEqual([p[0] for p in got].count("maquina_loica"), 0)
+        self.assertNotEqual(self.one(s, "frigorifico")[3], self.one(s, "placa")[3])
+        self.assertIn("frigorífico noutra parede", s.unit.names[0])
+        for key in ("lava_loica", "placa", "forno", "exaustor"):
+            self.one(s, key)
+
+    def test_no_wall_for_a_bench_is_said(self):
+        sc, result, best, s = self.bench(self.kitchen(1.6, 2.0, door=(0.4, 0.8), window=None))
+        self.assertIsNone(s)
+        self.assertEqual([n.slot for n in best.skipped], ["bancada"])
+        missing = next(m for m in result.missing if m.need.slot == "bancada")
+        self.assertTrue(missing.reasons)
+        self.assertFalse(missing.alone)
+
+    def test_without_wall_units(self):
+        _sc, _result, _best, s = self.bench(self.kitchen(), upper=False)
+        got = [p[0] for p in self.parts(s)]
+        self.assertNotIn("armario_parede", got)
+        self.assertIn("exaustor", got)
+        self.assertNotIn("móveis superiores", s.unit.names[0])
+
+    def test_a_bench_that_stands_counts(self):
+        mine = piece("armario_base", 2.7, 1.5, 270.0, "meu")
+        sc, result, best, s = self.bench(self.kitchen(items=[mine]))
+        self.assertIsNone(s)
+        self.assertEqual([(n.slot, k) for n, k in result.satisfied], [("bancada", "meu")])
+
+    def test_what_stands_in_the_room_is_gone_round(self):
+        chest = thing(box(2.0, 2.6, 3.0, 3.6).exterior.coords[:-1], 1.0, "arca")      # (in the north-east corner)
+        sc, _result, best, s = self.bench(self.kitchen(items=[chest]))
+        self.works(sc, best)
+        for _key, label, poly, _h in bodies(best):
+            self.assertLess(poly.intersection(box(2.0, 2.6, 3.0, 3.6)).area, 1.1e-3, label)
+
+    def test_a_table_in_a_large_kitchen(self):
+        sc, result, best, s = self.bench(self.kitchen(4.0, 4.0, door=(0.3, 0.8), window=(1.2, 1.4)))
+        self.assertEqual(result.programme.key, "cozinha_refeicoes")
+        self.works(sc, best)
+        self.assertEqual(sorted(units(best)), ["bancada", "mesa"])
+
+    def test_the_same_every_time(self):
+        first = self.bench(self.kitchen())[3]
+        again = self.bench(self.kitchen())[3]
+        self.assertEqual((first.unit.key, self.parts(first)), (again.unit.key, self.parts(again)))
+
+    def test_a_programme_of_the_users_with_a_bench(self):
+        found, wrong = programs.from_dict({"programmes": [
+            {"key": "copa", "use": "cozinha", "names": ["Copa", "Pantry"],
+             "needs": [{"slot": "bancada", "role": "programme", "category": "kitchen", "fit": "kitchen",
+                        "names": ["Bancada", "Bench"]}]}]}, LIB)
+        self.assertEqual((wrong, found["copa"].needs[0].fit), ([], "kitchen"))
+        _sc, _result, _best, s = self.bench(self.kitchen(), programme=found["copa"])
+        self.assertIsNotNone(s)
 
 
 class Checking(unittest.TestCase):

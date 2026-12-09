@@ -48,6 +48,7 @@ _BATH = {"type": "string", "enum": ["auto", "banheira", "duche"], "default": "au
          "labels": {"auto": ("Banheira se couber, senão duche", "A bath if it fits, else a shower"),
                     "banheira": ("Só banheira", "A bath only"),
                     "duche": ("Só base de duche", "A shower only")}}
+_UPPER = {"type": "boolean", "default": True, "title": ("Móveis superiores", "Wall units")}
 _BEDROOM = {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto",
             "title": ("Quartos", "Bedrooms"),
             "labels": {"auto": ("Pelo nome e pela área", "By name and area"),
@@ -80,18 +81,38 @@ _FLOWS = (
       "—, deixando livres o espaço de uso de cada peça, as portas, as janelas e as passagens. O que colocou ou "
       "moveu à mão fica e conta. Correr outra vez não duplica. As medidas são recomendações ergonómicas, não "
       "exigências legais. As instalações sanitárias recebem as louças (banheira ou base de duche, sanita, "
-      "lavatório, bidé). Outras funções (cozinha…) ainda não têm programa: são ditas no resultado, não mobiladas.",
+      "lavatório, bidé) e as cozinhas a bancada com lava-loiça, placa, forno, máquina de lavar loiça e "
+      "frigorífico. As outras funções ainda não têm programa: são ditas no resultado, não mobiladas.",
       "Places in each bedroom, living or dining room and home office the furniture of its programme — bed, bedside "
       "tables and wardrobe; sofa with its coffee table, the TV unit in front of it and an armchair; dining table "
       "with its chairs; desk —, keeping free each piece's use space, the doors, the windows and the ways through. "
       "What you placed or moved by hand stays and counts. Run again, nothing is doubled. The measures are ergonomic "
       "recommendations, not legal requirements. The bathrooms get their fixtures (a bath or a shower tray, a WC, a "
-      "washbasin, a bidet). Other uses (kitchen…) have no programme yet: they are said in the result, not "
-      "furnished."),
+      "washbasin, a bidet) and the kitchens their bench with the sink, the hob, the oven, the dishwasher and the "
+      "fridge. The other uses have no programme yet: they are said in the result, not furnished."),
      "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "bath": _BATH, "aim": _AIM, "who": _WHO},
      _by_where("mobilar", "doc.furnish.rooms",
                {"objective": {"$input": "aim"}, "profile": {"$input": "who"}, "bedroom": {"$input": "bedroom"},
                 "bath": {"$input": "bath"}})),
+    ("equipar_cozinhas", ("Equipar as cozinhas", "Fit out the kitchens"),
+     ("Só as cozinhas: faz em cada uma a bancada à medida das paredes livres — em linha, em L num canto, ou em "
+      "linha com o frigorífico noutra parede —, com móveis inferiores e bancada (tampo), lava-loiça e placa embutidos, forno "
+      "por baixo da placa, exaustor por cima, máquina de lavar loiça ao lado do lava-loiça (quando cabe), "
+      "frigorífico na ponta e móveis superiores (fora das janelas). Pela ordem de trabalho: frigorífico, "
+      "lava-loiça, bancada de preparação, placa. Ficam livres 0,90 m à frente, as portas e as passagens; o "
+      "lava-loiça vai, se puder, para debaixo da janela. São os móveis e aparelhos do programa, com as ligações "
+      "de água, esgoto e eletricidade. Numa cozinha com 12 m² ou mais põe também uma mesa, se couber. As medidas "
+      "são recomendações, não exigências legais.",
+      "The kitchens only: each gets its bench made to its free walls — in a line, in an L round a corner, or in a "
+      "line with the fridge on another wall —, with base units and a worktop, the sink and the hob set in it, the "
+      "oven under the hob, a hood over it, the dishwasher beside the sink (when it fits), the fridge at its end "
+      "and wall units (clear of the windows). In the order of work: fridge, sink, bench to prepare on, hob. 0.90 m "
+      "in front of it, the doors and the ways stay free; the sink goes under the window when it can. They are the "
+      "program's units and appliances, with their water, drain and power connections. A kitchen of 12 m² or more "
+      "gets a table too, if it fits. The measures are recommendations, not legal requirements."),
+     "furnishing", {"where": _WHERE, "upper": _UPPER, "who": _WHO},
+     _by_where("equipar_cozinha", "doc.furnish.rooms",
+               {"profile": {"$input": "who"}, "upper": {"$input": "upper"}, "uses": ["cozinha"]})),
     ("equipar_sanitarios", ("Equipar as instalações sanitárias", "Fit out the bathrooms"),
      ("Só as instalações sanitárias: põe em cada uma as louças do seu programa — banheira (ou base de duche, quando "
       "a banheira não cabe), sanita, lavatório e, havendo lugar, bidé ao lado da sanita; nas pequenas (menos de "

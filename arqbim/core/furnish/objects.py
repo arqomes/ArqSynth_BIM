@@ -18,16 +18,23 @@ WALL = ("back", "free")         # its back against a wall | anywhere
 class SmartObject:
     key: str                    # its identifier, kept (the loose piece's key; "roupeiro")
     maker: str                  # "loose" (core/loose_furniture) | "cabinet" (core/cabinets) | "fixture" (ifc/sanitary)
+    #                             | "appliance" (core/appliances, 0.680)
     piece: str                  # the maker's own key ("cama_casal"; "wardrobe")
     category: str               # "bed", "bedside", "wardrobe", "desk", "seat", "shelf", "sofa", "table"…
     names: tuple                # (pt, en)
-    size: tuple                 # (width, depth, height) m — its real sizes
+    size: tuple                 # (width, depth, height) m — its real sizes; its height: its top over the floor
     widths: tuple = ()          # the widths its family allows (none: only its own) — never stretched past them
     uses: tuple = ()            # the rooms' uses it is for (model/program_rules.USES)
     wall: str = "back"
     light: bool = False         # moved with a hand (a chair): it may stand in a use space
     under: float = 0.0          # (0.678) m: how far a chair goes under its edge (a table, a desk); 0: not at all
     modes: tuple = ((),)        # ways of using it, each its envelopes; the first that is free is the one
+    raised: float = 0.0         # (0.680) m: its underside over the floor (a wall unit, a hood) — what is lower may
+    #                             stand under it
+    housed: bool = False        # (0.680) set in another piece (a sink and a hob in a worktop, an oven in its
+    #                             housing): over it, it is not a body of its own
+    sill: bool = False          # (0.680) made to stand under a window (a kitchen's bench): lower than the sill, it
+    #                             does not count against the place
 
     def envelopes(self, mode=0):
         return self.modes[mode] if self.modes else ()
@@ -63,6 +70,12 @@ FIXTURE_ZONE = 0.80             # m: …and how wide, centred on it (a WC, a bid
 WC_SIDE = 0.21                  # m: kept clear at each side of a WC or a bidet (its axis 0,40 m from a wall or a fixture)
 BATH_ACCESS = 0.90              # m: of a bath's length, what is kept free in front of it to get in (an end, or its middle)
 WET = ("wc", "basin", "bidet", "bathing")     # the categories with water: they like one wall (one stack of pipes)
+# (0.680) kitchens — the program's own base and wall units (core/cabinets), appliances (core/appliances) and sink
+BENCH_FRONT = 0.90              # m: in front of a kitchen's bench, a fridge, a dishwasher — where one works
+BENCH_DEPTH = 0.60              # m: a base unit with its fronts and the worktop over them (0,581 + 0,02)
+BENCH_TOP = 0.87                # m: a base unit's top (the worktop on it: 0,90)
+WALL_UNIT = (1.45, 2.17, 0.35)  # m: a wall unit's underside, its top, its depth with its fronts
+KITCHEN_WIDTHS = (0.30, 0.40, 0.45, 0.50, 0.60, 0.80, 0.90, 1.00, 1.20)    # (core/cabinets.WIDTHS)
 
 
 def _fixture(width, sides=False):
@@ -137,6 +150,26 @@ _OWN = (
                 uses=("sanitario",), modes=(_fixture(0.45),)),
     SmartObject("bide", "fixture", "bidet", "bidet", ("Bidé", "Bidet"), (0.38, 0.55, 0.40),
                 uses=("sanitario",), modes=(_fixture(0.38, sides=True),)),
+    # (0.680) the kitchen: base units (one works in front of them — or, in a corner, not), wall units over them,
+    # what is set in the worktop or housed under it, the machines
+    SmartObject("armario_base", "cabinet", "base", "kitchen", ("Móvel inferior", "Base unit"),
+                (0.60, BENCH_DEPTH, BENCH_TOP), widths=KITCHEN_WIDTHS, uses=("cozinha",), sill=True,
+                modes=((Envelope(USE, "front", BENCH_FRONT, label="frente"),), ())),
+    SmartObject("armario_parede", "cabinet", "wall", "kitchen_wall", ("Móvel superior", "Wall unit"),
+                (0.60, WALL_UNIT[2], WALL_UNIT[1]), widths=KITCHEN_WIDTHS, uses=("cozinha",), raised=WALL_UNIT[0]),
+    SmartObject("lava_loica", "fixture", "kitchen_sink", "kitchen", ("Lava-loiça", "Kitchen sink"),
+                (0.80, 0.60, 0.90), uses=("cozinha",), housed=True),
+    SmartObject("placa", "appliance", "hob", "kitchen", ("Placa", "Hob"), (0.59, 0.52, 0.905),
+                uses=("cozinha",), raised=0.855, housed=True),
+    SmartObject("forno", "appliance", "oven", "oven", ("Forno", "Oven"), (0.595, 0.55, 0.815),
+                uses=("cozinha",), raised=0.22, housed=True),
+    SmartObject("exaustor", "appliance", "hood", "hood", ("Exaustor", "Cooker hood"), (0.60, 0.50, 1.95),
+                uses=("cozinha",), raised=1.55),
+    SmartObject("maquina_loica", "appliance", "dishwasher", "dishwasher",
+                ("Máquina de lavar loiça", "Dishwasher"), (0.598, 0.55, 0.85), uses=("cozinha",), sill=True,
+                modes=((Envelope(USE, "front", BENCH_FRONT, label="frente"),),)),
+    SmartObject("frigorifico", "appliance", "fridge", "fridge", ("Frigorífico", "Fridge"), (0.60, 0.65, 1.85),
+                uses=("cozinha",), modes=((Envelope(USE, "front", BENCH_FRONT, label="frente"),),)),
 )
 
 
@@ -198,6 +231,11 @@ def from_dict(data, base=None):
     for name in ("maker", "piece", "category", "wall"):
         if name in data:
             got[name] = str(data[name])
+    if "raised" in data:
+        got["raised"] = max(float(data["raised"]), 0.0)
+    for name in ("housed", "sill"):
+        if name in data:
+            got[name] = bool(data[name])
     if "names" in data:
         names = data["names"]
         got["names"] = (str(names[0]), str(names[-1])) if isinstance(names, (list, tuple)) else (str(names),) * 2
@@ -216,7 +254,7 @@ def from_dict(data, base=None):
     missing = [f for f in ("maker", "piece", "category", "names", "size") if f not in got]
     if missing:
         raise ValueError("{}: falta {}".format(got["key"], ", ".join(missing)))
-    if got["maker"] not in ("loose", "cabinet", "fixture") or got.get("wall", "back") not in WALL:
+    if got["maker"] not in ("loose", "cabinet", "fixture", "appliance") or got.get("wall", "back") not in WALL:
         raise ValueError("{}: «maker» ou «wall» desconhecido".format(got["key"]))
     if len(got["size"]) != 3 or not all(0.05 <= v <= 6.0 for v in got["size"]):
         raise ValueError("{}: dimensões fora do que é um móvel".format(got["key"]))

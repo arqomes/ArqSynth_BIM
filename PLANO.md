@@ -2150,8 +2150,9 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    próprias em **docs/ARQSYNTH_AUTOFURNISHING.md**): ~~fundação geométrica e circulação~~ (0.677.0: objetos
    inteligentes com espaços de uso, zonas das portas e janelas, percursos com largura); **habitação** — ~~quartos e
    escritório~~ (0.677.0), ~~salas de estar e de jantar~~ (0.678.0: TV em frente ao sofá, mesa com cadeiras);
-   ~~instalações sanitárias~~ (0.679.0: louças do programa, banheira que dá lugar ao duche, lava-mãos); a seguir
-   cozinhas, alternativas na janela, tipologias especializadas, paisagismo, estacionamento, documentação. Um passo por versão; nada se dá por
+   ~~instalações sanitárias~~ (0.679.0: louças do programa, banheira que dá lugar ao duche, lava-mãos);
+   ~~cozinhas~~ (0.680.0: bancada à medida em linha ou em L, móveis, tampo e aparelhos do programa, triângulo de
+   trabalho; faltam U, paralela e ilha); a seguir alternativas na janela, tipologias especializadas, paisagismo, estacionamento, documentação. Um passo por versão; nada se dá por
    feito só por pôr móveis dentro do compartimento.
 
 ## 5. Como se trabalha cada passo

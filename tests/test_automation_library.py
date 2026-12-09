@@ -57,7 +57,10 @@ class Natives(unittest.TestCase):
             for name, prop in pt.inputs.items():
                 self.assertIsInstance(prop.get("title", ""), str)
                 self.assertEqual(set(prop.get("labels", {})), set(prop.get("enum", [])), pt.slug)
-                self.assertNotEqual(prop.get("labels"), en.inputs[name].get("labels"))
+                if prop.get("labels"):                      # (a yes or no — «Móveis superiores» — has none)
+                    self.assertNotEqual(prop.get("labels"), en.inputs[name].get("labels"))
+                else:
+                    self.assertNotEqual(prop.get("title"), en.inputs[name].get("title"), name)
 
     def test_none_runs_a_command_that_writes_outside_the_document(self):
         known = automation.specs()

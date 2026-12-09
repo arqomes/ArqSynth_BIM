@@ -20,7 +20,7 @@ Estados usados neste documento: **Planeada** · **Em desenvolvimento** · **Impl
 | Peças de mobiliário | `core/loose_furniture.py` (camas, mesas de cabeceira, sofás, poltrona, mesas, cadeira, secretária, estante, móvel de TV, planta), `bim.add_loose` | São as peças que o AutoFurnishing coloca. Não há segunda biblioteca de geometria |
 | Roupeiros | `core/cabinets.py` (módulo «wardrobe», largura paramétrica até 2,70 m), `bim.add_cabinet` | O roupeiro do quarto; a largura é a «variante dimensional autorizada» da família |
 | Louças sanitárias | `ifc/sanitary.py` (`FIXTURES`: sanita, lavatório, bidé, base de duche, banheira, com as ligações de água e esgoto e a zona livre de 0,80 × 0,70 m desenhada a tracejado), `bim.add_fixture` | São as louças que o AutoFurnishing coloca (0.679; um teste prende as medidas da biblioteca às de `FIXTURES`). Acrescentado o lava-mãos |
-| Cozinhas | `core/appliances.py`, armários de cozinha (`core/cabinets.py`), lava-loiça | Fase 4, por fazer |
+| Cozinhas | Móveis inferiores e superiores com canto cego (`core/cabinets.py`, `bim.add_cabinet`), bancada única sobre os móveis, recortada para a placa e o lava-loiça e refeita sozinha quando eles mudam (`core/kitchens.py`, `ifc.add_worktop`, `follow_worktops`), aparelhos com as ligações (`core/appliances.py`, `ifc.add_appliance`), lava-loiça (`ifc/sanitary.py`) | São as peças com que o AutoFurnishing faz a cozinha (0.680; um teste prende as medidas da biblioteca às destes módulos). Não há segunda cozinha: a ferramenta manual «Cozinha» e a automação criam os mesmos elementos |
 | Compartimentos e a sua função | Ambientes (`IfcSpace`) lidos pelo Verificador (`verify/reader.py`: contorno, área, uso deduzido ou escolhido), programa de necessidades (`model/program_rules.py`: 48 usos, tipos de edifício) | O contorno útil e a função de cada compartimento; o tipo de edifício do projeto |
 | Portas e janelas | `ifc.filling_state` (posição, largura, peitoril, altura, lado), `ifc.door_hinge` (dobradiças), `door_swing_points` (para onde abre) | Varrimento da porta, zona de aproximação, altura do peitoril |
 | O que já está no compartimento | `doc.objects` (malhas) | Contorno simplificado (envolvente convexa em planta) e altura de cada objeto — a malha não é percorrida outra vez |
@@ -41,6 +41,7 @@ core/furnish/            geometria pura (sem IFC, sem Qt) — testável com pol�
     flow.py              Spatial Flow Engine: área livre, área percorrível com uma largura, alcance, estrangulamento
     programs.py          programas de equipamento por função (do programa / recomendado / opcional); os do utilizador
     scene.py             o teste único «pode estar aqui?» (cada «nunca» da matriz) e «corta um percurso?»
+    kitchen.py           (0.680) a bancada de cozinha feita à medida das paredes livres do compartimento
     layout.py            candidatos, filtros, composição com retrocesso, pontuação explicada, alternativas
     check.py             verificação do mobiliário que existe, seja de quem for — com os mesmos testes de scene.py
 model/furnish.py         lê o compartimento do projeto, aplica a solução, reconhece o que foi feito à mão
@@ -58,7 +59,8 @@ Cada objeto tem, além da peça que o desenha (`maker`: peça solta ou armário)
 | Campo | Significado |
 |---|---|
 | `key`, `category`, `names` | identificador persistente, classificação (cama, roupeiro, secretária, assento…), nome |
-| `maker`, `piece` | a peça do programa que o desenha: peça solta (`loose`), armário (`cabinet`) ou louça sanitária (`fixture`, 0.679) |
+| `maker`, `piece` | a peça do programa que o desenha: peça solta (`loose`), armário (`cabinet`), louça sanitária (`fixture`, 0.679) ou aparelho de cozinha (`appliance`, 0.680) |
+| `raised`, `housed`, `sill` | (0.680) a que altura do chão começa (móvel superior, exaustor); se está embutido noutra peça (placa, forno, lava-loiça: não é um corpo à parte); se foi feito para ficar debaixo de uma janela (móvel inferior, máquina de lavar loiça) |
 | `uses` | funções de compartimento compatíveis |
 | `size`, `widths` | dimensões reais; larguras autorizadas pela família (nunca deformado fora delas — pedir outra é recusado) |
 | `wall` | como se relaciona com a parede: costas encostadas, livre |
@@ -151,7 +153,36 @@ visão é tomada antes de a mesa de jantar procurar o meio da sala. Se a relaç�
 **não é posta** (motivo «relação») e é dita; nunca fica de lado. Sem a outra peça no compartimento, é colocada como
 qualquer outra.
 
-Programas de origem: **casa de banho** (0.679: banheira — ou base de duche quando não cabe —, sanita, lavatório,
+**Necessidades feitas à medida do compartimento (0.680).** Uma necessidade pode ter `fit` em vez de uma lista de
+unidades: as alternativas são então compostas para aquele compartimento, cada uma com o seu único lugar
+(`Unit.at`), e passam pelo mesmo teste único e pela mesma procura que as outras. Hoje há um `fit`: `kitchen`, a
+bancada de cozinha (`core/furnish/kitchen.py`):
+
+- **Onde pode haver bancada**: em cada lado do compartimento, os troços livres de 60 cm de fundo — fora do
+  varrimento e da aproximação das portas, do que já lá está e das janelas com peitoril abaixo da bancada.
+- **Ordem de trabalho**: frigorífico, móvel de apoio, lava-loiça (80 cm), máquina de lavar loiça ao lado dele,
+  bancada de preparação (60 cm; 30 no mínimo), placa (60 cm) com o forno por baixo e o exaustor por cima, 30 cm de
+  móvel depois da placa; o que sobra do troço são mais móveis, até 4,80 m.
+- **Formas**: em linha; em **L** à volta de um canto reto (móvel de canto cego de 1,00 m encostado ao canto, a
+  zona de águas numa perna e a de cozedura na outra, a placa a 30 cm pelo menos do canto); em linha com o
+  **frigorífico noutra parede**, quando não cabe na da bancada.
+- **Quando não cabe tudo**, por esta ordem: sai a máquina de lavar loiça; o frigorífico passa para outra parede; a
+  bancada de preparação desce para 30 cm; sai o móvel depois da placa. Sem lava-loiça, placa e frigorífico não há
+  bancada — é dito.
+- **Nunca**: frigorífico, exaustor (logo, a placa) ou móveis superiores à frente de uma janela; móveis inferiores
+  à frente de uma janela mais baixa que a bancada; menos de 90 cm livres à frente da bancada, do frigorífico e da
+  máquina de lavar loiça; a bancada no caminho de uma porta ou a cortar uma passagem.
+- **Mérito de cada bancada (explicado)**: lava-loiça debaixo da janela (0,25); triângulo de trabalho — soma das
+  distâncias entre os meios das frentes do lava-loiça, da placa e do frigorífico — entre 3,60 e 6,60 m (0,25);
+  comprimento de bancada até 3,60 m (0,20); frigorífico mais perto da porta do que a placa (0,15); 1,20 m livres
+  à frente do lava-loiça (0,15). Entre bancadas igualmente completas ganha a de maior mérito.
+- **Móveis superiores** por cima dos inferiores (de 1,45 a 2,17 m), fora das janelas, do frigorífico e do
+  exaustor; podem ser dispensados (campo «Móveis superiores»).
+- **Colisões por altura**: uma peça por cima de outra (móvel superior sobre a bancada, exaustor sobre a placa) não
+  colide com ela; `scene._collide` compara os níveis.
+
+Programas de origem: **cozinha** (0.680: a bancada), **cozinha com mesa** (0.680: a bancada e, opcional, uma mesa de
+1,20 m com 4 cadeiras — é a das cozinhas com 12 m² ou mais), **casa de banho** (0.679: banheira — ou base de duche quando não cabe —, sanita, lavatório,
 bidé opcional ao lado da sanita, relação `at`), **instalação sanitária de serviço** (0.679: sanita e lavatório, ou
 lava-mãos quando o lavatório não cabe; é a dos compartimentos com menos de 2,5 m² ou chamados «lavabo», «serviço»,
 «social»; «banho», «suite» pedem a casa de banho), **sala de estar** (0.678: sofá de 3 ou de 2 lugares com ou sem mesa de centro; móvel de TV
@@ -256,15 +287,20 @@ Nunca é apagado nem substituído mobiliário manual.
 | Comando | O que faz | Estado |
 |---|---|---|
 | `doc.furnish.check` | Verifica o mobiliário que existe: colisões físicas e funcionais, portas, janelas, percursos com largura, manobra. Não altera nada | Testada (0.677) |
-| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679) |
+| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche; `upper`: cozinhas com ou sem móveis superiores | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679), cozinhas (0.680) |
 | `doc.furnish.clear` | Tira o mobiliário automático intacto | Testada (0.677) |
 
 Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
 compartimentos** (Onde · Quartos · Banho · Preferir · Passagens para), **Equipar as instalações sanitárias** (0.679 —
 o AutoSanitary do pedido: o mesmo comando, só para as instalações sanitárias; Onde · Banho · Passagens para),
-**Verificar circulação e colisões**, **Tirar o mobiliário automático**. As categorias AutoKitchen, AutoEquipment,
-AutoLandscape, AutoParking, AutoFunctional e AutoOptimize do pedido ainda não têm comandos e por isso **não
-aparecem** — não há botões sem função.
+**Equipar as cozinhas** (0.680 — o AutoKitchen do pedido: o mesmo comando, só para as cozinhas; Onde · Móveis
+superiores · Passagens para), **Verificar circulação e colisões**, **Tirar o mobiliário automático**. As categorias
+AutoEquipment, AutoLandscape, AutoParking, AutoFunctional e AutoOptimize do pedido ainda não têm comandos e por
+isso **não aparecem** — não há botões sem função.
+
+Numa cozinha, os móveis inferiores, superiores, os aparelhos e o lava-loiça levam a marca «Mobilar»; a **bancada
+(tampo)** é criada no mesmo passo de desfazer sobre os móveis inferiores e pertence-lhes: segue-os quando mudam e
+sai com eles. O resultado diz a forma, o comprimento e o triângulo de trabalho.
 
 O resultado de «Mobilar» diz, por compartimento: o programa escolhido e porquê (nome, área, pedido), o que foi
 posto, a passagem mais apertada, a área livre, a pontuação com os seus critérios, o que não teve lugar e porquê,
@@ -283,7 +319,7 @@ ajustáveis por ficheiro.
 | 1 | Fundação geométrica: objetos inteligentes, envelopes, compartimento, aberturas, colisões | **Testada (0.677)** |
 | 2 | Circulação: área percorrível, alcance, larguras, manobra | **Testada (0.677)** |
 | 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Testada** — quartos (casal, individual) e escritório com secretária (0.677); salas de estar, de jantar e de estar e jantar (0.678). Limites no §12 |
-| 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | **Em desenvolvimento** — instalações sanitárias testadas (0.679); cozinhas por fazer |
+| 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | **Testada** — instalações sanitárias (0.679); cozinhas em linha, em L e com o frigorífico noutra parede (0.680). Limites no §12 |
 | 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada, 3 objetivos e alternativas calculadas já existem (0.677); falta mostrar e escolher as alternativas na janela e o cadeado de um objeto |
 | 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
 | 7 | Paisagismo (AutoLandscape) — precisa de dados botânicos verificados; nenhum é inventado | Planeada |
@@ -293,12 +329,22 @@ ajustáveis por ficheiro.
 
 ## 12. Limitações conhecidas
 
-Na 0.679.0:
+Na 0.680.0:
 
-- **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar, escritórios e instalações
-  sanitárias.** Cozinhas, refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
+- **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar, escritórios, instalações
+  sanitárias e cozinhas.** Refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
   resultado («função ainda sem programa») e não são mobiladas. O utilizador pode descrever um programa num
   ficheiro (§6).
+- **Cozinhas**: três formas — em linha, em L, em linha com o frigorífico noutra parede. **Não há cozinha em U,
+  em duas linhas paralelas, com ilha ou península.** Os aparelhos são os do programa, de medida fixa: placa
+  elétrica de 60 cm (não a de gás), forno por baixo da placa (não em coluna), exaustor de 60 cm, máquina de lavar
+  loiça, frigorífico de 60 × 65 × 185 cm; não há micro-ondas, máquina de lavar roupa, coluna de despensa nem
+  frigorífico encastrado. É preciso **1,70 m seguidos de parede livre** e lugar para o frigorífico; sem isso não há
+  bancada, e é dito. O programa **não sabe onde estão as prumadas, a chaminé nem a conduta do exaustor**, nem a
+  altura do teto (os móveis superiores acabam a 2,17 m). Não verifica se a torneira deixa abrir a janela. Um móvel
+  inferior posto ou movido à mão conta como a bancada inteira do arquiteto: o programa não completa uma cozinha
+  começada à mão. Uma **cozinha com sala** («sala e cozinha») recebe só a bancada e a mesa — sem sofá. A bancada
+  (tampo) não se escolhe: é a do programa, com 2 cm de saliência. Uma cozinha demora 0,1 a 0,4 s.
 - **Instalações sanitárias**: as louças são as do programa, de medida fixa — uma banheira (1,70 × 0,75 m), uma
   base de duche (0,80 × 0,80 m), um lavatório (0,60 × 0,45 m), um lava-mãos (0,45 × 0,32 m); não há bases de
   duche retangulares, banheiras menores, lavatórios duplos nem móveis de lavatório. Com as folgas propostas (70 cm
@@ -326,7 +372,8 @@ Na 0.679.0:
   resto do compartimento é mobilado e nada atravessa a curva.
 - **Objetos que o programa não conhece** (importados, de outras famílias) contam pelo contorno em planta (envolvente
   convexa) e pela altura; não têm zona de uso. Um objeto em L fica com o canto interior dado como ocupado.
-- **O que está acima de 1,90 m do chão** (armários superiores) não conta como obstáculo.
+- **O que está acima de 1,90 m do chão** não conta como obstáculo. Desde a 0.680 os móveis superiores e o exaustor
+  são lidos com a altura a que começam: não colidem com o que está por baixo, mas contam à frente de uma janela.
 - **Porta de duas folhas**: o varrimento é o das duas folhas iguais; folhas desiguais não são lidas. **Porta sem
   lado de abertura legível**: tratada como abrindo para dentro pelos dois lados, e assinalada.
 - **Bloquear um objeto** ainda não existe como comando: o que o arquiteto põe ou move à mão já fica sempre; um

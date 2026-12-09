@@ -129,10 +129,12 @@ def _m(value):
                                "default": layouts.DEFAULT_OBJECTIVE},
                  "bedroom": {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto"},
                  "bath": {"type": "string", "enum": ["auto", "banheira", "duche"], "default": "auto"},
+                 "upper": {"type": "boolean", "default": True},
                  "uses": {"type": "array", "items": {"type": "string"}}})
 def _rooms(doc, p, context):
     """Each room (these, those of these storeys, or all) furnished with the programme of its use — today bedrooms,
-    living and dining rooms, home offices and bathrooms (0.679: uses keeps it to the rooms of these uses) —, the pieces placed where their use, the doors, the windows and the ways through allow, in one
+    living and dining rooms, home offices, bathrooms and (0.680) kitchens — upper: with wall units over the bench —
+    (0.679: uses keeps it to the rooms of these uses) —, the pieces placed where their use, the doors, the windows and the ways through allow, in one
     undo step. What the architect placed or moved stays and counts; what the program placed before and would place
     the same stays the element it is. A room whose use has no programme yet is said, not furnished."""
     facts, rooms = _asked(doc, p)
@@ -168,6 +170,7 @@ def _rooms(doc, p, context):
         ours = [i for i in room.items if not i.fixed and i.auto.get("need") not in met]
         kept_with = [i for i in room.items if not i.fixed and i.auto.get("need") in met]
         scene = scenes.Scene(dataclasses.replace(room, items=mine + kept_with), known, profile)
+        scene.options["upper"] = bool(p["upper"])
         result = layouts.arrange(scene, programme, p["objective"])
         best = result.layouts[0] if result.layouts else None
         wanted = furnish.pieces_of(scene, best, guid) if best is not None else []
@@ -194,6 +197,9 @@ def _told(room, programme, why, result, best, by_hand):
         out["free_area"] = best.metrics.get("free_area")
         out["criteria"] = [{"key": k, "value": v, "weight": w} for k, v, w, _d in best.criteria]
         out["against"] = sorted({(code, label) for s in best.placed for code, label, _share in s.soft})
+        facts = next((dict(s.unit.facts) for s in best.placed if s.unit.facts), None)
+        if facts:                                       # (0.680) a kitchen: its bench's length, its work triangle
+            out["kitchen"] = facts
         missing = {id(m.need): m for m in result.missing}
         for need in best.skipped:
             found = missing.get(id(need))
@@ -215,6 +221,8 @@ def missing_text(need, reasons, alone):
     if not reasons:
         return t("furnish.missing.none", what=name)
     main = max(sorted(reasons), key=lambda k: reasons[k])
+    if main == "no_wall":                               # (0.680) a kitchen's bench with no free wall for it
+        return t("furnish.missing.no_wall", what=name)
     words = t("furnish.missing", what=name, n=sum(reasons.values()), why=t("furnish.reason." + main))
     return words + " " + t("furnish.missing.alone" if alone else "furnish.missing.room")
 

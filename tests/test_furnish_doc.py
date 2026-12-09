@@ -45,7 +45,7 @@ def pieces(doc):
     known = objs.own()
     out = {}
     for obj in doc.objects.values():
-        if getattr(obj, "ifc_class", "") in ("IfcFurniture", "IfcSanitaryTerminal"):
+        if getattr(obj, "ifc_class", "") in ("IfcFurniture", "IfcSanitaryTerminal") + furnish.APPLIANCES:
             found = furnish._piece(doc, obj, known)
             if found is not None:
                 out[obj.id] = (found[0], round(found[1], 3), round(found[2], 3), round(found[3], 1))
@@ -230,10 +230,10 @@ class Furnishing(unittest.TestCase):
         self.assertGreaterEqual(result.data["missing"], 1)
 
     def test_a_room_whose_use_has_no_programme_is_said_not_furnished(self):
-        doc, _room, _door, _window, _walls = bedroom(name="Cozinha")
+        doc, _room, _door, _window, _walls = bedroom(name="Garagem")
         result = commands.run(doc, "doc.furnish.rooms", {})
         self.assertEqual((result.ok, keys(doc), result.undo_steps), (True, [], 0))
-        self.assertEqual([w["use"] for w in result.data["without_programme"]], ["cozinha"])
+        self.assertEqual([w["use"] for w in result.data["without_programme"]], ["garagem"])
 
     def test_a_single_bedroom_and_an_office(self):
         doc, _room, _door, _window, _walls = bedroom(3.0, 3.4, "Quarto individual", window_at=0.9)
@@ -341,9 +341,13 @@ class Bathrooms(unittest.TestCase):
     def test_the_library_is_the_programs_fixtures(self):
         from arqbim.ifc.sanitary import FIXTURES
         fixtures = [o for o in objs.own().objects.values() if o.maker == "fixture"]
-        self.assertEqual(sorted(o.piece for o in fixtures), ["basin", "bath", "bidet", "hand_basin", "shower", "wc"])
+        self.assertEqual(sorted(o.piece for o in fixtures), ["basin", "bath", "bidet", "hand_basin", "kitchen_sink",
+                                                             "shower", "wc"])
         for o in fixtures:
             self.assertEqual(tuple(FIXTURES[o.piece][1]), tuple(o.size), o.key)
+            if o.piece == "kitchen_sink":                   # (0.680: a kitchen's, set in the bench)
+                self.assertEqual((o.uses, o.housed), (("cozinha",), True))
+                continue
             self.assertEqual(FIXTURES[o.piece][4][1], objs.FIXTURE_FRONT, o.key)    # (the zone drawn dashed)
             self.assertEqual(o.uses, ("sanitario",))
 
@@ -428,6 +432,154 @@ class Bathrooms(unittest.TestCase):
         self.assertEqual((pieces(doc)[basin], keys(doc).count("lavatorio")), (moved, 1))
 
 
+class Kitchens(unittest.TestCase):
+    """0.680 — kitchens of a project: the program's own base and wall units (ifc/cabinets), one worktop over the
+    base units (cut for the sink and the hob), its appliances (ifc/appliances) with their connections."""
+
+    def kitchen(self, width=3.2, depth=3.8, window_at=1.0, **more):
+        return bedroom(width, depth, "Cozinha", window_at=window_at, **more)
+
+    def test_the_library_is_the_programs_kitchen(self):
+        from arqbim.core import appliances
+        known = objs.own()
+        made = [o for o in known.objects.values() if o.maker == "appliance"]
+        self.assertEqual(sorted(o.piece for o in made), ["dishwasher", "fridge", "hob", "hood", "oven"])
+        for o in made:
+            _cls, _type, _own, (w, d, h), elevation = appliances.APPLIANCES[o.piece][:5]
+            # (on its feet, 3 cm over the floor, the dishwasher stands on it: nothing goes under it)
+            self.assertEqual((o.size[0], o.size[1], o.raised), (w, d, elevation if elevation > 0.05 else 0.0), o.key)
+            self.assertAlmostEqual(o.size[2], elevation + h, places=6, msg=o.key)
+        base, wall = core_cab.Cabinet.of("base"), core_cab.Cabinet.of("wall")
+        self.assertAlmostEqual(base.plinth + base.height, objs.BENCH_TOP)
+        self.assertLessEqual(base.overall_depth, objs.BENCH_DEPTH)      # (the worktop's depth: 2 cm over its front)
+        self.assertEqual((wall.elevation, wall.elevation + wall.height), objs.WALL_UNIT[:2])
+        self.assertLessEqual(wall.overall_depth, objs.WALL_UNIT[2] + 0.002)
+        self.assertEqual(tuple(objs.KITCHEN_WIDTHS), tuple(core_cab.WIDTHS))
+
+    def test_a_kitchen_gets_its_bench(self):
+        doc, room, _door, _window, _walls = self.kitchen()
+        self.assertEqual(furnish.read_room(doc, room).use, "cozinha")
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        told = result.data["rooms"][0]
+        self.assertEqual((told["programme"], told["why"], told["missing"], doc.undo_mark() - mark),
+                         ("cozinha", "use", [], 1))
+        self.assertEqual((told["kitchen"]["shape"], told["kitchen"]["dishwasher"]), ("L", True))
+        self.assertTrue(3.6 <= told["kitchen"]["triangle"] <= 6.6)
+        self.assertIn("Bancada em L", told["placed"][0])
+        found = keys(doc)
+        self.assertEqual([found.count(k) for k in ("lava_loica", "placa", "forno", "exaustor", "maquina_loica",
+                                                   "frigorifico")], [1] * 6)
+        ifc = doc.ifc
+        bases = sorted(g for g, v in pieces(doc).items() if v[0] == "armario_base")
+        uppers = [g for g, v in pieces(doc).items() if v[0] == "armario_parede"]
+        self.assertGreaterEqual(len(bases), 4)
+        self.assertGreaterEqual(len(uppers), 2)
+        self.assertEqual([ifc.cabinet_params(g).kind for g in bases], ["base"] * len(bases))
+        self.assertEqual(sum(1 for g in bases if ifc.cabinet_params(g).blind > 0.0), 1)     # (the L's corner unit)
+        # one worktop over all the base units, cut for the hob and for the sink; it is what was made too
+        tops = ifc.worktops()
+        self.assertEqual(len(tops), 1)
+        top = next(iter(tops))
+        self.assertEqual(sorted(ifc.worktop_hosts(top)), bases)
+        self.assertIn(top, result.created)
+        self.assertEqual(len(ifc.worktop_cutouts()), 2)
+        self.assertEqual(len(result.created), len(pieces(doc)) + 1)
+        # each of the program's, stamped, with its connections: «Ligar à rede» can follow
+        ports = {}
+        for guid in result.created:
+            if guid != top:
+                self.assertIsNotNone(furnish.stamp_of(doc, guid), doc.get(guid).name)
+            if doc.get(guid).ifc_class in furnish.APPLIANCES + ("IfcSanitaryTerminal",):
+                e = ifc.by_guid(guid)
+                ports[pieces(doc)[guid][0]] = sorted(p.Name for rel in e.IsNestedBy or ()
+                                                     for p in rel.RelatedObjects)
+        self.assertEqual(ports["lava_loica"], ["cold", "drain", "hot"])
+        self.assertEqual(ports["maquina_loica"], ["cold", "drain", "power"])
+        self.assertEqual(ports["placa"], ["power"])
+        # inside the room, the base units and the fridge with their backs on a wall
+        floor = furnish.read_room(doc, room).polygon
+        for guid, (key, x, y, angle) in pieces(doc).items():
+            shape = footprint(doc, guid)
+            self.assertLess(shape.difference(floor.buffer(0.006)).area, 1e-6, key)
+            if key in ("armario_base", "frigorifico", "armario_parede"):
+                self.assertLess(floor.exterior.distance(shape), 0.03, key)
+        # read back from the project it works as it stands; asked again nothing is made
+        checked = commands.run(doc, "doc.furnish.check", {})
+        self.assertEqual((checked.data["hard"], checked.data["checked"]), (0, 1))
+        before, steps = pieces(doc), doc.undo_mark()
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((pieces(doc), doc.undo_mark(), again.created, again.removed, list(ifc.worktops())),
+                         (before, steps, [], [], [top]))
+        doc.undo()
+        self.assertEqual((keys(doc), len(doc.ifc.worktops())), ([], 0))
+
+    def test_without_wall_units_and_cleared(self):
+        doc, room, _door, _window, _walls = self.kitchen()
+        commands.run(doc, "doc.furnish.rooms", {})
+        bases = sorted(g for g, v in pieces(doc).items() if v[0] == "armario_base")
+        top = list(doc.ifc.worktops())
+        steps = doc.undo_mark()
+        less = commands.run(doc, "doc.furnish.rooms", {"upper": False})
+        self.assertTrue(less.ok, less.message)
+        self.assertEqual((less.created, keys(doc).count("armario_parede"), doc.undo_mark() - steps), ([], 0, 1))
+        self.assertEqual((sorted(g for g, v in pieces(doc).items() if v[0] == "armario_base"),
+                          list(doc.ifc.worktops())), (bases, top))
+        self.assertEqual(keys(doc).count("exaustor"), 1)
+        cleared = commands.run(doc, "doc.furnish.clear", {})
+        self.assertTrue(cleared.ok, cleared.message)
+        self.assertEqual((keys(doc), len(doc.ifc.worktops()), furnish.read_room(doc, room).items), ([], 0, []))
+
+    def test_the_kitchens_only_and_a_base_unit_moved_by_hand(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (7.4, 0.0, 0.0), (7.4, 3.8, 0.0),
+                                                               (0.0, 3.8, 0.0))], spec)
+        bim.add_wall(doc, np.array((4.2, 0.0, 0.0)), np.array((4.2, 3.8, 0.0)), spec)
+        frame = bim.wall_frame(doc, walls[0])
+        bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+        bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 4.8, -1)
+        bedroom_room = bim.add_room(doc, (2.1, 1.9), "Quarto")
+        cook = bim.add_room(doc, (5.8, 1.9), "Cozinha")
+        result = commands.run(doc, "doc.furnish.rooms", {"uses": ["cozinha"]})
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual([r["room"] for r in result.data["rooms"]], [cook])
+        self.assertEqual(furnish.read_room(doc, bedroom_room).items, [])
+        there = sorted(i.key for i in furnish.read_room(doc, cook).items)
+        self.assertIn("lava_loica", keys(doc))
+        # one base unit moved 5 cm by hand: the architect's now — his bench; the rest of it is not taken from him
+        base = next(g for g, v in pieces(doc).items() if v[0] == "armario_base")
+        shift = np.eye(4)
+        shift[:3, 3] = (-0.05, -0.05, 0.0)
+        bim.transform_objects(doc, [base], shift, "mover")
+        again = commands.run(doc, "doc.furnish.rooms", {"uses": ["cozinha"]})
+        self.assertTrue(again.ok, again.message)
+        self.assertEqual((again.created, again.removed, again.data["rooms"][0]["satisfied"]),
+                         ([], [], ["Bancada de cozinha"]))
+        self.assertEqual(sorted(i.key for i in furnish.read_room(doc, cook).items), there)
+        self.assertEqual(len(doc.ifc.worktops()), 1)
+
+    def test_a_bench_made_by_hand_counts(self):
+        doc, room, _door, _window, _walls = self.kitchen()
+        mine = bim.add_cabinet(doc, (3.1, 1.5), 90.0, core_cab.Cabinet.of("base", width=0.8))
+        read = {i.key: i for i in furnish.read_room(doc, room).items}
+        self.assertEqual(read[mine].piece, "armario_base")
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual((result.created, result.data["rooms"][0]["satisfied"]), ([], ["Bancada de cozinha"]))
+
+    def test_a_kitchen_with_no_wall_for_a_bench(self):
+        doc, _room, _door, _window, _walls = bedroom(1.8, 2.2, "Cozinha", window_at=None)
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((result.ok, keys(doc), doc.undo_mark()), (True, [], mark))
+        missing = result.data["rooms"][0]["missing"]
+        self.assertEqual([(m["need"], m["role"]) for m in missing], [("bancada", "programme")])
+        self.assertIn("não tem lugar", missing[0]["text"])
+        self.assertEqual(result.data["missing"], 1)
+
+
 class Checking(unittest.TestCase):
     def test_furniture_placed_by_hand_that_does_not_work(self):
         doc, _room, _door, _window, _walls = bedroom()
@@ -506,6 +658,25 @@ class Automations(unittest.TestCase):
         _flow, one = self.run_flow(doc, "mobilar", {"where": "selection", "bedroom": "individual"}, [room])
         self.assertEqual(one.state, "done")
         self.assertIn("cama_solteiro", keys(doc))
+
+    def test_the_kitchens_alone_with_their_own_automation(self):
+        from arqbim.ui import automation_panel
+        doc, _room, _door, _window, _walls = bedroom(3.2, 3.8, "Cozinha", window_at=1.0)
+        mark = doc.undo_mark()
+        _flow, tried = self.run_flow(doc, "equipar_cozinhas", trial=True)
+        self.assertEqual((tried.state, doc.undo_mark(), keys(doc), len(doc.ifc.worktops())), ("trial", mark, [], 0))
+        self.assertGreater(tried.total("created"), 10)
+        flow, run = self.run_flow(doc, "equipar_cozinhas", {"upper": False})
+        self.assertEqual((run.state, doc.undo_mark() - mark), ("done", 1))
+        self.assertEqual([s.id for s in run.steps if s.state == "done"], ["equipar_cozinha_piso"])
+        self.assertEqual((keys(doc).count("armario_parede"), keys(doc).count("placa"), len(doc.ifc.worktops())),
+                         (0, 1, 1))
+        words = automation_panel.run_words(run, flow)
+        self.assertIn("Cozinha (Cozinha): Bancada em L", words)
+        self.assertIn("triângulo de trabalho", words)
+        self.assertNotIn("móveis superiores", words)
+        _flow, bath = self.run_flow(doc, "equipar_sanitarios")     # (the bathrooms' own leaves it alone)
+        self.assertEqual((bath.undo_steps, keys(doc).count("placa")), (0, 1))
 
     def test_check_and_clear(self):
         from arqbim.ui import automation_panel
