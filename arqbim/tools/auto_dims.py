@@ -228,9 +228,7 @@ class InteriorDimsTool(_AutoDims):
         if self.mode == "run" or (adding and self.mode == "size" and not self._every()):
             old = []
         elif self._every():
-            prefix = "int:{}:".format(self.mode)
-            old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(view) and ((d.tag or "").startswith(prefix)
-                                                                         or (d.tag or "").startswith("room:"))]
+            old = auto_dims.placed_interior(self.doc, view, self.mode)      # (0.674: the command's rule too)
         else:
             old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(view) and d.tag in tags]
         self.doc.execute(dims_model.ReplaceDimensions(old, dims, t("cmd.dim_interior")))
@@ -322,7 +320,7 @@ class ExteriorDimsTool(_AutoDims):
         if self.which == "near":
             old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(view) and d.tag in tags]
         else:
-            old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(view) and (d.tag or "").startswith(("ext:", "facade:"))]
+            old = auto_dims.placed_exterior(self.doc, view)                 # (0.674: the command's rule too)
         fresh = [dims_model.Dimension(**{k: getattr(d, k) for k in d.__dataclass_fields__}) for d in dims]
         self.doc.execute(dims_model.ReplaceDimensions(old, fresh, t("cmd.dim_exterior")))
         self._cache = None

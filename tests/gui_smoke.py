@@ -725,6 +725,7 @@ def bim_flow():
     panorama_flow()
     presentation_tab_flow()
     concept_tab_flow()
+    automation_flow()                 # (0.674)
     scene_effects_flow()
     scene_diagrams_flow()
     diagram_editing_flow()
@@ -2577,6 +2578,10 @@ def panels_fit_flow():
     look("programa", win.program_panel)
     win.module_actions["quantities"].trigger()                       # (0.477: the tables' tree)
     look("tabelas", win.tables_panel)
+    win.module_actions["automation"].trigger()                       # (0.674: the library of automations)
+    look("automacao", win.automation_panel)
+    win.automation_panel.choose("native:documentacao_base")          # (the longest description)
+    look("automacao_escolhida", win.automation_panel)
     doc.make_sheets([("Planta", [("plan", doc.active_storey)])])
     pump(200)
     win.views.open(("sheet", doc.sheets[0].uid))
@@ -29443,6 +29448,133 @@ def concept_tab_flow():
     check("concepcao_fecha_a_aba", ok, "ativa={} aba={} vista_3d={}→{} px janela={}→{}".format(
         mode.active, view_tabs.CONCEPT in win.views.keys, width, canvas.width(), size, win.size()))
     mode.confirm = None
+    doc.modified = False
+
+
+def automation_flow():
+    """0.674 — The «Automação» module (docs/ARQSYNTH_AUTOMATION_ROADMAP.md, phase 1): its icon on the left bar, after
+    the Gráfico Visual's; clicked, its panel alone in the left column (no wider than it, the view as wide as before,
+    the window not grown), the view in front left where it was. The library listed by groups; «Cotar por fora»
+    chosen on a plan with a closed room: Ensaiar says what would be made and changes nothing; Executar places the
+    rows of dimensions, drawn on the plan, in one undo step — Ctrl+Z takes them all; the project's profile changed in
+    the panel is kept in the project and undone with Ctrl+Z, the panel following; the «Concepção» icon and its tab
+    as they were; the icon again folds the panel. Captured: 674_automacao.png."""
+    from arqbim.core.automation import library as auto_library
+    from arqbim.core.automation import profiles as auto_profiles
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.ui import view_tabs
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    win.resize(1280, 740)
+    win.open_view("3d", None)
+    if not win.tree_panel.isVisible():
+        win.set_module("project")
+    pump(400)
+    win.resizeDocks([win.tree_panel], [LEFT_COLUMN], Qt.Orientation.Horizontal)
+    pump(300)
+    bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (8.0, 0.0, 0.0), (8.0, 5.0, 0.0),
+                                                           (0.0, 5.0, 0.0))], catalog.BY_KEY["parede_alv_20"])
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(400)
+    panel = win.automation_panel
+    panel.show_progress = False                             # (its progress window would wait for the mouse)
+    size, width, view = win.size(), canvas.width(), vp.current_view()
+    icon = win.module_bar.widgetForAction(win.module_actions["automation"])
+    order = [a for a in win.module_bar.actions() if a in win.module_actions.values()]
+    after_graph = order.index(win.module_actions["automation"]) == order.index(win.module_actions["graph"]) + 1
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(600)
+    alone = [d.objectName() for d in win.left_panels if d.isVisible()]
+    listed = panel.keys()
+    ok = icon is not None and after_graph and alone == ["automation_panel"] \
+        and win.module_actions["automation"].isChecked() and win.module == "automation" \
+        and panel.minimumSizeHint().width() <= LEFT_COLUMN and abs(canvas.width() - width) <= 2 \
+        and win.size() == size and vp.current_view() == view and canvas.isVisible() \
+        and len(listed) >= 9 and "native:cotar_exterior" in listed and "native:documentacao_base" in listed
+    check("automacao_abre_o_painel", ok, "depois_do_grafico={} painéis={} largura={} vista={}→{} px janela={}→{} "
+          "automações={}".format(after_graph, alone, panel.minimumSizeHint().width(), width, canvas.width(), size,
+                                 win.size(), len(listed)))
+    # Ensaiar: what it would do, the project as it was
+    panel.choose("native:cotar_exterior")
+    pump(200)
+    mark, history = doc.undo_mark(), len(auto_library.history())
+    QtTest.QTest.mouseClick(panel.trial_button, Qt.MouseButton.LeftButton)
+    pump(400)
+    tried = panel.last_run
+    said = panel.result.toPlainText()
+    check("automacao_ensaia_sem_alterar",
+          tried is not None and tried.state == "trial" and tried.total("created") > 0 and not doc.dimensions
+          and doc.undo_mark() == mark and said.startswith("Ensaio") and len(auto_library.history()) == history,
+          "estado={} criaria={} cotas={} desfazer={}→{} dito={!r}".format(
+              getattr(tried, "state", None), tried.total("created") if tried else None, len(doc.dimensions), mark,
+              doc.undo_mark(), said[:80]))
+    # Executar: the dimensions on the plan, one undo step; Ctrl+Z takes them all
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(800)
+    ran = panel.last_run
+    placed = len(doc.dimensions)
+    tags = sorted({d.tag for d in doc.dimensions})
+    shot("674_automacao.png")
+    one_step = doc.undo_mark() == mark + 1
+    logged = len(auto_library.history()) == history + 1
+    win.act_undo.trigger()
+    pump(500)
+    undone = len(doc.dimensions)
+    win.act_redo.trigger()
+    pump(500)
+    check("automacao_executa_num_passo",
+          ran is not None and ran.state == "done" and placed >= 8 and tags == ["ext:0", "ext:180", "ext:270", "ext:90"]
+          and one_step and logged and undone == 0 and len(doc.dimensions) == placed
+          and placed == ran.step("cotar").data.get("dimensions") and win.size() == size,
+          "estado={} cotas={} lados={} um_passo={} histórico={} depois_de_Ctrl+Z={} refeito={} janela={}".format(
+              getattr(ran, "state", None), placed, tags, one_step, logged, undone, len(doc.dimensions), win.size()))
+    # run again: the same dimensions, not more
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(600)
+    check("automacao_repetir_nao_duplica", len(doc.dimensions) == placed and panel.last_run.state == "done",
+          "cotas={}→{}".format(placed, len(doc.dimensions)))
+    # the project's profile: chosen in the panel, kept in the project, undone with Ctrl+Z
+    box = panel.profile
+    default = "native:" + auto_profiles.DEFAULT
+    first = box.currentData()
+    mark = doc.undo_mark()
+    box.setCurrentIndex(box.findData("native:execucao"))
+    pump(300)
+    kept = dict(doc.automation)
+    win.act_undo.trigger()
+    pump(400)
+    check("automacao_perfil_do_projeto",
+          first == default and kept == {"profile": "native:execucao"} and doc.undo_mark() == mark
+          and doc.automation == {} and box.currentData() == default and box.count() >= 7,
+          "primeiro={} guardado={} depois_de_Ctrl+Z={} painel={} perfis={}".format(
+              first, kept, doc.automation, box.currentData(), box.count()))
+    # the «Concepção» as it was: its icon there, its tab opened by it and closed again — the automation panel back
+    concept = win.module_bar.widgetForAction(win.module_actions["concept"])
+    QtTest.QTest.mouseClick(concept, Qt.MouseButton.LeftButton)
+    pump(600)
+    opened = win.concept_mode.active and view_tabs.CONCEPT in win.views.keys and not panel.isVisible()
+    QtTest.QTest.mouseClick(concept, Qt.MouseButton.LeftButton)
+    pump(600)
+    closed = not win.concept_mode.active and view_tabs.CONCEPT not in win.views.keys
+    check("automacao_preserva_a_concepcao", opened and closed and win.size() == size,
+          "abriu={} fechou={} janela={}→{}".format(opened, closed, size, win.size()))
+    # the icon again: the panel folded away; the project module brings the browser back
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(400)
+    if panel.isVisible():                                   # (it came back hidden from the Concept: one click shows it)
+        QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+        pump(400)
+    folded = not panel.isVisible() and not win.module_actions["automation"].isChecked()
+    win.set_module("project")
+    pump(400)
+    check("automacao_recolhe_o_painel", folded and win.tree_panel.isVisible() and win.size() == size,
+          "recolhido={} navegador={} janela={}→{}".format(folded, win.tree_panel.isVisible(), size, win.size()))
+    panel.show_progress = True
+    win.open_view("3d", None)
+    pump(300)
     doc.modified = False
 
 

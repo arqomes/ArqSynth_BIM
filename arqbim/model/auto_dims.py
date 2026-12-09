@@ -513,3 +513,22 @@ def _string(doc, view, row, along, outward, line, z, tag, style, through=None):
                                         dims_model.hang_line(doc, [hold], at) if hold else None,
                                         direction=np.array((along[0], along[1], 0.0)), style=style, chain=chain))
     return out
+
+# ------------------------------------------------------------ what was placed before (0.674)
+
+EXTERIOR_TAGS = ("ext:", "facade:")
+
+
+def placed_exterior(doc, view):
+    """The outside dimensions already in a plan (and its twins): what placing them again takes away — the one-click
+    tool (tools/auto_dims.py) and the command doc.dimensions.exterior use the same rule."""
+    twins = doc.twin_views(view)
+    return [d for d in doc.dimensions if d.view in twins and (d.tag or "").startswith(EXTERIOR_TAGS)]
+
+
+def placed_interior(doc, view, mode):
+    """The inside dimensions of every room already in a plan (and its twins), of that mode — and the old «room:»
+    ones: what placing every room's again takes away."""
+    twins = doc.twin_views(view)
+    prefixes = ("int:{}:".format(mode), "room:")
+    return [d for d in doc.dimensions if d.view in twins and (d.tag or "").startswith(prefixes)]

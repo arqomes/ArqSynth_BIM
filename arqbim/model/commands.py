@@ -52,6 +52,8 @@ class Spec:
     check: object = None
     preview: object = None
     read_only: bool = False
+    external: bool = False          # (0.674) it writes files, prints or sends something out of the document: what an
+    #                                 undo does not take back — an automation's trial run leaves it out
 
     def schema(self):
         return {"type": "object", "properties": dict(self.params), "required": list(self.required),
@@ -102,11 +104,11 @@ def register(spec, replace=False):
 
 
 def command(command_id, name=("", ""), category="", version=1, params=None, required=(), check=None, preview=None,
-            read_only=False):
+            read_only=False, external=False):
     """Decorator: the function run(doc, params, context) registered as `command_id`."""
     def wrap(fn):
         register(Spec(command_id, fn, tuple(name), category, version, dict(params or {}), tuple(required), check,
-                      preview, read_only))
+                      preview, read_only, external))
         return fn
     return wrap
 
@@ -131,6 +133,7 @@ def _load():
         return
     _LOADED[0] = True
     from . import concept_commands     # noqa: F401  (registers the Concept's and the BIM commands it uses)
+    from . import doc_commands         # noqa: F401  (0.674: the documentation's — dimensions, marks, sheets, checks)
 
 
 # ---------------------------------------------------------------- parameters
@@ -327,4 +330,4 @@ def describe(command_id=None):
     schema, read_only}], or the one asked for."""
     found = [get(command_id)] if command_id else all_commands()
     return [{"id": s.id, "name": list(s.name), "category": s.category, "version": s.version, "schema": s.schema(),
-             "read_only": s.read_only} for s in found if s is not None]
+             "read_only": s.read_only, "external": s.external} for s in found if s is not None]

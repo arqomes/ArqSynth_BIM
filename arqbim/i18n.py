@@ -12931,6 +12931,8 @@ _STRINGS = {
 
 from .verify.texts import STRINGS as _VERIFY_STRINGS  # noqa: E402  (0.416: the Verifier's own texts)
 _STRINGS.update(_VERIFY_STRINGS)
+from .core.automation.texts import STRINGS as _AUTOMATION_STRINGS  # noqa: E402  (0.674: the «Automação» tab's)
+_STRINGS.update(_AUTOMATION_STRINGS)
 
 
 def set_language(lang):

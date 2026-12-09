@@ -444,3 +444,27 @@ geração** (sem nada escolhido na tela); o pavimento de um compartimento nas pr
 Escolhas do programa: um espaço exterior só leva pavimento se o arquiteto lho der (o seu próprio, ou «Automático»
 escolhido nesse espaço — então cerâmico); o pavimento ocupa o compartimento até às faces das paredes, sem entrar
 nos vãos das portas.
+
+## 16. Automação — perfis de documentação de origem (`arqbim/core/automation/profiles.py`, `_NATIVE`)
+
+**Não são valores de nenhum regulamento nem de nenhuma norma de desenho**: são a proposta do programa para cada
+fase do projeto (0.674), para as automações terem por onde começar. Escolhe-se o perfil do projeto no cimo do
+painel **Automação**. Para ter valores seus: por agora, diga-me quais e eu mudo no programa (o editor de perfis na
+janela ainda não existe).
+
+| Perfil | Filas de cotas por fora | Vãos | Cotas tiradas a | Cotas por dentro | Papel | Carimbo | Alçados | Cortes |
+|---|---|---|---|---|---|---|---|---|
+| Estudo prévio | total | não | faces | não | A3 | compacto | sim | não |
+| Anteprojeto | cantos, total | não | faces | sim | A3 | completo | sim | sim |
+| Licenciamento (o de origem) | vãos, paredes, cantos, total | ombreiras | faces | sim | A2 | completo | sim | sim |
+| Projeto de execução | vãos, paredes, cantos, total | ombreiras | faces do núcleo (tosco) | sim | A1 | completo | sim | sim |
+| Projeto de especialidades | paredes, cantos, total | não | eixos | não | A1 | completo | não | sim |
+| Telas finais | vãos, paredes, cantos, total | ombreiras | faces | sim | A2 | completo | sim | sim |
+| Apresentação comercial | total | não | faces | não | A3 | faixa | sim | não |
+
+Por confirmar com o dono: se estas escolhas são as do gabinete em cada fase; se o perfil de origem deve ser o
+Licenciamento; e que mais deve um perfil guardar (escalas por tipo de vista, tabelas obrigatórias, numeração das
+folhas) — entra nas fases 2 a 6 do roteiro (docs/ARQSYNTH_AUTOMATION_ROADMAP.md).
+
+As distâncias das filas de cotas ao edifício (8 mm de papel a primeira, 7 mm entre filas) são as que a ferramenta
+**Cotas exteriores** já usava; passam para o perfil na Fase 2.

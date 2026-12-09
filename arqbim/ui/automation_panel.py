@@ -1,0 +1,572 @@
+"""(0.674) The side panel of the «Automação» module (docs/ARQSYNTH_AUTOMATION_ROADMAP.md §4, phase 1): the library of
+automations by group (the program's own and the user's, the favourites on top), the project's documentation profile,
+the chosen automation's description, steps and parameters, where it will run, and the buttons — Ensaiar (a trial: it
+says what would be made, the project left as it is), Executar (one undo step for everything), Favorito, and «Mais ▾»
+(Duplicar, Mudar o nome, Apagar, Importar, Exportar, Histórico). What ran, and what each step did, is written under
+the buttons.
+
+The view in front stays in the middle of the window: an automation works on the project, and the result is seen
+there. A group with no automation in it is not shown — nothing here is a button with nothing behind it.
+
+The panel knows the window only through four hooks (set by it; the tests set their own): doc(), context(),
+message(text, warning) and after_run(run)."""
+
+import os
+import time
+
+from PySide6 import QtCore, QtWidgets
+
+from ..core.automation import flow as flows
+from ..core.automation import library, profiles
+from ..i18n import decimal_sep, lang, t
+from ..model import automation, commands
+from . import theme
+
+KEY = QtCore.Qt.ItemDataRole.UserRole
+
+
+def _number(value, digits=1):
+    return "{:.{}f}".format(value, digits).replace(".", decimal_sep())
+
+
+def step_words(step_run):
+    """What a step that ran says of itself, after its name (": 12 cotas em 2 pisos"; "" nothing to add)."""
+    d, command = step_run.data or {}, step_run.command
+    if command in ("doc.dimensions.exterior", "doc.dimensions.interior"):
+        if not d.get("dimensions"):
+            return t("auto.data.dims_none")
+        return t("auto.data.dims", n=d["dimensions"], k=len(d.get("storeys") or ()))
+    if command == "doc.dimensions.clear":
+        return t("auto.data.dims_cleared", n=d.get("dimensions", 0))
+    if command == "doc.sheets.by_storey":
+        made, there = len(d.get("sheets") or ()), len(d.get("already_there") or ())
+        return t("auto.data.sheets_there", n=made, k=there) if there else t("auto.data.sheets", n=made)
+    if command == "doc.check.run":
+        return t("auto.data.check", e=d.get("error", 0), w=d.get("warning", 0), o=d.get("ok", 0),
+                 u=d.get("unknown", 0))
+    if command == "doc.model.summary":
+        return t("auto.data.summary", **{k: d.get(k, 0) for k in ("storeys", "walls", "doors", "windows", "rooms")})
+    if command == "doc.openings.renumber":
+        return t("auto.data.renumber", n=d.get("numbered", 0))
+    return ""
+
+
+def command_name(command_id):
+    spec = commands.get(command_id)
+    if spec is None:
+        return command_id
+    return spec.name[0 if lang() == "pt" else 1] or spec.name[0] or command_id
+
+
+def run_words(run, flow):
+    """A run said in words: the first line what happened, then a line for each step."""
+    seconds = _number(run.ms / 1000.0, 1 if run.ms >= 1000.0 else 2)
+    created, changed, removed = (run.total(k) for k in ("created", "changed", "removed"))
+    if run.state == "trial":
+        head = t("auto.result.trial", c=created, m=changed, r=removed)
+    elif run.state == "done":
+        head = t("auto.result.done", s=seconds, c=created, m=changed, r=removed) if run.undo_steps \
+            else t("auto.result.nothing", s=seconds)
+    elif run.state == "cancelled":
+        head = t("auto.result.cancelled")
+    elif run.state == "invalid":
+        head = t("auto.result.invalid", why=run.message)
+    else:
+        head = t("auto.result.failed", why=run.message)
+    lines = [head]
+    for s in run.steps:
+        step = flow.step(s.id)
+        name = (step.label if step is not None and step.label else "") or command_name(s.command)
+        if s.state == "done":
+            lines.append(t("auto.step.done", name=name, what=step_words(s)))
+        elif s.state in ("skipped", "failed"):
+            lines.append(t("auto.step." + s.state, name=name, why=s.message or s.error))
+        elif s.state in ("left_out", "external"):
+            lines.append(t("auto.step." + s.state, name=name))
+        elif run.state in ("done", "trial"):
+            lines.append(t("auto.step.not_run", name=name))
+    if run.state == "done":                             # (the Verifier's first failures, said)
+        for s in run.steps:
+            for text in (s.data or {}).get("failures", ())[:5] if s.command == "doc.check.run" else ():
+                lines.append("    · " + text)
+    return "\n".join(lines)
+
+
+class AutomationPanel(QtWidgets.QDockWidget):
+    def __init__(self, parent):
+        super().__init__(t("auto.title"), parent)
+        self.setObjectName("automation_panel")
+        self.doc = lambda: None                 # () -> the document
+        self.context = lambda: {}               # () -> where a flow runs (model/automation.context_of)
+        self.message = lambda text, warning=False: None
+        self.after_run = lambda run: None       # (run): the window's own refreshing after a run
+        self.show_progress = True               # (the tests turn the progress window off)
+        self.last_run = None
+        self._flows = {}                        # key -> Flow, as listed
+        self._editors = {}                      # input name -> () -> its value
+        self._setting_profile = False
+        page = QtWidgets.QWidget()
+        column = QtWidgets.QVBoxLayout(page)
+        column.setContentsMargins(4, 4, 4, 4)
+        column.setSpacing(4)
+        row = QtWidgets.QHBoxLayout()
+        self.profile_label = QtWidgets.QLabel(t("auto.profile"))
+        row.addWidget(self.profile_label)
+        self.profile = QtWidgets.QComboBox()
+        self.profile.setObjectName("automation_profile")
+        self.profile.setMinimumWidth(40)
+        self.profile.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.profile.setToolTip(t("auto.profile_tip"))
+        self.profile.currentIndexChanged.connect(lambda _k: self._profile_chosen())
+        row.addWidget(self.profile, 1)
+        column.addLayout(row)
+        self.search = QtWidgets.QLineEdit()
+        self.search.setPlaceholderText(t("auto.search"))
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(lambda _t: self._filter())
+        column.addWidget(self.search)
+        self.tree = QtWidgets.QTreeWidget()
+        self.tree.setObjectName("automation_tree")
+        self.tree.setHeaderHidden(True)
+        self.tree.setMinimumWidth(120)
+        self.tree.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.tree.setTextElideMode(QtCore.Qt.TextElideMode.ElideRight)
+        self.tree.currentItemChanged.connect(lambda _a, _b: self._show_chosen())
+        self.tree.itemDoubleClicked.connect(lambda item, _c: self.run_chosen() if item.data(0, KEY) else None)
+        self.tree.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._menu)
+        column.addWidget(self.tree, 3)
+        self.name_label = QtWidgets.QLabel()
+        self.name_label.setObjectName("automation_name")
+        self.name_label.setWordWrap(True)
+        column.addWidget(self.name_label)
+        self.about = QtWidgets.QLabel()
+        self.about.setWordWrap(True)
+        self.about.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        column.addWidget(self.about)
+        self.steps_label = QtWidgets.QLabel()
+        self.steps_label.setWordWrap(True)
+        column.addWidget(self.steps_label)
+        self.inputs_host = QtWidgets.QWidget()
+        self.inputs = QtWidgets.QFormLayout(self.inputs_host)
+        self.inputs.setContentsMargins(0, 0, 0, 0)
+        self.inputs.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)
+        column.addWidget(self.inputs_host)
+        self.where = QtWidgets.QLabel()
+        self.where.setWordWrap(True)
+        column.addWidget(self.where)
+        buttons = QtWidgets.QGridLayout()
+        self.trial_button = QtWidgets.QPushButton(t("auto.trial"))
+        self.trial_button.setObjectName("automation_trial")
+        self.trial_button.setToolTip(t("auto.tip.trial"))
+        self.trial_button.clicked.connect(lambda: self.run_chosen(trial=True))
+        self.run_button = QtWidgets.QPushButton(t("auto.run"))
+        self.run_button.setObjectName("automation_run")
+        self.run_button.setToolTip(t("auto.tip.run"))
+        self.run_button.setDefault(True)
+        self.run_button.clicked.connect(lambda: self.run_chosen())
+        self.favorite_button = QtWidgets.QPushButton(t("auto.favorite"))
+        self.favorite_button.setObjectName("automation_favorite")
+        self.favorite_button.setCheckable(True)
+        self.favorite_button.setToolTip(t("auto.tip.favorite"))
+        self.favorite_button.clicked.connect(lambda on: self.set_favorite(on))
+        self.more_button = QtWidgets.QPushButton(t("auto.more"))
+        self.more_button.setObjectName("automation_more")
+        self.more_button.setToolTip(t("auto.tip.more"))
+        more = QtWidgets.QMenu(self.more_button)
+        self.act_duplicate = more.addAction(t("auto.duplicate"), self.duplicate_chosen)
+        self.act_rename = more.addAction(t("auto.rename"), self.rename_chosen)
+        self.act_delete = more.addAction(t("auto.delete"), self.delete_chosen)
+        more.addSeparator()
+        self.act_import = more.addAction(t("auto.import"), self.import_file)
+        self.act_export = more.addAction(t("auto.export"), self.export_chosen)
+        more.addSeparator()
+        self.act_history = more.addAction(t("auto.history"), self.show_history)
+        self.more_button.setMenu(more)
+        buttons.addWidget(self.trial_button, 0, 0)
+        buttons.addWidget(self.run_button, 0, 1)
+        buttons.addWidget(self.favorite_button, 1, 0)
+        buttons.addWidget(self.more_button, 1, 1)
+        for b in (self.trial_button, self.run_button, self.favorite_button, self.more_button):
+            b.setMinimumWidth(40)
+            b.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+        column.addLayout(buttons)
+        self.result = QtWidgets.QPlainTextEdit()
+        self.result.setObjectName("automation_result")
+        self.result.setReadOnly(True)
+        self.result.setMinimumWidth(40)
+        self.result.setMinimumHeight(60)
+        self.result.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.WidgetWidth)
+        column.addWidget(self.result, 2)
+        self.folder_label = QtWidgets.QLabel(t("auto.folder"))
+        self.folder_label.setWordWrap(True)
+        self.folder_label.setToolTip(library.folder())
+        column.addWidget(self.folder_label)
+        self.setWidget(page)
+        self.visibilityChanged.connect(lambda shown: self.reload() if shown else None)
+        self.restyle()
+
+    def restyle(self):
+        muted = "color: %s;" % theme.qcolor(theme.C["muted"]).name()
+        for label in (self.steps_label, self.where, self.folder_label, self.profile_label):
+            label.setStyleSheet(muted)
+        self.name_label.setStyleSheet("font-weight: 600;")
+
+    # ---- the list
+    def reload(self, keep=None):
+        """The library read again and listed: the favourites, then each group that has something."""
+        keep = keep or self.current()
+        self._flows = {library.key_of(f): f for f in library.listing(lang())}
+        self.tree.blockSignals(True)
+        self.tree.clear()
+        favourites = [k for k in library.favorites() if k in self._flows]
+        chosen = None
+
+        def add(parent, key):
+            flow = self._flows[key]
+            item = QtWidgets.QTreeWidgetItem(parent, [flow.name])
+            item.setData(0, KEY, key)
+            tip = flow.description or flow.name
+            item.setToolTip(0, "{}\n\n{}".format(tip, t("auto.native_tip" if flow.native else "auto.mine_tip")))
+            if not flow.native:
+                font = item.font(0)
+                font.setItalic(True)
+                item.setFont(0, font)
+            return item
+
+        if favourites:
+            group = QtWidgets.QTreeWidgetItem(self.tree, [t("auto.group.favorites")])
+            for key in favourites:
+                item = add(group, key)
+                if key == keep and chosen is None:
+                    chosen = item
+        for category in flows.CATEGORIES:
+            keys = [k for k, f in self._flows.items() if f.category == category]
+            if not keys:
+                continue
+            group = QtWidgets.QTreeWidgetItem(self.tree, [t("auto.group." + category)])
+            for key in keys:
+                item = add(group, key)
+                if key == keep and chosen is None:
+                    chosen = item
+        self.tree.expandAll()
+        for k in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(k)
+            font = top.font(0)
+            font.setBold(True)
+            top.setFont(0, font)
+            top.setFlags(top.flags() & ~QtCore.Qt.ItemFlag.ItemIsSelectable)
+        self.tree.blockSignals(False)
+        if chosen is None and self.tree.topLevelItemCount():
+            chosen = self.tree.topLevelItem(0).child(0)
+        if chosen is not None:
+            self.tree.setCurrentItem(chosen)
+        self._fill_profiles()
+        self._filter()
+        self._show_chosen()
+
+    def _filter(self):
+        text = self.search.text().strip().lower()
+        for k in range(self.tree.topLevelItemCount()):
+            top, any_shown = self.tree.topLevelItem(k), False
+            for j in range(top.childCount()):
+                item = top.child(j)
+                flow = self._flows.get(item.data(0, KEY))
+                hide = bool(text) and flow is not None and text not in flow.name.lower() \
+                    and text not in flow.description.lower()
+                item.setHidden(hide)
+                any_shown = any_shown or not hide
+            top.setHidden(not any_shown)
+
+    def current(self):
+        item = self.tree.currentItem()
+        return item.data(0, KEY) if item is not None else None
+
+    def choose(self, key):
+        """The automation of a key chosen in the list (the first place it is listed). True when it is there."""
+        for k in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(k)
+            for j in range(top.childCount()):
+                if top.child(j).data(0, KEY) == key:
+                    self.tree.setCurrentItem(top.child(j))
+                    return True
+        return False
+
+    def keys(self):
+        """The keys listed, in order, each once."""
+        out = []
+        for k in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(k)
+            for j in range(top.childCount()):
+                key = top.child(j).data(0, KEY)
+                if key not in out:
+                    out.append(key)
+        return out
+
+    # ---- the chosen automation
+    def _show_chosen(self):
+        key = self.current()
+        flow = self._flows.get(key)
+        self._editors = {}
+        while self.inputs.rowCount():
+            self.inputs.removeRow(0)
+        one = flow is not None
+        for w in (self.about, self.steps_label, self.inputs_host, self.where):
+            w.setVisible(one)
+        if not one:
+            self.name_label.setText(t("auto.none"))
+            for b in (self.trial_button, self.run_button, self.favorite_button):
+                b.setEnabled(False)
+            for act in (self.act_duplicate, self.act_rename, self.act_delete, self.act_export):
+                act.setEnabled(False)
+            return
+        self.name_label.setText(flow.name)
+        self.about.setText(flow.description)
+        self.about.setVisible(bool(flow.description))
+        self.steps_label.setText(t("auto.steps", steps=" → ".join(
+            s.label or command_name(s.command) for s in flow.steps
+            if not (s.when and s.when.get("input") == "scope" and s.when.get("value") == "storey"))))
+        wrong = [p.text(lang()) for p in automation.validate(flow) if p.severity == "error"]
+        for name, prop in flow.inputs.items():
+            made = self._editor(prop)
+            if made is None:
+                continue                                # (a list, an object: its default is used)
+            widget, value = made
+            self._editors[name] = value
+            title = prop.get("title") or name
+            self.inputs.addRow(str(title) + ":", widget)
+        self.inputs_host.setVisible(bool(self._editors))
+        self._show_where()
+        if wrong:
+            self.result.setPlainText(t("auto.cannot", why="\n".join(wrong)))
+        for b in (self.trial_button, self.run_button):
+            b.setEnabled(not wrong)
+        self.favorite_button.setEnabled(True)
+        self.favorite_button.setChecked(key in library.favorites())
+        self.act_duplicate.setEnabled(True)
+        self.act_export.setEnabled(True)
+        self.act_rename.setEnabled(not flow.native)
+        self.act_delete.setEnabled(not flow.native)
+
+    def _show_where(self):
+        ctx = self.context() or {}
+        n = len(ctx.get("storeys") or ())
+        self.where.setText(t("auto.where", what=t("auto.where.project", n=n) if n else t("auto.where.no_storeys")))
+
+    def _editor(self, prop):
+        """(widget, () -> value) for an input, or None for a kind that has no editor here."""
+        kind, default = prop.get("type"), prop.get("default")
+        if "enum" in prop and kind in ("string", "integer", "number"):
+            box = QtWidgets.QComboBox()
+            box.setMinimumWidth(40)
+            labels = prop.get("labels") or {}
+            for value in prop["enum"]:
+                box.addItem(str(labels.get(value, value)), value)
+            if default in prop["enum"]:
+                box.setCurrentIndex(list(prop["enum"]).index(default))
+            return box, box.currentData
+        if kind == "boolean":
+            box = QtWidgets.QCheckBox()
+            box.setChecked(bool(default))
+            return box, box.isChecked
+        if kind == "integer":
+            spin = QtWidgets.QSpinBox()
+            spin.setRange(int(prop.get("minimum", -10 ** 6)), int(prop.get("maximum", 10 ** 6)))
+            spin.setValue(int(default or 0))
+            return spin, spin.value
+        if kind == "number":
+            spin = QtWidgets.QDoubleSpinBox()
+            spin.setDecimals(3)
+            spin.setRange(float(prop.get("minimum", -1e6)), float(prop.get("maximum", 1e6)))
+            spin.setValue(float(default or 0.0))
+            return spin, spin.value
+        if kind == "string":
+            line = QtWidgets.QLineEdit(str(default or ""))
+            line.setMinimumWidth(40)
+            return line, line.text
+        return None
+
+    def input_values(self):
+        return {name: value() for name, value in self._editors.items()}
+
+    # ---- running
+    def run_chosen(self, trial=False):
+        """The chosen automation run on the document (trial: tried, nothing changed). Returns the Run, or None."""
+        flow = self._flows.get(self.current())
+        doc = self.doc()
+        if flow is None or doc is None:
+            return None
+        if getattr(doc, "loading", False):
+            self.message(t("auto.loading"), True)
+            return None
+        dialog = None
+        if self.show_progress:
+            dialog = QtWidgets.QProgressDialog(t("auto.progress", name=flow.name), t("auto.cancel"), 0,
+                                               max(1, len(flow.steps)), self)
+            dialog.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
+            dialog.setMinimumDuration(600)
+            dialog.setAutoClose(False)
+            dialog.setAutoReset(False)
+
+        def progress(done, total, step, state):
+            if dialog is not None:
+                dialog.setMaximum(max(1, total))
+                dialog.setLabelText("{}\n{}".format(t("auto.progress", name=flow.name),
+                                                    step.label or command_name(step.command)))
+                dialog.setValue(done)
+                QtWidgets.QApplication.processEvents()
+
+        try:
+            run = automation.run(doc, flow, self.input_values(), self.context(), trial=trial, progress=progress,
+                                 cancelled=(lambda: dialog.wasCanceled()) if dialog is not None else None)
+        finally:
+            if dialog is not None:
+                dialog.close()
+                dialog.deleteLater()
+        self.last_run = run
+        self.result.setPlainText(run_words(run, flow))
+        if not trial:
+            library.record(dict(run.to_dict(), key=self.current(),
+                                project=os.path.basename(getattr(doc, "path", None) or "")))
+        self.message(self.result.toPlainText().split("\n")[0], not run.ok)
+        self.after_run(run)
+        return run
+
+    # ---- the project's profile
+    def _fill_profiles(self):
+        doc = self.doc()
+        self._setting_profile = True
+        self.profile.clear()
+        for p in profiles.listing(lang()):
+            self.profile.addItem(p.name if p.native else t("auto.profile_mine", name=p.name), p.key)
+            self.profile.setItemData(self.profile.count() - 1, p.description, QtCore.Qt.ItemDataRole.ToolTipRole)
+        if doc is not None:
+            index = self.profile.findData(automation.profile_of(doc).key)
+            self.profile.setCurrentIndex(max(0, index))
+        self.profile.setEnabled(doc is not None)
+        self._setting_profile = False
+
+    def _profile_chosen(self):
+        doc = self.doc()
+        if self._setting_profile or doc is None or getattr(doc, "loading", False):
+            return
+        automation.set_profile(doc, self.profile.currentData() or "", t("auto.cmd.profile"))
+
+    def doc_changed(self):
+        """The document changed (an undo, another project): the profile shown again, and where a flow runs."""
+        if self.isVisible():
+            self._fill_profiles()
+            self._show_where()
+
+    # ---- the library's housekeeping
+    def _guard(self, fn, *args):
+        try:
+            return fn(*args)
+        except (flows.FlowError, OSError, ValueError) as exc:
+            QtWidgets.QMessageBox.warning(self, t("auto.title"), str(exc))
+            return None
+
+    def set_favorite(self, on):
+        key = self.current()
+        if key is not None:
+            library.set_favorite(key, bool(on))
+            self.reload(key)
+
+    def duplicate_chosen(self):
+        key = self.current()
+        if key is not None:
+            self.reload(self._guard(library.duplicate, key))
+
+    def rename_chosen(self, name=None):
+        key = self.current()
+        flow = self._flows.get(key)
+        if flow is None or flow.native:
+            return
+        if name is None:
+            name, ok = QtWidgets.QInputDialog.getText(self, t("auto.rename"), t("auto.ask.name"), text=flow.name)
+            if not ok:
+                return
+        if str(name).strip():
+            self._guard(library.rename, key, name)
+            self.reload(key)
+
+    def delete_chosen(self, ask=True):
+        key = self.current()
+        flow = self._flows.get(key)
+        if flow is None or flow.native:
+            return
+        if ask and QtWidgets.QMessageBox.question(self, t("auto.delete"), t("auto.confirm.delete", name=flow.name)) \
+                != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+        self._guard(library.delete, key)
+        self.reload()
+
+    def import_file(self, path=None):
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getOpenFileName(self, t("auto.import"), "", t("auto.file_filter"))
+        if path:
+            self.reload(self._guard(library.import_from, path))
+
+    def export_chosen(self, path=None):
+        key = self.current()
+        if key is None:
+            return
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, t("auto.export"), library.slug_of(self._flows[key].name) + ".json", t("auto.file_filter"))
+        if path:
+            self._guard(library.export_to, key, path)
+
+    def _menu(self, pos):
+        item = self.tree.itemAt(pos)
+        if item is None or not item.data(0, KEY):
+            return
+        self.tree.setCurrentItem(item)
+        menu = QtWidgets.QMenu(self)
+        for act in (self.act_duplicate, self.act_rename, self.act_delete, self.act_export):
+            menu.addAction(act)
+        menu.exec(self.tree.viewport().mapToGlobal(pos))
+
+    # ---- the history
+    def history_rows(self, most=200):
+        """The history as the table shows it: [(when, automation, project, state, created, changed, removed,
+        time)], the newest first."""
+        rows = []
+        for e in library.history(most):
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(e.get("time") or 0)))
+            state = str(e.get("state") or "")
+            rows.append((when, str(e.get("name") or ""), str(e.get("project") or ""),
+                         t("auto.state." + state) if state in automation.STATES else state,
+                         str(e.get("created", 0)), str(e.get("changed", 0)), str(e.get("removed", 0)),
+                         _number(float(e.get("ms") or 0) / 1000.0) + " s"))
+        return rows
+
+    def show_history(self):
+        dialog = QtWidgets.QDialog(self)
+        dialog.setWindowTitle(t("auto.history.title"))
+        layout = QtWidgets.QVBoxLayout(dialog)
+        rows = self.history_rows()
+        heads = [t("auto.history." + k) for k in ("when", "what", "project", "state", "created", "changed",
+                                                   "removed", "time")]
+        table = QtWidgets.QTableWidget(len(rows), len(heads))
+        table.setHorizontalHeaderLabels(heads)
+        table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.verticalHeader().hide()
+        for r, row in enumerate(rows):
+            for c, text in enumerate(row):
+                table.setItem(r, c, QtWidgets.QTableWidgetItem(text))
+        table.resizeColumnsToContents()
+        layout.addWidget(table)
+        if not rows:
+            layout.addWidget(QtWidgets.QLabel(t("auto.history.empty")))
+        box = QtWidgets.QDialogButtonBox()
+        clear = box.addButton(t("auto.history.clear"), QtWidgets.QDialogButtonBox.ButtonRole.ResetRole)
+        clear.setEnabled(bool(rows))
+        clear.clicked.connect(lambda: (library.clear_history(), dialog.accept()))
+        close = box.addButton(t("auto.history.close"), QtWidgets.QDialogButtonBox.ButtonRole.RejectRole)
+        close.clicked.connect(dialog.reject)
+        layout.addWidget(box)
+        dialog.resize(760, 420)
+        self._history_dialog = dialog           # (tests)
+        dialog.exec()
+        dialog.deleteLater()

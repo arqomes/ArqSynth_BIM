@@ -1,0 +1,362 @@
+# ArqSynth Automation Engine — diagnóstico e roteiro
+
+Pedido do dono a 2026-12-09 («ArqSynth BIM & CAD — Motor de Automação Inteligente», 30 secções). Este documento
+tem o diagnóstico do código como estava na 0.673.0, a arquitetura escolhida, o plano por fases e o estado de cada
+uma. É atualizado a cada versão.
+
+Estados usados: **Planeada** · **Em desenvolvimento** · **Implementada** (existe e corre) · **Testada** (com testes
+automáticos a passar) · **Limitação conhecida** · **Pendente**.
+
+Princípio: automatizar tudo o que pode ser calculado, preservar a liberdade do arquiteto, e recorrer à IA só quando
+acrescentar valor. Nada do que aqui está precisa de Internet nem de IA.
+
+---
+
+## 1. Diagnóstico (código na 0.673.0)
+
+### 1.1 Arquitetura existente
+
+Programa independente em Python 3.13 + Qt (PySide6) + wgpu/pygfx, IFC nativo (IfcOpenShell). Pacote `arqbim`:
+
+| Pacote | O que tem | Ficheiros .py |
+|---|---|---|
+| `core/` | lógica pura, sem janela nem modelo: geometria, cotas no papel (`dim_layout`), ambientes (`rooms`), Concepção (`core/concept`), Gráfico Visual (`core/graph`) | 127 |
+| `model/` | o documento aberto, desfazer/refazer, cotas, anotações, folhas, tabelas, vistas, comandos por nome | 124 |
+| `ifc/` | o modelo IFC (o único pacote que conhece o IfcOpenShell) | 59 |
+| `verify/` | o Verificador: regras em JSON por país, medidas, ocorrências, correções | 15 |
+| `tools/` | ferramentas interativas (rato) | 72 |
+| `ui/` | janela, fita, painéis, folhas, PDF | 114 |
+| `mcp/` | ligação a uma IA externa (ferramentas `commands` / `command`, entre outras) | 9 |
+| `render/` | a vista 3D | 8 |
+
+Fora do `arqbim`: `arqsynth_templates/` (a pasta partilhada da suite, `%APPDATA%\ArqSynth`, onde já vivem os modelos
+de projeto, o carimbo da empresa e os operadores do Gráfico Visual).
+
+### 1.2 O que já existe e se reutiliza (não se faz de novo)
+
+| O pedido chama-lhe | Já existe | Onde |
+|---|---|---|
+| Command Registry | Motor de comandos da Concepção (0.661): comandos por nome estável, esquema de parâmetros verificado antes de correr, pré-condição, pré-visualização, resultado com criados/alterados/removidos, diário com a origem (`manual`, `automation`, `macro`, `ai_external`…) | `model/commands.py` |
+| Transaction Manager | `commands.transaction` (um passo de desfazer; se falha a meio, desfaz tudo) sobre `Document.undo_mark` / `join_since` / `rollback_to` | `model/commands.py`, `model/document.py` |
+| Execution Logger (por projeto) | `Document.command_log`, `commands.journal` | `model/commands.py` |
+| AI Interpreter (a porta de entrada) | MCP `commands` (lista) e `command` (corre um, com `preview`) — a IA só corre comandos registados | `mcp/command_tools.py` |
+| AutoConcepção | Aba Concepção: regularizar, validar, gerar BIM, regenerar (34 comandos `concept.*`) | `core/concept/`, `model/concept_*.py`, `ui/concept_mode.py` |
+| AutoDimension (boa parte) | Cotas exteriores num clique: filas hierárquicas (vãos, paredes interiores, cantos, total), contorno de qualquer forma (não só retângulos), distâncias em mm de papel conforme a escala; cotas interiores (largura/profundidade, corrida, ao longo das paredes, todos os compartimentos); referências faces / núcleo / eixo | `model/auto_dims.py`, `model/dim_refs.py` |
+| Cotas associativas | Cada ponta guarda o elemento (GlobalId) e a linha da parede; a posição calcula-se ao desenhar; cadeado (`Dimension.lock`) | `model/dimensions.py`, `model/dim_locks.py` |
+| Aparência dependente da escala | Motor de aparência das cotas (texto, marcas, linhas de chamada em mm de papel; arruma textos que não cabem) | `core/dim_layout.py` |
+| Etiquetas de ambientes | Calculadas em cada desenho, num ponto interior (`representative_point`, não o centróide) | `core/rooms.py`, `model/drawings.room_labels` |
+| Numeração de vãos | P1, P2… / J1, J2… pela ordem de leitura da planta | `ifc/model.renumber_openings` |
+| AutoViews (peças) | Plantas, cortes, alçados, pormenores, vistas 3D; modelos de vista (escala, detalhe, fases) | `model/drawings.py`, `model/view_templates.py` |
+| AutoSchedules | Tabelas por categoria (portas, janelas, ambientes, acabamentos, quantidades…), tabelas próprias, células como numa folha de cálculo, XLSX/CSV/JSON | `model/schedules.py`, `model/table_sheet.py` |
+| AutoSheet (peças) | Folhas A4–A0, vertical/horizontal, carimbos (3 modelos + o da empresa, desenhado), numeração com prefixo, revisões, conjuntos de folhas; colocação automática em prateleiras à maior escala em que tudo cabe; «Folhas por piso» | `model/sheets.py`, `ui/title_block_editor.py` |
+| AutoCheck (regulamentar e do modelo) | Verificador: ocorrências com gravidade, elemento, regra, fonte e estado «confirmado»; correções («Corrigir todos») | `verify/` |
+| AutoPublish (peças) | PDF multipágina, PNG/SVG por folha, DXF/DWG por vista, publicar um conjunto | `ui/pdf.py`, `model/dxf.py`, `core/dwg.py` |
+| Editor por nós (base) | Gráfico Visual: nós, portas com tipos, ligações, ordenação sem ciclos, JSON | `core/graph/`, `ui/visual_graph.py` |
+| Biblioteca local (modelo a seguir) | Operadores do Gráfico Visual na pasta da suite: listar, guardar, duplicar, importar, exportar | `core/graph/operators.py` |
+| Normas entre projetos | «Transferir normas» (modelos de vista, tabelas, carimbo, definições do Verificador) | `model/transfer_standards.py` |
+
+### 1.3 O que não existia
+
+- Comandos registados para a documentação: só havia `concept.*` e `bim.walls.create`. As cotas, a numeração, as
+  folhas e o Verificador só se chamavam pela janela.
+- Automações guardadas (um fluxo de vários comandos), a sua validação, biblioteca, favoritos e histórico.
+- Perfis de documentação (por fase, tipologia, organização).
+- Um ambiente «Automação» na interface.
+- Índice espacial e deteção geral de colisões entre anotações (só há, numa cadeia de cotas, o arrumar dos textos;
+  e um posicionamento de etiquetas com lugares candidatos nas plantas de montagem do aço, `steel_erection._label_at`).
+- Etiquetas de portas e janelas desenhadas na planta (a marca só aparece nas Propriedades e nas tabelas).
+- Estado de uma cota cujo elemento foi apagado (fica onde estava, sem aviso).
+- Estado «publicada / aprovada» de uma folha; duplicar vista; fases de projeto como dados (só o campo «fase» do
+  carimbo).
+- Publicar sem a janela: a montagem das páginas está em `MainWindow._sheet_pages`.
+
+### 1.4 Módulos criados e adaptados
+
+Criados (Fase 1): `core/automation/` (`flow`, `library`, `profiles`, `native`, `texts`), `model/automation.py` (o
+motor), `model/doc_commands.py` (comandos da documentação), `ui/automation_panel.py`.
+
+Adaptados (Fase 1): `model/commands.py` (campo `external`, carregar os comandos novos), `model/document.py` (o perfil
+do projeto guardado no `.arqsynthbim`), `ui/main_window.py` (módulo «automation»), `ui/icons.py` (ícone), `i18n.py`
+(junta os textos do módulo).
+
+A adaptar nas fases seguintes: `model/auto_dims.py` (filas pelo perfil, implantação, eixos), `model/dimensions.py`
+(estado «referência perdida»), `model/drawings.py` (etiquetas de vãos), `model/sheets.py` (paginação com mais
+critérios), `ui/pdf.py` + `main_window._sheet_pages` (publicar sem janela).
+
+### 1.5 Dependências
+
+Fase 1: nenhuma nova. O `shapely` (já usado nas cotas e nos ambientes) traz um índice espacial (`STRtree`), que
+serve o AutoLayout sem instalar nada. Qualquer biblioteca nova será pedida ao dono antes.
+
+### 1.6 Riscos técnicos
+
+| Risco | Como se trata |
+|---|---|
+| Dois sistemas paralelos de comandos | Um só registo (`model/commands.py`); a janela, a Concepção, as automações e a IA passam todos por `commands.run` |
+| Uma automação deixar o projeto a meio | Corre dentro de uma transação: ou fica tudo (um passo de desfazer), ou nada |
+| A pré-visualização alterar o projeto | O «ensaio» corre de verdade e desfaz logo; repõe a lista de refazer e o estado «alterado»; comandos que escrevem ficheiros ficam de fora |
+| Reexecutar e duplicar | As cotas automáticas já substituem as suas (pela etiqueta `ext:` / `int:`); cada comando novo tem de dizer se é repetível, e há teste disso |
+| Ficheiros partilhados com outra sessão de trabalho (`i18n.py`, `main_window.py`, `gui_smoke.py`) | Alterações pequenas e localizadas; os textos do módulo num ficheiro próprio |
+| Painel novo alargar a coluna ou a janela | Guardas do `gui_smoke` («paineis_cabem_nas_colunas», «janela_nao_cresce») cobrem o painel novo |
+| Uma operação longa parar a janela | Fase 1: progresso e cancelar entre passos; um passo sozinho não se interrompe (limitação dita) |
+| Apresentar preferências como exigência legal | Cada regra de um perfil diz o que é (regulamento confirmado / recomendação / gabinete / utilizador), com fonte e estado; os perfis de origem só trazem preferências |
+| Código arbitrário numa automação | O formato não tem onde o pôr: um passo é o nome de um comando registado e os seus parâmetros, verificados |
+
+### 1.7 Estratégia de integração
+
+1. O motor é o registo de comandos que já existia, com três coisas por cima: fluxos (`core/automation/flow.py`), quem
+   os corre (`model/automation.py`) e onde se guardam (`core/automation/library.py`).
+2. Cada função da documentação que já existia ganha um comando registado que a chama (não uma cópia). A ferramenta
+   interativa e a automação usam a mesma função de cálculo.
+3. A aba Automação é um módulo da barra da esquerda, como Ambientes ou Tabelas: o painel na coluna, a vista ativa
+   ao centro. A aba Concepção não foi tocada.
+4. A biblioteca e os perfis ficam na pasta da suite (`%APPDATA%\ArqSynth\automacoes`, `…\perfis`), fora de qualquer
+   projeto, para servirem também o ArqSynth CAD.
+5. Projetos existentes abrem como antes: a única coisa nova no `.arqsynthbim` é uma secção opcional `automation`.
+
+### 1.8 Plano de testes
+
+- Sem janela (`python -m unittest`): `tests/test_automation_flow.py` (formato e validação),
+  `test_automation_engine.py` (correr, falhar a meio, saltar um passo, ensaio, cancelar, limite de tempo,
+  desfazer/refazer, valores de passo para passo, perfil do projeto gravado e reaberto),
+  `test_automation_library.py` (as automações de origem todas válidas; guardar, duplicar, importar, exportar,
+  favoritos, histórico; perfis), `test_doc_commands.py` (os comandos da documentação em plantas retangular, em L,
+  em U e em T com medidas escritas no teste, dois pisos, a casa T3 gerada pela Concepção),
+  `test_automation_panel.py` (o painel fora do ecrã).
+- Janela real (`tests/gui_smoke.py`, percurso `automation_flow`): abrir o módulo pelo ícone, ensaiar, executar,
+  Ctrl+Z, repetir, mudar o perfil, abrir e fechar a Concepção; as guardas de largura («paineis_cabem_nas_colunas»,
+  «janela_nao_cresce») incluem o painel novo.
+- A partir da Fase 2: paredes inclinadas e curvas, compartimentos côncavos, pátios, com medidas esperadas escritas
+  no teste.
+
+---
+
+## 2. Arquitetura do motor
+
+| Nome no pedido | No código | Estado |
+|---|---|---|
+| Automation Core | `model/automation.py` (`run`, `Run`, `StepRun`) | Testada (0.674) |
+| Command Registry | `model/commands.py` (já existia) + `model/doc_commands.py` | Testada |
+| Transaction Manager | `commands.transaction` (já existia) + `Document.trial()` para o ensaio | Testada |
+| Workflow Engine | `core/automation/flow.py` (formato, validação, ordem, referências, condições) | Testada |
+| Dependency Manager (entre passos) | `flow.order`, `flow.needs_of` | Testada |
+| Automation Library | `core/automation/library.py` | Testada |
+| Validation Engine (dos fluxos) | `flow.validate` | Testada |
+| Execution Logger | `Run.to_dict` → `library.record`; diário do projeto (`commands.journal`) | Testada |
+| Perfis de documentação | `core/automation/profiles.py` | Testada (dados e gestão); consumo pelos algoritmos nas fases 2–6 |
+| BIM Adapter | os comandos `doc.*` / `concept.*` / `bim.*` | Testada (7 comandos `doc.*`); cresce em cada fase |
+| Geometry Adapter, CAD Adapter | — | Planeada (Fase 10) |
+| Rule Engine | o do Verificador (`verify/rules.py`) para regras regulamentares; regras de documentação | Planeada (Fase 7) |
+| Constraint Solver, Spatial Index (AutoLayout) | — | Planeada (Fase 4) |
+| Dependency Manager (elementos → documentação) | hoje: referências por GlobalId nas cotas | Planeada (Fases 2 e 6) |
+| AI Interpreter | MCP `commands` / `command` (já existia) | Planeada a parte nova (Fase 9) |
+
+AutoDoc: AutoDimension, AutoAnnotation, AutoViews, AutoSchedules, AutoLayout, AutoSheet, AutoCheck, AutoPublish são
+grupos de comandos `doc.*` no mesmo registo, não motores separados.
+
+### 2.1 Hierarquia de decisão (pedido §3)
+
+1. Comando nativo → `commands.run`. 2. Automação guardada → `library` + `automation.run`. 3–4. Regras e algoritmos
+locais → dentro dos comandos. 5–6. IA → só para escrever um fluxo, que é validado por `flow.validate` e guardado; as
+execuções seguintes não gastam nada (Fase 9).
+
+### 2.2 Formato de uma automação (`arqsynth-automation`, versão 1)
+
+```json
+{"format": "arqsynth-automation", "version": 1, "uid": "…", "name": "Cotar as plantas",
+ "description": "…", "category": "dimension", "author": "", "revision": 1,
+ "inputs": {"rows": {"type": "array", "default": ["openings", "walls", "corners", "overall"]}},
+ "steps": [
+   {"id": "cotar", "command": "doc.dimensions.exterior",
+    "params": {"storeys": {"$context": "storeys"}, "rows": {"$input": "rows"},
+               "preference": {"$profile": "dimensions.preference", "default": "faces"}}},
+   {"id": "folhas", "command": "doc.sheets.by_storey", "needs": ["cotar"],
+    "when": {"step": "cotar", "key": "created", "op": "not_empty"}, "on_error": "skip"}]}
+```
+
+- Um passo = um comando registado + parâmetros. `needs`: os passos que têm de correr antes (omitido: o anterior —
+  uma sequência). O mesmo formato serve o editor em sequência e o editor por nós.
+- Um valor pode vir de fora: `$input` (parâmetro da automação), `$step` (resultado de um passo anterior), `$profile`
+  (valor do perfil em uso), `$context` (vista, piso, pisos, seleção onde corre).
+- `when`: condição simples (igual, maior, vazio…). `on_error`: `stop` (desfaz tudo) ou `skip` (salta o passo).
+- Validação antes de correr: comando inexistente, parâmetro que o comando não tem ou de tipo errado, passo que
+  precisa de outro que não existe, círculo, referência a nada, mais de 200 passos, campos desconhecidos.
+
+### 2.3 Perfis (`arqsynth-doc-profile`, versão 1)
+
+Um perfil tem `settings` (preferências que as automações leem com `$profile`) e `rules` (cada uma com `kind`:
+`regulation` / `recommendation` / `office` / `user`, `source`, `jurisdiction`, `version`, `in_force`, `validated`).
+Os 7 perfis de origem (um por fase do pedido) só têm preferências; nenhum declara regras regulamentares. Os valores
+de origem estão **por confirmar** com o dono (docs/VALORES-A-CONFIRMAR.md §16).
+
+---
+
+## 3. Grupos da aba Automação
+
+| Grupo | Comandos que existem (0.674) | Automações de origem | Fase |
+|---|---|---|---|
+| AutoConcepção | `concept.regularise`, `concept.validate`, `concept.generate` (já existiam) | Regularizar e gerar BIM | 1 |
+| AutoModelação | `bim.walls.create` (já existia) | — | — |
+| AutoCotagem | `doc.dimensions.exterior`, `doc.dimensions.interior`, `doc.dimensions.clear` | Cotar por fora; Cotar por dentro; Cotar as plantas; Tirar as cotas automáticas | 1 → 2 |
+| AutoAnotação | `doc.openings.renumber` | Numerar portas e janelas | 1 → 3 |
+| AutoVistas | — | — | 5 |
+| AutoMapas | — | — | 5 |
+| AutoPaginação | `doc.sheets.by_storey` | Folhas por piso | 1 → 6 |
+| AutoVerificação | `doc.check.run`, `doc.model.summary` | Verificar o projeto | 1 → 7 |
+| AutoPublicação | — | — | 7 |
+| AutoFluxos | as automações do utilizador | Documentação base | 1 → 8 |
+
+Um grupo sem comandos não aparece na interface (não há botões sem função).
+
+---
+
+## 4. Fases
+
+### Fase 1 — Fundação — **Testada (0.674.0)**
+
+| Item | Estado |
+|---|---|
+| Análise do código, diagnóstico, este roteiro | Feito |
+| Motor central (`model/automation.py`): correr um fluxo num só passo de desfazer, tudo-ou-nada, ensaio sem alterar o projeto, cancelar entre passos, limite de tempo, registo de execução | Testada |
+| Registo de comandos: o existente, com `external` e 7 comandos `doc.*` | Testada |
+| Formato e validação dos fluxos | Testada |
+| Biblioteca local: guardar, duplicar, mudar o nome, apagar, importar, exportar, favoritos, histórico | Testada |
+| Sistema de perfis: formato, 7 perfis de origem por fase, perfil do projeto guardado e com desfazer, importar/exportar/duplicar | Testada (as automações de origem já leem a preferência das cotas e o papel das folhas do perfil) |
+| Aba Automação: ícone na barra da esquerda, biblioteca por grupos, favoritos, parâmetros, onde corre, Ensaiar, Executar, resultado, histórico | Testada (painel fora do ecrã e percurso na janela real) |
+| Aba Concepção preservada | Sem alterações no código dela; o percurso da janela abre-a e fecha-a a partir da Automação, e os testes que ela já tinha passam |
+
+Resultados dos testes da 0.674.0 (2026-12-09):
+
+- Testes novos sem janela: 137 (formato 30, motor 27, biblioteca e perfis 31, comandos da documentação 30, painel
+  19), todos a passar.
+- Janela real (`ARQBIM_GUI_ONLY=automation_flow`, no Linux do Windows): 8 verificações, todas a passar —
+  `automacao_abre_o_painel`, `automacao_ensaia_sem_alterar`, `automacao_executa_num_passo`,
+  `automacao_repetir_nao_duplica`, `automacao_perfil_do_projeto`, `automacao_preserva_a_concepcao`,
+  `automacao_recolhe_o_painel`, `janela_nao_cresce`. Captura: `tests/saida_gui/674_automacao.png`.
+- Bateria completa sem janela (Windows): 1968 testes, 2 falhas — `test_core.Panorama.test_rendered` e
+  `test_render.RealisticRender.test_render`, ambas porque o Windows bloqueou uma biblioteca do render realista
+  («An Application Control policy has blocked this file», `mitsuba/plugins/sunsky.dll`). Não têm relação com a
+  automação.
+- O que foi gravado (o commit, sem o trabalho por gravar de outra sessão) foi testado à parte, numa cópia: os 160
+  testes da automação e dos comandos, e três percursos da janela real — Automação (8/8), Concepção (20/20) e
+  «os painéis cabem nas colunas».
+- **Falha que já existia** (igual na versão 0.673, sem a Automação): em «os painéis cabem nas colunas», o painel
+  da Biblioteca mede 277 px numa coluna de 270 px e tira 7 px à vista. O painel da Automação cabe (128 px). Fica
+  por corrigir fora deste roteiro.
+- **Não corrida**: a bateria completa da janela (`gui_smoke.py` inteiro, cerca de 630 verificações). Só correram
+  os três percursos acima. O `gui_smoke.py` tem alterações por gravar de outra sessão de trabalho (barra de
+  título nova); a bateria inteira deve correr quando esse trabalho estiver fechado.
+
+Limitações conhecidas da Fase 1:
+
+- A interface mostra a biblioteca e as propriedades **no mesmo painel da coluna esquerda** (biblioteca em cima,
+  propriedades e resultado em baixo); o painel direito próprio do pedido (§4.3) fica para a Fase 8, com o editor.
+- Não há editor de fluxos na janela: uma automação própria faz-se duplicando uma de origem, ou importando um
+  ficheiro `.json` (o formato está no §2.2). O editor em sequência e o editor por nós são a Fase 8.
+- O ensaio mostra **quantos** elementos seriam criados, alterados e removidos em cada passo, em texto; não os
+  desenha na vista (a pré-visualização gráfica das cotas vem na Fase 2).
+- Cancelar só entre passos. Um passo longo não se interrompe.
+- `doc.openings.renumber` numera **todas** as portas e janelas de novo (é a função que já existia); a numeração que
+  não mexe nas marcas já dadas é da Fase 3.
+- `doc.sheets.by_storey` não repete uma folha com o mesmo nome (não duplica), mas não atualiza uma folha existente.
+- As mensagens de erro de parâmetros dos comandos continuam em inglês (resto já anotado na Concepção); as da
+  validação dos fluxos estão em português e inglês.
+- Os comandos da documentação ainda não substituem os botões da fita (Anotar ▸ Cotas exteriores continua a ser a
+  ferramenta de rato, que usa a mesma função de cálculo). O acesso contextual pelo mesmo comando (§22) faz-se
+  grupo a grupo, nas fases 2–7.
+
+### Fase 2 — AutoCotagem — **Planeada** (parte já existia)
+
+Já existe: filas exteriores (vãos, paredes, cantos, total) em contornos de qualquer forma; interiores; referências;
+associatividade; escala. Passos, um por versão:
+
+| Passo | O quê | Estado |
+|---|---|---|
+| 2.1 | Qualidade das cotas interiores automáticas: a linha com folga às paredes em compartimentos não retangulares; cantos de paredes não unidas sem cota falsa | Planeada |
+| 2.2 | Reexecutar preserva o que o arquiteto fez numa cota automática (cadeado, texto próprio, linhas de chamada ajustadas, tipo de cota) | Planeada |
+| 2.3 | Afastamentos das filas (mm de papel) lidos do perfil; ligar e desligar filas na própria automação | Planeada |
+| 2.4 | Cotas com «referência perdida» (o elemento foi apagado): comando que as encontra, automação que as lista e as tira | Planeada |
+| 2.5 | Cotar só a seleção (as paredes escolhidas) e só a vista ativa | Planeada |
+| 2.6 | Cadeia dos eixos estruturais (grelha) e de implantação (limites do terreno) | Planeada |
+| 2.7 | Pré-visualização gráfica na vista antes de aplicar | Planeada |
+| 2.8 | Posições candidatas e função de custo (com a Fase 4) | Planeada |
+
+Testes a acrescentar: paredes inclinadas e curvas, compartimentos côncavos, pátios.
+
+Observado ao escrever os testes da Fase 1 (comportamento que já existia, a rever aqui):
+
+- **Cotas interiores num compartimento em L, U ou T** (modo «largura e profundidade», todos os compartimentos):
+  - com as paredes unidas nos cantos saem a largura no sítio da linha (3,85 num L de 8 × 6 a eixos) e a
+    profundidade partida no canto interior (2,85 + 3,00) — o comportamento combinado com o dono na 0.409;
+  - a linha da largura fica a **4 cm da parede de cima** (o ponto «bem dentro» do compartimento só verifica que
+    está dentro, não a folga às paredes): lê-se mal. A corrigir;
+  - com paredes que se tocam no canto **sem estarem unidas** (um quadradinho de meia espessura por fechar) aparece
+    uma cota falsa de 0,15 nesse canto. As cotas por fora já ignoram esse entalhe; as de dentro ainda não. A
+    corrigir.
+  Os testes da Fase 1 fixam o caso retangular (5,85 × 3,85 num 6 × 4 a eixos) e o «repetir não duplica».
+- **Cotas por fora sobre os símbolos de alçado**: numa planta pequena as filas de cotas passam por cima dos
+  marcadores N/S/E/O (ver `tests/saida_gui/674_automacao.png`). É matéria do AutoLayout (Fase 4).
+
+### Fase 3 — AutoAnotação — **Planeada**
+
+Etiquetas de portas e janelas na planta; modelos de etiquetas com campos; numeração estável (só o que não tem
+marca; por piso, tipo, sequência espacial); posição da etiqueta do ambiente com espaço livre (Polylabel) e mobiliário;
+etiquetas exteriores com linha de chamada.
+
+### Fase 4 — AutoLayout — **Planeada**
+
+Caixas reais dos textos (já há `dim_layout.text_width`), índice espacial (`shapely.STRtree`), obstáculos, posições
+candidatas, custo com pesos, restrições obrigatórias à parte das preferências, conflito explícito quando não há
+solução.
+
+### Fase 5 — AutoVistas e AutoMapas — **Planeada**
+
+Comandos para criar cortes e alçados propostos, aplicar modelos de vista pelo perfil, duplicar vista (não existe);
+comandos para criar as tabelas do perfil e pô-las em folhas.
+
+### Fase 6 — AutoPaginação — **Planeada**
+
+Caixa da vista com cotas e anotações; alternativas quando não cabe (formato, orientação, escala permitida, dividir,
+mais folhas) sem mudar a escala em silêncio; critérios de composição e prioridades; numeração por disciplina
+(`AR-001`); bloquear vistas e folhas; números publicados preservados.
+
+### Fase 7 — AutoVerificação e AutoPublicação — **Planeada**
+
+Verificações documentais (ambientes sem nome, cotas sem referência, vistas fora da folha, códigos repetidos…) como
+regras do Verificador; publicar sem a janela (PDF, imagens, DXF/DWG, IFC, tabelas) numa estrutura de pastas; estado
+publicado e revisões.
+
+### Fase 8 — AutoFluxos — **Planeada**
+
+Editor em sequência; editor por nós (sobre o Gráfico Visual); painel de propriedades à direita; repetição e
+ramificação.
+
+### Fase 9 — IA opcional — **Planeada**
+
+Linguagem natural → fluxo no formato do §2.2, validado localmente, mostrado, guardado; fornecedores e custos.
+
+### Fase 10 — ArqSynth CAD — **Planeada**
+
+Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o mesmo `core/automation`.
+
+---
+
+## 5. Decisões
+
+| N.º | Decisão | Estado |
+|---|---|---|
+| A1 | Um só registo de comandos: o da Concepção. Os comandos da documentação chamam-se `doc.*` | Tomada |
+| A2 | Biblioteca e perfis na pasta da suite, fora dos projetos | Tomada |
+| A3 | A automação inteira é um passo de desfazer; `on_error: stop` desfaz tudo | Tomada |
+| A4 | O ensaio corre e desfaz (dá números exatos), em vez de cada comando adivinhar | Tomada |
+| A5 | A aba Automação é um painel da coluna esquerda com a vista ativa ao centro (não uma tela própria) | **Por confirmar com o dono** |
+| A6 | Valores dos perfis de origem (escalas, papel, filas de cotas por fase) | **Por confirmar** (VALORES-A-CONFIRMAR §16) |
+| A7 | Automações de origem não se alteram: duplicam-se | Tomada |
+
+---
+
+## 6. Registo de progresso
+
+| Versão | Data | O quê |
+|---|---|---|
+| 0.674.0 | 2026-12-09 | Fase 1: motor, formato, biblioteca, perfis, 7 comandos `doc.*`, 9 automações de origem, aba Automação |

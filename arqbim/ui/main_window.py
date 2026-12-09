@@ -38,8 +38,9 @@ from ..model import sharing
 from ..model import sheets as sheets_model
 from ..model import view_templates as templates_model
 from ..model import view_styles as view_styles_model
-from ..model.document import (CAD_CHANGED, CLOUD_CHANGED, DIMS_CHANGED, GRID_CHANGED, GUIDES_CHANGED,
-                              IMAGES_CHANGED, LINKS_CHANGED, NOTES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED,
+from ..model.document import (AUTOMATION_CHANGED, CAD_CHANGED, CLOUD_CHANGED, DIMS_CHANGED, GRID_CHANGED,
+                              GUIDES_CHANGED, IMAGES_CHANGED, LINKS_CHANGED, NOTES_CHANGED, STOREY_CHANGED,
+                              VIEWS_CHANGED,
                               CadLinksChange, CloudLinksChange, Document, ImagesChange, RemoveGuides, read_file,
                               read_preview)
 from ..render import viewcube
@@ -2458,13 +2459,15 @@ class MainWindow(QtWidgets.QMainWindow):
 
     # (0.468, the owner: «A aba materiais eu quero que fique antes da aba biblioteca»)
     MODULES = ("project", "storeys", "materials", "library", "sheets", "rooms", "concept", "quantities", "rules",
-               "presentation", "graph", "settings")  # (0.480, the owner's mark: the ArqSynth Presentation after the
-    #                                                   rules; 0.540: the Visual Graph, its own window)
+               "presentation", "graph", "automation", "settings")  # (0.480, the owner's mark: the ArqSynth
+    #                                 Presentation after the rules; 0.540: the Visual Graph, its own window; 0.674:
+    #                                 the «Automação» tab)
     LEFT_MODULES = {"project": "tree_panel", "library": "library_panel", "sheets": "tree_panel",    # (0.466: its own)
                     "storeys": "storeys_panel", "rules": "rules_panel", "materials": "materials_panel",   # (0.468)
                     "rooms": "program_panel",                   # (0.475: the programme's manager, no longer a table)
                     "quantities": "tables_panel",               # (0.477: the tables' tree, each opened in its tab)
-                    "graph": "operators_panel"}                 # (0.541: the operators kept; the editor from it)
+                    "graph": "operators_panel",                 # (0.541: the operators kept; the editor from it)
+                    "automation": "automation_panel"}           # (0.674: the library of automations)
 
     def _build_modules(self):
         """(0.184) Panel 4, the compact bar at the far left — icons only — and panel 5 beside it: the Project
@@ -2529,6 +2532,20 @@ class MainWindow(QtWidgets.QMainWindow):
         op.on_remove = self.remove_operators                            # (0.551)
         self.viewport.selection_listeners.append(
             lambda _ids: op.refresh_target() if op.isVisible() else None)
+        # (0.674) the «Automação» module's panel: the library of automations, the project's documentation profile,
+        # Ensaiar / Executar — the view in front stays in the middle (ui/automation_panel.py)
+        from . import automation_panel as automation_ui
+        from ..model import automation as automation_model
+        self.automation_panel = automation_ui.AutomationPanel(self)
+        self.addDockWidget(left, self.automation_panel)
+        self.automation_panel.hide()
+        self.left_panels.append(self.automation_panel)
+        self.automation_panel.raise_ = lambda p=self.automation_panel: self._left_up(p)
+        ap = self.automation_panel
+        ap.doc = lambda: self.doc
+        ap.context = lambda: automation_model.context_of(self.doc, self.viewport.current_view(),
+                                                         self.viewport.selection)
+        ap.message = lambda text, warning=False: self.message(text, warning=warning)
         # (0.479) the ArqSynth Presentation tab: its two columns and its commands over the 3D view, hidden until the
         # tab is chosen (ui/presentation_mode.py). (0.480, the owner: «não quero essa divisão na coluna») it took the
         # place of the 0.363 Presentation panel, which split the left column under the navigator
@@ -2609,7 +2626,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtWidgets.QDockWidget.raise_(panel)
         names = {"tree_panel": "project", "storeys_panel": "storeys", "rules_panel": "rules", "library_panel": "library",
                  "materials_panel": "materials", "program_panel": "rooms", "tables_panel": "quantities",
-                 "operators_panel": "graph"}
+                 "operators_panel": "graph", "automation_panel": "automation"}
         name = names.get(next((a for a in names if getattr(self, a, None) is panel), ""))
         if name and getattr(self, "module_actions", None) and \
                 not (name == "project" and self.module in ("library", "sheets")):
@@ -4601,7 +4618,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.props.restyle()
         self.quick.restyle()                               # (0.354)
         for panel in (getattr(self, "program_panel", None), getattr(self, "materials_panel", None),
-                      getattr(self, "presentation_mode", None), getattr(self, "concept_mode", None)):    # (0.479, 0.661)
+                      getattr(self, "presentation_mode", None), getattr(self, "concept_mode", None),     # (0.479, 0.661)
+                      getattr(self, "automation_panel", None)):                                          # (0.674)
             if panel is not None:                          # (0.357; 0.363: their notes, the thumbnails' cards; 0.474:
                 panel.restyle()                            # the Materials panel's notes)
         if getattr(self, "_help", None) is not None:       # (the Help panel, once F1 made it)
@@ -10231,6 +10249,9 @@ class MainWindow(QtWidgets.QMainWindow):
         cmode = getattr(self, "concept_mode", None)
         if cmode is not None:                               # (0.661) the Concept's board and columns, when in front
             cmode.refresh(changed, removed)
+        apanel = getattr(self, "automation_panel", None)
+        if apanel is not None and (changed is None or AUTOMATION_CHANGED in changed or STOREY_CHANGED in changed):
+            apanel.doc_changed()                            # (0.674) the project's profile, where a flow runs
         if hasattr(self, "views") and not self.doc.loading:
             # tabs of views that are gone closed, names again (out of the document's notification)
             QtCore.QTimer.singleShot(0, lambda: self.views.refresh(self._view_exists))

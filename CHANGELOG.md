@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.674.0 — 2026-12-09
+
+- **Aba Automação e motor de automação** (Fase 1 do «ArqSynth Automation Engine» — ver
+  docs/ARQSYNTH_AUTOMATION_ROADMAP.md, que tem o diagnóstico, o plano das 10 fases e o estado de cada uma).
+  - Na barra da esquerda há um ícone novo, **Automação** (por baixo do Gráfico Visual). Abre um painel na coluna
+    esquerda com a biblioteca de automações por grupos: AutoConcepção, AutoCotagem, AutoAnotação, AutoPaginação,
+    AutoVerificação e AutoFluxos. Os grupos ainda sem nada (AutoVistas, AutoMapas, AutoPublicação) não aparecem. A
+    vista aberta fica ao centro, e a aba **Concepção** continua como estava.
+  - Nove automações de origem: **Cotar por fora**, **Cotar por dentro**, **Cotar as plantas**, **Tirar as cotas
+    automáticas**, **Numerar portas e janelas**, **Folhas por piso**, **Verificar o projeto**, **Regularizar e gerar
+    BIM** e **Documentação base** (numera, cota, faz as folhas e verifica de uma vez).
+  - **Ensaiar** corre a automação e desfaz logo: diz quantos elementos seriam criados, alterados e removidos, sem
+    alterar o projeto. **Executar** faz tudo num só passo — um Ctrl+Z desfaz a automação inteira. Se um passo
+    falhar, nada fica a meio: o projeto volta ao que era e o painel diz que passo falhou e porquê.
+  - Correr outra vez a mesma automação não duplica: as cotas automáticas são refeitas no lugar das anteriores, e
+    uma folha que já existe com o mesmo nome não é feita de novo. As cotas desenhadas à mão ficam.
+  - **Perfil** (no cimo do painel): o perfil de documentação do projeto, um por fase — Estudo prévio, Anteprojeto,
+    Licenciamento, Projeto de execução, Especialidades, Telas finais, Apresentação comercial. As automações leem dele
+    que filas de cotas fazer, a que se tiram as cotas (faces, núcleo, eixo) e o papel e o carimbo das folhas. Fica
+    guardado com o projeto. São preferências do programa, por confirmar (docs/VALORES-A-CONFIRMAR.md §16), e não
+    exigências legais.
+  - **Favorito** põe a automação no cimo da lista. Em **Mais**: Duplicar (para fazer uma sua a partir de uma do
+    programa), Mudar o nome, Apagar, Importar, Exportar e **Histórico** (o que correu, quando, em que projeto e com
+    que resultado). As suas automações ficam neste computador, para todos os projetos.
+  - Para quem programa e para a IA externa: os comandos novos `doc.dimensions.exterior`, `doc.dimensions.interior`,
+    `doc.dimensions.clear`, `doc.openings.renumber`, `doc.sheets.by_storey`, `doc.check.run` e `doc.model.summary`
+    estão no mesmo registo dos comandos da Concepção (MCP `commands` / `command`). Uma automação é um ficheiro de
+    dados (`arqsynth-automation`): só pode chamar comandos registados, nunca código.
+  - Ainda não tem (fases seguintes): editor de automações na janela, etiquetas de portas e janelas na planta,
+    arrumar anotações sem sobreposições, criar cortes e tabelas, publicar em PDF pela automação, IA.
+
 ## 0.673.0 — 2026-12-09
 
 - **A folha de um bloco abre numa aba, como as folhas do conjunto** (vínculo de projetos, passo 4 — o último —

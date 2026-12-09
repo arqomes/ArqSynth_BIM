@@ -76,7 +76,8 @@ class Registry(unittest.TestCase):
         for s in specs:
             self.assertRegex(s.id, r"^[a-z]+(\.[a-z_]+)+$")                 # (a name that does not change)
             self.assertTrue(s.name[0] and s.name[1], s.id)                  # (Portuguese and English)
-            self.assertIn(s.category, ("concept", "bim"))
+            self.assertIn(s.category, ("concept", "bim",                    # (0.674) …and the documentation's
+                                       "dimension", "annotation", "sheets", "check"))
             self.assertGreaterEqual(s.version, 1)
             self.assertTrue(callable(s.run))
             for key in s.required:

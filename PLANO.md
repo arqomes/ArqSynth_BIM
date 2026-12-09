@@ -2131,6 +2131,16 @@ vínculo traz), o modo de fazer e os limites estão em **docs/PLANO-VINCULO-DE-P
    abre Projetos vinculados nele); ~~as tabelas somadas numa folha do conjunto e no painel Tabelas~~ (0.671.0: «Pôr numa folha…», grupo no painel Tabelas); ~~as folhas dos
    blocos nos conjuntos de folhas a publicar~~ (0.672.0: o conjunto com o mesmo nome no ficheiro do bloco); ~~as folhas
    dos blocos numa aba~~ (0.673.0: duplo clique no Navegador, Anterior/Seguinte levam a aba). Passo 4 feito.
+
+### Motor de automação — ArqSynth Automation Engine (pedido do dono do projeto, 2026-12-09)
+«Automatizar tudo o que pode ser calculado, preservar a liberdade do arquiteto, e recorrer à IA só quando
+acrescentar valor.» Um motor central de automação para a documentação (cotas, anotações, vistas, mapas, folhas,
+verificação, publicação), com uma aba **Automação** própria e a aba Concepção preservada. O diagnóstico, a
+arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMATION_ROADMAP.md**.
+
+1. ~~**Fase 1 — Fundação**~~ (0.674.0: motor, formato das automações, biblioteca local, perfis de documentação por
+   fase, 7 comandos `doc.*`, 9 automações de origem, aba Automação com Ensaiar / Executar / Favorito / Histórico).
+2. **Fase 2 — AutoCotagem** … **Fase 10 — ArqSynth CAD**: ver o roteiro.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

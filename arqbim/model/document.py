@@ -170,8 +170,10 @@ CAD_CHANGED = "__cad__"         # marker: the CAD drawings linked changed (0.158
 CLOUD_CHANGED = "__clouds__"    # marker: the point clouds linked changed (0.161)
 CONCEPT_CHANGED = "__concept__"  # marker: the Concept (rooms, zones, relations: core/concept) changed (0.661)
 LINKS_CHANGED = "__links__"     # marker: the projects linked (the blocks of a set) changed, or were read again (0.666)
+AUTOMATION_CHANGED = "__automation__"   # marker: the project's automation settings (its profile) changed (0.674)
 ALL_MARKERS = frozenset({GUIDES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED, GRID_CHANGED, DIMS_CHANGED, NOTES_CHANGED,
-                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED})
+                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED,
+                         AUTOMATION_CHANGED})
 
 
 _LAST_REVISION = [0]
@@ -668,6 +670,8 @@ class Document:
         #                             generated from them (core/concept; kept in the .arqbim file, changed only by
         #                             model/concept_doc.ConceptChange)
         self.command_log = []       # (0.661) the journal of the commands run by name (model/commands.py)
+        self.automation = {}        # (0.674) the project's automation settings: {"profile": the documentation
+        #                             profile in use} (kept in the .arqbim file; changed by model/automation.py)
         self.title_block = {}       # the sheets' title block: sheets.TITLE_FIELDS -> text (kept in the .arqbim file)
         self.open_views = None      # the window's view tabs as saved ({"tabs": [{"key", "camera"}], "current"}): set
         #                             by the window before saving, read back at opening (ui/view_tabs.py)
@@ -842,6 +846,19 @@ class Document:
             del self._undo[mark:]
             self._notify()
         return len(done)
+
+    @contextlib.contextmanager
+    def trial(self):
+        """(0.674) What is executed inside is undone when it ends, whatever happened — the document, its redo list
+        and its «changed» mark as they were before: a trial run, to see what a group of commands would do
+        (model/automation.run with trial=True)."""
+        mark, redo, modified = len(self._undo), list(self._redo), self.modified
+        try:
+            yield mark
+        finally:
+            self.rollback_to(mark)
+            self._redo[:] = redo
+            self.modified = modified
 
     def can_undo(self):
         return bool(self._undo)
@@ -1578,6 +1595,7 @@ class Document:
             # (0.412) the storey's level for a new project; (0.413) the one kept with a project opened
             self.work_plane = _read_work_plane(side, ifc_model.origin) if path else None
             self.concept = _read_concept(side, ifc_model.origin) if path else concept_data.Concept()     # (0.661)
+            self.automation = _read_automation(side) if path else {}                                    # (0.674)
         self.command_log = []
         self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED}
         if path and not self.grids and hasattr(ifc_model, "read_grids"):
@@ -1692,6 +1710,7 @@ class Document:
             self.grid_settings = _read_grid_settings(side)
             self.work_plane = _read_work_plane(side, origin)         # (0.413)
             self.concept = _read_concept(side, origin)               # (0.661)
+            self.automation = _read_automation(side)                 # (0.674)
         self.command_log = []
         self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED}
         self._grid_dims = {}
@@ -1770,7 +1789,8 @@ class Document:
                         self.grid_settings, self.annotations, self.dim_style, self.graphic_style,
                         self.schedule_defs, self.details, self.clash_status, self.images, self.cad_links,
                         self.cloud_links, self.view_styles, self.presentation, self.panoramas,
-                        work_plane=self.work_plane, concept=self.concept, project_links=self.project_links)
+                        work_plane=self.work_plane, concept=self.concept, project_links=self.project_links,
+                        automation=self.automation)
         notes_path = notes_file(path)
         if self.notes or os.path.exists(notes_path):      # (no notes left: the file is kept, empty)
             notes_model.save(self.notes, notes_path, os.path.splitext(os.path.basename(path))[0])
@@ -2212,7 +2232,7 @@ def _write_sketches(path, sketches, guides=(), origin=(0.0, 0.0, 0.0), sections=
                     view_props=None, views3d=(), grids=(), grid_settings=None, annotations=(), dim_style=None,
                     graphic_style=None, schedule_defs=(), details=(), clash_status=None, images=(), cad_links=(),
                     cloud_links=(), view_styles=(), presentation=None, panoramas=(), work_plane=None, concept=None,
-                    project_links=()):
+                    project_links=(), automation=None):
     """Sketches, guides, the named sections and the dimensions in the program's coordinates, with
     the model origin they are relative to; the sheets (in mm on paper) and their title block; the
     views' templates and own properties."""
@@ -2290,6 +2310,8 @@ def _write_sketches(path, sketches, guides=(), origin=(0.0, 0.0, 0.0), sections=
         data["concept"] = concept_data.to_dict(concept)
     elif concept is not None and getattr(concept, "unread", None):
         data["concept"] = concept.unread                # (what could not be read is not thrown away)
+    if automation:                                      # (0.674) the project's automation settings
+        data["automation"] = dict(automation)
     if title_block:
         data["title_block"] = dict(title_block)
     if open_views:
@@ -2413,6 +2435,16 @@ def _read_grid_settings(path):
     except (TypeError, ValueError):
         pass
     return out
+
+
+def _read_automation(path):
+    """(0.674) The project's automation settings saved beside an IFC file ({} when there are none)."""
+    try:
+        data = _sidecar_data(path)
+    except (OSError, ValueError):
+        return {}
+    found = data.get("automation") if isinstance(data, dict) else None
+    return dict(found) if isinstance(found, dict) else {}
 
 
 def _read_concept(path, origin=(0.0, 0.0, 0.0)):

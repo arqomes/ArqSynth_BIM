@@ -1874,6 +1874,17 @@ def module_icon(name):
         p.drawEllipse(QtCore.QPointF(10, 11), 6.5, 5.5)
         p.drawEllipse(QtCore.QPointF(23, 9.5), 4.5, 4.0)
         p.drawRect(QtCore.QRectF(9, 18, 13, 9))
+    elif name == "automation":                           # (0.674) the Automation: three steps in a row, done by
+        p.setBrush(QtGui.QColor("#ffffff"))              # themselves — the arrow that runs them, the last one ticked
+        for x, y in ((4, 5), (4, 14), (4, 23)):
+            p.drawRoundedRect(QtCore.QRectF(x, y, 9, 5), 1.5, 1.5)
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        p.setPen(_pen(INK, 1.2))
+        for y in (7.5, 16.5, 25.5):
+            p.drawLine(QtCore.QPointF(13, y), QtCore.QPointF(17, y))
+        p.setPen(QtCore.Qt.PenStyle.NoPen)
+        p.setBrush(QtGui.QColor(BLUE))
+        p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(19, 9), QtCore.QPointF(29, 16), QtCore.QPointF(19, 23)]))
     p.end()
     return theme.icon(pm)
 
