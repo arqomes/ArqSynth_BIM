@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.670.0 — 2026-12-09
+
+- **Um bloco vinculado escolhe-se com um clique** (vínculo de projetos, passo 4 — ver
+  docs/PLANO-VINCULO-DE-PROJETOS.md). Com a ferramenta Selecionar, um clique num bloco, no 3D ou numa planta, corte
+  ou alçado do conjunto, **escolhe o bloco inteiro**: fica rodeado por uma caixa tracejada na cor da seleção e em
+  baixo lê-se o nome, o ficheiro, X, Y, cota e rotação. Nenhum elemento do conjunto fica selecionado — os elementos
+  do bloco continuam a não se editar no conjunto.
+  - **Duplo clique no bloco** abre **Projetos vinculados** já nesse bloco: dali move-se ou roda-se com o rato,
+    escreve-se a posição, abre-se o ficheiro do bloco.
+  - Um clique noutro sítio, ou noutro elemento, larga o bloco. Se o bloco se mover, a caixa acompanha-o.
+
 ## 0.669.0 — 2026-12-09
 
 - **Os blocos vinculados desenhados nas folhas do conjunto** (quarto passo do vínculo de projetos, «atualização e

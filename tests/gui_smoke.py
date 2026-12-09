@@ -1067,6 +1067,7 @@ def bim_flow():
     linked_sheets_flow()              # (0.667: as folhas dos blocos no conjunto)
     linked_tables_flow()              # (0.668: as tabelas e as áreas dos blocos no conjunto)
     linked_drawings_flow()            # (0.669: os blocos nos desenhos e nas folhas do conjunto)
+    linked_choice_flow()              # (0.670: um bloco escolhido com um clique)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3763,6 +3764,83 @@ def _linked_drawings_flow():
                                                                     [r[1] for r in plan_d.rooms]),
               wide, None if box is None else np.round(box, 2).tolist(), written, followed, count,
               None if again is None else len(again.cut)))
+
+
+def linked_choice_flow():
+    with several_projects():
+        _linked_choice_flow()
+
+
+def _linked_choice_flow():
+    """0.670 (step 4 of the links: «selecionar um bloco com um clique»): a block — four walls and a door — saved; the
+    set links it. A click on the block in the canvas: the block chosen — its box drawn, what it is said below, no
+    element of the set selected; a second click: Projetos vinculados opened on it; a click on empty space: let go.
+    Captured: 670_bloco_escolhido.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)]
+    for k in range(4):
+        (x0, y0), (x1, y1) = corners[k], corners[(k + 1) % 4]
+        bim_actions.add_wall(doc, np.array((x0, y0, 0.0)), np.array((x1, y1, 0.0)), spec)
+    pump(300)
+    path_c = os.path.join(OUT, "bloco_escolha.ifc")
+    win.save_to(path_c)
+    pump(300)
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, -5.0, 0.0)), np.array((10.0, -5.0, 0.0)), spec)
+    pump(300)
+    link = win.link_project(path_c)
+    pump(600)
+    win.set_tool("select")
+    vp.set_view("iso")
+    vp.zoom_extents()
+    pump(500)
+    move(near((3.0, -0.1, 1.2)), 4)                  # on the block's first wall
+    pump(150)
+    click()
+    pump(150)
+    chosen = link is not None and vp.chosen_link == link.uid and vp._link_box is not None and \
+        not vp.selection and "Bloco vinculado" in win.last_message
+    said = win.last_message
+    win.grab().save(os.path.join(OUT, "670_bloco_escolhido.png"))
+    seen = {}
+
+    def in_dialog():
+        d = getattr(win, "_links_dialog", None)
+        if d is None or not d.isVisible():
+            QtCore.QTimer.singleShot(100, in_dialog)
+            return
+        seen["row"] = d.current().uid if d.current() is not None else None
+        d.accept()
+
+    QtCore.QTimer.singleShot(100, in_dialog)
+    click()                                          # the second click: Projetos vinculados on it
+    pump(600)
+    opened = link is not None and seen.get("row") == link.uid
+    move(at((5.0, 25.0, 0.0)), 4)                    # empty space
+    pump(150)
+    click()
+    pump(300)
+    let_go = vp.chosen_link is None and getattr(vp, "_link_box", None) is None
+    move(near((5.0, -5.0, 1.0)), 4)                  # the set's own wall: picked as always
+    pump(150)
+    click()
+    pump(300)
+    own = bool(vp.selection) and vp.chosen_link is None
+    vp.set_selection(set())
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("bloco_escolhido", chosen and opened and let_go and own,
+          "escolhido={} dialogo={} {} largado={} parede_do_conjunto={} barra={!r}".format(
+              chosen, opened, seen, let_go, own, said))
 
 
 def library_open_flow():

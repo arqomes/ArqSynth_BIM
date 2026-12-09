@@ -2309,11 +2309,31 @@ class SelectTool(Tool):
             return
         if obj_id is not None and not keep and self._double_click(obj_id, x, y):
             return                                        # (0.355) a wall clicked twice: its profile edited
+        if obj_id is None and not keep and self._link_clicked(x, y):
+            return                                        # (0.670) a linked block: chosen as a whole
         ids = self._clicked(obj_id) if obj_id is not None else set()
         self.viewport.set_selection(self._combine(self.viewport.selection, ids, modifiers), keep_faces=keep)
         spec = getattr(self.host, "pending_classify", None)
         if spec is not None and obj_id is not None and not self.doc.get(obj_id).is_bim:
             self.host.classify(spec)
+
+    def _link_clicked(self, x, y):
+        """(0.670) A click on a linked block (in a set, model/project_links.py): the block chosen as a whole — its box
+        in the selection's colour, what it is said below (MainWindow.choose_link); clicked twice, Projetos vinculados
+        opened on it (to move it, turn it, open its file). Its elements are not the set's: none is picked. True if a
+        block was clicked."""
+        link_at = getattr(self.viewport, "link_at", None)
+        choose = getattr(self.host, "choose_link", None)
+        uid = link_at(x, y) if callable(link_at) and callable(choose) else None
+        if uid is None:
+            self._link_click = None
+            return False
+        now, last = time.monotonic(), getattr(self, "_link_click", None)
+        again = last is not None and last[0] == uid and now - last[1] <= DOUBLE_CLICK_S
+        self._link_click = None if again else (uid, now)
+        self.viewport.set_selection(set())
+        choose(uid, open_it=again)
+        return True
 
     def _double_click(self, obj_id, x, y):
         """Two clicks in a row on an element, the first having chosen it alone (as a double click): (0.355) a straight

@@ -155,6 +155,11 @@ _STRINGS = {
                        "Opens the block's file as a project, in a tab beside this one, to work on it."),
     "links.link": ("Vincular projeto…", "Link project…"),
     "links.remove": ("Remover vínculo", "Remove link"),
+    # (0.670) a linked block clicked in the canvas
+    "links.chosen": ("Bloco vinculado «{name}» ({f}): X {x}, Y {y}, cota {z}, rotação {a}. Duplo clique: Projetos "
+                     "vinculados (mover, rodar, abrir o bloco).",
+                     "Linked block “{name}” ({f}): X {x}, Y {y}, level {z}, turn {a}. Double click: Linked projects "
+                     "(move, turn, open the block)."),
     "links.remove_tip": ("Tira o bloco deste conjunto. O ficheiro do bloco fica como está.",
                          "Takes the block out of this set. The block's file stays as it is."),
     "links.none": ("Nenhum projeto vinculado. «Vincular projeto…» escolhe o ficheiro de um bloco.",

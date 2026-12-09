@@ -8437,6 +8437,12 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import link_tables
         return link_tables.show(self)
 
+    def choose_link(self, uid, open_it=False):
+        """(0.670) A linked block clicked in the canvas (tools/select.py): chosen — its box shown, what it is said
+        below; clicked twice, Projetos vinculados opened on it (ui/links_dialog.choose)."""
+        from . import links_dialog
+        return links_dialog.choose(self, uid, open_it)
+
     def cad_links(self):
         """View ▸ Linked CAD drawings… (0.158): the DXF drawings linked — units, shown, locked, their layers."""
         from . import cad_dialog

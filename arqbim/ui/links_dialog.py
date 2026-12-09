@@ -411,10 +411,31 @@ def link_project(window, path=None):
     return link
 
 
-def show_links(window):
-    """Inserir ▸ Vincular ▸ Projetos vinculados…: the dialog; after it, the tool it asked for (move or turn a block
-    with the mouse) or the block it asked to open."""
+def choose(window, uid, open_it=False):
+    """(0.670) A linked block clicked in the canvas (tools/select.py): its box drawn in the selection's colour and what
+    it is said below (its name, its file, where it is); clicked twice, Projetos vinculados opened on it. Returns the
+    link, or None."""
+    link = next((c for c in getattr(window.doc, "project_links", None) or () if c.uid == uid), None)
+    if link is None:
+        return None
+    window.viewport.show_link_box(uid)
+    x, y, z = (format_length(float(c), decimal_sep()) for c in link.origin)
+    name = "{} — {}".format(link.prefix, link.name) if link.prefix else link.name
+    window.message(t("links.chosen", name=name, f=os.path.basename(link.path), x=x, y=y, z=z,
+                     a=format_angle(float(link.angle), decimal_sep())))
+    if open_it:
+        show_links(window, uid)
+    return link
+
+
+def show_links(window, uid=None):
+    """Inserir ▸ Vincular ▸ Projetos vinculados…: the dialog — (0.670) on the link `uid` when given (a block clicked
+    twice in the canvas); after it, the tool it asked for (move or turn a block with the mouse) or the block it asked
+    to open."""
     dialog = ProjectLinksDialog(window, window.doc)
+    rows = [k for k, c in enumerate(window.doc.project_links) if c.uid == uid]
+    if rows:
+        dialog.refresh(rows[0])
     dialog.on_link = lambda: link_project(window)
     dialog.on_reload = lambda links: tell_read(window, *read_links(window, links, again=True))
     window._links_dialog = dialog

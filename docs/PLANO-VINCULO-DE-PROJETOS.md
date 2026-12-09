@@ -40,7 +40,8 @@ outros parâmetros.»
      folhas, em PDF, DXF e imagem — desenham os blocos com as suas camadas, tramas, portas com arco e ambientes;
      cada bloco cortado à altura da planta dele; um edifício esconde o que está atrás; no ecrã da planta, as tramas
      e os arcos das portas dos blocos.
-   - Selecionar um bloco com um clique na tela.
+   - ~~**Escolher um bloco com um clique**~~ (0.670.0): com Selecionar, um clique num bloco escolhe-o inteiro (caixa
+     tracejada, nome e posição em baixo); duplo clique abre Projetos vinculados nesse bloco.
    - As tabelas somadas numa folha do conjunto e no painel Tabelas.
    - As folhas dos blocos numa aba e nos conjuntos de folhas a publicar.
 
@@ -82,7 +83,9 @@ outros parâmetros.»
   bloco numa plataforma mais alta é cortado mais abaixo do que na planta dele (ou não aparece, se estiver todo
   acima do corte). **Nas folhas** (0.669) cada bloco já é cortado à altura da sua planta. No 3D do ecrã os
   elementos dos blocos aparecem com as cores da categoria.
-- Um bloco não se seleciona com um clique na tela: escolhe-se em «Projetos vinculados».
+- Um bloco escolhido com um clique não mostra as suas propriedades no painel Propriedades (diz-se na barra de
+  baixo) e não se move com as pegas nem com Mover/Rodar da fita: move-se e roda-se em «Projetos vinculados» (duplo
+  clique no bloco).
 - As cotas e as anotações desenhadas num bloco não aparecem nas folhas do conjunto (só a geometria, os ambientes e
   os símbolos das portas); as do conjunto, sim.
 - Mover com o rato é em planta (X, Y); a cota escreve-se.
@@ -95,8 +98,8 @@ outros parâmetros.»
 Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py`,
 `tests/test_link_sheets.py`, `tests/test_link_tables.py` e `tests/test_link_drawings.py`, que usam o código da
 própria janela para as folhas e para exportar) e pelo percurso na janela real (`project_link_flow`,
-`linked_sheets_flow`, `linked_tables_flow` e `linked_drawings_flow` de `tests/gui_smoke.py`), corrido a 2026-12-09
-no Linux do Windows (WSL): os quatro passam.
+`linked_sheets_flow`, `linked_tables_flow`, `linked_drawings_flow` e `linked_choice_flow` de `tests/gui_smoke.py`),
+corrido a 2026-12-09 no Linux do Windows (WSL): os cinco passam.
 No Windows nativo a janela real não foi conduzida por testes.
 
 ### 6.1 Preparar dois blocos (uma vez)
@@ -125,7 +128,10 @@ No Windows nativo a janela real não foi conduzida por testes.
 6. Abra outra vez **Projetos vinculados**, escolha **A — Bloco A** e clique em **Mover com o rato**. Na tela, clique
    num canto do bloco A (o cursor agarra-o) e depois clique onde esse canto deve ficar. O bloco muda de sítio.
 7. Carregue em **Ctrl+Z**: o bloco volta ao sítio anterior. **Ctrl+Y** repõe.
-8. Clique num elemento de um bloco: não fica selecionado (os blocos não se editam no conjunto).
+8. Clique num elemento de um bloco: o **bloco inteiro** fica escolhido — uma caixa tracejada azul à volta dele, e em
+   baixo «Bloco vinculado «A — Bloco A» (Bloco A.ifc): X …, Y …, cota …, rotação …». Nenhum elemento fica
+   selecionado (os blocos não se editam no conjunto). Faça **duplo clique** no bloco: abre-se **Projetos vinculados**
+   já nessa linha. Clique em **Fechar**, e depois clique num sítio vazio: a caixa desaparece.
 9. Carregue em **F4** (planta): os blocos veem-se em planta. Com a **Fita métrica**, meça entre um canto do bloco A
    e um canto do bloco B: o cursor agarra os cantos.
 

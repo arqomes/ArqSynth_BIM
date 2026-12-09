@@ -2043,6 +2043,32 @@ class Viewport:
             made = True
         if made and self.bim.shadows:
             self._place_sun()
+        if getattr(self, "chosen_link", None) is not None:
+            self.show_link_box(self.chosen_link)           # (0.670: where the chosen block is now — or gone)
+
+    def show_link_box(self, uid):
+        """(0.670) The linked block chosen with a click (tools/select.py): its box — turned with it — drawn dashed in
+        the selection's colour; uid None: none. chosen_link: that link's uid (None when it is not there). True when
+        a box is drawn."""
+        from ..model import project_links as links_model
+        box = getattr(self, "_link_box", None)
+        if box is not None:
+            self.scene.remove(box)
+            self._link_box = None
+        link = next((c for c in getattr(self.doc, "project_links", None) or () if c.uid == uid), None) \
+            if uid is not None else None
+        corners = links_model.box_corners(link) if link is not None and link.visible else None
+        self.chosen_link = uid if corners is not None else None
+        if corners is not None:
+            edges = [(k, (k + 1) % 4) for k in range(4)] + [(4 + k, 4 + (k + 1) % 4) for k in range(4)] + \
+                [(k, k + 4) for k in range(4)]
+            segs = np.array([(corners[a], corners[b]) for a, b in edges], dtype=float)
+            self._link_box = gfx.Line(gfx.Geometry(positions=_f32(segs.reshape(-1, 3))),
+                                      _overlay_material(gfx.LineSegmentMaterial, thickness=2.0, color=EDGE_SELECTED,
+                                                        dash_pattern=(6, 4), aa=True))
+            self.scene.add(self._link_box)
+        self.redraw()
+        return corners is not None
 
     def link_at(self, x, y):
         """(0.666) The uid of the project link whose block is under the pixel, or None."""
@@ -5472,6 +5498,8 @@ class Viewport:
         return set(self.selection) | set(self.face_selection)
 
     def set_selection(self, ids, keep_faces=False):
+        if getattr(self, "chosen_link", None) is not None:
+            self.show_link_box(None)                 # (0.670: a block chosen before, let go)
         if self.face_selection and not keep_faces:
             self.select_faces({})
         if self.line_selection and not keep_faces:
