@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import dataclasses
 
+from ..core.concept import doors as doors_core
 from ..core.concept import sketching, topology, validate
 from ..core.concept import windows as windows_core
 from ..core.concept.data import EXTERIOR, Relation, clean_places
@@ -24,6 +25,8 @@ OPENING_STEP = 0.05     # m: a door or a window dragged along its wall goes by t
 HANDLE_PX = 7           # half the side of a handle, on the screen
 CATCH_PX = 9            # how near (on the screen) a side catches another, a click finds a line
 MOVE_PX = 4             # a press that moves less than this is a click
+FLIP_PX = 9.0           # (0.665) the radius of each of the two arrows beside the door chosen, on the screen…
+FLIP_NEAR_PX, FLIP_FAR_PX = 16.0, 38.0      # …and how far from its wall's face they are (hinges; side)
 ZOOM_MIN, ZOOM_MAX = 4.0, 400.0     # pixels a metre
 USUAL_SIZE = (3.873, 3.098)         # m: a room clicked with no template — 12 m², 1,25 : 1 (as concept.space.create's)
 MIME = "application/x-arqsynth-concept-room"    # a room of the library dragged from its list: its template's key
@@ -61,6 +64,8 @@ class ConceptCanvas(QtWidgets.QWidget):
         self.boundaries = []                    # (0.664) the pieces of boundary chosen (Segment.uid), the first first
         self.pane = ""                        # (0.664) the window chosen: its source («room#w0»)
         self._doors = {}                        # relation uid -> (Segment, width, middle along it) of its door now
+        self._swings = {}                       # (0.665) relation uid -> doors.Swing: which way that door opens
+        self._door_rule = doors_core.IN         # (0.665) the rule the doors open by (the profile's / the typology's)
         self._preview = None                    # the door / window tool: what a click here would make
         self.issues = []                        # validate.Issue, as the mode last worked them out
         self.states = {}                        # room uid -> the gravest state of what was generated from it
@@ -110,6 +115,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._kinds = sketching.boundary_kinds(concept, self._topo) if self._topo is not None else {}
         self._windows = self._planned_windows()
         self._doors = self._planned_doors()
+        self._swings = self._planned_swings()
         self._floors = None                     # (0.663) worked out when first asked for (floor_of)
         self._net = self._clear_areas(boxes)
         self._preview = None
@@ -140,6 +146,49 @@ class ConceptCanvas(QtWidgets.QWidget):
             if seat is not None and seat[3] is not None:
                 out[rel.uid] = (seat[0], float(seat[2]), float(seat[3]))
         return out
+
+    def _planned_swings(self):
+        """(0.665) {relation uid: doors.Swing} of the doors drawn: the room each opens into and its hinges' jamb,
+        as the rules of core/concept/doors (or the architect) have them — what the generation will make."""
+        from ..model import concept_bim
+        try:
+            self._door_rule = concept_bim.door_rule(self.concept)
+        except Exception:                               # noqa: BLE001
+            self._door_rule = doors_core.IN
+        return {uid: self._swing_of(self.concept.relations[uid], seat) for uid, seat in self._doors.items()}
+
+    def _swing_of(self, rel, seat):
+        """Which way a relation's door opens with its (boundary, width, middle along it) `seat`."""
+        return doors_core.swing(self.concept, rel, seat[0], seat[2], seat[1], self._door_rule)
+
+    def swing_chosen(self):
+        """(0.665) (the relation chosen, its door's doors.Swing, its boundary) — None when it has no door drawn."""
+        rel = self.concept.relations.get(self.relation)
+        if rel is None or rel.uid not in self._doors or rel.uid not in self._swings:
+            return None
+        return rel, self._swings[rel.uid], self._doors[rel.uid][0]
+
+    def _flip_points(self):
+        """(0.665) The two arrows beside the door chosen, as points of the screen: {"hinge": its hinges to the other
+        jamb, "side": it opens to the other side of its wall} — on the side of the wall its leaf is not on."""
+        if self.tool != "select" or self._drag is not None or self.relation not in self._doors \
+                or self.relation not in self._swings:
+            return {}
+        seg, _width, centre = self._doors[self.relation]
+        away = -self._swings[self.relation].sign
+        half = self._wall_half(seg.uid)
+        out = {}
+        for what, px in (("hinge", FLIP_NEAR_PX), ("side", FLIP_FAR_PX)):
+            across = seg.c + away * (half + px / self.scale)
+            out[what] = self.to_screen(across, centre) if seg.orient == "v" else self.to_screen(centre, across)
+        return out
+
+    def _flip_at(self, pos):
+        """Which of the door's two arrows is under a point of the screen ("hinge" / "side"), or None."""
+        for what, at in self._flip_points().items():
+            if math.hypot(pos.x() - at.x(), pos.y() - at.y()) <= FLIP_PX + 2.0:
+                return what
+        return None
 
     def _planned_windows(self):
         """Where the windows of the regular rooms would go now, as the generation will put them."""
@@ -385,6 +434,9 @@ class ConceptCanvas(QtWidgets.QWidget):
             name = sketching.handle_at(space.box(), x, y, HANDLE_PX * 1.3 / self.scale)
             if name and not space.locked:
                 return ("handle", space.uid, name)
+        flip = self._flip_at(pos)                       # (0.665) one of the two arrows of the door chosen
+        if flip is not None:
+            return ("flip", self.relation, flip)
         opening = self._hit_opening(x, y)               # (0.664) a door or a window: taken hold of before its wall
         if opening is not None:
             return opening
@@ -443,11 +495,12 @@ class ConceptCanvas(QtWidgets.QWidget):
         seg = found[0]
         along = self._stepped(seg, seg.lo + found[1] * seg.length, free)
         position = round((along - seg.lo) / seg.length, 6) if seg.length > 1e-9 else 0.5
-        seat = concept_bim.door_seat(self.concept, self._topo, dataclasses.replace(rel, seg=seg.uid,
-                                                                                    position=position))
+        there = dataclasses.replace(rel, seg=seg.uid, position=position)
+        seat = concept_bim.door_seat(self.concept, self._topo, there)
         if seat is None or seat[3] is None:
             return None
-        return {"seg": seg.uid, "position": position, "seat": (seat[0], float(seat[2]), float(seat[3]))}
+        seat = (seat[0], float(seat[2]), float(seat[3]))
+        return {"seg": seg.uid, "position": position, "seat": seat, "swing": self._swing_of(there, seat)}
 
     def _window_places(self, uid):
         """A room's windows as places put by hand: its own, else those the rules give it now."""
@@ -519,12 +572,13 @@ class ConceptCanvas(QtWidgets.QWidget):
         along = self._stepped(seg, y if seg.orient == "v" else x, free)
         position = round((along - seg.lo) / seg.length, 6) if seg.length > 1e-9 else 0.5
         from ..model import concept_bim
-        seat = concept_bim.door_seat(self.concept, self._topo, dataclasses.replace(
-            rel, seg=seg.uid, position=position, access="door"))
+        there = dataclasses.replace(rel, seg=seg.uid, position=position, access="door")
+        seat = concept_bim.door_seat(self.concept, self._topo, there)
         if seat is None or seat[3] is None or seat[0].uid != seg.uid:
             return None
-        return {"kind": "door", "boundary": seg.uid, "position": position,
-                "seat": (seat[0], float(seat[2]), float(seat[3]))}
+        seat = (seat[0], float(seat[2]), float(seat[3]))
+        return {"kind": "door", "boundary": seg.uid, "position": position, "seat": seat,
+                "swing": self._swing_of(there, seat)}
 
     def _near_marker(self, rel_uid, x, y):
         ends = sketching.relation_ends(self.concept, self.concept.relations[rel_uid])
@@ -573,8 +627,12 @@ class ConceptCanvas(QtWidgets.QWidget):
         if self._press is None:
             under = self._under(pos) if self.tool in ("select", "relation") and not self.template else None
             if under != self._hover:
-                self._hover = under
+                was, self._hover = self._hover, under
                 self._cursor_for(under)
+                if under is not None and under[0] == "flip":    # (0.665) what a click on that arrow does
+                    self.hint.emit(t("concept.hint.flip_" + under[2]))
+                elif was is not None and was[0] == "flip":
+                    self.hint.emit(self._tool_hint())
                 self.update()
             if self.template or self.tool != "select":
                 self._hover_point = (x, y)
@@ -619,6 +677,8 @@ class ConceptCanvas(QtWidgets.QWidget):
 
     def _start_drag(self):
         under = self._press["under"]
+        if under is not None and under[0] == "flip":    # (an arrow of the door is clicked, not dragged)
+            return {"kind": "none"}
         if under is not None and under[0] == "door":
             if under[1] not in self.concept.relations:
                 return {"kind": "none"}
@@ -785,6 +845,9 @@ class ConceptCanvas(QtWidgets.QWidget):
         if under is None:
             if not press["add"]:
                 self.select()
+        elif under[0] == "flip":                        # (0.665) the door turned: to the other side, or its hinges
+            if under[1] in self.concept.relations:
+                self.asked.emit("concept.door.flip", {"relation": under[1], "what": under[2]})
         elif under[0] in ("room", "handle"):
             uid = under[1]
             if press["add"]:
@@ -1173,7 +1236,10 @@ class ConceptCanvas(QtWidgets.QWidget):
             if moving and drag.get("trial") is not None:
                 seat = drag["trial"]["seat"]
                 measured = (seat[0], seat[2], seat[1])
-            self._paint_door(p, seat, "select" if moving or uid == self.relation else "accent_strong")
+                swing = drag["trial"].get("swing")      # (0.665: as it would open there)
+            else:
+                swing = self._swings.get(uid)
+            self._paint_door(p, seat, "select" if moving or uid == self.relation else "accent_strong", swing)
         # (0.662) the windows: a gap in the wall with its frame and its glass, where the rules — or (0.664) the
         # architect — put them
         windows = self._windows
@@ -1189,7 +1255,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         if preview is not None:                         # the tool in hand: what a click here would make
             p.setOpacity(0.85)
             if preview["kind"] == "door":
-                self._paint_door(p, preview["seat"], "select")
+                self._paint_door(p, preview["seat"], "select", preview.get("swing"))
                 measured = (preview["seat"][0], preview["seat"][2], preview["seat"][1])
             else:
                 for window in preview["windows"]:
@@ -1201,8 +1267,9 @@ class ConceptCanvas(QtWidgets.QWidget):
         if measured is not None:
             self._paint_clearances(p, *measured)
 
-    def _paint_door(self, p, seat, colour):
-        """A door: a gap in its wall, its leaf and its swing."""
+    def _paint_door(self, p, seat, colour, swing=None):
+        """A door: a gap in its wall, its leaf open into the room it opens into — hinged on the jamb its hinges are
+        on — and its swing (0.665: as core/concept/doors has them; swing None: towards the boundary's first room)."""
         seg, width, centre = seat
         lo, hi = centre - width / 2.0, centre + width / 2.0
         a = self.to_screen(seg.c, lo) if seg.orient == "v" else self.to_screen(lo, seg.c)
@@ -1212,12 +1279,38 @@ class ConceptCanvas(QtWidgets.QWidget):
                             QtCore.Qt.PenCapStyle.FlatCap))
         p.drawLine(a, b)
         p.setPen(QtGui.QPen(theme.colour(colour), 2.4 if colour == "select" else 1.6))
-        leaf = QtCore.QPointF(a.x() + (b.y() - a.y()), a.y() - (b.x() - a.x()))
-        p.drawLine(a, leaf)
+        swing = swing if swing is not None else doors_core.Swing(seg.a, -1, doors_core.LO)
+        hinge, latch, opened = (self.to_screen(*point) for point in doors_core.leaf(seg, centre, width, swing))
+        p.drawLine(hinge, opened)
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        path = QtGui.QPainterPath(leaf)
-        path.quadTo(QtCore.QPointF(leaf.x() + (b.x() - a.x()), leaf.y() + (b.y() - a.y())), b)
+        path = QtGui.QPainterPath(opened)
+        path.quadTo(QtCore.QPointF(opened.x() + (latch.x() - hinge.x()), opened.y() + (latch.y() - hinge.y())), latch)
         p.drawPath(path)
+
+    def _paint_flips(self, p):
+        """(0.665) The two arrows beside the door chosen: a click on one turns the door — «hinge» along the wall
+        (its hinges to the other jamb), «side» across it (it opens to the other side)."""
+        points = self._flip_points()
+        if not points:
+            return
+        seg = self._doors[self.relation][0]
+        along = QtCore.QPointF(0.0, 1.0) if seg.orient == "v" else QtCore.QPointF(1.0, 0.0)
+        across = QtCore.QPointF(1.0, 0.0) if seg.orient == "v" else QtCore.QPointF(0.0, 1.0)
+        hover = self._hover[2] if self._hover is not None and self._hover[0] == "flip" else None
+        for what, at in points.items():
+            p.setPen(QtGui.QPen(theme.colour("select"), 1.4))
+            p.setBrush(theme.colour("select") if what == hover else theme.colour("card"))
+            p.drawEllipse(at, FLIP_PX, FLIP_PX)
+            d = along if what == "hinge" else across
+            n = across if what == "hinge" else along
+            p.setPen(QtGui.QPen(theme.colour("card") if what == hover else theme.colour("select"), 1.6))
+            reach, head = FLIP_PX - 3.5, 2.8
+            ends = [QtCore.QPointF(at.x() + d.x() * reach * k, at.y() + d.y() * reach * k) for k in (-1.0, 1.0)]
+            p.drawLine(ends[0], ends[1])
+            for k, end in zip((-1.0, 1.0), ends):       # (an arrow's head at each end: it goes both ways)
+                for m in (-1.0, 1.0):
+                    p.drawLine(end, QtCore.QPointF(end.x() - d.x() * head * k + n.x() * head * m,
+                                                   end.y() - d.y() * head * k + n.y() * head * m))
 
     def _paint_window(self, p, window, colour):
         """A window: a gap in its wall with its frame and its glass."""
@@ -1318,6 +1411,7 @@ class ConceptCanvas(QtWidgets.QWidget):
             p.setOpacity(0.75)
             p.drawLine(self.to_screen(*a), self.to_screen(*b))
             p.setOpacity(1.0)
+        self._paint_flips(p)                            # (0.665) the door chosen: its two arrows
         hover = self._hover
         if hover is not None and hover[0] == "boundary" and self._topo is not None \
                 and hover[1] not in self.boundaries:

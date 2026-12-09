@@ -310,6 +310,21 @@ O pormenor (critério a critério, cenários, medições) está na [matriz de te
 Até à 0.663 correram no WSL (Python 3.12); na 0.664 os testes sem janela correram no Windows (Python 3.13) e a
 janela real no WSL.
 
+**0.665.0 (a porta abre sozinha para o lado certo) — 2026-12-09:**
+
+- **Todos os testes automáticos do programa**, no Windows, na pasta de trabalho (com o trabalho por gravar de
+  outra sessão): **1747 testes, 0 falhas** (9 saltados, como antes), 1 329 s. Mais 36 do que na 0.664 (1711): 35 são desta versão (28 + 7); o outro não é da Concepção (há trabalho de outra sessão por gravar na pasta).
+- **As baterias da Concepção e dos comandos**, no Windows: **324 testes, 0 falhas**, 144 s (comandos, MCP, núcleo, geração, tela e coluna, portas, pavimentos, à mão, janelas, núcleo de geometria).
+- **A Concepção na janela real** (`concept_tab_flow`, WSL): **21 verificações, 0 falhas**, à primeira corrida (nova: `concepcao_porta_abre_sozinha`). Correu com a bateria sem janela a correr ao mesmo tempo no Windows.
+- **«Verificar Windows»** (`scripts/verificar_windows.py`): passa.
+- **Os passos do Teste 11 do guia** foram corridos antes de serem escritos, pelos comandos e com o rato entregue
+  à tela fora do ecrã (`tests/test_concept_board.py` e duas sondas): o que a coluna diz em cada passo, as setas,
+  a folha a acompanhar o arrasto, a regra do edifício público, a lotação. As frases do «Gerar BIM» dos passos 9 e
+  10 são as da 0.664 (a contagem «1 atualizado» foi confirmada pelos comandos, não lida na janela).
+- **Não coberto:** a janela no Windows nativo; o aspeto das setas com outro tema ou outra
+  escala do ecrã (vistas numa imagem tirada fora do ecrã, tema claro); portas de duas folhas ou de correr (o
+  perfil só oferece portas de uma folha; viradas, ficam como estão).
+
 **0.664.0 (portas e janelas à mão, várias paredes, bloqueio do Windows) — 2026-12-09:**
 
 - **Todos os testes automáticos do programa**, no Windows, na pasta de trabalho: **1711 testes, 0 falhas** (9
@@ -374,14 +389,15 @@ janela real no WSL.
 - **Convenção dimensional (D8) e tipos por omissão (D17) por confirmar** com o dono: mudam números, não a
   arquitetura.
 - **Trabalho de outra sessão por gravar na mesma pasta:** o commit desta versão leva só as alterações da
-  Concepção; a outra sessão terá de usar um número de versão acima de 0.664.
+  Concepção; a outra sessão terá de usar um número de versão acima de 0.665.
 - **O ficheiro `tests/gui_smoke.py`** é muito grande (28 mil linhas); o percurso da Concepção corre sozinho com
   `ARQBIM_GUI_ONLY=concept_tab_flow`.
 
 ## Próxima etapa
 
-O dono experimenta o MVP, as janelas, a laje com os pavimentos e as portas e janelas à mão ([guia e passos de teste](CONCEPCAO-GUIA.md),
-Testes 8 e 9) e decide: confirmar D8, D17, D38 (os valores das janelas), D45 e D46 (acabamentos pelo uso e laje de
+O dono experimenta o MVP, as janelas, a laje com os pavimentos, as portas e janelas à mão e a abertura das portas
+([guia e passos de teste](CONCEPCAO-GUIA.md), Testes 8 a 11) e decide: confirmar D63 a D65 (a ordem dos usos, a
+dobradiça a meio da parede, as 50 pessoas); confirmar D8, D17, D38 (os valores das janelas), D45 e D46 (acabamentos pelo uso e laje de
 15 cm); por onde seguir (o resto da E: automação por eventos, gravador, tetos falsos, coberturas; F: IA opcional;
 G: solver e alternativas; H: CAD) e que tipologia vem a seguir à habitação. Nada disto começa sem ordem.
 

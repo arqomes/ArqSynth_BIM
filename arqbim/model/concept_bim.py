@@ -29,7 +29,8 @@ import numpy as np
 
 from ..core import rooms as rooms_core
 from ..core.concept import axes as axes_core
-from ..core.concept import data, spatial, topology, validate
+from ..core.concept import data, library, spatial, topology, validate
+from ..core.concept import doors as doors_core
 from ..core.concept import floors as floors_core
 from ..core.concept import windows as windows_core
 from ..core.concept.data import EXTERIOR, Link
@@ -162,6 +163,28 @@ def door_seat(concept, topo, rel, hosted=None):
     return seg, key, width, centre
 
 
+def door_rule(concept):
+    """(0.665) The rule the Concept's doors open by (core/concept/doors): its profile's, else its typology's kind
+    of building — housing: into the rooms; a building open to the public: the ways out outwards."""
+    building = ""
+    try:
+        from .concept_commands import _user_library
+        found = library.typology(concept.typology or library.HOUSE.key, _user_library())
+        building = found.building if found is not None else ""
+    except Exception:                                   # noqa: BLE001 (a library that cannot be read: housing)
+        building = ""
+    return doors_core.rule_of(concept, building)
+
+
+def door_swing(concept, topo, rel, seat=None, rule=None):
+    """(0.665) Which way the door of a relation opens where it is now: a core.concept.doors.Swing, or None when it
+    has no door. seat: its door_seat, when already worked out."""
+    seat = seat if seat is not None else door_seat(concept, topo, rel)
+    if seat is None or seat[3] is None:
+        return None
+    return doors_core.swing(concept, rel, seat[0], seat[3], seat[2], rule or door_rule(concept))
+
+
 def door_spans(concept, topo):
     """[(boundary uid, middle along it, width)] of the doors the Concept's relations ask for: what a window has to
     keep clear of."""
@@ -183,6 +206,40 @@ def window_size_of(concept):
             return None
         return key, float(spec.width), float(spec.height), float(spec.sill)
     return size
+
+
+def _plain_type(name):
+    """A door type's name without what says which hand it is hinged on («Porta 80 (à direita)» is «Porta 80»)."""
+    from ..ifc.edit import RIGHT_HAND
+    name = name or ""
+    for suffix in RIGHT_HAND.values():
+        if name.endswith(suffix):
+            name = name[:-len(suffix)]
+    return name
+
+
+def _door_side(frame, want, level):
+    """(0.665) The face of its wall a door is made from to open to where it is wanted: it opens to the other one
+    (IfcModel.add_opening: from the first face it opens towards the second)."""
+    across = frame.to_local(np.array((want["opens_w"][0], want["opens_w"][1], level)))[1]
+    return -1 if across > (frame.y0 + frame.y1) / 2.0 else 1
+
+
+def _turn_door(ifc, guid, want, level, language, side=True):
+    """(0.665) A door of the model turned to open as wanted — to the other side of its wall and / or its hinges to
+    the other jamb —, where it stands: the same door. One with no one side for its hinges (two leaves, sliding…)
+    only changes side."""
+    if side:
+        st = ifc.filling_state(guid)
+        if st["side"] != _door_side(st["frame"], want, level):
+            ifc.flip_door(guid, False, True, language)
+    found = ifc.door_hinge(guid)
+    if found is None:
+        return
+    jamb = np.asarray(want["hinge_w"], dtype=float)
+    hinge, other = (np.asarray(p, dtype=float)[:2] for p in found)
+    if float(np.linalg.norm(jamb - hinge)) > float(np.linalg.norm(jamb - other)):
+        ifc.flip_door(guid, True, False, language)
 
 
 def _topo_of(concept):
@@ -275,7 +332,11 @@ def _wall_now(ifc, guid):
 
 def _door_now(ifc, guid):
     wall, at, _width = ifc.filling_place(guid)
-    return {"wall": wall, "at": [round(at[0], 5), round(at[1], 5)], "type": _type_name(ifc, guid)}
+    out = {"wall": wall, "at": [round(at[0], 5), round(at[1], 5)], "type": _type_name(ifc, guid)}
+    swing = ifc.door_swing(guid) if hasattr(ifc, "door_swing") else None
+    if swing is not None:                               # (0.665) a door's: the side it opens to and its hinges' hand
+        out["swing"] = swing
+    return out
 
 
 def _space_now(ifc, guid):
@@ -323,6 +384,14 @@ def differs(doc, link):
                 out.add("geometry")
             if now["type"] != base.get("type"):
                 out.add("type")
+            # (0.665) turned by hand in the model. A door generated before 0.665 (nothing kept of how it stood) was
+            # always made from its wall's first face with its type's own hand: turned, it is on the other face or
+            # has the other hand's type
+            if link.kind == "door" and "swing" in now:
+                was = base.get("swing")
+                if (now["swing"] != was) if was is not None else (
+                        not now["swing"].startswith("-1") or now["type"] != base.get("type")):
+                    out.add("swing")
         elif link.kind == "space":
             if _space_now(doc.ifc, link.guid)["name"] != base.get("name"):
                 out.add("name")
@@ -582,7 +651,7 @@ def plan(doc, only=None, with_axes=True, concept=None):
     removed_walls = {w[1].guid for w in out.walls if w[0] == "remove"}
 
     # ---- doors: one for each relation of access across a boundary that is a wall
-    wants = {}
+    wants, rule = {}, door_rule(regular)
     for rel in sorted(regular.relations.values(), key=lambda r: r.uid):
         seat = door_seat(regular, topo, rel, out.host)
         if seat is None:
@@ -594,9 +663,15 @@ def plan(doc, only=None, with_axes=True, concept=None):
                                     found=round(seg.length, 3), unit="m", fix="resize"))
             continue
         at = (seg.c, centre) if seg.orient == "v" else (centre, seg.c)
+        # (0.665) which way it opens: a point on the side it opens to and its hinges' jamb, as the rules (or the
+        # architect) have them — core/concept/doors
+        found = doors_core.swing(regular, rel, seg, centre, width, rule)
+        jamb, _latch, opened = doors_core.leaf(seg, centre, width, found)
         wants[rel.uid] = {"source": rel.uid, "seg": seg.uid, "key": key,
                           "at_w": [round(float(v), 6) for v in _point(regular, *at, level)[:2]],
-                          "rooms": [u for u in (rel.a, rel.b) if u]}
+                          "rooms": [u for u in (rel.a, rel.b) if u], "swing_w": found.token(),
+                          "hinge_w": [round(float(v), 6) for v in _point(regular, *jamb, level)[:2]],
+                          "opens_w": [round(float(v), 6) for v in _point(regular, *opened, level)[:2]]}
     seen = set()
     for link in [k for k in concept.links if k.kind == "door"]:
         want = wants.get(link.source)
@@ -623,7 +698,9 @@ def plan(doc, only=None, with_axes=True, concept=None):
                 out.doors.append(("remove", link, None, set()))
         else:
             mode, todo = _three_way(out, doc, link, want, {"geometry": ("at_w", want["at_w"]),
-                                                           "type": ("key", want["key"])}, "door", want["rooms"])
+                                                           "type": ("key", want["key"]),
+                                                           "swing": ("swing_w", want["swing_w"])},
+                                    "door", want["rooms"])
             out.doors.append((mode, link, want, todo))
     for uid in sorted(wants):
         if uid not in seen and _in_scope(only, "|".join(wants[uid]["rooms"])):
@@ -1163,6 +1240,8 @@ def generate(doc, only=None, with_axes=True, label=None):
                         ifc.remove([link.guid])
                         report["doors"]["removed"].append(link.guid)
                         mode = "new"
+                    if mode == "update" and "swing" in what:    # (0.665) turned where it stands: the same door
+                        _turn_door(ifc, link.guid, want, level, language)
                 except (EditRefused, ValueError) as exc:
                     report["refused"].append(("door", link.guid, getattr(exc, "code", str(exc))))
                     todo.doors[index] = ("refused", link, want, set())
@@ -1182,7 +1261,8 @@ def generate(doc, only=None, with_axes=True, label=None):
                 continue
             s = clamp_s(frame, frame.to_local(point)[0] - spec.width / 2.0, spec.width)
             name = "{} {}".format(t("elem.door"), ifc.count("IfcDoor") + 1)
-            guid = ifc.add_opening(host, spec, frame, s, -1, name, language).GlobalId
+            guid = ifc.add_opening(host, spec, frame, s, _door_side(frame, want, level), name, language).GlobalId
+            _turn_door(ifc, guid, want, level, language, side=False)        # (0.665: its hinges where they go)
             made["doors"][index] = guid
             if host not in cmd.changed:
                 cmd.changed.append(host)
@@ -1457,7 +1537,8 @@ def _linked(doc, todo, made, wall_guid, report):
         if mode == "new":
             guid = made["doors"].get(index)
             if guid is not None:
-                base = {"at_w": want["at_w"], "key": want["key"], "rooms": "|".join(want["rooms"])}
+                base = {"at_w": want["at_w"], "key": want["key"], "rooms": "|".join(want["rooms"]),
+                        "swing_w": want["swing_w"]}
                 links.append(link("door", guid, want["source"], dict(base, **_door_now(ifc, guid))))
             continue
         if want is not None and mode in ("update", "keep"):
@@ -1467,8 +1548,9 @@ def _linked(doc, todo, made, wall_guid, report):
                     now = _door_now(ifc, old.guid)
                 except Exception:                       # noqa: BLE001
                     now = {}
-            old = merged(old, {"at_w": want["at_w"], "key": want["key"]}, now,
-                         {"geometry": ("at_w", "at", "wall"), "type": ("key", "type")})
+            old = merged(old, {"at_w": want["at_w"], "key": want["key"], "swing_w": want["swing_w"]}, now,
+                         {"geometry": ("at_w", "at", "wall"), "type": ("key", "type"),
+                          "swing": ("swing_w", "swing")})
         links.append(old)
     for index, (mode, old, want, _what) in enumerate(todo.windows):
         if mode in ("remove", "drop", "skip"):
@@ -1723,6 +1805,44 @@ def adopt(doc, label=None):
         rel.seg = seg.uid                               # (0.664: and which of its walls, for the way in from outside)
         link.base = dict(link.base, at=now["at"], at_w=now["at"])
         report["doors"].append(link.guid)
+    # (0.665) the doors turned by hand in the model — and those moved, which stay as they open there (where the
+    # rules alone would now put the leaf against the other wall): which room they open into and where their
+    # hinges are, kept in the relation only where it is not what the rules would do anyway
+    rule = door_rule(concept)
+    moved = set(report["doors"])
+    for link, state, what in states(doc, concept):
+        if link.kind != "door" or not (link.guid in moved or (state == "manual" and "swing" in what)):
+            continue
+        rel = concept.relations.get(link.source)
+        seat = door_seat(concept, new_topo, rel) if rel is not None else None
+        if seat is None or seat[3] is None:
+            report["left"].append((link.guid, "off_boundary"))
+            continue
+        seg, _key, width, centre = seat
+        try:
+            opens, jamb = doc.ifc.door_swing_points(link.guid)
+            now = _door_now(doc.ifc, link.guid)
+        except Exception:                               # noqa: BLE001 (not in a wall any more)
+            report["left"].append((link.guid, "rehosted"))
+            continue
+        opens = frame.from_plan(opens)
+        rel.opens, rel.hinge = "", ""
+        usual = doors_core.swing(concept, rel, seg, centre, width, rule)
+        room = seg.b if (opens[0] if seg.orient == "v" else opens[1]) > seg.c else seg.a
+        if room != usual.into:
+            rel.opens = room
+        if jamb is not None:
+            jamb = frame.from_plan(jamb)
+            side = doors_core.LO if (jamb[1] if seg.orient == "v" else jamb[0]) < centre else doors_core.HI
+            if side != doors_core.swing(concept, rel, seg, centre, width, rule).hinge:
+                rel.hinge = side
+        base = dict(link.base, swing=now.get("swing"),
+                    swing_w=doors_core.swing(concept, rel, seg, centre, width, rule).token())
+        if _plain_type(now["type"]) == _plain_type(base.get("type")):    # (the same type, hinged on the other side)
+            base["type"] = now["type"]
+        link.base = base
+        if link.guid not in report["doors"]:
+            report["doors"].append(link.guid)
     # the walls that are now where the Concept says are as generated again
     level = _level(doc, storey_of(doc, concept))
     runs = {run.source: run for run in topology.wall_runs(concept, new_topo)}

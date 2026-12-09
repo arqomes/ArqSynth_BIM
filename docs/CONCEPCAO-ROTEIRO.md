@@ -13,6 +13,8 @@ siga»); o resto da etapa E (E3, E4) e as etapas F a H continuam **pendentes**, 
 fase está em [CONCEPCAO-PROGRESSO.md](CONCEPCAO-PROGRESSO.md); os 30 critérios de aceitação, os 8 cenários, as
 janelas, a laje, os pavimentos e as medições em [CONCEPCAO-MATRIZ-DE-TESTES.md](CONCEPCAO-MATRIZ-DE-TESTES.md).
 
+**0.665.0 — reparo do dono ao testar a 0.664** (não é uma etapa nova): a porta abre sozinha para o lado certo — para dentro do compartimento que serve, com a folha encostada à parede mais próxima; num edifício público as saídas abrem para fora; duas setas na tela para a inverter. Não comprova a segurança contra incêndio.
+
 **0.664.0 — reparos do dono ao testar no Windows** (não é uma etapa nova): portas e janelas postas e arrastadas à mão na tela, várias paredes escolhidas de uma vez para lhes dar um tipo, e o bloqueio do Windows ao gerar (o programa tenta de novo sozinho e, se falhar, não deixa nada meio feito). Restos, ditos: as portas não se desviam das janelas; todas as janelas de um compartimento são do mesmo tipo; uma janela movida no 3D não volta para a tela; dos percursos da janela real só o da Concepção foi corrido nesta versão (20 verificações, 0 falhas).
 
 Restos da E2, laje e pavimentos (ditos, não escondidos):
@@ -104,6 +106,7 @@ Restos das etapas A a D (ditos, não escondidos):
 | E1 | Janelas: luz natural, fachada, orientação, comprimento disponível, medidas, peitoril, espaçamento, afastamentos, tipo | 12 (§18.4) | **Feito (0.662.0)** |
 | E2 | Laje de piso (planta toda, até às faces de fora, topo no nível) e pavimento de cada compartimento (entre as faces, acabamento pelo uso ou escolhido) | 12 (§18.6) | **Feito (0.663.0)** |
 | — | Portas e janelas à mão na tela (arrastar, ferramentas Porta e Janela), várias paredes com um tipo, bloqueio do Windows ao gerar | 9, 10, 12 | **Feito (0.664.0)**, a pedido do dono |
+| — | A porta abre sozinha para o lado certo (habitação: para dentro; edifício público: saídas para fora; folha à parede mais próxima; inverter com um clique) | 9, 12 | **Feito (0.665.0)**, a pedido do dono |
 | E3 | Automação por eventos; macros e gravador | 14, 17 | Pendente |
 | E4 | Outras tipologias; quantificação | 3 | Pendente |
 

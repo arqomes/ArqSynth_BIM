@@ -2008,6 +2008,27 @@ class EditMixin:
         at = frame.to_world((st["s"] + st["width"] / 2.0, (frame.y0 + frame.y1) / 2.0, frame.z0))
         return st["wall"], (float(at[0]), float(at[1])), float(st["width"])
 
+    def door_swing(self, guid):
+        """(0.665) How a door stands in its wall, without measuring the wall: "<side><hand>" — the face it was made
+        from (−1 / 1: it opens towards the other one) and its hinges' hand ("LEFT" / "RIGHT", "" with no one side)
+        —, or None when it is not a door in a wall."""
+        e = self.by_guid(guid)
+        if e is None or not e.is_a("IfcDoor") or not e.FillsVoids:
+            return None
+        wall = e.FillsVoids[0].RelatingOpeningElement.VoidsElements[0].RelatingBuildingElement
+        return "{}{}".format(self._filling_side(e, self._placement_si(wall)), _hand(e) or "")
+
+    def door_swing_points(self, guid):
+        """(0.665) Which way a door opens, as plan points (x, y): (a point on the side it opens to, 1 m from its
+        wall's axis, square to its middle; its hinges' jamb's, or None with no one side for them)."""
+        st = self.filling_state(guid)
+        frame = st["frame"]
+        middle = (frame.y0 + frame.y1) / 2.0
+        p = frame.to_world((st["s"] + st["width"] / 2.0, middle - st["side"] * 1.0, frame.z0))
+        hinge = self.door_hinge(guid)
+        return (float(p[0]), float(p[1])), \
+            (None if hinge is None else (float(hinge[0][0]), float(hinge[0][1])))
+
     def _check_fits(self, st, s, sill, width, height):
         f = st["frame"]
         if s < f.x0 + EDGE_CLEARANCE - 1e-9 or s + width > f.x0 + f.length - EDGE_CLEARANCE + 1e-9:

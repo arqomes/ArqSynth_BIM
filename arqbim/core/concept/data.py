@@ -177,6 +177,10 @@ class Relation:
     position: float = 0.5           # where on the shared boundary (0…1)
     seg: str = ""                   # (0.664) the piece of boundary (Segment.uid) its door is in — the entrance's
     #                                 wall, chosen on the board; "" or one that is gone: the longest
+    # (0.665) its door's swing turned by hand (core/concept/doors): the room it opens into — a uid, or EXTERIOR —
+    # and the jamb its hinges are on ("lo": the end nearer the boundary's start, "hi"). "": worked out by the rules
+    opens: str = ""
+    hinge: str = ""
     note: str = ""
     extra: dict = field(default_factory=dict)
 
@@ -237,6 +241,9 @@ class Profile:
     overlap_fix: float = 0.60       # an overlap up to this deep is resolved; deeper is a conflict (m)
     min_shared: float = 0.60        # two rooms are adjacent when they share at least this much boundary (m)
     door_clearance: float = 0.10    # from a door's frame to the corner (m)
+    # (0.665) which way the doors open (core/concept/doors): "in" into the room they serve (housing), "exits_out"
+    # the ways out open outwards (a building open to the public); "": by the typology's kind of building
+    door_swing: str = ""
     # (0.662) windows: a design starting point for the rooms that want natural light — nothing here is a check
     # of regulations or of comfort
     window: str = "janela_120"      # the window type ("" none are generated)

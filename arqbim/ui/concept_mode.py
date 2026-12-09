@@ -8,6 +8,7 @@ command refuses is said in the balloon over the board."""
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..core.concept import doors as doors_core
 from ..core.concept import floors as floors_core
 from ..core.concept import library, sketching, validate
 from ..core.concept.data import COMPASS, EXTERIOR, LINK_KINDS, RELATION_KINDS
@@ -550,6 +551,13 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.window_note = QtWidgets.QLabel(t("concept.ui.window_note"))
         self.window_note.setWordWrap(True)
         form.addRow(self.window_note)
+        # (0.665) which way the doors open: into the rooms (housing), or the ways out outwards (open to the public)
+        self.profile_door_swing = self._combo(
+            "profile_door_swing", lambda value: self.mode.run("concept.profile.set", {"door_swing": value or ""}))
+        for key in ("", "in", "exits_out"):
+            self.profile_door_swing.addItem(t("concept.ui.door_swing." + (key or "auto")), key)
+        self.profile_door_swing.setToolTip(t("concept.ui.profile_tip.door_swing"))
+        form.addRow(t("concept.ui.profile.door_swing") + ":", self.profile_door_swing)
         # (0.663) the floor slab under the plan and the rooms' floor finishes
         self.profile_slab = self._combo("profile_slab",
                                         lambda value: self.mode.run("concept.profile.set", {"slab": value or ""}))
@@ -625,6 +633,12 @@ class ConceptSide(QtWidgets.QDockWidget):
                                          self._windows_auto)
         self.room_windows_auto.setObjectName("concept_room_windows_auto")
         form.addRow(self.room_windows_auto)
+        # (0.665) how many people it is for — asked only where the doors of the ways out open outwards (a room
+        # for many opens the way they leave)
+        self.room_occupancy = self._edit("room_occupancy", self._room_occupancy)
+        self.room_occupancy.setToolTip(t("concept.ui.room.occupancy_tip"))
+        self.room_occupancy_label = QtWidgets.QLabel(t("concept.ui.room.occupancy") + ":")
+        form.addRow(self.room_occupancy_label, self.room_occupancy)
         # (0.663) its floor finish
         self.room_floor = self._combo("room_floor", lambda value: self._rooms_set({"floor": value or ""}))
         self.room_floor.setToolTip(t("concept.ui.room.floor_tip"))
@@ -682,6 +696,25 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.relation_drag = QtWidgets.QLabel(t("concept.ui.rel.drag"))     # (0.664) the door is dragged on the board
         self.relation_drag.setWordWrap(True)
         form.addRow(self.relation_drag)
+        # (0.665) which way the door opens: said, and turned with a click (the same as the two arrows on the board)
+        self.relation_swing = QtWidgets.QLabel("")
+        self.relation_swing.setObjectName("concept_relation_swing")
+        self.relation_swing.setWordWrap(True)
+        form.addRow(self.relation_swing)
+        flips = QtWidgets.QHBoxLayout()
+        flips.setSpacing(3)
+        self.door_flips = {}
+        for what in ("side", "hinge", "auto"):
+            button = _button(t("concept.ui.door.flip_" + what), t("concept.ui.door.flip_" + what + "_tip"),
+                             lambda w=what: self._door_flip(w))
+            button.setObjectName("concept_door_flip_" + what)
+            flips.addWidget(button)
+            self.door_flips[what] = button
+        self.relation_flips = QtWidgets.QWidget()
+        self.relation_flips.setLayout(flips)
+        flips.setContentsMargins(0, 0, 0, 0)
+        self.relation_flips_label = QtWidgets.QLabel(t("concept.ui.door.flip") + ":")
+        form.addRow(self.relation_flips_label, self.relation_flips)
         self.relation_dist = self._edit("relation_dist", self._relation_distance)
         self.relation_dist_label = QtWidgets.QLabel("")
         form.addRow(self.relation_dist_label, self.relation_dist)
@@ -860,6 +893,10 @@ class ConceptSide(QtWidgets.QDockWidget):
                     lines.append(t("concept.ui.room.windows_none"))
                 else:
                     lines.append(t("concept.ui.room.windows_off"))
+            crowds = canvas._door_rule == doors_core.EXITS_OUT and not space.exterior     # (0.665)
+            self.room_occupancy.setVisible(crowds)
+            self.room_occupancy_label.setVisible(crowds)
+            self.room_occupancy.setText(str(int(space.occupancy)) if space.occupancy else "")
             # (0.663) its floor finish: the profile's (outdoors: none), none, or one of its own — and what it gets
             self._finishes(self.room_floor, space.floor, [
                 (t("concept.ui.room.floor_outdoor" if space.exterior else "concept.ui.wall_type_profile"), ""),
@@ -891,6 +928,19 @@ class ConceptSide(QtWidgets.QDockWidget):
                       self.relation_width_label, self.relation_position, self.relation_position_label):
                 w.setVisible(passage)
             self.relation_drag.setVisible(passage and rel.access == "door")
+            swing = canvas.swing_chosen() if passage and rel.access == "door" else None
+            self.relation_swing.setVisible(swing is not None)
+            self.relation_flips.setVisible(swing is not None)
+            self.relation_flips_label.setVisible(swing is not None)
+            if swing is not None:                       # (0.665) which way its door opens, and by whose choice
+                _rel, found, _seg = swing
+                room = concept.spaces[found.into].name if found.into in concept.spaces else t("concept.outside")
+                by_hand = found.into_by_hand or found.hinge_by_hand
+                self.relation_swing.setText(
+                    t("concept.ui.door.opens", room=room) + "\n" + t(
+                        "concept.ui.door.by_hand" if by_hand else "concept.ui.door.by_rule."
+                        + canvas._door_rule))
+                self.door_flips["auto"].setEnabled(by_hand)
             self.relation_access.setCurrentIndex(max(0, self.relation_access.findData(rel.access)))
             self.relation_width.setText(_shown(rel.width))
             self.relation_position.setValue(int(round(rel.position * 100)))
@@ -966,6 +1016,7 @@ class ConceptSide(QtWidgets.QDockWidget):
                         t("concept.ui.window_none"))
             self.profile_orientation.setCurrentIndex(
                 max(0, self.profile_orientation.findData(profile.window_orientation)))
+            self.profile_door_swing.setCurrentIndex(max(0, self.profile_door_swing.findData(profile.door_swing)))
             self._types(self.profile_slab, [s for s in catalog.types() if s.kind == "slab"], profile.slab,
                         t("concept.ui.slab_none"))
             self._finishes(self.profile_floor, profile.floor, [(t("concept.ui.floor_auto"), floors_core.AUTO)],
@@ -1096,6 +1147,23 @@ class ConceptSide(QtWidgets.QDockWidget):
         uid = self.mode.canvas.relation
         if uid in self.mode.concept.relations:
             self.mode.run("concept.relation.update", dict(values, uid=uid))
+
+    def _room_occupancy(self):
+        """(0.665) How many people the room chosen is for (nothing written: not said)."""
+        space, text = self._room(), self.room_occupancy.text().strip()
+        if space is None:
+            return
+        if text and not text.isdigit():
+            self._bad(self.room_occupancy)
+        elif int(text or 0) != int(space.occupancy or 0):
+            self.mode.run("concept.space.update", {"uid": space.uid, "occupancy": int(text or 0)})
+
+    def _door_flip(self, what):
+        """(0.665) The door of the relation chosen turned: to the other side, its hinges to the other jamb, or
+        both as the rules have them again."""
+        uid = self.mode.canvas.relation
+        if uid in self.mode.concept.relations:
+            self.mode.run("concept.door.flip", {"relation": uid, "what": what})
 
     def _relation_number(self, key, edit):
         rel = self.mode.concept.relations.get(self.mode.canvas.relation)

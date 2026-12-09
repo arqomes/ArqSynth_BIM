@@ -2090,7 +2090,9 @@ nativos e editáveis. O roteiro inteiro está em **docs/CONCEPCAO-ROTEIRO.md**; 
    gerados~~ (0.663.0: uma laje de piso por parte da planta, pátios como furos, um pavimento por compartimento até
    às faces das paredes; uma só regra para as pontas das paredes; não é dimensionamento estrutural); ~~portas e
    janelas postas e arrastadas à mão na tela, várias paredes com um tipo de uma vez, bloqueio do Windows ao
-   gerar~~ (0.664.0, reparos do dono ao testar no Windows); **por fazer:**
+   gerar~~ (0.664.0, reparos do dono ao testar no Windows); ~~a porta abre sozinha para o lado certo: para
+   dentro do compartimento, folha à parede mais próxima, saídas para fora no edifício público, inverter com
+   um clique~~ (0.665.0, reparo do dono; não comprova a segurança contra incêndio); **por fazer:**
    automação por eventos; gravador; outras tipologias — cada parte só com ordem do dono.
 6. **F** — IA opcional (os mesmos comandos, com pré-visualização, cache e gestor de custos).
 7. **G** — restrições com solver, alternativas, modos angular e orgânico, vários pisos.

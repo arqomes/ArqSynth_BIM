@@ -646,8 +646,10 @@ class Again(Base):
         now = ids(doc)
         self.assertEqual(now[("door", "r03")], made[("door", "r03")])
         self.assertEqual(now[("wall", "cozinha|jantar")], made[("wall", "cozinha|jantar")])
+        # (0.665: it opens into the kitchen, its leaf against the nearer wall — hinged on the other hand)
         self.assertEqual(concept_bim._door_now(doc.ifc, now[("door", "r03")]),
-                         {"wall": now[("wall", "cozinha|jantar")], "at": [13.5, 2.625], "type": "Porta 80×210"})
+                         {"wall": now[("wall", "cozinha|jantar")], "at": [13.5, 2.625],
+                          "type": "Porta 80×210 (à direita)", "swing": "1RIGHT"})
         self.assertEqual(states(doc), {})
 
     def test_the_profile_changes_types_and_heights_in_place(self):

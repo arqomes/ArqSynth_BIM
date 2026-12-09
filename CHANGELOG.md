@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.665.0 — 2026-12-09
+
+- **Concepção: a porta abre sozinha para o lado certo** (reparo do dono ao testar a 0.664: «não tenho controlo da
+  abertura e lado da abertura. Mas isso devia ser automático»).
+  - **Para onde abre.** Em habitação, a porta abre **para dentro do compartimento que serve**: do corredor para o
+    quarto, do quarto para a casa de banho dele, da rua para dentro de casa. Entre dois compartimentos do mesmo
+    género, abre para o que fica no fim do percurso (o que tem menos portas; em empate, o mais pequeno).
+  - **Folha encostada à parede mais próxima.** A dobradiça fica na ombreira mais perto de uma parede do
+    compartimento para onde a porta abre, para a folha aberta ficar encostada a essa parede e não a meio do
+    compartimento. Ao arrastar a porta ao longo da parede, a folha passa sozinha para a outra parede quando a
+    porta passa do meio — e vê-se enquanto se arrasta. A ferramenta **Porta** mostra já a folha como vai ficar.
+  - **Edifício público.** No **Perfil de geração** há uma linha nova, **Portas abrem**: «Pela tipologia», «Para
+    dentro (habitação)» ou «Saídas para fora (edifício público)». Com as saídas para fora, as portas para o
+    exterior (e para um pátio) abrem para fora, e as portas de um compartimento com **Lotação** acima de 50 pessoas
+    abrem no sentido da saída (a «Lotação (pessoas)» escreve-se no compartimento; só aparece com esta regra). As
+    outras portas continuam a abrir para dentro do compartimento. **É um ponto de partida de projeto: não comprova
+    a segurança contra incêndio**, e as 50 pessoas são um valor a confirmar.
+  - **Inverter à mão.** Com a porta escolhida aparecem duas setas pequenas ao lado dela, na tela: a que está ao
+    comprido da parede passa a dobradiça para a outra ombreira; a que atravessa a parede faz a porta abrir para o
+    outro lado. Na coluna da direita lê-se «Abre para: …» e há os botões **Lado**, **Dobradiça** e
+    **Automático**. O que se vira à mão fica assim, mesmo que a porta mude de sítio; **Automático** devolve-a às
+    regras, e virar duas vezes é o mesmo que voltar às regras.
+  - **No modelo.** «Gerar BIM» faz as portas a abrir como estão na tela. Uma porta virada na Concepção é **a mesma
+    porta** no modelo, virada — não é apagada e feita de novo. Num projeto gerado com a versão anterior, o próximo
+    «Gerar BIM» vira as portas que não abriam assim (as mesmas portas). Uma porta virada à mão no modelo 3D é
+    respeitada, e «Atualizar a partir do BIM» traz essa abertura para a Concepção; uma porta mudada de sítio no
+    modelo continua a abrir como estava.
+  - Para quem programa: regras em `core/concept/doors.py` (novo, sem Qt nem IFC); `Relation.opens` e
+    `Relation.hinge` (o que foi posto à mão), `Profile.door_swing`; comando novo `concept.door.flip {relation,
+    what: side | hinge | auto}`; `ifc.door_swing` e `ifc.door_swing_points`; na geração `_door_side` e
+    `_turn_door` (`model/concept_bim.py`); na tela `_swings`, `_flip_points`, `_paint_flips`
+    (`ui/concept_canvas.py`).
+  - Testes: `tests/test_concept_doors.py` (28, novo) e 7 novos em `tests/test_concept_board.py`; na janela real
+    (`concept_tab_flow`): 21 verificações, 0 falhas, com a nova `concepcao_porta_abre_sozinha`.
+
 ## 0.664.0 — 2026-12-09
 
 - **Concepção: portas e janelas onde o arquiteto as quer, várias paredes de uma vez, e o bloqueio do Windows ao

@@ -28638,6 +28638,55 @@ def concept_tab_flow():
           "de_volta={} {}→{} mensagem={!r}".format(door_moved, door_words, window_moved, window_words, one_wall,
                                                    len(chosen_walls), walls_title, typed, untyped, same, back,
                                                    place_before, place_after, message_moved))
+    # 0.665 — the door opens by itself the right way. The door of a bedroom clicked: the column says it opens into
+    # the bedroom, by the rules; two arrows beside it on the board. Dragged towards the corner, its leaf goes to
+    # the nearer wall. A click on the «side» arrow: it opens into the corridor, «by hand». «Gerar BIM»: the same
+    # door, turned in the model. «Automático» in the column and «Gerar BIM»: back into the bedroom. Ctrl+Z: as it was
+    def opens_into(uid):
+        link = next(k for k in doc.concept.links if k.kind == "door" and k.source == uid)
+        d_seg, _key, _w, d_centre = concept_bim.door_seat(doc.concept, concept_bim._topo_of(doc.concept),
+                                                          doc.concept.relations[uid])
+        opens, jamb = doc.ifc.door_swing_points(link.guid)
+        opens, jamb = doc.concept.frame.from_plan(opens), doc.concept.frame.from_plan(jamb)
+        room = d_seg.b if (opens[0] if d_seg.orient == "v" else opens[1]) > d_seg.c else d_seg.a
+        return room, ("lo" if (jamb[1] if d_seg.orient == "v" else jamb[0]) < d_centre else "hi")
+
+    seg, _door_width, middle = board._doors[door_uid]
+    board_click(*along(seg, middle))
+    swing_words = side.relation_swing.text()
+    arrows = board._flip_points()
+    by_rule = board.relation == door_uid and side.relation_swing.isVisibleTo(side) and "Quarto 01" in swing_words \
+        and "Automático" in swing_words and sorted(arrows) == ["hinge", "side"] \
+        and not side.door_flips["auto"].isEnabled() and opens_into(door_uid) == ("quarto1", "lo")
+    board_drag(along(seg, middle), along(seg, seg.hi - 0.7))
+    followed = board._swings[door_uid].hinge == "hi" and doc.concept.relations[door_uid].hinge == ""
+    board_click(*board.to_plan(board._flip_points()["side"]))
+    turned_words = side.relation_swing.text()
+    turned = doc.concept.relations[door_uid].opens == "circulacao" and board._swings[door_uid].into == "circulacao" \
+        and "Circulação" in turned_words and "Virada à mão" in turned_words and side.door_flips["auto"].isEnabled() \
+        and board.relation == door_uid
+    shot("665_concepcao_porta_abre.png")
+    mode.act_generate.trigger()
+    pump(700)
+    in_model = opens_into(door_uid) == ("circulacao", "hi") and (guids("IfcDoor"), guids("IfcWindow")) == openings
+    board_click(*along(board._doors[door_uid][0], board._doors[door_uid][2]))
+    QtTest.QTest.mouseClick(side.door_flips["auto"], Qt.MouseButton.LeftButton)
+    pump(300)
+    mode.act_generate.trigger()
+    pump(700)
+    given_back = doc.concept.relations[door_uid].opens == "" and opens_into(door_uid) == ("quarto1", "hi") \
+        and (guids("IfcDoor"), guids("IfcWindow")) == openings
+    for _step in range(5):                                  # (two generations, «Automático», the arrow, the drag)
+        win.act_undo.trigger()
+        pump(400)
+    board.select()
+    pump(150)
+    as_before = (doc.concept.relations[door_uid].seg, doc.concept.relations[door_uid].position) == place_before \
+        and census() == made and opens_into(door_uid) == ("quarto1", "lo") \
+        and (guids("IfcDoor"), guids("IfcWindow")) == openings
+    check("concepcao_porta_abre_sozinha", by_rule and followed and turned and in_model and given_back and as_before,
+          "pela_regra={} ({!r}) acompanha={} virada={} ({!r}) no_modelo={} devolvida={} de_volta={}".format(
+              by_rule, swing_words, followed, turned, turned_words, in_model, given_back, as_before))
     # «Ver no 3D»: the model's view, the BIM's columns as they were — the tab stays
     mode.act_3d.trigger()
     pump(800)

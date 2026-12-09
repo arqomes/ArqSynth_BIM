@@ -406,6 +406,21 @@ Escolhas do programa, não de nenhum regulamento. O que o arquiteto põe ou arra
 | Salto ao arrastar uma porta ou uma janela (`OPENING_STEP`; Ctrl: sem saltos) | 0,05 m, a contar do início da parede |
 | Da porta ao canto da parede, no mínimo | a «folga da porta» do perfil (0,10 m) + meia espessura da parede exterior — como já era |
 
+### Para onde as portas abrem (0.665; `core/concept/doors.py`)
+
+Escolhas do programa para um primeiro desenho, **não tiradas de nenhum regulamento**: não comprovam a segurança contra incêndio nem as acessibilidades. Cada porta pode ser virada à mão.
+
+| O quê | Valor |
+|---|---|
+| Lotação de um compartimento acima da qual as portas dele abrem no sentido da saída, com a regra «Saídas para fora» (`CROWD`) | 50 pessoas |
+| Usos de passagem — a porta abre a partir deles (grau 0) | circulação, entrada, escada |
+| Usos por onde se passa para outros (grau 1) | estar, refeições, atendimento, loja |
+| Usos de fim de percurso — a porta abre para dentro deles (grau 3) | sanitário, arrumos, lavandaria, vestiário, técnica, lixo, câmara frigorífica, armazém, cofre |
+| Todos os outros usos (grau 2) | quarto, cozinha, escritório, sala de aula… |
+| Dois compartimentos do mesmo grau | abre para o que tem menos portas; depois, para o mais pequeno |
+| Porta exatamente a meio da parede | dobradiça do lado do início da parede (a esquerda ou o lado de baixo, em planta) |
+| Tipologia sem regra dita no perfil | `habitacao…`: para dentro; qualquer outra: saídas para fora |
+
 ## 15. Concepção — laje de piso e pavimentos gerados (`arqbim/core/concept/floors.py`, `BY_USE`; `data.py`, `Profile`)
 
 **Não são valores de nenhum regulamento nem um dimensionamento estrutural**: são escolhas do programa para um

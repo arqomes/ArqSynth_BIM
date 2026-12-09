@@ -15,7 +15,9 @@ os.environ.setdefault("ARQSYNTH_HOME", os.path.join(tempfile.gettempdir(), "arqs
 
 from PySide6 import QtCore, QtGui, QtWidgets  # noqa: E402
 
+from arqbim.core.concept import doors as doors_core  # noqa: E402
 from arqbim.core.concept import topology  # noqa: E402
+from arqbim.core.concept.data import EXTERIOR  # noqa: E402
 from arqbim.i18n import t  # noqa: E402
 from arqbim.model import commands, concept_bim, concept_commands  # noqa: E402,F401
 from arqbim.model.document import Document  # noqa: E402
@@ -336,6 +338,93 @@ class Board(unittest.TestCase):
         self.assertEqual((self.asked, self.hints[-1]), ([], t("concept.hint.window_nowhere")))
 
 
+    # ---- (0.665) which way a door opens
+
+    def in_room(self, uid, point):
+        box = self.doc.concept.spaces[uid].box()
+        return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
+
+    def test_each_door_is_drawn_as_it_opens(self):
+        self.assertEqual(set(self.board._swings), set(self.board._doors))
+        self.assertEqual(self.board._door_rule, doors_core.IN)
+        for uid, room in (("r11", "quarto1"), ("r09", "is_suite"), ("r00", "sala")):
+            seg, width, middle = self.board._doors[uid]
+            found = self.board._swings[uid]
+            self.assertEqual((found.into, found.into_by_hand), (room, False), uid)
+            self.assertTrue(self.in_room(room, doors_core.leaf(seg, middle, width, found)[2]), uid)
+        self.paint()
+
+    def test_the_leaf_goes_to_the_nearer_wall_while_the_door_is_dragged(self):
+        seg, width, middle = self.board._doors["r11"]
+        self.assertEqual(self.board._swings["r11"].hinge, doors_core.LO)        # (in the middle: the wall's start)
+        seen = {}
+
+        def during():
+            seen.update(self.board._drag["trial"])
+            self.paint()
+
+        self.mouse.drag(along(seg, middle), along(seg, seg.hi - 0.6), during=during)
+        self.assertEqual(seen["swing"].hinge, doors_core.HI)                    # (shown so before it is let go)
+        self.assertEqual(self.board._swings["r11"].hinge, doors_core.HI)
+        self.assertEqual(self.doc.concept.relations["r11"].hinge, "")           # (the rules', not put by hand)
+        seg, width, middle = self.board._doors["r11"]
+        self.mouse.drag(along(seg, middle), along(seg, seg.lo + 0.6))
+        self.assertEqual(self.board._swings["r11"].hinge, doors_core.LO)
+
+    def test_the_two_arrows_of_the_door_chosen(self):
+        self.assertEqual(self.board._flip_points(), {})
+        self.board.select(relation="r11")
+        points = self.board._flip_points()
+        self.assertEqual(sorted(points), ["hinge", "side"])
+        for what, at in points.items():                                          # (on the side its leaf is not on)
+            self.assertTrue(self.in_room("circulacao", self.board.to_plan(at)), what)
+            self.assertEqual(self.board._under(at), ("flip", "r11", what))
+        self.paint()
+        self.mouse.move(self.board.to_plan(points["side"]))
+        self.assertEqual(self.hints[-1], t("concept.hint.flip_side"))
+        self.mouse.click(self.board.to_plan(points["side"]))
+        self.assertEqual(self.asked, [("concept.door.flip", {"relation": "r11", "what": "side"}, True)])
+        self.assertEqual((self.board._swings["r11"].into, self.board.relation), ("circulacao", "r11"))
+        points = self.board._flip_points()                                       # (they went to the other side)
+        self.assertTrue(self.in_room("quarto1", self.board.to_plan(points["hinge"])))
+        before = self.board._swings["r11"].hinge
+        self.mouse.click(self.board.to_plan(points["hinge"]))
+        self.assertEqual(self.asked[-1], ("concept.door.flip", {"relation": "r11", "what": "hinge"}, True))
+        self.assertNotEqual(self.board._swings["r11"].hinge, before)
+        self.assertEqual(self.doc.undo_mark(), 3)                                # (the house, and one step each)
+        self.paint()
+        # a press on an arrow that moves is not a door dragged
+        self.mouse.drag(self.board.to_plan(self.board._flip_points()["side"]), (0.0, 0.0))
+        self.assertEqual(len(self.asked), 2)
+        self.board.set_tool("door")                                              # (only with the arrow tool)
+        self.assertEqual(self.board._flip_points(), {})
+        self.board.set_tool("select")
+        self.board.select(relation="r02")                                        # (no door: no arrows)
+        self.assertEqual(self.board._flip_points(), {})
+
+    def test_the_door_tool_shows_how_it_would_open(self):
+        self.board.set_tool("door")
+        seg = self.seg("is_comum|suite")
+        self.mouse.move(along(seg, seg.lo + 0.7))
+        preview = self.board._preview
+        self.assertEqual(preview["kind"], "door")
+        self.assertEqual((preview["swing"].into, preview["swing"].hinge), ("is_comum", doors_core.LO))
+        self.mouse.move(along(seg, seg.hi - 0.7))
+        self.assertEqual(self.board._preview["swing"].hinge, doors_core.HI)
+        self.paint()
+
+    def test_open_to_the_public_on_the_board(self):
+        self.assertTrue(commands.run(self.doc, "concept.profile.set", {"door_swing": "exits_out"}).ok)
+        self.board.refresh()
+        self.assertEqual(self.board._door_rule, doors_core.EXITS_OUT)
+        seg, width, middle = self.board._doors["r00"]
+        found = self.board._swings["r00"]
+        self.assertEqual(found.into, EXTERIOR)
+        self.assertFalse(self.in_room("sala", doors_core.leaf(seg, middle, width, found)[2]))
+        self.assertEqual(self.board._swings["r11"].into, "quarto1")
+        self.paint()
+
+
 class Window(QtWidgets.QMainWindow):
     """What the Concept's tab asks of the program's window, and no more."""
 
@@ -498,6 +587,71 @@ class Column(unittest.TestCase):
         self.pump()
         if self.win.doc.concept.relations["r02"].kind not in ("access", "circulation"):
             self.assertFalse(self.side.relation_drag.isVisibleTo(self.side))
+
+    def test_a_door_chosen_says_how_it_opens(self):
+        self.board.select(relation="r11")
+        self.pump()
+        side = self.side
+        self.assertTrue(side.relation_swing.isVisibleTo(side))
+        self.assertEqual(side.relation_swing.text(),
+                         t("concept.ui.door.opens", room="Quarto 01") + "\n" + t("concept.ui.door.by_rule.in"))
+        self.assertEqual([side.door_flips[k].text() for k in ("side", "hinge", "auto")],
+                         ["Lado", "Dobradiça", "Automático"])
+        self.assertFalse(side.door_flips["auto"].isEnabled())
+        side.door_flips["side"].click()
+        self.pump()
+        self.assertEqual(self.win.doc.concept.relations["r11"].opens, "circulacao")
+        self.assertEqual(side.relation_swing.text(),
+                         t("concept.ui.door.opens", room="Circulação") + "\n" + t("concept.ui.door.by_hand"))
+        self.assertTrue(side.door_flips["auto"].isEnabled())
+        side.door_flips["hinge"].click()
+        self.pump()
+        self.assertIn(self.win.doc.concept.relations["r11"].hinge, ("lo", "hi"))
+        side.door_flips["auto"].click()
+        self.pump()
+        rel = self.win.doc.concept.relations["r11"]
+        self.assertEqual((rel.opens, rel.hinge, self.board.relation), ("", "", "r11"))
+        self.assertFalse(side.door_flips["auto"].isEnabled())
+        self.board.select(relation="r02")                                        # (not a door: nothing to turn)
+        self.pump()
+        self.assertFalse(side.relation_swing.isVisibleTo(side))
+        self.assertFalse(side.relation_flips.isVisibleTo(side))
+
+    def test_the_rule_of_the_doors_in_the_profile(self):
+        side, concept = self.side, (lambda: self.win.doc.concept)
+        self.assertEqual(self.page(), "profile")
+        self.assertEqual(side.profile_door_swing.currentData(), "")
+        self.assertEqual([side.profile_door_swing.itemData(i) for i in range(side.profile_door_swing.count())],
+                         ["", "in", "exits_out"])
+        self.board.select(["quarto1"])                                           # housing: no occupancy asked
+        self.pump()
+        self.assertFalse(side.room_occupancy.isVisibleTo(side))
+        self.board.select()
+        self.pump()
+        self.choose(side.profile_door_swing, "exits_out")
+        self.assertEqual((concept().profile.door_swing, self.board._door_rule), ("exits_out", "exits_out"))
+        self.assertEqual(self.board._swings["r00"].into, EXTERIOR)
+        self.board.select(relation="r00")
+        self.pump()
+        self.assertIn(t("concept.ui.door.by_rule.exits_out"), side.relation_swing.text())
+        self.board.select(["quarto1"])
+        self.pump()
+        self.assertTrue(side.room_occupancy.isVisibleTo(side))
+        self.assertEqual(side.room_occupancy.text(), "")
+        side.room_occupancy.setText("80")
+        side.room_occupancy.editingFinished.emit()
+        self.pump()
+        self.assertEqual(concept().spaces["quarto1"].occupancy, 80)
+        self.assertEqual(self.board._swings["r11"].into, "circulacao")           # (the way the many leave)
+        self.assertEqual(side.room_occupancy.text(), "80")
+        side.room_occupancy.setText("muitas")
+        side.room_occupancy.editingFinished.emit()
+        self.pump()
+        self.assertEqual(concept().spaces["quarto1"].occupancy, 80)
+        self.assertTrue(self.win.said and self.win.said[-1][1])
+        self.board.select()
+        self.pump()
+        self.assertEqual(side.profile_door_swing.currentData(), "exits_out")
 
     def test_the_tools_and_what_is_put_is_chosen(self):
         buttons = self.mode.tools.buttons

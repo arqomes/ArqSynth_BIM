@@ -1,4 +1,4 @@
-# Concepção — Guia e passos de teste (0.664)
+# Concepção — Guia e passos de teste (0.665)
 
 **O arquiteto concebe. O ArqSynth desenvolve. O arquiteto valida.**
 
@@ -6,7 +6,9 @@ A «Concepção» é a aba onde se desenha o estudo prévio com compartimentos, 
 esboço e gera paredes, portas, janelas, ambientes, a laje de piso, os pavimentos e os eixos BIM verdadeiros, que se
 editam com as ferramentas de sempre. Tudo funciona sem Internet e sem IA.
 
-**Novo na 0.664: portas e janelas onde as quiser, e várias paredes de uma vez** — ver o
+**Novo na 0.665: a porta abre sozinha para o lado certo** — ver o
+[Teste 11](#teste-11--a-porta-abre-sozinha-para-o-lado-certo-0665).
+**Na 0.664: portas e janelas onde as quiser, e várias paredes de uma vez** — ver o
 [Teste 10](#teste-10--portas-e-janelas-onde-as-quiser-e-várias-paredes-de-uma-vez-0664).
 **Na 0.663: a laje de piso e os pavimentos** — ver o [Teste 9](#teste-9--laje-de-piso-e-pavimentos-0663).
 **Na 0.662: as janelas** — ver o [Teste 8](#teste-8--janelas-0662).
@@ -26,7 +28,7 @@ editam com as ferramentas de sempre. Tudo funciona sem Internet e sem IA.
 Na tela: a roda do rato aproxima; o botão do meio (ou Alt + arrastar) desloca; **F** enquadra tudo; **Esc** ou o
 botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o que está escolhido. Depois de
 regularizar: as **portas** e as **janelas** arrastam-se ao longo das paredes; **Shift + clique** escolhe várias
-paredes.
+paredes; a porta escolhida tem **duas setas** ao lado, para a inverter.
 
 ## Teste 1 — A casa de exemplo, do esboço ao 3D (5 minutos)
 
@@ -267,6 +269,46 @@ Control) pode recusar uma biblioteca de geometria. O programa tenta de novo sozi
 mesmo assim aparecer o aviso «O Windows (Smart App Control) bloqueou uma biblioteca de geometria do programa», o
 projeto fica exatamente como estava: clique outra vez em **Gerar BIM**. Não é preciso mudar nada no Windows.
 
+## Teste 11 — A porta abre sozinha para o lado certo (0.665)
+
+**Não é preciso dizer para onde a porta abre.** Em habitação abre para dentro do compartimento que serve, com a
+folha encostada à parede mais próxima. Pode sempre invertê-la com um clique.
+
+1. Projeto novo (**Ctrl+N**), ícone **Concepção**, **Mais ▸ Exemplo: casa T3**, **Regularizar**. Repare nas
+   portas: as dos quartos e das casas de banho abrem para dentro deles (a folha e o arco ficam do lado do quarto,
+   não do corredor); a porta de entrada, na parede de baixo da «Sala de estar», abre para dentro da sala.
+2. **Ver para onde abre.** Clique na porta entre a «Circulação» e o «Quarto 01». Na coluna da direita, na
+   **Relação**, lê-se «Abre para: Quarto 01.» e «Automático: para dentro do compartimento que serve, com a folha
+   encostada à parede mais próxima.» Por baixo, **Inverter:** com os botões **Lado**, **Dobradiça** e
+   **Automático** (este apagado, porque a porta já é automática). Na tela, ao lado da porta (do lado do
+   corredor), aparecem **duas setas pequenas** dentro de círculos.
+3. **A folha acompanha.** Arraste a porta para a direita, até perto do canto do quarto, e largue: a folha passa a
+   encostar à parede da direita do quarto (vê-se a mudar enquanto arrasta). Arraste-a para a esquerda, até perto
+   do outro canto: a folha passa para a parede da esquerda.
+4. **Inverter o lado.** Clique na seta **mais afastada** da parede (a que atravessa a parede). A porta passa a
+   abrir para o corredor. Na coluna: «Abre para: Circulação.» e «Virada à mão: fica como a deixou. «Automático»
+   devolve-a às regras.» As duas setas passam para o lado do quarto.
+5. **Inverter a dobradiça.** Clique na seta **mais perto** da parede (a que está ao comprido da parede): a
+   dobradiça passa para a outra ombreira. (Os botões **Lado** e **Dobradiça** da coluna fazem o mesmo.)
+6. **Voltar ao automático.** Na coluna da direita clique em **Automático**: a porta volta a abrir para dentro do
+   «Quarto 01», com a folha encostada à parede mais próxima.
+7. **Edifício público.** Clique num espaço vazio da tela. Na coluna da direita fica o **Perfil de geração**. Na
+   linha **Portas abrem** escolha **Saídas para fora (edifício público)**. A porta de entrada da «Sala de estar»
+   passa a abrir para fora da casa, e a da «Cozinha» para o «Pátio exterior» também. As outras ficam como estavam.
+8. **Lotação.** Clique dentro do «Quarto 01». Na coluna da direita apareceu a linha **Lotação (pessoas)**. Escreva
+   **80** e carregue em **Enter**: a porta do quarto passa a abrir para o corredor (o sentido da saída). Para
+   voltar à habitação: apague o 80 e carregue em **Enter**; clique num espaço vazio da tela e, em **Portas abrem**,
+   escolha **Pela tipologia**. A porta de entrada volta a abrir para dentro.
+9. **Gerar.** Clique num espaço vazio da tela e em **Gerar BIM**; depois em **Ver no 3D** (ou abra a planta do
+   piso): as portas abrem para o mesmo lado que na tela da Concepção. Volte à Concepção (ícone **Concepção**).
+10. **Virar não destrói.** Clique na porta do «Quarto 02», clique na seta mais afastada da parede e depois em
+    **Gerar BIM**: «… 1 elemento(s) atualizado(s), 0 removido(s)» — é **a mesma porta**, virada. Clique outra vez
+    em **Gerar BIM**: «O modelo já está de acordo com a Concepção: nada a gerar.»
+
+**Projetos gerados com a versão anterior.** As portas tinham ficado todas a abrir para o mesmo lado. Abra o
+projeto, vá à Concepção e clique em **Gerar BIM**: as portas que não abrem como as regras mandam são viradas (as
+mesmas portas, nada é apagado). Uma porta que tenha virado à mão no modelo 3D fica como a deixou.
+
 ## O que esta versão ainda não faz
 - Um só piso de cada vez, organização ortogonal (retângulos); tetos falsos, coberturas e revestimentos fazem-se
   depois, com as ferramentas habituais.
@@ -275,6 +317,11 @@ projeto fica exatamente como estava: clique outra vez em **Gerar BIM**. Não é 
   há pavimento; os acabamentos são os 5 do programa (Cerâmico, Madeira, Pedra, Vinílico, Betão afagado); a escolha
   «pelo uso» e a laje de 15 cm são **valores a confirmar**; uma laje ou um pavimento mudados à mão ficam como estão
   e não voltam para a Concepção.
+- **Abertura das portas (0.665):** a regra é um ponto de partida de projeto e **não comprova a segurança contra
+  incêndio nem as acessibilidades**; as 50 pessoas da lotação e a ordem dos usos são **valores a confirmar**; só
+  há portas de uma folha de batente (uma porta de duas folhas ou de correr não tem lado para virar); a regra do
+  edifício público escolhe-se no Perfil de geração (as tipologias além da habitação ainda não têm biblioteca);
+  o programa não vê os móveis nem as janelas ao escolher a parede a que a folha encosta.
 - **Portas e janelas à mão (0.664):** as portas não se desviam das janelas (são as janelas que cedem à porta);
   todas as janelas de um compartimento são do mesmo tipo (o tipo escolhe-se no compartimento); uma janela movida
   no modelo 3D fica «alterado à mão» e é respeitada, mas não volta para a tela da Concepção.

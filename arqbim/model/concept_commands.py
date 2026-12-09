@@ -417,7 +417,10 @@ _REL_FIELDS = {"required": {"type": "boolean"}, "priority": {"type": "integer", 
                "access": {"type": "string", "enum": ["door", "opening"]},
                "position": {"type": "number", "minimum": 0, "maximum": 1}, "note": {"type": "string", "maxLength": 200},
                # (0.664) the piece of boundary its door is in (Segment.uid; "": the longest)
-               "seg": {"type": "string", "maxLength": 120}}
+               "seg": {"type": "string", "maxLength": 120},
+               # (0.665) its door turned by hand: the room it opens into (a uid, or the outside's; "": by the
+               # rules) and the jamb its hinges are on ("lo" / "hi" along the boundary; "": by the rules)
+               "opens": {"type": "string", "maxLength": 120}, "hinge": {"type": "string", "enum": ["", "lo", "hi"]}}
 
 
 @command("concept.relation.create", ("Criar relação", "Create relation"), "concept",
@@ -457,6 +460,8 @@ def _relation_update(doc, p, context):
         if rel.b == EXTERIOR and p["kind"] not in ("access", "circulation"):
             raise CommandError("invalid_params", t("concept.err.outside_only_access"))
         rel.kind = p["kind"]
+    if p.get("opens") and p["opens"] not in (rel.a, rel.b):
+        raise CommandError("invalid_params", t("concept.err.door_opens"))
     for key in _REL_FIELDS:
         if p.get(key) is not None:
             setattr(rel, key, p[key])
@@ -554,6 +559,30 @@ def _door_place(doc, p, context):
     concept.relations[rel.uid] = rel
     _put(doc, concept, context)
     return {"created": [rel.uid], "relation": rel.uid}
+
+
+@command("concept.door.flip", ("Inverter a abertura da porta", "Flip door swing"), "concept",
+         params={"relation": {"type": "string"}, "what": {"type": "string", "enum": ["side", "hinge", "auto"]}},
+         required=("relation", "what"))
+def _door_flip(doc, p, context):
+    """(0.665) The door of a relation turned by hand: `what` "side" — it opens into the room on the other side of
+    its wall —, "hinge" — its hinges to the other jamb —, "auto" — both as the rules have them again (into the
+    room it serves, its leaf against the nearer wall)."""
+    from ..core.concept import doors as doors_core
+    concept = _concept(doc)
+    rel = concept.relations.get(p["relation"])
+    if rel is None:
+        raise CommandError("not_found", t("concept.err.no_relation"))
+    seat = concept_bim.door_seat(concept, _topo(concept), rel)
+    if seat is None or seat[3] is None:
+        raise CommandError("precondition", t("concept.err.door_none"))
+    was = (rel.opens, rel.hinge)
+    rel.opens, rel.hinge = doors_core.flipped(concept, rel, seat[0], seat[3], seat[2], concept_bim.door_rule(concept),
+                                              p["what"])
+    if (rel.opens, rel.hinge) == was:
+        return {}
+    _put(doc, concept, context)
+    return {"changed": [rel.uid], "relation": rel.uid}
 
 
 def _by_hand(concept, topo, space):
@@ -688,7 +717,10 @@ _PROFILE = {"exterior_wall": {"type": "string"}, "interior_wall": {"type": "stri
             "window_orientation": {"type": "string", "enum": [""] + list(data.COMPASS)},
             # (0.663) the floor slab's type ("" none is made) and the rooms' floor finish ("auto" by each room's
             # use, a finish's key for all, "" none are made)
-            "slab": {"type": "string", "maxLength": 80}, "floor": {"type": "string", "maxLength": 40}}
+            "slab": {"type": "string", "maxLength": 80}, "floor": {"type": "string", "maxLength": 40},
+            # (0.665) which way the doors open: "in" into the rooms (housing), "exits_out" the ways out outwards (a
+            # building open to the public), "" by the typology
+            "door_swing": {"type": "string", "enum": ["", "in", "exits_out"]}}
 
 
 def _window_type(key):

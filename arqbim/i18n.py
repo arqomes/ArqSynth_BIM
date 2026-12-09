@@ -3590,6 +3590,58 @@ _STRINGS = {
     "concept.ui.bkind.auto": ("Automático", "Automatic"),
     "concept.ui.bkind.wall": ("Parede", "Wall"),
     "concept.ui.bkind.door": ("Parede com porta", "Wall with a door"),
+    # (0.665) which way a door opens
+    "concept.ui.door.opens": ("Abre para: {room}.", "Opens into: {room}."),
+    "concept.ui.door.by_rule.in": ("Automático: para dentro do compartimento que serve, com a folha encostada à "
+                                   "parede mais próxima. Arraste a porta e a folha acompanha.",
+                                   "Automatic: into the room it serves, its leaf against the nearer wall. Drag the "
+                                   "door and the leaf follows."),
+    "concept.ui.door.by_rule.exits_out": ("Automático (edifício público): as portas para o exterior e as dos "
+                                          "compartimentos para mais de 50 pessoas abrem no sentido da saída; as "
+                                          "outras, para dentro do compartimento. Folha encostada à parede mais "
+                                          "próxima.",
+                                          "Automatic (open to the public): the doors to the outside and those of "
+                                          "rooms for more than 50 people open the way out; the others into the "
+                                          "room. Leaf against the nearer wall."),
+    "concept.ui.door.by_hand": ("Virada à mão: fica como a deixou. «Automático» devolve-a às regras.",
+                                "Turned by hand: it stays as you left it. «Automatic» gives it back to the rules."),
+    "concept.ui.door.flip": ("Inverter", "Flip"),
+    "concept.ui.door.flip_side": ("Lado", "Side"),
+    "concept.ui.door.flip_side_tip": ("A porta passa a abrir para o compartimento do outro lado da parede.",
+                                      "The door opens into the room on the other side of the wall."),
+    "concept.ui.door.flip_hinge": ("Dobradiça", "Hinges"),
+    "concept.ui.door.flip_hinge_tip": ("A dobradiça passa para a outra ombreira: a folha abre para o outro lado do vão.",
+                                       "The hinges go to the other jamb: the leaf swings the other way."),
+    "concept.ui.door.flip_auto": ("Automático", "Automatic"),
+    "concept.ui.door.flip_auto_tip": ("Volta a abrir como as regras mandam: para dentro do compartimento, folha "
+                                      "encostada à parede mais próxima.",
+                                      "Opens as the rules have it again: into the room, leaf against the nearer wall."),
+    "concept.hint.flip_side": ("Clique: a porta passa a abrir para o outro lado da parede.",
+                               "Click: the door opens to the other side of the wall."),
+    "concept.hint.flip_hinge": ("Clique: a dobradiça passa para a outra ombreira.",
+                                "Click: the hinges go to the other jamb."),
+    "concept.ui.profile.door_swing": ("Portas abrem", "Doors open"),
+    "concept.ui.door_swing.auto": ("Pela tipologia", "By the typology"),
+    "concept.ui.door_swing.in": ("Para dentro (habitação)", "Inwards (housing)"),
+    "concept.ui.door_swing.exits_out": ("Saídas para fora (edifício público)", "Ways out outwards (public building)"),
+    "concept.ui.profile_tip.door_swing": ("Para que lado as portas abrem sozinhas. Habitação: sempre para dentro do "
+                                          "compartimento que servem. Edifício público: as portas para o exterior e "
+                                          "as dos compartimentos com lotação acima de 50 pessoas abrem no sentido "
+                                          "da saída. É um ponto de partida: não comprova a segurança contra "
+                                          "incêndio. Cada porta pode ser virada à mão.",
+                                          "Which way the doors open by themselves. Housing: always into the room "
+                                          "they serve. Open to the public: the doors to the outside and those of "
+                                          "rooms for more than 50 people open the way out. A starting point: it "
+                                          "proves nothing about fire safety. Each door can be turned by hand."),
+    "concept.ui.room.occupancy": ("Lotação (pessoas)", "Occupancy (people)"),
+    "concept.ui.room.occupancy_tip": ("Quantas pessoas o compartimento leva. Acima de 50, as portas dele abrem no "
+                                      "sentido da saída (só quando as portas seguem a regra do edifício público).",
+                                      "How many people the room is for. Above 50, its doors open the way out (only "
+                                      "when the doors follow the public building's rule)."),
+    "concept.err.door_opens": ("A porta só pode abrir para um dos dois compartimentos que liga.",
+                               "The door can only open into one of the two rooms it joins."),
+    "concept.err.door_none": ("Esta relação não tem porta numa parede (os compartimentos não se tocam, ou é um vão aberto).",
+                              "This relation has no door in a wall (the rooms do not touch, or it is an open passage)."),
     "concept.ui.bkind.virtual": ("Espaço aberto (sem parede)", "Open space (no wall)"),
     "concept.ui.wall_type": ("Tipo de parede", "Wall type"),
     "concept.ui.wall_type_profile": ("O do perfil de geração", "The generation profile's"),

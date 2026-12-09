@@ -1,8 +1,30 @@
-# Concepção — Matriz de testes (0.664.0, 2026-12-09)
+# Concepção — Matriz de testes (0.665.0, 2026-12-09)
 
 Tudo o que está nesta página foi **corrido de facto** na data de cada versão — até à 0.663 no WSL (Ubuntu 24.04,
 Python 3.12, a janela com `QT_QPA_PLATFORM=xcb`); na 0.664 os testes sem janela no Windows (Python 3.13) e a
-janela no WSL. Onde um critério não está coberto, está escrito. Nenhum número foi estimado.
+janela no WSL; na 0.665 os testes sem janela no Windows e a janela no WSL. Onde um critério não
+está coberto, está escrito. Nenhum número foi estimado.
+
+## Resultado das baterias — 0.665.0 (a porta abre sozinha para o lado certo)
+
+| Bateria | Onde correu | Resultado |
+|---|---|---|
+| Todos os testes automáticos do programa (`unittest discover`) | Windows, pasta de trabalho (com o trabalho por gravar de outra sessão) | **1747 testes, 0 falhas** (9 saltados, como antes), 1 329 s. Mais 36 do que na 0.664 (1711): 35 são desta versão (28 + 7); o outro não é da Concepção (há trabalho de outra sessão por gravar na pasta). |
+| As baterias da Concepção e dos comandos | Windows, pasta de trabalho | **324 testes, 0 falhas**, 144 s (comandos, MCP, núcleo, geração, tela e coluna, portas, pavimentos, à mão, janelas, núcleo de geometria). |
+| A janela, só a Concepção (`concept_tab_flow`) | WSL | **21 verificações, 0 falhas**, à primeira corrida (nova: `concepcao_porta_abre_sozinha`). Correu com a bateria sem janela a correr ao mesmo tempo no Windows. |
+| A janela, todos os percursos (`gui_smoke.py`) | — | **Não repetida nesta versão** |
+| «Verificar Windows» (`scripts/verificar_windows.py`) | Windows | passa |
+
+### O que os testes novos cobrem (0.665)
+
+| Ficheiro | Testes | O quê |
+|---|---:|---|
+| `tests/test_concept_doors.py` | 28 | **as regras, sem modelo** (para dentro do compartimento servido; o grau dos usos; dois compartimentos iguais; a folha à parede mais próxima — a do compartimento para onde abre; a entrada; o edifício público: exterior, pátio, lotação 50 / 51; a regra pelo perfil e pela tipologia; o que é posto à mão fica; virar e voltar), **os comandos** (`concept.door.flip`, os erros, um passo de desfazer, `opens` / `hinge` na relação, `door_swing` no perfil, a folha a acompanhar a porta) e **o modelo** (as 11 portas da casa geradas como a regra diz; a porta perto do canto; virada = a mesma porta, mesmo GUID; edifício público = 2 portas viradas; a porta virada no modelo é respeitada e adotada; a porta movida no modelo fica a abrir como estava; as portas geradas pela versão anterior são viradas) |
+| `tests/test_concept_board.py` | +7 (29) | a tela e a coluna com o rato, fora do ecrã: cada porta desenhada como abre; a folha muda de parede **enquanto** se arrasta; as duas setas (onde estão, o que dizem, o clique, um passo de desfazer cada, um arrasto começado numa seta não faz nada, só com «Selecionar»); a pré-visualização da ferramenta Porta; a regra do edifício público na tela; na coluna «Abre para…», Lado / Dobradiça / Automático, «Portas abrem», «Lotação (pessoas)» (80; texto que não é número) |
+| `tests/test_concept_bim.py` | 2 acertados | a porta que acompanha a parede tem agora a sua abertura (`swing`); adotar uma porta movida no modelo deixa a Concepção e o modelo de acordo |
+| `tests/gui_smoke.py` `concept_tab_flow` | +1 | `concepcao_porta_abre_sozinha`: clicar na porta, a coluna, as setas, arrastar (a folha acompanha), clicar na seta do lado, «Gerar BIM» (a mesma porta, virada no modelo), «Automático», «Gerar BIM», Ctrl+Z cinco vezes |
+
+**Não coberto (0.665):** o Windows nativo com a janela; o aspeto das setas noutros temas e escalas; o desempenho não foi medido de novo (a tela calcula a abertura de cada porta em cada atualização: contas simples, sem geometria do modelo).
 
 ## Resultado das baterias — 0.664.0 (portas e janelas à mão, várias paredes, bloqueio do Windows)
 
