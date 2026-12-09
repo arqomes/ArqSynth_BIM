@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.667.0 — 2026-12-09
+
+- **As folhas dos blocos no conjunto** (pedido do dono: «gostaria que o vínculo incluísse as folhas também que já são
+  paginadas»). Segundo passo do vínculo de projetos — ver docs/PLANO-VINCULO-DE-PROJETOS.md.
+  - **No Navegador ▸ Folhas**, por baixo das folhas do conjunto, há um grupo por bloco vinculado — «Bloco A — folhas
+    do bloco (3)» — com as folhas que o bloco já tem paginadas, **numeradas com o prefixo do vínculo**: «A-01 ·
+    Planta do piso 0», «A-02 · Alçados»… O número é o que a folha tem no bloco, com o prefixo à frente; sem prefixo,
+    fica como no bloco. Nada muda no ficheiro do bloco.
+  - **Duplo clique** numa folha de um bloco abre-a numa janela **só para ver**, tal como o bloco a tem: as vistas, as
+    escalas, a legenda com os dados do bloco e o número com o prefixo. Roda do rato aproxima, arrastar desloca,
+    duplo clique mostra tudo; **‹ Anterior** e **Seguinte ›** passam pelas folhas do bloco; **Exportar em PDF…**,
+    **Imprimir…** e **Abrir o bloco** (para a alterar no ficheiro dele).
+  - **Exportar e imprimir.** Botão direito numa folha de um bloco: «Ver a folha», «Exportar em PDF…»,
+    «Imprimir…». No grupo do bloco: «Exportar as folhas deste bloco em PDF…» e «Imprimir as folhas deste bloco…».
+    No grupo «Folhas»: **«Exportar todas, com as dos blocos, em PDF…»** e **«Imprimir todas, com as dos blocos…»** —
+    um só PDF com as folhas do conjunto primeiro e depois as de cada bloco, pela ordem dos vínculos. Cada folha sai
+    com o carimbo do projeto a que pertence.
+  - **O utilizador escolhe o que cada bloco traz** (pedido do dono). Em **Projetos vinculados…** há uma linha nova,
+    «Trazer deste bloco:», com a caixa **Folhas**. Desmarcada, as folhas desse bloco não aparecem no conjunto (o
+    modelo continua a ver-se). Fica gravado com o conjunto e é um passo de Desfazer.
+  - **Acompanha o bloco.** Quando o bloco é gravado com folhas novas ou alteradas, o conjunto mostra-as ao abrir, ao
+    voltar a ele ou em «Recarregar». Mudar o prefixo muda logo os números na lista e na janela.
+  - **Limites deste passo:** as folhas dos blocos veem-se numa janela à parte (não numa aba das vistas) e não se
+    exportam para PNG/SVG nem entram nos «conjuntos de folhas» a publicar; as vistas dessas folhas mostram só o
+    bloco (como no ficheiro dele), não o terreno do conjunto.
+  - Para quem programa: `model/link_sheets.py` (novo, sem Qt: `brought`, `number_of`, `listing`, `find`, `chosen`,
+    `missing`/`make`/`keep`, `page`, `own_page`); `ui/link_sheets.py` (novo: `pages`, `export`, `print_out`,
+    `LinkedSheetWindow`, `action`); `sheets.PAGE_COMPANY` e `pdf.paint_sheet` (cada página com o carimbo do seu
+    projeto); `MainWindow.view_label(kind, ref, doc=None)`; `ProjectTree` (`views["linked"]`, chaves `linksheets` /
+    `linksheet`); `ProjectLinksDialog.brings_boxes`; `tests/test_link_sheets.py` (17 testes) e o percurso
+    `linked_sheets_flow` da janela real.
+
 ## 0.666.0 — 2026-12-09
 
 - **Vincular um projeto: um projeto grande feito de blocos** (pedido do dono: «trabalhar cada bloco separadamente, e

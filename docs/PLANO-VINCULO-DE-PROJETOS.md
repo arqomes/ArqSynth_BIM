@@ -29,7 +29,7 @@ outros parâmetros.»
 1. ~~**Vincular um bloco e pô-lo no terreno**~~ (0.666.0): Inserir ▸ Vincular ▸ **Vincular um projeto…** e
    **Projetos vinculados…** (nome, prefixo, X, Y, cota, rotação, mostrar, fixar, recarregar, abrir o bloco, mover e
    rodar com o rato). O bloco vê-se no 3D, nas plantas, cortes e alçados do ecrã, e os snaps agarram-lhe os cantos.
-2. **As folhas dos blocos no conjunto** (0.667.0): no Navegador ▸ Folhas, um grupo por bloco, com o prefixo
+2. ~~**As folhas dos blocos no conjunto**~~ (0.667.0): no Navegador ▸ Folhas, um grupo por bloco, com o prefixo
    (A-01…); abrir (só para ver), imprimir e exportar junto com as folhas do conjunto; caixa «Folhas» em cada vínculo.
 3. **As tabelas e as áreas dos blocos** (0.668.0): as tabelas já feitas em cada bloco, vistas no conjunto, e
    tabelas do conjunto que somam os blocos (portas, quantitativos de material, ambientes e áreas), com a coluna
@@ -50,8 +50,14 @@ outros parâmetros.»
 - `tools/place_link.py`: mover (2 cliques) e rodar (centro, direção, direção ou ângulo escrito) um vínculo; cada
   gesto é um passo de desfazer (`ProjectLinksChange`).
 - `ui/links_dialog.py`: a janela «Projetos vinculados» e a leitura dos blocos com a barra de progresso.
+- `model/link_sheets.py` e `ui/link_sheets.py` (0.667): as folhas de um bloco são páginas feitas com o `Document`
+  do bloco (`drawings.of_view`, `sheets.layout`, `sheets.title_texts`), com o número `prefixo-número`; nada delas
+  se grava no conjunto. Cada página leva o carimbo da empresa do seu projeto (`sheets.PAGE_COMPANY`).
 
 ## 5. Limites conhecidos (por fazer ou por decidir)
+
+- As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas); não se exportam para PNG/SVG nem
+  entram nos conjuntos de folhas a publicar. As vistas dessas folhas mostram só o bloco, como no ficheiro dele.
 
 - Uma planta do conjunto corta todos os blocos à mesma altura (a do pavimento do conjunto): um bloco numa
   plataforma mais alta é cortado mais abaixo do que na planta dele.
@@ -63,3 +69,68 @@ outros parâmetros.»
 - Vínculos dentro de vínculos (um bloco que por sua vez vincula outro) não se mostram.
 - O programa não vigia a pasta: um bloco gravado noutro computador aparece ao abrir o conjunto, ao voltar a ele
   ou em «Recarregar».
+
+## 6. Como testar
+
+Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py` e
+`tests/test_link_sheets.py`, que usam o código da própria janela para as folhas). O percurso com o rato na janela
+real (`project_link_flow` e `linked_sheets_flow` de `tests/gui_smoke.py`) está escrito e **ainda não foi corrido**.
+
+### 6.1 Preparar dois blocos (uma vez)
+
+1. Abra o programa. Clique em **Ficheiro ▸ Abrir…** e escolha `C:\BIM\exemplos\casa_exemplo.ifc`.
+2. Clique em **Ficheiro ▸ Guardar como…**, crie uma pasta nova (por exemplo `Documentos\Teste blocos`) e grave com
+   o nome `Bloco A`.
+3. Na barra de ícones da esquerda, clique em **Folhas** (o Navegador do Projeto mostra a aba «Folhas»).
+4. Clique com o botão direito em **Folhas (0)** e escolha **Folhas por pavimento…**. Marque **Uma folha com os quatro
+   alçados** e clique em **OK**. Ficam feitas uma folha por pavimento e uma com os alçados.
+5. Clique em **Ficheiro ▸ Guardar** (Ctrl+S).
+6. Clique outra vez em **Ficheiro ▸ Guardar como…** e grave na mesma pasta com o nome `Bloco B` (um segundo bloco,
+   igual, para o teste).
+
+### 6.2 O conjunto: vincular os blocos e pô-los no sítio (0.666)
+
+1. Clique em **Ficheiro ▸ Novo** (Ctrl+N). Clique em **Ficheiro ▸ Guardar como…** e grave na mesma pasta com o nome
+   `Conjunto`.
+2. Clique no separador **Inserir**. No painel **Vincular**, clique em **Vincular projeto** e escolha `Bloco A.ifc`.
+   O bloco aparece no 3D; em baixo lê-se «Bloco A.ifc vinculado: … Folhas com o prefixo «A»».
+3. Clique outra vez em **Vincular projeto** e escolha `Bloco B.ifc`. Fica por cima do A (os dois na origem).
+4. No painel **Vincular**, clique em **Projetos vinculados** (o primeiro dos três botões pequenos). Na lista veem-se
+   «A — Bloco A» e «B — Bloco B».
+5. Clique em **B — Bloco B**. Em **X** escreva `20` e carregue em Enter; em **Cota** escreva `1,5` e Enter; em
+   **Rotação (°)** escreva `90` e Enter. Clique em **Fechar**. O bloco B está agora ao lado, mais alto e rodado.
+6. Abra outra vez **Projetos vinculados**, escolha **A — Bloco A** e clique em **Mover com o rato**. Na tela, clique
+   num canto do bloco A (o cursor agarra-o) e depois clique onde esse canto deve ficar. O bloco muda de sítio.
+7. Carregue em **Ctrl+Z**: o bloco volta ao sítio anterior. **Ctrl+Y** repõe.
+8. Clique num elemento de um bloco: não fica selecionado (os blocos não se editam no conjunto).
+9. Carregue em **F4** (planta): os blocos veem-se em planta. Com a **Fita métrica**, meça entre um canto do bloco A
+   e um canto do bloco B: o cursor agarra os cantos.
+
+### 6.3 As folhas dos blocos no conjunto (0.667)
+
+1. Na barra de ícones da esquerda, clique em **Folhas**. Por baixo de «Folhas (0)» há dois grupos: «Bloco A —
+   folhas do bloco (…)» e «Bloco B — folhas do bloco (…)», com as folhas numeradas **A-01, A-02…** e **B-01,
+   B-02…**.
+2. Faça **duplo clique** em «A-01 · …». Abre-se uma janela com a folha, tal como está no bloco; na legenda, o
+   número é **A-01**.
+3. Na janela, rode a roda do rato sobre a folha (aproxima), arraste (desloca) e faça duplo clique (mostra tudo).
+   Clique em **Seguinte ›**: passa para a A-02.
+4. Clique em **Exportar em PDF…**, escolha o sítio e grave. Abra o PDF: uma página, a folha A-02.
+5. Feche a janela da folha. No Navegador, clique com o botão direito em **Folhas (0)** e escolha **Exportar todas,
+   com as dos blocos, em PDF…**. Grave e abra o PDF: as folhas do bloco A seguidas das do bloco B.
+6. Abra **Inserir ▸ Vincular ▸ Projetos vinculados**, escolha **B — Bloco B**, e em **Prefixo das folhas** escreva
+   `T2` e Enter. Clique em **Fechar**: no Navegador as folhas do bloco B passam a **T2-01, T2-02…**
+7. Abra outra vez **Projetos vinculados**, escolha **B — Bloco B** e desmarque **Folhas** (em «Trazer deste
+   bloco:»). Feche: o grupo de folhas do bloco B desaparece do Navegador; o modelo do bloco B continua a ver-se.
+   **Ctrl+Z** traz as folhas de volta.
+
+### 6.4 Alterar um bloco e ver o conjunto acompanhar
+
+1. Abra **Projetos vinculados**, escolha **A — Bloco A** e clique em **Abrir o bloco**. O bloco abre numa aba de
+   projeto ao lado da do conjunto.
+2. No bloco, desenhe uma parede nova (separador **Arquitetura ▸ Parede**, dois cliques) e, no Navegador ▸ Folhas,
+   mude o nome de uma folha (F2). Grave (**Ctrl+S**).
+3. Clique na aba do projeto **Conjunto** (no cimo da janela). Em baixo lê-se «1 bloco(s) vinculado(s) lido(s) do
+   ficheiro»: a parede nova vê-se no conjunto e a folha aparece com o nome novo.
+4. Grave o conjunto (**Ctrl+S**), feche o programa e abra outra vez `Conjunto.ifc`: os blocos são lidos ao abrir e
+   aparecem nos mesmos sítios.

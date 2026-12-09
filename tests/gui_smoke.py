@@ -1064,6 +1064,7 @@ def bim_flow():
     transfer_flow()                   # (0.648: Transferir normas do projeto)
     paste_between_flow()              # (0.650: copiar e colar entre projetos)
     project_link_flow()               # (0.666: um bloco vinculado num conjunto)
+    linked_sheets_flow()              # (0.667: as folhas dos blocos no conjunto)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3453,6 +3454,107 @@ def _project_link_flow():
           "canto={} movido={} {} desfeito={} acompanha={} reaberto={} barra={!r}".format(
               on_ribbon, linked, drawn, apart, not_picked, listed, seen, raised, on_tool, took, moved,
               None if now is None else np.round(now.origin, 3), undone, followed, back, win.last_message))
+
+
+def linked_sheets_flow():
+    with several_projects():
+        _linked_sheets_flow()
+
+
+def _linked_sheets_flow():
+    """0.667 (the owner: «gostaria que o vínculo incluísse as folhas também que já são paginadas»): a block with two
+    sheets saved in its file; the set — a wall and a sheet of its own — links it: the navigator lists the block's
+    sheets under the set's, numbered with the link's prefix (A-01, A-02); a double click shows one in its window, as
+    the block has it; «Exportar todas, com as dos blocos» writes one PDF, the set's page then the block's; the
+    prefix changed in Projetos vinculados: the list and the window follow; «Folhas» unticked there: they go, and
+    come back with Ctrl+Z. Captured: 667_folhas_dos_blocos.png, 667_folha_do_bloco.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import project_links as links_model
+    from arqbim.ui import link_sheets as ui_link_sheets
+    from arqbim.ui import pdf as pdf_writer
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    bim_actions.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((6.0, 0.0, 0.0)), spec)
+    pump(300)
+    ground = sorted(doc.storeys(), key=lambda s: s[2])[0][0]
+    doc.make_sheets([("Planta do bloco", [("plan", ground)]), ("Alçados do bloco", [("elevation", "S")])], "A3", "full")
+    path_b = os.path.join(OUT, "bloco_folhas.ifc")
+    win.save_to(path_b)
+    pump(300)
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, -5.0, 0.0)), np.array((10.0, -5.0, 0.0)), spec)
+    pump(300)
+    own = sorted(doc.storeys(), key=lambda s: s[2])[0][0]
+    doc.make_sheets([("Implantação", [("plan", own)])], "A3", "full")
+    link = win.link_project(path_b)
+    pump(600)
+    block = links_model.document(path_b)
+    win.tree_panel.show()
+    win.tree_panel.raise_()
+    pump(400)
+    text = win.tree_panel.text()
+    listed = link is not None and block is not None and "bloco_folhas — folhas do bloco (2)" in text and \
+        "A-01 · Planta do bloco" in text and "A-02 · Alçados do bloco" in text and "Folhas (1)" in text
+    item = win.tree_panel.item_for(("linksheet", link.uid, block.sheets[0].uid)) if listed else None
+    if item is not None:
+        win.tree_panel._double_clicked(item, 0)
+    pump(1200)
+    shown = getattr(win, "_linked_sheet_window", None)
+    opened = shown is not None and shown.isVisible() and "bloco_folhas" in shown.windowTitle() and \
+        shown.text().splitlines()[0] == "A-01 Planta do bloco" and len(shown.shown[1]) == 1
+    win.grab().save(os.path.join(OUT, "667_folhas_dos_blocos.png"))
+    if shown is not None:
+        shown.grab().save(os.path.join(OUT, "667_folha_do_bloco.png"))
+    path_pdf = os.path.join(OUT, "667_conjunto_e_blocos.pdf")
+    if os.path.exists(path_pdf):
+        os.remove(path_pdf)
+    ui_link_sheets.export(win, with_own=True, path=path_pdf)
+    pump(400)
+    together = os.path.exists(path_pdf) and pdf_writer.page_count(path_pdf) == 3 and "3 folha" in win.last_message
+    seen = {}
+
+    def in_dialog(do):
+        d = getattr(win, "_links_dialog", None)
+        if d is None or not d.isVisible():
+            QtCore.QTimer.singleShot(100, lambda: in_dialog(do))
+            return
+        do(d)
+        d.accept()
+
+    def new_prefix(d):
+        seen["ticked"] = d.brings_boxes["sheets"].isChecked()
+        d.prefix_edit.setText("T1")
+        d._prefix_typed()
+        d.grab().save(os.path.join(OUT, "667_projetos_vinculados.png"))
+
+    QtCore.QTimer.singleShot(100, lambda: in_dialog(new_prefix))
+    win.project_links()
+    pump(700)
+    renamed = seen.get("ticked") is True and "T1-01 · Planta do bloco" in win.tree_panel.text() and \
+        shown is not None and shown.isVisible() and shown.text().splitlines()[0] == "T1-01 Planta do bloco"
+    QtCore.QTimer.singleShot(100, lambda: in_dialog(lambda d: d.brings_boxes["sheets"].setChecked(False)))
+    win.project_links()
+    pump(700)
+    gone = "folhas do bloco" not in win.tree_panel.text() and shown is not None and not shown.isVisible() and \
+        "Folhas (1)" in win.tree_panel.text()
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(600)
+    back = "T1-01 · Planta do bloco" in win.tree_panel.text()
+    if shown is not None:
+        shown.close()
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("folhas_dos_blocos", listed and opened and together and renamed and gone and back,
+          "listadas={} aberta={} {!r} pdf={} prefixo={} {} sem_folhas={} desfeito={} barra={!r}".format(
+              listed, opened, shown.text() if shown is not None else None, together, renamed, seen, gone, back,
+              win.last_message))
 
 
 def library_open_flow():

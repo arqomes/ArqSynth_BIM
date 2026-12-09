@@ -39,8 +39,9 @@ from ..model import sheets as sheets_model
 from ..model import view_templates as templates_model
 from ..model import view_styles as view_styles_model
 from ..model.document import (CAD_CHANGED, CLOUD_CHANGED, DIMS_CHANGED, GRID_CHANGED, GUIDES_CHANGED,
-                              IMAGES_CHANGED, NOTES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED, CadLinksChange,
-                              CloudLinksChange, Document, ImagesChange, RemoveGuides, read_file, read_preview)
+                              IMAGES_CHANGED, LINKS_CHANGED, NOTES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED,
+                              CadLinksChange, CloudLinksChange, Document, ImagesChange, RemoveGuides, read_file,
+                              read_preview)
 from ..render import viewcube
 from ..render.viewport import CUT_HEIGHT, Viewport, prepare_pieces
 from ..tools import ALL_TOOLS
@@ -11307,30 +11308,36 @@ class MainWindow(QtWidgets.QMainWindow):
         self.doc.set_title_block(dialog.fields(), index if sheet is not None else None, name, number,
                                  dialog.revisions() if sheet is not None else None)
 
-    def view_label(self, kind, ref):
-        """A view's name, as on a sheet and in the Project panel."""
+    def view_label(self, kind, ref, doc=None):
+        """A view's name, as on a sheet and in the Project panel. (0.667) doc: another project's — a linked
+        block's, whose sheets the set shows: named by its own storeys, sections, details and tables."""
+        doc = self.doc if doc is None else doc
+
+        def storey_name(guid):
+            return next((n for g, n, _z in doc.storeys() if g == guid), "")
+
         if kind == "plan":
-            return t("sheet.plan", name=self._storey(ref)[0])
+            return t("sheet.plan", name=storey_name(ref))
         if kind == "elevation":
             return t("tree.elevation_title", side=t("tree.elevation." + ref))
         if kind == "detail":                                           # (a detail view, 0.133)
-            detail = self.doc.detail(ref)
+            detail = doc.detail(ref)
             return detail.name if detail is not None else ref
         if kind == "3d":                                               # (a 3D view, 0.134)
-            view = self.doc.view3d(ref) if ref else None
+            view = doc.view3d(ref) if ref else None
             return view.name if view is not None else t("tab.3d")
         if kind == "rebar":                                            # (a member's reinforcement, 0.168)
-            obj = self.doc.get(ref)
+            obj = doc.get(ref)
             return t("tree.rebar_view", name=obj.name if obj is not None else ref)
         if kind == "rebar_cut":                                        # (…its section, 0.234)
             from ..model import rebar_drawings
-            obj = self.doc.get(ref)
-            letter = rebar_drawings.cut_letter(self.doc, ref) if obj is not None else "A"
+            obj = doc.get(ref)
+            letter = rebar_drawings.cut_letter(doc, ref) if obj is not None else "A"
             return t("tree.rebar_cut_view", k=letter, name=obj.name if obj is not None else ref)
         if kind == "structure":                                        # (a storey's structure plan, 0.168)
-            return t("tree.structure_view", name=self._storey(ref)[0])
+            return t("tree.structure_view", name=storey_name(ref))
         if kind == "structure_below":                                  # (…its formwork seen from below, 0.235)
-            return t("tree.structure_below_view", name=self._storey(ref)[0])
+            return t("tree.structure_below_view", name=storey_name(ref))
         if kind == "rebar_details":                                    # (the typical details, 0.237)
             return t("tree.rebar_details_view")
         if kind == "openings":                                         # (the mapa de vãos, 0.293)
@@ -11345,7 +11352,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return t("tree.steel_assemblies")
         if kind == "schedule":                                         # (a schedule's table, 0.132)
             if str(ref).startswith("def:"):
-                own = next((d for d in self.doc.schedule_defs if "def:" + d.uid == ref), None)
+                own = next((d for d in doc.schedule_defs if "def:" + d.uid == ref), None)
                 return own.name if own is not None else ref
             return t("sched.cat." + ref) if ref in schedules_model.CATEGORIES else ref
         return ref
@@ -11436,6 +11443,9 @@ class MainWindow(QtWidgets.QMainWindow):
         """The Project panel's sheets: "new"; "put" (sheet index or None for a new sheet, kind,
         ref); "open" / "export" / "remove" (index); "rename" (index, name); "take_off" (index,
         view index); "export_all"."""
+        from . import link_sheets
+        if action in link_sheets.ACTIONS:                   # (0.667) the linked blocks' sheets: looked at, exported,
+            return link_sheets.action(self, action, *args)  # printed — alone or after the set's own (ui/link_sheets.py)
         doc = self.doc
         if action == "new":
             self.open_sheet(doc.add_sheet())
@@ -11745,6 +11755,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         if changed is not None and GRID_CHANGED in changed:
             changed = None                        # the grid's axes changed: list them again
+        if changed is not None and LINKS_CHANGED in changed:
+            changed = None                        # (0.667) a linked block read, its prefix changed: its sheets again
         if changed is not None and VIEWS_CHANGED in changed:
             changed = None                        # the named sections changed: list them again
             QtCore.QTimer.singleShot(0, self._refresh_view_settings)    # (a template may have changed, an undo…)
@@ -11754,6 +11766,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._tree_lib_key = lib_key
         if not self.tree_panel.wants(spatial, changed, removed, self.doc.get):
             return
+        from ..model import link_sheets as link_sheets_model
         names = [s.name for s in self.doc.sections]
         storey_ids = {g for g, _n, _z in self.doc.storeys()}
 
@@ -11775,7 +11788,8 @@ class MainWindow(QtWidgets.QMainWindow):
                  "openings": any(o.is_bim and o.ifc_class in ("IfcDoor", "IfcWindow")              # (0.293: of
                                  for o in self.doc.objects.values()),                                # the model's)
                  "steel": self._has_steel(),                                                         # (0.502)
-                 "unifilar": self._has_circuits()}                                                   # (0.629)
+                 "unifilar": self._has_circuits(),                                                   # (0.629)
+                 "linked": link_sheets_model.listing(self.doc.project_links)}       # (0.667: the blocks' sheets)
         lib = self.doc.ifc.library()
         library = {"components": [(g, name, len(inst), placeable) for g, name, inst, placeable in lib["components"]],
                    "groups": [(m, name, len(copies)) for m, name, copies in lib["groups"]]}

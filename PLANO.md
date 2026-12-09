@@ -2116,7 +2116,9 @@ vínculo traz), o modo de fazer e os limites estão em **docs/PLANO-VINCULO-DE-P
 1. ~~**Vincular um bloco e pô-lo no terreno**~~ (0.666.0: Inserir ▸ Vincular ▸ Vincular um projeto… e Projetos
    vinculados…; X, Y, cota e rotação por vínculo; mover e rodar com o rato; visto no 3D e nas plantas, cortes e
    alçados do ecrã, com snaps; recarregado ao abrir, ao voltar ao conjunto e em «Recarregar»).
-2. **As folhas dos blocos no conjunto**, com o prefixo de cada bloco (A-01…): ver, imprimir e exportar.
+2. ~~**As folhas dos blocos no conjunto**~~ (0.667.0: um grupo por bloco no Navegador ▸ Folhas, numeradas com o
+   prefixo do vínculo — A-01…; janela só para ver; exportar em PDF e imprimir, sozinhas, por bloco ou todas com as
+   do conjunto; caixa «Folhas» em cada vínculo — o utilizador escolhe o que o bloco traz).
 3. **As tabelas e as áreas dos blocos**: as de cada bloco e as do conjunto que somam os blocos (coluna «Bloco»).
 4. **Atualização e acabamento**: as folhas do conjunto a desenhar os blocos, a planta de cada bloco à sua altura
    de corte, o arco das portas, selecionar um bloco com um clique.

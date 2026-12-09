@@ -150,6 +150,7 @@ CATEGORIES = ("IfcWall", "IfcCurtainWall", "IfcColumn", "IfcBeam", "IfcFooting",
 SCOPES = ("all", "views", "library", "project", "sheets")
 SCOPE_ROOTS = {"views": ("views",), "library": ("library",), "project": ("spatial", "cat"), "sheets": ("views",)}
 SHEETS = ("views", "sheets")         # the sheets' group (in the views')
+LINKED = ("linksheets", "linksheet")    # (0.667) a linked block's sheets' group and one of them (in the sheets')
 
 
 def category_label(ifc_class):
@@ -339,7 +340,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         self._stale = False
         views = dict({"plans": [], "sections": [], "sheets": [], "templates": [], "assigned": {}, "views3d": [],
                       "grids": [], "details": [], "rebars": [], "structure": [], "openings": False, "steel": False,
-                      "unifilar": False},
+                      "unifilar": False, "linked": ()},
                      **(views or {}))
         library = library or {"components": [], "groups": []}
         signature = (spatial, tuple(objects), tuple(views["plans"]), tuple(views["sections"]),
@@ -347,7 +348,8 @@ class ProjectTree(QtWidgets.QDockWidget):
                      tuple(views["templates"]), tuple(sorted(views["assigned"].items())),
                      tuple(library["components"]), tuple(library["groups"]), tuple(views["views3d"]),
                      tuple(views["grids"]), tuple(views["details"]), tuple(views["rebars"]),
-                     tuple(views["structure"]), bool(views["openings"]), bool(views["steel"]), bool(views["unifilar"]))
+                     tuple(views["structure"]), bool(views["openings"]), bool(views["steel"]), bool(views["unifilar"]),
+                     tuple(views["linked"]))
         if signature == self._signature:
             return
         self._signature = signature
@@ -363,7 +365,7 @@ class ProjectTree(QtWidgets.QDockWidget):
             return "{}   · {}".format(text, names[uid]) if uid in names else text
         self._listed = {row[0]: row[1:] for row in objects}
         # what the user opened or closed stays so (spatial levels and views are open unless closed by hand)
-        folds = ("spatial", "views", "library", "sheet")
+        folds = ("spatial", "views", "library", "sheet", "linksheets")     # (0.667: a linked block's sheets too)
         # (0.537) a group closed by hand has something in it: an empty one cannot be opened — «Folhas (0)» counted as
         # closed, and the first sheet made was then hidden in it
         self._closed |= {k for k, item in self._items.items()
@@ -484,6 +486,15 @@ class ProjectTree(QtWidgets.QDockWidget):
             item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsEditable)     # F2: a new name
             for j, (label, kind, ref) in enumerate(placed):
                 add(item, ("sheetview", k, j, kind, ref), label, [])
+        # (0.667) the linked blocks' sheets, a group for each block, after the set's own: as the block has them, with
+        # the link's prefix in their numbers («A-01 · Planta») — looked at, exported and printed from here; changed in
+        # the block's file. views["linked"]: ((link uid, the block's name, ((sheet uid, text), …)), …)
+        for uid, name, listed in views["linked"]:
+            block = add(sheets, ("linksheets", uid), t("tree.linked_sheets", name=name, n=len(listed)), [])
+            block.setToolTip(0, t("tree.linked_sheets_tip", name=name))
+            for sheet_uid, text in listed:
+                add(block, ("linksheet", uid, sheet_uid), text, []).setToolTip(0, t("tree.linked_sheet_tip", name=name))
+        self._linked = bool(views["linked"])
         # the library: components (one shape, many copies) and groups (apartments, bathrooms…)
         lib = add(None, ("library",), t("tree.library"), [])
         comps = add(lib, ("library", "components"), "{} ({})".format(t("tree.components"),
@@ -804,7 +815,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         """(0.461) Is a group of the tree (its key) in the tab chosen at the panel's foot? (0.470) The sheets' tab:
         their group and what is in it."""
         if self.scope == "sheets":
-            return key is not None and (key[:2] == SHEETS or key[0] in ("sheet", "sheetview"))
+            return key is not None and (key[:2] == SHEETS or key[0] in ("sheet", "sheetview") + LINKED)
         roots = SCOPE_ROOTS.get(self.scope)
         return roots is None or (key is not None and key[0] in roots)
 
@@ -834,7 +845,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         if item is None:
             return False
         if not self.in_scope(key):                    # (0.461: its tab chosen — the library's, the views')
-            self.set_scope("sheets" if key[:2] == SHEETS or key[0] in ("sheet", "sheetview") else    # (0.470)
+            self.set_scope("sheets" if key[:2] == SHEETS or key[0] in ("sheet", "sheetview") + LINKED else    # (0.470)
                            next((s for s, roots in SCOPE_ROOTS.items() if key[0] in roots), "all"))
         parent = item
         while parent is not None:
@@ -870,7 +881,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         if key is not None and key[0] == "sheet":    # (0.470) a sheet: its properties (professional BIM programs'), opened on a double one
             self._later(self.on_sheet, "props", key[1])
             return
-        if key is not None and key[0] in ("view", "views", "lib", "library", "sheetview", "grid"):
+        if key is not None and key[0] in ("view", "views", "lib", "library", "sheetview", "grid") + LINKED:
             return                                    # views and the library work with a double-click
         self._later(self.on_select, sorted(self._selected_members() or set(self._members_of(item)), key=str))
 
@@ -885,6 +896,11 @@ class ProjectTree(QtWidgets.QDockWidget):
         if key is not None and key[0] == "sheetview":
             if key[4] is not None:
                 self._later(self.on_view, key[3], key[4])                 # the view itself, in 3D
+            return
+        if key is not None and key[0] == "linksheet":                     # (0.667) a linked block's sheet: looked at
+            self._later(self.on_sheet, "open_linked", key[1], key[2])
+            return
+        if key is not None and key[0] == "linksheets":
             return
         if key is not None and key[0] == "lib":
             self._later(self.on_library, "select", key[1], key[2])        # every copy
@@ -991,6 +1007,18 @@ class ProjectTree(QtWidgets.QDockWidget):
                     for name in names:
                         publish.addAction(name, lambda n=name: self._later(self.on_sheet, "publish", n))
             menu.addAction(t("sheet.title_block"), lambda: self._later(self.on_sheet, "title_block", None))
+            if getattr(self, "_linked", False):               # (0.667) the set's own and the linked blocks', together
+                menu.addSeparator()
+                menu.addAction(t("tree.export_with_links"), lambda: self._later(self.on_sheet, "export_with_links"))
+                menu.addAction(t("tree.print_with_links"), lambda: self._later(self.on_sheet, "print_with_links"))
+        elif key[0] == "linksheets":                          # (0.667) a linked block's sheets
+            menu.addAction(t("tree.export_linked"), lambda: self._later(self.on_sheet, "export_linked", key[1], None))
+            menu.addAction(t("tree.print_linked"), lambda: self._later(self.on_sheet, "print_linked", key[1], None))
+        elif key[0] == "linksheet":
+            menu.addAction(t("tree.open_linked_sheet"),
+                           lambda: self._later(self.on_sheet, "open_linked", key[1], key[2]))
+            menu.addAction(t("tree.export_sheet"), lambda: self._later(self.on_sheet, "export_linked", key[1], key[2]))
+            menu.addAction(t("tree.print_sheet"), lambda: self._later(self.on_sheet, "print_linked", key[1], key[2]))
         elif key[0] == "sheet":
             menu.addAction(t("tree.open_sheet"), lambda: self._later(self.on_sheet, "open", key[1]))
             menu.addAction(t("tree.export_sheet"), lambda: self._later(self.on_sheet, "export", key[1]))

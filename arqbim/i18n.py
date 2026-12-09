@@ -168,6 +168,38 @@ _STRINGS = {
                                  "The file was saved after it was read: press Read again."),
     "links.state_long.read": ("Lido como está gravado.", "Read as it is saved."),
     "links.reading": ("A ler os blocos vinculados ({f})…", "Reading the linked blocks ({f})…"),
+    # (0.667) the linked blocks' sheets in the set: listed in the navigator, looked at, exported, printed
+    "tree.linked_sheets": ("{name} — folhas do bloco ({n})", "{name} — the block's sheets ({n})"),
+    "tree.linked_sheets_tip": ("As folhas do bloco «{name}», como estão no ficheiro dele, com o prefixo do vínculo no "
+                               "número. Aqui veem-se, exportam-se e imprimem-se; alteram-se no ficheiro do bloco.",
+                               "The sheets of block “{name}”, as they are in its file, with the link's prefix in "
+                               "their numbers. Looked at, exported and printed here; changed in the block's file."),
+    "tree.linked_sheet_tip": ("Folha do bloco «{name}»: duplo clique para a ver. Altera-se no ficheiro do bloco.",
+                              "A sheet of block “{name}”: double-click to look at it. Changed in the block's file."),
+    "tree.open_linked_sheet": ("Ver a folha", "Look at the sheet"),
+    "tree.export_linked": ("Exportar as folhas deste bloco em PDF…", "Export this block's sheets as PDF…"),
+    "tree.print_linked": ("Imprimir as folhas deste bloco…", "Print this block's sheets…"),
+    "tree.export_with_links": ("Exportar todas, com as dos blocos, em PDF…",
+                               "Export all, with the blocks', as PDF…"),
+    "tree.print_with_links": ("Imprimir todas, com as dos blocos…", "Print all, with the blocks'…"),
+    "info.link_sheets_none": ("Nada a exportar: não há folhas com vistas.",
+                              "Nothing to export: there are no sheets with views."),
+    "lsheet.title": ("{sheet} — bloco «{block}» (só para ver)", "{sheet} — block “{block}” (to look at)"),
+    "lsheet.note": ("Esta folha é do bloco «{block}»: aqui vê-se, exporta-se e imprime-se. Para a alterar, use "
+                    "«Abrir o bloco»; depois de gravar o bloco, o conjunto mostra-a atualizada.",
+                    "This sheet is block “{block}”'s: here it is looked at, exported and printed. To change it, use "
+                    "“Open the block”; once the block is saved, the set shows it up to date."),
+    "lsheet.previous": ("‹ Anterior", "‹ Previous"),
+    "lsheet.next": ("Seguinte ›", "Next ›"),
+    "lsheet.export": ("Exportar em PDF…", "Export as PDF…"),
+    "lsheet.print": ("Imprimir…", "Print…"),
+    "links.brings": ("Trazer deste bloco:", "Bring from this block:"),
+    "links.brings.sheets": ("Folhas", "Sheets"),
+    "links.brings.sheets_tip": ("As folhas deste bloco aparecem no Navegador ▸ Folhas do conjunto, com o prefixo, "
+                                "para ver, exportar e imprimir.",
+                                "This block's sheets are listed in the set's Navigator ▸ Sheets, with the prefix, to "
+                                "look at, export and print."),
+    "cmd.link_brings": ("Mudar o que o bloco traz", "Change what the block brings"),
     # (0.648) Gerenciar ▸ Transferir normas do projeto
     "act.transfer_standards": ("Transferir normas do projeto…", "Transfer project standards…"),
     "rib.short.transfer_standards": ("Transferir normas", "Transfer standards"),

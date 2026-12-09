@@ -20,6 +20,8 @@ from ..model import project_links as links_model
 from ..model.document import LINKS_CHANGED, ProjectLinksChange
 from . import theme
 
+SHOWN_BRINGS = ("sheets",)        # (0.667) what a link may bring besides the model, as the dialog offers it
+
 
 class ProjectLinksDialog(QtWidgets.QDialog):
     def __init__(self, parent, doc):
@@ -64,6 +66,18 @@ class ProjectLinksDialog(QtWidgets.QDialog):
         self.pinned_box.setToolTip(t("links.pinned_tip"))
         self.pinned_box.toggled.connect(lambda on: self._set(locked=bool(on)))
         side.addRow(self.pinned_box)
+        # (0.667, the owner: «seria bom que o utilizador escolhesse se quer vincular tabelas existentes, folhas etc»)
+        # what comes from the block besides its model, ticked a link each
+        self.brings_boxes = {}
+        brings = QtWidgets.QHBoxLayout()
+        for what in SHOWN_BRINGS:
+            box = QtWidgets.QCheckBox(t("links.brings." + what))
+            box.setToolTip(t("links.brings.{}_tip".format(what)))
+            box.toggled.connect(lambda on, what=what: self._bring(what, bool(on)))
+            brings.addWidget(box)
+            self.brings_boxes[what] = box
+        brings.addStretch(1)
+        side.addRow(t("links.brings"), brings)
         top.addLayout(side, 1)
         layout.addLayout(top)
         self.file_label = QtWidgets.QLabel()
@@ -142,7 +156,8 @@ class ProjectLinksDialog(QtWidgets.QDialog):
     def _show_link(self):
         link = self.current()
         widgets = (self.name_edit, self.prefix_edit, *self.coords, self.angle_edit, self.shown_box, self.pinned_box,
-                   self.move_button, self.turn_button, self.reload_button, self.open_button, self.remove_button)
+                   self.move_button, self.turn_button, self.reload_button, self.open_button, self.remove_button,
+                   *self.brings_boxes.values())
         for w in widgets:
             w.setEnabled(link is not None)
         if link is None:
@@ -157,7 +172,8 @@ class ProjectLinksDialog(QtWidgets.QDialog):
         for edit, value in zip(self.coords, where):
             edit.setText(format_length(float(value), sep, decimals=3))
         self.angle_edit.setText(format_angle(float(link.angle), sep))
-        for w, value in ((self.shown_box, link.visible), (self.pinned_box, link.locked)):
+        for w, value in ((self.shown_box, link.visible), (self.pinned_box, link.locked),
+                         *((box, link.wants(what)) for what, box in self.brings_boxes.items())):
             b = QtCore.QSignalBlocker(w)
             w.setChecked(bool(value))
             del b
@@ -183,7 +199,7 @@ class ProjectLinksDialog(QtWidgets.QDialog):
         link = self.current()
         if link is None or all(getattr(link, k) == v for k, v in fields.items()):
             return False
-        if link.locked and not set(fields) <= {"locked", "visible", "name", "prefix"}:
+        if link.locked and not set(fields) <= {"locked", "visible", "name", "prefix", "brings"}:
             self.note.setText(t("err.link_locked", f=link.name))
             self._show_link()
             return False
@@ -191,6 +207,12 @@ class ProjectLinksDialog(QtWidgets.QDialog):
         self.note.setText("")
         self.refresh()
         return True
+
+    def _bring(self, what, on):
+        """(0.667) A link's «Folhas» (…) ticked or not: whether the set shows that of the block. One undo step."""
+        link = self.current()
+        if link is not None and link.wants(what) != on:
+            self._set(label=t("cmd.link_brings"), brings=dict(link.brings, **{what: on}))
 
     def _name_typed(self):
         link = self.current()

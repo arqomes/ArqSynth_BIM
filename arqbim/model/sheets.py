@@ -257,6 +257,9 @@ DEFAULT_ROWS = {
              {"h": 7.5, "cells": [["scale", 1.0], ["date", 1.0], ["number", 1.0]]}],
     "labels": {}}
 _COMPANY = {"data": None}                             # the company title block in use (use_company)
+# (0.667) in a page's title block texts: the company title block that draws that page (None: the program's) — pages
+# of several projects in one file (a set's own sheets and its linked blocks': model/link_sheets.py)
+PAGE_COMPANY = "_company"
 
 
 def is_field(name):

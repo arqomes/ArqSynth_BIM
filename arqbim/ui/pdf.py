@@ -1035,7 +1035,10 @@ def paint_sheet(painter, dpmm, size, block, placed, credit="", template="full", 
     texts: sheets.title_texts; the scale and the date are added here; 0.129: its template). size:
     (w, h) mm of the paper; dpmm: painter units per mm. credit: small, under the title block. (0.472) imports: the
     drawings from outside put on it (sheets.SheetImport). (0.473) title=False: the company's drawing left out (its
-    editor draws it over)."""
+    editor draws it over). (0.667) A page whose texts say whose company title block draws it (sheets.PAGE_COMPANY —
+    a linked block's sheet beside the set's own) is drawn with that one."""
+    if sheets_model.PAGE_COMPANY in block:
+        sheets_model.use_company(block[sheets_model.PAGE_COMPANY])
     paint_imports(painter, dpmm, imports)
     for drawing, frame, label in placed:
         if hasattr(drawing, "paper_size"):               # (a schedule's table, 0.132)
