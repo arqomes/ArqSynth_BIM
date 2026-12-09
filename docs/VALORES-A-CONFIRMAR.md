@@ -395,6 +395,17 @@ quais e eu mudo no programa.
 Escolhas do programa: a área do vão é a do vão inteiro (largura × altura do tipo); o número de janelas desconta a
 tolerância de área do perfil (5 % por omissão) antes de arredondar para cima; o norte é o do terreno da Concepção.
 
+### Portas e janelas postas à mão na tela (0.664; `core/concept/windows.py`, `ui/concept_canvas.py`)
+
+Escolhas do programa, não de nenhum regulamento. O que o arquiteto põe ou arrasta à mão só é desviado por estes mínimos (as distâncias de 0,40 m acima valem só para as janelas que o programa põe sozinho).
+
+| O quê | Valor |
+|---|---|
+| Do aro de uma janela à mão à face da parede que chega ao canto, no mínimo (`HAND_CORNER`) | 0,05 m |
+| Entre uma janela à mão e outra porta ou janela na mesma parede, no mínimo (`HAND_GAP`) | 0,10 m |
+| Salto ao arrastar uma porta ou uma janela (`OPENING_STEP`; Ctrl: sem saltos) | 0,05 m, a contar do início da parede |
+| Da porta ao canto da parede, no mínimo | a «folga da porta» do perfil (0,10 m) + meia espessura da parede exterior — como já era |
+
 ## 15. Concepção — laje de piso e pavimentos gerados (`arqbim/core/concept/floors.py`, `BY_USE`; `data.py`, `Profile`)
 
 **Não são valores de nenhum regulamento nem um dimensionamento estrutural**: são escolhas do programa para um

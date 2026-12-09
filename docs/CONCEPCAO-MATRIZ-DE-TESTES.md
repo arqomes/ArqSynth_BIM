@@ -1,7 +1,29 @@
-# Concepção — Matriz de testes (0.663.0, 2026-12-08)
+# Concepção — Matriz de testes (0.664.0, 2026-12-09)
 
-Tudo o que está nesta página foi **corrido de facto** nesta data, no WSL (Ubuntu 24.04, Python 3.12, a janela com
-`QT_QPA_PLATFORM=xcb`). Onde um critério não está coberto, está escrito. Nenhum número foi estimado.
+Tudo o que está nesta página foi **corrido de facto** na data de cada versão — até à 0.663 no WSL (Ubuntu 24.04,
+Python 3.12, a janela com `QT_QPA_PLATFORM=xcb`); na 0.664 os testes sem janela no Windows (Python 3.13) e a
+janela no WSL. Onde um critério não está coberto, está escrito. Nenhum número foi estimado.
+
+## Resultado das baterias — 0.664.0 (portas e janelas à mão, várias paredes, bloqueio do Windows)
+
+| Bateria | Onde correu | Resultado |
+|---|---|---|
+| Todos os testes automáticos do programa (`unittest discover`) | Windows, pasta de trabalho (com o trabalho por gravar de outra sessão), antes da correção do campo `window` → `pane` | **1711 testes, 0 falhas** (9 saltados), 1 314 s. 68 eram novos |
+| As baterias da Concepção e dos comandos, depois dessa correção (à mão 35, tela 22, núcleo de geometria 12, projeto, janelas, pavimentos, núcleo, comandos, MCP) | Windows, pasta de trabalho | **289 testes, 0 falhas**, 123 s |
+| A janela, só a Concepção (`concept_tab_flow`) | WSL, pasta de trabalho | **20 verificações, 0 falhas** (nova: `concepcao_portas_janelas_e_paredes_a_mao`). **À primeira corrida: 1 falha** — a tela tinha um campo `window` que tapava `QWidget.window()`; corrigido e repetido |
+| A janela, todos os percursos (`gui_smoke.py`) | — | **Não repetida nesta versão** (45 minutos). Mudou código comum (`IfcCommand.do`, as chamadas ao núcleo de geometria): coberto pelos testes sem janela, não pela janela |
+| «Verificar Windows» (`scripts/verificar_windows.py`) | Windows | passa (com «o motor de geometria (as formas de várias paredes de uma vez)») |
+
+### O que os testes novos cobrem (0.664)
+
+| Ficheiro | Testes | O quê |
+|---|---:|---|
+| `tests/test_concept_places.py` | 35 | janelas à mão (ficam onde foram postas; mínimos de 5 e 10 cm; a que se move cede; vão com o compartimento; o que deixa de caber é dito), portas (posição, parede, entrada noutra parede), os comandos novos e os seus erros, várias paredes com um tipo num passo, e no modelo: **o mesmo elemento movido** (mesmo GUID) |
+| `tests/test_concept_board.py` | 22 | a tela e a coluna com o rato, fora do ecrã: Shift + clique, retângulo, Ctrl+A, Todas / Exteriores / Interiores, arrastar porta e janela, ferramentas Porta e Janela, Delete, a página da janela, o tipo para todas com um Ctrl+Z; nenhum campo tapa uma função do Qt |
+| `tests/test_kernel.py` | 12 | o bloqueio **simulado**: repete só nesse erro, desiste ao fim das esperas, o comando falha por inteiro (nenhuma parede fica no IFC), a mensagem é a do texto em português, e a seguir funciona |
+| `tests/gui_smoke.py` `concept_tab_flow` | +1 | na janela real: porta arrastada 60 cm, janela arrastada 50 cm («Posta à mão»), 20 paredes interiores com um tipo num passo, «Gerar BIM» = 2 elementos atualizados, 0 novos, 0 removidos, os mesmos GUID; Ctrl+Z três vezes: tudo como estava |
+
+**Não coberto (0.664):** o bloqueio verdadeiro do Windows (não se reproduz a pedido); o cursor em forma de mão; «Ver no 3D» depois de mover (vê-se pelos GUID e pelas posições, não por imagem); a janela no Windows nativo; o desempenho não foi medido de novo (a geração não mudou; arrastar calcula as janelas de um compartimento a cada movimento do rato).
 
 ## Resultado das baterias — 0.663.0 (laje de piso e pavimentos)
 

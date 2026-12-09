@@ -195,6 +195,18 @@ para não refazer um canto já cheio); no passo 4b cada parede gerada (não as m
 regra (`set_wall_end`). Uma parede que a Concepção encurta e que tem portas ou janelas geradas que ficariam de fora
 solta-as primeiro (`release`) e elas voltam a ser feitas onde vão (D51).
 
+## 5c. Portas e janelas postas à mão, várias paredes (0.664)
+
+- **Janelas** (`core/concept/windows.py`): um compartimento com `window_manual` tem as janelas de `window_places` — `[[lado, fração 0…1]…]`, limpas por `data.clean_places`. `place(…, by_hand, moving)` põe-nas com `_by_hand`: cada uma no seu lado, o mais perto possível de onde foi posta, livre do canto (`HAND_CORNER`), das portas e das outras (`HAND_GAP`); `moving` diz qual está a ser arrastada (é posta por último: cede às outras). O que não tem parede fica por fazer e dá a ocorrência `window_place_lost`. Auxiliares: `side_line`, `side_of`, `place_of`, `places_now` (as janelas das regras como sítios à mão), `nearest_facade`, `settled` (o sítio onde ficou de facto).
+- **Portas** (`model/concept_bim.py`): `door_segs` (as paredes onde a porta de uma relação pode estar), `door_place` (a parede e a fração mais perto de um ponto), `door_seat` (usa `Relation.seg` enquanto essa parede existir; senão a mais comprida). `adopt` passa a ler também a parede de uma porta mudada no modelo.
+- **Comandos** (`model/concept_commands.py`): `concept.door.place {boundary, position}`, `concept.window.place {room, index?, x,y | side,t}`, `concept.window.remove {room, index}`, `concept.window.auto {uids}`; `concept.boundary.set` com `keys` e `kind: "keep"`; `concept.relation.update` com `seg`. Cada um é um passo de desfazer.
+- **Tela** (`ui/concept_canvas.py`): `_doors` (onde cada porta fica agora) e `_windows`; `_hit_opening` apanha a porta ou a janela antes da parede; arrastar mostra a tentativa (`_door_trial`, `_window_trial`) com as distâncias aos cantos (`_paint_clearances`) e só ao largar pede o comando; as ferramentas `door` e `window` mostram a pré-visualização (`_tool_preview`). A seleção passa a ter `boundaries` (várias paredes) e `pane` (a janela escolhida — não `window`: um campo com esse nome tapa `QWidget.window()` e a janela principal rebenta à primeira tecla). `walls(which)` / `select_walls` dão todas, as exteriores, as interiores.
+- **Identidades na geração:** as mesmas de antes (`<compartimento>#w<n>` e o uid da relação) — por isso uma porta ou janela mudada de sítio é **a mesma** no modelo, movida.
+
+### O núcleo de geometria e o Windows (`ifc/kernel.py`) — 0.664
+
+`kernel.call(fn)` envolve as três chamadas ao núcleo do IfcOpenShell (`geom.iterator`, `initialize`, `create_shape` em `ifc/model.py`): repete quando o erro diz que o Windows bloqueou uma biblioteca, e levanta `KernelBlocked` (código `kernel_blocked`, texto `lib.kernel_blocked`) quando o bloqueio se mantém. `kernel.warm()` (chamado em `app._read_ahead`) carrega as bibliotecas num processo à parte ao abrir. `IfcCommand.do` desfaz o passo do IFC quando as formas falham (`_back_out`), para o comando por nome poder dizer com verdade «o documento ficou como estava».
+
 ## 6. Interface (`ui/concept_mode.py`, `ui/concept_canvas.py`)
 
 O padrão do ArqSynth Presentation, sem refazer a janela:
@@ -210,6 +222,7 @@ O padrão do ArqSynth Presentation, sem refazer a janela:
     `commands.run(..., origin="manual")` — exatamente o que uma automação ou uma IA correria.
   - O que está por baixo do rato, onde um lado apanha o dos vizinhos e como estica uma pega vêm de
     `core/concept/sketching.py` (sem Qt, com testes próprios).
+  - (0.664) Portas e janelas arrastam-se ao longo das paredes (saltos de 5 cm; Ctrl: sem saltos); Shift + clique junta paredes; uma caixa sem nenhum compartimento inteiro lá dentro escolhe as paredes que cruza; Ctrl+A com uma parede escolhida escolhe todas.
   - Gestos: clique escolhe (Shift junta), arrastar move (Ctrl: sem apanhar os vizinhos), pegas esticam, caixa
     escolhe vários, roda do rato aproxima, botão do meio ou Alt+arrastar desloca, F enquadra, setas movem 10 cm
     (Shift: 1 cm), Delete apaga, Esc / botão direito volta a Selecionar.
@@ -222,11 +235,11 @@ O padrão do ArqSynth Presentation, sem refazer a janela:
   janela, a área de vão pretendida, os afastamentos e a orientação (0.662) —, um compartimento — com «Luz
   natural», o tipo, o número e a orientação das janelas e a linha «Janelas previstas» —; desde a 0.663 o perfil tem
   também **Laje de piso** e **Pavimento** com a nota «não é um dimensionamento estrutural», e o compartimento o seu
-  **Pavimento** e a linha «Pavimento previsto»; vários, uma relação, uma fronteira), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
+  **Pavimento** e a linha «Pavimento previsto»; vários, uma relação, uma fronteira — ou várias paredes, com os botões Todas / Exteriores / Interiores e o tipo de parede para todas (0.664) —, uma janela (0.664: de que compartimento, virada para onde, à mão ou automática, Ver o compartimento, Repor as janelas automáticas, Apagar)), a lista da validação (um clique mostra onde) e a lista dos elementos gerados
   com o seu estado (associado, alterado à mão, bloqueado, independente, apagado no modelo) e os botões Bloquear,
   Independente, Associar e Desligar.
 - **Barra de parâmetros** (`ConceptMode.context_items`): Selecionar, Compartimento, Forma livre, Relação (com o
-  tipo), Terreno · Regularizar, Validar, Gerar BIM · Ver no 3D · Mais (Gerar só a seleção, Atualizar a partir do
+  tipo), Porta e Janela (0.664), Terreno · Regularizar, Validar, Gerar BIM · Ver no 3D · Mais (Gerar só a seleção, Atualizar a partir do
   BIM, variantes, enquadrar, mostrar relações / grelha, exemplo T3, limpar).
 - **Rodapé**: compartimentos e área bruta, área útil pretendida, quantos por regularizar, erros e avisos, geração
   n.º e elementos gerados.

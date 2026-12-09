@@ -3181,6 +3181,98 @@ _STRINGS = {
                                       "altura da parede ({expected} {unit}) — fica sem janelas.",
                                       "{rooms}: the window “{note}” (sill + height = {found} {unit}) does not fit "
                                       "the wall's height ({expected} {unit}) — it gets no windows."),
+    # ---- (0.664) portas e janelas postas à mão na tela; várias paredes escolhidas de uma vez
+    "concept.issue.window_place_lost": ("{rooms}: {found} das {expected} janela(s) postas à mão têm parede onde "
+                                        "ficar — as outras ficaram sem parede exterior livre nesse lado e não são "
+                                        "feitas. Arraste-as para outra parede ou apague-as.",
+                                        "{rooms}: {found} of the {expected} window(s) put by hand have a wall to be "
+                                        "in — the others were left with no free outside wall on that side and are "
+                                        "not made. Drag them to another wall or delete them."),
+    "concept.err.door_no_wall": ("Aí não há parede para uma porta: clique numa parede entre dois compartimentos, ou "
+                                 "numa parede exterior.",
+                                 "There is no wall for a door there: click a wall between two rooms, or an outside "
+                                 "wall."),
+    "concept.err.window_no_facade": ("«{name}» não tem parede para o exterior (ou ainda não foi regularizado): não "
+                                     "pode ter janelas.",
+                                     "“{name}” has no wall to the outside (or is not regular yet): it cannot have "
+                                     "windows."),
+    "concept.err.window_no_type": ("Não há tipo de janela escolhido: escolha um no Perfil de geração (sem nada "
+                                   "escolhido na tela) ou no compartimento.",
+                                   "No window type is chosen: choose one in the generation profile (with nothing "
+                                   "chosen on the board) or in the room."),
+    "concept.err.window_no_room": ("«{name}»: nessa parede não cabe a janela (cantos, portas e as outras janelas "
+                                   "ocupam o comprimento).",
+                                   "“{name}”: the window does not fit in that wall (corners, doors and the other "
+                                   "windows take up its length)."),
+    "concept.err.window_too_many": ("Este compartimento já tem janelas de mais.", "This room has too many windows."),
+    "concept.err.no_window": ("Essa janela já não existe.", "That window is no longer there."),
+    "concept.hint.door": ("Porta: clique numa parede — entre dois compartimentos, ou numa parede exterior para a "
+                          "entrada. A porta que já exista entre os dois vem para aí. Ctrl: sem saltos de 5 cm. Esc "
+                          "termina.",
+                          "Door: click a wall — between two rooms, or an outside wall for the way in. The door "
+                          "the two already have comes there. Ctrl: no 5 cm steps. Esc ends."),
+    "concept.hint.window": ("Janela: clique numa parede exterior, onde quer a janela (pode pôr várias). Ctrl: sem "
+                            "saltos de 5 cm. Esc termina.",
+                            "Window: click an outside wall where you want the window (you can put several). Ctrl: "
+                            "no 5 cm steps. Esc ends."),
+    "concept.hint.door_nowhere": ("Aí não cabe uma porta: clique em cima de uma parede com comprimento para ela.",
+                                  "A door does not fit there: click on a wall long enough for it."),
+    "concept.hint.window_nowhere": ("Aí não cabe uma janela: clique em cima de uma parede exterior de um "
+                                    "compartimento.",
+                                    "A window does not fit there: click on an outside wall of a room."),
+    "concept.tool.door": ("Porta", "Door"),
+    "concept.tool.window": ("Janela", "Window"),
+    "concept.tool_tip.door": ("Pôr uma porta: clicar na parede, no sítio onde a quer. Depois arrasta-se ao longo da "
+                              "parede com «Selecionar».",
+                              "Put a door: click the wall where you want it. Afterwards it is dragged along the "
+                              "wall with “Select”."),
+    "concept.tool_tip.window": ("Pôr uma janela: clicar numa parede exterior, no sítio onde a quer. Depois "
+                                "arrasta-se ao longo da parede com «Selecionar».",
+                                "Put a window: click an outside wall where you want it. Afterwards it is dragged "
+                                "along the wall with “Select”."),
+    "concept.ui.walls.pick": ("Escolher", "Choose"),
+    "concept.ui.walls.all": ("Todas", "All"),
+    "concept.ui.walls.exterior": ("Exteriores", "Outside"),
+    "concept.ui.walls.interior": ("Interiores", "Inside"),
+    "concept.ui.walls_tip.all": ("Escolher todas as paredes da planta de uma vez (também: Ctrl+A com uma parede "
+                                 "escolhida).",
+                                 "Choose every wall of the plan at once (also: Ctrl+A with a wall chosen)."),
+    "concept.ui.walls_tip.exterior": ("Escolher todas as paredes exteriores.", "Choose every outside wall."),
+    "concept.ui.walls_tip.interior": ("Escolher todas as paredes interiores.", "Choose every inside wall."),
+    "concept.ui.n_walls": ("{n} paredes escolhidas — {length} m no total", "{n} walls chosen — {length} m in all"),
+    "concept.ui.walls_info": ("O tipo de parede que escolher aqui fica em todas as paredes escolhidas.",
+                              "The wall type chosen here is given to every wall chosen."),
+    "concept.ui.walls_how": ("Para várias paredes de uma vez: Shift + clique noutras paredes, ou os botões «Todas», "
+                             "«Exteriores» e «Interiores» acima.",
+                             "For several walls at once: Shift + click other walls, or the “All”, “Outside” and "
+                             "“Inside” buttons above."),
+    "concept.ui.window": ("Janela", "Window"),
+    "concept.ui.window.title": ("{room} — janela {n}", "{room} — window {n}"),
+    "concept.ui.window.facing": ("Virada a: {wind}", "Facing: {wind}"),
+    "concept.ui.window.by_hand": ("Posta à mão: fica onde a pôs.", "Put by hand: it stays where you put it."),
+    "concept.ui.window.by_rule": ("Posição automática (pelas regras do perfil).",
+                                  "Automatic position (by the profile's rules)."),
+    "concept.ui.window.how": ("Arraste-a na tela ao longo da parede, ou para outra parede exterior do mesmo "
+                              "compartimento. Delete apaga-a. O botão «Janela» da barra põe mais.",
+                              "Drag it on the board along the wall, or to another outside wall of the same room. "
+                              "Delete removes it. The “Window” button on the bar puts more."),
+    "concept.ui.window.room": ("Ver o compartimento", "See the room"),
+    "concept.ui.window.room_tip": ("Escolher o compartimento desta janela: o tipo de janela escolhe-se lá.",
+                                   "Choose this window's room: the window type is chosen there."),
+    "concept.ui.window.auto": ("Repor as janelas automáticas", "Automatic windows again"),
+    "concept.ui.window.auto_tip": ("Esquecer as posições postas à mão neste compartimento: as janelas voltam a ser "
+                                   "postas pelas regras do perfil.",
+                                   "Forget the places put by hand in this room: its windows are placed by the "
+                                   "profile's rules again."),
+    "concept.ui.window.remove": ("Apagar esta janela", "Delete this window"),
+    "concept.ui.rel.drag": ("Na tela, arraste a porta ao longo da parede (a entrada pode ir para outra parede "
+                            "exterior do compartimento).",
+                            "On the board, drag the door along its wall (the way in may go to another outside wall "
+                            "of the room)."),
+    "concept.ui.room.windows_by_hand": ("Janelas postas à mão: {n}. Arraste-as na tela; o botão «Janela» da barra "
+                                        "põe mais.",
+                                        "Windows put by hand: {n}. Drag them on the board; the “Window” button on "
+                                        "the bar puts more."),
     # ---- (0.663) laje de piso e pavimentos gerados pela Concepção: elementos para continuar a trabalhar, não um
     # dimensionamento
     "concept.kind.slab": ("laje de piso", "floor slab"),
@@ -3202,10 +3294,11 @@ _STRINGS = {
                             "Start here: pick a room in the list on the left and click on the board where you want "
                             "it, or use “Room” on the bar above to draw it.\n“More ▸ Example: T3 house” shows a "
                             "complete example."),
-    "concept.hint.select": ("Clique para escolher (Shift junta); arraste para mover; puxe as pegas para redimensionar. "
-                            "Roda do rato: zoom. Botão do meio: deslocar a tela. F: enquadrar tudo.",
-                            "Click to choose (Shift adds); drag to move; pull the handles to resize. Wheel: zoom. "
-                            "Middle button: pan the board. F: frame everything."),
+    "concept.hint.select": ("Clique para escolher (Shift junta — também paredes); arraste para mover; puxe as pegas "
+                            "para redimensionar. Portas e janelas: arraste-as ao longo da parede. Roda: zoom. Botão "
+                            "do meio: deslocar. F: enquadrar.",
+                            "Click to choose (Shift adds — walls too); drag to move; pull the handles to resize. "
+                            "Doors and windows: drag them along the wall. Wheel: zoom. Middle button: pan. F: frame."),
     "concept.hint.room": ("Compartimento: arraste um retângulo na tela, ou clique para um de 12 m². Esc termina.",
                           "Room: drag a rectangle on the board, or click for one of 12 m². Esc ends."),
     "concept.hint.free": ("Forma livre: desenhe o contorno do compartimento sem levantar o botão e feche-o perto do "
@@ -3412,13 +3505,17 @@ _STRINGS = {
                                             "area (0: one window a room). A design starting point, not a check of "
                                             "regulations."),
     "concept.ui.profile_tip.window_corner": ("Distância mínima do aro da janela à parede que chega ao canto do "
-                                             "compartimento.",
+                                             "compartimento. Vale para as janelas postas pelo programa: as que "
+                                             "puser ou arrastar à mão na tela ficam onde as deixar.",
                                              "The least distance from the window's frame to the wall across at the "
-                                             "room's corner."),
+                                             "room's corner. For the windows the program places: those you put or "
+                                             "drag by hand on the board stay where you leave them."),
     "concept.ui.profile_tip.window_gap": ("Distância mínima entre duas janelas e entre uma janela e uma porta na "
-                                          "mesma parede.",
+                                          "mesma parede. Vale para as janelas postas pelo programa: as que puser "
+                                          "ou arrastar à mão na tela só guardam 10 cm das outras.",
                                           "The least distance between two windows, and between a window and a door "
-                                          "in the same wall."),
+                                          "in the same wall. For the windows the program places: those you put or "
+                                          "drag by hand on the board keep only 10 cm from the others."),
     "concept.ui.profile_tip.window_orientation": ("A fachada onde as janelas vão primeiro, quando o compartimento não "
                                                   "diz outra. Conta com o norte indicado abaixo.",
                                                   "The façade windows go to first, when the room does not say "
@@ -3492,6 +3589,7 @@ _STRINGS = {
                                "Not met: asked {expected} {unit}, there is {found} {unit}."),
     "concept.ui.bkind.auto": ("Automático", "Automatic"),
     "concept.ui.bkind.wall": ("Parede", "Wall"),
+    "concept.ui.bkind.door": ("Parede com porta", "Wall with a door"),
     "concept.ui.bkind.virtual": ("Espaço aberto (sem parede)", "Open space (no wall)"),
     "concept.ui.wall_type": ("Tipo de parede", "Wall type"),
     "concept.ui.wall_type_profile": ("O do perfil de geração", "The generation profile's"),
@@ -3536,8 +3634,10 @@ _STRINGS = {
     "concept.tool.free": ("Forma livre", "Free shape"),
     "concept.tool.relation": ("Relação", "Relation"),
     "concept.tool.site": ("Terreno", "Site"),
-    "concept.tool_tip.select": ("Escolher, mover e redimensionar compartimentos; escolher relações e fronteiras.",
-                                "Choose, move and resize rooms; choose relations and boundaries."),
+    "concept.tool_tip.select": ("Escolher, mover e redimensionar compartimentos; escolher relações e paredes (Shift: "
+                                "várias); arrastar portas e janelas ao longo das paredes.",
+                                "Choose, move and resize rooms; choose relations and walls (Shift: several); drag "
+                                "doors and windows along the walls."),
     "concept.tool_tip.room": ("Desenhar um compartimento: arrastar um retângulo, ou clicar para um de 12 m².",
                               "Draw a room: drag a rectangle, or click for one of 12 m²."),
     "concept.tool_tip.free": ("Desenhar um compartimento à mão livre; ao regularizar passa a retângulo.",
@@ -9378,6 +9478,13 @@ _STRINGS = {
                     "biblioteca {lib}. Para usar, abra o programa pelo «ArqSynth BIM.bat» (Linux do Windows).",
                     "{what} does not work when opened on Windows: Windows' Smart App Control blocks the {lib} "
                     "library. To use it, open the program by «ArqSynth BIM.bat» (the Linux of Windows)."),
+    "lib.kernel_blocked": ("O Windows (Smart App Control) bloqueou uma biblioteca de geometria do programa. Nada foi "
+                           "alterado no projeto. Repita o comando daqui a uns segundos — costuma passar à segunda. "
+                           "Se continuar, feche o programa e abra-o pelo «ArqSynth BIM.bat» (Linux do Windows).",
+                           "Windows (Smart App Control) blocked a geometry library of the program. Nothing was "
+                           "changed in the project. Repeat the command in a few seconds — it usually goes through "
+                           "the second time. If it goes on, close the program and open it by «ArqSynth BIM.bat» "
+                           "(the Linux of Windows)."),
     "lib.missing": ("{what} precisa da biblioteca {lib}, que não está instalada.",
                     "{what} needs the {lib} library, which is not installed."),
     "lib.checking": ("A ver se o render realista pode correr neste arranque…",

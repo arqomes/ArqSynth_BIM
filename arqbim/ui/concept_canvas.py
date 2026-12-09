@@ -11,12 +11,16 @@ import math
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+import dataclasses
+
 from ..core.concept import sketching, topology, validate
-from ..core.concept.data import EXTERIOR
+from ..core.concept import windows as windows_core
+from ..core.concept.data import EXTERIOR, Relation, clean_places
 from ..i18n import decimal_sep, t
 from . import theme
 
-TOOLS = ("select", "room", "free", "relation", "site")
+TOOLS = ("select", "room", "free", "relation", "door", "window", "site")
+OPENING_STEP = 0.05     # m: a door or a window dragged along its wall goes by this much (Ctrl: freely)
 HANDLE_PX = 7           # half the side of a handle, on the screen
 CATCH_PX = 9            # how near (on the screen) a side catches another, a click finds a line
 MOVE_PX = 4             # a press that moves less than this is a click
@@ -30,7 +34,8 @@ def number(value, places=2):
 
 
 class ConceptCanvas(QtWidgets.QWidget):
-    """The board. selection: {"rooms": [uid], "relation": uid or "", "boundary": Segment.uid or ""}."""
+    """The board. selection: {"rooms": [uid], "relation": uid or "", "boundary": Segment.uid or "" (the first of
+    "boundaries": the walls chosen together, 0.664), "window": a window's source («room#w0») or ""}."""
 
     selection_changed = QtCore.Signal()
     asked = QtCore.Signal(str, dict)            # a command to run: (id, params)
@@ -53,7 +58,10 @@ class ConceptCanvas(QtWidgets.QWidget):
         self.template = ""                      # a library template in hand: the next click places it
         self.rooms = []                         # the rooms chosen (uids, the first chosen first)
         self.relation = ""
-        self.boundary = ""
+        self.boundaries = []                    # (0.664) the pieces of boundary chosen (Segment.uid), the first first
+        self.pane = ""                        # (0.664) the window chosen: its source («room#w0»)
+        self._doors = {}                        # relation uid -> (Segment, width, middle along it) of its door now
+        self._preview = None                    # the door / window tool: what a click here would make
         self.issues = []                        # validate.Issue, as the mode last worked them out
         self.states = {}                        # room uid -> the gravest state of what was generated from it
         self.show_relations = True
@@ -78,10 +86,22 @@ class ConceptCanvas(QtWidgets.QWidget):
     def concept(self):
         return self.doc.concept
 
+    @property
+    def boundary(self):
+        """The piece of boundary chosen — the first, when several are (`boundaries`)."""
+        return self.boundaries[0] if self.boundaries else ""
+
+    @boundary.setter
+    def boundary(self, uid):
+        self.boundaries = [uid] if uid else []
+
+    def _chosen(self):
+        return (list(self.rooms), self.relation, list(self.boundaries), self.pane)
+
     def refresh(self):
         """The Concept changed: what was chosen and is gone is let go, the boundaries are found again."""
         concept = self.concept
-        before = (list(self.rooms), self.relation, self.boundary)
+        before = self._chosen()
         self.rooms = [u for u in self.rooms if u in concept.spaces]
         if self.relation not in concept.relations:
             self.relation = ""
@@ -89,17 +109,37 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._topo = topology.build(boxes) if boxes else None
         self._kinds = sketching.boundary_kinds(concept, self._topo) if self._topo is not None else {}
         self._windows = self._planned_windows()
+        self._doors = self._planned_doors()
         self._floors = None                     # (0.663) worked out when first asked for (floor_of)
         self._net = self._clear_areas(boxes)
-        if self.boundary and (self._topo is None or self._topo.segment(self.boundary) is None):
-            self.boundary = ""
+        self._preview = None
+        self.boundaries = [u for u in self.boundaries if self._topo is not None
+                           and self._topo.segment(u) is not None]
+        if self.pane and self.pane not in {w.source for w in self._windows}:
+            self.pane = ""
         if self._pending not in concept.spaces:
             self._pending = ""
         if not self._fitted and concept.spaces and self.width() > 10:
             self.fit()
-        if before != (self.rooms, self.relation, self.boundary):
+        if before != self._chosen():
             self.selection_changed.emit()
         self.update()
+
+    def _planned_doors(self):
+        """(0.664) {relation uid: (its boundary, its width, its middle along it)} of the doors as the generation
+        will put them now — what is drawn, and what the mouse takes hold of."""
+        if self._topo is None:
+            return {}
+        from ..model import concept_bim
+        out = {}
+        for rel in self.concept.relations.values():
+            try:
+                seat = concept_bim.door_seat(self.concept, self._topo, rel)
+            except Exception:                           # noqa: BLE001 (not drawn rather than the board not shown)
+                seat = None
+            if seat is not None and seat[3] is not None:
+                out[rel.uid] = (seat[0], float(seat[2]), float(seat[3]))
+        return out
 
     def _planned_windows(self):
         """Where the windows of the regular rooms would go now, as the generation will put them."""
@@ -223,16 +263,66 @@ class ConceptCanvas(QtWidgets.QWidget):
     # ------------------------------------------------------------ what is chosen
 
     def selection(self):
-        return {"rooms": list(self.rooms), "relation": self.relation, "boundary": self.boundary}
+        return {"rooms": list(self.rooms), "relation": self.relation, "boundary": self.boundary,
+                "boundaries": list(self.boundaries), "window": self.pane}
 
     def segment(self):
         """The piece of boundary chosen (a topology.Segment), or None."""
         return self._topo.segment(self.boundary) if self.boundary and self._topo is not None else None
 
+    def segments(self):
+        """(0.664) Every piece of boundary chosen (topology.Segment), the first chosen first."""
+        if self._topo is None:
+            return []
+        return [s for s in (self._topo.segment(u) for u in self.boundaries) if s is not None]
+
     def boundary_key(self):
         """The chosen boundary's key — what a rule is kept under (a side in several pieces has one key)."""
         seg = self.segment()
         return seg.key if seg is not None else ""
+
+    def boundary_keys(self, walls_only=False):
+        """(0.664) The keys of the boundaries chosen, each once (walls_only: of those that are walls now)."""
+        out = []
+        for seg in self.segments():
+            if walls_only and not topology.is_wall(self.kind_of(seg)[0]):
+                continue
+            if seg.key not in out:
+                out.append(seg.key)
+        return out
+
+    def is_outside(self, seg):
+        """Whether a piece of boundary is an outside wall's: the outside, or an outdoor space, on one of its
+        sides."""
+        spaces = self.concept.spaces
+        return sum(1 for u in (seg.a, seg.b) if u != EXTERIOR and u in spaces and not spaces[u].exterior) < 2
+
+    def walls(self, which="all"):
+        """(0.664) The pieces of boundary that are walls now: "all", the "exterior" ones, the "interior" ones, or
+        those "like" the first one chosen (outside or inside, as it is)."""
+        if self._topo is None:
+            return []
+        if which == "like":
+            first = self.segment()
+            if first is None:
+                return []
+            which = "exterior" if self.is_outside(first) else "interior"
+        out = []
+        for seg in self._topo.segments:
+            if not topology.is_wall(self.kind_of(seg)[0]):
+                continue
+            if which == "all" or (which == "exterior") == self.is_outside(seg):
+                out.append(seg.uid)
+        return out
+
+    def select_walls(self, which="all"):
+        """(0.664) Every wall chosen at once (all, the outside ones, the inside ones): to give them one type."""
+        self.select(boundaries=self.walls(which))
+        self.setFocus()
+
+    def window_chosen(self):
+        """(0.664) The window chosen (core.concept.windows.Window), or None."""
+        return next((w for w in self._windows if w.source == self.pane), None) if self.pane else None
 
     def kind_of(self, seg):
         """(kind, wall type) of a piece of boundary, as the generation will read it."""
@@ -253,10 +343,13 @@ class ConceptCanvas(QtWidgets.QWidget):
         from ..model import concept_bim
         return concept_bim.door_width_of(self.concept)
 
-    def select(self, rooms=(), relation="", boundary=""):
-        new = ([u for u in rooms if u in self.concept.spaces], relation or "", boundary or "")
-        if new != (self.rooms, self.relation, self.boundary):
-            self.rooms, self.relation, self.boundary = new
+    def select(self, rooms=(), relation="", boundary="", boundaries=None, window=""):
+        """What is chosen from now on: rooms, or a relation, or boundaries (one, or several: `boundaries`), or a
+        window — whatever is not said is let go."""
+        walls = list(dict.fromkeys(boundaries)) if boundaries is not None else ([boundary] if boundary else [])
+        new = ([u for u in rooms if u in self.concept.spaces], relation or "", walls, window or "")
+        if new != self._chosen():
+            self.rooms, self.relation, self.boundaries, self.pane = new
             self.selection_changed.emit()
             self.update()
 
@@ -264,6 +357,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         if tool not in TOOLS:
             tool = "select"
         self.tool, self.template, self._pending, self._drag = tool, template or "", "", None
+        self._preview = None
         self.setCursor(QtCore.Qt.CursorShape.ArrowCursor if tool == "select" else QtCore.Qt.CursorShape.CrossCursor)
         self.tool_changed.emit(tool)
         self.hint.emit(self._tool_hint())
@@ -291,6 +385,9 @@ class ConceptCanvas(QtWidgets.QWidget):
             name = sketching.handle_at(space.box(), x, y, HANDLE_PX * 1.3 / self.scale)
             if name and not space.locked:
                 return ("handle", space.uid, name)
+        opening = self._hit_opening(x, y)               # (0.664) a door or a window: taken hold of before its wall
+        if opening is not None:
+            return opening
         if self._topo is not None:
             seg = sketching.hit_boundary(self._topo, x, y, self._catch() * 0.6)
             if seg is not None:
@@ -302,6 +399,132 @@ class ConceptCanvas(QtWidgets.QWidget):
                 return ("relation", rel)
         room = sketching.hit_room(concept, x, y)
         return ("room", room) if room else None
+
+    # (0.664) doors and windows on the board: found under the mouse, dragged along their walls, put with a click
+
+    def _wall_half(self, seg_uid):
+        from ..model import concept_bim
+        return float(concept_bim.thickness_of(self._kinds.get(seg_uid, ("wall", ""))[1]) or 0.0) / 2.0
+
+    def _hit_opening(self, x, y):
+        """("door", relation uid) | ("window", source) of the door or window under a point, or None."""
+        if self._topo is None:
+            return None
+        tol = self._catch() * 0.7
+        items = [("door", uid, seg.orient, seg.c, centre, width, seg.uid)
+                 for uid, (seg, width, centre) in self._doors.items()]
+        items += [("window", w.source, w.orient, w.c, w.centre, w.width, w.seg) for w in self._windows]
+        best = None
+        for kind, key, orient, c, centre, width, seg_uid in items:
+            along, across = (y, x) if orient == "v" else (x, y)
+            if abs(along - centre) > width / 2.0 + tol * 0.3:
+                continue
+            if abs(across - c) > max(self._wall_half(seg_uid), tol):
+                continue
+            rank = (round(abs(across - c), 6), round(abs(along - centre), 6), key)
+            if best is None or rank < best[0]:
+                best = (rank, (kind, key))
+        return best[1] if best is not None else None
+
+    @staticmethod
+    def _stepped(seg, along, free):
+        """A place along a wall brought to a round distance from its start (free: as it is), inside the wall."""
+        if not free:
+            along = seg.lo + round((along - seg.lo) / OPENING_STEP) * OPENING_STEP
+        return min(max(along, seg.lo), seg.hi)
+
+    def _door_trial(self, rel, x, y, free=False):
+        """Where the door of a relation would stand were it put at a point: {"seg", "position", "seat": (boundary,
+        width, middle)} — the wall of it nearest the point —, or None."""
+        from ..model import concept_bim
+        found = concept_bim.door_place(self.concept, self._topo, rel, x, y)
+        if found is None:
+            return None
+        seg = found[0]
+        along = self._stepped(seg, seg.lo + found[1] * seg.length, free)
+        position = round((along - seg.lo) / seg.length, 6) if seg.length > 1e-9 else 0.5
+        seat = concept_bim.door_seat(self.concept, self._topo, dataclasses.replace(rel, seg=seg.uid,
+                                                                                    position=position))
+        if seat is None or seat[3] is None:
+            return None
+        return {"seg": seg.uid, "position": position, "seat": (seat[0], float(seat[2]), float(seat[3]))}
+
+    def _window_places(self, uid):
+        """A room's windows as places put by hand: its own, else those the rules give it now."""
+        space = self.concept.spaces[uid]
+        if space.window_manual:
+            return clean_places(space.window_places)
+        return windows_core.places_now(self.concept, self._topo, self._windows, uid)
+
+    def _window_trial(self, uid, index, x, y, free=False):
+        """Where a room's windows would stand were one of them (`index`; None: one more) put at a point:
+        {"room", "index", "place": [side, t], "windows": every window of the plan then, "at": the point on the
+        wall}, or None when the room has no wall to the outside."""
+        from ..model import concept_bim
+        space = self.concept.spaces.get(uid)
+        if space is None or space.exterior or self._topo is None:
+            return None
+        found = windows_core.nearest_facade(self.concept, self._topo, uid, x, y)
+        if found is None:
+            return None
+        seg = found[0]
+        along = self._stepped(seg, found[1], free)
+        place = windows_core.place_of(space, seg, along)
+        places = self._window_places(uid)
+        if index is None:
+            places, index = places + [place], len(places)
+        elif index < len(places):
+            places[index] = place
+        else:
+            return None
+        try:                                            # (it gives way to the room's others: they stay where they are)
+            windows = concept_bim.windows_of(self.concept, self._topo, by_hand={uid: places},
+                                             moving={uid: index})[0]
+        except Exception:                               # noqa: BLE001 (not shown rather than the drag broken)
+            return None
+        place = windows_core.settled(self.concept, self._topo, windows, uid, index)
+        if place is None:                               # (no room for it on that wall)
+            return None
+        return {"room": uid, "index": index, "place": place, "windows": windows}
+
+    def _wall_room(self, seg):
+        """The indoor room a wall to the outside belongs to (whose window a click on it makes), or None."""
+        for uid in (seg.a, seg.b):
+            space = self.concept.spaces.get(uid) if uid != EXTERIOR else None
+            if space is not None and not space.exterior and any(
+                    s.uid == seg.uid for s in windows_core.facades(self.concept, self._topo, uid)):
+                return uid
+        return None
+
+    def _tool_preview(self, x, y, free=False):
+        """The door / window tool: what a click at a point would make — {"kind": "door", "boundary", "position",
+        "seat"} or {"kind": "window", "room", "place", "windows", "at"} —, or None away from a wall that takes
+        one."""
+        if self._topo is None:
+            return None
+        seg = sketching.hit_boundary(self._topo, x, y, self._catch() * 1.6)
+        if seg is None or not topology.is_wall(self.kind_of(seg)[0]):
+            return None
+        if self.tool == "window":
+            uid = self._wall_room(seg)
+            trial = self._window_trial(uid, None, x, y, free) if uid else None
+            return dict(trial, kind="window") if trial is not None else None
+        rooms = [u for u in (seg.a, seg.b) if u != EXTERIOR]
+        indoor = [u for u in rooms if not self.concept.spaces[u].exterior]
+        if not indoor:
+            return None
+        a = indoor[0]
+        b = next((u for u in rooms if u != a), EXTERIOR)
+        rel = topology.access_between(self.concept, a, b) or Relation(a=a, b=b, kind="access")
+        along = self._stepped(seg, y if seg.orient == "v" else x, free)
+        position = round((along - seg.lo) / seg.length, 6) if seg.length > 1e-9 else 0.5
+        from ..model import concept_bim
+        seat = concept_bim.door_seat(self.concept, self._topo, dataclasses.replace(
+            rel, seg=seg.uid, position=position, access="door"))
+        if seat is None or seat[3] is None or seat[0].uid != seg.uid:
+            return None
+        return {"kind": "door", "boundary": seg.uid, "position": position,
+                "seat": (seat[0], float(seat[2]), float(seat[3]))}
 
     def _near_marker(self, rel_uid, x, y):
         ends = sketching.relation_ends(self.concept, self.concept.relations[rel_uid])
@@ -328,7 +551,8 @@ class ConceptCanvas(QtWidgets.QWidget):
         x, y = self.to_plan(pos)
         self._press = {"pos": pos, "plan": (x, y), "under": self._under(pos),
                        "add": bool(event.modifiers() & (QtCore.Qt.KeyboardModifier.ShiftModifier
-                                                        | QtCore.Qt.KeyboardModifier.ControlModifier))}
+                                                        | QtCore.Qt.KeyboardModifier.ControlModifier)),
+                       "free": bool(event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier)}
         if self.template:
             return
         if self.tool in ("room", "site"):
@@ -354,6 +578,9 @@ class ConceptCanvas(QtWidgets.QWidget):
                 self.update()
             if self.template or self.tool != "select":
                 self._hover_point = (x, y)
+                if self.tool in ("door", "window") and not self.template:   # (0.664) what a click here would make
+                    self._preview = self._tool_preview(
+                        x, y, bool(event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier))
                 self.update()
             return
         moved = (pos - self._press["pos"]).manhattanLength() >= MOVE_PX
@@ -381,10 +608,28 @@ class ConceptCanvas(QtWidgets.QWidget):
                 drag["points"].append((x, y))
         elif kind == "box":
             drag["to"] = (x, y)
+        elif kind == "door":                            # (0.664) along its wall — or to another wall of its rooms
+            rel = self.concept.relations.get(drag["uid"])
+            free = bool(event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier)
+            drag["trial"] = self._door_trial(rel, x, y, free) if rel is not None else None
+        elif kind == "window":                          # (0.664) along its room's walls to the outside
+            free = bool(event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier)
+            drag["trial"] = self._window_trial(drag["room"], drag["index"], x, y, free)
         self.update()
 
     def _start_drag(self):
         under = self._press["under"]
+        if under is not None and under[0] == "door":
+            if under[1] not in self.concept.relations:
+                return {"kind": "none"}
+            self.select(relation=under[1])
+            return {"kind": "door", "uid": under[1], "trial": None}
+        if under is not None and under[0] == "window":
+            room, _sep, index = under[1].partition("#w")
+            if room not in self.concept.spaces or not index.isdigit():
+                return {"kind": "none"}
+            self.select(window=under[1])
+            return {"kind": "window", "room": room, "index": int(index), "trial": None}
         if under is None or under[0] in ("relation", "boundary"):
             # (a press on a room's very edge finds its boundary: dragged, it is still the room that moves)
             room = sketching.hit_room(self.concept, *self._press["plan"])
@@ -450,8 +695,42 @@ class ConceptCanvas(QtWidgets.QWidget):
         elif drag["kind"] == "box":
             (x0, y0), (x1, y1) = drag["from"], drag["to"]
             found = sketching.rooms_in(self.concept, x0, y0, x1, y1)
-            self.select(self.rooms + [u for u in found if u not in self.rooms] if press["add"] else found)
+            walls = [] if found else self._walls_in(x0, y0, x1, y1)
+            if walls:                                   # (0.664) no room wholly inside: the walls it crosses
+                self.select(boundaries=self.boundaries + walls if press["add"] else walls)
+            else:
+                self.select(self.rooms + [u for u in found if u not in self.rooms] if press["add"] else found)
+        elif drag["kind"] == "door":
+            trial, now = drag.get("trial"), self._doors.get(drag["uid"])
+            if trial is not None and (now is None or now[0].uid != trial["seat"][0].uid
+                                      or abs(now[2] - trial["seat"][2]) > 1e-4):
+                self.asked.emit("concept.relation.update", {"uid": drag["uid"], "seg": trial["seg"],
+                                                            "position": trial["position"]})
+        elif drag["kind"] == "window":
+            trial = drag.get("trial")
+            if trial is not None:
+                source = "{}#w{}".format(trial["room"], trial["index"])
+                now = next((w for w in self._windows if w.source == source), None)
+                new = next((w for w in trial["windows"] if w.source == source), None)
+                if new is not None and (now is None or now.seg != new.seg or abs(now.centre - new.centre) > 1e-4):
+                    self.asked.emit("concept.window.place", {"room": trial["room"], "index": trial["index"],
+                                                             "side": trial["place"][0], "t": trial["place"][1]})
         self.update()
+
+    def _walls_in(self, x0, y0, x1, y1):
+        """The walls a rectangle dragged on the board crosses or holds (Segment.uid, in the topology's order)."""
+        if self._topo is None:
+            return []
+        lo_x, hi_x, lo_y, hi_y = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+        out = []
+        for seg in self._topo.segments:
+            if not topology.is_wall(self.kind_of(seg)[0]):
+                continue
+            (c_lo, c_hi), (a_lo, a_hi) = ((lo_x, hi_x), (lo_y, hi_y)) if seg.orient == "v" else \
+                ((lo_y, hi_y), (lo_x, hi_x))
+            if c_lo <= seg.c <= c_hi and seg.lo <= a_hi and seg.hi >= a_lo:
+                out.append(seg.uid)
+        return out
 
     def _clicked(self, press, x, y):
         under = press["under"]
@@ -482,8 +761,27 @@ class ConceptCanvas(QtWidgets.QWidget):
                 self.asked.emit("concept.relation.create", params)
                 self.hint.emit(self._tool_hint())
             return
+        if self.tool in ("door", "window"):             # (0.664) a click on a wall: a door or a window there
+            preview = self._tool_preview(x, y, bool(press.get("free")))
+            if preview is None:
+                self.hint.emit(t("concept.hint.{}_nowhere".format(self.tool)))
+            elif preview["kind"] == "door":
+                self.asked.emit("concept.door.place", {"boundary": preview["boundary"],
+                                                       "position": preview["position"]})
+            else:
+                self.asked.emit("concept.window.place", {"room": preview["room"], "side": preview["place"][0],
+                                                         "t": preview["place"][1]})
+            self._preview = None
+            return
         if self.tool != "select":
             return
+        if under is not None and under[0] in ("door", "window") and press["add"] and self.boundaries:
+            # (walls being chosen together: Shift / Ctrl on a door or a window is its wall — a short wall is all door)
+            seat = self._doors.get(under[1]) if under[0] == "door" else None
+            window = next((w for w in self._windows if w.source == under[1]), None)
+            seg_uid = seat[0].uid if seat is not None else (window.seg if window is not None else "")
+            if seg_uid:
+                under = ("boundary", seg_uid)
         if under is None:
             if not press["add"]:
                 self.select()
@@ -493,10 +791,17 @@ class ConceptCanvas(QtWidgets.QWidget):
                 self.select([u for u in self.rooms if u != uid] if uid in self.rooms else self.rooms + [uid])
             else:
                 self.select([uid])
-        elif under[0] == "relation":
+        elif under[0] in ("relation", "door"):          # (a door is its relation's: its position is that one's)
             self.select(relation=under[1])
+        elif under[0] == "window":
+            self.select(window=under[1])
         elif under[0] == "boundary":
-            self.select(boundary=under[1])
+            uid = under[1]
+            if press["add"]:                            # (0.664) Shift / Ctrl: one more wall — or one less
+                self.select(boundaries=[u for u in self.boundaries if u != uid] if uid in self.boundaries
+                            else self.boundaries + [uid])
+            else:
+                self.select(boundary=uid)
 
     # a room dragged from the library's list: shown under the mouse while over the board, placed where it is dropped
     # (one room — the list clicked instead leaves it in hand, to place again and again)
@@ -553,6 +858,8 @@ class ConceptCanvas(QtWidgets.QWidget):
                      "S": QtCore.Qt.CursorShape.SizeVerCursor, "N": QtCore.Qt.CursorShape.SizeVerCursor,
                      "SW": QtCore.Qt.CursorShape.SizeBDiagCursor, "NE": QtCore.Qt.CursorShape.SizeBDiagCursor,
                      "NW": QtCore.Qt.CursorShape.SizeFDiagCursor, "SE": QtCore.Qt.CursorShape.SizeFDiagCursor}[under[2]]
+        elif under is not None and under[0] in ("door", "window"):
+            shape = QtCore.Qt.CursorShape.OpenHandCursor    # (0.664: it can be dragged along its wall)
         elif under is not None and under[0] == "room":
             shape = QtCore.Qt.CursorShape.SizeAllCursor if under[1] in self.rooms else \
                 QtCore.Qt.CursorShape.PointingHandCursor
@@ -587,16 +894,14 @@ class ConceptCanvas(QtWidgets.QWidget):
                 self.select()
             self.update()
         elif key in (QtCore.Qt.Key.Key_Delete, QtCore.Qt.Key.Key_Backspace):
-            if self.rooms:
-                self.asked.emit("concept.space.delete", {"uids": list(self.rooms)})
-            elif self.relation:
-                self.asked.emit("concept.relation.delete", {"uids": [self.relation]})
-            elif self.boundary_key():                   # (what was said of it taken back: worked out again)
-                self.asked.emit("concept.boundary.set", {"key": self.boundary_key(), "kind": "auto"})
+            self.delete_chosen()
         elif key == QtCore.Qt.Key.Key_F or key == QtCore.Qt.Key.Key_Home:
             self.fit()
         elif key == QtCore.Qt.Key.Key_A and event.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier:
-            self.select([s.uid for s in self.concept.ordered()])
+            if self.boundaries:                         # (0.664) with a wall chosen: every wall
+                self.select(boundaries=self.walls("all"))
+            else:
+                self.select([s.uid for s in self.concept.ordered()])
         elif key in (QtCore.Qt.Key.Key_Left, QtCore.Qt.Key.Key_Right, QtCore.Qt.Key.Key_Up, QtCore.Qt.Key.Key_Down) \
                 and self.rooms:
             step = 0.01 if event.modifiers() & QtCore.Qt.KeyboardModifier.ShiftModifier else 0.10
@@ -605,6 +910,22 @@ class ConceptCanvas(QtWidgets.QWidget):
             self.asked.emit("concept.space.move", {"uids": list(self.rooms), "dx": dx, "dy": dy})
         else:
             super().keyPressEvent(event)
+
+    def delete_chosen(self):
+        """What is chosen, deleted: rooms, a relation (its door with it), a window — and of boundaries, what was
+        said of them taken back (worked out again)."""
+        if self.rooms:
+            self.asked.emit("concept.space.delete", {"uids": list(self.rooms)})
+        elif self.relation:
+            self.asked.emit("concept.relation.delete", {"uids": [self.relation]})
+        elif self.pane:
+            room, _sep, index = self.pane.partition("#w")
+            if index.isdigit():
+                self.asked.emit("concept.window.remove", {"room": room, "index": int(index)})
+        else:
+            keys = [k for k in self.boundary_keys() if k in self.concept.boundaries]
+            if keys:
+                self.asked.emit("concept.boundary.set", {"keys": keys, "kind": "auto"})
 
     # ------------------------------------------------------------ painting
 
@@ -825,7 +1146,6 @@ class ConceptCanvas(QtWidgets.QWidget):
                        QtCore.Qt.AlignmentFlag.AlignRight, " ".join(marks))
 
     def _paint_boundaries(self, p):
-        concept = self.concept
         thick = {}
         from ..model import concept_bim
         for seg in self._topo.segments:
@@ -844,53 +1164,101 @@ class ConceptCanvas(QtWidgets.QWidget):
                 pen = QtGui.QPen(theme.colour("attention"), 2.0, QtCore.Qt.PenStyle.DotLine)
             p.setPen(pen)
             p.drawLine(pa, pb)
-        # the doors: a gap in the wall and its leaf, where the relation of access puts it
-        for rel in concept.relations.values():
-            if rel.kind not in ("access", "circulation") or rel.access != "door":
-                continue
-            if rel.b == EXTERIOR:
-                segs = [s for s in self._topo.segments if not s.shared and rel.a in (s.a, s.b)]
+        # the doors: a gap in the wall and its leaf, where the relation of access puts it (0.664: as door_seat puts
+        # it — the one being dragged, where it would stand; the one chosen, in the selection's colour)
+        drag = self._drag if self._drag is not None and self._drag["kind"] in ("door", "window") else None
+        measured = None
+        for uid, seat in self._doors.items():
+            moving = drag is not None and drag["kind"] == "door" and drag["uid"] == uid
+            if moving and drag.get("trial") is not None:
+                seat = drag["trial"]["seat"]
+                measured = (seat[0], seat[2], seat[1])
+            self._paint_door(p, seat, "select" if moving or uid == self.relation else "accent_strong")
+        # (0.662) the windows: a gap in the wall with its frame and its glass, where the rules — or (0.664) the
+        # architect — put them
+        windows = self._windows
+        if drag is not None and drag["kind"] == "window" and drag.get("trial") is not None:
+            windows = drag["trial"]["windows"]
+            source = "{}#w{}".format(drag["room"], drag["index"])
+            for window in windows:
+                if window.source == source and self._topo.segment(window.seg) is not None:
+                    measured = (self._topo.segment(window.seg), window.centre, window.width)
+        for window in windows:
+            self._paint_window(p, window, "select" if window.source == self.pane else "accent_strong")
+        preview = self._preview if self._drag is None and self.tool in ("door", "window") else None
+        if preview is not None:                         # the tool in hand: what a click here would make
+            p.setOpacity(0.85)
+            if preview["kind"] == "door":
+                self._paint_door(p, preview["seat"], "select")
+                measured = (preview["seat"][0], preview["seat"][2], preview["seat"][1])
             else:
-                segs = self._topo.of(rel.pair())
-            segs = [s for s in segs if topology.is_wall(self._kinds.get(s.uid, ("wall", ""))[0])]
-            if not segs:
+                for window in preview["windows"]:
+                    if window.room == preview["room"] and window.index == preview["index"]:
+                        self._paint_window(p, window, "select")
+                        if self._topo.segment(window.seg) is not None:
+                            measured = (self._topo.segment(window.seg), window.centre, window.width)
+            p.setOpacity(1.0)
+        if measured is not None:
+            self._paint_clearances(p, *measured)
+
+    def _paint_door(self, p, seat, colour):
+        """A door: a gap in its wall, its leaf and its swing."""
+        seg, width, centre = seat
+        lo, hi = centre - width / 2.0, centre + width / 2.0
+        a = self.to_screen(seg.c, lo) if seg.orient == "v" else self.to_screen(lo, seg.c)
+        b = self.to_screen(seg.c, hi) if seg.orient == "v" else self.to_screen(hi, seg.c)
+        wall_px = max(2.0, self._wall_half(seg.uid) * 2.0 * self.scale)
+        p.setPen(QtGui.QPen(theme.colour("canvas"), wall_px + 1.5, QtCore.Qt.PenStyle.SolidLine,
+                            QtCore.Qt.PenCapStyle.FlatCap))
+        p.drawLine(a, b)
+        p.setPen(QtGui.QPen(theme.colour(colour), 2.4 if colour == "select" else 1.6))
+        leaf = QtCore.QPointF(a.x() + (b.y() - a.y()), a.y() - (b.x() - a.x()))
+        p.drawLine(a, leaf)
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        path = QtGui.QPainterPath(leaf)
+        path.quadTo(QtCore.QPointF(leaf.x() + (b.x() - a.x()), leaf.y() + (b.y() - a.y())), b)
+        p.drawPath(path)
+
+    def _paint_window(self, p, window, colour):
+        """A window: a gap in its wall with its frame and its glass."""
+        ends = window.ends()
+        a, b = self.to_screen(*ends[0]), self.to_screen(*ends[1])
+        wall_px = max(4.0, self._wall_half(window.seg) * 2.0 * self.scale)
+        p.setPen(QtGui.QPen(theme.colour("canvas"), wall_px + 1.5, QtCore.Qt.PenStyle.SolidLine,
+                            QtCore.Qt.PenCapStyle.FlatCap))
+        p.drawLine(a, b)
+        length = max(1e-6, ((b.x() - a.x()) ** 2 + (b.y() - a.y()) ** 2) ** 0.5)
+        nx, ny = -(b.y() - a.y()) / length * wall_px / 2.0, (b.x() - a.x()) / length * wall_px / 2.0
+        p.setPen(QtGui.QPen(theme.colour(colour), 2.4 if colour == "select" else 1.3))
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(a.x() + nx, a.y() + ny), QtCore.QPointF(b.x() + nx, b.y() + ny),
+                                       QtCore.QPointF(b.x() - nx, b.y() - ny),
+                                       QtCore.QPointF(a.x() - nx, a.y() - ny)]))
+        p.drawLine(a, b)
+
+    def _paint_clearances(self, p, seg, centre, width):
+        """(0.664) A door or a window being put: how far it is from each end of its wall, written at its sides."""
+        small = QtGui.QFont(self.font())
+        if small.pointSizeF() > 0:
+            small.setPointSizeF(max(6.5, small.pointSizeF() - 1.0))
+        p.setFont(small)
+        p.setPen(theme.colour("text"))
+        for value, along in ((centre - width / 2.0 - seg.lo, (seg.lo + centre - width / 2.0) / 2.0),
+                             (seg.hi - centre - width / 2.0, (seg.hi + centre + width / 2.0) / 2.0)):
+            if value < 0.005:
                 continue
-            seg = sorted(segs, key=lambda s: (-round(s.length, 6), s.uid))[0]
-            width = concept_bim.door_width_of(concept)(rel)
-            if seg.length < width + 0.1:
-                continue
-            centre = min(max(seg.lo + seg.length * rel.position, seg.lo + width / 2.0 + 0.05),
-                         seg.hi - width / 2.0 - 0.05)
-            lo, hi = centre - width / 2.0, centre + width / 2.0
-            a = self.to_screen(seg.c, lo) if seg.orient == "v" else self.to_screen(lo, seg.c)
-            b = self.to_screen(seg.c, hi) if seg.orient == "v" else self.to_screen(hi, seg.c)
-            wall_px = max(2.0, concept_bim.thickness_of(self._kinds.get(seg.uid, ("wall", ""))[1]) * self.scale)
-            p.setPen(QtGui.QPen(theme.colour("canvas"), wall_px + 1.5, QtCore.Qt.PenStyle.SolidLine,
-                                QtCore.Qt.PenCapStyle.FlatCap))
-            p.drawLine(a, b)
-            p.setPen(QtGui.QPen(theme.colour("accent_strong"), 1.6))
-            leaf = QtCore.QPointF(a.x() + (b.y() - a.y()), a.y() - (b.x() - a.x()))
-            p.drawLine(a, leaf)
-            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-            path = QtGui.QPainterPath(leaf)
-            path.quadTo(QtCore.QPointF(leaf.x() + (b.x() - a.x()), leaf.y() + (b.y() - a.y())), b)
-            p.drawPath(path)
-        # (0.662) the windows: a gap in the wall with its frame and its glass, where the rules put them
-        for window in self._windows:
-            ends = window.ends()
-            a, b = self.to_screen(*ends[0]), self.to_screen(*ends[1])
-            wall_px = max(4.0, concept_bim.thickness_of(self._kinds.get(window.seg, ("wall", ""))[1]) * self.scale)
-            p.setPen(QtGui.QPen(theme.colour("canvas"), wall_px + 1.5, QtCore.Qt.PenStyle.SolidLine,
-                                QtCore.Qt.PenCapStyle.FlatCap))
-            p.drawLine(a, b)
-            length = max(1e-6, ((b.x() - a.x()) ** 2 + (b.y() - a.y()) ** 2) ** 0.5)
-            nx, ny = -(b.y() - a.y()) / length * wall_px / 2.0, (b.x() - a.x()) / length * wall_px / 2.0
-            p.setPen(QtGui.QPen(theme.colour("accent_strong"), 1.3))
-            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-            p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(a.x() + nx, a.y() + ny), QtCore.QPointF(b.x() + nx, b.y() + ny),
-                                           QtCore.QPointF(b.x() - nx, b.y() - ny),
-                                           QtCore.QPointF(a.x() - nx, a.y() - ny)]))
-            p.drawLine(a, b)
+            at = self.to_screen(seg.c, along) if seg.orient == "v" else self.to_screen(along, seg.c)
+            text = number(value)
+            box = QtCore.QRectF(at.x() - 30, at.y() - 9, 60, 18)
+            box.translate(26 if seg.orient == "v" else 0, 0 if seg.orient == "v" else -16)
+            back = QtGui.QColor(theme.colour("canvas"))
+            back.setAlpha(215)
+            metrics = QtGui.QFontMetricsF(small)
+            pad = QtCore.QRectF(0, 0, metrics.horizontalAdvance(text) + 8, metrics.height() + 2)
+            pad.moveCenter(box.center())
+            p.fillRect(pad, back)
+            p.drawText(box, QtCore.Qt.AlignmentFlag.AlignCenter, text)
+        p.setFont(self.font())
 
     def _relation_state(self, rel):
         """True met, False not met, None not known yet (a room of it not regular, or a kind not checked)."""
@@ -943,17 +1311,16 @@ class ConceptCanvas(QtWidgets.QWidget):
             for x, y in sketching.handle_points(concept.spaces[self.rooms[0]].box()).values():
                 c = self.to_screen(x, y)
                 p.drawRect(QtCore.QRectF(c.x() - HANDLE_PX / 2.0, c.y() - HANDLE_PX / 2.0, HANDLE_PX, HANDLE_PX))
-        if self.boundary and self._topo is not None:
-            seg = self._topo.segment(self.boundary)
-            if seg is not None:
-                a, b = seg.ends()
-                p.setPen(QtGui.QPen(theme.colour("select"), 5.0, QtCore.Qt.PenStyle.SolidLine,
-                                    QtCore.Qt.PenCapStyle.RoundCap))
-                p.setOpacity(0.75)
-                p.drawLine(self.to_screen(*a), self.to_screen(*b))
-                p.setOpacity(1.0)
+        for seg in self.segments():                     # (0.664: every wall chosen)
+            a, b = seg.ends()
+            p.setPen(QtGui.QPen(theme.colour("select"), 5.0, QtCore.Qt.PenStyle.SolidLine,
+                                QtCore.Qt.PenCapStyle.RoundCap))
+            p.setOpacity(0.75)
+            p.drawLine(self.to_screen(*a), self.to_screen(*b))
+            p.setOpacity(1.0)
         hover = self._hover
-        if hover is not None and hover[0] == "boundary" and self._topo is not None and hover[1] != self.boundary:
+        if hover is not None and hover[0] == "boundary" and self._topo is not None \
+                and hover[1] not in self.boundaries:
             seg = self._topo.segment(hover[1])
             if seg is not None:
                 a, b = seg.ends()

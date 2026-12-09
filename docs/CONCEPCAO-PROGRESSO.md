@@ -1,6 +1,6 @@
 # Concepção — Registo de progresso
 
-Atualizado: 2026-12-08, versão 0.663.0. Estados usados: Pendente · Em desenvolvimento · Em testes · Bloqueado ·
+Atualizado: 2026-12-09, versão 0.664.0. Estados usados: Pendente · Em desenvolvimento · Em testes · Bloqueado ·
 Necessita de revisão · Validado · Concluído. «Validado» quer dizer: feito, com os testes automáticos a passar e
 verificado na janela real; passa a «Concluído» quando o dono do projeto o experimentar e aceitar.
 
@@ -25,7 +25,7 @@ documento.
 | 9 | Regularização geométrica | Validado no modo ortogonal; angular e orgânico Pendentes |
 | 10 | Limites espaciais | Validado para parede, porta, vão aberto e espaço aberto; os outros tipos Pendentes |
 | 11 | Eixos | Validado |
-| 12 | Geração BIM | Validado para paredes, portas, separações, ambientes e eixos (0.661), **janelas** (0.662), **laje de piso e pavimentos** (0.663); tetos falsos, coberturas, revestimentos e o resto do §18.6 Pendentes |
+| 12 | Geração BIM | Validado para paredes, portas, separações, ambientes e eixos (0.661), **janelas** (0.662), **laje de piso e pavimentos** (0.663), **portas e janelas onde o arquiteto as põe** (0.664); tetos falsos, coberturas, revestimentos e o resto do §18.6 Pendentes |
 | 13 | Associatividade e regeneração | Validado |
 | 14–19 | Automação, IA, cache, gravador, alternativas, CAD | Pendente (só depois do MVP aceite) |
 | 26 | Validação | Validado |
@@ -276,6 +276,27 @@ alteração (MPL 2.0).
   pontas das paredes nos cantos — é um passo de desfazer; «Não gerar laje» e «Não gerar pavimentos» no perfil
   evitam a laje e os pavimentos. Valores por omissão por confirmar (D45, D46).
 
+## 0.664.0 — Reparos do dono ao testar no Windows (fases 9, 10 e 12)
+
+- **Estado:** Validado.
+- **Pedido (2026-12-09, com duas capturas):** «da primeira vez ao gerar BIM o windows bloqueou, depois consegui gerar o bim. permitir selecionar várias paredes ou todas para definir o tipo de parede mais fácil. também achei que o utilizador não tem controlo na posição das portas e janelas onde colocá-las, mas devia ter e ser um processo simples e fácil».
+- **Feito:**
+
+  | O quê | Como ficou |
+  |---|---|
+  | Portas | arrastam-se ao longo da parede (saltos de 5 cm; Ctrl: sem saltos; as duas distâncias aos cantos à vista); a entrada arrasta-se para outra parede exterior do compartimento; ferramenta **Porta**: um clique numa parede põe a porta (e cria a relação de Acesso se não havia); Delete apaga |
+  | Janelas | arrastam-se ao longo da parede e para outra parede exterior do mesmo compartimento; ferramenta **Janela**: um clique numa parede exterior põe mais uma; Delete apaga; **Repor as janelas automáticas** devolve o compartimento às regras; ficam onde foram postas (só 5 cm ao canto e 10 cm entre vãos) |
+  | Várias paredes | Shift + clique, retângulo por cima das paredes, Ctrl+A, botões **Todas / Exteriores / Interiores**; um tipo de parede para todas num só passo de desfazer; cada uma fica o que é (com porta, aberta) |
+  | Bloqueio do Windows | o programa repete a chamada ao núcleo de geometria (4 tentativas, ≈ 4 s), carrega as bibliotecas ao abrir, e se falhar diz porquê em português e **não deixa nada meio feito** |
+
+- **Defeito antigo encontrado e corrigido:** um comando do IFC cujas formas não se conseguiam fazer deixava o IFC alterado **sem passo de desfazer** — foi assim que a primeira tentativa bloqueada deixou paredes escondidas no ficheiro, e a segunda fez outras por cima. Vale para todos os comandos do programa, não só a Concepção (`IfcCommand._back_out`).
+- **Defeito desta versão apanhado pela janela real antes de sair:** a tela guardava a janela escolhida num campo `window`, que tapa `QWidget.window()`; a primeira tecla na tela rebentava. Os testes fora do ecrã não o viam (a janela de substituição não tem o filtro de teclas da janela principal). Renomeado para `pane`; teste novo `test_no_field_hides_a_function_of_the_widget`.
+- **Ficheiros criados:** `arqbim/ifc/kernel.py`, `tests/test_concept_places.py` (35), `tests/test_concept_board.py` (22), `tests/test_kernel.py` (12).
+- **Ficheiros modificados:** `arqbim/core/concept/data.py` (`Relation.seg`, `Space.window_manual`, `window_places`), `windows.py` (à mão), `arqbim/model/concept_bim.py`, `concept_commands.py`, `document.py` (`_back_out`), `arqbim/ifc/model.py`, `arqbim/app.py`, `arqbim/ui/concept_canvas.py`, `concept_mode.py`, `arqbim/i18n.py`, `scripts/verificar_windows.py`, `tests/gui_smoke.py` (`concepcao_portas_janelas_e_paredes_a_mao`).
+- **Decisões:** D52 a D61. **Dependências novas:** nenhuma.
+- **Limitações:** as portas não se desviam das janelas; um só tipo de janela por compartimento; uma janela movida no 3D não volta para a tela; o bloqueio do Windows não se reproduz a pedido — o comportamento do programa perante ele está testado com um bloqueio simulado, não com o verdadeiro.
+- **Riscos:** um projeto **gravado depois de ver a mensagem do bloqueio numa versão anterior** pode ter paredes repetidas escondidas; convém recomeçar num projeto novo. Os mínimos à mão (5 cm, 10 cm) e o salto de 5 cm estão por confirmar (D54, D59).
+
 ## Fases 14 a 19
 
 - **Estado:** Pendente. O motor de comandos, o formato e as origens (`rule`, `macro`, `automation`, `event`,
@@ -283,9 +304,26 @@ alteração (MPL 2.0).
 
 ---
 
-## Resultados dos testes (2026-12-08, WSL, Python 3.12)
+## Resultados dos testes
 
 O pormenor (critério a critério, cenários, medições) está na [matriz de testes](CONCEPCAO-MATRIZ-DE-TESTES.md).
+Até à 0.663 correram no WSL (Python 3.12); na 0.664 os testes sem janela correram no Windows (Python 3.13) e a
+janela real no WSL.
+
+**0.664.0 (portas e janelas à mão, várias paredes, bloqueio do Windows) — 2026-12-09:**
+
+- **Todos os testes automáticos do programa**, no Windows, na pasta de trabalho: **1711 testes, 0 falhas** (9
+  saltados, como antes), 1 314 s. Correram **antes** da correção do campo `window` → `pane`; depois dela foram
+  repetidas as baterias da Concepção e dos comandos: **289 testes, 0 falhas**, 123 s.
+- **A Concepção na janela real** (`concept_tab_flow`, WSL): **20 verificações, 0 falhas** (a nova é
+  `concepcao_portas_janelas_e_paredes_a_mao`). À primeira corrida falhou — o defeito do campo `window`, acima.
+- **Todos os percursos da janela: não foram repetidos nesta versão.** Mudou código comum (`model/document.py`,
+  `ifc/model.py`, `app.py`): está coberto pelos 1711 testes sem janela, não pela janela.
+- **«Verificar Windows»** (`scripts/verificar_windows.py`): passa, com a verificação nova do motor de geometria.
+- **Os passos do Teste 10 do guia** foram corridos um a um, com o rato entregue à tela fora do ecrã, antes de
+  serem escritos. Os passos 14 e 15 («Ver no 3D») não foram vistos no 3D com o rato.
+- **Não coberto:** o bloqueio verdadeiro do Windows (simulado nos testes); o cursor em forma de mão; a janela
+  no Windows nativo.
 
 **0.663.0 (laje de piso e pavimentos):**
 
@@ -336,13 +374,13 @@ O pormenor (critério a critério, cenários, medições) está na [matriz de te
 - **Convenção dimensional (D8) e tipos por omissão (D17) por confirmar** com o dono: mudam números, não a
   arquitetura.
 - **Trabalho de outra sessão por gravar na mesma pasta:** o commit desta versão leva só as alterações da
-  Concepção; a outra sessão terá de usar um número de versão acima de 0.663.
+  Concepção; a outra sessão terá de usar um número de versão acima de 0.664.
 - **O ficheiro `tests/gui_smoke.py`** é muito grande (28 mil linhas); o percurso da Concepção corre sozinho com
   `ARQBIM_GUI_ONLY=concept_tab_flow`.
 
 ## Próxima etapa
 
-O dono experimenta o MVP, as janelas e a laje com os pavimentos ([guia e passos de teste](CONCEPCAO-GUIA.md),
+O dono experimenta o MVP, as janelas, a laje com os pavimentos e as portas e janelas à mão ([guia e passos de teste](CONCEPCAO-GUIA.md),
 Testes 8 e 9) e decide: confirmar D8, D17, D38 (os valores das janelas), D45 e D46 (acabamentos pelo uso e laje de
 15 cm); por onde seguir (o resto da E: automação por eventos, gravador, tetos falsos, coberturas; F: IA opcional;
 G: solver e alternativas; H: CAD) e que tipologia vem a seguir à habitação. Nada disto começa sem ordem.

@@ -14,6 +14,7 @@ import copy
 import dataclasses
 import itertools
 import json
+import logging
 import os
 import re
 import threading
@@ -469,6 +470,7 @@ class IfcCommand(Command):
                 doc._systems.pop(guid, None)
 
     def do(self, doc):
+        ran_before = self._ran
         if not self._ran:
             doc._remember_shapes(self.changed)         # (0.598: those that only move are not made again)
             doc.ifc.begin()
@@ -555,13 +557,41 @@ class IfcCommand(Command):
         else:
             doc._remember_shapes(self.changed)
             doc.ifc.redo()
-        for o in self.remove_sketches:
-            doc._drop(o.id)
-        for o in self.add_sketches:
-            doc._put(o.copy())
-        with perf.step("sincronizar (triangular)"):
-            doc._sync_ifc(changed=self.changed, delta=doc.ifc.last_changes())
+        try:
+            for o in self.remove_sketches:
+                doc._drop(o.id)
+            for o in self.add_sketches:
+                doc._put(o.copy())
+            with perf.step("sincronizar (triangular)"):
+                doc._sync_ifc(changed=self.changed, delta=doc.ifc.last_changes())
+        except Exception:
+            self._back_out(doc, ran_before)
+            raise
         self._touch(doc)
+
+    def _back_out(self, doc, ran_before):
+        """(0.664) The IFC was changed, but what is shown of it could not be made (the geometry kernel refused:
+        ifc/kernel.KernelBlocked — Windows blocking one of its libraries). The step is not left half-done and
+        unknown to the undo list: the IFC as it was before it, and the document with it as far as it can be. The
+        error goes on (who called says it)."""
+        log = logging.getLogger("arqbim")
+        try:
+            doc.ifc.undo()
+            for o in self.add_sketches:
+                doc._drop(o.id)
+            for o in self.remove_sketches:
+                doc._put(o.copy())
+            try:
+                doc._sync_ifc(changed=self.changed, delta=doc.ifc.last_changes(undone=True))
+            except Exception:                           # noqa: BLE001 (the IFC is right; shapes come with the next edit)
+                log.exception("shapes not brought back after a step backed out")
+            if not ran_before:                          # (never done: nothing of it to redo)
+                self._ran = False
+                future = getattr(doc.ifc.file, "future", None)
+                if future:
+                    future.pop()
+        except Exception:                               # noqa: BLE001 (the first error is the one that is said)
+            log.exception("a step could not be backed out")
 
     def undo(self, doc):
         doc._remember_shapes(self.changed)

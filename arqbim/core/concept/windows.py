@@ -15,6 +15,12 @@ The rules, in the order they are applied to a room:
     longest free stretch; what does not fit in one goes to the next;
  7. along a façade: spread evenly in its free length, never nearer each other than `window_gap`.
 
+(0.664) A room whose windows the architect put by hand on the board (Space.window_manual) is not given windows by
+rules 4, 6 and 7: its windows are its `window_places`, each on the side of the room and as far along it as it was
+put — moved only as much as building it asks: on a wall to the outside (rule 2), under the wall's top (rule 3),
+HAND_CORNER clear of the wall across at each end and HAND_GAP clear of a door or of another window. The profile's
+`window_corner` and `window_gap` are for what the rules place alone: by hand it is the architect who decides.
+
 What cannot be met is said (an Issue), never hidden. This is a starting point for the design: it is not a check of
 regulations, of daylight or of comfort."""
 
@@ -23,7 +29,7 @@ from dataclasses import dataclass
 
 from ..openings import EDGE_CLEARANCE
 from . import topology
-from .data import COMPASS, EXTERIOR
+from .data import COMPASS, EXTERIOR, clean_places
 from .validate import INFO, WARNING, Issue, net_box
 
 EPS = 1e-9
@@ -152,23 +158,126 @@ def _spread(lo, hi, count, width, gap):
     return [start + width / 2.0 + i * (width + between) for i in range(count)]
 
 
-def place(concept, topo, size_of, thickness=None, doors=()):
+def side_line(box, side):
+    """(0.664) (orient, c, lo, hi) of a side (data.SIDES) of a room's rectangle: the line it is on and its span."""
+    x0, y0, x1, y1 = box
+    return {"N": ("h", y1, x0, x1), "S": ("h", y0, x0, x1), "E": ("v", x1, y0, y1), "W": ("v", x0, y0, y1)}[side]
+
+
+def side_of(seg, uid):
+    """(0.664) Which side of the room `uid` a boundary of it is on (a: the room on the west / south of the line)."""
+    if seg.orient == "v":
+        return "E" if seg.a == uid else "W"
+    return "N" if seg.a == uid else "S"
+
+
+def place_of(space, seg, along):
+    """(0.664) [side, how far along it 0…1] of the point `along` a boundary of a room: how a window put by hand is
+    kept (Space.window_places) — it goes with its room when the room is moved or stretched."""
+    side = side_of(seg, space.uid)
+    _orient, _c, lo, hi = side_line(space.box(), side)
+    if hi - lo <= EPS:
+        return [side, 0.5]
+    return [side, round(min(1.0, max(0.0, (float(along) - lo) / (hi - lo))), 6)]
+
+
+def places_now(concept, topo, windows, uid):
+    """(0.664) The windows a room has now (`windows`: place()'s), as places put by hand, in their order: what they
+    become the first time one of them is moved, added or taken out on the board."""
+    space = concept.spaces[uid]
+    out = []
+    for window in sorted((w for w in windows if w.room == uid), key=lambda w: w.index):
+        seg = topo.segment(window.seg)
+        if seg is not None:
+            out.append(place_of(space, seg, window.centre))
+    return out
+
+
+def nearest_facade(concept, topo, uid, x, y):
+    """(0.664) (the façade of a room nearest a point, how far along it the point is — kept inside it), or None when
+    the room has no wall to the outside."""
+    best = None
+    for seg in facades(concept, topo, uid):
+        along, across = (y, x) if seg.orient == "v" else (x, y)
+        near = min(max(along, seg.lo), seg.hi)
+        rank = (round(math.hypot(along - near, across - seg.c), 6), seg.uid)
+        if best is None or rank < best[0]:
+            best = (rank, seg, near)
+    return (best[1], best[2]) if best is not None else None
+
+
+FIT_SLACK = 1e-3        # m: a place kept as a fraction of a side comes back this near where it was
+HAND_CORNER = EDGE_CLEARANCE     # m: from the frame of a window put by hand to the face of the wall across, at least
+HAND_GAP = 0.10         # m: left between a window put by hand and a door or another window in its wall, at least
+
+
+def settled(concept, topo, found, uid, index):
+    """(0.664) The place the window `index` of a room was given in `found` (place()'s windows) — where a window put
+    by hand really stands once clear of the corners, the doors and the others —, as it is kept ([side, t]); None
+    when it was not given one."""
+    window = next((w for w in found if w.room == uid and w.index == index), None)
+    seg = topo.segment(window.seg) if window is not None else None
+    return place_of(concept.spaces[uid], seg, window.centre) if seg is not None else None
+
+
+def _by_hand(concept, space, places, segs, margin, gap, taken, width, key, issues, last=None):
+    """(0.664) A room's windows where the architect put them: each on its side of the room, as near where it was
+    put as the wall allows — clear of the corners, of the doors and of the windows given their place before it
+    (in their order; `last`: the one being moved now, which gives way to all the others). One that has no wall
+    left to be in (that side is no longer a façade, or is full) is not made, and said."""
+    out, used = [], {}
+    box = space.box()
+    for index in sorted(range(len(places)), key=lambda i: (i == last, i)):
+        side, t = places[index]
+        orient, c, lo, hi = side_line(box, side)
+        want = lo + float(t) * (hi - lo)
+        best = None
+        for seg in segs:
+            if seg.orient != orient or abs(seg.c - c) > 1e-6:
+                continue
+            for a, b in _free(seg, margin, list(taken.get(seg.uid, ())) + used.get(seg.uid, [])):
+                if b - a + FIT_SLACK < width:
+                    continue
+                centre = min(max(want, a + width / 2.0), max(a + width / 2.0, b - width / 2.0))
+                rank = (round(abs(centre - want), 6), seg.uid, round(a, 6))
+                if best is None or rank < best[0]:
+                    best = (rank, seg, centre)
+        if best is None:
+            continue
+        _rank, seg, centre = best
+        used.setdefault(seg.uid, []).append((centre - width / 2.0 - gap, centre + width / 2.0 + gap))
+        out.append(Window(space.uid, index, seg.uid, seg.orient, float(seg.c), round(float(centre), 4), width, key,
+                          facing(concept, seg, space.uid)))
+    if len(out) < len(places):
+        issues.append(Issue("window_place_lost", WARNING, "function", [space.uid], expected=len(places),
+                            found=len(out), note=key, fix="move"))
+    return sorted(out, key=lambda w: w.index)
+
+
+def place(concept, topo, size_of, thickness=None, doors=(), by_hand=None, moving=None):
     """([Window], [Issue]) of a Concept as it is now. size_of(space) -> (type key, width, height, sill) of the
     windows of a room, or None when their type is not known (nothing is placed for it: who asks says so).
     thickness(wall type key) -> m. doors: [(boundary uid, middle along it, width)], the doors already given their
-    place."""
+    place. by_hand (0.664): {room uid: places} tried in place of the rooms' own — a window being dragged on the
+    board, shown where it would stand; moving: {room uid: the index of the one being moved}, which gives way to
+    the room's other windows (they stay where they are)."""
     profile = concept.profile
     out, issues = [], []
     half = float(thickness(profile.exterior_wall) or 0.0) / 2.0 if thickness else 0.10
     margin = max(0.0, float(profile.window_corner)) + half
     gap = max(0.0, float(profile.window_gap))
     top = float(profile.wall_height) - EDGE_CLEARANCE
-    taken = {}
+    taken, taken_hand = {}, {}                      # (by hand, 0.664: only what building it asks)
     for seg_uid, centre, width in doors:
         taken.setdefault(seg_uid, []).append((centre - width / 2.0 - gap, centre + width / 2.0 + gap))
+        taken_hand.setdefault(seg_uid, []).append((centre - width / 2.0 - HAND_GAP,
+                                                   centre + width / 2.0 + HAND_GAP))
     present = {u for seg in topo.segments for u in (seg.a, seg.b)}
+    by_hand = by_hand or {}
     for space in concept.ordered():
-        if space.uid not in present or not wants(concept, space):
+        tried = space.uid in by_hand                    # (a room given a window on the board wants it, lit or not)
+        if space.uid not in present or space.exterior or not type_key(concept, space) \
+                or not (space.daylight or tried):
             continue
         size = size_of(space)
         if size is None:
@@ -179,6 +288,11 @@ def place(concept, topo, size_of, thickness=None, doors=()):
                                 found=round(sill + height, 3), unit="m", note=key, fix="profile"))
             continue
         segs = facades(concept, topo, space.uid)
+        if tried or space.window_manual:                # (0.664) put by hand: the rules place nothing here
+            places = clean_places(by_hand[space.uid] if tried else space.window_places)
+            out += _by_hand(concept, space, places, segs, half + HAND_CORNER, HAND_GAP, taken_hand, width, key,
+                            issues, (moving or {}).get(space.uid))
+            continue
         if not segs:
             if not space.facade:                        # (a room that must touch the outside: validate says it)
                 issues.append(Issue("window_no_facade", WARNING, "function", [space.uid], fix="move"))

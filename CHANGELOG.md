@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.664.0 — 2026-12-09
+
+- **Concepção: portas e janelas onde o arquiteto as quer, várias paredes de uma vez, e o bloqueio do Windows ao
+  gerar** (três reparos do dono ao testar a 0.663 no Windows).
+  - **Portas à mão.** Com «Selecionar», a porta arrasta-se ao longo da parede (saltos de 5 cm; Ctrl: sem saltos),
+    com as duas distâncias aos cantos à vista enquanto se arrasta. A porta de entrada pode ser levada para outra
+    parede exterior do compartimento. Ferramenta nova **Porta** na barra: um clique numa parede põe lá uma porta —
+    entre dois compartimentos (fica também a relação de Acesso entre eles) ou numa parede exterior (a entrada); se
+    os dois já tinham porta, é essa que vem para aí. Clicar na porta escolhe-a; **Delete** apaga-a.
+  - **Janelas à mão.** A janela arrasta-se ao longo da parede, ou para outra parede exterior do mesmo
+    compartimento; as outras janelas ficam onde estão (a que se arrasta é que cede). Ferramenta nova **Janela**: um
+    clique numa parede exterior põe uma janela (pode pôr várias; um compartimento sem «Luz natural» passa a tê-la).
+    Clicar numa janela escolhe-a: a coluna da direita diz de que compartimento é, para onde está virada e se está
+    «posta à mão» ou «automática», com os botões **Ver o compartimento**, **Repor as janelas automáticas** e
+    **Apagar esta janela**. Uma janela posta à mão fica guardada como lado do compartimento e fração ao longo dele:
+    acompanha o compartimento quando este se move ou estica.
+  - **O que é posto à mão fica onde foi posto**: só se desvia o que a construção obriga — 5 cm da face da parede
+    que chega ao canto e 10 cm de outra porta ou janela. As distâncias mínimas do Perfil de geração (40 cm ao canto
+    e entre vãos) passam a valer só para as janelas que o programa põe sozinho. Uma janela à mão que fique sem
+    parede exterior livre (o compartimento mudou) não é feita e a Validação diz qual.
+  - **Várias paredes de uma vez.** **Shift + clique** junta ou tira paredes; um retângulo arrastado sobre paredes
+    (sem apanhar um compartimento inteiro) escolhe as que cruza; com uma parede escolhida, a coluna da direita tem
+    os botões **Todas**, **Exteriores** e **Interiores**, e **Ctrl+A** escolhe todas. O **Tipo de parede**
+    escolhido fica em todas (cada uma continua a ser o que era — as portas ficam), num só passo de desfazer.
+  - **Gerar de novo não destrói:** a porta ou a janela mudada de sítio é a mesma no modelo, movida (não é apagada
+    e feita de novo); as paredes a que se deu um tipo são as mesmas.
+  - **O bloqueio do Windows («An Application Control policy has blocked this file»).** O Windows (Smart App
+    Control) decide sobre cada biblioteca de geometria na primeira vez que ela é carregada, e pode recusar a
+    primeira e aceitar a seguinte. Agora o programa tenta de novo sozinho (até 4 vezes, cerca de 4 segundos); ao
+    abrir, carrega essas bibliotecas num processo à parte para que a decisão do Windows chegue antes do primeiro
+    «Gerar BIM»; se o Windows continuar a recusar, a mensagem é em português e diz o que fazer. Nenhuma definição
+    do computador é alterada. `scripts/verificar_windows.py` passa a experimentar também este caminho.
+  - **Corrigido de caminho (grave):** quando esse bloqueio acontecia a meio de um comando, as paredes já criadas
+    ficavam no ficheiro IFC, escondidas e sem passo de desfazer — o «Gerar BIM» seguinte fazia outras por cima.
+    Agora um passo cujas formas não se conseguem fazer é desfeito por inteiro (`IfcCommand._back_out`). **Um
+    projeto gravado depois de ter visto essa mensagem pode ter paredes repetidas**: convém recomeçar o teste num
+    projeto novo.
+  - Também: a «Posição» da porta na coluna da direita já não arredonda uma porta arrastada só por se passar pelo
+    campo; a fronteira com porta diz «Parede com porta» (dizia «door»).
+  - Comandos novos: `concept.door.place`, `concept.window.place`, `concept.window.remove`, `concept.window.auto`;
+    `concept.boundary.set` aceita `keys` (várias fronteiras) e o tipo `keep` (cada uma fica o que é, muda só o tipo
+    de parede); `concept.relation.update` aceita `seg` (a parede da porta).
+  - Projetos da 0.663 abrem sem mudança (nenhuma janela nem porta muda de sítio sem o arquiteto lhe mexer).
+  - Por fazer (dito, não escondido): as portas não se desviam das janelas (são as janelas que cedem à porta); a
+    largura e o tipo de uma janela continuam a escolher-se no compartimento (todas as janelas de um compartimento
+    são do mesmo tipo); uma janela movida no modelo 3D continua a não voltar para a Concepção («alterado à mão»).
+  - Testes: 69 novos sem janela (`tests/test_concept_places.py` 35, `tests/test_concept_board.py` 22 — a tela e a
+    coluna com o rato, fora do ecrã —, `tests/test_kernel.py` 12); todos os testes automáticos do programa, no
+    Windows: 1711, 0 falhas. Na janela real, o percurso da Concepção (`concept_tab_flow`): 20 verificações, 0
+    falhas (a nova é `concepcao_portas_janelas_e_paredes_a_mao`). **Foi a janela real que apanhou um defeito
+    desta versão antes de sair:** a tela guardava a janela escolhida num campo chamado `window`, que tapa a função
+    do Qt com o mesmo nome — a primeira tecla carregada na tela rebentava. O campo chama-se agora `pane` e há um
+    teste que não deixa nenhum campo da Concepção tapar uma função do Qt. Os outros percursos da janela (45
+    minutos) não foram repetidos nesta versão.
 ## 0.663.0 — 2026-12-08
 
 - **Concepção: laje de piso e pavimentos gerados** (etapa E do pedido, segunda parte — §18.6 «Pavimentos. Lajes»).

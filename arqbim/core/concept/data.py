@@ -99,6 +99,11 @@ class Space:
     ventilation: bool = False
     window: str = ""                # (0.662) its windows' type key ("" the profile's)
     window_count: int = 0           # (0.662) how many windows (0: worked out from its area)
+    # (0.664) its windows put by hand on the board: where each one is — [side of the room (SIDES), how far along
+    # that side, 0…1 from its west / south end] —, in the order they are numbered. With window_manual the rules
+    # place nothing in this room: these are its windows, each as near where it was put as its wall allows
+    window_manual: bool = False
+    window_places: list = field(default_factory=list)
     orientation: str = ""           # "N", "NE"… preferred ("" any): where its windows look first
     floor: str = ""                 # (0.663) its floor finish ("": the profile's; "none": no floor is made for it)
     facade: bool = False            # must touch the outside
@@ -170,6 +175,8 @@ class Relation:
     width: float = 0.0              # the door / passage's (0: the profile's)
     access: str = "door"            # "door" | "opening"
     position: float = 0.5           # where on the shared boundary (0…1)
+    seg: str = ""                   # (0.664) the piece of boundary (Segment.uid) its door is in — the entrance's
+    #                                 wall, chosen on the board; "" or one that is gone: the longest
     note: str = ""
     extra: dict = field(default_factory=dict)
 
@@ -339,6 +346,16 @@ def pair_key(a, b):
 def side_key(uid, side):
     """The key of a room's boundary with the outside on one of its SIDES."""
     return "{}|{}".format(uid, side)
+
+
+def clean_places(places):
+    """(0.664) A room's windows put by hand as they are kept: [[side, how far along it 0…1]…] — what is not one
+    left out."""
+    out = []
+    for place in places or ():
+        if isinstance(place, (list, tuple)) and len(place) >= 2 and place[0] in SIDES:
+            out.append([place[0], round(min(1.0, max(0.0, _num(place[1], 0.5))), 6)])
+    return out
 
 
 def ring_area(points):
@@ -568,6 +585,7 @@ def from_dict(data, problems=None):
                 problems.append("space «{}»: negative {} taken as not said".format(space.name, name))
                 setattr(space, name, 0.0)
         space.window_count = max(0, space.window_count)
+        space.window_places = clean_places(space.window_places)
         if space.orientation not in COMPASS:
             space.orientation = ""
         space.locks = [k for k in space.locks if k in LOCKS]

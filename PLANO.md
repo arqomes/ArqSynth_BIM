@@ -2088,7 +2088,9 @@ nativos e editáveis. O roteiro inteiro está em **docs/CONCEPCAO-ROTEIRO.md**; 
 5. **E** — ~~janelas geradas~~ (0.662.0: compartimentos com «Luz natural», fachadas, área de vão pretendida,
    afastamentos, orientação; regeneradas sem destruir; não comprovam regulamentos); ~~pavimentos e lajes
    gerados~~ (0.663.0: uma laje de piso por parte da planta, pátios como furos, um pavimento por compartimento até
-   às faces das paredes; uma só regra para as pontas das paredes; não é dimensionamento estrutural); **por fazer:**
+   às faces das paredes; uma só regra para as pontas das paredes; não é dimensionamento estrutural); ~~portas e
+   janelas postas e arrastadas à mão na tela, várias paredes com um tipo de uma vez, bloqueio do Windows ao
+   gerar~~ (0.664.0, reparos do dono ao testar no Windows); **por fazer:**
    automação por eventos; gravador; outras tipologias — cada parte só com ordem do dono.
 6. **F** — IA opcional (os mesmos comandos, com pré-visualização, cache e gestor de custos).
 7. **G** — restrições com solver, alternativas, modos angular e orgânico, vários pisos.

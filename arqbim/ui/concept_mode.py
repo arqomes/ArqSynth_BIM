@@ -426,7 +426,7 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.page_of = {}
         for name, build in (("profile", self._build_profile), ("room", self._build_room),
                             ("rooms", self._build_rooms), ("relation", self._build_relation),
-                            ("boundary", self._build_boundary)):
+                            ("boundary", self._build_boundary), ("window", self._build_window)):
             widget = QtWidgets.QWidget()
             build(widget)
             self.page_of[name] = self.pages.addWidget(widget)
@@ -484,7 +484,8 @@ class ConceptSide(QtWidgets.QDockWidget):
 
     def restyle(self):
         for label in (self.profile_note, self.window_note, self.floor_note, self.room_info, self.relation_state,
-                      self.boundary_info, self.checks_summary, self.made_summary):
+                      self.boundary_info, self.window_info, self.relation_drag, self.checks_summary,
+                      self.made_summary):
             label.setStyleSheet("QLabel { color: %s; }" % theme.C["note"])
         self.refresh()
 
@@ -619,6 +620,11 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.room_orientation.setToolTip(t("concept.ui.room.orientation_tip"))
         self.room_orientation_label = QtWidgets.QLabel(t("concept.ui.room.orientation") + ":")
         form.addRow(self.room_orientation_label, self.room_orientation)
+        # (0.664) its windows put by hand on the board: given back to the rules at a click
+        self.room_windows_auto = _button(t("concept.ui.window.auto"), t("concept.ui.window.auto_tip"),
+                                         self._windows_auto)
+        self.room_windows_auto.setObjectName("concept_room_windows_auto")
+        form.addRow(self.room_windows_auto)
         # (0.663) its floor finish
         self.room_floor = self._combo("room_floor", lambda value: self._rooms_set({"floor": value or ""}))
         self.room_floor.setToolTip(t("concept.ui.room.floor_tip"))
@@ -673,6 +679,9 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.relation_position.editingFinished.connect(self._relation_position)
         self.relation_position_label = QtWidgets.QLabel(t("concept.ui.rel.position") + ":")
         form.addRow(self.relation_position_label, self.relation_position)
+        self.relation_drag = QtWidgets.QLabel(t("concept.ui.rel.drag"))     # (0.664) the door is dragged on the board
+        self.relation_drag.setWordWrap(True)
+        form.addRow(self.relation_drag)
         self.relation_dist = self._edit("relation_dist", self._relation_distance)
         self.relation_dist_label = QtWidgets.QLabel("")
         form.addRow(self.relation_dist_label, self.relation_dist)
@@ -686,16 +695,47 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.boundary_title = QtWidgets.QLabel("")
         self.boundary_title.setWordWrap(True)
         form.addRow(self.boundary_title)
-        self.boundary_kind = self._combo("boundary_kind", lambda _value: self._boundary_set())
+        # (0.664) every wall, the outside ones or the inside ones chosen at a click: one type given to them all
+        pick = QtWidgets.QHBoxLayout()
+        pick.setSpacing(3)
+        self.wall_picks = {}
+        for which in ("all", "exterior", "interior"):
+            button = _button(t("concept.ui.walls." + which), t("concept.ui.walls_tip." + which),
+                             lambda w=which: self.mode.canvas.select_walls(w))
+            button.setObjectName("concept_walls_" + which)
+            pick.addWidget(button)
+            self.wall_picks[which] = button
+        form.addRow(t("concept.ui.walls.pick") + ":", pick)
+        self.boundary_kind = self._combo("boundary_kind", lambda _value: self._boundary_set("kind"))
         for kind in BOUNDARY_OFFERED:
             self.boundary_kind.addItem(t("concept.ui.bkind." + kind), kind)
         form.addRow(t("concept.ui.rel.kind") + ":", self.boundary_kind)
-        self.boundary_type = self._combo("boundary_type", lambda _value: self._boundary_set())
+        self.boundary_type = self._combo("boundary_type", lambda _value: self._boundary_set("type"))
         self.boundary_type_label = QtWidgets.QLabel(t("concept.ui.wall_type") + ":")
         form.addRow(self.boundary_type_label, self.boundary_type)
         self.boundary_info = QtWidgets.QLabel("")
         self.boundary_info.setWordWrap(True)
         form.addRow(self.boundary_info)
+
+    def _build_window(self, page):
+        """(0.664) A window chosen on the board: whose it is, and what can be done with it."""
+        form = _form(page)
+        self.window_title = QtWidgets.QLabel("")
+        self.window_title.setWordWrap(True)
+        form.addRow(self.window_title)
+        self.window_info = QtWidgets.QLabel("")
+        self.window_info.setWordWrap(True)
+        form.addRow(self.window_info)
+        self.window_room = _button(t("concept.ui.window.room"), t("concept.ui.window.room_tip"),
+                                   self._window_room)
+        self.window_room.setObjectName("concept_window_room")
+        form.addRow(self.window_room)
+        self.window_auto = _button(t("concept.ui.window.auto"), t("concept.ui.window.auto_tip"), self._windows_auto)
+        self.window_auto.setObjectName("concept_window_auto")
+        form.addRow(self.window_auto)
+        remove = _button(t("concept.ui.window.remove"), t("concept.ui.delete_tip"), self.mode.delete)
+        remove.setObjectName("concept_window_remove")
+        form.addRow(remove)
 
     # ------------------------------------------------------------ what is shown
 
@@ -754,7 +794,21 @@ class ConceptSide(QtWidgets.QDockWidget):
         rooms = [concept.spaces[u] for u in canvas.rooms if u in concept.spaces]
         rel = concept.relations.get(canvas.relation)
         seg = canvas.segment()
-        if len(rooms) == 1:
+        window = canvas.window_chosen()
+        if window is not None and window.room in concept.spaces and not rooms:
+            # (0.664) a window chosen on the board: whose it is, how it stands, what can be done with it
+            space = concept.spaces[window.room]
+            self.box.setTitle(t("concept.ui.window"))
+            self.pages.setCurrentIndex(self.page_of["window"])
+            spec = concept_bim.opening_spec(window.key)
+            name = (spec.name_pt if lang() == "pt" else (spec.name_en or spec.name_pt)) if spec else window.key
+            self.window_title.setText(t("concept.ui.window.title", room=space.name, n=window.index + 1))
+            lines = [name, t("concept.ui.window.facing", wind=t("concept.compass." + window.facing))]
+            lines.append(t("concept.ui.window.by_hand" if space.window_manual else "concept.ui.window.by_rule"))
+            lines.append(t("concept.ui.window.how"))
+            self.window_info.setText("\n".join(lines))
+            self.window_auto.setVisible(bool(space.window_manual))
+        elif len(rooms) == 1:
             space = rooms[0]
             self.box.setTitle(t("concept.room"))
             self.pages.setCurrentIndex(self.page_of["room"])
@@ -788,11 +842,17 @@ class ConceptSide(QtWidgets.QDockWidget):
             self.room_window_count.setCurrentIndex(index)
             self.room_orientation.setCurrentIndex(max(0, self.room_orientation.findData(space.orientation)))
             lit = bool(space.daylight and not space.exterior)
-            for w in (self.room_window, self.room_window_label, self.room_window_count,
-                      self.room_window_count_label, self.room_orientation, self.room_orientation_label):
+            by_hand = bool(lit and space.window_manual)     # (0.664) put on the board: no count, no side to look to
+            for w in (self.room_window, self.room_window_label):
                 w.setVisible(lit)
+            for w in (self.room_window_count, self.room_window_count_label, self.room_orientation,
+                      self.room_orientation_label):
+                w.setVisible(lit and not by_hand)
+            self.room_windows_auto.setVisible(by_hand)
             if lit:
                 count, opening, part = canvas.window_share(space)
+                if by_hand:
+                    lines.append(t("concept.ui.room.windows_by_hand", n=len(space.window_places)))
                 if count:
                     lines.append(t("concept.ui.room.windows_now", n=count, area=number(opening),
                                    part=number(part * 100.0, 0)))
@@ -830,6 +890,7 @@ class ConceptSide(QtWidgets.QDockWidget):
             for w in (self.relation_access, self.relation_access_label, self.relation_width,
                       self.relation_width_label, self.relation_position, self.relation_position_label):
                 w.setVisible(passage)
+            self.relation_drag.setVisible(passage and rel.access == "door")
             self.relation_access.setCurrentIndex(max(0, self.relation_access.findData(rel.access)))
             self.relation_width.setText(_shown(rel.width))
             self.relation_position.setValue(int(round(rel.position * 100)))
@@ -850,23 +911,45 @@ class ConceptSide(QtWidgets.QDockWidget):
         elif seg is not None:
             self.box.setTitle(t("concept.ui.boundary"))
             self.pages.setCurrentIndex(self.page_of["boundary"])
-            names = [concept.spaces[u].name if u in concept.spaces else t("concept.outside")
-                     for u in (seg.a, seg.b)]
-            self.boundary_title.setText("{} | {}".format(*names))
-            rule = concept.boundaries.get(seg.key)
-            kind, wall_type = canvas.kind_of(seg)
-            said = rule.kind if rule is not None else "auto"
-            if self.boundary_kind.findData(said) < 0:    # (a kind of a later stage, read from a file: still said)
-                self.boundary_kind.addItem(said, said)
-            self.boundary_kind.setCurrentIndex(self.boundary_kind.findData(said))
+            segs = canvas.segments()
             walls = [s for s in catalog.types() if s.kind == "wall"]
-            self._types(self.boundary_type, walls, rule.wall_type if rule is not None else "",
-                        t("concept.ui.wall_type_profile"))
-            wall = said in ("auto", "wall")
-            self.boundary_type.setVisible(wall)
-            self.boundary_type_label.setVisible(wall)
-            self.boundary_info.setText(t("concept.ui.boundary_info", length=number(seg.length),
-                                         kind=t("concept.ui.bkind." + kind) if kind in BOUNDARY_OFFERED else kind))
+            if len(segs) > 1:
+                # (0.664) several walls chosen: what they have in common shown, what is chosen given to them all
+                rules = [concept.boundaries.get(s.key) for s in segs]
+                self.boundary_title.setText(t("concept.ui.n_walls", n=len(segs),
+                                              length=number(sum(s.length for s in segs))))
+                kinds = {r.kind if r is not None else "auto" for r in rules}
+                types = {r.wall_type if r is not None else "" for r in rules}
+                said = kinds.pop() if len(kinds) == 1 else None
+                if said is not None and self.boundary_kind.findData(said) < 0:
+                    self.boundary_kind.addItem(said, said)
+                self.boundary_kind.setCurrentIndex(self.boundary_kind.findData(said) if said is not None else -1)
+                self._types(self.boundary_type, walls, types.pop() if len(types) == 1 else "",
+                            t("concept.ui.wall_type_profile"))
+                if types:                               # (not all of one type: none shown as theirs)
+                    self.boundary_type.setCurrentIndex(-1)
+                self.boundary_type.setVisible(True)
+                self.boundary_type_label.setVisible(True)
+                self.boundary_info.setText(t("concept.ui.walls_info"))
+            else:
+                names = [concept.spaces[u].name if u in concept.spaces else t("concept.outside")
+                         for u in (seg.a, seg.b)]
+                self.boundary_title.setText("{} | {}".format(*names))
+                rule = concept.boundaries.get(seg.key)
+                kind, wall_type = canvas.kind_of(seg)
+                said = rule.kind if rule is not None else "auto"
+                if self.boundary_kind.findData(said) < 0:    # (a kind of a later stage, read from a file: still said)
+                    self.boundary_kind.addItem(said, said)
+                self.boundary_kind.setCurrentIndex(self.boundary_kind.findData(said))
+                self._types(self.boundary_type, walls, rule.wall_type if rule is not None else "",
+                            t("concept.ui.wall_type_profile"))
+                wall = said in ("auto", "wall")
+                self.boundary_type.setVisible(wall)
+                self.boundary_type_label.setVisible(wall)
+                self.boundary_info.setText(
+                    t("concept.ui.boundary_info", length=number(seg.length),
+                      kind=t("concept.ui.bkind." + kind) if kind in BOUNDARY_OFFERED + ("door",) else kind)
+                    + "\n" + t("concept.ui.walls_how"))
         else:
             self.box.setTitle(t("concept.ui.profile"))
             self.pages.setCurrentIndex(self.page_of["profile"])
@@ -1033,12 +1116,27 @@ class ConceptSide(QtWidgets.QDockWidget):
         rel = self.mode.concept.relations.get(self.mode.canvas.relation)
         if self._filling or rel is None:
             return
-        value = self.relation_position.value() / 100.0
-        if abs(value - rel.position) > 1e-6:
-            self._relation_set({"position": value})
+        # (0.664) only when the number shown was changed: a door dragged on the board stands between two whole
+        # per cents, and leaving the box untouched must not bring it to the nearest one
+        if self.relation_position.value() != int(round(rel.position * 100)):
+            self._relation_set({"position": self.relation_position.value() / 100.0})
 
-    def _boundary_set(self):
-        key = self.mode.canvas.boundary_key()
+    def _boundary_set(self, what="kind"):
+        canvas = self.mode.canvas
+        if len(canvas.segments()) > 1:
+            # (0.664) several walls chosen. A type: given to those that are walls, each staying the kind it is
+            # («the profile's»: their own type taken back). A kind: given to them all
+            if what == "type":
+                keys = canvas.boundary_keys(walls_only=True)
+                if keys:
+                    self.mode.run("concept.boundary.set", {"keys": keys, "kind": "keep",
+                                                           "wall_type": self.boundary_type.currentData() or ""})
+                return
+            kind = self.boundary_kind.currentData()
+            if kind:
+                self.mode.run("concept.boundary.set", {"keys": canvas.boundary_keys(), "kind": kind})
+            return
+        key = canvas.boundary_key()
         if not key:
             return
         kind = self.boundary_kind.currentData()
@@ -1049,6 +1147,20 @@ class ConceptSide(QtWidgets.QDockWidget):
             # (a wall type chosen for a boundary left to the program: it is a wall of that type from now on)
             params.update(kind="wall", wall_type=self.boundary_type.currentData())
         self.mode.run("concept.boundary.set", params)
+
+    def _window_room(self):
+        """(0.664) From the window chosen to its room (its type, its natural light…)."""
+        window = self.mode.canvas.window_chosen()
+        if window is not None:
+            self.mode.canvas.select([window.room])
+
+    def _windows_auto(self):
+        """(0.664) The windows of the room chosen (or of the window chosen's room) given back to the rules."""
+        canvas = self.mode.canvas
+        window = canvas.window_chosen()
+        uids = [window.room] if window is not None and not canvas.rooms else list(canvas.rooms)
+        if uids:
+            self.mode.run("concept.window.auto", {"uids": uids})
 
     def _profile_number(self, key):
         edit = self.profile_edits[key]
@@ -1098,7 +1210,7 @@ class ToolStrip(QtWidgets.QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
         self.buttons = {}
-        for tool in ("select", "room", "free", "relation", "site"):
+        for tool in ("select", "room", "free", "relation", "door", "window", "site"):
             button = QtWidgets.QToolButton(self)
             button.setObjectName("concept_tool_" + tool)
             button.setText(t("concept.tool." + tool))
@@ -1297,7 +1409,7 @@ class ConceptMode(QtCore.QObject):
         self.came_from = None
         self.issues, self.known, self.measured = [], [], {}
         self.canvas.doc = self.win.doc
-        self.canvas.rooms, self.canvas.relation, self.canvas.boundary = [], "", ""
+        self.canvas.rooms, self.canvas.relation, self.canvas.boundary, self.canvas.pane = [], "", "", ""
         self.canvas._fitted = False
         self.canvas.set_tool("select")
         self._stale = True
@@ -1471,6 +1583,10 @@ class ConceptMode(QtCore.QObject):
             self.canvas.select(result.created[:1])
         elif command == "concept.relation.create" and result.created:
             self.canvas.select(relation=result.created[0])
+        elif command == "concept.door.place" and result.data.get("relation"):       # (0.664) what was put: chosen
+            self.canvas.select(relation=result.data["relation"])
+        elif command == "concept.window.place" and result.data.get("window"):
+            self.canvas.select(window=result.data["window"])
         elif command == "concept.site.set":
             self.canvas.fit()
         elif command in ("concept.sample.load", "concept.variant.restore"):
@@ -1493,13 +1609,7 @@ class ConceptMode(QtCore.QObject):
 
     def delete(self):
         """What is chosen on the board, deleted (a boundary: what was said of it taken back)."""
-        canvas = self.canvas
-        if canvas.rooms:
-            self.run("concept.space.delete", {"uids": list(canvas.rooms)})
-        elif canvas.relation:
-            self.run("concept.relation.delete", {"uids": [canvas.relation]})
-        elif canvas.boundary_key() and canvas.boundary_key() in self.concept.boundaries:
-            self.run("concept.boundary.set", {"key": canvas.boundary_key(), "kind": "auto"})
+        self.canvas.delete_chosen()                     # (its commands come back through `run`: canvas.asked)
 
     def regularise(self, only=False):
         params = {"only": list(self.canvas.rooms)} if only and self.canvas.rooms else {}

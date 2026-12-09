@@ -37,6 +37,7 @@ from ..core import classify  # noqa: E402
 from ..core import roof_tiles as core_tiles  # noqa: E402
 from ..core.mesh import planar_union  # noqa: E402
 from . import catalog  # noqa: E402
+from . import kernel as geom_kernel  # noqa: E402  (0.664; `kernel` is a local name below)
 from . import quick_mesh  # noqa: E402
 from .edit import LEGACY_PARAM_PSET, PARAM_PSET, EditMixin, profile_size  # noqa: E402
 from .groups import GroupMixin  # noqa: E402
@@ -2021,8 +2022,10 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                     self._shape_keep(e, keys.get(g), made[0], made[1], cols, colours is not None)
                     self._shape_lib_put(e, made_of.get(g), g in joined, made[0], made[1], cols, colours is not None)
             return out
-        it = ifcopenshell.geom.iterator(self._settings(), self.file, max(1, os.cpu_count() or 1), include=elements)
-        if it.initialize():
+        # (0.664) on Windows the kernel's libraries are loaded here the first time, and may be refused once (ifc/kernel)
+        it = geom_kernel.call(lambda: ifcopenshell.geom.iterator(self._settings(), self.file,
+                                                            max(1, os.cpu_count() or 1), include=elements))
+        if geom_kernel.call(it.initialize):
             count = 0
             pending, interval, last = {}, CHUNK_FIRST, time.perf_counter()
             while True:
@@ -2054,7 +2057,9 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         """One element's shape by the geometry kernel: (vertices, triangles, its triangles' colours or None) in the
         program's coordinates; None when the kernel makes nothing of it."""
         try:
-            shape = ifcopenshell.geom.create_shape(settings, e)
+            shape = geom_kernel.call(lambda: ifcopenshell.geom.create_shape(settings, e))
+        except geom_kernel.KernelBlocked:                    # (0.664) Windows refused a library: said, never an element
+            raise                                       # left without its shape in silence
         except RuntimeError:
             return None
         verts = np.array(shape.geometry.verts, dtype=float).reshape(-1, 3) - self.origin

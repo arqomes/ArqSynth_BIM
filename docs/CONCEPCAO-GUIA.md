@@ -1,4 +1,4 @@
-# Concepção — Guia e passos de teste (0.663)
+# Concepção — Guia e passos de teste (0.664)
 
 **O arquiteto concebe. O ArqSynth desenvolve. O arquiteto valida.**
 
@@ -6,7 +6,9 @@ A «Concepção» é a aba onde se desenha o estudo prévio com compartimentos, 
 esboço e gera paredes, portas, janelas, ambientes, a laje de piso, os pavimentos e os eixos BIM verdadeiros, que se
 editam com as ferramentas de sempre. Tudo funciona sem Internet e sem IA.
 
-**Novo na 0.663: a laje de piso e os pavimentos** — ver o [Teste 9](#teste-9--laje-de-piso-e-pavimentos-0663).
+**Novo na 0.664: portas e janelas onde as quiser, e várias paredes de uma vez** — ver o
+[Teste 10](#teste-10--portas-e-janelas-onde-as-quiser-e-várias-paredes-de-uma-vez-0664).
+**Na 0.663: a laje de piso e os pavimentos** — ver o [Teste 9](#teste-9--laje-de-piso-e-pavimentos-0663).
 **Na 0.662: as janelas** — ver o [Teste 8](#teste-8--janelas-0662).
 
 ## Onde está cada coisa
@@ -17,16 +19,18 @@ editam com as ferramentas de sempre. Tudo funciona sem Internet e sem IA.
   (biblioteca e programa) e as **Zonas**.
 - **Ao centro:** a tela de desenho, em planta.
 - **Coluna da direita:** as propriedades do que está escolhido, a **Validação** e os **Elementos gerados**.
-- **Barra por cima da tela:** Selecionar, Compartimento, Forma livre, Relação, Terreno · Regularizar, Validar,
-  Gerar BIM · Ver no 3D · Mais.
+- **Barra por cima da tela:** Selecionar, Compartimento, Forma livre, Relação, Porta, Janela, Terreno ·
+  Regularizar, Validar, Gerar BIM · Ver no 3D · Mais.
 - **Rodapé:** quantos compartimentos, as áreas, os erros e avisos, e a geração.
 
 Na tela: a roda do rato aproxima; o botão do meio (ou Alt + arrastar) desloca; **F** enquadra tudo; **Esc** ou o
-botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o que está escolhido.
+botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o que está escolhido. Depois de
+regularizar: as **portas** e as **janelas** arrastam-se ao longo das paredes; **Shift + clique** escolhe várias
+paredes.
 
 ## Teste 1 — A casa de exemplo, do esboço ao 3D (5 minutos)
 
-1. Abra o programa com **ArqSynth BIM.bat** e comece um projeto novo (**Ctrl+N**).
+1. Abra o programa (**ArqSynth BIM - Windows.bat**, ou **ArqSynth BIM.bat**) e comece um projeto novo (**Ctrl+N**).
 2. Na barra de ícones da esquerda, clique no ícone **Concepção**. Abre-se a aba «Concepção», com a tela vazia.
 3. Na barra por cima da tela, clique em **Mais** (à direita) e depois em **Exemplo: casa T3**. Aparecem 12
    compartimentos em esboço (bolhas e formas tortas, a tracejado), com as zonas por trás e as relações em linhas.
@@ -96,7 +100,8 @@ botão direito voltam a «Selecionar»; **Ctrl+Z** desfaz; **Delete** apaga o qu
    espaço aberto: ao gerar, entre as duas não há parede — fica uma separação de ambientes, e cada sala continua a
    ter o seu ambiente. Mude para **Parede** e gere de novo: aparece a parede.
 4. Clique numa relação de Acesso (o «A»): na coluna da direita pode mudar a **Largura**, a **Posição** da porta ao
-   longo da fronteira e se é **Porta** ou **Vão aberto**.
+   longo da fronteira e se é **Porta** ou **Vão aberto**. (Desde a 0.664 a porta também se arrasta na tela: ver o
+   Teste 10.)
 
 ## Teste 6 — Mexer no modelo e gerar de novo (nada se perde)
 
@@ -205,8 +210,64 @@ estrutural.**
     3 pavimentos: os da sala de estar e do pátio (têm um acabamento seu, dos passos 6 e 8) e o da cozinha (mexido à
     mão no passo 10). **Ctrl+Z** repõe.
 
-## O que esta versão ainda não faz
+## Teste 10 — Portas e janelas onde as quiser, e várias paredes de uma vez (0.664)
 
+**O que puser à mão fica onde o pôs.** O programa só o desvia o que a construção obriga: 5 cm da face da parede
+que chega ao canto e 10 cm de outra porta ou janela. As distâncias do Perfil de geração (40 cm) valem só para as
+janelas que o programa põe sozinho.
+
+1. Projeto novo (**Ctrl+N**), ícone **Concepção**, **Mais ▸ Exemplo: casa T3**, **Regularizar**. Na tela ficam as
+   paredes com as portas (um arco) e as janelas (um retângulo estreito) previstas.
+2. **Arrastar uma porta.** Ponha o rato em cima da porta entre a «Circulação» e o «Quarto 01» (o cursor passa a
+   uma mão). Carregue no botão esquerdo, arraste para a direita ao longo da parede e largue. Enquanto arrasta, a
+   porta anda em saltos de 5 cm e aparecem dois números: as distâncias aos dois cantos da parede. Com **Ctrl**
+   carregado não há saltos. Na coluna da direita fica a **Relação** «Circulação ↔ Quarto 01», com a **Posição**
+   em percentagem.
+3. **Ferramenta Porta.** Na barra por cima da tela clique em **Porta**. Passe o rato pela parede entre a «Suite» e
+   a «I.S. comum»: a porta aparece em pré-visualização. Clique: fica a porta (e a relação de Acesso «Suite ↔ I.S.
+   comum» na coluna da direita). Clique agora na parede de baixo da «Garagem» (uma parede exterior): fica uma porta
+   para o exterior («Garagem ↔ Exterior»). Carregue em **Esc** para largar a ferramenta.
+4. **A entrada muda de parede.** Arraste a porta da garagem que acabou de pôr para a parede da esquerda da
+   garagem (leve o rato até lá, um pouco para fora da casa) e largue: a porta passa para essa parede.
+5. **Apagar uma porta.** Clique na porta entre a «Suite» e a «I.S. comum» e carregue em **Delete**: a porta
+   desaparece (com a relação).
+6. **Arrastar uma janela.** Ponha o rato em cima da janela do «Quarto 01» (parede de cima), arraste-a meio metro
+   para a esquerda e largue. Na coluna da direita: **Janela** — «Quarto 01 — janela 1», «Virada a: Norte», «Posta
+   à mão: fica onde a pôs.»
+7. **A janela muda de parede.** A «Suite» tem duas janelas na parede da esquerda. Arraste a de baixo até à parede
+   de cima da suite e largue: passa para essa parede; a outra fica exatamente onde estava.
+8. **Ferramenta Janela.** Clique em **Janela** na barra e depois na parede de baixo da «Garagem», a cerca de metro
+   e meio do canto esquerdo: fica uma janela (a garagem, que não pedia luz natural, passa a pedir). Clique numa
+   parede entre dois quartos: nada acontece e o rodapé diz «Aí não cabe uma janela: clique em cima de uma parede
+   exterior de um compartimento.» Carregue em **Esc**.
+9. **Apagar uma janela.** Clique na janela da garagem e carregue em **Delete**: desaparece (era a única: a
+   garagem deixa de pedir luz natural).
+10. **Voltar às regras.** Clique na janela do «Quarto 01» e, na coluna da direita, em **Repor as janelas
+    automáticas**: a janela volta para o meio da parede e passa a dizer «Posição automática (pelas regras do
+    perfil).»
+11. **Uma parede.** Clique na parede entre o «Quarto 01» e o «Quarto 02». Na coluna da direita: **Fronteira** —
+    «Quarto 01 | Quarto 02», os botões **Todas**, **Exteriores** e **Interiores**, o **Tipo** e o **Tipo de
+    parede**.
+12. **Todas as interiores com um tipo.** Clique em **Interiores**: ficam todas realçadas e o título passa a «20
+    paredes escolhidas — 54,20 m no total» (**Exteriores**: 15; **Todas**: 35). Em **Tipo de parede** escolha
+    **Parede alvenaria 20 cm**: as paredes interiores ficam todas mais grossas na tela, e as portas ficam.
+    Carregue em **Ctrl+Z** uma só vez: voltam todas ao que eram.
+13. **Algumas paredes.** Clique num espaço vazio da tela. Clique numa parede; com **Shift** carregado clique
+    noutra: o título diz «2 paredes escolhidas». Shift + clique numa já escolhida tira-a. Com uma parede
+    escolhida, **Ctrl+A** escolhe todas. Também pode arrastar um retângulo por cima de um canto da casa (sem
+    apanhar um compartimento inteiro): ficam escolhidas as paredes que o retângulo cruza.
+14. **Gerar.** Clique num espaço vazio da tela e em **Gerar BIM**: «… 17 parede(s), 12 porta(s), 8 janela(s)…».
+    Clique em **Ver no 3D**: as portas e as janelas estão onde as pôs. Volte à Concepção (ícone **Concepção**).
+15. **Gerar de novo não destrói.** Arraste a janela do «Quarto 02» uns 40 cm para a direita e clique em **Gerar
+    BIM**: «0 … novos; 1 elemento(s) atualizado(s), 0 removido(s)» — é **a mesma janela**, mudada de sítio. Clique
+    outra vez em **Gerar BIM**: «O modelo já está de acordo com a Concepção: nada a gerar.»
+
+**Se o Windows bloquear ao gerar.** Na primeira vez que se gera depois de abrir o programa, o Windows (Smart App
+Control) pode recusar uma biblioteca de geometria. O programa tenta de novo sozinho durante uns segundos; se
+mesmo assim aparecer o aviso «O Windows (Smart App Control) bloqueou uma biblioteca de geometria do programa», o
+projeto fica exatamente como estava: clique outra vez em **Gerar BIM**. Não é preciso mudar nada no Windows.
+
+## O que esta versão ainda não faz
 - Um só piso de cada vez, organização ortogonal (retângulos); tetos falsos, coberturas e revestimentos fazem-se
   depois, com as ferramentas habituais.
 - **Laje e pavimentos:** **não há dimensionamento estrutural** — a laje tem a espessura do tipo; a laje só se gera
@@ -214,9 +275,11 @@ estrutural.**
   há pavimento; os acabamentos são os 5 do programa (Cerâmico, Madeira, Pedra, Vinílico, Betão afagado); a escolha
   «pelo uso» e a laje de 15 cm são **valores a confirmar**; uma laje ou um pavimento mudados à mão ficam como estão
   e não voltam para a Concepção.
-- **Janelas:** não se arrastam na tela da Concepção (a posição sai das regras; para uma posição à medida, mova a
-  janela no modelo — fica «alterado à mão» e é respeitada); o peitoril e as medidas são os do tipo de janela; só o
-  visto «Luz natural» as pede (não há regra de ventilação); **não comprovam iluminação nem regulamentos**. O
+- **Portas e janelas à mão (0.664):** as portas não se desviam das janelas (são as janelas que cedem à porta);
+  todas as janelas de um compartimento são do mesmo tipo (o tipo escolhe-se no compartimento); uma janela movida
+  no modelo 3D fica «alterado à mão» e é respeitada, mas não volta para a tela da Concepção.
+- **Janelas:** o peitoril e as medidas são os do tipo de janela; o visto «Luz natural» ou a ferramenta **Janela**
+  é que as pedem (não há regra de ventilação); **não comprovam iluminação nem regulamentos**. O
   Verificador do programa analisa-as depois, como a quaisquer janelas: com um regulamento ativo pode dizer, por
   exemplo, que a área de vidro de um quarto é pouca (a Concepção conta o vão inteiro, 10 % da área útil; o
   regulamento conta o vidro). Suba a **Área de vão pretendida** no perfil, ou escolha uma janela maior.

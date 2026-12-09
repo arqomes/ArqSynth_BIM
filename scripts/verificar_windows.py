@@ -62,6 +62,19 @@ def main():
     except Exception as exc:                                # noqa: BLE001
         print("  [!!] o programa não conseguiu fazer uma parede: {}: {}".format(type(exc).__name__, exc))
         return 1
+    # (0.664) the kernel's own libraries load only when several shapes are asked for at once (the Concept's «Gerar
+    # BIM»): asked for here, in a process of their own, as the program does when it opens
+    from arqbim.ifc import kernel
+    said = kernel.warm(wait=True) or ""
+    refused = said.count("blocked")
+    if "ok" in said and not refused:
+        print("  [ok] o motor de geometria (as formas de várias paredes de uma vez)")
+    elif "ok" in said:
+        print("  [ok] o motor de geometria — o Windows recusou-o {} vez(es) e depois deixou passar; o programa "
+              "volta a tentar sozinho".format(refused))
+    else:
+        print("  [!!] o motor de geometria está BLOQUEADO pelo Smart App Control:\n       " + said.strip()[:200])
+        return 1
     print()
     print("RESULTADO: pode correr no Windows. Abra pelo «ArqSynth BIM - Windows.bat».")
     return 0

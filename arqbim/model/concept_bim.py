@@ -22,6 +22,7 @@ at the storey's level) and a floor finish in each room (between the faces of its
 core/concept/floors put them — the program's own slab and floor finish, followed in place and left alone when
 changed by hand as everything else is. No structure is designed."""
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -110,21 +111,44 @@ def door_width_of(concept):
     return width
 
 
+def door_segs(concept, topo, rel, hosted=None):
+    """(0.664) The pieces of boundary the door of a relation of access may be in — the walls between its two
+    rooms, or (the way in from outside) the room's walls to the outside —, the longest first."""
+    if rel.b == EXTERIOR:
+        segs = [s for s in topo.segments if not s.shared and rel.a in (s.a, s.b)]
+    else:
+        segs = topo.of(rel.pair())
+    return sorted((s for s in segs if topology.is_wall(topology.kind_of(concept, s)[0])
+                   and (hosted is None or s.uid in hosted)), key=lambda s: (-round(s.length, 6), s.uid))
+
+
+def door_place(concept, topo, rel, x, y):
+    """(0.664) Where a point of the board puts a relation's door: (the piece of boundary nearest it of those the
+    door may be in, how far along it 0…1), or None when it has no wall to be in."""
+    best = None
+    for seg in door_segs(concept, topo, rel):
+        along, across = (y, x) if seg.orient == "v" else (x, y)
+        near = min(max(along, seg.lo), seg.hi)
+        rank = (round(math.hypot(along - near, across - seg.c), 6), seg.uid)
+        if best is None or rank < best[0]:
+            best = (rank, seg, near)
+    if best is None:
+        return None
+    _rank, seg, near = best
+    return seg, (round((near - seg.lo) / seg.length, 6) if seg.length > 1e-9 else 0.5)
+
+
 def door_seat(concept, topo, rel, hosted=None):
     """Where the door of a relation of access goes: (its boundary, its type's key, its width, its middle along
     the boundary — None when the boundary is too short for it). None when it has no wall to be in, or its type
     is not known. hosted: only these boundaries (uids) have a wall."""
     if rel.kind not in ("access", "circulation") or rel.access != "door":
         return None
-    if rel.b == EXTERIOR:
-        segs = [s for s in topo.segments if not s.shared and rel.a in (s.a, s.b)]
-    else:
-        segs = topo.of(rel.pair())
-    segs = [s for s in segs if topology.is_wall(topology.kind_of(concept, s)[0])
-            and (hosted is None or s.uid in hosted)]
+    segs = door_segs(concept, topo, rel, hosted)
     if not segs:
         return None
-    seg = sorted(segs, key=lambda s: (-round(s.length, 6), s.uid))[0]
+    # (0.664) the wall the architect chose for it on the board, while it is still there; else the longest
+    seg = next((s for s in segs if s.uid == rel.seg), segs[0])
     key = door_key(concept, rel)
     spec = opening_spec(key)
     if spec is None:
@@ -165,11 +189,14 @@ def _topo_of(concept):
     return topology.build(validate.boxes_of(concept), concept.profile.snap * 2.0)
 
 
-def windows_of(concept, topo=None):
+def windows_of(concept, topo=None, by_hand=None, moving=None):
     """([core.concept.windows.Window], [Issue]) of the Concept as it is now, with the project's own window types,
-    wall thicknesses and doors: where its windows would go. A design starting point — it checks no regulation."""
+    wall thicknesses and doors: where its windows would go. A design starting point — it checks no regulation.
+    by_hand (0.664): {room uid: places} tried in place of the rooms' own (a window being dragged on the board);
+    moving: {room uid: the index of the one being moved} — it gives way to the room's others."""
     topo = topo if topo is not None else _topo_of(concept)
-    return windows_core.place(concept, topo, window_size_of(concept), thickness_of, door_spans(concept, topo))
+    return windows_core.place(concept, topo, window_size_of(concept), thickness_of, door_spans(concept, topo),
+                              by_hand, moving)
 
 
 def window_share(concept, space, found=None, topo=None):
@@ -1693,6 +1720,7 @@ def adopt(doc, label=None):
         seg = min(segs, key=lambda s: abs((at[0] if s.orient == "v" else at[1]) - s.c))
         along = at[1] if seg.orient == "v" else at[0]
         rel.position = round(min(1.0, max(0.0, (along - seg.lo) / seg.length)), 4)
+        rel.seg = seg.uid                               # (0.664: and which of its walls, for the way in from outside)
         link.base = dict(link.base, at=now["at"], at_w=now["at"])
         report["doors"].append(link.guid)
     # the walls that are now where the Concept says are as generated again

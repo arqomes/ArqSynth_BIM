@@ -415,7 +415,9 @@ def _zone_delete(doc, p, context):
 _REL_FIELDS = {"required": {"type": "boolean"}, "priority": {"type": "integer", "minimum": 0, "maximum": 100},
                "min_dist": _POS, "max_dist": _POS, "directed": {"type": "boolean"}, "width": _POS,
                "access": {"type": "string", "enum": ["door", "opening"]},
-               "position": {"type": "number", "minimum": 0, "maximum": 1}, "note": {"type": "string", "maxLength": 200}}
+               "position": {"type": "number", "minimum": 0, "maximum": 1}, "note": {"type": "string", "maxLength": 200},
+               # (0.664) the piece of boundary its door is in (Segment.uid; "": the longest)
+               "seg": {"type": "string", "maxLength": 120}}
 
 
 @command("concept.relation.create", ("Criar relação", "Create relation"), "concept",
@@ -475,23 +477,180 @@ def _relation_delete(doc, p, context):
 
 
 @command("concept.boundary.set", ("Classificar fronteira", "Classify boundary"), "concept",
-         params={"key": {"type": "string"}, "kind": {"type": "string", "enum": list(data.BOUNDARY_KINDS) + ["auto"]},
-                 "wall_type": {"type": "string"}, "locked": {"type": "boolean"}}, required=("key", "kind"))
+         params={"key": {"type": "string"}, "keys": _UIDS,
+                 "kind": {"type": "string", "enum": list(data.BOUNDARY_KINDS) + ["auto", "keep"]},
+                 "wall_type": {"type": "string"}, "locked": {"type": "boolean"}}, required=("kind",))
 def _boundary_set(doc, p, context):
+    """One boundary (`key`) or several at once (`keys`, 0.664: the walls chosen together on the board given one
+    type) — one undo step either way. kind "auto": what was said of it taken back; "keep" (0.664): each one stays
+    the kind it is and only its wall type changes ("": the profile's)."""
     concept = _concept(doc)
-    rooms = concept_bim._rooms(p["key"])
-    if not rooms or any(u not in concept.spaces for u in rooms):
-        raise CommandError("not_found", t("concept.err.no_boundary"))
-    if p["kind"] == "auto":                             # as the program works it out again
-        if concept.boundaries.pop(p["key"], None) is None:
-            return {}
-    else:
-        if p.get("wall_type") and concept_bim.wall_spec(p["wall_type"]) is None:
-            raise CommandError("not_found", t("concept.err.no_wall_type", name=p["wall_type"]))
-        concept.boundaries[p["key"]] = BoundaryRule(kind=p["kind"], wall_type=p.get("wall_type") or "",
-                                                    locked=bool(p.get("locked")))
+    keys = list(dict.fromkeys(list(p.get("keys") or ()) + ([p["key"]] if p.get("key") else [])))
+    if not keys:
+        raise CommandError("invalid_params", "missing: key")
+    if p["kind"] != "auto" and p.get("wall_type") and concept_bim.wall_spec(p["wall_type"]) is None:
+        raise CommandError("not_found", t("concept.err.no_wall_type", name=p["wall_type"]))
+    changed = []
+    for key in keys:
+        rooms = concept_bim._rooms(key)
+        if not rooms or any(u not in concept.spaces for u in rooms):
+            raise CommandError("not_found", t("concept.err.no_boundary"))
+        if p["kind"] == "auto":                         # as the program works it out again
+            if concept.boundaries.pop(key, None) is not None:
+                changed.append(key)
+            continue
+        old = concept.boundaries.get(key)
+        if p["kind"] == "keep":
+            if old is None and not p.get("wall_type"):
+                continue                                # (nothing said of it, and the profile's type: as it is)
+            rule = BoundaryRule(kind=old.kind if old is not None else "wall", wall_type=p.get("wall_type") or "",
+                                locked=old.locked if old is not None else False)
+        else:
+            rule = BoundaryRule(kind=p["kind"], wall_type=p.get("wall_type") or "", locked=bool(p.get("locked")))
+        if old is None or (old.kind, old.wall_type, old.locked) != (rule.kind, rule.wall_type, rule.locked):
+            concept.boundaries[key] = rule
+            changed.append(key)
+    if not changed:
+        return {}
     _put(doc, concept, context)
-    return {"changed": [p["key"]]}
+    return {"changed": changed}
+
+
+# ---------------------------------------------------------------- (0.664) doors and windows put by hand
+
+def _topo(concept):
+    return concept_bim._topo_of(concept)
+
+
+@command("concept.door.place", ("Colocar porta", "Place door"), "concept",
+         params={"boundary": {"type": "string"}, "position": {"type": "number", "minimum": 0, "maximum": 1,
+                                                              "default": 0.5}},
+         required=("boundary",))
+def _door_place(doc, p, context):
+    """A door in the wall `boundary` (a piece of boundary of the regular plan: Segment.uid), `position` along it:
+    the door the two rooms already have is brought there; with none, a relation of access is made between them
+    (a wall to the outside: the way in)."""
+    concept = _concept(doc)
+    topo = _topo(concept)
+    seg = topo.segment(p["boundary"])
+    if seg is None:
+        raise CommandError("not_found", t("concept.err.no_boundary"))
+    from ..core.concept import topology
+    if not topology.is_wall(topology.kind_of(concept, seg)[0]):
+        raise CommandError("precondition", t("concept.err.door_no_wall"))
+    rooms = [u for u in (seg.a, seg.b) if u != EXTERIOR]
+    indoor = [u for u in rooms if not concept.spaces[u].exterior]
+    if not indoor:
+        raise CommandError("precondition", t("concept.err.door_no_wall"))
+    a = indoor[0]
+    b = next((u for u in rooms if u != a), EXTERIOR)
+    position = float(p.get("position", 0.5))
+    rel = topology.access_between(concept, a, b)
+    if rel is not None:
+        rel.position, rel.seg, rel.access = position, seg.uid, "door"
+        _put(doc, concept, context)
+        return {"changed": [rel.uid], "relation": rel.uid}
+    rel = Relation(a=a, b=b, kind="access", position=position, seg=seg.uid)
+    concept.relations[rel.uid] = rel
+    _put(doc, concept, context)
+    return {"created": [rel.uid], "relation": rel.uid}
+
+
+def _by_hand(concept, topo, space):
+    """A room's windows as places put by hand: its own when it has them so already, else those the rules give it
+    now (the first time one is moved, the others stay where they were)."""
+    from ..core.concept import windows as windows_core
+    if space.window_manual:
+        return data.clean_places(space.window_places)
+    if not space.daylight or space.exterior:
+        return []
+    return windows_core.places_now(concept, topo, concept_bim.windows_of(concept, topo)[0], space.uid)
+
+
+@command("concept.window.place", ("Colocar janela", "Place window"), "concept",
+         params={"room": {"type": "string"}, "index": {"type": "integer", "minimum": 0, "maximum": 63},
+                 "x": _NUM, "y": _NUM, "side": {"type": "string", "enum": list(data.SIDES)},
+                 "t": {"type": "number", "minimum": 0, "maximum": 1}},
+         required=("room",))
+def _window_place(doc, p, context):
+    """A window of a room put where the architect wants it: at the point (`x`, `y`) of the board — on the room's
+    wall to the outside nearest it — or on `side` of the room, `t` along it. `index`: which of its windows is
+    moved (none: one more). From then on the room's windows are those put by hand."""
+    from ..core.concept import windows as windows_core
+    concept = _concept(doc)
+    space = _room(concept, p["room"])
+    if space.exterior or not space.rect:
+        raise CommandError("precondition", t("concept.err.window_no_facade", name=space.name))
+    if not windows_core.type_key(concept, space):
+        raise CommandError("precondition", t("concept.err.window_no_type"))
+    topo = _topo(concept)
+    if p.get("side"):
+        place = [p["side"], float(p.get("t", 0.5))]
+    elif p.get("x") is not None and p.get("y") is not None:
+        found = windows_core.nearest_facade(concept, topo, space.uid, float(p["x"]), float(p["y"]))
+        if found is None:
+            raise CommandError("precondition", t("concept.err.window_no_facade", name=space.name))
+        place = windows_core.place_of(space, found[0], found[1])
+    else:
+        raise CommandError("invalid_params", "missing: x, y")
+    places = _by_hand(concept, topo, space)
+    index = p.get("index")
+    if index is None:
+        if len(places) >= 64:
+            raise CommandError("invalid_params", t("concept.err.window_too_many"))
+        places.append(place)
+        index = len(places) - 1
+    elif index < len(places):
+        places[index] = place
+    else:
+        raise CommandError("not_found", t("concept.err.no_window"))
+    # where it really stands: clear of the corners, of the doors and of the room's other windows — which stay
+    # where they are (the one being put gives way to them); kept as that, so that nothing moves afterwards
+    found = concept_bim.windows_of(concept, topo, by_hand={space.uid: places}, moving={space.uid: index})[0]
+    place = windows_core.settled(concept, topo, found, space.uid, index)
+    if place is None:
+        raise CommandError("precondition", t("concept.err.window_no_room", name=space.name))
+    places[index] = place
+    space.window_manual, space.window_places, space.daylight = True, data.clean_places(places), True
+    _put(doc, concept, context)
+    return {"changed": [space.uid], "index": int(index), "window": "{}#w{}".format(space.uid, index)}
+
+
+@command("concept.window.remove", ("Tirar janela", "Remove window"), "concept",
+         params={"room": {"type": "string"}, "index": {"type": "integer", "minimum": 0, "maximum": 63}},
+         required=("room", "index"))
+def _window_remove(doc, p, context):
+    """One of a room's windows taken out (the others stay where they are: put by hand from now on). The last one
+    out: the room no longer asks for natural light."""
+    concept = _concept(doc)
+    space = _room(concept, p["room"])
+    places = _by_hand(concept, _topo(concept), space)
+    if p["index"] >= len(places):
+        raise CommandError("not_found", t("concept.err.no_window"))
+    del places[p["index"]]
+    space.window_places = places
+    space.window_manual = bool(places)
+    if not places:
+        space.daylight = False
+    _put(doc, concept, context)
+    return {"changed": [space.uid], "left": len(places)}
+
+
+@command("concept.window.auto", ("Janelas automáticas", "Automatic windows"), "concept",
+         params={"uids": _UIDS}, required=("uids",))
+def _window_auto(doc, p, context):
+    """The rooms' windows given back to the rules: what was put by hand in them is forgotten."""
+    concept = _concept(doc)
+    changed = []
+    for uid in p["uids"]:
+        space = _room(concept, uid)
+        if space.window_manual or space.window_places:
+            space.window_manual, space.window_places = False, []
+            changed.append(uid)
+    if not changed:
+        return {}
+    _put(doc, concept, context)
+    return {"changed": changed}
 
 
 @command("concept.site.set", ("Limite do terreno", "Site limit"), "concept",

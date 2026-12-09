@@ -28230,8 +28230,12 @@ def concept_tab_flow():
     message, listed as generated); the profile's page has the slab's type, the finish and the note that the slab is
     no structural design; a room's page has its finish and says which it will have; another chosen and generated
     again: the same element, in stone (Ctrl+Z twice: back).
+    0.664 — a door and a window dragged along their walls with the mouse (the column says where and «posta à mão»);
+    a wall clicked and «Interiores»: the 20 inside walls given one type in one step (Ctrl+Z: all back); «Gerar BIM»
+    moves the same door and the same window (nothing new, nothing removed).
     Captured: 661_concepcao_esboco.png, 661_concepcao_regular.png, 661_concepcao_gerado.png, 661_concepcao_3d.png,
-    662_concepcao_janelas.png, 663_concepcao_pavimentos.png."""
+    662_concepcao_janelas.png, 663_concepcao_pavimentos.png, 664_concepcao_portas_janelas.png,
+    664_concepcao_paredes.png."""
     from arqbim.ifc import catalog
     from arqbim.model import bim as bim_actions
     from arqbim.model import concept_bim
@@ -28561,6 +28565,79 @@ def concept_tab_flow():
     check("concepcao_gera_laje_e_pavimentos", ok, "modelo={} listados={} perfil={} compartimento={} ({!r}) escolhido={} "
           "em_pedra={} de_volta={} mensagem={!r}".format((made_slabs, made_floors), listed_floors, profile_shown,
                                                          room_shown, room_words, chosen, in_stone, back, message_made))
+    # 0.664 — doors and windows where the architect puts them, several walls at once. A door dragged along its wall
+    # with the mouse (its relation chosen, its place in the column); the window of a bedroom dragged (the column
+    # says it was put by hand); a wall clicked, «Interiores» in the column: the 20 inside walls chosen, one type
+    # given to them all in one step (the doors stay; Ctrl+Z: all back). «Gerar BIM»: the same door and the same
+    # window, moved — nothing new, nothing removed. Ctrl+Z three times: everything as it was
+    def along(seg, at):
+        return (seg.c, at) if seg.orient == "v" else (at, seg.c)
+
+    def guids(cls):
+        return sorted(e.GlobalId for e in doc.ifc.file.by_type(cls))
+
+    board.select()
+    pump(150)
+    openings = (guids("IfcDoor"), guids("IfcWindow"))
+    door_uid = next(r.uid for r in doc.concept.relations.values() if {r.a, r.b} == {"circulacao", "quarto1"})
+    place_before = (doc.concept.relations[door_uid].seg, doc.concept.relations[door_uid].position)
+    seg, _door_width, middle = board._doors[door_uid]
+    board_drag(along(seg, middle), along(seg, middle + 0.6))
+    seg_now, _door_width, middle_now = board._doors[door_uid]
+    door_words = (seg_now.uid, round(middle, 3), round(middle_now, 3), side.relation_position.value())
+    door_moved = seg_now.uid == seg.uid and abs(middle_now - (middle + 0.6)) < 0.06 and board.relation == door_uid \
+        and side.pages.currentIndex() == side.page_of["relation"] and side.relation_drag.isVisibleTo(side) \
+        and side.relation_position.value() == int(round(doc.concept.relations[door_uid].position * 100))
+    window = next(w for w in board._windows if w.source == "quarto1#w0")
+    was, window_seg = window.at(), board._topo.segment(window.seg)
+    board_drag(was, along(window_seg, window.centre - 0.5))
+    window_now = next(w for w in board._windows if w.source == "quarto1#w0")
+    window_words = side.window_info.text()
+    window_moved = window_now.seg == window.seg and abs(window_now.centre - (window.centre - 0.5)) < 0.06 \
+        and doc.concept.spaces["quarto1"].window_manual and board.pane == "quarto1#w0" \
+        and side.pages.currentIndex() == side.page_of["window"] and "Posta à mão" in window_words \
+        and len(board._windows) == 8
+    shot("664_concepcao_portas_janelas.png")
+    wall_seg = board._topo.segment("quarto1|quarto2")
+    board_click(*along(wall_seg, (wall_seg.lo + wall_seg.hi) / 2.0))
+    one_wall = board.boundaries == ["quarto1|quarto2"] and side.pages.currentIndex() == side.page_of["boundary"] \
+        and side.wall_picks["interior"].isVisibleTo(side)
+    QtTest.QTest.mouseClick(side.wall_picks["interior"], Qt.MouseButton.LeftButton)
+    pump(200)
+    chosen_walls, walls_title = list(board.boundaries), side.boundary_title.text()
+    rules_before = {k: (b.kind, b.wall_type) for k, b in doc.concept.boundaries.items()}
+    mark = doc.undo_mark()
+    side.boundary_type.setCurrentIndex(side.boundary_type.findData("parede_alv_20"))
+    side.boundary_type.activated.emit(side.boundary_type.currentIndex())
+    pump(300)
+    typed = doc.undo_mark() == mark + 1 and len(board._doors) == 11 and all(
+        k in doc.concept.boundaries and doc.concept.boundaries[k].wall_type == "parede_alv_20" for k in chosen_walls)
+    shot("664_concepcao_paredes.png")
+    win.act_undo.trigger()
+    pump(400)
+    untyped = {k: (b.kind, b.wall_type) for k, b in doc.concept.boundaries.items()} == rules_before
+    walls_ok = one_wall and len(chosen_walls) == 20 and "20 paredes" in walls_title and typed and untyped
+    board.select()
+    pump(150)
+    mode.act_generate.trigger()
+    pump(700)
+    message_moved = win.last_message or ""
+    same = (guids("IfcDoor"), guids("IfcWindow")) == openings and census() == made
+    for _step in range(3):                                  # (the generation, the window, the door)
+        win.act_undo.trigger()
+        pump(400)
+    board.select()
+    pump(150)
+    place_after = (doc.concept.relations[door_uid].seg, doc.concept.relations[door_uid].position)
+    back = place_after == place_before and not doc.concept.spaces["quarto1"].window_manual and census() == made \
+        and (guids("IfcDoor"), guids("IfcWindow")) == openings and abs(board._doors[door_uid][2] - middle) < 1e-6
+    ok = door_moved and window_moved and walls_ok and same and "atualizado(s), 0 removido(s)" in message_moved \
+        and back
+    check("concepcao_portas_janelas_e_paredes_a_mao", ok,
+          "porta={} {} janela={} ({!r}) paredes: uma={} escolhidas={} ({!r}) tipo={} desfeito={} mesmos={} "
+          "de_volta={} {}→{} mensagem={!r}".format(door_moved, door_words, window_moved, window_words, one_wall,
+                                                   len(chosen_walls), walls_title, typed, untyped, same, back,
+                                                   place_before, place_after, message_moved))
     # «Ver no 3D»: the model's view, the BIM's columns as they were — the tab stays
     mode.act_3d.trigger()
     pump(800)

@@ -108,6 +108,11 @@ def _read_ahead():
         except Exception:  # noqa: BLE001 (read when first needed, then)
             pass
     threading.Thread(target=read, name="ler_modelos_ifc", daemon=True).start()
+    try:                                      # (0.664) Windows asked about the geometry kernel's libraries now, in a
+        from .ifc import kernel               # process of their own — not at the first «Gerar BIM» (ifc/kernel.py)
+        kernel.warm()
+    except Exception:  # noqa: BLE001 (never in the way of opening)
+        pass
 
 
 def main():
