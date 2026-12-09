@@ -192,8 +192,10 @@ class Command(unittest.TestCase):
         self.assertEqual((first.ok, first.data["dimensions"], first.data["rooms"], len(first.created)),
                          (True, 4, 1, 2))
         self.assertEqual(width_depth(doc, doc.dimensions), WANT["L"])
+        placed = list(doc.dimensions)
         again = commands.run(doc, "doc.dimensions.interior", {})
-        self.assertEqual((len(doc.dimensions), len(again.removed)), (4, 2))
+        self.assertEqual((len(doc.dimensions), again.removed, again.created), (4, [], []))   # (0.676: left as they are)
+        self.assertTrue(all(a is b for a, b in zip(placed, doc.dimensions)))
         self.assertEqual(width_depth(doc, doc.dimensions), WANT["L"])
 
     def test_only_one_direction(self):

@@ -35,7 +35,14 @@ def step_words(step_run):
     if command in ("doc.dimensions.exterior", "doc.dimensions.interior"):
         if not d.get("dimensions"):
             return t("auto.data.dims_none")
-        return t("auto.data.dims", n=d["dimensions"], k=len(d.get("storeys") or ()))
+        words = t("auto.data.dims", n=d["dimensions"], k=len(d.get("storeys") or ()))
+        if not step_run.created and not step_run.removed:      # (0.676) placed before and the same: left
+            words += t("auto.data.dims_same")
+        if d.get("by_hand"):
+            words += t("auto.data.dims_by_hand", n=d["by_hand"])
+        if d.get("lost_by_hand"):
+            words += t("auto.data.dims_lost", n=d["lost_by_hand"])
+        return words
     if command == "doc.dimensions.clear":
         return t("auto.data.dims_cleared", n=d.get("dimensions", 0))
     if command == "doc.sheets.by_storey":

@@ -29627,6 +29627,28 @@ def automation_rooms_part(panel):
           and clear and placed == 4 and len(doc.dimensions) == 4,
           "estado={} cotas={} afastadas={} postas={} outra_vez={}".format(
               getattr(ran, "state", None), values, clear, placed, len(doc.dimensions)))
+    # (0.676) automation step 2.2 — what is done by hand to an automatic dimension stays: the width's line dragged
+    # 60 cm down and a prefix written on one piece; Executar again: the same dimensions (not made again, no undo
+    # step), the line where it was put, the prefix there, and the panel says so
+    from arqbim.model import dim_edit
+    width = [d for d in doc.dimensions if abs(float(d.direction[0])) > 0.5]
+    dim_edit.move_line(doc, width, np.array((0.0, -0.6, 0.0)), dim_edit._frame(doc, ("plan", doc.active_storey)),
+                       "mover")
+    dim_edit.set_note(doc, [width[0]], {"prefix": "aprox. "}, "texto")
+    pump(300)
+    put = float(dims_model.line_point(doc, width[0])[1])
+    before, mark = list(doc.dimensions), doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(600)
+    said = panel.result.toPlainText()
+    kept = len(before) == len(doc.dimensions) and all(a is b for a, b in zip(before, doc.dimensions))
+    shot("676_automacao_ajustes_mantidos.png")
+    check("automacao_mantem_ajustes_manuais",
+          kept and doc.undo_mark() == mark and abs(float(dims_model.line_point(doc, width[0])[1]) - put) < 1e-6
+          and width[0].note == {"prefix": "aprox. "} and "à mão" in said and panel.last_run.state == "done",
+          "as_mesmas={} desfazer={}→{} linha={:.3f}→{:.3f} texto={} dito={!r}".format(
+              kept, mark, doc.undo_mark(), put, float(dims_model.line_point(doc, width[0])[1]), width[0].note,
+              said[:160]))
     win.set_module("project")
     pump(300)
 

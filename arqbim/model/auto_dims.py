@@ -120,7 +120,9 @@ def exterior(doc, storey, preference="faces", rows=ROWS, openings="jambs", scale
     out = []
     for outward, along, edges in groups:
         own = _on_side(walls, edges, outward)
-        key = "ext:{:.0f}".format(math.degrees(math.atan2(outward[1], outward[0])) % 360)
+        # (0.676: rounded before the turn is taken off — a side facing east came out «ext:360» or «ext:0» as a hair
+        # of arithmetic fell: one side with two names, and what was done to its rows by hand not found again)
+        key = "ext:{:.0f}".format(round(math.degrees(math.atan2(outward[1], outward[0]))) % 360)
         depth = max(float(p @ outward) for e in edges for p in e)
         # the corners: each end of each edge of this side, as the preference measures it
         corners = []
@@ -132,27 +134,27 @@ def exterior(doc, storey, preference="faces", rows=ROWS, openings="jambs", scale
         if len(corners) < 2:
             continue
         ends = [corners[0], corners[-1]]
-        found_rows = []
+        found_rows = []                                 # (0.676: each with its name — what it is, placed again)
         if "openings" in rows and openings != "none":
             holes = _openings(doc, own, openings, along)
             if holes:
-                found_rows.append(_unique(ends + holes))
+                found_rows.append(("openings", _unique(ends + holes)))
         if "walls" in rows:
             inner = _inner_walls(walls, own, along, preference)
             if inner:
-                found_rows.append(_unique(ends + inner))
+                found_rows.append(("walls", _unique(ends + inner)))
         if "corners" in rows and len(corners) > 2:
-            found_rows.append(corners)
+            found_rows.append(("corners", corners))
         if "overall" in rows:
-            found_rows.append(ends)
+            found_rows.append(("overall", ends))
         kept = []
-        for row in found_rows:                          # (a row that says what the next one says: left out)
-            if kept and [round(r[0], 4) for r in row] == [round(r[0], 4) for r in kept[-1]]:
+        for name, row in found_rows:                    # (a row that says what the next one says: left out)
+            if kept and [round(r[0], 4) for r in row] == [round(r[0], 4) for r in kept[-1][1]]:
                 continue
-            kept.append(row)
-        for k, row in enumerate(kept):
+            kept.append((name, row))
+        for k, (name, row) in enumerate(kept):
             line = depth + (FIRST + STEP * k) * mm
-            out += _string(doc, view, row, along, outward, line, z, key, style)
+            out += _string(doc, view, row, along, outward, line, z, key, style, name=name)
     return out
 
 
@@ -389,7 +391,8 @@ def interior(doc, storey, point, preference="faces", mode="size", directions="bo
             if len(points) < 2:
                 continue
             row = [(float(t), p[:2], g, k) for t, p, g, k in points]
-            string = _string(doc, view, row, d, np.array((-d[1], d[0])), 0.0, z, tag, style, through=through)
+            string = _string(doc, view, row, d, np.array((-d[1], d[0])), 0.0, z, tag, style, through=through,
+                             name="width" if d is d1 else "depth")
             values += [np.asarray(piece.at, dtype=float)[:2] for piece in string]
             out += string
     return out
@@ -575,7 +578,8 @@ def _along_walls(doc, walls, room, preference, openings, mm, z, view, tag, style
         lo, hi = float(p @ along), float(q @ along)
         row = [r for r in row if lo - 0.5 <= r[0] <= hi + 0.5]
         if len(row) >= 2:
-            out += _string(doc, view, row, along, inward, FIRST * mm + float(p @ inward), z, tag, style)
+            out += _string(doc, view, row, along, inward, FIRST * mm + float(p @ inward), z, tag, style,
+                           name="wall:{}:{}".format(guid, side))
     return out
 
 
@@ -626,9 +630,10 @@ def _pt(c):
     return Point(float(c[0]), float(c[1]))
 
 
-def _string(doc, view, row, along, outward, line, z, tag, style, through=None):
+def _string(doc, view, row, along, outward, line, z, tag, style, through=None, name="row"):
     """A row of points along the façade as one dimension string, its line `line` out along `outward` — (0.400) or
-    through the point `through`."""
+    through the point `through`. (0.676) `name`: what the string is among those of its tag (a side's row, a room's
+    width…) — each piece is told how it was made (dims_again.stamp), to be known when they are placed again."""
     chain = dims_model.new_chain()
     out = []
     pieces = []
@@ -647,7 +652,8 @@ def _string(doc, view, row, along, outward, line, z, tag, style, through=None):
         out.append(dims_model.Dimension(view, a, b, at, refs, tag,
                                         dims_model.hang_line(doc, [hold], at) if hold else None,
                                         direction=np.array((along[0], along[1], 0.0)), style=style, chain=chain))
-    return out
+    from . import dims_again
+    return dims_again.stamp(out, name, style)
 
 # ------------------------------------------------------------ what was placed before (0.674)
 

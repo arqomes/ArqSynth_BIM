@@ -265,7 +265,7 @@ Limitações conhecidas da Fase 1:
   ferramenta de rato, que usa a mesma função de cálculo). O acesso contextual pelo mesmo comando (§22) faz-se
   grupo a grupo, nas fases 2–7.
 
-### Fase 2 — AutoCotagem — **Em desenvolvimento** (parte já existia; passo 2.1 feito)
+### Fase 2 — AutoCotagem — **Em desenvolvimento** (parte já existia; passos 2.1 e 2.2 feitos)
 
 Já existe: filas exteriores (vãos, paredes, cantos, total) em contornos de qualquer forma; interiores; referências;
 associatividade; escala. Passos, um por versão:
@@ -273,7 +273,7 @@ associatividade; escala. Passos, um por versão:
 | Passo | O quê | Estado |
 |---|---|---|
 | 2.1 | Qualidade das cotas interiores automáticas: a linha com folga às paredes em compartimentos não retangulares; cantos de paredes não unidas sem cota falsa | **Testada** (0.675.0) |
-| 2.2 | Reexecutar preserva o que o arquiteto fez numa cota automática (cadeado, texto próprio, linhas de chamada ajustadas, tipo de cota) | Planeada |
+| 2.2 | Reexecutar preserva o que o arquiteto fez numa cota automática (linha arrastada, cadeado, texto próprio, linhas de chamada ajustadas, tipo de cota); sem alterações no modelo, não mexe em nada | **Testada** (0.676.0) |
 | 2.3 | Afastamentos das filas (mm de papel) lidos do perfil; ligar e desligar filas na própria automação | Planeada |
 | 2.4 | Cotas com «referência perdida» (o elemento foi apagado): comando que as encontra, automação que as lista e as tira | Planeada |
 | 2.5 | Cotar só a seleção (as paredes escolhidas) e só a vista ativa | Planeada |
@@ -326,6 +326,47 @@ Limitações conhecidas do passo 2.1:
   comprimento total, e a largura própria da sala não tem cota separada. Cotar cada «retângulo» do compartimento
   fica para o passo 2.8.
 - Compartimentos fechados por paredes curvas: não testado.
+
+#### Passo 2.2 — repetir mantém o que foi feito à mão (0.676.0) — **Testada**
+
+Até à 0.675 repetir a cotagem tirava todas as cotas automáticas da planta e fazia-as de novo. Agora
+(`model/dims_again.py`, determinístico):
+
+- **Cada troço sabe como foi feito** (`Dimension.auto`, guardado no ficheiro do projeto): a fiada a que pertence
+  (do lado: vãos, paredes, cantos, total; do compartimento: largura, profundidade, parede), onde o programa pôs a
+  linha, o tipo de cota, os dois extremos por palavras e quantos troços tinha a fiada.
+- **Ao repetir**, fiada a fiada:
+
+  | A fiada que o programa faria agora… | O que acontece |
+  |---|---|
+  | é igual à que lá está (mesmos extremos, mesma linha automática, mesmo tipo) | Fica como está, com tudo o que lhe foi feito à mão. Se todas estão assim, não há passo de desfazer |
+  | é diferente (janela nova, outra escala, outro tipo pedido) | É feita de novo; vai para a linha para onde tinha sido arrastada, e cada troço com os mesmos extremos fica com o seu texto, cadeado, linhas de chamada, «IG» e tipo |
+  | corresponde a uma cujos troços foram mudados à mão (linha de chamada apagada ou levada para outra referência, troço apagado, fiada continuada) | A do arquiteto fica como está; a automática não é feita. Apagando-a, a automática volta |
+  | já não é feita (fiada desligada, compartimento que deixou de existir) | É tirada |
+
+- **O que não pôde ser mantido é contado** (`lost_by_hand` no resultado do comando; o painel e a mensagem da
+  ferramenta dizem-no): nunca é tirado em silêncio.
+- Uma parede apagada não conta como «mudado à mão»: a fiada é refeita.
+- As cotas automáticas de versões anteriores (sem `auto`) são refeitas uma vez; cada troço com os mesmos extremos
+  leva o cadeado, o texto, as linhas de chamada e o «IG» que tinha.
+- Resultado dos comandos `doc.dimensions.exterior` / `interior`: `created` e `removed` (só o que mudou),
+  `dimensions` (quantas há agora), `unchanged`, `by_hand`, `lost_by_hand`.
+- A ferramenta do rato para **um** compartimento (clique) continua a substituir as cotas desse compartimento: o
+  clique diz onde passa a linha.
+
+Testes: `tests/test_auto_dims_again.py` (15) e, na janela real, `automacao_mantem_ajustes_manuais` (captura
+`tests/saida_gui/676_automacao_ajustes_mantidos.png`).
+
+Limitações conhecidas do passo 2.2:
+
+- O valor de uma cota arrastado para outro sítio (o texto, não a linha) é mantido como «texto próprio» do troço;
+  se o troço mudar de extremos, perde-se e é contado.
+- Uma fiada do arquiteto (troços mudados à mão) deixa de acompanhar o modelo: uma janela nova nessa parede não
+  entra nela. É de propósito (o programa não desfaz o que o arquiteto fez), mas não há ainda um aviso na planta
+  a dizer «esta fiada já não é automática».
+- Se o compartimento mudar de forma ao ponto de o programa lhe dar outro nome interno (o ponto ao centro muda),
+  as cotas interiores dele são refeitas e os ajustes contam como perdidos.
+- Cotas automáticas copiadas para outro piso ou coladas noutro projeto levam a marca de «automáticas» consigo.
 
 Observado na Fase 1 e ainda por resolver:
 
@@ -396,3 +437,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 |---|---|---|
 | 0.674.0 | 2026-12-09 | Fase 1: motor, formato, biblioteca, perfis, 7 comandos `doc.*`, 9 automações de origem, aba Automação |
 | 0.675.0 | 2026-12-09 | Fase 2, passo 2.1: cotas interiores escolhidas pelo programa (L, U, T; folga às paredes e aos valores; paredes só encostadas) |
+| 0.676.0 | 2026-12-09 | Fase 2, passo 2.2: repetir a cotagem mantém o que foi feito à mão; sem alterações no modelo não mexe em nada |

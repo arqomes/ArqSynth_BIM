@@ -7059,7 +7059,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(("plan", storey))   # (0.463: its equals')
                and (d.tag or "").startswith(prefixes)]
-        self.doc.execute(dims_model.ReplaceDimensions(old, new, t("cmd.dimension_" + which)))
+        from ..model import dims_again                    # (0.676, the automation's rule: what was done by hand kept)
+        dims_again.place(self.doc, old, new, t("cmd.dimension_" + which))   # (automation step 2.2)
         if not self.viewport.plan:
             self.set_plan(True)
         self.message(t("info.dimensioned_" + which, d=len(new), name=self._storey(storey)[0]))

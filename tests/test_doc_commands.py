@@ -122,16 +122,19 @@ class Exterior(unittest.TestCase):
         commands.run(doc, "doc.dimensions.exterior", {})
         return doc
 
-    def test_run_again_it_makes_the_same_dimensions_again_not_more(self):
+    def test_run_again_the_dimensions_are_left_as_they_are(self):
+        """(0.676 — until then every one was taken away and made again) Nothing to do: no undo step."""
         for name in SHAPES:
             doc = drawn(name)
             first = commands.run(doc, "doc.dimensions.exterior", {})
-            before, n = rows(doc), len(doc.dimensions)
+            before, kept, mark = rows(doc), list(doc.dimensions), doc.undo_mark()
             again = commands.run(doc, "doc.dimensions.exterior", {})
-            self.assertEqual((len(doc.dimensions), rows(doc)), (n, before), name)
-            self.assertEqual((len(again.created), len(again.removed)), (len(first.created), len(first.created)), name)
-            doc.undo()                                                      # (the second run alone)
-            self.assertEqual((len(doc.dimensions), rows(doc)), (n, before), name)
+            self.assertEqual((rows(doc), doc.undo_mark()), (before, mark), name)
+            self.assertTrue(len(kept) == len(doc.dimensions) and all(a is b for a, b in zip(kept, doc.dimensions)))
+            self.assertEqual((again.created, again.removed, again.data["dimensions"], again.data["unchanged"]),
+                             ([], [], first.data["dimensions"], len(first.created)), name)
+            doc.undo()                                                      # (the first run: there was no second)
+            self.assertEqual(doc.dimensions, [], name)
 
     def test_only_the_rows_asked_for(self):
         doc = drawn("L")

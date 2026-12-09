@@ -2142,7 +2142,9 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    fase, 7 comandos `doc.*`, 9 automações de origem, aba Automação com Ensaiar / Executar / Favorito / Histórico).
 2. **Fase 2 — AutoCotagem** (em curso, um passo por versão): ~~2.1 cotas interiores escolhidas pelo programa~~
    (0.675.0: L, U e T medidos onde são mais compridos, linhas afastadas das paredes e do valor das outras cotas,
-   sem cota falsa em paredes só encostadas); 2.2 repetir preserva o que foi ajustado à mão; 2.3–2.8 no roteiro.
+   sem cota falsa em paredes só encostadas); ~~2.2 repetir mantém o que foi ajustado à mão~~ (0.676.0: linha
+   arrastada, cadeado, texto, linhas de chamada e tipo ficam; sem alterações no modelo nada é refeito; o que não
+   pôde ser mantido é dito); 2.3–2.8 no roteiro.
 3. **Fase 3 — AutoAnotação** … **Fase 10 — ArqSynth CAD**: ver o roteiro.
 
 ## 5. Como se trabalha cada passo

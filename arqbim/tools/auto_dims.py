@@ -13,10 +13,21 @@ import numpy as np
 
 from ..core import dim_layout
 from ..i18n import decimal_sep, t
-from ..model import auto_dims, dim_refs
+from ..model import auto_dims, dim_refs, dims_again
 from ..model import dimensions as dims_model
 from ..render.viewport import PREVIEW
 from .base import LEFT, RIGHT, Option, Tool
+
+
+def _kept_words(told):
+    """(0.676) What placing the automatic dimensions again kept of what was done by hand, and what it could not —
+    said after the tool's own words ("" when there is nothing to say)."""
+    words = ""
+    if told.get("by_hand"):
+        words += " " + t("info.dims_by_hand", n=told["by_hand"])
+    if told.get("lost"):
+        words += " " + t("info.dims_lost", n=told["lost"])
+    return words
 
 
 class _AutoDims(Tool):
@@ -225,16 +236,21 @@ class InteriorDimsTool(_AutoDims):
             self.host.message(t("info.dim_interior_none"), warning=True)
             return
         tags = {d.tag for d in dims}
-        if self.mode == "run" or (adding and self.mode == "size" and not self._every()):
-            old = []
-        elif self._every():
+        words = t("info.dim_interior", d=len(dims), n=len({tag.split(":")[-1] for tag in tags}))
+        if self._every():
+            # (0.676) every room's: those the program would make the same are left, what was done by hand is kept
             old = auto_dims.placed_interior(self.doc, view, self.mode)      # (0.674: the command's rule too)
-        else:
-            old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(view) and d.tag in tags]
-        self.doc.execute(dims_model.ReplaceDimensions(old, dims, t("cmd.dim_interior")))
+            _remove, _add, told = dims_again.place(self.doc, old, dims, t("cmd.dim_interior"))
+            words += _kept_words(told)
+        else:                                           # (one room's, through the point clicked: placed there)
+            if self.mode == "run" or (adding and self.mode == "size"):
+                old = []
+            else:
+                old = [d for d in self.doc.dimensions if d.view in self.doc.twin_views(view) and d.tag in tags]
+            self.doc.execute(dims_model.ReplaceDimensions(old, dims, t("cmd.dim_interior")))
         self._shown = None
         self.viewport.clear_overlays()
-        self.host.message(t("info.dim_interior", d=len(dims), n=len({tag.split(":")[-1] for tag in tags})))
+        self.host.message(words)
 
 
 class ExteriorDimsTool(_AutoDims):
@@ -322,8 +338,11 @@ class ExteriorDimsTool(_AutoDims):
         else:
             old = auto_dims.placed_exterior(self.doc, view)                 # (0.674: the command's rule too)
         fresh = [dims_model.Dimension(**{k: getattr(d, k) for k in d.__dataclass_fields__}) for d in dims]
-        self.doc.execute(dims_model.ReplaceDimensions(old, fresh, t("cmd.dim_exterior")))
+        for d in fresh:                                 # (their own, not the preview's: what is carried is written)
+            d.auto = dict(d.auto) if d.auto else None
+        # (0.676) those the program would make the same are left, what was done to the others by hand is kept
+        _remove, _add, told = dims_again.place(self.doc, old, fresh, t("cmd.dim_exterior"))
         self._cache = None
         self._shown = None
         self.viewport.clear_overlays()
-        self.host.message(t("info.dim_exterior", d=len(fresh), n=len(tags)))
+        self.host.message(t("info.dim_exterior", d=len(fresh), n=len(tags)) + _kept_words(told))

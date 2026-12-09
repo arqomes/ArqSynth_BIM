@@ -50,6 +50,10 @@ class Dimension:
     # (0.595) each end's witness line starting this far from the point measured (m, dragged by its grip), or None: its
     # type's gap
     gaps: list = None
+    # (0.676) placed by the program (the one-click dimensions, an automation): how it was made — {"row", "at",
+    # "style", "ends", "n"} (model/dims_again.py) —, so that placing them again keeps what was done to it by hand;
+    # None: drawn by hand, or placed before 0.676
+    auto: dict = None
 
 
 def new_chain():
@@ -732,6 +736,11 @@ def to_dict(dim):
     gaps = gaps_of(dim)
     if gaps is not None:
         out["gaps"] = [g for g in gaps]
+    if dim.auto:                                     # (0.676) how the program made it
+        from . import dims_again
+        made = dims_again.auto_json(dim.auto)
+        if made is not None:
+            out["auto"] = made
     return out
 
 
@@ -743,6 +752,8 @@ def from_dict(data, shift):
         vertex = data.get("vertex")
         lock = data.get("lock")
         gaps = data.get("gaps")
+        from . import dims_again
+        made = dims_again.auto_back(data.get("auto"), shift)             # (0.676)
         return Dimension(tuple(data["view"]), np.asarray(data["a"], dtype=float) + shift,
                          np.asarray(data["b"], dtype=float) + shift, np.asarray(data["at"], dtype=float) + shift,
                          (refs + [None, None])[:2], data.get("tag"),
@@ -756,6 +767,6 @@ def from_dict(data, shift):
                          and data["note"] else None, bool(data.get("eq", False)), bool(data.get("alone", False)),
                          float(lock) if lock is not None else None,
                          [None if g is None else float(g) for g in gaps][:2] if isinstance(gaps, list) and gaps
-                         else None)
+                         else None, made)
     except (KeyError, TypeError, ValueError, IndexError, AttributeError):
         return None

@@ -4,11 +4,12 @@ the Verifier — asked for by name, with parameters, by an automation or an AI (
 function that was there: no algorithm is written twice.
 
 None of them asks anything of the person, opens a window or writes a file. A command run again does not pile its
-work on top of what it made before: the dimensions it placed are replaced, a sheet with the same name is not made
-twice."""
+work on top of what it made before: a sheet with the same name is not made twice; (0.676) the dimensions it placed
+that it would make the same are left as they are, the others made again with what was done to them by hand
+(model/dims_again.py)."""
 
 from ..i18n import t
-from . import auto_dims, bim, dim_refs
+from . import auto_dims, bim, dim_refs, dims_again
 from . import dimensions as dims_model
 from .commands import CommandError, command
 
@@ -59,6 +60,31 @@ def _chains(dims):
     return seen
 
 
+class _Kept:
+    """(0.676) The automatic dimensions of several plans placed again, what was done to them by hand kept
+    (model/dims_again.py), and what a command says of it: the strings made and taken away, how many dimensions of
+    its kind there are now (`dimensions`), how many strings were left as they were (`unchanged`), how many have
+    something done by hand that was kept (`by_hand`) and how many things done by hand could not be
+    (`lost_by_hand`)."""
+
+    def __init__(self):
+        self.made, self.gone, self.there = [], [], []
+        self.told = {"same": 0, "by_hand": 0, "lost": 0}
+
+    def place(self, doc, old, fresh, label):
+        remove, add, told = dims_again.place(doc, old, fresh, label)
+        out = {id(d) for d in remove}
+        self.made += add
+        self.gone += remove
+        self.there += [d for d in old if id(d) not in out] + add
+        for k, n in told.items():
+            self.told[k] += n
+
+    def result(self):
+        return {"created": _chains(self.made), "removed": _chains(self.gone), "dimensions": len(self.there),
+                "unchanged": self.told["same"], "by_hand": self.told["by_hand"], "lost_by_hand": self.told["lost"]}
+
+
 # ---------------------------------------------------------------- dimensions
 
 @command("doc.dimensions.exterior", ("Cotas exteriores", "Outside dimensions"), "dimension",
@@ -69,7 +95,7 @@ def _dims_exterior(doc, p, context):
     """The rows of dimensions round the building on the plan of each storey (none given: all), in place of the
     outside dimensions placed there before."""
     style = _style(doc, p.get("style"))
-    made, gone, done, empty = [], [], [], []
+    kept, done, empty = _Kept(), [], []
     for guid, name, _z in _storeys(doc, p.get("storeys")):
         view = ("plan", guid)
         dims = auto_dims.exterior(doc, guid, p["preference"], tuple(p["rows"]), p["openings"], _scale(doc, view),
@@ -78,12 +104,9 @@ def _dims_exterior(doc, p, context):
         if not dims and not old:
             empty.append(name)
             continue
-        doc.execute(dims_model.ReplaceDimensions(old, dims, t("cmd.dim_exterior")))
-        made += dims
-        gone += old
+        kept.place(doc, old, dims, t("cmd.dim_exterior"))
         done.append(name)
-    return {"created": _chains(made), "removed": _chains(gone), "dimensions": len(made),
-            "storeys": done, "without_walls": empty}
+    return dict(kept.result(), storeys=done, without_walls=empty)
 
 
 @command("doc.dimensions.interior", ("Cotas interiores", "Inside dimensions"), "dimension",
@@ -94,7 +117,7 @@ def _dims_interior(doc, p, context):
     """Every room of each storey (none given: all) dimensioned inside — its width and depth (size) or along its
     walls with their openings (walls) —, in place of the rooms' dimensions placed there before."""
     style = _style(doc, p.get("style"))
-    made, gone, done, empty = [], [], [], []
+    kept, done, empty = _Kept(), [], []
     for guid, name, _z in _storeys(doc, p.get("storeys")):
         view = ("plan", guid)
         dims = auto_dims.interior(doc, guid, None, p["preference"], p["mode"], p["directions"], p["openings"],
@@ -103,12 +126,9 @@ def _dims_interior(doc, p, context):
         if not dims and not old:
             empty.append(name)
             continue
-        doc.execute(dims_model.ReplaceDimensions(old, dims, t("cmd.dim_interior")))
-        made += dims
-        gone += old
+        kept.place(doc, old, dims, t("cmd.dim_interior"))
         done.append(name)
-    return {"created": _chains(made), "removed": _chains(gone), "dimensions": len(made),
-            "rooms": len({d.tag for d in made}), "storeys": done, "without_rooms": empty}
+    return dict(kept.result(), rooms=len({d.tag for d in kept.there}), storeys=done, without_rooms=empty)
 
 
 @command("doc.dimensions.clear", ("Tirar as cotas automáticas", "Remove the automatic dimensions"), "dimension",

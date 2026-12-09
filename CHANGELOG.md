@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.676.0 — 2026-12-09
+
+- **Repetir a cotagem automática mantém o que ajustou à mão** (AutoCotagem, passo 2.2 — ver
+  docs/ARQSYNTH_AUTOMATION_ROADMAP.md). Vale para as automações **Cotar por fora**, **Cotar por dentro**, **Cotar
+  as plantas** e **Documentação base**, e para **Anotar ▸ Cotas exteriores** e **Cotas interiores** («Todos os do
+  pavimento»). Até aqui, repetir apagava todas as cotas automáticas e fazia-as de novo: perdia-se a linha arrastada,
+  o cadeado, o texto próprio.
+  - **Nada mudou no modelo**: as cotas ficam como estão. Não há passo de desfazer novo e o painel diz «já estavam
+    postas, ficaram como estavam».
+  - **Arrastou a linha de uma fiada, pôs um cadeado, escreveu um prefixo ou outro texto, ajustou uma linha de
+    chamada, mudou o tipo de cota, pôs «IG»**: fica tudo. O painel diz quantas fiadas têm ajustes feitos à mão.
+  - **O modelo mudou** (uma janela nova na parede, outra escala da vista): a fiada é feita de novo com os troços
+    certos, **na linha para onde a arrastou**, e cada troço que continua a existir fica com o seu texto, cadeado,
+    linhas de chamada e tipo.
+  - **Mudou os troços de uma fiada à mão** (apagou uma linha de chamada, apagou um troço, continuou a fiada): essa
+    fiada passa a ser sua e o programa não lhe mexe. Para voltar a ter a automática, apague a fiada e repita.
+  - **O que não pôde ser mantido é dito**, nunca é tirado em silêncio: se a cota a que tinha posto um texto deixou
+    de existir (apagou a porta, desligou essa fiada), o resultado diz quantos ajustes ficaram sem lugar.
+  - As cotas automáticas de versões anteriores são refeitas uma vez (com os cadeados e textos que tinham); a partir
+    daí ficam reconhecidas. **Tirar as cotas automáticas** continua a tirá-las todas, ajustadas ou não.
+  - Corrigido de passagem: o lado nascente de uma casa podia ficar com dois nomes internos conforme o arredondamento
+    das contas, e as suas fiadas não eram reconhecidas ao repetir.
+
 ## 0.675.0 — 2026-12-09
 
 - **Cotas interiores automáticas mais bem postas** (AutoCotagem, passo 2.1 — ver
