@@ -75,9 +75,11 @@ _STRINGS = {
                          "Links another project file to this one — a block, in a set's file. The block is shown here "
                          "as it is saved in its own file: it is not a copy, and it is not edited here."),
     "tip.project_links": ("Os projetos vinculados: a posição, a cota e a rotação de cada bloco, o prefixo das suas "
-                          "folhas; recarregar, abrir o bloco, mover ou rodar com o rato.",
-                          "The linked projects: each block's place, level and turn, its sheets' prefix; read again, "
-                          "open the block, move or turn it with the mouse."),
+                          "folhas e o que cada um traz para o conjunto (folhas, tabelas, ambientes e áreas); "
+                          "recarregar, abrir o bloco, mover ou rodar com o rato.",
+                          "The linked projects: each block's place, level and turn, its sheets' prefix and what it "
+                          "brings to the set (sheets, tables, rooms and areas); read again, open the block, move or "
+                          "turn it with the mouse."),
     "cmd.link_project": ("Vincular projeto", "Link project"),
     "cmd.link_change": ("Mudar o projeto vinculado", "Change linked project"),
     "cmd.link_move": ("Mover o bloco vinculado", "Move linked block"),
@@ -200,6 +202,51 @@ _STRINGS = {
                                 "This block's sheets are listed in the set's Navigator ▸ Sheets, with the prefix, to "
                                 "look at, export and print."),
     "cmd.link_brings": ("Mudar o que o bloco traz", "Change what the block brings"),
+    # (0.668) the linked blocks' tables: the set's added up with theirs, and those each block already has
+    "act.project_tables": ("Tabelas do conjunto e dos blocos…", "Tables of the set and its blocks…"),
+    "rib.short.project_tables": ("Tabelas\ndos blocos", "Blocks'\ntables"),
+    "tip.project_tables": ("As tabelas deste conjunto somadas com as dos blocos vinculados — portas, janelas, "
+                           "quantidades de material, ambientes e áreas, paredes, lajes… —, linha a linha, por tipo "
+                           "ou por bloco; e as tabelas que cada bloco já tem. Exporta para folha de cálculo.",
+                           "This set's tables added up with its linked blocks' — doors, windows, quantities of "
+                           "material, rooms and areas, walls, slabs… —, line by line, by type or by block; and the "
+                           "tables each block already has. Exported to a spreadsheet."),
+    "ltables.title": ("Tabelas do conjunto e dos blocos", "Tables of the set and its blocks"),
+    "ltables.intro": ("Soma o que está neste conjunto com o que está em cada bloco vinculado, lido como o bloco foi "
+                      "gravado pela última vez. Aqui só se vê e exporta: os elementos de um bloco alteram-se no "
+                      "ficheiro dele.",
+                      "Adds what is in this set to what is in each linked block, read as the block was last saved. "
+                      "Looked at and exported here: a block's elements are changed in its own file."),
+    "ltables.what": ("Tabela:", "Table:"),
+    "ltables.mode": ("Ver:", "Seen:"),
+    "ltables.mode.rows": ("Linha a linha", "Line by line"),
+    "ltables.mode.types": ("Somado por tipo", "Added up by type"),
+    "ltables.mode.blocks": ("Somado por bloco", "Added up by block"),
+    "ltables.cat.materials": ("Materiais: quantidades", "Materials: quantities"),
+    "ltables.col.block": ("Bloco", "Block"),
+    "ltables.col.elements": ("Elementos", "Elements"),
+    "ltables.own": ("{block} · {name} (tabela do bloco)", "{block} · {name} (the block's table)"),
+    "ltables.own_note": ("Tabela feita no bloco «{block}», como está no ficheiro dele.",
+                         "A table made in block “{block}”, as it is in its file."),
+    "ltables.total": ("Total — {t}", "Total — {t}"),
+    "ltables.empty": ("Sem linhas: nem o conjunto nem os blocos têm elementos desta tabela.",
+                      "No lines: neither the set nor the blocks have elements of this table."),
+    "ltables.counted": ("Conta este conjunto e {n} bloco(s) vinculado(s).",
+                        "Counts this set and {n} linked block(s)."),
+    "ltables.left_out": ("Fora desta conta: {f} (ficheiro por ler, ou «{w}» desmarcado em Projetos vinculados).",
+                         "Left out: {f} (file not read, or “{w}” unticked in Linked projects)."),
+    "ltables.set": ("Conjunto", "Set"),
+    "ltables.export": ("Exportar…", "Export…"),
+    "links.brings.tables": ("Tabelas", "Tables"),
+    "links.brings.tables_tip": ("As portas, janelas, paredes, lajes e materiais deste bloco entram nas tabelas do "
+                                "conjunto (Inserir ▸ Vincular ▸ Tabelas dos blocos), e as tabelas feitas no bloco "
+                                "veem-se lá.",
+                                "This block's doors, windows, walls, slabs and materials count in the set's tables "
+                                "(Insert ▸ Link ▸ Blocks' tables), and the tables made in the block are seen there."),
+    "links.brings.rooms": ("Ambientes e áreas", "Rooms and areas"),
+    "links.brings.rooms_tip": ("Os ambientes deste bloco e as suas áreas entram nos quadros de áreas e de "
+                               "acabamentos do conjunto.",
+                               "This block's rooms and their areas count in the set's tables of areas and finishes."),
     # (0.648) Gerenciar ▸ Transferir normas do projeto
     "act.transfer_standards": ("Transferir normas do projeto…", "Transfer project standards…"),
     "rib.short.transfer_standards": ("Transferir normas", "Transfer standards"),

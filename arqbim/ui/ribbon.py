@@ -104,7 +104,8 @@ PANELS = {
     # (0.482) as professional BIM programs' Insert: Link (CAD, point clouds, and their list), Import (pictures, 3D models, components,
     # survey points)
     # (0.666) the projects linked first, as professional BIM programs' Link Model: a set's blocks, each a file
-    "insert": (("link", ("project_link", "cad_link", "cloud_link", ("project_links", "cad_links", "cloud_links"))),
+    "insert": (("link", ("project_link", "cad_link", "cloud_link", ("project_links", "cad_links", "cloud_links"),
+                        ("project_tables",))),                                    # (0.668: the blocks' tables)
                ("import", ("import_image", "import_model", ("images", "import_components"),
                            ("terrain_points", "terrain_dxf")))),
     # (0.482) as professional BIM programs' Annotate: Dimension, Detail, Tag, Symbol

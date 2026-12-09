@@ -1030,12 +1030,18 @@ Vincular desenhos CAD e nuvens de pontos; importar imagens, modelos 3D, componen
 
 #### Projetos vinculados…
 
-- **O que faz:** Os projetos vinculados: a posição, a cota e a rotação de cada bloco, o prefixo das suas folhas; recarregar, abrir o bloco, mover ou rodar com o rato. Em «Trazer deste bloco:» escolhe-se o que o bloco traz para o conjunto (0.667: as **Folhas** — aparecem no Navegador ▸ Folhas, num grupo por bloco, com o prefixo: A-01, A-02…; duplo clique para ver, botão direito para exportar em PDF ou imprimir, sozinhas ou com as do conjunto).
+- **O que faz:** Os projetos vinculados: a posição, a cota e a rotação de cada bloco, o prefixo das suas folhas e o que cada um traz para o conjunto (folhas, tabelas, ambientes e áreas); recarregar, abrir o bloco, mover ou rodar com o rato.
+- **Folhas dos blocos:** aparecem no Navegador ▸ Folhas, num grupo por bloco, com o prefixo (A-01, A-02…); duplo clique para ver, botão direito para exportar em PDF ou imprimir, sozinhas ou com as do conjunto.
 - **Passos de teste:** docs/PLANO-VINCULO-DE-PROJETOS.md §6
 
 #### Desenhos CAD ligados…
 
 - **O que faz:** Os desenhos CAD ligados: unidades, visível, bloqueado e as suas camadas.
+
+#### Tabelas do conjunto e dos blocos…
+
+- **O que faz:** As tabelas deste conjunto somadas com as dos blocos vinculados — portas, janelas, quantidades de material, ambientes e áreas, paredes, lajes… —, linha a linha, por tipo ou por bloco; e as tabelas que cada bloco já tem. Exporta para folha de cálculo.
+- **Passos de teste:** docs/PLANO-VINCULO-DE-PROJETOS.md §6.5
 
 #### Nuvens de pontos ligadas…
 

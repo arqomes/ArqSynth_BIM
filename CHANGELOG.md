@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.668.0 — 2026-12-09
+
+- **As tabelas, os materiais e as áreas dos blocos no conjunto** (pedido do dono: o vínculo com «tabelas e outros
+  parâmetros» — escolheu «portas, quantitativo de material etc» e «ambientes e áreas»). Terceiro passo do vínculo de
+  projetos — ver docs/PLANO-VINCULO-DE-PROJETOS.md.
+  - **Inserir ▸ Vincular ▸ Tabelas dos blocos** (botão novo; também no menu Inserir: «Tabelas do conjunto e dos
+    blocos…»). Abre uma janela que **soma o que está no conjunto com o que está em cada bloco vinculado**, lido como
+    o bloco foi gravado pela última vez.
+  - Em **Tabela:** escolhe-se o que se quer ver — **Portas**, **Janelas**, **Materiais: quantidades**, **Ambientes:
+    quadro de áreas**, **Ambientes: quadro de acabamentos**, Paredes, Lajes, Coberturas, Pilares, Revestimentos
+    (peças), Estrutura metálica e Outros elementos. Cada uma diz entre parênteses quantas linhas tem.
+  - Em **Ver:** escolhe-se como: **Linha a linha** (cada elemento, com a coluna **Bloco** à frente), **Somado por
+    tipo** (por exemplo «Porta 80×210 — 12»; os ambientes somam-se pelo nome: todas as «Sala» de todos os blocos) ou
+    **Somado por bloco** (uma linha por bloco, com o conjunto primeiro). Por baixo, o **total**.
+  - **Materiais: quantidades** é uma tabela nova: cada material das camadas das paredes, lajes, coberturas e
+    revestimentos (m² e m³ de cada um — o reboco das duas faces conta as duas) e o material dos pilares, vigas e
+    sapatas (m³). «Elementos» diz quantos elementos o têm. No total só se somam os volumes.
+  - **As tabelas que cada bloco já tem** (feitas no ficheiro dele) aparecem no fim da lista — «Bloco A · Paredes do
+    bloco (tabela do bloco)» — e veem-se como estão lá.
+  - **Exportar…** grava a tabela que se está a ver em XLSX, CSV ou JSON (o mesmo JSON das outras tabelas, para o
+    programa de orçamentos).
+  - **O utilizador escolhe o que cada bloco traz** (continuação da 0.667). Em **Projetos vinculados…**, a linha
+    «Trazer deste bloco:» tem agora três caixas: **Folhas**, **Tabelas** e **Ambientes e áreas**. Um bloco com
+    «Tabelas» desmarcada não entra nas contas das portas, janelas, materiais, paredes…; com «Ambientes e áreas»
+    desmarcada não entra nos quadros de áreas e de acabamentos. A janela das tabelas diz sempre, por baixo, quantos
+    blocos contou e **quais ficaram de fora** (caixa desmarcada ou ficheiro por ler) — um total nunca passa pelo do
+    conjunto inteiro quando não é.
+  - **Limites deste passo:** as tabelas somadas veem-se e exportam-se nesta janela — ainda não se põem numa folha
+    do conjunto nem aparecem no painel Tabelas; as tabelas de cálculo (térmica, acústica, águas, elétrica, fases)
+    não se somam entre blocos; um bloco vinculado duas vezes conta duas vezes (são dois edifícios).
+  - Para quem programa: `model/link_tables.py` (novo, sem Qt: `sources`, `left_out`, `material_rows`, `rows`,
+    `table`, `totals`, `texts`, `values`, `counts`, `own_tables`, `own_table`); `IfcModel.material_layers`;
+    `ui/link_tables.py` (novo: `LinkedTablesDialog`, `export`, `show`); `MainWindow.project_tables`; fita
+    `project_tables` com ícone; `links_dialog.SHOWN_BRINGS`; `tests/test_link_tables.py` (22 testes) e o percurso
+    `linked_tables_flow` da janela real.
+  - **Janela real.** Os três percursos do vínculo (`project_link_flow` da 0.666, `linked_sheets_flow` da 0.667 e
+    `linked_tables_flow`) foram corridos pela primeira vez na janela real (WSL) e passam. O da 0.666 tinha uma
+    verificação errada — esperava que «Mover com o rato» agarrasse o canto da caixa do bloco, que com uma porta
+    aberta não é canto de nada; o programa agarra, e bem, o canto da parede — e foi corrigida.
+
 ## 0.667.0 — 2026-12-09
 
 - **As folhas dos blocos no conjunto** (pedido do dono: «gostaria que o vínculo incluísse as folhas também que já são

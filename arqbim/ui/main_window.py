@@ -804,6 +804,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # (0.666) Inserir ▸ Vincular ▸ Projeto: a set's blocks, each a file of its own (model/project_links.py)
         self.act_project_link = self._action(t("act.project_link"), lambda: self.link_project())
         self.act_project_links = self._action(t("act.project_links"), lambda: self.project_links())
+        self.act_project_tables = self._action(t("act.project_tables"), lambda: self.project_tables())   # (0.668)
         self.act_walls_from_cad = self._action(t("act.walls_from_cad"), lambda: self.walls_from_cad(),
                                                icon=icons.walls_from_cad_icon())                       # (0.159)
         self.act_cloud_link = self._action(t("act.cloud_link"), lambda: self.link_cloud(),
@@ -1164,6 +1165,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction(self.act_templates)
         m.addAction(self.act_images)                        # (0.154)
         m.addAction(self.act_project_links)                 # (0.666)
+        m.addAction(self.act_project_tables)                # (0.668)
         m.addAction(self.act_cad_links)                     # (0.158)
         m.addAction(self.act_cloud_links)                   # (0.161)
         m.addAction(self.act_slopes)                        # (0.156)
@@ -8428,6 +8430,12 @@ class MainWindow(QtWidgets.QMainWindow):
         read again, opened, moved or turned with the mouse."""
         from . import links_dialog
         return links_dialog.show_links(self)
+
+    def project_tables(self):
+        """Inserir ▸ Vincular ▸ Tabelas dos blocos… (0.668): the set's tables added up with its linked blocks' —
+        doors, quantities of material, rooms and areas… — and the tables each block already has (ui/link_tables.py)."""
+        from . import link_tables
+        return link_tables.show(self)
 
     def cad_links(self):
         """View ▸ Linked CAD drawings… (0.158): the DXF drawings linked — units, shown, locked, their layers."""

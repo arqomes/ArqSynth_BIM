@@ -1490,6 +1490,16 @@ def _project_links(a):
     a.poly([(18, 29), (18, 21.5), (23.5, 17), (29, 21.5), (29, 29)], theme.ART["wall"][0])
 
 
+def _project_tables(a):
+    """(0.668) Tabelas dos blocos: a table — its heading, its lines — and a building beside it."""
+    a.poly([(3, 4), (23, 4), (23, 26), (3, 26)], "paper")
+    a.poly([(3, 4), (23, 4), (23, 9), (3, 9)], "blue", None)
+    for k in range(1, 4):
+        a.line((3, 9 + k * 4.25), (23, 9 + k * 4.25), "detail", 0.8)
+    a.line((11, 9), (11, 26), "detail", 0.8)
+    a.poly([(18, 29), (18, 21.5), (23.5, 17), (29, 21.5), (29, 29)], theme.ART["wall"][0])
+
+
 def _cloud_links(a):
     _list_sheet(a, 3, 4, 20, 22)
     _cloud(a, 24, 23, 6.5, n=20)
@@ -2705,6 +2715,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "electrical_check": _electrical_check, "size_circuits": _size_circuits,
          "cad_link": _cad_link, "cloud_link": _cloud_link, "cad_links": _cad_links, "cloud_links": _cloud_links,
          "project_link": _project_link, "project_links": _project_links,               # (0.666)
+         "project_tables": _project_tables,                                            # (0.668)
          "import_image": _import_image, "import_model": _import_model, "images": _images,
          "import_components": _import_components, "terrain_points": _terrain_points, "terrain_dxf": _terrain_dxf,
          "dim_exterior": _dim_exterior, "dim_interior": _dim_interior, "dimension_walls": _dimension_walls,

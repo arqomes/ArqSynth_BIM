@@ -20,7 +20,8 @@ from ..model import project_links as links_model
 from ..model.document import LINKS_CHANGED, ProjectLinksChange
 from . import theme
 
-SHOWN_BRINGS = ("sheets",)        # (0.667) what a link may bring besides the model, as the dialog offers it
+# (0.667) what a link may bring besides the model, as the dialog offers it; (0.668) its tables, its rooms and areas
+SHOWN_BRINGS = ("sheets", "tables", "rooms")
 
 
 class ProjectLinksDialog(QtWidgets.QDialog):

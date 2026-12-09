@@ -31,9 +31,10 @@ outros parâmetros.»
    rodar com o rato). O bloco vê-se no 3D, nas plantas, cortes e alçados do ecrã, e os snaps agarram-lhe os cantos.
 2. ~~**As folhas dos blocos no conjunto**~~ (0.667.0): no Navegador ▸ Folhas, um grupo por bloco, com o prefixo
    (A-01…); abrir (só para ver), imprimir e exportar junto com as folhas do conjunto; caixa «Folhas» em cada vínculo.
-3. **As tabelas e as áreas dos blocos** (0.668.0): as tabelas já feitas em cada bloco, vistas no conjunto, e
-   tabelas do conjunto que somam os blocos (portas, quantitativos de material, ambientes e áreas), com a coluna
-   «Bloco»; caixas «Tabelas» e «Ambientes e áreas» em cada vínculo.
+3. ~~**As tabelas e as áreas dos blocos**~~ (0.668.0): Inserir ▸ Vincular ▸ Tabelas dos blocos — as tabelas do
+   conjunto que somam os blocos (portas, janelas, quantidades de material, ambientes e áreas, paredes, lajes…),
+   linha a linha com a coluna «Bloco», por tipo ou por bloco; as tabelas já feitas em cada bloco, vistas no
+   conjunto; exportar; caixas «Tabelas» e «Ambientes e áreas» em cada vínculo.
 4. **Atualização e acabamento**: o que falta da lista do §5.
 
 ## 4. Como está feito (para quem programa)
@@ -53,9 +54,15 @@ outros parâmetros.»
 - `model/link_sheets.py` e `ui/link_sheets.py` (0.667): as folhas de um bloco são páginas feitas com o `Document`
   do bloco (`drawings.of_view`, `sheets.layout`, `sheets.title_texts`), com o número `prefixo-número`; nada delas
   se grava no conjunto. Cada página leva o carimbo da empresa do seu projeto (`sheets.PAGE_COMPANY`).
+- `model/link_tables.py` e `ui/link_tables.py` (0.668): as linhas de uma tabela são as de `schedules.rows` do
+  conjunto e do `Document` de cada bloco que a traz, cada uma com o nome do bloco; os materiais vêm das camadas de
+  cada elemento (`IfcModel.material_layers`) e do volume da sua forma. Nada se grava no conjunto.
 
 ## 5. Limites conhecidos (por fazer ou por decidir)
 
+- As tabelas somadas veem-se e exportam-se na janela «Tabelas do conjunto e dos blocos»: ainda não se põem numa
+  folha do conjunto nem aparecem no painel Tabelas. As tabelas de cálculo (térmica, acústica, águas, elétrica,
+  fases) não se somam entre blocos.
 - As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas); não se exportam para PNG/SVG nem
   entram nos conjuntos de folhas a publicar. As vistas dessas folhas mostram só o bloco, como no ficheiro dele.
 
@@ -72,9 +79,11 @@ outros parâmetros.»
 
 ## 6. Como testar
 
-Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py` e
-`tests/test_link_sheets.py`, que usam o código da própria janela para as folhas). O percurso com o rato na janela
-real (`project_link_flow` e `linked_sheets_flow` de `tests/gui_smoke.py`) está escrito e **ainda não foi corrido**.
+Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py`,
+`tests/test_link_sheets.py` e `tests/test_link_tables.py`, que usam o código da própria janela para as folhas e
+para exportar) e pelo percurso com o rato na janela real (`project_link_flow`, `linked_sheets_flow` e
+`linked_tables_flow` de `tests/gui_smoke.py`), corrido a 2026-12-09 no Linux do Windows (WSL): os três passam.
+No Windows nativo a janela real não foi conduzida por testes.
 
 ### 6.1 Preparar dois blocos (uma vez)
 
@@ -134,3 +143,27 @@ real (`project_link_flow` e `linked_sheets_flow` de `tests/gui_smoke.py`) está 
    ficheiro»: a parede nova vê-se no conjunto e a folha aparece com o nome novo.
 4. Grave o conjunto (**Ctrl+S**), feche o programa e abra outra vez `Conjunto.ifc`: os blocos são lidos ao abrir e
    aparecem nos mesmos sítios.
+
+### 6.5 As tabelas, os materiais e as áreas dos blocos (0.668)
+
+1. Com o `Conjunto` aberto, clique no separador **Inserir** e, no painel **Vincular**, clique em **Tabelas dos
+   blocos** (o botão pequeno com uma tabela e uma casa). Abre-se a janela «Tabelas do conjunto e dos blocos».
+2. Em **Tabela:** escolha **Portas (4)**. Em **Ver:** está «Somado por tipo»: duas linhas, «Porta 80×210 — 2» e
+   «Porta 90×210 — 2» (uma de cada em cada bloco).
+3. Em **Ver:** escolha **Linha a linha**: quatro linhas, cada porta com o nome do seu bloco na coluna **Bloco**.
+4. Em **Ver:** escolha **Somado por bloco**: «Bloco A — 2» e «Bloco B — 2». Por baixo: «Total — Quantidade: 4».
+5. Em **Tabela:** escolha **Materiais: quantidades**, e em **Ver:** «Somado por tipo»: uma linha por material
+   (Bloco cerâmico, Concreto, Reboco) com os m² e os m³ dos dois blocos somados. Por baixo, o total dos volumes.
+6. Clique em **Exportar…**, escolha o sítio e o tipo (XLSX) e grave. Abra o ficheiro numa folha de cálculo: as
+   mesmas linhas, com os números como números.
+7. No fim da lista **Tabela:** aparecem as tabelas feitas em cada bloco, se as houver («Bloco A · … (tabela do
+   bloco)»). A casa de exemplo não tem nenhuma: para ver, abra o Bloco A, faça uma tabela no painel Tabelas, grave
+   e volte ao conjunto.
+8. Clique em **Fechar**. Abra **Projetos vinculados**, escolha **B — Bloco B** e desmarque **Tabelas**. Feche.
+9. Abra outra vez **Tabelas dos blocos** e escolha **Portas**, «Somado por bloco»: só o Bloco A. Por baixo lê-se
+   «Fora desta conta: Bloco B (ficheiro por ler, ou «Tabelas» desmarcado em Projetos vinculados)».
+10. **Ambientes e áreas.** A casa de exemplo não tem ambientes. Abra o Bloco A (**Projetos vinculados ▸ Abrir o
+    bloco**), clique no separador **Arquitetura**, no painel **Ambiente e área** clique em **Ambiente** e clique
+    dentro da casa. Grave (**Ctrl+S**) e volte à aba do projeto **Conjunto**.
+11. Abra **Tabelas dos blocos**, escolha **Ambientes: quadro de áreas** e «Somado por bloco»: o Bloco A com um
+    ambiente e a sua área. (O Bloco B é outro ficheiro: não tem o ambiente.)

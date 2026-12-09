@@ -2119,9 +2119,13 @@ vínculo traz), o modo de fazer e os limites estão em **docs/PLANO-VINCULO-DE-P
 2. ~~**As folhas dos blocos no conjunto**~~ (0.667.0: um grupo por bloco no Navegador ▸ Folhas, numeradas com o
    prefixo do vínculo — A-01…; janela só para ver; exportar em PDF e imprimir, sozinhas, por bloco ou todas com as
    do conjunto; caixa «Folhas» em cada vínculo — o utilizador escolhe o que o bloco traz).
-3. **As tabelas e as áreas dos blocos**: as de cada bloco e as do conjunto que somam os blocos (coluna «Bloco»).
+3. ~~**As tabelas e as áreas dos blocos**~~ (0.668.0: Inserir ▸ Vincular ▸ Tabelas dos blocos — portas, janelas,
+   quantidades de material, ambientes e áreas, paredes, lajes… do conjunto somadas com as dos blocos, linha a linha
+   com a coluna «Bloco», por tipo ou por bloco; as tabelas já feitas em cada bloco; exportar; caixas «Tabelas» e
+   «Ambientes e áreas» em cada vínculo).
 4. **Atualização e acabamento**: as folhas do conjunto a desenhar os blocos, a planta de cada bloco à sua altura
-   de corte, o arco das portas, selecionar um bloco com um clique.
+   de corte, o arco das portas, selecionar um bloco com um clique; as tabelas somadas numa folha do conjunto e no
+   painel Tabelas; as folhas dos blocos numa aba e nos conjuntos de folhas a publicar.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

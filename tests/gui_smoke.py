@@ -1065,6 +1065,7 @@ def bim_flow():
     paste_between_flow()              # (0.650: copiar e colar entre projetos)
     project_link_flow()               # (0.666: um bloco vinculado num conjunto)
     linked_sheets_flow()              # (0.667: as folhas dos blocos no conjunto)
+    linked_tables_flow()              # (0.668: as tabelas e as áreas dos blocos no conjunto)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3392,8 +3393,8 @@ def _project_link_flow():
     listed = seen.get("row") == "A — bloco_A" and "2 elementos" in seen.get("file", "")
     on_tool = win.tool.name == "place_link" and win.tool.only == (link.uid if link else None) and \
         win.tool.mode == "move"
-    corner = links_model.box_corners(doc.project_links[0])[0] if doc.project_links else np.zeros(3)
-    move(near(corner, 3, -2), 5)                     # a little off the block's corner: the snap lands on it
+    corner = np.array((0.0, -0.1, 1.5))              # the wall's own corner, raised with the block
+    move(near(corner, 3, -2), 5)                     # a little off it: the snap lands on it
     pump(200)
     click()
     pump(300)
@@ -3554,6 +3555,111 @@ def _linked_sheets_flow():
     check("folhas_dos_blocos", listed and opened and together and renamed and gone and back,
           "listadas={} aberta={} {!r} pdf={} prefixo={} {} sem_folhas={} desfeito={} barra={!r}".format(
               listed, opened, shown.text() if shown is not None else None, together, renamed, seen, gone, back,
+              win.last_message))
+
+
+def linked_tables_flow():
+    with several_projects():
+        _linked_tables_flow()
+
+
+def _linked_tables_flow():
+    """0.668 (the owner: «tabelas e outros parâmetros» — «portas, quantitativo de material etc», «ambientes e
+    áreas»): a block — four walls, a room — saved; the set, a wall of its own, links it. Inserir ▸ Vincular ▸
+    Tabelas dos blocos: the walls added up by block (the set 1, the block 4), the room's area under the block's name,
+    the materials; exported to a workbook; «Tabelas» unticked in Projetos vinculados: the block leaves the walls'
+    table (and it says so), its room stays. Captured: 668_tabelas_dos_blocos.png, 668_areas_dos_blocos.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import link_tables as tables_model
+    from arqbim.ui import link_tables as ui_link_tables
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)]
+    for k in range(4):
+        (x0, y0), (x1, y1) = corners[k], corners[(k + 1) % 4]
+        bim_actions.add_wall(doc, np.array((x0, y0, 0.0)), np.array((x1, y1, 0.0)), spec)
+    pump(300)
+    bim_actions.add_room(doc, (3.0, 2.0), "Sala")
+    pump(300)
+    path_b = os.path.join(OUT, "bloco_tabelas.ifc")
+    win.save_to(path_b)
+    pump(300)
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, -5.0, 0.0)), np.array((10.0, -5.0, 0.0)), spec)
+    pump(300)
+    link = win.link_project(path_b)
+    pump(600)
+    seen = {}
+
+    def in_dialog(attr, do):
+        d = getattr(win, attr, None)
+        if d is None or not d.isVisible():
+            QtCore.QTimer.singleShot(100, lambda: in_dialog(attr, do))
+            return
+        do(d)
+        d.accept()
+
+    def first(d):
+        seen["listed"] = [d.what_box.itemText(k) for k in range(d.what_box.count())]
+        d.choose("walls", "blocks")
+        seen["walls"] = d.text().splitlines()
+        seen["walls_note"] = d.note.text()
+        d.grab().save(os.path.join(OUT, "668_tabelas_dos_blocos.png"))
+        d.choose("rooms", "blocks")
+        seen["rooms"] = d.text().splitlines()
+        d.grab().save(os.path.join(OUT, "668_areas_dos_blocos.png"))
+        d.choose(tables_model.MATERIALS, "types")
+        seen["materials"] = d.text().splitlines()
+        title, columns, headings, _shown, values = d.shown
+        seen["book"] = ui_link_tables.export(win, title, columns, headings, values,
+                                             path=os.path.join(OUT, "668_materiais.xlsx"))
+
+    QtCore.QTimer.singleShot(100, lambda: in_dialog("_linked_tables_dialog", first))
+    win.act_project_tables.trigger()
+    pump(700)
+    name = link.name if link is not None else "?"
+    walls = [line.split(" | ")[:2] for line in seen.get("walls", [])[1:]]
+    rooms = [line.split(" | ")[:2] for line in seen.get("rooms", [])[1:]]
+    added = walls == [["Conjunto", "1"], [name, "4"]] and rooms == [[name, "1"]] and \
+        "1 bloco(s)" in seen.get("walls_note", "") and "Fora desta conta" not in seen.get("walls_note", "") and \
+        any(line.startswith("Bloco cerâmico | 5 | ") for line in seen.get("materials", [])) and \
+        "Paredes (5)" in seen.get("listed", []) and "Ambientes: quadro de áreas (1)" in seen.get("listed", [])
+    written = bool(seen.get("book")) and os.path.exists(seen["book"]) and "668_materiais.xlsx" in win.last_message
+    QtCore.QTimer.singleShot(100, lambda: in_dialog(
+        "_links_dialog", lambda d: (seen.update(boxes=tuple(d.brings_boxes)),
+                                    d.brings_boxes["tables"].setChecked(False))))
+    win.project_links()
+    pump(700)
+
+    def second(d):
+        d.choose("walls", "blocks")
+        seen["walls_after"] = d.text().splitlines()
+        seen["note_after"] = d.note.text()
+        d.choose("rooms", "blocks")
+        seen["rooms_after"] = d.text().splitlines()
+
+    QtCore.QTimer.singleShot(100, lambda: in_dialog("_linked_tables_dialog", second))
+    win.act_project_tables.trigger()
+    pump(700)
+    chosen = seen.get("boxes") == ("sheets", "tables", "rooms") and \
+        [line.split(" | ")[:2] for line in seen.get("walls_after", [])[1:]] == [["Conjunto", "1"]] and \
+        "Fora desta conta: " + name in seen.get("note_after", "") and \
+        [line.split(" | ")[:2] for line in seen.get("rooms_after", [])[1:]] == [[name, "1"]]
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(500)
+    back = bool(doc.project_links) and doc.project_links[0].wants("tables")
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("tabelas_dos_blocos", added and written and chosen and back,
+          "somadas={} {} {} escrita={} escolha={} {} desfeito={} barra={!r}".format(
+              added, walls, rooms, written, chosen, {k: v for k, v in seen.items() if k != "listed"}, back,
               win.last_message))
 
 

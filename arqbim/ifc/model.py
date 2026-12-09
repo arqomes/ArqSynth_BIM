@@ -2681,6 +2681,37 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                              for material, n, d0, d1 in spans]
         return out
 
+    def material_layers(self, guids):
+        """(0.668) {GlobalId: [(material's name, thickness in metres or None)]} — what each element is made of, for the
+        quantities of material: its layers, in their order (a wall's plaster | block | plaster), or its one material
+        (thickness None); a set of constituents or a list: each one's name (None). Not listed without a material."""
+        out = {}
+        s = self.unit_scale
+        for guid in guids:
+            e = self.by_guid(guid)
+            material = ifcopenshell.util.element.get_material(e, should_skip_usage=True) if e is not None else None
+            if material is None:
+                continue
+            if material.is_a("IfcMaterialLayerSet"):
+                found = [((one.Material.Name if one.Material is not None else "") or "",
+                          float(one.LayerThickness or 0.0) * s) for one in material.MaterialLayers or ()]
+                found = [(name, th) for name, th in found if th > 1e-6]
+            elif material.is_a("IfcMaterial"):
+                found = [(material.Name or "", None)]
+            elif material.is_a("IfcMaterialConstituentSet"):
+                found = [((c.Material.Name if c.Material is not None else "") or c.Name or "", None)
+                         for c in material.MaterialConstituents or ()]
+            elif material.is_a("IfcMaterialList"):
+                found = [(m.Name or "", None) for m in material.Materials or ()]
+            elif material.is_a("IfcMaterialProfileSet"):
+                found = [((p.Material.Name if p.Material is not None else "") or "", None)
+                         for p in material.MaterialProfiles or ()]
+            else:
+                found = []
+            if found:
+                out[guid] = found
+        return out
+
     def curved_layers(self, guids, own=True):
         """(0.460, the owner: «a parede curva não tem camadas de reboco. devia ter já que são mesmo tipo») {GlobalId:
         (centre (x, y), [(hatch, r0, r1)])} of the curved walls made of 2+ material layers: each layer the ring
