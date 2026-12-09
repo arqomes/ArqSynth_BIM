@@ -4865,7 +4865,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._props_sheet = None                    # (0.470: a sheet chosen in the navigator: no longer)
         kind = key[0]
         if hasattr(self, "view_control"):           # (0.585) the view control bar: under a view or a sheet
-            self.view_control.setVisible(kind not in ("start", "table", "concept"))
+            self.view_control.setVisible(kind not in ("start", "table", "concept", "linksheet"))
         if self.reveal_hidden:                      # (0.585: «Revelar elementos ocultos» is the view's, for now)
             self.reveal_hidden = False
             self.reveal_label.hide()
@@ -4878,6 +4878,10 @@ class MainWindow(QtWidgets.QMainWindow):
         if cmode is not None and cmode.active and kind != "concept":
             cmode.leave()                          # (0.661: the same; the 3D canvas back — a sheet's, a table's or
             self.canvas.show()                     #  the start page's branch below hides it again)
+        linked_page = getattr(self, "_linked_sheet_window", None)
+        if linked_page is not None and kind != "linksheet" and not linked_page.isHidden():
+            linked_page.hide()                     # (0.673: a block's sheet's page; the canvas back, as above)
+            self.canvas.show()
         if kind == "start":                        # (0.387) the start page: the side panels step aside
             if self.start_page is None:
                 self.start_page = self._make_start_page()
@@ -4926,6 +4930,16 @@ class MainWindow(QtWidgets.QMainWindow):
             self.canvas.show()
             self.refresh_context_bar()
             self._tables_insert()                      # (0.478: nothing to insert in)
+        if kind == "linksheet":                    # (0.673) a linked block's sheet, in place of the canvas as a sheet
+            from . import link_sheets
+            self.canvas.hide()
+            if self.sheet_window is not None:
+                self.sheet_window.hide()
+            link_sheets.show_in_tab(self, key[1], key[2])
+            self._tick_plan(False)
+            self._refresh_properties()             # (nothing of the set's: the block's sheet is the block's)
+            self.refresh_context_bar()
+            return
         if kind == "sheet":
             sheet = next((s for s in self.doc.sheets if s.uid == key[1]), None)
             if sheet is not None:
@@ -5115,6 +5129,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if key[0] == "table":                                    # (0.477)
             self.schedules_panel.doc = self.doc
             return t("tab.table", name=self.schedules_panel.title_of(key[1]))
+        if key[0] == "linksheet":                                # (0.673) «A-01 · Planta do piso 0»
+            from . import link_sheets
+            return link_sheets.tab_label(self.doc, key) or t("sheet.window")
         return self.view_label(key[0], key[1])
 
     def _view_exists(self, key):
@@ -5125,6 +5142,9 @@ class MainWindow(QtWidgets.QMainWindow):
             return any(s.name == key[1] for s in self.doc.sections)
         if key[0] == "sheet":
             return any(s.uid == key[1] for s in self.doc.sheets)
+        if key[0] == "linksheet":                                # (0.673) the link there, read, its sheets brought
+            from . import link_sheets
+            return link_sheets.tab_label(self.doc, key) is not None
         if key[0] == "table":                                    # (0.477) a category's, or the project's own
             ref = str(key[1])
             return ref in schedules_model.CATEGORIES or any("def:" + d.uid == ref for d in self.doc.schedule_defs)
@@ -12334,7 +12354,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self.props.show_sheet(self.doc, sheet, sheets_model.number_of(self.doc.sheets, sheet, self.doc.title_block),
                                   kinds(), self.title_block()["project"])
             return
-        if self.viewport.selection or not hasattr(self, "views") or self.sheet_shown() or self.doc.loading:
+        linked_page = getattr(self, "_linked_sheet_window", None)          # (0.673) a block's sheet in its tab
+        if self.viewport.selection or not hasattr(self, "views") or self.sheet_shown() or self.doc.loading or \
+                (linked_page is not None and not linked_page.isHidden()):
             self.props.show_selection(self.doc, self.viewport.selection)
             return
         view = self._view_key()

@@ -3512,6 +3512,19 @@ def _linked_sheets_flow():
     shown = getattr(win, "_linked_sheet_window", None)
     opened = shown is not None and shown.isVisible() and "bloco_folhas" in shown.windowTitle() and \
         shown.text().splitlines()[0] == "A-01 Planta do bloco" and len(shown.shown[1]) == 1
+    # (0.673) in a tab of the views, as the set's own sheets; «Seguinte» takes the tab to the block's next sheet
+    tab = ("linksheet", link.uid, block.sheets[0].uid) if listed else None
+    in_tab = tab is not None and win.views.current() == tab and not win.canvas.isVisible() and \
+        win.views.bar.tabText(win.views.bar.currentIndex()) == "A-01 · Planta do bloco"
+    if shown is not None and in_tab:
+        shown.step(1)
+        pump(800)
+        in_tab = win.views.current() == ("linksheet", link.uid, block.sheets[1].uid) and \
+            shown.text().splitlines()[0] == "A-02 Alçados do bloco"
+        shown.step(-1)
+        pump(800)
+    seen_tab = {"tabs": win.views.text()}
+    opened = opened and in_tab and win.views.current() == tab
     win.grab().save(os.path.join(OUT, "667_folhas_dos_blocos.png"))
     if shown is not None:
         shown.grab().save(os.path.join(OUT, "667_folha_do_bloco.png"))
@@ -3546,7 +3559,8 @@ def _linked_sheets_flow():
     win.project_links()
     pump(700)
     gone = "folhas do bloco" not in win.tree_panel.text() and shown is not None and not shown.isVisible() and \
-        "Folhas (1)" in win.tree_panel.text()
+        "Folhas (1)" in win.tree_panel.text() and not any(k[0] == "linksheet" for k in win.views.keys) and \
+        win.canvas.isVisible()                       # (0.673: its tab closed with them, the canvas back)
     key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     pump(600)
     back = "T1-01 · Planta do bloco" in win.tree_panel.text()
@@ -3559,7 +3573,7 @@ def _linked_sheets_flow():
     check("folhas_dos_blocos", listed and opened and together and renamed and gone and back,
           "listadas={} aberta={} {!r} pdf={} prefixo={} {} sem_folhas={} desfeito={} barra={!r}".format(
               listed, opened, shown.text() if shown is not None else None, together, renamed, seen, gone, back,
-              win.last_message))
+              win.last_message) + " abas={}".format(seen_tab))
 
 
 def linked_tables_flow():
@@ -3825,7 +3839,7 @@ def _linked_choice_flow():
     click()                                          # the second click: Projetos vinculados on it
     pump(600)
     opened = link is not None and seen.get("row") == link.uid
-    move(at((5.0, 25.0, 0.0)), 4)                    # empty space
+    move(at((-6.0, 2.0, 0.0)), 4)                    # empty space, left of the block (0.673: (5, 25) fell on the cube)
     pump(150)
     click()
     pump(300)

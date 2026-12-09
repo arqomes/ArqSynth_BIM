@@ -47,7 +47,8 @@ outros parâmetros.»
      painel Tabelas.
    - ~~**As folhas dos blocos nos conjuntos de folhas a publicar**~~ (0.672.0): uma folha num conjunto no ficheiro
      do bloco entra no conjunto com o mesmo nome no ficheiro do conjunto; um só PDF (ou PNG/SVG).
-   - As folhas dos blocos numa aba.
+   - ~~**As folhas dos blocos numa aba**~~ (0.673.0): o duplo clique no Navegador abre a folha de um bloco numa aba
+     das vistas («A-01 · …»); Anterior/Seguinte levam a aba; fecha-se sozinha quando o bloco deixa de a trazer.
 
 ## 4. Como está feito (para quem programa)
 
@@ -80,9 +81,10 @@ outros parâmetros.»
 - As tabelas somadas veem-se na janela «Tabelas do conjunto e dos blocos» e numa folha do conjunto, mas não numa
   aba das vistas como as tabelas do projeto, nem se formatam como folha de cálculo. As tabelas de cálculo (térmica, acústica, águas, elétrica,
   fases) não se somam entre blocos.
-- As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas). Entram nos conjuntos de folhas a
-  publicar (e aí em PNG/SVG), mas o conjunto de uma folha de um bloco escolhe-se no ficheiro do bloco. As vistas
-  dessas folhas mostram só o bloco, como no ficheiro dele.
+- As folhas dos blocos veem-se numa aba (0.673), só para ver: nada se muda nelas no conjunto. Entram nos conjuntos
+  de folhas a publicar (e aí em PNG/SVG), mas o conjunto de uma folha de um bloco escolhe-se no ficheiro do bloco.
+  As vistas dessas folhas mostram só o bloco, como no ficheiro dele. A aba de uma folha de um bloco só volta ao
+  reabrir o conjunto se o bloco já estiver lido.
 
 - **No ecrã**, a planta do conjunto ainda corta todos os blocos à mesma altura (a do pavimento do conjunto): um
   bloco numa plataforma mais alta é cortado mais abaixo do que na planta dele (ou não aparece, se estiver todo
@@ -145,17 +147,18 @@ No Windows nativo a janela real não foi conduzida por testes.
 1. Na barra de ícones da esquerda, clique em **Folhas**. Por baixo de «Folhas (0)» há dois grupos: «Bloco A —
    folhas do bloco (…)» e «Bloco B — folhas do bloco (…)», com as folhas numeradas **A-01, A-02…** e **B-01,
    B-02…**.
-2. Faça **duplo clique** em «A-01 · …». Abre-se uma janela com a folha, tal como está no bloco; na legenda, o
-   número é **A-01**.
-3. Na janela, rode a roda do rato sobre a folha (aproxima), arraste (desloca) e faça duplo clique (mostra tudo).
+2. Faça **duplo clique** em «A-01 · …». A folha abre-se numa **aba nova** («A-01 · …», ao lado da do 3D), tal
+   como está no bloco; na legenda, o número é **A-01**.
+3. Na aba, rode a roda do rato sobre a folha (aproxima), arraste (desloca) e faça duplo clique (mostra tudo).
    Clique em **Seguinte ›**: passa para a A-02.
 4. Clique em **Exportar em PDF…**, escolha o sítio e grave. Abra o PDF: uma página, a folha A-02.
-5. Feche a janela da folha. No Navegador, clique com o botão direito em **Folhas (0)** e escolha **Exportar todas,
+5. Feche a aba da folha (o **×** na aba). No Navegador, clique com o botão direito em **Folhas (0)** e escolha **Exportar todas,
    com as dos blocos, em PDF…**. Grave e abra o PDF: as folhas do bloco A seguidas das do bloco B.
 6. Abra **Inserir ▸ Vincular ▸ Projetos vinculados**, escolha **B — Bloco B**, e em **Prefixo das folhas** escreva
    `T2` e Enter. Clique em **Fechar**: no Navegador as folhas do bloco B passam a **T2-01, T2-02…**
 7. Abra outra vez **Projetos vinculados**, escolha **B — Bloco B** e desmarque **Folhas** (em «Trazer deste
-   bloco:»). Feche: o grupo de folhas do bloco B desaparece do Navegador; o modelo do bloco B continua a ver-se.
+   bloco:»). Feche: o grupo de folhas do bloco B desaparece do Navegador (e a aba de uma folha dele, se estiver
+   aberta, fecha-se); o modelo do bloco B continua a ver-se.
    **Ctrl+Z** traz as folhas de volta.
 
 ### 6.4 Alterar um bloco e ver o conjunto acompanhar

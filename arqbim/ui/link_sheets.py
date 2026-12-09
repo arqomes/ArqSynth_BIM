@@ -163,11 +163,23 @@ def publish(window, name, fmt="pdf", path=None):
     return path
 
 
+TAB = "linksheet"           # (0.673) a block's sheet's tab: (TAB, link uid, sheet uid), as the navigator's item
+
+
+def _in_tabs(window):
+    """(0.673) The window has the views' tabs (the program's own): a block's sheet is shown in one, as a sheet of the
+    set's; without them (a test's stand-in), in a window of its own."""
+    return hasattr(window, "views") and hasattr(window, "_central_add")
+
+
 def open_sheet(window, link_uid, sheet_uid):
-    """A block's sheet in the window that shows them (made when first asked for). Returns it, or None when the sheet
-    is not there."""
+    """A block's sheet shown — (0.673) in a tab of the views, as the set's own sheets (the navigator's double click);
+    else in a window of its own. Made when first asked for. Returns the page, or None when the sheet is not there."""
     if link_sheets.find(window.doc.project_links, link_uid, sheet_uid) is None:
         return None
+    if _in_tabs(window):
+        window.views.open((TAB, link_uid, sheet_uid))         # (shown by show_in_tab, the tab chosen)
+        return getattr(window, "_linked_sheet_window", None)
     shown = getattr(window, "_linked_sheet_window", None)
     if shown is None:
         shown = window._linked_sheet_window = LinkedSheetWindow(window)
@@ -175,6 +187,22 @@ def open_sheet(window, link_uid, sheet_uid):
     shown.show()
     shown.raise_()
     return shown
+
+
+def show_in_tab(window, link_uid, sheet_uid):
+    """(0.673) Its tab chosen: the page put over the 3D canvas (MainWindow._show_view), as a sheet's."""
+    page = getattr(window, "_linked_sheet_window", None)
+    if page is None:
+        page = window._linked_sheet_window = LinkedSheetWindow(window, in_tab=True)
+    page.show()
+    page.show_sheet(link_uid, sheet_uid)
+    return page
+
+
+def tab_label(doc, key):
+    """(0.673) A block's sheet's tab: «A-01 · Planta do piso 0»; None when it is gone."""
+    found = link_sheets.find(doc.project_links, key[1], key[2]) if len(key) > 2 else None
+    return link_sheets.title_of(*found) if found is not None and found[2] is not None else None
 
 
 def action(window, what, *args):
@@ -273,17 +301,23 @@ class LinkedSheetCanvas(QtWidgets.QWidget):
             _own_company(self.owner.host)
 
 
-class LinkedSheetWindow(QtWidgets.QDialog):
+class LinkedSheetWindow(QtWidgets.QWidget):
     """A block's sheet, to be looked at from the set: its page as the block has it, with the link's prefix in its
-    number; the block's other sheets one after the other; exported, printed, or its block opened to change it."""
+    number; the block's other sheets one after the other; exported, printed, or its block opened to change it.
+    (0.673) In the program, a page in the middle under its own tab (in_tab), as the set's sheets; else a window."""
 
-    def __init__(self, host):
-        super().__init__(host)
+    def __init__(self, host, in_tab=False):
+        super().__init__(host.centralWidget() if in_tab else host)
         self.host = host              # the main window
+        self.in_tab = in_tab
         self.link_uid = self.sheet_uid = None
         self.shown = None             # the page shown: (Sheet, [(drawing, Frame, label)], title block texts)
-        self.setModal(False)
-        self.resize(980, 720)
+        if in_tab:
+            self.hide()
+            host._central_add(self, 1)
+        else:
+            self.setWindowFlag(QtCore.Qt.WindowType.Window, True)
+            self.resize(980, 720)
         self.canvas = LinkedSheetCanvas(self)
         self.note = QtWidgets.QLabel()
         self.note.setWordWrap(True)
@@ -310,7 +344,15 @@ class LinkedSheetWindow(QtWidgets.QDialog):
         layout.addLayout(bar)
         layout.addWidget(self.canvas, 1)
         layout.addWidget(self.note)
-        host.doc.subscribe(self._document_changed)
+        self._listened = []           # (0.673) the projects' Documents it listens to (several projects open)
+        self._listen()
+
+    def _listen(self):
+        """The project in front's changes followed (a page in the window's middle outlives a project switched to)."""
+        doc = self.host.doc
+        if not any(d is doc for d in self._listened):
+            doc.subscribe(self._document_changed)
+            self._listened.append(doc)
 
     def _found(self):
         return link_sheets.find(self.host.doc.project_links, self.link_uid, self.sheet_uid)
@@ -323,6 +365,7 @@ class LinkedSheetWindow(QtWidgets.QDialog):
         if (link_uid, sheet_uid) != (self.link_uid, self.sheet_uid):
             self.canvas.zoom, self.canvas.pan = 1.0, (0.0, 0.0)
         self.link_uid, self.sheet_uid = link_uid, sheet_uid
+        self._listen()
         self.refresh()
 
     def refresh(self):
@@ -331,7 +374,10 @@ class LinkedSheetWindow(QtWidgets.QDialog):
         found = self._found()
         if found is None:
             self.shown = None
-            self.hide()
+            if not self.in_tab:                             # (0.673: in a tab, the tabs close it — _view_exists —
+                self.hide()                                 #  and put the canvas back: MainWindow._show_view)
+            else:
+                self.canvas.update()
             return
         link, block, sheet = found
         self.shown = pages(self.host, [found])[0]
@@ -349,8 +395,11 @@ class LinkedSheetWindow(QtWidgets.QDialog):
         if self.sheet_uid not in uids:
             return
         k = uids.index(self.sheet_uid) + by
-        if 0 <= k < len(uids):
-            self.show_sheet(self.link_uid, uids[k])
+        if not 0 <= k < len(uids):
+            return
+        if self.in_tab and self.host.views.retarget((TAB, self.link_uid, uids[k])):
+            return                                          # (0.673: that sheet has its tab: shown there)
+        self.show_sheet(self.link_uid, uids[k])
 
     def open_block(self):
         """The block's own file opened as a project (in another tab), to change the sheet there."""

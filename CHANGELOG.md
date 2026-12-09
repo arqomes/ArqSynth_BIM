@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.673.0 — 2026-12-09
+
+- **A folha de um bloco abre numa aba, como as folhas do conjunto** (vínculo de projetos, passo 4 — o último —
+  ver docs/PLANO-VINCULO-DE-PROJETOS.md).
+  - No Navegador ▸ Folhas, o duplo clique numa folha de um bloco (A-01 · …) abre-a numa **aba das vistas**, ao lado
+    do 3D e das plantas, com o nome «A-01 · Planta…». Já não abre uma janela à parte.
+  - Na aba continuam **‹ Anterior**, **Seguinte ›**, **Ver tudo**, **Exportar em PDF…**, **Imprimir…** e **Abrir o
+    bloco**; Seguinte e Anterior levam a aba para a folha ao lado.
+  - Se o bloco deixar de trazer as folhas (caixa **Folhas** desmarcada) ou o vínculo for removido, a aba fecha-se
+    sozinha. Com a folha de um bloco à frente, as Propriedades ficam vazias: a folha é do bloco.
+  - O duplo clique num bloco no ecrã (0.670) abre **Projetos vinculados** depois do clique, e não durante.
+
 ## 0.672.0 — 2026-12-09
 
 - **As folhas dos blocos entram nos conjuntos de folhas a publicar** (vínculo de projetos, passo 4 — ver

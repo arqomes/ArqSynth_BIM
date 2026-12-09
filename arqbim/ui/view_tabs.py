@@ -19,7 +19,8 @@ from ..i18n import t
 
 THREE_D = ("3d",)
 START = ("start",)                  # (0.387) the start page: a tab, but not the project's (no camera, not saved)
-NO_CAMERA = ("sheet", "start", "table", "concept")  # (0.477: a table, in its tab as a sheet: ("table", its ref))
+NO_CAMERA = ("sheet", "start", "table", "concept", "linksheet")  # (0.477: a table, in its tab as a sheet: ("table", its
+# ref); 0.673: a linked block's sheet, ("linksheet", the link's uid, the sheet's))
 # (0.479) the ArqSynth Presentation's interface in a tab of its own — the 3D view with the Presentation's columns
 # (ui/presentation_mode.py), its camera kept as a view's. (0.481, the owner: «ao abrir não precisa vir com a janela de
 # ArqSynth aberta na aba de janelas, apenas quero o ícone da aba da esquerda e quando ativado, abre a janela») not there

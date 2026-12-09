@@ -423,8 +423,9 @@ def choose(window, uid, open_it=False):
     name = "{} — {}".format(link.prefix, link.name) if link.prefix else link.name
     window.message(t("links.chosen", name=name, f=os.path.basename(link.path), x=x, y=y, z=z,
                      a=format_angle(float(link.angle), decimal_sep())))
-    if open_it:
-        show_links(window, uid)
+    if open_it:            # (0.673: after the click — a window opened inside the mouse's press kept the canvas
+        # waiting for its release, and the next click on empty space did not let the block go)
+        QtCore.QTimer.singleShot(0, lambda: show_links(window, uid))
     return link
 
 
