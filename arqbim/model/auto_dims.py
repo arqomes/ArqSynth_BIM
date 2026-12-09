@@ -229,15 +229,63 @@ def rooms(doc, storey, walls=None):
         return []
     union = unary_union([s.buffer(0.005, join_style="mitre") for s in shapes]).buffer(-0.005, join_style="mitre")
     from shapely.geometry import Polygon
+    step = max(_thickness(s) for s in shapes) / 2 + 0.01     # (0.675: half the thickest wall — a corner not joined)
     out = []
     for piece in getattr(union, "geoms", [union]):
         if piece.geom_type != "Polygon":
             continue
         for hole in piece.interiors:
             room = Polygon(hole).buffer(0)
-            if room.area > 0.3:
-                out.append(room.simplify(1e-4))
+            if room.geom_type == "Polygon" and room.area > 0.3:
+                out.append(_without_notches(room.simplify(1e-4), step))
     return out
+
+
+def _thickness(shape):
+    """A wall's thickness from its outline in plan: the short side of the rectangle round it."""
+    box = np.array(shape.minimum_rotated_rectangle.exterior.coords, dtype=float)
+    return min(float(np.linalg.norm(box[1] - box[0])), float(np.linalg.norm(box[2] - box[1])))
+
+
+def _meet(p, u, q, v):
+    """Where the lines p + s·u and q + t·v meet (2D), or None (parallel)."""
+    cross = float(u[0] * v[1] - u[1] * v[0])
+    if abs(cross) < 1e-9:
+        return None
+    s = float((q[0] - p[0]) * v[1] - (q[1] - p[1]) * v[0]) / cross
+    return p + u * s
+
+
+def _without_notches(room, limit):
+    """(0.675) A room's outline without the small steps left where two walls only touch at a corner (drawn one by one,
+    not joined: each ends square at the other's axis, and the room's corner round them comes with a step of half a
+    wall into them — it gave a false dimension of half a wall there): two sides in a row no longer than `limit`,
+    between longer ones, give way to the corner where those two meet, when that only takes from the room what the
+    step had given it. A real recess — deeper or wider than half a wall — stays."""
+    from shapely.geometry import Polygon
+    ring = [np.array(c, dtype=float) for c in list(room.exterior.coords)[:-1]]
+    holes = [list(i.coords) for i in room.interiors]
+    area = room.area
+    again = True
+    while again and len(ring) >= 6:
+        again = False
+        n = len(ring)
+        side = [float(np.linalg.norm(ring[(k + 1) % n] - ring[k])) for k in range(n)]
+        for k in range(n):
+            if side[k] > limit or side[(k + 1) % n] > limit or side[k - 1] <= limit or side[(k + 2) % n] <= limit:
+                continue
+            corner = _meet(ring[k - 1], ring[k] - ring[k - 1], ring[(k + 2) % n],
+                           ring[(k + 3) % n] - ring[(k + 2) % n])
+            if corner is None:
+                continue
+            fresh = [ring[(k + 3 + j) % n] for j in range(n - 3)] + [corner]
+            shape = Polygon([tuple(p) for p in fresh], holes)
+            if shape.is_valid and -1e-9 < area - shape.area <= limit * limit + 1e-6:
+                ring, area, again = fresh, shape.area, True
+                break
+    if len(ring) == len(room.exterior.coords) - 1:
+        return room
+    return Polygon([tuple(p) for p in ring], holes)
 
 
 def room_at(rooms_found, point):
@@ -292,7 +340,8 @@ def interior(doc, storey, point, preference="faces", mode="size", directions="bo
     """The inside dimensions of the room under `point` (every: of every room of the storey, each through a point well
     inside it) on the plan of `storey`: [Dimension], each a string, tag "int:<room>" ("run:" for a run).
     - size: its width and its depth, from wall to wall, on lines through the point — (0.408) along and square to the
-      room's side nearest the point;
+      room's side nearest the point; (0.675) of every room, each where the room is longest that way (`_best_line`:
+      an L, a U, a T measured whole, split at their inner corners), the line clear of the walls along it;
     - run: lines through the point right across the building — each room and each wall's thickness on the way;
     - walls: along each of its walls, inside it: its corners, its doors and windows, the walls that reach it."""
     walls = dim_refs.walls_of(doc, storey)
@@ -315,8 +364,15 @@ def interior(doc, storey, point, preference="faces", mode="size", directions="bo
             out += _along_walls(doc, walls, room, preference, openings, mm, z, view, tag, style)
             continue
         reach = -(room.length + 50.0)
+        values = []                                     # (0.675) where the strings before this one have their values
         for d in ways:
-            start = np.array((at[0], at[1], z))
+            through = at
+            if every and mode == "size":                # (0.675) the program's own choice of each line
+                # (the width's three quarters up, clear of the room's name; the depth's in the middle, or to the
+                # left of the width's value, then to its right — across a line going up is to the left: 0.7 first)
+                best = _best_line(room, d, (0.75,) if d is d1 else (0.5, 0.7, 0.3, 0.8, 0.2), values, VALUE * mm)
+                through = best if best is not None else at
+            start = np.array((through[0], through[1], z))
             points = dim_refs.crossings(walls, start, np.array((d[0], d[1], 0.0)), reach, preference)
             if mode == "size":
                 before = [c for c in points if c[0] < 0]
@@ -326,31 +382,110 @@ def interior(doc, storey, point, preference="faces", mode="size", directions="bo
                 points = [before[-1], after[0]]
                 # (0.409) and the room's corners between them — an L's inner corner, a recess (the owner: «na cota
                 # automática não pega as paredes em esquinas no interior»)
+                # (0.675) chosen by the program: not the corners of a wall's small step (a 9 cm piece nobody reads)
                 points = sorted(points + _room_corners(doc, walls, room, start, d, points[0][0], points[1][0],
-                                                       preference), key=lambda c: c[0])
+                                                       preference, MIN_SIDE if every else 0.0),
+                                key=lambda c: c[0])
             if len(points) < 2:
                 continue
             row = [(float(t), p[:2], g, k) for t, p, g, k in points]
-            out += _string(doc, view, row, d, np.array((-d[1], d[0])), 0.0, z, tag, style, through=at)
+            string = _string(doc, view, row, d, np.array((-d[1], d[0])), 0.0, z, tag, style, through=through)
+            values += [np.asarray(piece.at, dtype=float)[:2] for piece in string]
+            out += string
     return out
 
 
-def _room_corners(doc, walls, room, start, d, t0, t1, preference):
+CLEAR = 0.25                    # m: a room's own dimension line at least this far from the walls along it
+VALUE = 5.0                     # mm on paper: and this far from the middle of another's piece, where its value is
+
+
+def _chord(room, d, across, s, reach):
+    """The longest stretch of a room on the line `s` along `across`, going along `d`: (t0, t1) along `d`, or None."""
+    from shapely.geometry import LineString
+    o = across * s
+    cut = room.intersection(LineString([tuple(o - d * reach), tuple(o + d * reach)]))
+    best = None
+    for piece in getattr(cut, "geoms", [cut]):
+        if piece.geom_type != "LineString" or piece.length < 1e-6:
+            continue
+        ts = sorted(float(np.array(c[:2]) @ d) for c in (piece.coords[0], piece.coords[-1]))
+        if best is None or ts[1] - ts[0] > best[1] - best[0] + 1e-9:
+            best = (ts[0], ts[1])
+    return best
+
+
+def _best_line(room, d, shares, values=(), gap=0.0):
+    """(0.675) Where the program measures a room along `d` when it is the one to choose (every room at once, an
+    automation): a point (2,) on the line, in the middle of the room's stretch there. The room is cut in bands across
+    `d` at its corners; the band where the room is longest along `d` is the one (an L, a U, a T: their whole length,
+    the inner corners taken on the way) — of two as long, the wider, then the first —, if a line fits in it CLEAR
+    from both its sides (a niche narrower than that is not where a room is measured; none wide enough: the widest).
+    The line goes a share of the way across the band, never nearer than CLEAR to its sides: the first of `shares`
+    that leaves it `gap` clear of `values` — the points (2,) where the dimensions already placed in the room have
+    their values (until 0.674 the depth's line went right through the width's value) —, else the one farthest from
+    them."""
+    d = np.asarray(d, dtype=float)[:2]
+    across = np.array((-d[1], d[0]))
+    ring = [np.array(c, dtype=float) for c in list(room.exterior.coords)[:-1]]
+    stops = sorted({round(float(c @ across), 4) for c in ring})
+    reach = room.length + 10.0
+    bands = []                                          # [s0, s1, (t0, t1) at its middle]
+    for s0, s1 in zip(stops, stops[1:]):
+        if s1 - s0 < 1e-3:
+            continue
+        chord = _chord(room, d, across, (s0 + s1) / 2, reach)
+        if chord is None:
+            continue
+        last = bands[-1] if bands else None
+        if last is not None and abs(last[1] - s0) < 1e-6 and abs(last[2][0] - chord[0]) < MIN_SIDE \
+                and abs(last[2][1] - chord[1]) < MIN_SIDE:
+            last[1] = s1                                # (a corner elsewhere in the room, a wall's small step — one
+            if chord[1] - chord[0] > last[2][1] - last[2][0]:           # wall thicker than the next: the same band)
+                last[2] = chord
+        else:
+            bands.append([s0, s1, chord])
+    if not bands:
+        return None
+    wide = [b for b in bands if b[1] - b[0] >= 2 * CLEAR]
+    if wide:
+        s0, s1, _chord_there = max(wide, key=lambda b: (round(b[2][1] - b[2][0], 2), round(b[1] - b[0], 2), -b[0]))
+        tries = [min(max(s0 + (s1 - s0) * share, s0 + CLEAR), s1 - CLEAR) for share in shares]
+        taken = [float(np.asarray(v, dtype=float)[:2] @ across) for v in values]
+
+        def free(s):
+            return min((abs(s - v) for v in taken), default=np.inf)
+
+        s = next((s for s in tries if free(s) >= gap), None)
+        if s is None:
+            s = max(tries, key=free)                    # (the first of those as far: max keeps the first)
+    else:
+        s0, s1, _chord_there = max(bands, key=lambda b: (round(b[1] - b[0], 3), -b[0]))
+        s = (s0 + s1) / 2
+    chord = _chord(room, d, across, s, reach)
+    if chord is None:
+        return None
+    return across * s + d * (chord[0] + chord[1]) / 2
+
+
+def _room_corners(doc, walls, room, start, d, t0, t1, preference, least=0.0):
     """(0.409) The corners of a room between the two ends of its width or depth (t0 < t1 along `d` from `start`): an
     L's inner corner, a recess's — each on the line the preference takes on the wall across `d` there (as the façade's
     corners, _corner_ref), one per place along the line (the corner nearest the line): [(t, point (3,), GlobalId,
-    kind)]."""
+    kind)]. (0.675) `least`: only the corners whose two sides are both at least that long (not a wall's small step)."""
     o = np.asarray(start, dtype=float)
     d = np.asarray(d, dtype=float)[:2]
     across = np.array((-d[1], d[0]))
     found = []
-    for c in list(room.exterior.coords)[:-1]:
-        corner = np.array(c, dtype=float)
+    ring = [np.array(c, dtype=float) for c in list(room.exterior.coords)[:-1]]
+    for k, corner in enumerate(ring):
+        if least > 0 and min(float(np.linalg.norm(corner - ring[k - 1])),
+                             float(np.linalg.norm(ring[(k + 1) % len(ring)] - corner))) < least:
+            continue
         point, guid, kind = _corner_ref(doc, walls, corner, d, None, preference, {})
         if guid is None:
             continue                                    # (no wall square to the line there: a wall askew's corner)
         t = float((point - o[:2]) @ d)
-        if t0 + 0.01 < t < t1 - 0.01:
+        if t0 + max(0.01, least) < t < t1 - max(0.01, least):       # (0.675: nor one that leaves a piece that short)
             found.append((t, abs(float((corner - o[:2]) @ across)), point, guid, kind))
     found.sort(key=lambda f: f[0])
     groups = []                                         # (corners at one place along it: the one nearer the line)

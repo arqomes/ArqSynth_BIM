@@ -29572,10 +29572,63 @@ def automation_flow():
     pump(400)
     check("automacao_recolhe_o_painel", folded and win.tree_panel.isVisible() and win.size() == size,
           "recolhido={} navegador={} janela={}→{}".format(folded, win.tree_panel.isVisible(), size, win.size()))
+    automation_rooms_part(panel)                            # (0.675)
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
     doc.modified = False
+
+
+def automation_rooms_part(panel):
+    """0.675 — (in automation_flow) «Cotar por dentro» from the automation panel in an L-shaped room whose walls were
+    drawn one by one (they touch at the corners, not joined): the room measured where it is longest — its whole
+    width 3,85 | 4,00 and its whole depth 2,85 | 3,00, split at the inner corner —, no piece of half a wall at that
+    corner, each line at least 25 cm from the walls along it; run again: the same four. Captured:
+    675_automacao_cotas_interiores.png."""
+    from shapely.geometry import Point
+    from arqbim.ifc import catalog
+    from arqbim.model import auto_dims
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import dimensions as dims_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    corners = [(0, 0), (8, 0), (8, 3), (4, 3), (4, 6), (0, 6)]
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        bim_actions.add_wall(doc, np.array((a[0], a[1], 0.0)), np.array((b[0], b[1], 0.0)),
+                             catalog.BY_KEY["parede_alv_15"])
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    panel.choose("native:cotar_interior")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(800)
+    ran = panel.last_run
+    found = {}
+    for d in doc.dimensions:
+        a, b = dims_model.ends(doc, d)
+        way = np.asarray(d.direction, dtype=float)[:2]
+        found.setdefault("largura" if abs(way[0]) > 0.5 else "profundidade", []).append(
+            (float(a[:2] @ way), round(abs(float((b - a)[:2] @ way)), 3)))
+    values = {k: [v for _s, v in sorted(rows)] for k, rows in found.items()}
+    room = (auto_dims.rooms(doc, doc.active_storey) or [None])[0]
+    clear = room is not None and all(
+        room.exterior.distance(Point(float(d.at[0]), float(d.at[1]))) >= auto_dims.CLEAR - 1e-6
+        for d in doc.dimensions)
+    shot("675_automacao_cotas_interiores.png")
+    placed = len(doc.dimensions)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(600)
+    check("automacao_cota_por_dentro_em_L",
+          ran is not None and ran.state == "done" and values == {"largura": [3.85, 4.0], "profundidade": [2.85, 3.0]}
+          and clear and placed == 4 and len(doc.dimensions) == 4,
+          "estado={} cotas={} afastadas={} postas={} outra_vez={}".format(
+              getattr(ran, "state", None), values, clear, placed, len(doc.dimensions)))
+    win.set_module("project")
+    pump(300)
 
 
 try:

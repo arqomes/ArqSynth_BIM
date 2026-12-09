@@ -265,14 +265,14 @@ Limitações conhecidas da Fase 1:
   ferramenta de rato, que usa a mesma função de cálculo). O acesso contextual pelo mesmo comando (§22) faz-se
   grupo a grupo, nas fases 2–7.
 
-### Fase 2 — AutoCotagem — **Planeada** (parte já existia)
+### Fase 2 — AutoCotagem — **Em desenvolvimento** (parte já existia; passo 2.1 feito)
 
 Já existe: filas exteriores (vãos, paredes, cantos, total) em contornos de qualquer forma; interiores; referências;
 associatividade; escala. Passos, um por versão:
 
 | Passo | O quê | Estado |
 |---|---|---|
-| 2.1 | Qualidade das cotas interiores automáticas: a linha com folga às paredes em compartimentos não retangulares; cantos de paredes não unidas sem cota falsa | Planeada |
+| 2.1 | Qualidade das cotas interiores automáticas: a linha com folga às paredes em compartimentos não retangulares; cantos de paredes não unidas sem cota falsa | **Testada** (0.675.0) |
 | 2.2 | Reexecutar preserva o que o arquiteto fez numa cota automática (cadeado, texto próprio, linhas de chamada ajustadas, tipo de cota) | Planeada |
 | 2.3 | Afastamentos das filas (mm de papel) lidos do perfil; ligar e desligar filas na própria automação | Planeada |
 | 2.4 | Cotas com «referência perdida» (o elemento foi apagado): comando que as encontra, automação que as lista e as tira | Planeada |
@@ -281,19 +281,54 @@ associatividade; escala. Passos, um por versão:
 | 2.7 | Pré-visualização gráfica na vista antes de aplicar | Planeada |
 | 2.8 | Posições candidatas e função de custo (com a Fase 4) | Planeada |
 
-Testes a acrescentar: paredes inclinadas e curvas, compartimentos côncavos, pátios.
+Testes a acrescentar: paredes curvas, pátios (compartimento com um vazio ao meio).
 
-Observado ao escrever os testes da Fase 1 (comportamento que já existia, a rever aqui):
+#### Passo 2.1 — cotas interiores escolhidas pelo programa (0.675.0) — **Testada**
 
-- **Cotas interiores num compartimento em L, U ou T** (modo «largura e profundidade», todos os compartimentos):
-  - com as paredes unidas nos cantos saem a largura no sítio da linha (3,85 num L de 8 × 6 a eixos) e a
-    profundidade partida no canto interior (2,85 + 3,00) — o comportamento combinado com o dono na 0.409;
-  - a linha da largura fica a **4 cm da parede de cima** (o ponto «bem dentro» do compartimento só verifica que
-    está dentro, não a folga às paredes): lê-se mal. A corrigir;
-  - com paredes que se tocam no canto **sem estarem unidas** (um quadradinho de meia espessura por fechar) aparece
-    uma cota falsa de 0,15 nesse canto. As cotas por fora já ignoram esse entalhe; as de dentro ainda não. A
-    corrigir.
-  Os testes da Fase 1 fixam o caso retangular (5,85 × 3,85 num 6 × 4 a eixos) e o «repetir não duplica».
+Vale para «todos os compartimentos» (os comandos `doc.dimensions.interior` e a ferramenta do rato com
+«Compartimentos: Todos»). O clique num só compartimento não mudou: a cota passa pelo ponto clicado.
+
+Como funciona (`model/auto_dims.py`, determinístico, sem IA):
+
+1. **O compartimento** é o vazio entre as paredes. Onde duas paredes só se encostam no canto (não unidas) fica um
+   entalhe de meia espessura de parede; `_without_notches` tira-o (dois lados seguidos mais curtos que meia parede
+   + 1 cm, entre lados compridos, e só se a área tirada for a do entalhe). Um nicho verdadeiro fica.
+2. **Onde passa cada linha** (`_best_line`): o compartimento é cortado em faixas nos seus cantos; ganha a faixa onde
+   o compartimento é mais comprido nessa direção (num L, U ou T: o comprimento todo), desde que tenha pelo menos
+   50 cm de largura; em caso de empate, a mais larga, depois a primeira. Faixas que só diferem por um degrau de
+   menos de 25 cm contam como uma.
+3. **Posição dentro da faixa**: a largura a três quartos (longe do nome do ambiente, que está ao meio); a
+   profundidade ao meio, ou 20 % para a esquerda ou para a direita se ao meio passar a menos de 5 mm de papel do
+   valor de outra cota do compartimento. Nunca a menos de 25 cm (`CLEAR`) dos lados da faixa.
+4. **Cantos interiores**: a cota é partida nos cantos do compartimento que ficam entre os dois extremos, menos os
+   de degraus com menos de 25 cm e os que deixariam um troço com menos de 25 cm.
+
+Testes: `tests/test_auto_dims_rooms.py` (13: retângulo, L, U, T com paredes unidas e só encostadas, nicho
+verdadeiro, parede inclinada, dois compartimentos, compartimento estreito, escalas 1:100 e 1:50, o comando e a
+repetição) e, na janela real, `automacao_cota_por_dentro_em_L` (captura
+`tests/saida_gui/675_automacao_cotas_interiores.png`). Os testes que já existiam das cotas interiores (0.400–0.409)
+passam sem alterações. Na casa de exemplo os números fixados nos testes da Fase 1 mudaram de propósito (23 → 20
+cotas interiores: saíram três troços de 9 cm).
+
+Resultados da 0.675.0 (2026-12-09): bateria completa sem janela — 1981 testes, as mesmas 2 falhas da 0.674 (o
+Windows bloqueia bibliotecas do render realista); janela real — percursos `automation_flow` (9/9),
+`exterior_dims_flow` com `interior_dims_flow` e `auto_dims_flow` (todos a passar). A bateria completa da janela
+continua por correr (ver Fase 1).
+
+Limitações conhecidas do passo 2.1:
+
+- Não evita o nome do ambiente, o mobiliário nem as cotas de outros compartimentos (é a Fase 4, com as caixas
+  reais dos textos). A folga ao valor das outras cotas é uma distância fixa (5 mm de papel), não a largura real do
+  texto.
+- Num compartimento com menos de 1 m numa direção, o valor de uma cota pode ficar a menos de 5 mm da linha da
+  outra: não há onde pôr melhor sem tirar a cota para fora do compartimento.
+- Um compartimento em L muito desigual (uma sala grande com um corredor comprido ao lado) é medido pelo
+  comprimento total, e a largura própria da sala não tem cota separada. Cotar cada «retângulo» do compartimento
+  fica para o passo 2.8.
+- Compartimentos fechados por paredes curvas: não testado.
+
+Observado na Fase 1 e ainda por resolver:
+
 - **Cotas por fora sobre os símbolos de alçado**: numa planta pequena as filas de cotas passam por cima dos
   marcadores N/S/E/O (ver `tests/saida_gui/674_automacao.png`). É matéria do AutoLayout (Fase 4).
 
@@ -360,3 +395,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | Versão | Data | O quê |
 |---|---|---|
 | 0.674.0 | 2026-12-09 | Fase 1: motor, formato, biblioteca, perfis, 7 comandos `doc.*`, 9 automações de origem, aba Automação |
+| 0.675.0 | 2026-12-09 | Fase 2, passo 2.1: cotas interiores escolhidas pelo programa (L, U, T; folga às paredes e aos valores; paredes só encostadas) |

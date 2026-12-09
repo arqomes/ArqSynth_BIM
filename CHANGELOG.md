@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.675.0 — 2026-12-09
+
+- **Cotas interiores automáticas mais bem postas** (AutoCotagem, passo 2.1 — ver
+  docs/ARQSYNTH_AUTOMATION_ROADMAP.md). Vale para **Automação ▸ Cotar por dentro**, **Cotar as plantas**,
+  **Documentação base** e para **Anotar ▸ Cotas interiores** com «Compartimentos: Todos os do pavimento». A cota
+  de um compartimento com o clique do rato (um só compartimento) fica como estava: passa pelo ponto clicado.
+  - **Compartimentos em L, U e T**: são medidos onde são mais compridos. Num L de 8 × 6 m a eixos, a largura sai
+    3,85 | 4,00 e a profundidade 2,85 | 3,00, cada uma partida no canto interior. Antes a largura saía só 3,85 e a
+    linha ficava a 4 cm da parede de cima.
+  - **A linha fica afastada das paredes**: pelo menos 25 cm das paredes que a acompanham.
+  - **A linha da profundidade já não passa por cima do valor da largura**: antes cruzava-o exatamente a meio, em
+    todos os compartimentos. Agora desvia-se para a esquerda (ou para a direita, se à esquerda não couber).
+  - **Paredes só encostadas no canto** (desenhadas uma a uma, sem ficarem unidas): já não aparece a cota falsa de
+    meia espessura de parede nesse canto.
+  - **Degraus pequenos entre duas paredes de espessuras diferentes** (menos de 25 cm): já não dão cotas de 9 cm
+    que não se leem. Na casa de exemplo da Concepção saem agora 2 cotas por compartimento (20), em vez de 23.
+  - Ainda não tem: evitar o nome do ambiente e o mobiliário (é o AutoLayout, Fase 4); num corredor com menos de
+    1 m de largura o valor da profundidade pode ficar perto da linha da largura.
+
 ## 0.674.0 — 2026-12-09
 
 - **Aba Automação e motor de automação** (Fase 1 do «ArqSynth Automation Engine» — ver
