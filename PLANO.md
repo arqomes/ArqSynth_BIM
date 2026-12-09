@@ -2146,6 +2146,12 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    arrastada, cadeado, texto, linhas de chamada e tipo ficam; sem alterações no modelo nada é refeito; o que não
    pôde ser mantido é dito); 2.3–2.8 no roteiro.
 3. **Fase 3 — AutoAnotação** … **Fase 10 — ArqSynth CAD**: ver o roteiro.
+4. **Módulo AutoFurnishing — equipamento e organização espacial automática** (em curso; especificação e fases
+   próprias em **docs/ARQSYNTH_AUTOFURNISHING.md**): ~~fundação geométrica e circulação~~ (0.677.0: objetos
+   inteligentes com espaços de uso, zonas das portas e janelas, percursos com largura); **habitação** — ~~quartos e
+   escritório~~ (0.677.0), salas de estar e de jantar a seguir; depois sanitários e cozinhas, alternativas na
+   janela, tipologias especializadas, paisagismo, estacionamento, documentação. Um passo por versão; nada se dá por
+   feito só por pôr móveis dentro do compartimento.
 
 ## 5. Como se trabalha cada passo
 

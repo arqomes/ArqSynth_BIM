@@ -26,6 +26,41 @@ _SHEETS = {"paper": {"$profile": "sheet.paper", "default": "A3"},
            "sections": {"$profile": "sheet.sections", "default": False}}
 
 
+# (0.677) AutoFurnishing: on what is selected (a room, or a piece standing in one), the active storey, or everything
+_WHERE = {"type": "string", "enum": ["storey", "selection", "all"], "default": "storey",
+          "title": ("Onde", "Where"),
+          "labels": {"storey": ("O piso ativo", "The active storey"),
+                     "selection": ("O ambiente selecionado", "The selected room"),
+                     "all": ("Todos os pisos", "Every storey")}}
+_WHO = {"type": "string", "enum": ["adulto", "confortavel", "cadeira_rodas"], "default": "adulto",
+        "title": ("Passagens para", "Ways for"),
+        "labels": {"adulto": ("Uma pessoa (0,60 m)", "One person (0.60 m)"),
+                   "confortavel": ("Passagem folgada (0,80 m)", "A comfortable way (0.80 m)"),
+                   "cadeira_rodas": ("Cadeira de rodas (0,90 m e rotação de 1,50 m)",
+                                     "A wheelchair (0.90 m and a 1.50 m turn)")}}
+_AIM = {"type": "string", "enum": ["balanced", "circulation", "free"], "default": "balanced",
+        "title": ("Preferir", "Prefer"),
+        "labels": {"balanced": ("Equilíbrio", "Balance"),
+                   "circulation": ("Circulação mais larga", "Wider ways"),
+                   "free": ("Mais área livre (só o essencial)", "More free floor (the essential only)")}}
+_BEDROOM = {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto",
+            "title": ("Quartos", "Bedrooms"),
+            "labels": {"auto": ("Pelo nome e pela área", "By name and area"),
+                       "casal": ("Todos de casal", "All double"),
+                       "individual": ("Todos individuais", "All single")}}
+
+
+def _by_where(step_id, command, params):
+    """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
+    «Onde» input says."""
+    def when(value):
+        return {"when": {"input": "where", "op": "eq", "value": value}}
+    return [(step_id + "_piso", command, dict(params, storeys=_ACTIVE), when("storey")),
+            (step_id + "_selecao", command, dict(params, rooms={"$context": "selection"}, selected=True),
+             when("selection")),
+            (step_id, command, dict(params), when("all"))]
+
+
 def _by_scope(step_id, command, params):
     """Two steps for one command: on every storey, or on the active one — whichever the «Onde» input says."""
     return [(step_id, command, dict(params), {"when": _ALL}),
@@ -34,6 +69,36 @@ def _by_scope(step_id, command, params):
 
 # key, (name pt, en), (about pt, en), category, inputs, steps
 _FLOWS = (
+    ("mobilar", ("Mobilar os compartimentos", "Furnish the rooms"),
+     ("Coloca em cada quarto e escritório o mobiliário do seu programa — cama, mesas de cabeceira, roupeiro, "
+      "secretária —, deixando livres o espaço de uso de cada peça, as portas, as janelas e as passagens. O que "
+      "colocou ou moveu à mão fica e conta. Correr outra vez não duplica. As medidas são recomendações "
+      "ergonómicas, não exigências legais. Outras funções (sala, cozinha, instalação sanitária) ainda não têm "
+      "programa: são ditas no resultado, não mobiladas.",
+      "Places in each bedroom and home office the furniture of its programme — bed, bedside tables, wardrobe, desk "
+      "—, keeping free each piece's use space, the doors, the windows and the ways through. What you placed or "
+      "moved by hand stays and counts. Run again, nothing is doubled. The measures are ergonomic recommendations, "
+      "not legal requirements. Other uses (living room, kitchen, bathroom) have no programme yet: they are said in "
+      "the result, not furnished."),
+     "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "aim": _AIM, "who": _WHO},
+     _by_where("mobilar", "doc.furnish.rooms",
+               {"objective": {"$input": "aim"}, "profile": {"$input": "who"}, "bedroom": {"$input": "bedroom"}})),
+    ("verificar_mobiliario", ("Verificar circulação e colisões", "Check ways and collisions"),
+     ("Vê o mobiliário que está em cada compartimento, seja de quem for: peças sobrepostas, no caminho de uma porta "
+      "ou a tapar uma janela, peças sem espaço para serem usadas, sítios onde não se chega com a largura pedida. "
+      "Não altera nada.",
+      "Looks at the furniture standing in each room, whoever placed it: pieces over each other, in a door's way "
+      "or shutting a window, pieces with no room to be used, places not reached with the width asked. It changes "
+      "nothing."),
+     "furnishing", {"where": _WHERE, "who": _WHO},
+     _by_where("verificar", "doc.furnish.check", {"profile": {"$input": "who"}})),
+    ("tirar_mobiliario", ("Tirar o mobiliário automático", "Remove the automatic furniture"),
+     ("Tira as peças postas pela automação que ainda estão como ela as deixou. As que colocou, moveu ou alterou à "
+      "mão ficam.",
+      "Takes away the pieces the automation placed that are still as it left them. Those you placed, moved or "
+      "changed by hand stay."),
+     "furnishing", {"where": _WHERE},
+     _by_where("tirar", "doc.furnish.clear", {})),
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

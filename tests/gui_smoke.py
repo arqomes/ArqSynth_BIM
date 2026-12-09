@@ -29573,6 +29573,7 @@ def automation_flow():
     check("automacao_recolhe_o_painel", folded and win.tree_panel.isVisible() and win.size() == size,
           "recolhido={} navegador={} janela={}→{}".format(folded, win.tree_panel.isVisible(), size, win.size()))
     automation_rooms_part(panel)                            # (0.675)
+    automation_furnish_part(panel)                          # (0.677)
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29649,6 +29650,123 @@ def automation_rooms_part(panel):
           "as_mesmas={} desfazer={}→{} linha={:.3f}→{:.3f} texto={} dito={!r}".format(
               kept, mark, doc.undo_mark(), put, float(dims_model.line_point(doc, width[0])[1]), width[0].note,
               said[:160]))
+    win.set_module("project")
+    pump(300)
+
+
+def automation_furnish_part(panel):
+    """0.677 — (in automation_flow) AutoFurnishing from the automation panel (docs/ARQSYNTH_AUTOFURNISHING.md): a
+    bedroom 4,00 × 3,50 with its door and a window; «Mobilar os compartimentos» listed under «AutoFurnishing»;
+    Ensaiar says what it would place and changes nothing; Executar places the bed with its two bedside tables and
+    the wardrobe — every piece inside the room, none in the door's swing, nothing tall in front of the window —,
+    drawn on the plan, one undo step; again: nothing made, no undo step; the wardrobe moved by hand stays where it
+    was put and no second one comes; «Verificar circulação e colisões» finds nothing broken; Ctrl+Z takes the
+    furniture away. Captured: 677_automacao_mobilar.png."""
+    from shapely.geometry import Polygon
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import furnish as furnish_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (4.2, 0.0, 0.0), (4.2, 3.7, 0.0),
+                                                                   (0.0, 3.7, 0.0))],
+                                      catalog.BY_KEY["parede_alv_20"])
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 1.5, -1)
+    room = bim_actions.add_room(doc, (2.1, 1.85), "Quarto")
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    groups = [panel.tree.topLevelItem(k).text(0) for k in range(panel.tree.topLevelItemCount())]
+    listed = panel.choose("native:mobilar")
+    pump(200)
+
+    def furniture():
+        return sorted((i.piece or "?") for i in furnish_model.read_room(doc, room).items)
+
+    mark = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.trial_button, Qt.MouseButton.LeftButton)
+    pump(500)
+    tried, said_trial = panel.last_run, panel.result.toPlainText()
+    check("automacao_mobilar_ensaia_sem_alterar",
+          listed and "AutoFurnishing" in groups and tried is not None and tried.state == "trial"
+          and tried.total("created") == 4 and furniture() == [] and doc.undo_mark() == mark
+          and "Quarto (Quarto de casal)" in said_trial,
+          "grupos={} listada={} estado={} criaria={} mobília={} desfazer={}→{} dito={!r}".format(
+              groups, listed, getattr(tried, "state", None), tried.total("created") if tried else None, furniture(),
+              mark, doc.undo_mark(), said_trial[:200]))
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(900)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    read = furnish_model.read_room(doc, room)
+    floor = read.polygon.buffer(0.006)
+    swing = Polygon([(0.4, 0.1), (1.2, 0.1), (1.2, 0.9), (0.4, 0.9)])
+    front = Polygon([(1.4, 3.6), (2.6, 3.6), (2.6, 3.1), (1.4, 3.1)])
+    inside = all(Polygon(i.ring).difference(floor).area < 1e-6 for i in read.items)
+    off_door = all(Polygon(i.ring).intersection(swing).area < 1e-3 for i in read.items)
+    off_window = all(Polygon(i.ring).intersection(front).area < 1e-3 for i in read.items if i.height > 1.0)
+    drawn = all(doc.get(i.key) is not None and doc.get(i.key).mesh is not None for i in read.items)
+    shot("677_automacao_mobilar.png")
+    placed = furniture()
+    check("automacao_mobila_o_quarto",
+          ran is not None and ran.state == "done" and doc.undo_mark() == mark + 1
+          and placed == ["cama_casal", "mesa_cabeceira", "mesa_cabeceira", "roupeiro"] and inside and off_door
+          and off_window and drawn and "passagem mais apertada" in said and win.size() == size,
+          "estado={} um_passo={} mobília={} dentro={} fora_da_porta={} fora_da_janela={} desenhada={} janela={}→{} "
+          "dito={!r}".format(getattr(ran, "state", None), doc.undo_mark() - mark, placed, inside, off_door,
+                             off_window, drawn, size, win.size(), said[:260]))
+    # again: the same pieces, the same elements, no undo step
+    before = sorted(i.key for i in read.items)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(600)
+    again = sorted(i.key for i in furnish_model.read_room(doc, room).items)
+    check("automacao_mobilar_outra_vez_nao_duplica",
+          again == before and doc.undo_mark() == mark + 1 and "ficaram como estavam" in panel.result.toPlainText(),
+          "os_mesmos={} desfazer={}→{} dito={!r}".format(again == before, mark + 1, doc.undo_mark(),
+                                                         panel.result.toPlainText()[:120]))
+    # the wardrobe moved by hand 40 cm along its wall: it is the architect's now — it stays, no second one comes
+    wardrobe = next(i for i in read.items if i.piece == "roupeiro")
+    shift = np.eye(4)
+    if round(wardrobe.angle) in (90, 270):                  # (towards the middle of the room: it stays inside)
+        shift[:3, 3] = (0.0, -0.4 if wardrobe.y > 1.85 else 0.4, 0.0)
+    else:
+        shift[:3, 3] = (-0.4 if wardrobe.x > 2.1 else 0.4, 0.0, 0.0)
+    bim_actions.transform_objects(doc, [wardrobe.key], shift, "mover")
+    pump(300)
+    put = next(i for i in furnish_model.read_room(doc, room).items if i.key == wardrobe.key)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(600)
+    after = furnish_model.read_room(doc, room).items
+    kept = next((i for i in after if i.key == wardrobe.key), None)
+    check("automacao_mobilar_mantem_o_que_se_moveu",
+          kept is not None and kept.fixed and abs(kept.x - put.x) < 1e-6 and abs(kept.y - put.y) < 1e-6
+          and (abs(put.x - wardrobe.x) > 0.3 or abs(put.y - wardrobe.y) > 0.3)
+          and sorted(i.piece for i in after).count("roupeiro") == 1 and "seus mantidos" in panel.result.toPlainText(),
+          "ficou={} movido=({:.2f},{:.2f})→({:.2f},{:.2f}) roupeiros={} dito={!r}".format(
+              kept is not None and kept.fixed, wardrobe.x, wardrobe.y, put.x, put.y,
+              sorted(i.piece for i in after).count("roupeiro"), panel.result.toPlainText()[:160]))
+    # the check of what is there: nothing broken, nothing changed
+    panel.choose("native:verificar_mobiliario")
+    pump(200)
+    steps = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(600)
+    checked = panel.result.toPlainText()
+    check("automacao_verifica_o_mobiliario",
+          panel.last_run.state == "done" and doc.undo_mark() == steps and "0 problema(s)" in checked,
+          "estado={} desfazer={}→{} dito={!r}".format(panel.last_run.state, steps, doc.undo_mark(), checked[:200]))
+    # Ctrl+Z back to before the furniture: none of the program's is left
+    while doc.undo_mark() > mark:
+        win.act_undo.trigger()
+        pump(250)
+    check("automacao_mobilar_desfaz", furniture() == [] and win.size() == size,
+          "mobília={} janela={}→{}".format(furniture(), size, win.size()))
     win.set_module("project")
     pump(300)
 

@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.677.0 — 2026-12-09
+
+- **AutoFurnishing: o programa mobila quartos e escritórios** (módulo novo do motor de automação — ver
+  docs/ARQSYNTH_AUTOFURNISHING.md). Na aba **Automação** há um grupo novo, **AutoFurnishing**, com três automações:
+  - **Mobilar os compartimentos** — põe em cada quarto a cama (de casal com duas mesas de cabeceira, ou de solteiro),
+    o roupeiro (o maior que couber, de 2,00 m a 0,80 m) e, quando há lugar, a secretária com a cadeira; no
+    escritório, a secretária e uma estante. Escolhe-se **Onde** (o piso ativo, o ambiente selecionado, todos os
+    pisos), **Quartos** (pelo nome e pela área, todos de casal, todos individuais), **Preferir** (equilíbrio,
+    circulação mais larga, mais área livre) e **Passagens para** (uma pessoa 0,60 m, folgada 0,80 m, cadeira de
+    rodas 0,90 m com círculo de 1,50 m).
+  - **Verificar circulação e colisões** — vê o mobiliário que está em cada compartimento, **posto por si ou pelo
+    programa**: peças sobrepostas, no caminho de uma porta, a tapar uma janela, sem espaço para serem usadas, sítios
+    onde não se chega com a largura pedida. Não altera nada.
+  - **Tirar o mobiliário automático** — tira só o que o programa pôs e ainda está como ele deixou.
+- **Um móvel não ocupa só o seu desenho.** Cada peça tem o espaço de que precisa para ser usada: a faixa ao lado da
+  cama, a frente do roupeiro com as portas abertas, a cadeira afastada da secretária. O programa não põe nada nesses
+  espaços, nem no varrimento das portas, nem na aproximação a elas, nem (se for mais alto que o peitoril) à frente
+  de uma janela. Uma secretária baixa pode ficar debaixo de uma janela de peitoril alto; um roupeiro não.
+- **As passagens têm largura.** Depois de mobilado, chega-se da porta a cada peça com a largura escolhida — um
+  caminho por onde não cabe uma pessoa não conta. O resultado diz a passagem mais apertada de cada compartimento.
+- **O que é seu fica.** Um móvel posto à mão nunca é apagado nem mexido, e conta: se já pôs a cama, o programa não
+  põe outra e arruma o resto à volta. Se mover ou alterar uma peça que o programa pôs, ela passa a ser sua.
+  **Executar outra vez não duplica** — se nada mudou, nada é refeito (nem fica passo de desfazer).
+- **Quando não cabe, o programa diz** o que ficou sem lugar e porquê (quantas posições experimentou e o que as
+  impediu) e o que se pode fazer. Não encolhe móveis, não mexe em paredes nem em vãos, e não dá por mobilado um
+  compartimento em que falta a cama.
+- **Ensaiar** mostra o que seria posto sem alterar o projeto; **Executar** é um só passo de desfazer (Ctrl+Z tira
+  tudo).
+- Só quartos e escritórios têm programa nesta versão. Os outros compartimentos (sala, cozinha, instalação
+  sanitária…) são ditos no resultado e não são mobilados. Pode descrever programas seus, e corrigir os espaços de
+  cada peça, em ficheiros na pasta da suite (`mobilar/programas.json`, `mobilar/objetos.json`) — o formato está em
+  docs/ARQSYNTH_AUTOFURNISHING.md.
+- **As medidas são recomendações ergonómicas, não exigências legais**, e estão por confirmar consigo
+  (docs/VALORES-A-CONFIRMAR.md, §17). O perfil «Cadeira de rodas» pede mais largura e um círculo de manobra; não
+  substitui a verificação das normas de acessibilidade.
+- No resultado de uma automação com «Onde», deixou de aparecer a linha «não se aplica» dos passos que são o mesmo
+  comando para outro sítio.
+
 ## 0.676.0 — 2026-12-09
 
 - **Repetir a cotagem automática mantém o que ajustou à mão** (AutoCotagem, passo 2.2 — ver

@@ -1,0 +1,514 @@
+"""0.677 — AutoFurnishing's geometry (docs/ARQSYNTH_AUTOFURNISHING.md), with rooms given as plain outlines so every
+result can be checked by hand: what an object needs round it (envelopes), a room's sides and the zones of its doors
+and windows, the ways through it with a width (the Spatial Flow Engine), the one test of whether a thing may stand
+somewhere, and the arrangement of bedrooms. On a project: tests/test_furnish_doc.py."""
+
+import json
+import math
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shapely.geometry import Polygon, box  # noqa: E402
+
+from arqbim.core.furnish import check as checks  # noqa: E402
+from arqbim.core.furnish import envelopes as env  # noqa: E402
+from arqbim.core.furnish import flow as flows  # noqa: E402
+from arqbim.core.furnish import layout, objects, programs, scene  # noqa: E402
+from arqbim.core.furnish.room import Item, Opening, Room, rectangle  # noqa: E402
+
+LIB = objects.own()
+PROGRAMMES = programs.own(LIB)
+ADULT = objects.PROFILES["adulto"]
+
+
+def room(width=4.0, depth=3.5, door=(0.3, 0.8), window=(1.2, 1.4), sill=1.0, items=(), outline=None, swing="in",
+         hinge="a", use="quarto", name="Quarto", doors=None):
+    """A room 0…width × 0…depth (or `outline`), a door in its south side from door[0], door[1] wide, a window in its
+    north side."""
+    openings = []
+    for d0, dw in ([door] if door else []) + list(doors or ()):
+        a, b = (d0, 0.0), (d0 + dw, 0.0)
+        openings.append(Opening("door", "porta{}".format(len(openings)), a, b, swing=swing,
+                                hinge={"a": a, "b": b, None: None}[hinge]))
+    if window:
+        openings.append(Opening("window", "janela", (window[0] + window[1], depth), (window[0], depth), sill=sill,
+                                head=sill + 1.2))
+    return Room("r", outline or [(0, 0), (width, 0), (width, depth), (0, depth)], name=name, use=use,
+                openings=openings, items=list(items))
+
+
+def piece(key, x, y, angle=0.0, ident=None, width=None):
+    """A piece of the library standing at (x, y), as something already in a room."""
+    obj = LIB.get(key)
+    w, d, h = obj.sized(width)
+    ring = list(rectangle(x, y, angle, -w / 2, -d / 2, w / 2, d / 2).exterior.coords[:-1])
+    return Item(ident or key, ring, height=h, piece=key, x=x, y=y, angle=angle, size=(w, d, h), name=obj.names[0])
+
+
+def thing(ring, height=1.0, ident="coisa", base=0.0):
+    return Item(ident, list(ring), height=height, base=base, name=ident)
+
+
+def arrange(r, programme=None, profile=ADULT, objective="balanced"):
+    sc = scene.Scene(r, LIB, profile)
+    prog = programme or programs.for_room(r.use, r.name, r.area, programmes=PROGRAMMES)[0]
+    return sc, layout.arrange(sc, prog, objective)
+
+
+def bodies(lay):
+    return [(s.key, label, poly, h) for s in lay.placed for poly, h, _light, label in s.bodies]
+
+
+def units(lay):
+    return {s.key: s for s in lay.placed}
+
+
+class Envelopes(unittest.TestCase):
+    def test_each_side_of_a_footprint(self):
+        e = env.Envelope
+        self.assertEqual(e(env.USE, "front", 0.7).rect(2.0, 0.6), (-1.0, -1.0, 1.0, -0.3))
+        self.assertEqual(e(env.USE, "back", 0.5).rect(2.0, 0.6), (-1.0, 0.3, 1.0, 0.8))
+        for got, want in zip(e(env.USE, "left", 0.6, trim=0.45).rect(1.7, 2.1), (-1.45, -1.05, -0.85, 0.6)):
+            self.assertAlmostEqual(got, want)
+        self.assertEqual(e(env.USE, "right", 0.6).rect(1.7, 2.1), (0.85, -1.05, 1.45, 1.05))
+
+    def test_what_may_lie_over_what(self):
+        self.assertEqual(env.together(env.PHYSICAL, env.PHYSICAL), env.NEVER)
+        self.assertEqual(env.together(env.USE, env.PHYSICAL), env.NEVER)        # (either way round)
+        self.assertEqual(env.together(env.PHYSICAL, env.DOOR_SWING), env.NEVER)
+        self.assertEqual(env.together(env.USE, env.USE), env.OK)                # (not used at the same time)
+        self.assertEqual(env.together(env.USE, env.DOOR_SWING), env.OK)
+        self.assertEqual(env.together(env.MOVE, env.MOVE), env.AVOID)
+
+    def test_a_body_in_front_of_a_window_by_its_height(self):
+        self.assertEqual(env.over_window(2.40, 1.00), env.NEVER)                # (a wardrobe)
+        self.assertEqual(env.over_window(0.75, 1.00), env.AVOID)                # (a desk under a high sill)
+        self.assertEqual(env.over_window(0.75, 0.40), env.NEVER)                # (…under a low one)
+        self.assertEqual(env.over_window(0.85, 0.40, light=True), env.OK)       # (a chair)
+
+
+class Objects(unittest.TestCase):
+    def test_every_piece_the_program_draws_has_its_data(self):
+        from arqbim.core import loose_furniture
+        for key, (_group, _ptype, _names, sizes) in loose_furniture.PIECES.items():
+            found = LIB.of_piece("loose", key)
+            self.assertIsNotNone(found, key)
+            self.assertEqual(found.size, sizes, key)                            # (its real sizes, not others)
+        self.assertEqual(LIB.get("roupeiro").maker, "cabinet")
+
+    def test_only_the_widths_its_family_allows(self):
+        wardrobe = LIB.get("roupeiro")
+        self.assertEqual(wardrobe.sized(1.5), (1.5, 0.6, 2.4))
+        with self.assertRaises(ValueError):
+            wardrobe.sized(1.37)                                                # (never stretched to fit)
+        with self.assertRaises(ValueError):
+            LIB.get("cama_casal").sized(1.5)
+
+    def test_the_users_own_objects_from_a_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "objetos.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"objects": [
+                    {"key": "cama_casal", "modes": [[{"kind": "use", "side": "left", "depth": 0.8},
+                                                     {"kind": "use", "side": "right", "depth": 0.8}]]},
+                    {"key": "comoda", "maker": "loose", "piece": "movel_tv", "category": "chest",
+                     "names": ["Cómoda", "Chest of drawers"], "size": [1.2, 0.5, 0.9],
+                     "modes": [[{"kind": "movement", "side": "front", "depth": 0.5, "label": "gavetas"}]]},
+                    {"key": "torto", "maker": "loose", "piece": "x", "category": "x", "names": ["x"],
+                     "size": [0.0, 1, 1]},
+                    {"maker": "loose"}]}, f)
+            found, wrong = objects.read(path)
+        self.assertEqual([e.depth for e in found.get("cama_casal").envelopes()], [0.8, 0.8])
+        self.assertEqual(found.get("cama_casal").size, (1.70, 2.10, 0.95))      # (what the file does not say stays)
+        self.assertEqual((found.get("comoda").category, found.get("comoda").envelopes()[0].kind),
+                         ("chest", env.MOVE))
+        self.assertEqual((found.get("torto"), len(wrong)), (None, 2))           # (said, and the rest stands)
+        self.assertEqual(objects.read(os.path.join(tempfile.gettempdir(), "nao_existe_677.json"))[1], [])
+
+
+class Rooms(unittest.TestCase):
+    def test_the_sides_of_a_rectangle_and_of_an_l(self):
+        sides = room().sides()
+        self.assertEqual([round(s.length, 2) for s in sides], [4.0, 3.5, 4.0, 3.5])
+        self.assertEqual([tuple(round(float(v), 2) for v in s.inward) for s in sides],
+                         [(0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)])
+        ell = room(outline=[(0, 0), (5, 0), (5, 3), (2.5, 3), (2.5, 5), (0, 5)], window=None)
+        self.assertEqual([round(s.length, 2) for s in ell.sides()], [5.0, 3.0, 2.5, 2.0, 2.5, 5.0])
+
+    def test_points_in_a_line_are_one_side_and_short_facets_none(self):
+        split = room(outline=[(0, 0), (2, 0), (4, 0), (4, 3.5), (0, 3.5)], window=None)
+        self.assertEqual([round(s.length, 2) for s in split.sides()], [4.0, 3.5, 4.0, 3.5])
+        arc = [(4.0 + 1.5 * math.sin(math.radians(a)), 1.75 - 1.5 * math.cos(math.radians(a)))
+               for a in range(0, 181, 10)]                                      # (a bow of 26 cm facets)
+        bow = room(outline=[(0, 0), (4, 0)] + arc + [(4, 3.5), (0, 3.5)], window=None)
+        self.assertEqual([round(s.length, 2) for s in bow.sides()], [4.0, 4.0, 3.5])
+
+    def test_a_door_keeps_what_its_leaf_sweeps_and_the_way_up_to_it(self):
+        zones = {z.kind: z.polygon for z in room(window=None).zones(ADULT)}
+        self.assertEqual(sorted(zones), [env.DOOR_APPROACH, env.DOOR_SWING])
+        self.assertAlmostEqual(zones[env.DOOR_APPROACH].area, 0.8 * 0.8, places=6)
+        quarter = math.pi * 0.8 ** 2 / 4.0
+        self.assertTrue(quarter * 0.98 < zones[env.DOOR_SWING].area <= quarter)  # (in 8 straight pieces)
+        self.assertTrue(zones[env.DOOR_SWING].contains(Polygon([(0.31, 0.01), (0.5, 0.01), (0.31, 0.7)])))
+        self.assertFalse(zones[env.DOOR_SWING].intersects(box(1.0, 0.6, 1.1, 0.8)))   # (the far corner: not swept)
+
+    def test_how_a_door_opens(self):
+        def swing(**how):
+            found = [z.polygon for z in room(window=None, **how).zones(ADULT) if z.kind == env.DOOR_SWING]
+            return found[0].area if found else 0.0
+        one = math.pi * 0.64 / 4.0
+        self.assertEqual((swing(swing="out"), swing(swing="slide")), (0.0, 0.0))
+        self.assertAlmostEqual(swing(hinge="b"), swing(hinge="a"), places=6)
+        self.assertTrue(one < swing(swing="unknown", hinge=None) < 0.64)        # (both quarter circles it may be)
+        self.assertAlmostEqual(swing(hinge=None), 2 * math.pi * 0.16 / 4.0, delta=0.01)   # (two leaves of 40 cm)
+
+    def test_a_window_keeps_its_front_with_its_sill(self):
+        (zone,) = [z for z in room(door=None).zones(ADULT) if z.kind == env.WINDOW]
+        self.assertEqual([round(v, 2) for v in zone.polygon.bounds], [1.2, 3.0, 2.6, 3.5])
+        self.assertEqual((zone.opening.sill, zone.opening.head), (1.0, 2.2))
+
+
+class Ways(unittest.TestCase):
+    """Two cupboards across a 4 × 3 room leave a gap between them; a door's approach on one side, a place on the
+    other."""
+
+    def scene(self, gap):
+        left = box(0.0, 1.2, 2.0 - gap / 2.0, 1.8)
+        right = box(2.0 + gap / 2.0, 1.2, 4.0, 1.8)
+        return flows.free_floor(box(0, 0, 4, 3), [left, right]), box(0.3, 0.0, 1.1, 0.8), box(3.0, 2.4, 4.0, 3.0)
+
+    def test_a_way_needs_its_width(self):
+        free, door, place = self.scene(0.70)
+        self.assertTrue(flows.joined(free, 0.60, door, place))
+        self.assertTrue(flows.joined(free, 0.70, door, place))                  # (exactly as wide as asked: a way)
+        self.assertFalse(flows.joined(free, 0.80, door, place))
+        self.assertAlmostEqual(flows.throat(free, door, place), 0.70, delta=0.011)
+
+    def test_a_way_of_no_width_is_not_a_way(self):
+        free, door, place = self.scene(0.02)
+        self.assertFalse(flows.joined(free, 0.30, door, place))
+        self.assertEqual(flows.throat(free, door, place), 0.0)
+        shut = flows.free_floor(box(0, 0, 4, 3), [box(0.0, 1.2, 4.0, 1.8)])
+        self.assertEqual(flows.throat(shut, door, place), 0.0)
+
+    def test_nothing_in_the_way(self):
+        free, door, place = flows.free_floor(box(0, 0, 4, 3), []), box(0.3, 0, 1.1, 0.8), box(3, 2.4, 4, 3)
+        self.assertEqual(flows.throat(free, door, place), flows.MOST)
+
+    def test_round_a_corner_the_way_keeps_its_width(self):
+        # a wall of cupboards from the west leaves 0,75 m at the east wall: the way goes round its end
+        free = flows.free_floor(box(0, 0, 4, 3), [box(0.0, 1.2, 3.25, 1.8)])
+        door, place = box(0.3, 0.0, 1.1, 0.8), box(0.0, 2.4, 1.0, 3.0)
+        self.assertAlmostEqual(flows.throat(free, door, place), 0.75, delta=0.011)
+
+    def test_room_to_turn(self):
+        free, door, _place = self.scene(0.95)
+        self.assertTrue(flows.turning(free, 1.20, 0.90, door))                  # (the 1,20 m this side of them)
+        self.assertFalse(flows.turning(free, 1.50, 0.90, door))                 # (no circle of 1,50 m anywhere)
+        open_floor = flows.free_floor(box(0, 0, 4, 3), [])
+        self.assertTrue(flows.turning(open_floor, 1.50, 0.90, door))
+
+
+class MayItStand(unittest.TestCase):
+    def refuses(self, r, unit, x, y, angle, others=()):
+        sc = scene.Scene(r, LIB, ADULT)
+        found = sc.standing(unit, x, y, angle)
+        return sc.refuses(found, sc.fixed + list(others)), found
+
+    def test_each_reason(self):
+        wardrobe = programs.wardrobe(LIB, 1.0)
+        r = room()
+        # its back to the east wall (angle 270: its +y to the east), clear of everything
+        self.assertEqual(self.refuses(r, wardrobe, 3.7, 1.75, 270.0)[0], None)
+        self.assertEqual(self.refuses(r, wardrobe, 3.9, 1.75, 270.0)[0], scene.OUTSIDE)     # (20 cm into the wall)
+        self.assertEqual(self.refuses(r, wardrobe, 0.8, 0.3, 180.0)[0], scene.DOOR)         # (in the swing)
+        self.assertEqual(self.refuses(r, wardrobe, 1.9, 3.2, 0.0)[0], scene.WINDOW)         # (taller than the sill)
+        self.assertEqual(self.refuses(r, wardrobe, 0.3, 1.75, 270.0)[0], scene.USE_OUTSIDE)  # (its doors to the wall)
+
+    def test_against_what_is_already_there(self):
+        wardrobe = programs.wardrobe(LIB, 1.0)
+        bed = piece("cama_casal", 2.95, 1.75, 270.0)        # (its head to the east wall)
+        r = room(items=[bed], window=None)
+        self.assertEqual(self.refuses(r, wardrobe, 3.0, 1.75, 270.0)[0], scene.COLLIDES)
+        # in the strip one gets into the bed from (60 cm along its side): not over the bed, in its use
+        self.assertEqual(self.refuses(r, wardrobe, 2.6, 3.2, 0.0)[0], scene.BLOCKS_USE)
+        # a wardrobe whose doors would open onto a chest
+        chest = thing(box(2.8, 1.3, 3.3, 2.2).exterior.coords[:-1], 0.9)
+        self.assertEqual(self.refuses(room(items=[chest]), wardrobe, 3.7, 1.75, 270.0)[0], scene.USE_BLOCKED)
+
+    def test_a_low_piece_under_a_high_sill_counts_against_not_out(self):
+        desk = programs.single(LIB, "secretaria")
+        why, found = self.refuses(room(), desk, 1.9, 3.2, 0.0)
+        self.assertEqual((why, [c for c, _l, _s in found.soft]), (None, [scene.WINDOW]))
+        self.assertEqual(self.refuses(room(sill=0.4), desk, 1.9, 3.2, 0.0)[0], scene.WINDOW)
+
+    def test_a_chair_may_stand_where_a_desk_is_used_from(self):
+        desk = piece("secretaria", 3.7, 1.75, 270.0)
+        chair = programs.single(LIB, "cadeira", wall="free")
+        self.assertEqual(self.refuses(room(items=[desk]), chair, 3.1, 1.75, 90.0)[0], None)
+        stool = thing(box(2.9, 1.5, 3.3, 2.0).exterior.coords[:-1], 0.5)       # (something that is not light)
+        report = checks.check(scene.Scene(room(items=[desk, stool]), LIB, ADULT))
+        self.assertIn(scene.USE_BLOCKED, [i.code for i in report.hard()])
+
+    def test_what_is_off_the_floor_is_not_in_the_way(self):
+        high = thing(box(3.6, 1.2, 4.0, 2.3).exterior.coords[:-1], 2.2, base=1.95)     # (a wall unit)
+        low = thing(box(3.6, 1.2, 4.0, 2.3).exterior.coords[:-1], 2.2, base=0.9)
+        wardrobe = programs.wardrobe(LIB, 1.0)
+        self.assertEqual(self.refuses(room(items=[high]), wardrobe, 3.7, 1.75, 270.0)[0], None)
+        self.assertEqual(self.refuses(room(items=[low]), wardrobe, 3.7, 1.75, 270.0)[0], scene.COLLIDES)
+
+
+class Bedrooms(unittest.TestCase):
+    def assert_works(self, sc, lay):
+        """An arrangement geometrically right: every body in the room, off the doors' zones, none over another,
+        none tall in front of a window, every needed use space in the room and free, every way there."""
+        things = sc.fixed + lay.placed
+        for s in lay.placed:
+            self.assertIsNone(sc.refuses(s, things), s.key)
+        for key, label, poly, height in bodies(lay):
+            self.assertLess(poly.difference(sc.floor.buffer(0.006)).area, 1e-6, label)
+            for zone, _o in sc.swings:
+                self.assertLess(poly.intersection(zone).area, 1.1e-3, label)
+        self.assertIsNone(sc.cut(things))
+        for a in range(len(lay.placed)):
+            for b in range(a + 1, len(lay.placed)):
+                for pa, _h, _l, _n in lay.placed[a].bodies:
+                    for pb, _h2, _l2, _n2 in lay.placed[b].bodies:
+                        self.assertLess(pa.intersection(pb).area, 1.1e-3)
+
+    def test_a_double_bedroom(self):
+        sc, result = arrange(room())
+        self.assertEqual(result.programme.key, "quarto_casal")
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        found = units(best)
+        self.assertEqual((found["cama"].unit.key, found["roupeiro"].unit.key), ("cama_casal+2", "roupeiro_200"))
+        # the bed's head against the east wall — not the door's, not the window's —, in its middle
+        self.assertEqual((found["cama"].side, found["cama"].angle), (1, 270.0))
+        self.assertAlmostEqual(found["cama"].y, 1.75, places=2)
+        self.assertGreaterEqual(best.metrics["throat"], ADULT.passage)
+        self.assertTrue(0.0 < best.score <= 1.0)
+        self.assertEqual(sorted(k for k, _v, _w, _d in best.criteria),
+                         ["circulation", "extras", "free", "places", "wanted", "windows"])
+
+    def test_the_same_room_the_same_arrangement(self):
+        def told():
+            _sc, result = arrange(room())
+            return [[(s.key, s.unit.key, s.side, round(s.x, 4), round(s.y, 4), s.angle) for s in lay.placed] +
+                    [lay.score] for lay in result.layouts]
+        self.assertEqual(told(), told())
+
+    def test_the_other_arrangements_are_different_ones(self):
+        _sc, result = arrange(room())
+        self.assertGreaterEqual(len(result.layouts), 2)
+        seen = {tuple((s.key, s.side) for s in lay.placed) for lay in result.layouts}
+        self.assertEqual(len(seen), len(result.layouts))
+        self.assertEqual([lay.score for lay in result.layouts], sorted((lay.score for lay in result.layouts),
+                                                                       reverse=True))
+
+    def test_a_single_bedroom_its_bed_in_the_corner(self):
+        r = room(2.6, 3.2, window=(0.6, 1.2), name="Quarto")
+        sc, result = arrange(r)
+        self.assertEqual(result.programme.key, "quarto_individual")            # (by its area: 8,3 m²)
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        bed = units(best)["cama"]
+        self.assertFalse([c for c, _l, _s in bed.soft if c == layout.DEAD])     # (no strip of no use beside it)
+        self.assertIn("roupeiro", units(best))
+
+    def test_by_its_name_whatever_its_area(self):
+        self.assertEqual(programs.for_room("quarto", "Quarto de casal", 8.0)[0].key, "quarto_casal")
+        self.assertEqual(programs.for_room("quarto", "Quarto individual", 20.0)[0].key, "quarto_individual")
+        self.assertEqual(programs.for_room("quarto", "Quarto 2", 10.5)[0].key, "quarto_casal")
+        self.assertEqual(programs.for_room("quarto", "Quarto 2", 10.4)[0].key, "quarto_individual")
+        self.assertEqual(programs.for_room("quarto", "Quarto", 30.0, "individual")[1], "asked")
+        self.assertEqual(programs.for_room("cozinha", "Cozinha", 9.0), (None, "none"))
+
+    def test_an_l_shaped_bedroom(self):
+        ell = room(outline=[(0, 0), (5, 0), (5, 3), (2.5, 3), (2.5, 5), (0, 5)], window=None)
+        ell.openings.append(Opening("window", "janela", (1.9, 5.0), (0.6, 5.0), sill=1.0, head=2.2))
+        sc, result = arrange(ell)
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        self.assertEqual(best.skipped, [])                                      # (room for the desk too)
+
+    def test_a_wall_at_an_angle(self):
+        skew = room(outline=[(0, 0), (4.5, 0), (3.6, 3.6), (0, 3.6)], window=None)
+        sc, result = arrange(skew)
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        for s in best.placed:                                                   # (each square to its own wall)
+            side = sc.sides[s.side]
+            self.assertAlmostEqual(s.angle, math.degrees(math.atan2(side.inward[0], -side.inward[1])) % 360.0)
+
+    def test_a_curved_wall_nothing_against_it_nothing_through_it(self):
+        arc = [(4.0 + 1.2 * math.sin(math.radians(a)), 1.75 - 1.75 * math.cos(math.radians(a)))
+               for a in range(0, 181, 10)]
+        bow = room(outline=[(0, 0), (4, 0)] + arc[1:-1] + [(4, 3.5), (0, 3.5)])
+        sc, result = arrange(bow)
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        self.assertTrue(all(sc.sides[s.side].length >= 3.4 for s in best.placed))
+
+    def test_two_doors_stay_joined_and_two_windows_stay_clear(self):
+        r = room(4.4, 3.6, doors=[(3.3, 0.8)], window=(0.5, 1.2))
+        r.openings.append(Opening("window", "janela2", (3.9, 3.6), (2.7, 3.6), sill=1.0, head=2.2))
+        sc, result = arrange(r)
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        free = sc.free(sc.fixed + best.placed)
+        self.assertTrue(flows.joined(free, ADULT.passage, sc.approaches[0], sc.approaches[1]))
+        for zone, _o in sc.windows:
+            for _key, label, poly, height in bodies(best):
+                if height > 1.0:
+                    self.assertLess(poly.intersection(zone).area, 1.1e-3, label)
+
+    def test_a_sliding_door_frees_the_floor_a_leaf_would_sweep(self):
+        wide = room(4.0, 3.5, door=(0.3, 1.4), swing="in")                      # (a leaf of 1,40 m sweeps far)
+        slide = room(4.0, 3.5, door=(0.3, 1.4), swing="slide")
+        wardrobe = programs.wardrobe(LIB, 1.0)
+        spot = (0.3, 1.5, 90.0)                                                 # (on the west wall, 1 m in)
+        a = scene.Scene(wide, LIB, ADULT)
+        b = scene.Scene(slide, LIB, ADULT)
+        self.assertEqual(a.refuses(a.standing(wardrobe, *spot), []), scene.DOOR)
+        self.assertEqual(b.refuses(b.standing(wardrobe, *spot), []), None)
+
+    def test_what_is_already_there_stays_and_counts(self):
+        bed = piece("cama_casal", 2.95, 1.75, 270.0, "a_minha_cama")
+        sc, result = arrange(room(items=[bed]))
+        best = result.layouts[0]
+        self.assertEqual([n.slot for n, _k in result.satisfied], ["cama"])
+        self.assertNotIn("cama", units(best))                                   # (no second bed)
+        self.assertIn("roupeiro", units(best))
+        self.assert_works(sc, best)
+        for _key, label, poly, _h in bodies(best):                              # (nor anything over it or its use)
+            self.assertLess(poly.intersection(Polygon(bed.ring)).area, 1.1e-3, label)
+
+    def test_a_room_too_small_says_what_has_no_place(self):
+        sc, result = arrange(room(2.2, 2.3, window=(0.5, 1.0)), PROGRAMMES["quarto_casal"])
+        self.assertTrue(result.layouts)                                         # (what does fit is placed)
+        best = result.layouts[0]
+        self.assertIn("cama", [n.slot for n in best.skipped])                   # (a double bed with its sides free
+        missing = {m.need.slot: m for m in result.missing}                      # needs 2,90 m across: there is 2,20)
+        self.assertGreater(sum(missing["cama"].reasons.values()), 0)
+        self.assertTrue(set(missing["cama"].reasons) <= set(scene.REASONS))
+        self.assertFalse(missing["cama"].alone)
+        self.assert_works(sc, best)
+
+    def test_the_free_floor_objective_leaves_the_optional_out(self):
+        _sc, balanced = arrange(room(5.0, 4.0, window=(1.5, 1.4)))
+        _sc2, free = arrange(room(5.0, 4.0, window=(1.5, 1.4)), objective="free")
+        self.assertIn("secretaria", units(balanced.layouts[0]))
+        self.assertNotIn("secretaria", units(free.layouts[0]))
+        self.assertGreater(free.layouts[0].metrics["free_area"], balanced.layouts[0].metrics["free_area"])
+
+    def test_a_wheelchairs_profile_asks_for_more(self):
+        chair = objects.PROFILES["cadeira_rodas"]
+        sc, result = arrange(room(4.6, 4.0, window=(1.5, 1.4)), profile=chair)
+        best = result.layouts[0]
+        self.assert_works(sc, best)
+        self.assertGreaterEqual(best.metrics["throat"], 0.90)
+        free = sc.free(sc.fixed + best.placed)
+        self.assertTrue(flows.turning(free, 1.50, 0.90, sc.approaches[0]))
+        _sc, small = arrange(room(3.0, 3.0, window=(0.9, 1.2)), PROGRAMMES["quarto_casal"], profile=chair)
+        self.assertTrue(not small.layouts or small.layouts[0].skipped)          # (it says so: nothing is shrunk)
+
+
+class TheUsersProgrammes(unittest.TestCase):
+    """Programmes described in a file (no code): another bedroom by its name, a use the program has none for."""
+
+    DATA = {"programmes": [
+        {"key": "quarto_hospedes", "names": ["Quarto de hóspedes", "Guest room"], "use": "quarto",
+         "match": ["hóspedes"],
+         "needs": [{"slot": "cama", "names": ["Cama", "Bed"],
+                    "units": [{"kind": "bed", "object": "cama_solteiro", "tables": "left",
+                               "prefs": [["not_door_wall", 1.0], ["corner", 0.6]]},
+                              {"kind": "bed", "object": "cama_solteiro", "tables": "none", "use": "left"}]},
+                   {"slot": "roupeiro", "role": "recommended", "units": [{"kind": "wardrobe", "width": 1.2}]},
+                   {"slot": "estante", "role": "optional",
+                    "units": [{"kind": "single", "object": "estante", "prefs": [["corner", 1.0]]}]}]},
+        {"key": "sala", "names": ["Sala de estar", "Living room"], "use": "estar",
+         "needs": [{"slot": "sofa", "units": [{"object": "sofa_3", "prefs": [["long_wall", 1.0]]},
+                                              {"object": "sofa_2"}]},
+                   {"slot": "tv", "role": "recommended", "units": [{"object": "movel_tv"}]}]},
+        {"key": "torto1", "use": "quarto", "needs": [{"slot": "x", "units": [{"object": "nao_existe"}]}]},
+        {"key": "torto2", "use": "quarto", "needs": [{"slot": "x", "units": [{"kind": "wardrobe", "width": 1.37}]}]},
+        {"key": "torto3", "use": "quarto",
+         "needs": [{"slot": "x", "units": [{"object": "estante", "prefs": [["ao_sol", 1.0]]}]}]},
+        {"key": "torto4", "use": "quarto", "needs": []},
+        {"names": ["sem chave"]}]}
+
+    def test_read_over_the_programs_own(self):
+        found, wrong = programs.from_dict(self.DATA, LIB)
+        self.assertEqual(sorted(found), ["escritorio", "quarto_casal", "quarto_hospedes", "quarto_individual",
+                                         "sala"])
+        self.assertEqual(len(wrong), 5)                                         # (each said; the others stand)
+        guest = found["quarto_hospedes"]
+        self.assertEqual([(n.slot, n.role, n.category, len(n.units)) for n in guest.needs],
+                         [("cama", "programme", "bed", 2), ("roupeiro", "recommended", "wardrobe", 1),
+                          ("estante", "optional", "shelf", 1)])
+        self.assertEqual(programs.read(os.path.join(tempfile.gettempdir(), "nao_existe_677.json"), LIB)[1], [])
+
+    def test_a_room_called_so_gets_it_and_a_new_use_has_its_programme(self):
+        found, _wrong = programs.from_dict(self.DATA, LIB)
+        self.assertEqual(programs.for_room("quarto", "Quarto de hóspedes", 14.0, programmes=found),
+                         (found["quarto_hospedes"], "name"))
+        self.assertEqual(programs.for_room("quarto", "Quarto 1", 14.0, programmes=found)[0].key, "quarto_casal")
+        self.assertEqual(programs.for_room("estar", "Sala", 20.0, programmes=found), (found["sala"], "use"))
+        self.assertEqual(programs.for_room("estar", "Sala", 20.0), (None, "none"))   # (the program has none yet)
+
+    def test_they_are_arranged_as_the_programs_own(self):
+        found, _wrong = programs.from_dict(self.DATA, LIB)
+        checker = Bedrooms("assert_works")
+        sc, result = arrange(room(3.0, 3.4, window=(0.9, 1.2), name="Quarto de hóspedes"),
+                             found["quarto_hospedes"])
+        best = result.layouts[0]
+        checker.assert_works(sc, best)
+        self.assertEqual(units(best)["cama"].unit.key, "cama_solteiro+1e")
+        self.assertIn("roupeiro", units(best))
+        sc, result = arrange(room(5.0, 4.0, window=(1.5, 1.4), use="estar", name="Sala"), found["sala"])
+        best = result.layouts[0]
+        checker.assert_works(sc, best)
+        self.assertEqual(sorted(units(best)), ["sofa", "tv"])
+
+
+class Checking(unittest.TestCase):
+    def test_a_room_that_works(self):
+        sc, result = arrange(room())
+        best = result.layouts[0]
+        items = []
+        for s in best.placed:
+            for part, obj, (x, y), angle, _size in s.unit.places(LIB, s.x, s.y, s.angle):
+                items.append(piece(obj.key, x, y, angle, "{}:{}".format(s.key, part.slot), part.width))
+        report = checks.check(scene.Scene(room(items=items), LIB, ADULT))
+        self.assertEqual((report.hard(), report.things), ([], 4))
+        self.assertAlmostEqual(report.throat, best.metrics["throat"], delta=0.02)
+
+    def test_a_desk_nobody_gets_to(self):
+        # a desk in the north-east corner, a line of wardrobes across the room with 40 cm left at the east wall
+        desk = piece("secretaria", 3.4, 3.2, 0.0)
+        row = [piece("roupeiro", 0.9 + 1.8 * k, 1.8, 0.0, "r{}".format(k), 1.8) for k in range(2)]
+        report = checks.check(scene.Scene(room(window=None, items=[desk] + row), LIB, ADULT))
+        self.assertIn((scene.PATH, "secretaria"), [(i.code, i.key) for i in report.hard()])
+        self.assertLess(report.throat, 0.60)
+        row = [piece("roupeiro", 0.75 + 1.5 * k, 1.8, 0.0, "r{}".format(k), 1.5) for k in range(2)]
+        report = checks.check(scene.Scene(room(window=None, items=[desk] + row), LIB, ADULT))
+        self.assertNotIn(scene.PATH, [i.code for i in report.hard()])           # (1 m left: a way)
+        self.assertAlmostEqual(report.throat, 1.00, delta=0.02)
+
+    def test_a_single_bed_is_used_from_the_side_that_is_free(self):
+        # against the west wall along its left side: used from its right — nothing wrong
+        bed = piece("cama_solteiro", 0.5, 2.475, 0.0)       # (its head to the north wall)
+        report = checks.check(scene.Scene(room(window=None, items=[bed]), LIB, ADULT))
+        self.assertEqual(report.hard(), [])
+        boxed = thing(box(1.0, 1.45, 1.5, 3.5).exterior.coords[:-1], 1.0, "arca")     # (and its other side shut)
+        report = checks.check(scene.Scene(room(window=None, items=[bed, boxed]), LIB, ADULT))
+        self.assertIn(scene.USE_BLOCKED, [i.code for i in report.hard() if i.key == "cama_solteiro"])
+
+
+if __name__ == "__main__":
+    unittest.main()

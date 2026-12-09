@@ -55,7 +55,52 @@ def step_words(step_run):
         return t("auto.data.summary", **{k: d.get(k, 0) for k in ("storeys", "walls", "doors", "windows", "rooms")})
     if command == "doc.openings.renumber":
         return t("auto.data.renumber", n=d.get("numbered", 0))
+    if command == "doc.furnish.rooms":                  # (0.677: automation — AutoFurnishing)
+        if not d.get("rooms"):
+            words = t("auto.data.furnish_none")
+        else:
+            words = t("auto.data.furnish", n=d.get("objects", 0), k=d.get("furnished", 0))
+            if d.get("objects") and not step_run.created and not step_run.removed:
+                words += t("auto.data.furnish_same")
+            if d.get("missing"):
+                words += t("auto.data.furnish_missing", n=d["missing"])
+            by_hand = sum(r.get("by_hand", 0) for r in d["rooms"])
+            if by_hand:
+                words += t("auto.data.furnish_by_hand", n=by_hand)
+        if d.get("rooms") and d.get("without_programme"):
+            words += t("auto.data.furnish_without", n=len(d["without_programme"]))
+        return words
+    if command == "doc.furnish.check":                  # (automation)
+        if not d.get("checked"):
+            return t("auto.data.furnish_check_none")
+        words = t("auto.data.furnish_check", k=d["checked"], h=d.get("hard", 0), s=d.get("soft", 0))
+        if d.get("throat") is not None:
+            words += t("auto.data.furnish_throat", throat=_number(d["throat"], 2))
+        return words
+    if command == "doc.furnish.clear":                  # (automation)
+        words = t("auto.data.furnish_cleared", n=d.get("objects", 0))
+        if d.get("kept_changed"):
+            words += t("auto.data.furnish_cleared_kept", n=d["kept_changed"])
+        return words
     return ""
+
+
+def furnish_lines(step_run):
+    """(0.677, automation) What AutoFurnishing did, room by room: what it placed with the figures it is judged
+    by, what has no place and why; for a check, each thing found."""
+    d, lines = step_run.data or {}, []
+    if step_run.command == "doc.furnish.rooms":
+        for room in d.get("rooms") or ():
+            words = t("auto.data.furnish_room", room=room.get("name") or "?", programme=room["programme_name"],
+                      placed=", ".join(room["placed"]) or t("auto.data.furnish_nothing"))
+            if room.get("score") is not None and room.get("throat") is not None:
+                words += t("auto.data.furnish_figures", throat=_number(room["throat"], 2),
+                           free=_number(room.get("free_area") or 0.0, 1), score=_number(room["score"], 2))
+            lines.append(words)
+            lines += ["    " + m["text"] for m in room["missing"] if m["role"] == "programme"]
+    elif step_run.command == "doc.furnish.check":
+        lines += [i["text"] for i in (d.get("issues") or ())[:12]]
+    return lines
 
 
 def command_name(command_id):
@@ -81,9 +126,12 @@ def run_words(run, flow):
     else:
         head = t("auto.result.failed", why=run.message)
     lines = [head]
+    ran = {s.command for s in run.steps if s.state == "done"}
     for s in run.steps:
         step = flow.step(s.id)
         name = (step.label if step is not None and step.label else "") or command_name(s.command)
+        if s.state == "left_out" and s.command in ran:      # (0.677: automation — the twin of a step that ran, for
+            continue                                        # another «Onde»: nothing to say of it)
         if s.state == "done":
             lines.append(t("auto.step.done", name=name, what=step_words(s)))
         elif s.state in ("skipped", "failed"):
@@ -96,6 +144,9 @@ def run_words(run, flow):
         for s in run.steps:
             for text in (s.data or {}).get("failures", ())[:5] if s.command == "doc.check.run" else ():
                 lines.append("    · " + text)
+    if run.state in ("done", "trial"):                  # (0.677: automation — the furniture, room by room)
+        for s in run.steps:
+            lines += ["    · " + text for text in furnish_lines(s)]
     return "\n".join(lines)
 
 

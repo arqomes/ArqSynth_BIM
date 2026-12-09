@@ -1,0 +1,344 @@
+"""0.677 — AutoFurnishing on a project (docs/ARQSYNTH_AUTOFURNISHING.md): a room read from the document (its
+outline, the door with its swing, the window with its sill, what stands in it), furnished through the command, run
+again, changed by hand, checked. The geometry alone is tests/test_furnish_core.py."""
+
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
+os.environ.setdefault("ARQSYNTH_HOME", os.path.join(tempfile.gettempdir(), "arqsynth_test_home"))
+
+from shapely.geometry import Point, Polygon  # noqa: E402
+
+from arqbim.core import cabinets as core_cab  # noqa: E402
+from arqbim.core.furnish import objects as objs  # noqa: E402
+from arqbim.ifc import catalog  # noqa: E402
+from arqbim.model import bim, commands, furnish  # noqa: E402
+from arqbim.model.document import Document  # noqa: E402
+
+
+def bedroom(width=4.2, depth=3.7, name="Quarto", door_at=0.5, window_at=1.5):
+    """A room `width` × `depth` between axes (20 cm walls: 20 cm less inside), a door (80 cm, opening in) in its
+    south wall `door_at` from the corner, a window (1,20 m, sill 1,00) in its north wall: (doc, room, door,
+    window, walls)."""
+    doc = Document()
+    walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (width, 0.0, 0.0), (width, depth, 0.0),
+                                                           (0.0, depth, 0.0))], catalog.BY_KEY["parede_alv_20"])
+    frame = bim.wall_frame(doc, walls[0])
+    door = bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + door_at, -1)
+    window = None
+    if window_at is not None:
+        frame = bim.wall_frame(doc, walls[2])
+        window = bim.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + window_at,
+                                 -1)
+    room = bim.add_room(doc, (width / 2.0, depth / 2.0), name)
+    return doc, room, door, window, walls
+
+
+def pieces(doc):
+    """The furniture of the document: {GlobalId: (piece key, x, y, angle)}."""
+    known = objs.own()
+    out = {}
+    for obj in doc.objects.values():
+        if getattr(obj, "ifc_class", "") == "IfcFurniture":
+            found = furnish._piece(doc, obj, known)
+            if found is not None:
+                out[obj.id] = (found[0], round(found[1], 3), round(found[2], 3), round(found[3], 1))
+    return out
+
+
+def keys(doc):
+    return sorted(v[0] for v in pieces(doc).values())
+
+
+def footprint(doc, guid):
+    known = objs.own()
+    key, x, y, angle, (w, d, _h) = furnish._piece(doc, doc.get(guid), known)
+    from arqbim.core.furnish.room import rectangle
+    return rectangle(x, y, angle, -w / 2, -d / 2, w / 2, d / 2)
+
+
+class Reading(unittest.TestCase):
+    def test_the_room_as_furniture_sees_it(self):
+        doc, room, door, window, _walls = bedroom()
+        found = furnish.read_room(doc, room)
+        self.assertEqual((found.use, found.name, round(found.area, 2)), ("quarto", "Quarto", 14.0))
+        self.assertEqual([round(v, 2) for v in found.polygon.bounds], [0.1, 0.1, 4.1, 3.6])
+        (d,), (w,) = found.doors(), found.windows()
+        self.assertEqual((d.key, round(d.width, 2), d.swing), (door, 0.8, "in"))
+        self.assertEqual(sorted((round(p[0], 2), round(p[1], 2)) for p in (d.a, d.b)), [(0.4, 0.1), (1.2, 0.1)])
+        self.assertEqual((round(d.hinge[0], 2), round(d.hinge[1], 2)), (0.4, 0.1))
+        self.assertEqual((w.key, round(w.width, 2), round(w.sill, 2), round(w.head, 2)), (window, 1.2, 1.0, 2.2))
+        self.assertEqual((found.items, found.notes), ([], []))
+
+    def test_what_stands_in_it_with_its_own_frame(self):
+        doc, room, _door, _window, _walls = bedroom()
+        bed = bim.add_loose(doc, "cama_casal", np.array((2.0, 1.5, 0.0)), 90.0)
+        # (a wardrobe against the north wall, its doors to the room: a cabinet's own frame is the other way round)
+        cab = bim.add_cabinet(doc, (2.0, 3.6), 180.0, core_cab.Cabinet.of("wardrobe", width=1.5))
+        found = {i.key: i for i in furnish.read_room(doc, room).items}
+        self.assertEqual(set(found), {bed, cab})
+        b, c = found[bed], found[cab]
+        self.assertEqual((b.piece, b.x, b.y, b.angle, b.size, b.fixed, b.auto),
+                         ("cama_casal", 2.0, 1.5, 90.0, (1.7, 2.1, 0.95), True, None))
+        self.assertEqual((c.piece, round(c.x, 3), round(c.y, 3), c.angle, c.size),
+                         ("roupeiro", 2.0, 3.3, 0.0, (1.5, 0.6, 2.4)))
+        lo, hi = doc.get(cab).mesh.bounds()             # (the footprint read is where the body is)
+        self.assertTrue(Polygon(c.ring).buffer(0.05).contains(Point(float(lo[0] + hi[0]) / 2,
+                                                                    float(lo[1] + hi[1]) / 2)))
+        self.assertEqual([round(v, 2) for v in Polygon(c.ring).bounds], [1.25, 3.0, 2.75, 3.6])
+
+    def test_a_door_that_opens_out_and_a_room_without_a_door(self):
+        doc, room, door, _window, walls = bedroom()
+        bim.flip_door(doc, door, side=True)                 # (now it opens to the outside)
+        found = furnish.read_room(doc, room)
+        self.assertEqual(found.doors()[0].swing, "out")
+        self.assertEqual([z.kind for z in found.zones(objs.PROFILES["adulto"])], ["door_approach", "window"])
+        doc2, room2, door2, _w, _walls = bedroom()
+        bim.delete(doc2, [door2])
+        self.assertEqual([c for c, _k in furnish.read_room(doc2, room2).notes], ["no_door"])
+
+
+class Furnishing(unittest.TestCase):
+    def test_a_double_bedroom(self):
+        doc, room, door, window, _walls = bedroom()
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual(keys(doc), ["cama_casal", "mesa_cabeceira", "mesa_cabeceira", "roupeiro"])
+        self.assertEqual((len(result.created), result.removed, doc.undo_mark() - mark), (4, [], 1))
+        told = result.data["rooms"][0]
+        self.assertEqual((told["programme"], told["why"], told["missing"][0]["role"] if told["missing"] else None),
+                         ("quarto_casal", "area", "optional" if told["missing"] else None))
+        self.assertGreaterEqual(told["throat"], 0.6)
+        # everything inside the room, nothing in the door's swing, nothing tall in front of the window
+        read = furnish.read_room(doc, room)
+        swing = Polygon([(0.4, 0.1), (1.2, 0.1), (1.2, 0.9), (0.4, 0.9)])
+        front = Polygon([(1.4, 3.6), (2.6, 3.6), (2.6, 3.1), (1.4, 3.1)])
+        for item in read.items:
+            body = Polygon(item.ring)
+            self.assertLess(body.difference(read.polygon.buffer(0.006)).area, 1e-6, item.name)
+            self.assertLess(body.intersection(swing).area, 1e-3, item.name)
+            if item.height > 1.0:
+                self.assertLess(body.intersection(front).area, 1e-3, item.name)
+            self.assertEqual((item.fixed, item.auto["room"]), (False, room))
+        # and the check of what was made finds nothing broken
+        checked = commands.run(doc, "doc.furnish.check", {})
+        self.assertEqual((checked.ok, checked.data["hard"], checked.data["checked"]), (True, 0, 1))
+        doc.undo()
+        self.assertEqual(keys(doc), [])
+
+    def test_run_again_nothing_is_touched(self):
+        doc, _room, _door, _window, _walls = bedroom()
+        commands.run(doc, "doc.furnish.rooms", {})
+        before, mark = pieces(doc), doc.undo_mark()
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((pieces(doc), doc.undo_mark(), again.created, again.removed, again.data["unchanged"]),
+                         (before, mark, [], [], 4))
+
+    def test_what_the_architect_moved_stays_and_counts(self):
+        doc, room, _door, _window, _walls = bedroom()
+        commands.run(doc, "doc.furnish.rooms", {})
+        wardrobe = next(g for g, v in pieces(doc).items() if v[0] == "roupeiro")
+        was = pieces(doc)[wardrobe]
+        shift = np.eye(4)
+        shift[:3, 3] = (0.0, -0.4, 0.0) if was[3] in (90.0, 270.0) else (-0.4, 0.0, 0.0)   # (along its wall)
+        bim.transform_objects(doc, [wardrobe], shift, "mover")
+        moved = pieces(doc)[wardrobe]
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(again.ok, again.message)
+        self.assertNotEqual(moved, was)
+        self.assertEqual(pieces(doc)[wardrobe], moved)                      # (his now: where he put it)
+        self.assertEqual(keys(doc).count("roupeiro"), 1)                    # (and it is the room's wardrobe)
+        self.assertIn("Roupeiro", again.data["rooms"][0]["satisfied"])
+        item = next(i for i in furnish.read_room(doc, room).items if i.key == wardrobe)
+        self.assertTrue(item.fixed)
+
+    def test_the_door_moved_the_furniture_follows_and_is_not_doubled(self):
+        doc, room, door, _window, walls = bedroom()
+        commands.run(doc, "doc.furnish.rooms", {})
+        before = pieces(doc)
+        frame = bim.wall_frame(doc, walls[0])
+        bim.move_filling(doc, door, s=frame.x0 + 3.1)       # (to the other end of its wall: where the bed's table is)
+        broken = commands.run(doc, "doc.furnish.check", {})
+        self.assertGreaterEqual(broken.data["hard"], 1)     # (as it stands it no longer works — and that is seen)
+        mark = doc.undo_mark()
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(again.ok, again.message)
+        self.assertEqual(doc.undo_mark(), mark + 1)
+        self.assertEqual(keys(doc), ["cama_casal", "mesa_cabeceira", "mesa_cabeceira", "roupeiro"])   # (not doubled)
+        self.assertNotEqual(sorted(pieces(doc).values()), sorted(before.values()))
+        self.assertTrue(again.removed and again.created)
+        self.assertEqual(commands.run(doc, "doc.furnish.check", {}).data["hard"], 0)
+        doc.undo()                                          # (one step back: the furniture as it was before)
+        self.assertEqual(sorted(pieces(doc).values()), sorted(before.values()))
+
+    def test_two_rooms_on_a_storey_each_with_its_own(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (7.0, 0.0, 0.0), (7.0, 3.7, 0.0),
+                                                               (0.0, 3.7, 0.0))], spec)
+        bim.add_wall(doc, np.array((4.2, 0.0, 0.0)), np.array((4.2, 3.7, 0.0)), spec)
+        frame = bim.wall_frame(doc, walls[0])
+        for at in (0.5, 4.7):
+            bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], bim.wall_frame(doc, walls[0]),
+                            frame.x0 + at, -1)
+        big = bim.add_room(doc, (2.1, 1.85), "Quarto 1")
+        small = bim.add_room(doc, (5.6, 1.85), "Quarto 2")     # (2,60 × 3,50 = 9,1 m²: a single one)
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        told = {r["room"]: r for r in result.data["rooms"]}
+        self.assertEqual((told[big]["programme"], told[small]["programme"]), ("quarto_casal", "quarto_individual"))
+        self.assertEqual((result.undo_steps, result.data["furnished"]), (1, 2))
+        for guid in (big, small):                           # (each room's furniture inside that room)
+            read = furnish.read_room(doc, guid)
+            self.assertTrue(read.items)
+            for item in read.items:
+                self.assertEqual(item.auto["room"], guid)
+                self.assertLess(Polygon(item.ring).difference(read.polygon.buffer(0.006)).area, 1e-6)
+        only = commands.run(doc, "doc.furnish.clear", {"rooms": [small]})
+        self.assertTrue(only.removed)
+        self.assertEqual((len(furnish.read_room(doc, small).items), len(furnish.read_room(doc, big).items) > 0),
+                         (0, True))
+
+    def test_a_bed_placed_by_hand_is_the_rooms_bed(self):
+        doc, room, _door, _window, _walls = bedroom()
+        bed = bim.add_loose(doc, "cama_casal", np.array((3.0, 1.9, 0.0)), 270.0)
+        mine = pieces(doc)[bed]
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((pieces(doc)[bed], keys(doc).count("cama_casal")), (mine, 1))
+        self.assertIn("roupeiro", keys(doc))
+        self.assertEqual(result.data["rooms"][0]["by_hand"], 1)
+        commands.run(doc, "doc.furnish.clear", {})                          # (only the program's go)
+        self.assertEqual(keys(doc), ["cama_casal"])
+
+    def test_a_room_too_small_says_what_has_no_place_and_why(self):
+        doc, _room, _door, _window, _walls = bedroom(2.2, 2.3, "Quarto", door_at=0.5, window_at=0.6)
+        result = commands.run(doc, "doc.furnish.rooms", {"bedroom": "casal"})
+        self.assertTrue(result.ok, result.message)
+        told = result.data["rooms"][0]
+        missing = {m["need"]: m for m in told["missing"]}
+        self.assertIn("cama", missing)
+        self.assertEqual(missing["cama"]["role"], "programme")
+        self.assertTrue(missing["cama"]["text"])
+        self.assertNotIn("cama_casal", keys(doc))
+        self.assertGreaterEqual(result.data["missing"], 1)
+
+    def test_a_room_whose_use_has_no_programme_is_said_not_furnished(self):
+        doc, _room, _door, _window, _walls = bedroom(name="Cozinha")
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((result.ok, keys(doc), result.undo_steps), (True, [], 0))
+        self.assertEqual([w["use"] for w in result.data["without_programme"]], ["cozinha"])
+
+    def test_a_single_bedroom_and_an_office(self):
+        doc, _room, _door, _window, _walls = bedroom(3.0, 3.4, "Quarto individual", window_at=0.9)
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual(result.data["rooms"][0]["programme"], "quarto_individual")
+        self.assertTrue({"cama_solteiro", "roupeiro"} <= set(keys(doc)))
+        doc, _room, _door, _window, _walls = bedroom(3.0, 3.0, "Escritório", window_at=0.9)
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual(result.data["rooms"][0]["programme"], "escritorio")
+        self.assertTrue({"secretaria", "cadeira"} <= set(keys(doc)))
+
+    def test_the_selected_room_is_asked_for(self):
+        doc, room, _door, _window, _walls = bedroom()
+        none = commands.run(doc, "doc.furnish.rooms", {"selected": True})
+        self.assertEqual((none.ok, none.error, keys(doc)), (False, "precondition", []))
+        one = commands.run(doc, "doc.furnish.rooms", {"selected": True, "rooms": [room]})
+        self.assertEqual((one.ok, len(one.data["rooms"])), (True, 1))
+
+
+class Checking(unittest.TestCase):
+    def test_furniture_placed_by_hand_that_does_not_work(self):
+        doc, _room, _door, _window, _walls = bedroom()
+        bim.add_loose(doc, "cama_casal", np.array((0.95, 1.2, 0.0)), 0.0)       # (in the door's swing)
+        bim.add_cabinet(doc, (2.0, 3.6), 180.0, core_cab.Cabinet.of("wardrobe", width=1.5))   # (over the window)
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.check", {})
+        self.assertEqual((result.ok, doc.undo_mark()), (True, mark))
+        codes = sorted(i["code"] for i in result.data["issues"] if i["hard"])
+        self.assertIn("door", codes)
+        self.assertIn("window", codes)
+        self.assertTrue(all(i["text"] for i in result.data["issues"]))
+        failed = commands.run(doc, "doc.furnish.check", {"fail_on": "hard"})
+        self.assertEqual((failed.ok, failed.error), (False, "failed_check"))
+
+    def test_a_place_nobody_gets_to(self):
+        doc, _room, _door, _window, _walls = bedroom()
+        # a desk in the far corner behind two wardrobes standing across the room, 35 cm between them
+        bim.add_loose(doc, "secretaria", np.array((3.4, 3.3, 0.0)), 0.0)
+        bim.add_cabinet(doc, (0.1, 2.0), 270.0, core_cab.Cabinet.of("wardrobe", width=1.8))
+        result = commands.run(doc, "doc.furnish.check", {})
+        self.assertTrue(result.ok, result.message)
+        self.assertIsNotNone(result.data["rooms"][0]["throat"])
+
+
+class Automations(unittest.TestCase):
+    """The same, through the automation engine — the way the «Automação» tab runs it."""
+
+    def run_flow(self, doc, key, inputs=None, selection=(), trial=False):
+        from arqbim.core.automation import native
+        from arqbim.model import automation
+        flow = native.get(key)
+        return flow, automation.run(doc, flow, inputs or {}, automation.context_of(doc, selection=selection),
+                                    trial=trial)
+
+    def test_furnish_on_the_active_storey_and_what_the_panel_says(self):
+        from arqbim.ui import automation_panel
+        doc, _room, _door, _window, _walls = bedroom()
+        mark = doc.undo_mark()
+        flow, run = self.run_flow(doc, "mobilar")
+        self.assertEqual((run.state, doc.undo_mark() - mark, run.total("created")), ("done", 1, 4))
+        self.assertEqual([s.id for s in run.steps if s.state == "done"], ["mobilar_piso"])
+        words = automation_panel.run_words(run, flow)
+        self.assertIn("4 peça(s) em 1 compartimento(s)", words)
+        self.assertIn("Quarto (Quarto de casal): ", words)
+        self.assertIn("passagem mais apertada", words)
+        again_flow, again = self.run_flow(doc, "mobilar")
+        self.assertEqual((again.state, again.undo_steps, doc.undo_mark() - mark), ("done", 0, 1))
+        self.assertIn("ficaram como estavam", automation_panel.run_words(again, again_flow))
+
+    def test_a_trial_changes_nothing_and_says_what_it_would_do(self):
+        doc, _room, _door, _window, _walls = bedroom()
+        mark, before = doc.undo_mark(), len(doc.objects)
+        _flow, run = self.run_flow(doc, "mobilar", trial=True)
+        self.assertEqual((run.state, run.total("created"), doc.undo_mark(), len(doc.objects), keys(doc)),
+                         ("trial", 4, mark, before, []))
+
+    def test_the_selected_room_only_and_none_selected_is_said(self):
+        doc, room, _door, _window, _walls = bedroom()
+        _flow, none = self.run_flow(doc, "mobilar", {"where": "selection"})
+        self.assertEqual((none.state, keys(doc)), ("failed", []))
+        self.assertIn("Selecione primeiro", none.message)
+        _flow, one = self.run_flow(doc, "mobilar", {"where": "selection", "bedroom": "individual"}, [room])
+        self.assertEqual(one.state, "done")
+        self.assertIn("cama_solteiro", keys(doc))
+
+    def test_check_and_clear(self):
+        from arqbim.ui import automation_panel
+        doc, _room, _door, _window, _walls = bedroom()
+        mine = bim.add_loose(doc, "planta", np.array((3.8, 0.4, 0.0)), 0.0)
+        self.run_flow(doc, "mobilar", {"where": "all"})
+        flow, checked = self.run_flow(doc, "verificar_mobiliario", {"where": "all"})
+        self.assertEqual((checked.state, checked.undo_steps), ("done", 0))
+        self.assertIn("1 compartimento(s) verificados — 0 problema(s)", automation_panel.run_words(checked, flow))
+        flow, cleared = self.run_flow(doc, "tirar_mobiliario", {"where": "all"})
+        self.assertEqual((cleared.state, cleared.undo_steps, list(pieces(doc))), ("done", 1, [mine]))
+        self.assertIn("4 peça(s) tirada(s)", automation_panel.run_words(cleared, flow))
+
+    def test_the_wheelchair_profile_is_asked_of_the_engine(self):
+        doc, _room, _door, _window, _walls = bedroom(4.8, 4.2, window_at=1.8)
+        _flow, run = self.run_flow(doc, "mobilar", {"who": "cadeira_rodas"})
+        told = run.steps[0].data if run.steps[0].state == "done" else next(
+            s.data for s in run.steps if s.state == "done")
+        self.assertEqual(told["profile"], "cadeira_rodas")
+        self.assertGreaterEqual(told["rooms"][0]["throat"], 0.9)
+
+
+if __name__ == "__main__":
+    unittest.main()

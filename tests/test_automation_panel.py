@@ -143,7 +143,7 @@ class Panel(unittest.TestCase):
         self.assertEqual((run.state, len(self.doc.dimensions), self.doc.undo_mark()), ("done", 16, mark + 1))
         text = self.panel.result.toPlainText()
         self.assertIn("8 criado(s), 0 alterado(s), 0 removido(s). Ctrl+Z desfaz tudo.", text.split("\n")[0])
-        self.assertIn("– Cotas exteriores: não se aplica", text)            # (the «piso ativo» twin step)
+        self.assertNotIn("não se aplica", text)     # (0.677: the «piso ativo» twin of the step that ran is not said)
         entry = library.history()[0]
         self.assertEqual((entry["key"], entry["name"], entry["state"], entry["created"], entry["profile"]),
                          ("native:cotar_exterior", "Cotar por fora", "done", 8, "native:licenciamento"))

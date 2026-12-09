@@ -468,3 +468,41 @@ folhas) — entra nas fases 2 a 6 do roteiro (docs/ARQSYNTH_AUTOMATION_ROADMAP.m
 
 As distâncias das filas de cotas ao edifício (8 mm de papel a primeira, 7 mm entre filas) são as que a ferramenta
 **Cotas exteriores** já usava; passam para o perfil na Fase 2.
+
+## 17. AutoFurnishing — espaços de uso e larguras de passagem (`arqbim/core/furnish/objects.py`, `programs.py`)
+
+**Não são valores de nenhum regulamento**: são recomendações ergonómicas correntes, propostas pelo programa (0.677)
+para o mobiliário automático saber quanto espaço deixar. O programa nunca os apresenta como exigência legal. Para
+ter os seus: diga-me quais, ou escreva-os em `<pasta da suite>/mobilar/objetos.json`.
+
+| Valor | O que é | Proposta |
+|---|---|---|
+| Ao lado da cama | faixa por onde se entra na cama e se faz a cama (cada lado da cama de casal; um lado da de solteiro) | 0,60 m |
+| Junto à cabeceira | parte dessa faixa que pode ser ocupada pela mesa de cabeceira | 0,45 m |
+| Aos pés da cama | desejável, não indispensável (desconta na pontuação se faltar) | 0,60 m |
+| Portas do roupeiro | o que as portas varrem ao abrir | 0,50 m |
+| Frente do roupeiro | onde se está para o usar | 0,70 m |
+| Secretária | espaço da cadeira afastada | 0,75 m |
+| Estante | frente | 0,60 m |
+| Sofá e poltrona | frente (pernas, mesa de centro) | 0,45 m |
+| Mesa de jantar | à volta (cadeira afastada) | 0,60 m |
+| Frente de uma janela | faixa onde não fica nada mais alto que o peitoril | 0,50 m (0,60 nos perfis folgado e cadeira de rodas) |
+| Aproximação a uma porta | profundidade livre atrás da porta, à largura do vão | 0,80 m (0,90 folgado; 1,20 cadeira de rodas) |
+
+| Perfil de circulação | Largura de passagem | Círculo de manobra |
+|---|---|---|
+| Uma pessoa (o de origem) | 0,60 m | — |
+| Passagem folgada | 0,80 m | — |
+| Cadeira de rodas | 0,90 m | 1,50 m de diâmetro, ligado à porta |
+
+| Regra do programa | Proposta |
+|---|---|
+| Quarto sem «casal» nem «individual» no nome: de casal a partir de | 10,5 m² |
+| Largura dos roupeiros experimentados, do maior para o menor | casal: 2,00 · 1,80 · 1,50 · 1,20 · 1,00 m; individual: 1,50 · 1,20 · 1,00 · 0,80 m |
+| Preferências de lugar | cama: fora da parede da porta e da da janela, longe da porta, a de casal centrada na parede e a de solteiro ao canto; roupeiro: ao canto, fora da parede da janela, perto da porta; secretária: perto da janela |
+| Secretária | opcional no quarto de casal; recomendada no individual |
+| Uma faixa ao lado de um móvel conta como «sem uso» quando | mais de metade dela não é alcançada por uma pessoa com a largura do perfil |
+
+Por confirmar com o dono: se estes espaços são os que usa; se o perfil «Cadeira de rodas» deve seguir os valores
+das normas de acessibilidade em vigor (hoje são valores correntes, **não verificados contra a norma** — o programa
+não declara conformidade); e a área a partir da qual um quarto é de casal.

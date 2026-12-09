@@ -197,6 +197,7 @@ de origem estão **por confirmar** com o dono (docs/VALORES-A-CONFIRMAR.md §16)
 |---|---|---|---|
 | AutoConcepção | `concept.regularise`, `concept.validate`, `concept.generate` (já existiam) | Regularizar e gerar BIM | 1 |
 | AutoModelação | `bim.walls.create` (já existia) | — | — |
+| **AutoFurnishing** (0.677) | `doc.furnish.rooms`, `doc.furnish.check`, `doc.furnish.clear` | Mobilar os compartimentos; Verificar circulação e colisões; Tirar o mobiliário automático | módulo próprio — `docs/ARQSYNTH_AUTOFURNISHING.md` |
 | AutoCotagem | `doc.dimensions.exterior`, `doc.dimensions.interior`, `doc.dimensions.clear` | Cotar por fora; Cotar por dentro; Cotar as plantas; Tirar as cotas automáticas | 1 → 2 |
 | AutoAnotação | `doc.openings.renumber` | Numerar portas e janelas | 1 → 3 |
 | AutoVistas | — | — | 5 |
@@ -407,6 +408,26 @@ publicado e revisões.
 Editor em sequência; editor por nós (sobre o Gráfico Visual); painel de propriedades à direita; repetição e
 ramificação.
 
+### Módulo AutoFurnishing — Equipamento e organização espacial automática — **Em desenvolvimento** (0.677.0)
+
+Módulo integrante do motor (pedido «ARQSYNTH AUTOMATION ENGINE — AUTOFURNISHING»): **não tem motor próprio**. Os
+seus comandos estão no registo único, correm pelo motor desta automação (um passo de desfazer, Ensaiar que não
+altera o projeto, histórico) e as suas automações estão no grupo **AutoFurnishing** da aba Automação. A
+especificação, as 10 fases próprias e as limitações estão em **`docs/ARQSYNTH_AUTOFURNISHING.md`**.
+
+| Fase do AutoFurnishing | Estado |
+|---|---|
+| 1 Fundação geométrica (objetos inteligentes, envelopes, compartimento, aberturas, colisões) | **Testada (0.677.0)** |
+| 2 Circulação (Spatial Flow Engine: percursos com largura, estrangulamento, manobra) | **Testada (0.677.0)** |
+| 3 Habitação | **Em desenvolvimento** — quartos e escritório testados (0.677.0); salas de estar e de jantar por fazer |
+| 4 Sanitários e cozinhas · 6 Tipologias especializadas · 7 Paisagismo · 8 Estacionamento · 9 Documentação · 10 Fluxos e IA | Planeadas |
+| 5 Otimização | Em desenvolvimento (retrocesso, pontuação, objetivos; falta escolher alternativas na janela) |
+
+O que usa do motor central: `commands.command` (registo), `automation.run` (transação, ensaio, contexto — o piso
+ativo, a seleção), `native._FLOWS` (automações de origem), `automation_panel.step_words` (o resultado em
+palavras). O que acrescentou ao motor: o grupo «furnishing» em `flow.CATEGORIES`; e, no painel, um passo que não
+se aplica por ser o gémeo de outro que correu (o mesmo comando para outro «Onde») deixa de ser dito.
+
 ### Fase 9 — IA opcional — **Planeada**
 
 Linguagem natural → fluxo no formato do §2.2, validado localmente, mostrado, guardado; fornecedores e custos.
@@ -428,6 +449,8 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | A5 | A aba Automação é um painel da coluna esquerda com a vista ativa ao centro (não uma tela própria) | **Por confirmar com o dono** |
 | A6 | Valores dos perfis de origem (escalas, papel, filas de cotas por fase) | **Por confirmar** (VALORES-A-CONFIRMAR §16) |
 | A7 | Automações de origem não se alteram: duplicam-se | Tomada |
+| A8 | AutoFurnishing: os valores ergonómicos (espaço ao lado da cama, frente do roupeiro, larguras de passagem, área a partir da qual um quarto é de casal) são recomendações do programa | **Por confirmar** (VALORES-A-CONFIRMAR §17) |
+| A9 | AutoFurnishing: «Onde» começa em «O piso ativo»; aplica a melhor solução e diz quantas alternativas havia | **Por confirmar com o dono** |
 
 ---
 
@@ -438,3 +461,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | 0.674.0 | 2026-12-09 | Fase 1: motor, formato, biblioteca, perfis, 7 comandos `doc.*`, 9 automações de origem, aba Automação |
 | 0.675.0 | 2026-12-09 | Fase 2, passo 2.1: cotas interiores escolhidas pelo programa (L, U, T; folga às paredes e aos valores; paredes só encostadas) |
 | 0.676.0 | 2026-12-09 | Fase 2, passo 2.2: repetir a cotagem mantém o que foi feito à mão; sem alterações no modelo não mexe em nada |
+| 0.677.0 | 2026-12-09 | Módulo AutoFurnishing, fases 1–2 e início da 3: objetos inteligentes, envelopes, reconhecimento do compartimento, percursos com largura, quartos e escritório mobilados e verificados; 3 comandos `doc.furnish.*`, 3 automações de origem |

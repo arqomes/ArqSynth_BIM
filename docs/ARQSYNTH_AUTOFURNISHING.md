@@ -1,0 +1,276 @@
+# ArqSynth AutoFurnishing — especificação técnica
+
+Equipamento e organização espacial automática. Módulo do **ArqSynth Automation Engine**
+(`docs/ARQSYNTH_AUTOMATION_ROADMAP.md`): não tem motor próprio — os seus comandos estão no registo único
+(`model/commands.py`), correm pelo motor da automação (`model/automation.py`: um passo de desfazer, ensaio que não
+altera o projeto) e aparecem no grupo **AutoFurnishing** da aba Automação.
+
+> **Princípio:** um objeto não ocupa só o espaço da sua geometria. Ocupa também o espaço de que precisa para
+> funcionar, para ser usado e para se relacionar com o resto da arquitetura.
+
+Estados usados neste documento: **Planeada** · **Em desenvolvimento** · **Implementada** (código escrito) ·
+**Testada** (com testes automáticos que passam e, quando tem interface, verificada na janela real).
+
+---
+
+## 1. O que já existia e é reutilizado
+
+| Necessidade | O que o programa já tem | Como é usado |
+|---|---|---|
+| Peças de mobiliário | `core/loose_furniture.py` (camas, mesas de cabeceira, sofás, poltrona, mesas, cadeira, secretária, estante, móvel de TV, planta), `bim.add_loose` | São as peças que o AutoFurnishing coloca. Não há segunda biblioteca de geometria |
+| Roupeiros | `core/cabinets.py` (módulo «wardrobe», largura paramétrica até 2,70 m), `bim.add_cabinet` | O roupeiro do quarto; a largura é a «variante dimensional autorizada» da família |
+| Sanitários, cozinhas | `ifc/sanitary.py` (com `free_zone`), `core/appliances.py`, armários de cozinha | Fases 4 (por fazer) |
+| Compartimentos e a sua função | Ambientes (`IfcSpace`) lidos pelo Verificador (`verify/reader.py`: contorno, área, uso deduzido ou escolhido), programa de necessidades (`model/program_rules.py`: 48 usos, tipos de edifício) | O contorno útil e a função de cada compartimento; o tipo de edifício do projeto |
+| Portas e janelas | `ifc.filling_state` (posição, largura, peitoril, altura, lado), `ifc.door_hinge` (dobradiças), `door_swing_points` (para onde abre) | Varrimento da porta, zona de aproximação, altura do peitoril |
+| O que já está no compartimento | `doc.objects` (malhas) | Contorno simplificado (envolvente convexa em planta) e altura de cada objeto — a malha não é percorrida outra vez |
+| Percursos | `model/escape_routes.py` (caminho mais curto até à saída, largura nula) | Mantém-se para a evacuação. O Spatial Flow Engine é novo: verifica percursos **com largura** |
+| Tipologias | `core/concept/library.py` (tipologias da Concepção, extensíveis por ficheiro) | A função dos compartimentos gerados pela Concepção chega pelo Ambiente |
+| Regras com fonte | `core/automation/profiles.py` (`Rule`: regulamento / recomendação / gabinete / utilizador) | Os valores ergonómicos são **recomendações**, nunca apresentados como lei |
+
+O que **não** existia: dados funcionais dos objetos (frente, zonas de uso), reconhecimento das zonas das portas e
+janelas, verificação de percursos com largura, programas de equipamento, distribuição automática.
+
+## 2. Arquitetura
+
+```
+core/furnish/            geometria pura (sem IFC, sem Qt) — testável com polígonos
+    objects.py           biblioteca inteligente: dados funcionais de cada peça, envelopes, modos de uso
+    envelopes.py         tipos de envelope e matriz de compatibilidade
+    room.py              o compartimento reconhecido: contorno, lados, zonas das portas e janelas, o que lá está
+    flow.py              Spatial Flow Engine: área livre, área percorrível com uma largura, alcance, estrangulamento
+    programs.py          programas de equipamento por função (do programa / recomendado / opcional); os do utilizador
+    scene.py             o teste único «pode estar aqui?» (cada «nunca» da matriz) e «corta um percurso?»
+    layout.py            candidatos, filtros, composição com retrocesso, pontuação explicada, alternativas
+    check.py             verificação do mobiliário que existe, seja de quem for — com os mesmos testes de scene.py
+model/furnish.py         lê o compartimento do projeto, aplica a solução, reconhece o que foi feito à mão
+model/furnish_commands.py   comandos `doc.furnish.*` no registo único
+core/automation/native.py   automações de origem do grupo AutoFurnishing
+```
+
+Referencial de um objeto: **x** ao longo da largura, **y** da frente (−profundidade/2, o lado de onde se usa) para
+as costas (+profundidade/2), **z** para cima — o das peças soltas já existentes.
+
+## 3. Objetos inteligentes (`core/furnish/objects.py`)
+
+Cada objeto tem, além da peça que o desenha (`maker`: peça solta ou armário):
+
+| Campo | Significado |
+|---|---|
+| `key`, `category`, `names` | identificador persistente, classificação (cama, roupeiro, secretária, assento…), nome |
+| `maker`, `piece` | a peça do programa que o desenha (peça solta ou armário) |
+| `uses` | funções de compartimento compatíveis |
+| `size`, `widths` | dimensões reais; larguras autorizadas pela família (nunca deformado fora delas — pedir outra é recusado) |
+| `wall` | como se relaciona com a parede: costas encostadas, livre |
+| `light` | peça leve que se afasta para passar ou usar (a cadeira): pode estar numa zona de uso |
+| `modes` | os envelopes, em **modos** de uso (ex.: cama de solteiro usada pela esquerda *ou* pela direita) |
+
+A altura (de `size`) é comparada com o peitoril de cada janela: mais alto, não pode ficar à frente dela; mais
+baixo, pode mas desconta.
+
+Os dados funcionais não dependem da malha: são retângulos no referencial do objeto. O utilizador pode acrescentar
+ou corrigir objetos num ficheiro (`<pasta da suite>/mobilar/objetos.json`) sem tocar no código.
+
+### Envelopes (`core/furnish/envelopes.py`)
+
+| Envelope | O que é | Exemplo |
+|---|---|---|
+| físico | o que o objeto ocupa | a cama |
+| uso | onde a pessoa está para o usar | a faixa ao lado da cama; a cadeira afastada da secretária |
+| movimento | o que as partes móveis varrem | as portas do roupeiro |
+| manutenção | acesso para limpar, reparar | (fases seguintes) |
+| acessibilidade | aproximação e manobra do perfil escolhido | círculo de rotação |
+
+Zonas do compartimento tratadas como envelopes: **varrimento da porta**, **aproximação da porta**, **frente da
+janela**, **corredor obrigatório**, **zona proibida**.
+
+Matriz de compatibilidade (o que pode sobrepor-se):
+
+| | físico | uso | movimento | porta | janela |
+|---|---|---|---|---|---|
+| **físico** | nunca | nunca | nunca | nunca | depende da altura: mais alto que o peitoril, nunca; mais baixo, a evitar |
+| **uso** | nunca | pode (não se usam ao mesmo tempo) | pode | pode | pode |
+| **movimento** | nunca | pode | a evitar | a evitar | pode |
+
+«Nunca» elimina a posição. «A evitar» desconta na pontuação e fica dito no resultado.
+
+## 4. Reconhecimento do compartimento (`core/furnish/room.py`, `model/furnish.py`)
+
+Lido de cada Ambiente: contorno útil (faces acabadas), furos (pilares), área, função, portas (ombreiras, largura,
+para onde abre, dobradiças, número de folhas), janelas (largura, peitoril, altura), objetos existentes (contorno
+simplificado e altura) e quais foram postos ou mexidos à mão.
+
+Zonas geradas:
+- **porta que abre para dentro**: o setor que a folha varre (uma folha com dobradiças conhecidas) ou o retângulo
+  das folhas (duas folhas); **porta de correr ou que abre para fora**: só a aproximação;
+- **aproximação da porta**: um retângulo à largura do vão, para dentro;
+- **frente da janela**: uma faixa à largura do vão, com o peitoril e a verga guardados.
+
+O que não se consegue decidir é dito, não adivinhado: compartimento sem função reconhecida («sem programa»),
+porta sem lado de abertura legível (tratada como abrindo para dentro, o caso mais exigente, e assinalada).
+
+## 5. Spatial Flow Engine (`core/furnish/flow.py`)
+
+- **Área livre** = contorno útil − envelopes físicos.
+- **Área percorrível com a largura L** = área livre encolhida de L/2: onde pode estar o centro de uma pessoa
+  (um disco de diâmetro L) sem tocar em nada. Um caminho de largura nula não conta.
+- **Alcance**: dois sítios estão ligados com a largura L quando a mesma parte da área percorrível chega aos dois.
+- **Estrangulamento**: a maior largura com que dois sítios continuam ligados (procura por bisseção).
+- **Manobra**: existe um círculo livre de diâmetro D ligado à porta (perfis de acessibilidade).
+
+Percursos obrigatórios de um compartimento: de cada porta a cada zona de uso dos objetos do programa, e das portas
+entre si. Perfis de circulação (larguras) em `objects.PROFILES`, ajustáveis; os valores são recomendações
+(§10).
+
+## 6. Programas de equipamento (`core/furnish/programs.py`)
+
+Por função de compartimento, uma lista de **unidades** (uma peça ou um conjunto rígido de peças — a cama com as
+mesas de cabeceira, a secretária com a cadeira), cada uma com papel (**do programa** / recomendada / opcional),
+prioridade e alternativas por ordem de preferência (a maior primeiro; não cabe → a seguinte).
+
+«Do programa» quer dizer que o programa de equipamento a pede — **não é uma obrigação legal**.
+
+Ordem que nenhuma pontuação troca: primeiro o que é **do programa**, depois o **recomendado**; os **opcionais** só
+entram se não tirarem lugar aos outros nem à circulação, e são pesados pela pontuação.
+
+Programas de origem (0.677): **quarto de casal** (cama de casal com 2, 1 ou nenhuma mesa de cabeceira; roupeiro de
+2,00 a 1,00 m; secretária opcional), **quarto individual** (cama de solteiro com ou sem mesa; roupeiro de 1,50 a
+0,80 m; secretária recomendada), **escritório** (secretária com cadeira; estante recomendada). Um quarto é de casal
+ou individual pelo nome («casal», «suite», «individual», «solteiro»…), senão pela área (a partir de 10,5 m², de
+casal), ou como se pedir na automação.
+
+**Programas do utilizador, sem código** — `<pasta da suite>/mobilar/programas.json`:
+
+```json
+{"programmes": [
+  {"key": "quarto_hospedes", "names": ["Quarto de hóspedes", "Guest room"], "use": "quarto", "match": ["hóspedes"],
+   "needs": [
+     {"slot": "cama", "role": "programme", "names": ["Cama", "Bed"],
+      "units": [{"kind": "bed", "object": "cama_solteiro", "tables": "left", "prefs": [["not_door_wall", 1.0]]},
+                {"kind": "bed", "object": "cama_solteiro", "tables": "none", "use": "left"}]},
+     {"slot": "roupeiro", "role": "recommended", "units": [{"kind": "wardrobe", "width": 1.2}]},
+     {"slot": "estante", "role": "optional", "units": [{"kind": "single", "object": "estante"}]}]}]}
+```
+
+Com a chave de um programa de origem, toma o lugar dele; com `match`, é o dos compartimentos dessa função com uma
+dessas palavras no nome; com chave nova e sem `match`, passa a ser o programa dessa função (assim se dá programa a
+uma função que o programa ainda não tem). Uma entrada errada (objeto que não existe, largura fora da família) é
+dita no resultado e fica de fora; as outras valem. Preferências de lugar (`prefs`): `not_door_wall`, `away_door`,
+`near_door`, `centred`, `corner`, `not_window_wall`, `near_window`, `long_wall`.
+
+## 7. Distribuição (`core/furnish/layout.py`)
+
+Determinística — as mesmas condições dão a mesma solução; não há sorteio.
+
+1. **Análise** — compartimento, função, zonas, o que já lá está (fixo).
+2. **Seleção** — o programa da função; unidades já satisfeitas pelo que existe saem da lista.
+3. **Áreas** — proibidas (portas), condicionadas (janelas), livres.
+4. **Candidatos** — por unidade: cada lado reto do compartimento × posições (cantos, centro do lado, encostado ao
+   que já está, passo regular) × modos de uso; unidades livres: eixos do compartimento.
+5. **Filtragem** — fora os que violam um «nunca» (§3) ou cortam um percurso obrigatório (§5).
+6. **Composição** — primeiro as do programa e as mais difíceis; **retrocesso** quando uma escolha impede a
+   seguinte; feixe limitado dos melhores candidatos de cada unidade.
+7. **Pontuação** — só de soluções que cumprem tudo o que é obrigatório.
+8. **Validação** — cada posição e a solução completa passam pelos mesmos testes (`scene.py`) com que se verifica o
+   mobiliário feito à mão (`check.py`).
+9. **Apresentação** — as melhores, diferentes entre si, cada uma com os seus números e os motivos.
+10. **Aplicação** — objetos nativos (peças soltas, armários), cada um com a marca do compartimento e do lugar que
+    ocupa na solução.
+
+### Pontuação explicada
+
+`pontuação = Σ peso × critério`, cada critério entre 0 e 1 e guardado com a frase que o explica: largura do
+percurso mais apertado, área livre contínua, janelas desimpedidas, relações (cabeceira fora da parede da porta,
+secretária junto à luz…), opcionais colocadas. Os objetivos («Equilíbrio», «Circulação mais larga», «Mais área livre» — este sem os
+opcionais) mudam os pesos. Uma pontuação alta **não é uma certificação**.
+
+### Sem solução
+
+O resultado diz o que não coube e porquê (quantas posições foram experimentadas e o que as eliminou: fora do
+compartimento, porta, janela, uso de outro objeto, percurso) e o que se pode fazer: outra peça, uma largura
+menor autorizada, tirar um opcional, rever uma abertura ou a geometria — **propostas**, nunca executadas sem
+ordem. Paredes, vãos e limites de compartimentos não são alterados.
+
+## 8. O que é do arquiteto fica
+
+Cada objeto posto pelo AutoFurnishing leva a marca de como foi feito (compartimento, unidade, posição). Ao repetir:
+
+| Objeto | O que acontece |
+|---|---|
+| posto à mão (sem marca) | fica; conta como obstáculo e, se for do tipo pedido, como já satisfeito |
+| automático, mexido à mão (posição, tamanho, peça) | passa a ser do arquiteto: fica como está |
+| automático, intacto | pode ser reposto pela nova solução; se a solução é a mesma, nada muda (nem passo de desfazer) |
+
+Nunca é apagado nem substituído mobiliário manual.
+
+## 9. Comandos e automações
+
+| Comando | O que faz | Estado |
+|---|---|---|
+| `doc.furnish.check` | Verifica o mobiliário que existe: colisões físicas e funcionais, portas, janelas, percursos com largura, manobra. Não altera nada | Testada (0.677) |
+| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer | Testada (0.677) — quartos e escritórios |
+| `doc.furnish.clear` | Tira o mobiliário automático intacto | Testada (0.677) |
+
+Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
+compartimentos** (Onde · Quartos · Preferir · Passagens para), **Verificar circulação e colisões**, **Tirar o
+mobiliário automático**. As categorias AutoSanitary, AutoKitchen, AutoEquipment, AutoLandscape, AutoParking,
+AutoFunctional e AutoOptimize do pedido ainda não têm comandos e por isso **não aparecem** — não há botões sem
+função.
+
+O resultado de «Mobilar» diz, por compartimento: o programa escolhido e porquê (nome, área, pedido), o que foi
+posto, a passagem mais apertada, a área livre, a pontuação com os seus critérios, o que não teve lugar e porquê,
+quantos objetos do arquiteto foram mantidos, quantas alternativas diferentes existiam, e os compartimentos cuja
+função ainda não tem programa.
+
+## 10. Valores — recomendações a confirmar
+
+Nenhum destes valores é apresentado como exigência legal. Estão em `docs/VALORES-A-CONFIRMAR.md` (§17) e são
+ajustáveis por ficheiro.
+
+## 11. Fases e estado
+
+| Fase | Conteúdo | Estado |
+|---|---|---|
+| 1 | Fundação geométrica: objetos inteligentes, envelopes, compartimento, aberturas, colisões | **Testada (0.677)** |
+| 2 | Circulação: área percorrível, alcance, larguras, manobra | **Testada (0.677)** |
+| 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Em desenvolvimento** — quartos (casal, individual) e escritório com secretária testados (0.677); salas de estar e de jantar por fazer |
+| 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | Planeada |
+| 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada, 3 objetivos e alternativas calculadas já existem (0.677); falta mostrar e escolher as alternativas na janela e o cadeado de um objeto |
+| 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
+| 7 | Paisagismo (AutoLandscape) — precisa de dados botânicos verificados; nenhum é inventado | Planeada |
+| 8 | Estacionamento (AutoParking) | Planeada |
+| 9 | Documentação: plantas mobiladas, mapas, anotação | Planeada |
+| 10 | Fluxos e IA opcional (a IA só escolhe parâmetros; as posições são do motor local) | Planeada |
+
+## 12. Limitações conhecidas
+
+Na 0.677.0:
+
+- **Só quartos e escritórios têm programa.** Salas, cozinhas, instalações sanitárias e as outras funções são ditas
+  no resultado («função ainda sem programa») e não são mobiladas. O utilizador pode descrever um programa num
+  ficheiro (§6), mas as relações entre peças (sofá virado para a televisão, cadeiras à volta da mesa) ainda não
+  existem: cada unidade é colocada por si.
+- **As alternativas são calculadas mas não se escolhem na janela**: é aplicada a melhor; o resultado diz quantas
+  outras havia. Trocar de objetivo («Preferir») dá outra solução.
+- **Uma peça recomendada não faz encolher uma do programa**: se a secretária só coubesse com um roupeiro menor,
+  fica o roupeiro maior e a secretária é dita como sem lugar. (Experimentado ao contrário: dava roupeiros de 80 cm
+  sem necessidade.)
+- **Paredes curvas**: nada é encostado a uma parede curva (os lados com menos de 30 cm não contam como lado); o
+  resto do compartimento é mobilado e nada atravessa a curva.
+- **Objetos que o programa não conhece** (importados, de outras famílias) contam pelo contorno em planta (envolvente
+  convexa) e pela altura; não têm zona de uso. Um objeto em L fica com o canto interior dado como ocupado.
+- **O que está acima de 1,90 m do chão** (armários superiores) não conta como obstáculo.
+- **Porta de duas folhas**: o varrimento é o das duas folhas iguais; folhas desiguais não são lidas. **Porta sem
+  lado de abertura legível**: tratada como abrindo para dentro pelos dois lados, e assinalada.
+- **Bloquear um objeto** ainda não existe como comando: o que o arquiteto põe ou move à mão já fica sempre; um
+  objeto automático intacto pode ser reposto.
+- **A marca do AutoFurnishing** vai no conjunto de propriedades do objeto (`ArqSynth_Parametros`, «Mobilar»);
+  copiar um objeto automático para outro compartimento copia a marca — nesse outro compartimento passa a ser do
+  arquiteto (a marca diz o compartimento de origem).
+- **Modo conceptual** (mobilar ainda na Concepção, antes de gerar o BIM) e a ligação às tipologias da Concepção:
+  por fazer. Hoje mobila-se o modelo BIM (Ambientes).
+- **Perfis de circulação**: três de origem; não há ainda editor na janela (mudam-se por ficheiro ou pedindo).
+- **Edifícios grandes**: cada compartimento demora 0,1 a 0,3 s; não há ainda barra de progresso por compartimento
+  (a da automação é por passo).
+- Os valores ergonómicos são **propostas por confirmar** (`docs/VALORES-A-CONFIRMAR.md` §17). O programa não declara
+  conformidade regulamentar, de acessibilidade ou outra: o perfil «Cadeira de rodas» só pede mais largura e um
+  círculo de manobra — não substitui a verificação das normas de acessibilidade.
