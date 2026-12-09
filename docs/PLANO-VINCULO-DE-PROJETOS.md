@@ -45,7 +45,9 @@ outros parâmetros.»
    - ~~**As tabelas somadas numa folha do conjunto e no painel Tabelas**~~ (0.671.0): «Pôr numa folha…» na janela
      das tabelas dos blocos; a tabela refaz-se quando a folha se desenha; grupo «Conjunto e blocos vinculados» no
      painel Tabelas.
-   - As folhas dos blocos numa aba e nos conjuntos de folhas a publicar.
+   - ~~**As folhas dos blocos nos conjuntos de folhas a publicar**~~ (0.672.0): uma folha num conjunto no ficheiro
+     do bloco entra no conjunto com o mesmo nome no ficheiro do conjunto; um só PDF (ou PNG/SVG).
+   - As folhas dos blocos numa aba.
 
 ## 4. Como está feito (para quem programa)
 
@@ -78,8 +80,9 @@ outros parâmetros.»
 - As tabelas somadas veem-se na janela «Tabelas do conjunto e dos blocos» e numa folha do conjunto, mas não numa
   aba das vistas como as tabelas do projeto, nem se formatam como folha de cálculo. As tabelas de cálculo (térmica, acústica, águas, elétrica,
   fases) não se somam entre blocos.
-- As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas); não se exportam para PNG/SVG nem
-  entram nos conjuntos de folhas a publicar. As vistas dessas folhas mostram só o bloco, como no ficheiro dele.
+- As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas). Entram nos conjuntos de folhas a
+  publicar (e aí em PNG/SVG), mas o conjunto de uma folha de um bloco escolhe-se no ficheiro do bloco. As vistas
+  dessas folhas mostram só o bloco, como no ficheiro dele.
 
 - **No ecrã**, a planta do conjunto ainda corta todos os blocos à mesma altura (a do pavimento do conjunto): um
   bloco numa plataforma mais alta é cortado mais abaixo do que na planta dele (ou não aparece, se estiver todo
@@ -100,8 +103,8 @@ outros parâmetros.»
 Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py`,
 `tests/test_link_sheets.py`, `tests/test_link_tables.py` e `tests/test_link_drawings.py`, que usam o código da
 própria janela para as folhas e para exportar) e pelo percurso na janela real (`project_link_flow`,
-`linked_sheets_flow`, `linked_tables_flow`, `linked_drawings_flow`, `linked_choice_flow` e `linked_sheet_tables_flow`
-de `tests/gui_smoke.py`), corrido a 2026-12-09 no Linux do Windows (WSL): os seis passam.
+`linked_sheets_flow`, `linked_tables_flow`, `linked_drawings_flow`, `linked_choice_flow`, `linked_sheet_tables_flow` e `linked_publish_flow`
+de `tests/gui_smoke.py`), corrido a 2026-12-09 no Linux do Windows (WSL): os sete passam.
 No Windows nativo a janela real não foi conduzida por testes.
 
 ### 6.1 Preparar dois blocos (uma vez)
@@ -222,3 +225,16 @@ No Windows nativo a janela real não foi conduzida por testes.
    **Conjunto**. Abra outra vez a folha: a linha do Bloco A tem menos uma porta.
 6. No painel **Tabelas**, clique com o botão direito em **Janelas** (do grupo dos blocos) e escolha **Pôr numa
    folha nova**: fica numa folha nova, com as janelas somadas por tipo.
+
+### 6.8 As folhas dos blocos num conjunto a publicar (0.672)
+
+1. Abra **Projetos vinculados**, escolha **A — Bloco A** e clique em **Abrir o bloco**. Na aba do Bloco A, na barra
+   da esquerda clique em **Folhas**; no navegador, clique com o botão direito numa folha (por exemplo a planta) e
+   escolha **Conjuntos…**. Escreva **Licenciamento** na caixa de baixo e clique em **OK**. Grave
+   (**Ctrl+S**).
+2. Volte à aba do **Conjunto**. Ponha também uma folha do conjunto no conjunto **Licenciamento** (o mesmo clique
+   com o botão direito ▸ **Conjuntos…**).
+3. No navegador, clique com o botão direito no título **Folhas** e abra **Publicar o conjunto**: aparece
+   **Licenciamento**. Clique nele, escolha onde gravar o PDF e clique em **Guardar**.
+4. Abra o PDF: primeiro a folha do conjunto, depois a do Bloco A, com o número **A-01** e o carimbo do bloco. Em
+   baixo lê-se «Conjunto de folhas «Licenciamento» publicado: … (2 folha(s), 1 delas dos blocos)».

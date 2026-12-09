@@ -2128,8 +2128,9 @@ vínculo traz), o modo de fazer e os limites estão em **docs/PLANO-VINCULO-DE-P
    PDF e DXF — desenham os blocos com as suas tramas, portas com arco e ambientes; cada bloco cortado à altura da
    planta dele; um edifício esconde o que está atrás; no ecrã da planta, as tramas e os arcos dos blocos);
    ~~selecionar um bloco com um clique~~ (0.670.0: caixa na cor da seleção, nome e posição em baixo, duplo clique
-   abre Projetos vinculados nele); ~~as tabelas somadas numa folha do conjunto e no painel Tabelas~~ (0.671.0: «Pôr numa folha…», grupo no painel Tabelas); as folhas dos
-   blocos numa aba e nos conjuntos de folhas a publicar.
+   abre Projetos vinculados nele); ~~as tabelas somadas numa folha do conjunto e no painel Tabelas~~ (0.671.0: «Pôr numa folha…», grupo no painel Tabelas); ~~as folhas dos
+   blocos nos conjuntos de folhas a publicar~~ (0.672.0: o conjunto com o mesmo nome no ficheiro do bloco); falta
+   as folhas dos blocos numa aba.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

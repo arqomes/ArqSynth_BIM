@@ -404,7 +404,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tree_panel.on_control = self.set_control
         self.tree_panel.on_element = self.tree_element_action
         self._isolated = None            # (0.524) the elements isolated from the navigator (the others hidden for now)
-        self.tree_panel.set_names_of = lambda: sheets_model.set_names(self.doc.sheets)      # (0.128)
+        self.tree_panel.set_names_of = lambda: self._sheet_set_names()      # (0.128; 0.672: the blocks' too)
         self.tree_panel.on_template = self.template_action
         self.rules_panel = graphic_rules.dock(self, beside=self.storeys_panel)
         self.rules_panel.on_rule = self.apply_rule
@@ -11664,11 +11664,20 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def publish_set(self, name, fmt="pdf"):
         """Sheets ▸ Publish a set (0.128): the sheets of the set, as one PDF named after it (or pictures)."""
+        from ..model import link_sheets as link_sheets_model
+        if link_sheets_model.in_set(getattr(self.doc, "project_links", ()), name):   # (0.672: blocks' sheets in it)
+            from . import link_sheets
+            return link_sheets.publish(self, name, fmt)
         sheets = sheets_model.in_set(self.doc.sheets, name)
         if not sheets:
             self.message(t("info.set_empty", name=name), warning=True)
             return
         self.export_sheets(sheets, fmt, name=name)
+
+    def _sheet_set_names(self):
+        """(0.672) The sheet sets that can be published: the set's own and its linked blocks' (model/link_sheets)."""
+        from ..model import link_sheets as link_sheets_model
+        return link_sheets_model.set_names(self.doc)
 
     def _export_schedule(self, header, table, path=None, columns=None, grid=None):
         """Schedules ▸ Export: the table as shown — (0.370) an XLSX workbook, its numbers as numbers, or a CSV for

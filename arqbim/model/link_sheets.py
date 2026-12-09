@@ -71,6 +71,22 @@ def chosen(links, link_uid=None):
             for s in sheets if s.views or s.imports]
 
 
+def set_names(doc):
+    """(0.672) The sheet sets that can be published from the set: those of its own sheets and those of the blocks'
+    sheets it brings (a block's sheets put in «Licenciamento» in its own file go with the set's «Licenciamento»), in
+    alphabetical order."""
+    names = {name for s in doc.sheets for name in s.sets}
+    names |= {name for _link, _block, sheets in brought(getattr(doc, "project_links", ()))
+              for s in sheets for name in s.sets}
+    return sorted(names, key=str.lower)
+
+
+def in_set(links, name):
+    """(0.672) [(link, block, sheet)] of the blocks' sheets in the set `name` (as each block's file has it) with
+    something on them, block by block, in the links' order."""
+    return [(link, block, s) for link, block, s in chosen(links) if name in s.sets]
+
+
 def project_of(link):
     """The block's project name when its title block has none: its file's."""
     return os.path.splitext(os.path.basename(link.path))[0]

@@ -254,6 +254,9 @@ _STRINGS = {
     "ltables.sheet_title": ("{what} — conjunto e blocos, {mode}", "{what} — set and blocks, {mode}"),
     "ltables.gone": ("Tabela de um bloco que já não está vinculado", "A table of a block no longer linked"),
     "tables.group.links": ("Conjunto e blocos vinculados", "Set and linked blocks"),
+    # (0.672) a sheet set published with the linked blocks' sheets in a set of that name
+    "info.set_published": ("Conjunto de folhas «{name}» publicado: {f} ({n} folha(s), {b} delas dos blocos).",
+                           "Sheet set “{name}” published: {f} ({n} sheet(s), {b} of them the blocks')."),
     "tables.links_tip": ("Este conjunto somado com os blocos vinculados: abre a janela «Tabelas do conjunto e dos "
                          "blocos» (linha a linha, por tipo ou por bloco; exportar; pôr numa folha).",
                          "This set added up with its linked blocks: opens the window “Tables of the set and its "

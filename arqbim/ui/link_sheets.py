@@ -125,6 +125,44 @@ def print_out(window, link_uid=None, sheet_uid=None, with_own=False, printer=Non
     return len(made)
 
 
+def publish(window, name, fmt="pdf", path=None):
+    """(0.672) Folhas ▸ Publicar um conjunto, in a set with linked blocks: the set's own sheets in `name` and then the
+    blocks' sheets in a set of that name (in their files) — one PDF named after it, or a PNG / SVG each in a folder.
+    path: the PDF, or the folder (asked when None). Returns the path, or None (nothing in it, or not given)."""
+    doc = window.doc
+    own = [s for s in sheets_model.in_set(doc.sheets, name) if s.views or s.imports]
+    chosen = link_sheets.in_set(doc.project_links, name)
+    if not own and not chosen:
+        window.message(t("info.set_empty", name=name), warning=True)
+        return None
+    from .main_window import _documents_dir
+    base = os.path.splitext(doc.path)[0] if doc.path else os.path.join(_documents_dir(), "projeto")
+    images = fmt in ("png", "svg")
+    if path is None and images:
+        path = QtWidgets.QFileDialog.getExistingDirectory(window, t("sheet.export_" + fmt), os.path.dirname(base))
+    elif path is None:
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(window, t("sheet.export"), "{} - {}.pdf".format(base, name),
+                                                        t("pdf.filter"))
+    if not path:
+        return None
+    if not images and not path.lower().endswith(".pdf"):
+        path += ".pdf"
+    try:
+        made = ([link_sheets.own_page(doc, p) for p in window._sheet_pages(own)] if own else []) + \
+            pages(window, chosen)
+        if images:
+            written = pdf.write_images(path, made, fmt, credit=_credit())
+        else:
+            pdf.write_sheets(path, made, _credit())
+    finally:
+        _own_company(window)
+    if images:
+        window.message(t("info.sheets_images", n=len(written), fmt=fmt.upper(), f=path))
+    else:
+        window.message(t("info.set_published", name=name, f=os.path.basename(path), n=len(made), b=len(chosen)))
+    return path
+
+
 def open_sheet(window, link_uid, sheet_uid):
     """A block's sheet in the window that shows them (made when first asked for). Returns it, or None when the sheet
     is not there."""

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.672.0 — 2026-12-09
+
+- **As folhas dos blocos entram nos conjuntos de folhas a publicar** (vínculo de projetos, passo 4 — ver
+  docs/PLANO-VINCULO-DE-PROJETOS.md).
+  - Uma folha posta num conjunto (por exemplo «Licenciamento») **no ficheiro do bloco** entra no conjunto com o mesmo
+    nome **no ficheiro do conjunto**. No navegador, botão direito em **Folhas ▸ Publicar o conjunto**, aparecem os conjuntos das folhas do
+    conjunto e os dos blocos.
+  - Publicar sai num só PDF: primeiro as folhas do conjunto, depois as dos blocos, bloco a bloco, com o prefixo do
+    bloco no número (A-01, B-01…) e o carimbo de cada um. Também em PNG ou SVG, uma imagem por folha.
+  - Um bloco vinculado sem a caixa **Folhas** marcada não entra.
+
 ## 0.671.0 — 2026-12-09
 
 - **As tabelas do conjunto com os blocos numa folha e no painel Tabelas** (vínculo de projetos, passo 4 — ver

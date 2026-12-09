@@ -1001,11 +1001,12 @@ class ProjectTree(QtWidgets.QDockWidget):
                     menu.addAction(t("tree.export_sheets_" + fmt),
                                    lambda f=fmt: self._later(self.on_sheet, "export_" + f, None))
                 menu.addAction(t("tree.print_sheets"), lambda: self._later(self.on_sheet, "print", None))
-                names = self.set_names_of() if self.set_names_of is not None else []
-                if names:
-                    publish = menu.addMenu(t("tree.publish_set"))
-                    for name in names:
-                        publish.addAction(name, lambda n=name: self._later(self.on_sheet, "publish", n))
+            # (0.672: also with no sheet of its own — the linked blocks' sheets in a set)
+            names = self.set_names_of() if self.set_names_of is not None else []
+            if names:
+                publish = menu.addMenu(t("tree.publish_set"))
+                for name in names:
+                    publish.addAction(name, lambda n=name: self._later(self.on_sheet, "publish", n))
             menu.addAction(t("sheet.title_block"), lambda: self._later(self.on_sheet, "title_block", None))
             if getattr(self, "_linked", False):               # (0.667) the set's own and the linked blocks', together
                 menu.addSeparator()

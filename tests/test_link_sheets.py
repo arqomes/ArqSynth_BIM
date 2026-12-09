@@ -275,6 +275,9 @@ class _WindowsOwn(_Window):
     drawing_key = _Main.drawing_key
     title_block = _Main.title_block
     sheet_action = _Main.sheet_action
+    publish_set = _Main.publish_set                     # (0.672)
+    export_sheets = _Main.export_sheets
+    _sheet_set_names = _Main._sheet_set_names
     del _Main
 
     def __init__(self, doc):
@@ -331,6 +334,51 @@ class WithTheSetsOwn(_Base):
             self.win.sheet_action("export_linked", self.link.uid, None)
         self.assertIn("Bloco A", asked.call_args[0][2])                         # (the file named after the block)
         self.assertEqual(pdf.page_count(path), 2)
+
+
+class Published(WithTheSetsOwn):
+    """(0.672) A sheet set published from the set: its own sheets in it, then the blocks' sheets in a set of that name
+    in their own files."""
+
+    def setUp(self):
+        super().setUp()
+        self.host.sheets[0].sets = ["Licenciamento"]
+        self.doc.sheets[1].sets = ["Licenciamento", "Execução"]       # (the block's elevations, as its file has them)
+
+    def tearDown(self):
+        self.doc.sheets[1].sets = []
+        super().tearDown()
+
+    def test_the_sets_there_are(self):
+        self.assertEqual(ls.set_names(self.host), ["Execução", "Licenciamento"])
+        self.assertEqual(self.win._sheet_set_names(), ["Execução", "Licenciamento"])
+        self.assertEqual([s.name for _l, _d, s in ls.in_set(self.host.project_links, "Licenciamento")], ["Alçados"])
+        self.assertEqual(ls.in_set(self.host.project_links, "Outro"), [])
+        without = dataclasses.replace(self.link, brings=dict(self.link.brings, sheets=False))
+        self.assertEqual(ls.in_set([without], "Licenciamento"), [])
+
+    def test_published_with_the_blocks_sheets(self):
+        path = os.path.join(self.dir, "licenciamento.pdf")
+        self.assertEqual(ui_ls.publish(self.win, "Licenciamento", path=path), path)
+        self.assertEqual(pdf.page_count(path), 2)                               # (the set's, then the block's)
+        self.assertIn("Licenciamento", self.win.said[-1][0])
+        folder = os.path.join(self.dir, "imagens")
+        os.makedirs(folder, exist_ok=True)
+        ui_ls.publish(self.win, "Licenciamento", "png", path=folder)
+        self.assertEqual(len([f for f in os.listdir(folder) if f.endswith(".png")]), 2)
+
+    def test_through_the_window(self):
+        import unittest.mock as mock
+        path = os.path.join(self.dir, "pela janela.pdf")
+        with mock.patch.object(QtWidgets.QFileDialog, "getSaveFileName", return_value=(path, "")) as asked:
+            self.win.publish_set("Execução")                                    # (only the block's sheet is in it)
+        self.assertIn("Execução", asked.call_args[0][2])
+        self.assertEqual(pdf.page_count(path), 1)
+        self.doc.sheets[1].sets = []
+        alone = os.path.join(self.dir, "so o conjunto.pdf")
+        with mock.patch.object(QtWidgets.QFileDialog, "getSaveFileName", return_value=(alone, "")):
+            self.win.publish_set("Licenciamento")                               # (no block's sheet: as always)
+        self.assertEqual(pdf.page_count(alone), 1)
 
 
 class Navigator(_Base):

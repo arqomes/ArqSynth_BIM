@@ -1069,6 +1069,7 @@ def bim_flow():
     linked_drawings_flow()            # (0.669: os blocos nos desenhos e nas folhas do conjunto)
     linked_choice_flow()              # (0.670: um bloco escolhido com um clique)
     linked_sheet_tables_flow()        # (0.671: as tabelas somadas numa folha do conjunto e no painel Tabelas)
+    linked_publish_flow()             # (0.672: as folhas dos blocos nos conjuntos de folhas a publicar)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3934,6 +3935,66 @@ def _linked_sheet_tables_flow():
           "painel={} folha={} {} acompanha={} {} {}".format(
               listed, on_sheet, rows, followed, None if again is None else [list(r[:2]) for r in again.rows],
               seen))
+
+
+def linked_publish_flow():
+    with several_projects():
+        _linked_publish_flow()
+
+
+def _linked_publish_flow():
+    """0.672 (step 4 of the links: «as folhas dos blocos … nos conjuntos de folhas a publicar»): a block with a sheet
+    in the set «Licenciamento» and one in «Execução», saved; the set — a sheet of its own in «Licenciamento» too —
+    links it. The navigator's «Publicar o conjunto» lists both; publishing «Licenciamento» writes one PDF, the set's
+    page then the block's (2 pages); «Execução», only the block's (1)."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.ui import pdf as pdf_writer
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    bim_actions.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((6.0, 0.0, 0.0)), spec)
+    pump(300)
+    ground = sorted(doc.storeys(), key=lambda s: s[2])[0][0]
+    doc.make_sheets([("Planta do bloco", [("plan", ground)]), ("Alçado do bloco", [("elevation", "S")])], "A3", "full")
+    doc.set_sheet_sets(0, ["Licenciamento"])
+    doc.set_sheet_sets(1, ["Execução"])
+    path_b = os.path.join(OUT, "bloco_publicar.ifc")
+    win.save_to(path_b)
+    pump(300)
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, -5.0, 0.0)), np.array((10.0, -5.0, 0.0)), spec)
+    pump(300)
+    own = sorted(doc.storeys(), key=lambda s: s[2])[0][0]
+    doc.make_sheets([("Implantação", [("plan", own)])], "A3", "full")
+    doc.set_sheet_sets(0, ["Licenciamento"])
+    link = win.link_project(path_b)
+    pump(600)
+    names = win._sheet_set_names()
+    listed = link is not None and names == ["Execução", "Licenciamento"]
+    pages = {}
+    saved = QtWidgets.QFileDialog.getSaveFileName
+    try:
+        for name in ("Licenciamento", "Execução"):
+            path = os.path.join(OUT, "672_{}.pdf".format(name))
+            if os.path.exists(path):
+                os.remove(path)
+            QtWidgets.QFileDialog.getSaveFileName = staticmethod(lambda *a, p=path, **k: (p, ""))
+            win.publish_set(name)
+            pump(600)
+            pages[name] = pdf_writer.page_count(path) if os.path.exists(path) else 0
+    finally:
+        QtWidgets.QFileDialog.getSaveFileName = saved
+    said = "Execução" in win.last_message
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("folhas_dos_blocos_publicadas", listed and pages == {"Licenciamento": 2, "Execução": 1} and said,
+          "conjuntos={} paginas={} mensagem={}".format(names, pages, win.last_message))
 
 
 def library_open_flow():
