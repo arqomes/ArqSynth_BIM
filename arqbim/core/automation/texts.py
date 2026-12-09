@@ -166,8 +166,8 @@ STRINGS = {
                              "It does not fit even alone: consider a smaller piece, the door's or window's place, or "
                              "the room's shape (proposals — the program changes no walls or openings)."),
     "auto.data.furnish": (": {n} peça(s) em {k} compartimento(s)", ": {n} piece(s) in {k} room(s)"),
-    "auto.data.furnish_none": (": nenhum compartimento com programa de equipamento (hoje: quartos, salas e escritórios)",
-                               ": no room with an equipment programme (today: bedrooms, living and dining rooms, home offices)"),
+    "auto.data.furnish_none": (": nenhum compartimento com programa de equipamento (hoje: quartos, salas, escritórios e instalações sanitárias)",
+                               ": no room with an equipment programme (today: bedrooms, living and dining rooms, home offices, bathrooms)"),
     "auto.data.furnish_same": (" — já estavam postas, ficaram como estavam", " — already placed, left as they were"),
     "auto.data.furnish_without": ("; {n} compartimento(s) de função ainda sem programa",
                                   "; {n} room(s) whose use has no programme yet"),

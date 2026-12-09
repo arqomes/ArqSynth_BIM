@@ -62,14 +62,17 @@ class Envelope:
     trim: float = 0.0           # m left out at the back end of a left / right one (a bed's head, where its table is)
     soft: bool = False          # wanted, not needed: something in it counts against, it does not forbid
     label: str = ""             # what it is, for the words ("lado", "pés", "portas")
+    wider: float = 0.0          # (0.679) m: a front / back one this much wider than the object at each end (a WC's
+    #                             front, 80 cm for a 38 cm pan) — or, negative, narrower (a bath: 90 cm of its length)
+    shift: float = 0.0          # (0.679) m: …and moved this much along the object's x (the bath's end one gets in at)
 
     def rect(self, width, depth):
         """(x0, y0, x1, y1) in the frame of an object `width` × `depth`."""
         a, b = width / 2.0, depth / 2.0
         if self.side == "front":
-            return (-a, -b - self.depth, a, -b)
+            return (-a - self.wider + self.shift, -b - self.depth, a + self.wider + self.shift, -b)
         if self.side == "back":
-            return (-a, b, a, b + self.depth)
+            return (-a - self.wider + self.shift, b, a + self.wider + self.shift, b + self.depth)
         if self.side == "left":
             return (-a - self.depth, -b, -a, b - self.trim)
         return (a, -b, a + self.depth, b - self.trim)

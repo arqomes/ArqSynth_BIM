@@ -444,8 +444,8 @@ class TheUsersProgrammes(unittest.TestCase):
 
     def test_read_over_the_programs_own(self):
         found, wrong = programs.from_dict(self.DATA, LIB)
-        self.assertEqual(sorted(found), ["escritorio", "quarto_casal", "quarto_hospedes", "quarto_individual",
-                                         "sala", "sala_comum", "sala_estar", "sala_jantar"])
+        self.assertEqual(sorted(found), ["escritorio", "is_banho", "is_servico", "quarto_casal", "quarto_hospedes",
+                                         "quarto_individual", "sala", "sala_comum", "sala_estar", "sala_jantar"])
         self.assertEqual(len(wrong), 5)                                         # (each said; the others stand)
         guest = found["quarto_hospedes"]
         self.assertEqual([(n.slot, n.role, n.category, len(n.units)) for n in guest.needs],
@@ -660,6 +660,150 @@ class LivingAndDining(unittest.TestCase):
     def test_the_same_living_room_the_same_arrangement(self):
         def told():
             _sc, result = arrange(room(6.0, 4.0, door=(0.3, 0.9), window=(1.5, 3.0), use="estar", name="Sala"))
+            return [[(s.key, s.unit.key, s.side, round(s.x, 4), round(s.y, 4), s.angle) for s in lay.placed] +
+                    [lay.score] for lay in result.layouts]
+        self.assertEqual(told(), told())
+
+
+class Bathrooms(unittest.TestCase):
+    """0.679 — sanitary rooms: the fixtures with the room each is used from, a bath that gives way to a shower, a
+    hand basin where a washbasin does not fit, the WC's clearances, the bidet beside it."""
+
+    works = Bedrooms("assert_works").assert_works
+    S = "sanitario"
+
+    def bath(self, width=3.0, depth=2.4, door=(0.3, 0.8), window=(1.4, 0.8), name="Casa de banho", **more):
+        return room(width, depth, door=door, window=window, use=self.S, name=name, **more)
+
+    def test_a_front_wider_or_narrower_than_the_object(self):
+        e = env.Envelope
+        for got, want in zip(e(env.USE, "front", 0.7, wider=0.21).rect(0.38, 0.70), (-0.40, -1.05, 0.40, -0.35)):
+            self.assertAlmostEqual(got, want)
+        # a bath 1,70 long is got into from 90 cm of its front: its left end, its right end, its middle
+        spans = [(round(m[0].rect(1.70, 0.75)[0], 3), round(m[0].rect(1.70, 0.75)[2], 3))
+                 for m in LIB.get("banheira").modes]
+        self.assertEqual(spans, [(-0.85, 0.05), (-0.05, 0.85), (-0.45, 0.45)])
+        # a WC: 80 × 70 cm in front of it, and 21 cm kept clear at each side — clear, not a place to get to
+        wc = LIB.get("sanita").envelopes(0)
+        self.assertEqual([(x.kind, x.side, x.depth) for x in wc],
+                         [(env.USE, "front", 0.70), (env.ACCESS, "left", 0.21), (env.ACCESS, "right", 0.21)])
+
+    def test_which_programme(self):
+        def of(name, area):
+            found, why = programs.for_room(self.S, name, area)
+            return found.key, why
+        self.assertEqual(of("I.S.", 2.4), ("is_servico", "area"))
+        self.assertEqual(of("I.S.", 2.5), ("is_banho", "area"))
+        self.assertEqual(of("Lavabo", 4.0), ("is_servico", "name"))
+        self.assertEqual(of("Casa de banho", 2.0), ("is_banho", "name"))
+        self.assertEqual([n.slot for n in PROGRAMMES["is_banho"].needs], ["banho", "sanita", "lavatorio", "bide"])
+        only = programs.narrowed(PROGRAMMES["is_banho"], "bathing", ("base_duche",))
+        self.assertEqual({u.parts[0].obj for u in only.needs[0].units}, {"base_duche"})
+        self.assertIs(programs.narrowed(only, "bathing", ("jacuzzi",)).needs[0], only.needs[0])    # (none: as it was)
+
+    def test_a_bathroom(self):
+        sc, result = arrange(self.bath())
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual(best.skipped, [])
+        found = units(best)
+        self.assertEqual([found[k].unit.parts[0].obj for k in ("banho", "sanita", "lavatorio", "bide")],
+                         ["banheira", "sanita", "lavatorio", "bide"])
+        wall = sc.floor.exterior
+        for key in ("banho", "sanita", "lavatorio", "bide"):
+            s = found[key]
+            _part, obj, (x, y), angle, (w, d, _h) = s.unit.places(LIB, s.x, s.y, s.angle)[0]
+            a = math.radians(angle)
+            back = Point(x - math.sin(a) * d / 2, y + math.cos(a) * d / 2)      # (the middle of its back)
+            self.assertLess(wall.distance(back), 0.006, key)
+        # the WC with the 80 × 70 cm in front of it and its 21 cm at each side: in the room, nothing in them
+        wc = found["sanita"]
+        around = rectangle(wc.x, wc.y, wc.angle, -0.40, -0.35 - 0.70, 0.40, 0.35)
+        self.assertLess(around.difference(sc.floor).area, 1e-6)
+        for key, label, poly, _h in bodies(best):
+            if key != "sanita":
+                self.assertLess(poly.intersection(around).area, 1.1e-3, label)
+        # the bidet beside it: 25 cm between them, their backs in line, turned the same way
+        bidet = found["bide"]
+        self.assertEqual(bidet.angle, wc.angle)
+        gap = wc.bodies[0][0].distance(bidet.bodies[0][0])
+        self.assertAlmostEqual(gap, programs.BESIDE, places=3)
+        self.assertGreaterEqual(best.metrics["throat"], ADULT.passage)
+
+    def test_the_wc_is_kept_out_of_the_doors_sight(self):
+        # with no window to keep clear of: the WC is not in the strip one sees through the open door (x 0,30 … 1,10)
+        sc, result = arrange(self.bath(window=None))
+        best = result.layouts[0]
+        self.works(sc, best)
+        wc = units(best)["sanita"]
+        self.assertLess(wc.bodies[0][0].intersection(box(0.3, 0.0, 1.1, 2.4)).area, 1e-6)
+        self.assertEqual(dict((n, v) for n, v, _w in wc.why)["out_of_sight"], 1.0)
+
+    def test_a_bath_that_does_not_fit_gives_way_to_a_shower(self):
+        r = self.bath(1.7, 2.1, door=(0.1, 0.7), window=None)
+        sc, result = arrange(r)
+        best = result.layouts[0]
+        self.works(sc, best)
+        found = units(best)
+        self.assertEqual([n.slot for n in best.skipped], ["bide"])
+        self.assertEqual((found["banho"].unit.parts[0].obj, found["lavatorio"].unit.key), ("base_duche", "lavatorio"))
+        # the tray in a corner: two of its sides on walls
+        tray = found["banho"].bodies[0][0]
+        on_walls = sum(1 for a, b in zip(tray.exterior.coords[:-1], tray.exterior.coords[1:])
+                       if sc.floor.exterior.distance(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) < 0.006)
+        self.assertEqual(on_walls, 2)
+        # a bath only asked for: it stands, and what then has no place is said — the washbasin, the last asked for
+        sc, result = arrange(r, programs.narrowed(PROGRAMMES["is_banho"], "bathing", ("banheira",)))
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual((units(best)["banho"].unit.parts[0].obj, [n.slot for n in best.skipped]),
+                         ("banheira", ["lavatorio", "bide"]))
+        self.assertEqual([m.need.slot for m in result.missing if m.need.role == "programme"], ["lavatorio"])
+
+    def test_a_cloakroom_and_a_narrow_one_with_a_hand_basin(self):
+        sc, result = arrange(self.bath(1.6, 1.6, door=(0.1, 0.7), window=None, name="Lavabo"))
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual((result.programme.key, units(best)["lavatorio"].unit.key, best.skipped),
+                         ("is_servico", "lavatorio", []))
+        self.assertEqual(units(best)["sanita"].side, units(best)["lavatorio"].side)     # (on one wall: the pipes)
+        # 1,20 m wide: the WC's 80 cm and a washbasin 45 cm deep do not fit side by side — a hand basin (32 cm)
+        sc, result = arrange(self.bath(1.2, 2.0, door=(0.25, 0.7), window=None, name="Lavabo"))
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual((units(best)["lavatorio"].unit.key, best.skipped), ("lava_maos", []))
+        # 1,00 m wide with the door opening in: no basin of the program's fits — the WC stays, the basin is said
+        sc, result = arrange(self.bath(1.0, 1.6, door=(0.15, 0.7), window=None, name="Lavabo"))
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual((sorted(units(best)), [n.slot for n in best.skipped]), (["sanita"], ["lavatorio"]))
+
+    def test_a_wc_placed_by_hand_counts_and_the_basin_goes_to_its_wall(self):
+        mine = piece("sanita", 2.4, 2.05, 0.0, "a_minha")                 # (its back on the north wall)
+        sc, result = arrange(self.bath(window=None, items=[mine]))
+        best = result.layouts[0]
+        self.works(sc, best)
+        self.assertEqual([n.slot for n, _k in result.satisfied], ["sanita"])
+        self.assertNotIn("sanita", units(best))
+        self.assertEqual(units(best)["lavatorio"].side, 2)                # (the north wall, as the WC)
+
+    def test_what_is_wrong_with_fixtures_placed_by_hand(self):
+        def hard(*items):
+            r = self.bath(window=None, items=list(items))
+            return sorted((i.code, i.key) for i in checks.check(scene.Scene(r, LIB, ADULT)).hard())
+        wc = piece("sanita", 1.5, 2.05, 0.0, "wc")
+        self.assertEqual(hard(wc), [])
+        self.assertEqual(hard(piece("sanita", 0.29, 2.05, 0.0, "wc")), [(scene.USE_OUTSIDE, "wc")])  # (10 cm off a wall)
+        self.assertEqual(hard(wc, piece("lavatorio", 1.5, 1.2, 0.0, "lav")),      # (a basin 50 cm in front of it)
+                         [(scene.BLOCKS_USE, "lav"), (scene.USE_BLOCKED, "wc")])
+        # a bidet 25 cm beside it: right — nobody has to get to the strip between them; 10 cm: too close
+        self.assertEqual(hard(wc, piece("bide", 2.13, 2.125, 0.0, "bide")), [])
+        self.assertEqual(hard(wc, piece("bide", 1.98, 2.125, 0.0, "bide")),
+                         [(scene.BLOCKS_USE, "bide"), (scene.BLOCKS_USE, "wc")])
+
+    def test_the_same_bathroom_the_same_arrangement(self):
+        def told():
+            _sc, result = arrange(self.bath())
             return [[(s.key, s.unit.key, s.side, round(s.x, 4), round(s.y, 4), s.angle) for s in lay.placed] +
                     [lay.score] for lay in result.layouts]
         self.assertEqual(told(), told())

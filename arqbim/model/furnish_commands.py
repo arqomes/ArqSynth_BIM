@@ -127,10 +127,12 @@ def _m(value):
          params={"rooms": _GUIDS, "storeys": _GUIDS, "profile": _PROFILE, "selected": {"type": "boolean"},
                  "objective": {"type": "string", "enum": list(layouts.OBJECTIVES),
                                "default": layouts.DEFAULT_OBJECTIVE},
-                 "bedroom": {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto"}})
+                 "bedroom": {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto"},
+                 "bath": {"type": "string", "enum": ["auto", "banheira", "duche"], "default": "auto"},
+                 "uses": {"type": "array", "items": {"type": "string"}}})
 def _rooms(doc, p, context):
     """Each room (these, those of these storeys, or all) furnished with the programme of its use — today bedrooms,
-    living and dining rooms and home offices —, the pieces placed where their use, the doors, the windows and the ways through allow, in one
+    living and dining rooms, home offices and bathrooms (0.679: uses keeps it to the rooms of these uses) —, the pieces placed where their use, the doors, the windows and the ways through allow, in one
     undo step. What the architect placed or moved stays and counts; what the program placed before and would place
     the same stays the element it is. A room whose use has no programme yet is said, not furnished."""
     facts, rooms = _asked(doc, p)
@@ -142,12 +144,18 @@ def _rooms(doc, p, context):
     told, changes, without = [], [], []
     from . import program_rules                         # (0.678) a home with a dining room: its living room has
     dining = "refeicoes" in set(program_rules.room_uses(doc, facts).values())     # no dining table of its own
+    only = set(p.get("uses") or ())
     for guid in rooms:
         room = furnish.read_room(doc, guid, facts, known)
         if room is None:
             continue
         fact = facts.rooms[guid]
+        if only and room.use not in only:               # (0.679: «only the bathrooms» — the others are not its)
+            continue
         programme, why = programs.for_room(room.use, room.name, room.area, p["bedroom"], own, dining)
+        if programme is not None and p["bath"] != "auto":   # (a bath only, a shower only: the one asked for)
+            programme = programs.narrowed(programme, "bathing",
+                                          ("banheira",) if p["bath"] == "banheira" else ("base_duche",))
         if programme is None:
             without.append({"room": guid, "name": room.name, "use": room.use})
             continue

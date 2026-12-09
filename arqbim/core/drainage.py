@@ -16,7 +16,8 @@ VALUES TO CONFIRM against the published text (written from memory, 2026-11-17) â
 import math
 
 # fixture kind (ifc/sanitary.FIXTURES, the appliances) -> (its discharge l/min, the least diameter of its branch mm)
-DISCHARGE = {"wc": (90.0, 90.0), "basin": (30.0, 40.0), "bidet": (30.0, 40.0), "shower": (30.0, 40.0),
+DISCHARGE = {"wc": (90.0, 90.0), "basin": (30.0, 40.0), "hand_basin": (30.0, 40.0), "bidet": (30.0, 40.0),
+             "shower": (30.0, 40.0),
              "bath": (60.0, 40.0), "kitchen_sink": (30.0, 50.0), "washing_machine": (60.0, 50.0),
              "dishwasher": (60.0, 50.0)}
 DISCHARGE_ELSE = (30.0, 40.0)

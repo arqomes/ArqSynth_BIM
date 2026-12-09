@@ -45,7 +45,7 @@ def pieces(doc):
     known = objs.own()
     out = {}
     for obj in doc.objects.values():
-        if getattr(obj, "ifc_class", "") == "IfcFurniture":
+        if getattr(obj, "ifc_class", "") in ("IfcFurniture", "IfcSanitaryTerminal"):
             found = furnish._piece(doc, obj, known)
             if found is not None:
                 out[obj.id] = (found[0], round(found[1], 3), round(found[2], 3), round(found[3], 1))
@@ -335,6 +335,99 @@ class LivingRooms(unittest.TestCase):
         self.assertEqual((found.count("mesa_jantar_6"), found.count("sofa_3"), found.count("movel_tv")), (1, 1, 1))
 
 
+class Bathrooms(unittest.TestCase):
+    """0.679 — sanitary rooms of a project: the program's own fixtures (ifc/sanitary), with their connections."""
+
+    def test_the_library_is_the_programs_fixtures(self):
+        from arqbim.ifc.sanitary import FIXTURES
+        fixtures = [o for o in objs.own().objects.values() if o.maker == "fixture"]
+        self.assertEqual(sorted(o.piece for o in fixtures), ["basin", "bath", "bidet", "hand_basin", "shower", "wc"])
+        for o in fixtures:
+            self.assertEqual(tuple(FIXTURES[o.piece][1]), tuple(o.size), o.key)
+            self.assertEqual(FIXTURES[o.piece][4][1], objs.FIXTURE_FRONT, o.key)    # (the zone drawn dashed)
+            self.assertEqual(o.uses, ("sanitario",))
+
+    def test_a_bathroom_gets_its_fixtures(self):
+        doc, room, _door, _window, _walls = bedroom(3.2, 2.6, "Casa de banho")
+        self.assertEqual(furnish.read_room(doc, room).use, "sanitario")
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        told = result.data["rooms"][0]
+        self.assertEqual((told["programme"], told["why"], doc.undo_mark() - mark), ("is_banho", "name", 1))
+        self.assertEqual(keys(doc), ["banheira", "bide", "lavatorio", "sanita"])
+        self.assertEqual([m for m in told["missing"]], [])
+        ifc = doc.ifc
+        made = sorted(result.created)
+        self.assertEqual(len(made), 4)
+        for guid in made:                                   # (each the program's fixture: connections, free zone)
+            self.assertEqual((doc.get(guid).ifc_class, ifc.kind_of(guid)), ("IfcSanitaryTerminal", "fixture"))
+            self.assertIsNotNone(furnish.stamp_of(doc, guid))
+            self.assertIn(guid, ifc.free_zones([guid]))
+        ports = {ifc.fixture_params(g)["kind"]: sorted(p.Name for rel in ifc.by_guid(g).IsNestedBy or ()
+                                                       for p in rel.RelatedObjects) for g in made}
+        self.assertEqual(ports["wc"], ["cold", "drain"])
+        self.assertEqual(ports["bath"], ["cold", "drain", "hot"])
+        # each with its back on a wall of the room, inside it
+        floor = furnish.read_room(doc, room).polygon
+        for guid in made:
+            back = ifc.fixture_params(guid)["back"]
+            self.assertLess(floor.exterior.distance(Point(float(back[0]), float(back[1]))), 0.006)
+            self.assertLess(footprint(doc, guid).difference(floor.buffer(0.006)).area, 1e-6)
+        # read back from the project it works as it stands; asked again nothing is made
+        checked = commands.run(doc, "doc.furnish.check", {})
+        self.assertEqual((checked.data["hard"], checked.data["checked"]), (0, 1))
+        before, steps = pieces(doc), doc.undo_mark()
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((pieces(doc), doc.undo_mark(), again.created, again.removed), (before, steps, [], []))
+        doc.undo()
+        self.assertEqual(keys(doc), [])
+
+    def test_a_shower_only_and_the_bathrooms_only(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (7.4, 0.0, 0.0), (7.4, 3.7, 0.0),
+                                                               (0.0, 3.7, 0.0))], spec)
+        bim.add_wall(doc, np.array((4.2, 0.0, 0.0)), np.array((4.2, 3.7, 0.0)), spec)
+        frame = bim.wall_frame(doc, walls[0])
+        bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+        bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 4.8, -1)
+        bedroom_room = bim.add_room(doc, (2.1, 1.85), "Quarto")
+        bath = bim.add_room(doc, (5.8, 1.85), "Casa de banho")
+        result = commands.run(doc, "doc.furnish.rooms", {"uses": ["sanitario"], "bath": "duche"})
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual([r["room"] for r in result.data["rooms"]], [bath])
+        self.assertEqual(result.data["without_programme"], [])
+        self.assertEqual(sorted(i.piece for i in furnish.read_room(doc, bedroom_room).items), [])
+        in_bath = sorted(i.piece for i in furnish.read_room(doc, bath).items)
+        self.assertIn("base_duche", in_bath)
+        self.assertNotIn("banheira", in_bath)
+        self.assertTrue({"sanita", "lavatorio"} <= set(in_bath), in_bath)
+
+    def test_a_wc_placed_by_hand_counts_and_one_moved_is_kept(self):
+        doc, room, _door, _window, _walls = bedroom(3.2, 2.6, "Casa de banho", window_at=None)
+        # by hand, with the program's own tool: its back on the north wall (inside face y = 2,50), facing south
+        mine = bim.add_fixture(doc, (2.5, 2.5), "wc", 180.0)
+        read = {i.key: i for i in furnish.read_room(doc, room).items}
+        self.assertEqual((read[mine].piece, round(read[mine].x, 3), round(read[mine].y, 3), read[mine].angle),
+                         ("sanita", 2.5, 2.15, 0.0))
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual(result.data["rooms"][0]["satisfied"], ["Sanita"])
+        self.assertEqual(keys(doc).count("sanita"), 1)
+        self.assertIsNotNone(doc.get(mine))
+        # the washbasin the program placed, moved 10 cm along its wall by hand: the architect's now, and no second one
+        basin = next(g for g, v in pieces(doc).items() if v[0] == "lavatorio")
+        angle = pieces(doc)[basin][3]
+        shift = np.eye(4)
+        shift[:3, 3] = (0.1, 0.0, 0.0) if round(angle) in (0, 180) else (0.0, 0.1, 0.0)
+        bim.transform_objects(doc, [basin], shift, "mover")
+        moved = pieces(doc)[basin]
+        again = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertTrue(again.ok, again.message)
+        self.assertEqual((pieces(doc)[basin], keys(doc).count("lavatorio")), (moved, 1))
+
+
 class Checking(unittest.TestCase):
     def test_furniture_placed_by_hand_that_does_not_work(self):
         doc, _room, _door, _window, _walls = bedroom()
@@ -384,6 +477,19 @@ class Automations(unittest.TestCase):
         again_flow, again = self.run_flow(doc, "mobilar")
         self.assertEqual((again.state, again.undo_steps, doc.undo_mark() - mark), ("done", 0, 1))
         self.assertIn("ficaram como estavam", automation_panel.run_words(again, again_flow))
+
+    def test_the_bathrooms_alone_with_their_own_automation(self):
+        from arqbim.ui import automation_panel
+        doc, _room, _door, _window, _walls = bedroom(3.2, 2.6, "Casa de banho")
+        mark = doc.undo_mark()
+        _flow, tried = self.run_flow(doc, "equipar_sanitarios", trial=True)
+        self.assertEqual((tried.state, tried.total("created"), doc.undo_mark(), keys(doc)), ("trial", 4, mark, []))
+        flow, run = self.run_flow(doc, "equipar_sanitarios", {"bath": "duche"})
+        self.assertEqual((run.state, doc.undo_mark() - mark), ("done", 1))
+        self.assertEqual(keys(doc), ["base_duche", "bide", "lavatorio", "sanita"])
+        words = automation_panel.run_words(run, flow)
+        self.assertIn("Casa de banho (Casa de banho): ", words)
+        self.assertIn("Base de duche", words)
 
     def test_a_trial_changes_nothing_and_says_what_it_would_do(self):
         doc, _room, _door, _window, _walls = bedroom()

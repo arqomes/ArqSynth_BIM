@@ -29,6 +29,13 @@ FIXTURES = {
               [("drain", (0.0, 0.0, 0.55), BACK, "WASTEWATER"), ("cold", (-0.10, 0.0, 0.55), BACK, "DOMESTICCOLDWATER"),
                ("hot", (0.10, 0.0, 0.55), BACK, "DOMESTICHOTWATER")],
               (0.80, 0.70)),
+    # (0.679) a small hand basin, for the cloakroom a washbasin does not fit in (AutoFurnishing: lava_maos)
+    "hand_basin": ("WASHHANDBASIN", (0.45, 0.32, 0.85),
+                   [("box", (0.0, 0.16), (0.45, 0.32), 0.70, 0.15)],
+                   [("drain", (0.0, 0.0, 0.55), BACK, "WASTEWATER"),
+                    ("cold", (-0.08, 0.0, 0.55), BACK, "DOMESTICCOLDWATER"),
+                    ("hot", (0.08, 0.0, 0.55), BACK, "DOMESTICHOTWATER")],
+                   (0.80, 0.70)),
     "bidet": ("BIDET", (0.38, 0.55, 0.40),
               [("ellipse", (0.0, 0.30), (0.18, 0.25), 0.0, 0.40)],
               [("drain", (0.0, 0.0, 0.18), BACK, "WASTEWATER"), ("cold", (-0.08, 0.0, 0.30), BACK, "DOMESTICCOLDWATER"),

@@ -19,7 +19,8 @@ Estados usados neste documento: **Planeada** · **Em desenvolvimento** · **Impl
 |---|---|---|
 | Peças de mobiliário | `core/loose_furniture.py` (camas, mesas de cabeceira, sofás, poltrona, mesas, cadeira, secretária, estante, móvel de TV, planta), `bim.add_loose` | São as peças que o AutoFurnishing coloca. Não há segunda biblioteca de geometria |
 | Roupeiros | `core/cabinets.py` (módulo «wardrobe», largura paramétrica até 2,70 m), `bim.add_cabinet` | O roupeiro do quarto; a largura é a «variante dimensional autorizada» da família |
-| Sanitários, cozinhas | `ifc/sanitary.py` (com `free_zone`), `core/appliances.py`, armários de cozinha | Fases 4 (por fazer) |
+| Louças sanitárias | `ifc/sanitary.py` (`FIXTURES`: sanita, lavatório, bidé, base de duche, banheira, com as ligações de água e esgoto e a zona livre de 0,80 × 0,70 m desenhada a tracejado), `bim.add_fixture` | São as louças que o AutoFurnishing coloca (0.679; um teste prende as medidas da biblioteca às de `FIXTURES`). Acrescentado o lava-mãos |
+| Cozinhas | `core/appliances.py`, armários de cozinha (`core/cabinets.py`), lava-loiça | Fase 4, por fazer |
 | Compartimentos e a sua função | Ambientes (`IfcSpace`) lidos pelo Verificador (`verify/reader.py`: contorno, área, uso deduzido ou escolhido), programa de necessidades (`model/program_rules.py`: 48 usos, tipos de edifício) | O contorno útil e a função de cada compartimento; o tipo de edifício do projeto |
 | Portas e janelas | `ifc.filling_state` (posição, largura, peitoril, altura, lado), `ifc.door_hinge` (dobradiças), `door_swing_points` (para onde abre) | Varrimento da porta, zona de aproximação, altura do peitoril |
 | O que já está no compartimento | `doc.objects` (malhas) | Contorno simplificado (envolvente convexa em planta) e altura de cada objeto — a malha não é percorrida outra vez |
@@ -57,7 +58,7 @@ Cada objeto tem, além da peça que o desenha (`maker`: peça solta ou armário)
 | Campo | Significado |
 |---|---|
 | `key`, `category`, `names` | identificador persistente, classificação (cama, roupeiro, secretária, assento…), nome |
-| `maker`, `piece` | a peça do programa que o desenha (peça solta ou armário) |
+| `maker`, `piece` | a peça do programa que o desenha: peça solta (`loose`), armário (`cabinet`) ou louça sanitária (`fixture`, 0.679) |
 | `uses` | funções de compartimento compatíveis |
 | `size`, `widths` | dimensões reais; larguras autorizadas pela família (nunca deformado fora delas — pedir outra é recusado) |
 | `wall` | como se relaciona com a parede: costas encostadas, livre |
@@ -79,7 +80,11 @@ ou corrigir objetos num ficheiro (`<pasta da suite>/mobilar/objetos.json`) sem t
 | uso | onde a pessoa está para o usar | a faixa ao lado da cama; a cadeira afastada da secretária |
 | movimento | o que as partes móveis varrem | as portas do roupeiro |
 | manutenção | acesso para limpar, reparar | (fases seguintes) |
-| acessibilidade | aproximação e manobra do perfil escolhido | círculo de rotação |
+| acessibilidade | aproximação e manobra do perfil escolhido; **folgas** que têm de ficar livres mas onde ninguém precisa de chegar | círculo de rotação; os 21 cm de cada lado da sanita (0.679) |
+
+Um envelope da frente ou das costas pode ser **mais largo ou mais estreito** que o objeto (`wider`) e **deslocado**
+ao longo dele (`shift`) — 0.679: a frente da sanita tem 80 cm para uma louça de 38; da banheira de 1,70 m só 90 cm
+têm de estar livres, numa ponta ou a meio (três modos de uso).
 
 Zonas do compartimento tratadas como envelopes: **varrimento da porta**, **aproximação da porta**, **frente da
 janela**, **corredor obrigatório**, **zona proibida**.
@@ -146,7 +151,10 @@ visão é tomada antes de a mesa de jantar procurar o meio da sala. Se a relaç�
 **não é posta** (motivo «relação») e é dita; nunca fica de lado. Sem a outra peça no compartimento, é colocada como
 qualquer outra.
 
-Programas de origem: **sala de estar** (0.678: sofá de 3 ou de 2 lugares com ou sem mesa de centro; móvel de TV
+Programas de origem: **casa de banho** (0.679: banheira — ou base de duche quando não cabe —, sanita, lavatório,
+bidé opcional ao lado da sanita, relação `at`), **instalação sanitária de serviço** (0.679: sanita e lavatório, ou
+lava-mãos quando o lavatório não cabe; é a dos compartimentos com menos de 2,5 m² ou chamados «lavabo», «serviço»,
+«social»; «banho», «suite» pedem a casa de banho), **sala de estar** (0.678: sofá de 3 ou de 2 lugares com ou sem mesa de centro; móvel de TV
 recomendado, em frente ao sofá; poltrona, estante e planta opcionais), **sala de jantar** (0.678: mesa de 1,80 m com
 6 cadeiras, de 1,20 m com 4, ou de 1,20 m encostada à parede com 4; planta opcional — só até 30 m²: maior é um
 refeitório, ainda sem programa), **sala de estar e jantar** (0.678: as duas; escolhida quando o nome o diz —
@@ -179,7 +187,10 @@ Com a chave de um programa de origem, toma o lugar dele; com `match`, é o dos c
 dessas palavras no nome; com chave nova e sem `match`, passa a ser o programa dessa função (assim se dá programa a
 uma função que o programa ainda não tem). Uma entrada errada (objeto que não existe, largura fora da família) é
 dita no resultado e fica de fora; as outras valem. Preferências de lugar (`prefs`): `not_door_wall`, `away_door`,
-`near_door`, `centred`, `corner`, `not_window_wall`, `near_window`, `long_wall`.
+`near_door`, `centred`, `corner`, `not_window_wall`, `near_window`, `long_wall` e, desde a 0.679, `wet_wall` (na
+parede onde já há louças — uma só prumada; senão, quanto mais perto delas melhor) e `out_of_sight` (fora da faixa
+que se vê pela porta aberta — a sanita). Uma peça pode pedir um modo de uso (`"mode"`: a base de duche em que se
+entra pela frente, pela esquerda, pela direita).
 
 ## 7. Distribuição (`core/furnish/layout.py`)
 
@@ -212,6 +223,15 @@ secretária junto à luz…), opcionais colocadas e, desde a 0.678, **relações
 o que está em frente a outra peça). Os objetivos («Equilíbrio», «Circulação mais larga», «Mais área livre» — este sem os
 opcionais) mudam os pesos. Uma pontuação alta **não é uma certificação**.
 
+### Quando o programa não cabe todo (0.679)
+
+Primeiro procura-se uma solução com **tudo** o que o programa pede, com todas as alternativas de cada peça (uma
+banheira que não deixa lugar à sanita dá lugar à base de duche antes de se desistir da sanita). Se não houver,
+deixa-se de fora **uma** das peças pedidas, da última para a primeira (o lavatório antes da sanita, o roupeiro
+antes da cama), e procura-se outra vez; depois duas, e assim por diante. Fica a solução com mais peças do programa
+e, com as mesmas, a que guarda as primeiras. Entre as soluções com as mesmas peças ganha a que tem a alternativa
+preferida de cada uma (a maior), pela ordem do programa; só depois entra a pontuação.
+
 ### Sem solução
 
 O resultado diz o que não coube e porquê (quantas posições foram experimentadas e o que as eliminou: fora do
@@ -236,14 +256,15 @@ Nunca é apagado nem substituído mobiliário manual.
 | Comando | O que faz | Estado |
 |---|---|---|
 | `doc.furnish.check` | Verifica o mobiliário que existe: colisões físicas e funcionais, portas, janelas, percursos com largura, manobra. Não altera nada | Testada (0.677) |
-| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678) |
+| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679) |
 | `doc.furnish.clear` | Tira o mobiliário automático intacto | Testada (0.677) |
 
 Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
-compartimentos** (Onde · Quartos · Preferir · Passagens para), **Verificar circulação e colisões**, **Tirar o
-mobiliário automático**. As categorias AutoSanitary, AutoKitchen, AutoEquipment, AutoLandscape, AutoParking,
-AutoFunctional e AutoOptimize do pedido ainda não têm comandos e por isso **não aparecem** — não há botões sem
-função.
+compartimentos** (Onde · Quartos · Banho · Preferir · Passagens para), **Equipar as instalações sanitárias** (0.679 —
+o AutoSanitary do pedido: o mesmo comando, só para as instalações sanitárias; Onde · Banho · Passagens para),
+**Verificar circulação e colisões**, **Tirar o mobiliário automático**. As categorias AutoKitchen, AutoEquipment,
+AutoLandscape, AutoParking, AutoFunctional e AutoOptimize do pedido ainda não têm comandos e por isso **não
+aparecem** — não há botões sem função.
 
 O resultado de «Mobilar» diz, por compartimento: o programa escolhido e porquê (nome, área, pedido), o que foi
 posto, a passagem mais apertada, a área livre, a pontuação com os seus critérios, o que não teve lugar e porquê,
@@ -262,7 +283,7 @@ ajustáveis por ficheiro.
 | 1 | Fundação geométrica: objetos inteligentes, envelopes, compartimento, aberturas, colisões | **Testada (0.677)** |
 | 2 | Circulação: área percorrível, alcance, larguras, manobra | **Testada (0.677)** |
 | 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Testada** — quartos (casal, individual) e escritório com secretária (0.677); salas de estar, de jantar e de estar e jantar (0.678). Limites no §12 |
-| 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | Planeada |
+| 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | **Em desenvolvimento** — instalações sanitárias testadas (0.679); cozinhas por fazer |
 | 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada, 3 objetivos e alternativas calculadas já existem (0.677); falta mostrar e escolher as alternativas na janela e o cadeado de um objeto |
 | 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
 | 7 | Paisagismo (AutoLandscape) — precisa de dados botânicos verificados; nenhum é inventado | Planeada |
@@ -272,12 +293,23 @@ ajustáveis por ficheiro.
 
 ## 12. Limitações conhecidas
 
-Na 0.678.0:
+Na 0.679.0:
 
-- **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar e escritórios.** Cozinhas,
-  instalações sanitárias, refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
+- **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar, escritórios e instalações
+  sanitárias.** Cozinhas, refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
   resultado («função ainda sem programa») e não são mobiladas. O utilizador pode descrever um programa num
   ficheiro (§6).
+- **Instalações sanitárias**: as louças são as do programa, de medida fixa — uma banheira (1,70 × 0,75 m), uma
+  base de duche (0,80 × 0,80 m), um lavatório (0,60 × 0,45 m), um lava-mãos (0,45 × 0,32 m); não há bases de
+  duche retangulares, banheiras menores, lavatórios duplos nem móveis de lavatório. Com as folgas propostas (70 cm
+  à frente), a casa de banho mínima corrente de 1,70 × 2,10 m leva base de duche e não banheira. **Num lavabo de
+  1,00 m de largura com a porta a abrir para dentro o lava-mãos não cabe** — é dito. O programa **não sabe onde
+  está a prumada** nem a casa de banho do piso de baixo: junta as louças numa parede, não as alinha com as de
+  outro piso. A base de duche conta como obstáculo à passagem (não se atravessa). **Não é uma verificação de
+  acessibilidade**: o perfil «Cadeira de rodas» pede as larguras e o círculo de manobra, não as barras, as alturas
+  nem a zona de transferência — isso continua no Verificador.
+- Mudar o campo «Banho» (banheira ↔ duche) pode arrumar de novo as outras louças automáticas à volta; as que
+  moveu ou pôs à mão ficam.
 - **Sala de estar**: o sofá fica sempre encostado a uma parede (não é posto no meio da sala a dividir zonas) e o
   móvel de TV precisa de **parede em frente ao sofá** entre 1,80 m e 4,50 m — sem ela não é posto, e é dito. Não
   há sofás de canto na biblioteca. A poltrona só é experimentada nos dois topos da mesa de centro.

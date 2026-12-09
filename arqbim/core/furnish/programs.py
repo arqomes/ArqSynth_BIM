@@ -6,6 +6,7 @@ programme asks for it: it is not a rule of law.
 A unit's frame is its pieces' own: x across, y from its front (−) to its back (+), its origin the middle of what
 its pieces cover."""
 
+import dataclasses
 import math
 from dataclasses import dataclass
 
@@ -28,8 +29,11 @@ VIEW_WIDTH = 1.00               # m: the strip between them kept clear (nothing 
 ARMCHAIR_GAP = 0.45             # m: between an armchair and the coffee table it is turned to
 COMMON_FROM = 18.0              # m²: a living room this large, in a home with no dining room, has the dining table too
 DINING_MOST = 30.0              # m²: a dining room larger than this is not a home's (a canteen: no programme yet)
+# (0.679) bathrooms
+BESIDE = 0.25                   # m: between a WC and the bidet beside it
+SERVICE_UNDER = 2.5             # m²: a sanitary room smaller than this has a WC and a washbasin only
 RELATIONS = ("facing", "at")
-PREFS = ("not_door_wall", "away_door", "near_door", "centred", "corner", "not_window_wall", "near_window",
+PREFS = ("wet_wall", "out_of_sight", "not_door_wall", "away_door", "near_door", "centred", "corner", "not_window_wall", "near_window",
          "long_wall")
 
 
@@ -161,10 +165,32 @@ def desk(library, prefs=()):
                     names=("Secretária com cadeira", "Desk with its chair"))
 
 
-def single(library, key, prefs=(), wall=None):
+def single(library, key, prefs=(), wall=None, mode=0):
+    """One piece. `mode`: which of its ways of use (a shower tray got into from its front, its left, its right)."""
     obj = library.get(key)
-    return _centred(key, [Part(key, key)], library, prefs=tuple(prefs), names=obj.names,
-                    wall=wall or obj.wall)
+    return _centred(key if not mode else "{}~{}".format(key, mode), [Part(key, key, mode=mode)], library,
+                    prefs=tuple(prefs), names=obj.names, wall=wall or obj.wall)
+
+
+def beside_spots(library, anchor="sanita", key="bide", gap=None):
+    """(0.679) Where a piece stands beside another, their backs in line (a bidet beside a WC), in the other's
+    frame: at its left, at its right."""
+    a, b = library.get(anchor), library.get(key)
+    x = a.size[0] / 2.0 + (BESIDE if gap is None else gap) + b.size[0] / 2.0
+    y = a.size[1] / 2.0 - b.size[1] / 2.0
+    return ((-x, y, 0.0), (x, y, 0.0))
+
+
+def narrowed(programme, category, objects):
+    """A programme with the alternatives of its needs of a category kept to those of these objects (a bathroom
+    with a shower only): the same programme when that leaves a need with none."""
+    needs = []
+    for need in programme.needs:
+        if need.category == category:
+            units = tuple(u for u in need.units if u.parts and u.parts[0].obj in objects)
+            need = dataclasses.replace(need, units=units) if units else need
+        needs.append(need)
+    return dataclasses.replace(programme, needs=tuple(needs))
 
 
 def sofa(library, key, table=True, prefs=()):
@@ -253,6 +279,11 @@ _SHELF = (("corner", 0.8), ("not_window_wall", 0.6))
 _SOFA = (("long_wall", 0.8), ("not_door_wall", 0.8), ("centred", 0.5), ("away_door", 0.4), ("not_window_wall", 0.3))
 _PLANT = (("corner", 1.0), ("near_window", 0.6))
 _TABLE_WALL = (("not_door_wall", 1.0), ("centred", 0.5), ("near_window", 0.3))
+# (0.679) a bathroom: the bath or the shower at the far end, in a corner; the WC out of the door's sight; the basin
+# the first thing reached; all of them on one wall when they fit (one stack of pipes)
+_BATHING = (("corner", 1.0), ("away_door", 0.8), ("not_door_wall", 0.4))
+_WC = (("out_of_sight", 1.0), ("wet_wall", 0.8), ("away_door", 0.3))
+_BASIN = (("wet_wall", 0.8), ("near_door", 0.6), ("not_window_wall", 0.5))
 
 
 def own(library=None):
@@ -282,7 +313,25 @@ def own(library=None):
     table = Need("mesa", "programme", "dining_table",
                  (dining(lib, "mesa_jantar_6"), dining(lib, "mesa_jantar_4", ends=False),
                   dining(lib, "mesa_jantar_4", wall=True, prefs=_TABLE_WALL)), ("Mesa de jantar", "Dining table"))
+    # (0.679) the bathroom: where one washes (a bath; a shower tray when it does not fit), the WC, the washbasin,
+    # a bidet beside the WC when there is room; a small sanitary room: the WC and the washbasin (a hand basin when
+    # that is what fits)
+    bathing = Need("banho", "programme", "bathing",
+                   (single(lib, "banheira", _BATHING, mode=0), single(lib, "banheira", _BATHING, mode=1),
+                    single(lib, "banheira", _BATHING, mode=2), single(lib, "base_duche", _BATHING, mode=0),
+                    single(lib, "base_duche", _BATHING, mode=1), single(lib, "base_duche", _BATHING, mode=2)),
+                   ("Banheira ou base de duche", "Bath or shower"))
+    wc = Need("sanita", "programme", "wc", (single(lib, "sanita", _WC),), ("Sanita", "WC"))
+    basin = Need("lavatorio", "programme", "basin", (single(lib, "lavatorio", _BASIN),), ("Lavatório", "Washbasin"))
+    # (in the small one a hand basin where the washbasin does not fit; in a bathroom it is the bath that gives way)
+    small = Need("lavatorio", "programme", "basin",
+                 (single(lib, "lavatorio", _BASIN), single(lib, "lava_maos", _BASIN)),
+                 ("Lavatório ou lava-mãos", "Washbasin or hand basin"))
+    bidet = Need("bide", "optional", "bidet", (single(lib, "bide"),), ("Bidé", "Bidet"),
+                 (Relation("at", "wc", spots=beside_spots(lib)),))
     found = (
+        Programme("is_banho", ("Casa de banho", "Bathroom"), "sanitario", (bathing, wc, basin, bidet)),
+        Programme("is_servico", ("Instalação sanitária de serviço", "Cloakroom"), "sanitario", (wc, small)),
         Programme("sala_estar", ("Sala de estar", "Living room"), "estar", (seat, tv, armchair, books, plant)),
         Programme("sala_comum", ("Sala de estar e jantar", "Living and dining room"), "estar",
                   (seat, table, tv, armchair, books, plant)),
@@ -305,7 +354,10 @@ def own(library=None):
 _DOUBLE_WORDS = ("casal", "suite", "suíte", "principal", "master", "double")
 _SINGLE_WORDS = ("individual", "solteiro", "single", "criança", "crianca", "filho", "filha", "hóspede", "hospede")
 _DINING_WORDS = ("jantar", "refeiç", "refeic", "comum", "dining")
-_RULED = ("quarto_casal", "quarto_individual", "sala_estar", "sala_comum", "sala_jantar")   # (chosen by the rules here)
+_SERVICE_WORDS = ("lavabo", "serviço", "servico", "social", "visitas", "cloak")
+_BATH_WORDS = ("banho", "suite", "suíte", "completa", "bath")
+_RULED = ("quarto_casal", "quarto_individual", "sala_estar", "sala_comum", "sala_jantar", "is_banho",
+          "is_servico")                                 # (chosen by the rules here)
 
 
 def for_room(use, name="", area=0.0, bedroom="auto", programmes=None, dining_elsewhere=False):
@@ -342,6 +394,13 @@ def for_room(use, name="", area=0.0, bedroom="auto", programmes=None, dining_els
             return found["sala_estar"], "use"
     if use == "refeicoes" and area <= DINING_MOST + 1e-9 and "sala_jantar" in found:
         return found["sala_jantar"], "use"
+    if use == "sanitario" and "is_banho" in found and "is_servico" in found:
+        # (0.679) by its name (lavabo, serviço; banho, suite), else by its area: a small one has no bath or shower
+        if any(w in words for w in _SERVICE_WORDS):
+            return found["is_servico"], "name"
+        if any(w in words for w in _BATH_WORDS):
+            return found["is_banho"], "name"
+        return found["is_servico" if area < SERVICE_UNDER - 1e-9 else "is_banho"], "area"
     return None, "none"
 
 
@@ -386,7 +445,7 @@ def _unit_of(raw, library):
             raise ValueError("tables must be both, left, right or none")
         return bed(library, key, tables, raw.get("use"), prefs)
     if kind == "single":
-        return single(library, key, prefs, raw.get("wall"))
+        return single(library, key, prefs, raw.get("wall"), int(raw.get("mode") or 0))
     raise ValueError("unknown kind of unit: {!r}".format(kind))
 
 

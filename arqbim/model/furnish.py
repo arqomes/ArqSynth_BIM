@@ -92,12 +92,21 @@ def _piece(doc, obj, known):
     across, its front towards −y) — or None: not one of the program's pieces."""
     ifc = doc.ifc
     e = ifc.by_guid(obj.id)
-    if e is None or obj.ifc_class != "IfcFurniture":
+    if e is None or obj.ifc_class not in ("IfcFurniture", "IfcSanitaryTerminal"):
         return None
     params = ifc._params(e)
     m = ifc.placement(obj.id)
     x_dir = np.asarray(m[:3, 0], dtype=float)
     angle = math.degrees(math.atan2(x_dir[1], x_dir[0])) % 360.0
+    if obj.ifc_class == "IfcSanitaryTerminal":
+        # (0.679) a sanitary fixture of the program's: its origin the middle of its back, its body towards its
+        # +y — half a turn from the loose pieces', as a cabinet
+        found = known.of_piece("fixture", params.get("Louca")) if ifc.kind_of(obj.id) == "fixture" else None
+        if found is None:
+            return None
+        w, d, h = found.size
+        centre = np.asarray(m[:3, 3], dtype=float) + np.cross((0.0, 0.0, 1.0), x_dir) * d / 2.0
+        return found.key, float(centre[0]), float(centre[1]), (angle + 180.0) % 360.0, (w, d, h)
     if params.get("Elemento") == "loose" and params.get("Peca") in core_loose.PIECES:
         found = known.of_piece("loose", params["Peca"])
         if found is None:
@@ -306,6 +315,12 @@ def _make(ifc, piece, level, storey, language):
         name = "{} {}".format(t("elem.cabinet." + cabinet.kind),
                               sum(1 for c in ifc.cabinets().values() if c.kind == cabinet.kind) + 1)
         element = ifc.add_cabinet(back, (angle + 180.0) % 360.0, cabinet, name, language, storey=storey)
+    elif obj.maker == "fixture":
+        a = math.radians(angle)
+        back = np.array((x - math.sin(a) * d / 2.0, y + math.cos(a) * d / 2.0, level))
+        from ..i18n import t
+        name = "{} {}".format(t("elem.fixture." + obj.piece), ifc.count("IfcSanitaryTerminal") + 1)
+        element = ifc.add_fixture(back, (angle + 180.0) % 360.0, obj.piece, name, storey=storey)
     else:
         label = core_loose.PIECES[obj.piece][2][0 if language == "pt" else 1]
         n = sum(1 for e in ifc.file.by_type("IfcFurniture") if ifc._params(e).get("Peca") == obj.piece) + 1

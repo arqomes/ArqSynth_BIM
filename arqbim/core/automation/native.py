@@ -43,6 +43,11 @@ _AIM = {"type": "string", "enum": ["balanced", "circulation", "free"], "default"
         "labels": {"balanced": ("Equilíbrio", "Balance"),
                    "circulation": ("Circulação mais larga", "Wider ways"),
                    "free": ("Mais área livre (só o essencial)", "More free floor (the essential only)")}}
+_BATH = {"type": "string", "enum": ["auto", "banheira", "duche"], "default": "auto",
+         "title": ("Banho", "Bathing"),
+         "labels": {"auto": ("Banheira se couber, senão duche", "A bath if it fits, else a shower"),
+                    "banheira": ("Só banheira", "A bath only"),
+                    "duche": ("Só base de duche", "A shower only")}}
 _BEDROOM = {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto",
             "title": ("Quartos", "Bedrooms"),
             "labels": {"auto": ("Pelo nome e pela área", "By name and area"),
@@ -74,17 +79,35 @@ _FLOWS = (
       "roupeiro; sofá com mesa de centro, móvel de TV em frente e poltrona; mesa de jantar com cadeiras; secretária "
       "—, deixando livres o espaço de uso de cada peça, as portas, as janelas e as passagens. O que colocou ou "
       "moveu à mão fica e conta. Correr outra vez não duplica. As medidas são recomendações ergonómicas, não "
-      "exigências legais. Outras funções (cozinha, instalação sanitária) ainda não têm programa: são ditas no "
-      "resultado, não mobiladas.",
+      "exigências legais. As instalações sanitárias recebem as louças (banheira ou base de duche, sanita, "
+      "lavatório, bidé). Outras funções (cozinha…) ainda não têm programa: são ditas no resultado, não mobiladas.",
       "Places in each bedroom, living or dining room and home office the furniture of its programme — bed, bedside "
       "tables and wardrobe; sofa with its coffee table, the TV unit in front of it and an armchair; dining table "
       "with its chairs; desk —, keeping free each piece's use space, the doors, the windows and the ways through. "
       "What you placed or moved by hand stays and counts. Run again, nothing is doubled. The measures are ergonomic "
-      "recommendations, not legal requirements. Other uses (kitchen, bathroom) have no programme yet: they are "
-      "said in the result, not furnished."),
-     "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "aim": _AIM, "who": _WHO},
+      "recommendations, not legal requirements. The bathrooms get their fixtures (a bath or a shower tray, a WC, a "
+      "washbasin, a bidet). Other uses (kitchen…) have no programme yet: they are said in the result, not "
+      "furnished."),
+     "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "bath": _BATH, "aim": _AIM, "who": _WHO},
      _by_where("mobilar", "doc.furnish.rooms",
-               {"objective": {"$input": "aim"}, "profile": {"$input": "who"}, "bedroom": {"$input": "bedroom"}})),
+               {"objective": {"$input": "aim"}, "profile": {"$input": "who"}, "bedroom": {"$input": "bedroom"},
+                "bath": {"$input": "bath"}})),
+    ("equipar_sanitarios", ("Equipar as instalações sanitárias", "Fit out the bathrooms"),
+     ("Só as instalações sanitárias: põe em cada uma as louças do seu programa — banheira (ou base de duche, quando "
+      "a banheira não cabe), sanita, lavatório e, havendo lugar, bidé ao lado da sanita; nas pequenas (menos de "
+      "2,5 m², ou chamadas «lavabo», «serviço»), sanita e lavatório. São as louças do programa, com as ligações de "
+      "água e esgoto: depois pode usar «Ligar à rede». Ficam livres a frente de cada louça, as folgas ao lado da "
+      "sanita, as portas e as passagens; a sanita fica, se puder, fora da vista da porta, e as louças na mesma "
+      "parede. As medidas são recomendações, não exigências legais.",
+      "The bathrooms only: each gets the fixtures of its programme — a bath (or a shower tray, when the bath does "
+      "not fit), a WC, a washbasin and, with room for it, a bidet beside the WC; the small ones (under 2.5 m², or "
+      "called «lavabo», «serviço»), a WC and a washbasin. They are the program's fixtures, with their water and "
+      "drain connections: «Ligar à rede» can follow. The front of each fixture, the clearances beside the WC, the "
+      "doors and the ways stay free; the WC is kept out of the door's sight when it can be, and the fixtures on one "
+      "wall. The measures are recommendations, not legal requirements."),
+     "furnishing", {"where": _WHERE, "bath": _BATH, "who": _WHO},
+     _by_where("equipar", "doc.furnish.rooms",
+               {"profile": {"$input": "who"}, "bath": {"$input": "bath"}, "uses": ["sanitario"]})),
     ("verificar_mobiliario", ("Verificar circulação e colisões", "Check ways and collisions"),
      ("Vê o mobiliário que está em cada compartimento, seja de quem for: peças sobrepostas, no caminho de uma porta "
       "ou a tapar uma janela, peças sem espaço para serem usadas, sítios onde não se chega com a largura pedida. "

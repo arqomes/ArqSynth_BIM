@@ -519,7 +519,24 @@ Salas (0.678):
 | Mesas experimentadas | da maior para a menor | 1,80 × 0,90 m com 6 cadeiras; 1,20 × 0,80 m com 4; 1,20 × 0,80 m encostada, com 4 |
 | Preferências de lugar | sofá: parede maior, fora da parede da porta, centrado, longe da porta, fora da parede da janela; planta: ao canto, perto da janela; móvel de TV recomendado; poltrona, estante e planta opcionais |
 
+Instalações sanitárias (0.679):
+
+| Valor | O que é | Proposta |
+|---|---|---|
+| Frente de uma louça | onde se está para a usar (é a profundidade da zona livre que o programa já desenhava a tracejado) | 0,70 m |
+| Largura da frente | sanita e bidé | 0,80 m centrados na louça; lavatório e lava-mãos: a largura da própria louça |
+| Folga lateral da sanita e do bidé | livre de cada lado (o eixo a 0,40 m de uma parede ou de outra louça) | 0,21 m |
+| Sanita — bidé | entre as duas louças, lado a lado, costas alinhadas | 0,25 m |
+| Entrada da banheira | parte do comprimento que tem de estar livre à frente (numa ponta ou a meio) | 0,90 m (× 0,70 m) |
+| Entrada da base de duche | pela frente ou por um dos lados | 0,80 × 0,70 m |
+| Instalação de serviço | área abaixo da qual só leva sanita e lavatório (quando o nome não diz) | 2,5 m² |
+| Lava-mãos (louça nova) | medidas; caudal de água e descarga para as redes | 0,45 × 0,32 × 0,85 m; os de um lavatório (0,10 l/s; 30 l/min, ramal de 40 mm) |
+| Ordem do programa | o que se deixa de fora primeiro quando não cabe tudo | casa de banho: bidé (opcional), lavatório, sanita, banho; a banheira dá lugar à base de duche antes de se desistir de uma louça |
+| Preferências de lugar | banho: ao canto, longe da porta; sanita: fora da vista da porta, na parede das outras louças; lavatório: na parede das outras louças, perto da porta, fora da parede da janela; bidé opcional |
+
 Por confirmar com o dono: se estes espaços são os que usa; se o perfil «Cadeira de rodas» deve seguir os valores
 das normas de acessibilidade em vigor (hoje são valores correntes, **não verificados contra a norma** — o programa
 não declara conformidade); a área a partir da qual um quarto é de casal; e, nas salas, as distâncias ao móvel de
-TV e a área a partir da qual a sala de estar recebe a mesa de jantar.
+TV e a área a partir da qual a sala de estar recebe a mesa de jantar; nas instalações sanitárias, os 0,70 m à frente
+das louças (com 0,60 m a banheira já cabe na casa de banho de 1,70 × 2,10 m), se o bidé deve ser pedido ou
+opcional, e os valores do lava-mãos para as redes.

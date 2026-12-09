@@ -9,7 +9,7 @@ import copy
 import json
 from dataclasses import dataclass, field
 
-from .envelopes import MOVE, SIDES, USE, Envelope
+from .envelopes import ACCESS, MOVE, SIDES, USE, Envelope
 
 WALL = ("back", "free")         # its back against a wall | anywhere
 
@@ -17,7 +17,7 @@ WALL = ("back", "free")         # its back against a wall | anywhere
 @dataclass(frozen=True)
 class SmartObject:
     key: str                    # its identifier, kept (the loose piece's key; "roupeiro")
-    maker: str                  # "loose" (core/loose_furniture) | "cabinet" (core/cabinets)
+    maker: str                  # "loose" (core/loose_furniture) | "cabinet" (core/cabinets) | "fixture" (ifc/sanitary)
     piece: str                  # the maker's own key ("cama_casal"; "wardrobe")
     category: str               # "bed", "bedside", "wardrobe", "desk", "seat", "shelf", "sofa", "table"…
     names: tuple                # (pt, en)
@@ -56,6 +56,32 @@ SHELF_FRONT = 0.60
 SOFA_FRONT = 0.45               # m: the legs of who sits
 TABLE_ROUND = 0.60              # m: round a dining table, its chairs pulled out
 SEAT_UNDER = 0.30               # m: how far a chair goes under the edge of a table or a desk
+# (0.679) sanitary fixtures — the program's own (ifc/sanitary.FIXTURES: their sizes and the free zone drawn dashed
+# in front of each, 0,80 × 0,70 m; tests/test_furnish_doc.py holds the two together)
+FIXTURE_FRONT = 0.70            # m: in front of a fixture, where one stands to use it
+FIXTURE_ZONE = 0.80             # m: …and how wide, centred on it (a WC, a bidet: one sits; a washbasin: its own width)
+WC_SIDE = 0.21                  # m: kept clear at each side of a WC or a bidet (its axis 0,40 m from a wall or a fixture)
+BATH_ACCESS = 0.90              # m: of a bath's length, what is kept free in front of it to get in (an end, or its middle)
+WET = ("wc", "basin", "bidet", "bathing")     # the categories with water: they like one wall (one stack of pipes)
+
+
+def _fixture(width, sides=False):
+    """A fixture's front, where one stands; a WC's and a bidet's as wide as who sits, and a clearance at each side —
+    kept clear (ACCESS), not a place one must get to: with a bidet beside a WC nobody stands between them."""
+    if not sides:
+        return (Envelope(USE, "front", FIXTURE_FRONT, label="frente"),)
+    front = Envelope(USE, "front", FIXTURE_FRONT, label="frente", wider=max((FIXTURE_ZONE - width) / 2.0, 0.0))
+    return (front,) + tuple(Envelope(ACCESS, s, WC_SIDE, label="folga") for s in ("left", "right"))
+
+
+def _bath(width):
+    """A bath is got into from BATH_ACCESS of its front: an end, the other, or its middle."""
+    less = (BATH_ACCESS - width) / 2.0
+    return tuple((Envelope(USE, "front", FIXTURE_FRONT, label="entrada", wider=less, shift=k * less),)
+                 for k in (1.0, -1.0, 0.0))
+
+
+_SHOWER = tuple((Envelope(USE, side, FIXTURE_FRONT, label="entrada"),) for side in ("front", "left", "right"))
 
 _FOOT = Envelope(USE, "front", FOOT_OF_BED, soft=True, label="pés")
 # (0.678) a dining table: its chairs pulled out all round — or, its back against a wall, on the three other sides
@@ -98,6 +124,19 @@ _OWN = (
                 uses=("refeicoes", "estar"), wall="free", modes=_TABLE, under=SEAT_UNDER),
     SmartObject("planta", "loose", "planta", "plant", ("Planta em vaso", "Potted plant"), (0.45, 0.45, 1.20),
                 wall="free"),
+    # (0.679) the sanitary fixtures: the program's own, with their connections (drain, cold and hot water)
+    SmartObject("banheira", "fixture", "bath", "bathing", ("Banheira", "Bath"), (1.70, 0.75, 0.55),
+                uses=("sanitario",), modes=_bath(1.70)),
+    SmartObject("base_duche", "fixture", "shower", "bathing", ("Base de duche", "Shower tray"), (0.80, 0.80, 0.05),
+                uses=("sanitario",), modes=_SHOWER),
+    SmartObject("sanita", "fixture", "wc", "wc", ("Sanita", "WC"), (0.38, 0.70, 0.80),
+                uses=("sanitario",), modes=(_fixture(0.38, sides=True),)),
+    SmartObject("lavatorio", "fixture", "basin", "basin", ("Lavatório", "Washbasin"), (0.60, 0.45, 0.85),
+                uses=("sanitario",), modes=(_fixture(0.60),)),
+    SmartObject("lava_maos", "fixture", "hand_basin", "basin", ("Lava-mãos", "Hand basin"), (0.45, 0.32, 0.85),
+                uses=("sanitario",), modes=(_fixture(0.45),)),
+    SmartObject("bide", "fixture", "bidet", "bidet", ("Bidé", "Bidet"), (0.38, 0.55, 0.40),
+                uses=("sanitario",), modes=(_fixture(0.38, sides=True),)),
 )
 
 
@@ -146,7 +185,7 @@ def _envelope(data):
     if kind not in (USE, MOVE, "maintenance", "access") or side not in SIDES or not 0.0 < depth <= 5.0:
         raise ValueError("envelope inválido: {}".format(data))
     return Envelope(kind, side, depth, float(data.get("trim") or 0.0), bool(data.get("soft")),
-                    str(data.get("label") or ""))
+                    str(data.get("label") or ""), float(data.get("wider") or 0.0), float(data.get("shift") or 0.0))
 
 
 def from_dict(data, base=None):
@@ -177,7 +216,7 @@ def from_dict(data, base=None):
     missing = [f for f in ("maker", "piece", "category", "names", "size") if f not in got]
     if missing:
         raise ValueError("{}: falta {}".format(got["key"], ", ".join(missing)))
-    if got["maker"] not in ("loose", "cabinet") or got.get("wall", "back") not in WALL:
+    if got["maker"] not in ("loose", "cabinet", "fixture") or got.get("wall", "back") not in WALL:
         raise ValueError("{}: «maker» ou «wall» desconhecido".format(got["key"]))
     if len(got["size"]) != 3 or not all(0.05 <= v <= 6.0 for v in got["size"]):
         raise ValueError("{}: dimensões fora do que é um móvel".format(got["key"]))

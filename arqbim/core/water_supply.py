@@ -11,8 +11,8 @@ a building's network — pure numbers, no model:
 VALUES TO CONFIRM against the published text (written from memory, 2026-11-16) — kept here as data."""
 
 # fixture kind (ifc/sanitary.FIXTURES, the appliances) -> l/s of cold (and of hot) water
-FLOWS = {"wc": 0.10, "basin": 0.10, "bidet": 0.10, "shower": 0.15, "bath": 0.25, "kitchen_sink": 0.20,
-         "washing_machine": 0.20, "dishwasher": 0.15}
+FLOWS = {"wc": 0.10, "basin": 0.10, "hand_basin": 0.10, "bidet": 0.10, "shower": 0.15, "bath": 0.25,
+         "kitchen_sink": 0.20, "washing_machine": 0.20, "dishwasher": 0.15}
 FLOW_ELSE = 0.15
 # (0.633) the pressure at a fixture (kPa): the least and the most the regulation allows (DR 23/95, art. 87.º: 50 to
 # 600 kPa; 150 to 300 recommended) — to confirm

@@ -118,13 +118,64 @@ def _nearest(points, x, y):
     return min((math.hypot(px - x, py - y) for px, py in points), default=None)
 
 
-def place_score(scene, thing, side, width):
+def _sights(scene):
+    """What is seen straight through each door, standing at it: a strip as wide as the door, across the room."""
+    found = getattr(scene, "_sights", None)
+    if found is None:
+        from shapely.geometry import Polygon
+        found = []
+        for o in scene.room.doors():
+            mid = ((o.a[0] + o.b[0]) / 2.0, (o.a[1] + o.b[1]) / 2.0)
+            side = next((s for s in scene.sides if _on_side(scene, s, [mid])), None)
+            if side is None:
+                continue
+            n = side.inward * scene.diagonal
+            strip = Polygon([o.a, o.b, (o.b[0] + n[0], o.b[1] + n[1]), (o.a[0] + n[0], o.a[1] + n[1])])
+            if strip.is_valid and strip.area > 1e-6:
+                found.append(strip.intersection(scene.floor))
+        scene._sights = found
+    return found
+
+
+def _wet(scene, standing):
+    """The footprints of what has water among what stands (objects.WET): the fixtures a new one likes to be by."""
+    from . import objects as objs
+    out = []
+    for s in standing:
+        if s.unit is not None:
+            out += [poly for (poly, _h, _l, _n), (_p, obj, _at, _a, _sz) in
+                    zip(s.bodies, s.unit.places(scene.library, s.x, s.y, s.angle)) if obj.category in objs.WET]
+        elif s.item is not None and s.item.piece:
+            obj = scene.library.get(s.item.piece)
+            if obj is not None and obj.category in objs.WET:
+                out += [b[0] for b in s.bodies]
+    return out
+
+
+def place_score(scene, thing, side, width, standing=()):
     """How good a place is for a unit, by what its programme prefers: (0…1, [(preference, value, weight)])."""
     why = []
     longest = max((s.length for s in scene.sides), default=1.0)
     for name, weight in thing.unit.prefs:
         value = 0.5
-        if name == "not_door_wall" and side is not None:
+        if name == "wet_wall" and side is not None:
+            # (0.679) on the wall the other fixtures are on: 1; else the nearer to them the better, up to a half
+            wet = _wet(scene, standing)
+            if wet:
+                from shapely.geometry import LineString
+                wall = LineString([tuple(side.p[:2]), tuple(side.q[:2])])
+                if any(poly.distance(wall) < 0.05 for poly in wet):
+                    value = 1.0
+                else:
+                    near = min(poly.distance(thing.hull) for poly in wet)
+                    value = 0.5 * (1.0 - min(near / (scene.diagonal * 0.6), 1.0))
+        elif name == "out_of_sight":
+            # (0.679) not what one sees through the open door: the share of it out of the door's sight
+            sights = _sights(scene)
+            if sights and thing.hull is not None and thing.hull.area > 1e-9:
+                seen = max(thing.hull.intersection(strip).area for strip in sights)
+                value = 1.0 - min(seen / thing.hull.area, 1.0)
+        elif name == "not_door_wall" and side is not None:
             value = 0.0 if _on_side(scene, side, scene.doors) else 1.0
         elif name == "not_window_wall" and side is not None:
             value = 0.0 if _on_side(scene, side, scene.lights) else 1.0
@@ -272,6 +323,10 @@ def candidates(scene, need, unit, standing, tally=None):
     spots = [(relation, anchor) for relation, anchor in spots if anchor is not None]
     facing = any(r.kind == "facing" and anchor_of(scene, standing, r.category) is not None
                  for r in getattr(need, "relations", ()) or ())
+    # (0.679) a WC's clearances at its sides are strips nobody stands in by design: not counted against its place
+    fixture = any(e.kind == envelopes.ACCESS and e.side in ("left", "right")
+                  for p in unit.parts if scene.library.get(p.obj) is not None
+                  for e in scene.library.get(p.obj).envelopes(p.mode))
     if spots:                                           # (0.678) by another piece: only at its spots
         for relation, (ax, ay, a_angle, _aw, _ad, _hull) in spots:
             c, s = math.cos(math.radians(a_angle)), math.sin(math.radians(a_angle))
@@ -292,10 +347,10 @@ def candidates(scene, need, unit, standing, tally=None):
                 if _refused(scene, need, thing, standing, width, depth, tally):
                     continue
                 related = thing.score
-                gaps = dead_gaps(scene, thing, standing, width, depth)
+                gaps = 0 if fixture else dead_gaps(scene, thing, standing, width, depth)
                 if gaps:
                     thing.soft.append((DEAD, "", float(gaps)))
-                thing.score, thing.why = place_score(scene, thing, side, width)
+                thing.score, thing.why = place_score(scene, thing, side, width, standing)
                 if facing:                              # (where its relation puts it counts most)
                     thing.score = 0.3 * thing.score + 0.7 * related
                     thing.why = thing.why + [("facing", round(related, 3), 0.7)]
@@ -511,14 +566,33 @@ def arrange(scene, programme, objective=DEFAULT_OBJECTIVE, keep=KEEP):
             needs.insert(first + 1, need)
     budget = [MOST_NODES]
     leaves = []
-    for relaxed in (False, True):
-        for beam in BEAMS:
-            leaves = _search(scene, needs, beam, relaxed, budget)
-            if leaves:
-                break
+    for beam in BEAMS:
+        leaves = _search(scene, needs, beam, False, budget)
         if leaves:
             break
     result.tried = MOST_NODES - budget[0]
+    if not leaves:
+        # (0.679) what the programme asks for does not all fit: the arrangement with the most of it, and of two
+        # with as much, the one that keeps what comes first in the programme (the WC before the washbasin) — the
+        # needs left out one at a time from the last, then two… each time with every alternative of the others
+        # (a bath that leaves no room for the WC gives way to a shower before the WC is given up)
+        from itertools import combinations
+        asked = [k for k, n in enumerate(needs) if n.role == "programme"]
+        for count in range(1, len(asked) + 1):
+            for out in sorted(combinations(asked, count), key=lambda c: tuple(-k for k in reversed(c))):
+                budget = [MOST_NODES // 2]
+                kept = [n for k, n in enumerate(needs) if k not in out]
+                for beam in BEAMS[:2]:
+                    leaves = _search(scene, kept, beam, False, budget)
+                    if leaves:
+                        break
+                result.tried += MOST_NODES // 2 - budget[0]
+                if leaves:
+                    left = [needs[k] for k in out]
+                    leaves = [(placed, left + skipped) for placed, skipped in leaves]
+                    break
+            if leaves:
+                break
     if not leaves:
         return result
     # what the programme asks for comes before any score, then what it recommends: an arrangement is not better
@@ -526,6 +600,15 @@ def arrange(scene, programme, objective=DEFAULT_OBJECTIVE, keep=KEEP):
     for role in ("programme", "recommended"):
         most = max(sum(1 for n in needs if n.role == role and n not in skipped) for _p, skipped in leaves)
         leaves = [(p, s) for p, s in leaves if sum(1 for n in needs if n.role == role and n not in s) == most]
+
+    # (0.679) …and of what the programme asks for, the preferred alternative of each, in the programme's order: a
+    # washbasin where one fits with the WC somewhere else, not a hand basin for the WC's first place
+    def rank(placed):
+        by = {id(s.need): s.unit for s in placed}
+        return tuple(next((k for k, u in enumerate(n.units) if u is by.get(id(n))), len(n.units))
+                     for n in needs if n.role == "programme")
+    first = min(rank(p) for p, _s in leaves)
+    leaves = [(p, s) for p, s in leaves if rank(p) == first]
     rough = []
     for placed, skipped in leaves:
         score, criteria, metrics = _criteria(scene, placed, skipped, needs, objective, False)

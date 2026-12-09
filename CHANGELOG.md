@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.679.0 — 2026-12-09
+
+- **AutoFurnishing: instalações sanitárias.** O programa passa a equipar as casas de banho com as **louças do
+  próprio programa** (as de Instalações ▸ Louça sanitária, com as ligações de água e esgoto — depois pode usar
+  «Ligar à rede»). Na aba **Automação** ▸ AutoFurnishing há uma automação nova, **Equipar as instalações
+  sanitárias** (só essas), e «Mobilar os compartimentos» também as trata.
+  - **Casa de banho** — banheira (ou **base de duche, quando a banheira não cabe**), sanita, lavatório e, havendo
+    lugar, bidé ao lado da sanita.
+  - **Instalação sanitária de serviço** (menos de 2,5 m², ou chamada «lavabo», «serviço», «social») — sanita e
+    lavatório; quando o lavatório não cabe, um **lava-mãos**.
+  - No campo novo **Banho** escolhe-se: banheira se couber (senão duche), só banheira, só base de duche.
+- **Cada louça tem o seu espaço de uso**: 70 cm livres à frente; na sanita e no bidé, 80 cm de largura e **21 cm
+  livres de cada lado** (o eixo a 40 cm de uma parede ou de outra louça); a banheira precisa de 90 cm do seu
+  comprimento livres para se entrar (numa ponta ou a meio); a base de duche, da frente ou de um dos lados.
+- **Regras próprias das casas de banho**: as louças ficam, se puderem, **na mesma parede** (uma só prumada); a
+  **sanita fora da vista da porta**; o lavatório perto da porta; a banheira ou o duche ao fundo, num canto.
+- **Louça nova: lava-mãos** (45 × 32 cm), também na ferramenta manual de louças sanitárias. Para as redes conta
+  como um lavatório (mesmo caudal e mesma descarga) — por confirmar.
+- **Quando não cabe tudo, fica o mais importante.** Se o programa de um compartimento não cabe inteiro, o programa
+  deixa de fora primeiro o que vem por último (o lavatório antes da sanita, o roupeiro antes da cama), experimenta
+  todas as alternativas das outras peças antes de desistir de uma, e diz o que ficou sem lugar e porquê. Vale para
+  todos os compartimentos.
+- Entre as soluções encontradas, ganha a que tem as peças maiores do programa (um lavatório, se couber com a sanita
+  noutro sítio, em vez de um lava-mãos).
+- «Verificar circulação e colisões» passa a ver as louças: sanita encostada demais a uma parede, lavatório à frente
+  da sanita, louça no caminho da porta.
+- **As medidas são recomendações, por confirmar consigo** (docs/VALORES-A-CONFIRMAR.md, §17). Os 70 cm à frente são
+  os da zona livre que o programa já desenhava; o resto é proposta. Não é uma verificação regulamentar: as medidas
+  de acessibilidade continuam no Verificador.
+- Cozinhas ainda sem programa (a seguir).
 ## 0.678.0 — 2026-12-09
 
 - **AutoFurnishing: salas de estar e de jantar.** «Mobilar os compartimentos» (aba **Automação** ▸ AutoFurnishing)

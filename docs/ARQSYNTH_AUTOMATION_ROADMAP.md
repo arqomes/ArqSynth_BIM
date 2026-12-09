@@ -408,7 +408,7 @@ publicado e revisões.
 Editor em sequência; editor por nós (sobre o Gráfico Visual); painel de propriedades à direita; repetição e
 ramificação.
 
-### Módulo AutoFurnishing — Equipamento e organização espacial automática — **Em desenvolvimento** (0.677.0–0.678.0)
+### Módulo AutoFurnishing — Equipamento e organização espacial automática — **Em desenvolvimento** (0.677.0–0.679.0)
 
 Módulo integrante do motor (pedido «ARQSYNTH AUTOMATION ENGINE — AUTOFURNISHING»): **não tem motor próprio**. Os
 seus comandos estão no registo único, correm pelo motor desta automação (um passo de desfazer, Ensaiar que não
@@ -420,7 +420,8 @@ especificação, as 10 fases próprias e as limitações estão em **`docs/ARQSY
 | 1 Fundação geométrica (objetos inteligentes, envelopes, compartimento, aberturas, colisões) | **Testada (0.677.0)** |
 | 2 Circulação (Spatial Flow Engine: percursos com largura, estrangulamento, manobra) | **Testada (0.677.0)** |
 | 3 Habitação | **Testada** — quartos e escritório (0.677.0); salas de estar, de jantar e de estar e jantar, com relações entre peças (TV em frente ao sofá, cadeiras à volta da mesa) (0.678.0) |
-| 4 Sanitários e cozinhas · 6 Tipologias especializadas · 7 Paisagismo · 8 Estacionamento · 9 Documentação · 10 Fluxos e IA | Planeadas |
+| 4 Sanitários e cozinhas | **Em desenvolvimento** — instalações sanitárias testadas (0.679.0: louças do programa com as ligações, banheira que dá lugar ao duche, lava-mãos, folgas da sanita, parede das águas); cozinhas por fazer |
+| 6 Tipologias especializadas · 7 Paisagismo · 8 Estacionamento · 9 Documentação · 10 Fluxos e IA | Planeadas |
 | 5 Otimização | Em desenvolvimento (retrocesso, pontuação, objetivos; falta escolher alternativas na janela) |
 
 O que usa do motor central: `commands.command` (registo), `automation.run` (transação, ensaio, contexto — o piso
@@ -452,6 +453,7 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | A8 | AutoFurnishing: os valores ergonómicos (espaço ao lado da cama, frente do roupeiro, larguras de passagem, área a partir da qual um quarto é de casal) são recomendações do programa | **Por confirmar** (VALORES-A-CONFIRMAR §17) |
 | A9 | AutoFurnishing: «Onde» começa em «O piso ativo»; aplica a melhor solução e diz quantas alternativas havia | **Por confirmar com o dono** |
 | A10 | AutoFurnishing: uma sala de estar com 18 m² ou mais recebe também a mesa de jantar quando o projeto não tem sala de refeições; se o móvel de TV não pode ficar em frente ao sofá, não é posto (e é dito) | **Por confirmar com o dono** (VALORES-A-CONFIRMAR §17) |
+| A11 | AutoFurnishing: casa de banho com banheira quando cabe (senão base de duche); bidé opcional; menos de 2,5 m² = sanita e lavatório; lava-mãos novo com o caudal e a descarga de um lavatório | **Por confirmar com o dono** (VALORES-A-CONFIRMAR §17) |
 
 ---
 
@@ -464,3 +466,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | 0.676.0 | 2026-12-09 | Fase 2, passo 2.2: repetir a cotagem mantém o que foi feito à mão; sem alterações no modelo não mexe em nada |
 | 0.677.0 | 2026-12-09 | Módulo AutoFurnishing, fases 1–2 e início da 3: objetos inteligentes, envelopes, reconhecimento do compartimento, percursos com largura, quartos e escritório mobilados e verificados; 3 comandos `doc.furnish.*`, 3 automações de origem |
 | 0.678.0 | 2026-12-09 | AutoFurnishing, fase 3 completa: salas de estar, de jantar e de estar e jantar; relações entre peças («em frente a», «junto a»), unidades livres (mesa com cadeiras), cadeira arrumada debaixo da mesa não é colisão |
+| 0.679.0 | 2026-12-09 | AutoFurnishing, fase 4 (1.ª parte): instalações sanitárias com as louças do programa; automação «Equipar as instalações sanitárias»; lava-mãos; quando o programa não cabe todo fica o mais importante |

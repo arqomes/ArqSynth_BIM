@@ -29575,6 +29575,7 @@ def automation_flow():
     automation_rooms_part(panel)                            # (0.675)
     automation_furnish_part(panel)                          # (0.677)
     automation_living_part(panel)                           # (0.678) automacao: salas
+    automation_bath_part(panel)                             # (0.679) automacao: instalações sanitárias
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29856,6 +29857,101 @@ def automation_living_part(panel):
     while doc.undo_mark() > mark:
         win.act_undo.trigger()
         pump(250)
+    win.set_module("project")
+    pump(300)
+
+
+def automation_bath_part(panel):
+    """0.679 — (in automation_flow) a bathroom from the automation panel: 3,00 × 2,40 inside, its door and a
+    window; «Equipar as instalações sanitárias» listed under AutoFurnishing; Executar places the program's own
+    sanitary fixtures — a bath, a WC, a washbasin and a bidet beside the WC —, each with its back on a wall, inside
+    the room, none in the door's swing, the WC with 21 cm free at each side, drawn on the plan, one undo step;
+    «Verificar circulação e colisões»: nothing broken; again with «Só base de duche»: the bath gives way to a
+    shower tray, no fixture doubled; Ctrl+Z takes them away. Captured: 679_automacao_sanitarios.png."""
+    from shapely.geometry import Point, Polygon
+    from arqbim.core.furnish.room import rectangle
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import furnish as furnish_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (3.2, 0.0, 0.0), (3.2, 2.6, 0.0),
+                                                                   (0.0, 2.6, 0.0))],
+                                      catalog.BY_KEY["parede_alv_20"])
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 1.5, -1)
+    room = bim_actions.add_room(doc, (1.6, 1.3), "Casa de banho")
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    listed = panel.choose("native:equipar_sanitarios")
+    pump(200)
+    mark = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    read = furnish_model.read_room(doc, room)
+    at = {i.piece or "?": i for i in read.items}
+    floor = read.polygon
+    swing = Polygon([(0.4, 0.1), (1.2, 0.1), (1.2, 0.9), (0.4, 0.9)])
+    inside = all(Polygon(i.ring).difference(floor.buffer(0.006)).area < 1e-6 for i in read.items)
+    off_door = all(Polygon(i.ring).intersection(swing).area < 1e-3 for i in read.items)
+    fixtures = all(doc.get(i.key).ifc_class == "IfcSanitaryTerminal" and doc.ifc.kind_of(i.key) == "fixture"
+                   for i in read.items)
+    on_walls = all(floor.exterior.distance(Point(*[float(v) for v in doc.ifc.fixture_params(i.key)["back"][:2]]))
+                   < 0.006 for i in read.items) if fixtures else False
+    clear = False
+    if "sanita" in at:
+        wc = at["sanita"]
+        zone = rectangle(wc.x, wc.y, wc.angle, -0.40, -0.35 - 0.70, 0.40, 0.35)
+        clear = zone.difference(floor).area < 1e-6 and all(
+            Polygon(i.ring).intersection(zone).area < 1.1e-3 for i in read.items if i is not wc)
+    drawn = all(doc.get(i.key) is not None and doc.get(i.key).mesh is not None for i in read.items)
+    shot("679_automacao_sanitarios.png")
+    check("automacao_equipa_a_casa_de_banho",
+          listed and ran is not None and ran.state == "done" and doc.undo_mark() == mark + 1
+          and sorted(at) == ["banheira", "bide", "lavatorio", "sanita"] and len(read.items) == 4 and fixtures
+          and on_walls and inside and off_door and clear and drawn
+          and "Casa de banho (Casa de banho)" in said and win.size() == size,
+          "listada={} estado={} um_passo={} louças={} do_programa={} nas_paredes={} dentro={} fora_da_porta={} "
+          "sanita_com_folgas={} desenhadas={} janela={}→{} dito={!r}".format(
+              listed, getattr(ran, "state", None), doc.undo_mark() - mark, sorted(at), fixtures, on_walls, inside,
+              off_door, clear, drawn, size, win.size(), said[:260]))
+    panel.choose("native:verificar_mobiliario")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(700)
+    checked = panel.result.toPlainText()
+    check("automacao_verifica_a_casa_de_banho", panel.last_run.state == "done" and "0 problema(s)" in checked,
+          "estado={} dito={!r}".format(panel.last_run.state, checked[:240]))
+    # «Só base de duche»: the bath goes, a shower tray comes (the others arranged anew round it: none doubled),
+    # in one more undo step
+    panel.choose("native:equipar_sanitarios")
+    pump(200)
+    steps = doc.undo_mark()
+    editor = getattr(panel._editors.get("bath"), "__self__", None)     # (the field «Banho»: its list)
+    if editor is not None:
+        editor.setCurrentIndex(editor.findData("duche"))
+        pump(150)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    after = furnish_model.read_room(doc, room).items
+    now = sorted(i.piece or "?" for i in after)
+    check("automacao_so_base_de_duche",
+          editor is not None and "base_duche" in now and "banheira" not in now and now.count("sanita") == 1
+          and now.count("lavatorio") == 1 and now.count("bide") <= 1 and doc.undo_mark() == steps + 1,
+          "campo={} louças={} desfazer={}→{}".format(editor is not None, now, steps, doc.undo_mark()))
+    while doc.undo_mark() > mark:
+        win.act_undo.trigger()
+        pump(250)
+    check("automacao_equipar_desfaz", furnish_model.read_room(doc, room).items == [] and win.size() == size,
+          "louças={} janela={}→{}".format(len(furnish_model.read_room(doc, room).items), size, win.size()))
     win.set_module("project")
     pump(300)
 
