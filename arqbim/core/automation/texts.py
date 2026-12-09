@@ -96,6 +96,12 @@ STRINGS = {
     "auto.group.furnishing": ("AutoFurnishing", "AutoFurnishing"),
     "furnish.cmd": ("Mobilar", "Furnish"),
     "furnish.cmd_clear": ("Tirar o mobiliário automático", "Remove the automatic furniture"),
+    "furnish.cmd_lock": ("Trancar mobiliário", "Lock furniture"),
+    "furnish.cmd_unlock": ("Destrancar mobiliário", "Unlock furniture"),
+    "furnish.lock.need": ("Selecione primeiro a peça a trancar (ou o ambiente, para todas as dele).",
+                          "Select the piece to lock first (or the room, for all of its pieces)."),
+    "furnish.lock.need_unlock": ("Selecione primeiro a peça a destrancar (ou o ambiente, para todas as dele).",
+                                 "Select the piece to unlock first (or the room, for all of its pieces)."),
     "furnish.need_room": ("Selecione primeiro o ambiente a mobilar (ou um móvel que esteja nele).",
                           "Select the room to furnish first (or a piece standing in it)."),
     "furnish.check_failed": ("{n} problema(s) no mobiliário", "{n} problem(s) in the furniture"),
@@ -190,7 +196,7 @@ STRINGS = {
     "auto.data.furnish_option": ("{mark} {n}) {where} — pontuação {score}", "{mark} {n}) {where} — score {score}"),
     "auto.data.furnish_option_out": ("; sem {what}", "; without {what}"),
     "auto.alt": ("Alternativa:", "Alternative:"),
-    "auto.alt.count": ("{n} de {of}", "{n} of {of}"),
+    "auto.alt.count": ("{n}/{of}", "{n}/{of}"),
     "auto.alt.tip.room": ("Os compartimentos mobilados agora que têm mais de um arranjo possível. As setas trocam o "
                           "arranjo deste compartimento.",
                           "The rooms just furnished that have more than one arrangement. The arrows change this "
@@ -200,6 +206,17 @@ STRINGS = {
                           "The next alternative in this room. One undo step; what you placed or moved stays. The "
                           "choice is kept by the room."),
     "auto.alt.tip.previous": ("A alternativa anterior neste compartimento.", "The previous alternative in this room."),
+    "auto.alt.tip.lock": ("Trancar as peças selecionadas onde estão — ou destrancá-las, se já estiverem trancadas. "
+                          "As setas arrumam o resto à volta das trancadas. Com um ambiente selecionado: todas as "
+                          "peças automáticas dele.",
+                          "Lock the selected pieces where they are — or unlock them, when they already are. The "
+                          "arrows arrange the rest round the locked ones. With a room selected: every automatic "
+                          "piece in it."),
+    "auto.alt.count_unknown": ("…", "…"),
+    "auto.alt.tip.count_unknown": ("Trancou ou destrancou peças: as alternativas deste compartimento são outras. "
+                                   "Use as setas.",
+                                   "Pieces were locked or unlocked: this room's alternatives are others. Use the "
+                                   "arrows."),
     "furnish.at.top": ("parede de cima", "top wall"),
     "furnish.at.bottom": ("parede de baixo", "bottom wall"),
     "furnish.at.left": ("parede da esquerda", "left wall"),
@@ -214,6 +231,18 @@ STRINGS = {
     "auto.data.furnish_throat": ("; passagem mais apertada {throat} m", "; narrowest way {throat} m"),
     "auto.data.furnish_cleared": (": {n} peça(s) tirada(s)", ": {n} piece(s) removed"),
     "auto.data.furnish_cleared_kept": ("; {n} alterada(s) por si, mantida(s)", "; {n} changed by you, kept"),
+    "auto.data.furnish_cleared_locked": ("; {n} trancada(s), mantida(s)", "; {n} locked, kept"),
+    "auto.data.furnish_locked": ("; {n} trancada(s)", "; {n} locked"),
+    "auto.data.furnish_locked_room": ("trancada(s), ficam onde estão: {names}", "locked, staying where they are: {names}"),
+    "auto.data.lock": (": {n} peça(s) trancada(s) — {names}. Ficam onde estão; o resto arruma-se à volta",
+                       ": {n} piece(s) locked — {names}. They stay where they are; the rest is arranged round them"),
+    "auto.data.unlock": (": {n} peça(s) destrancada(s) — {names}. Voltam a poder ser arrumadas",
+                         ": {n} piece(s) unlocked — {names}. They can be arranged again"),
+    "auto.data.lock_none": (": nada a trancar", ": nothing to lock"),
+    "auto.data.unlock_none": (": nada a destrancar", ": nothing to unlock"),
+    "auto.data.lock_already": ("; {n} já estava(m) assim", "; {n} already so"),
+    "auto.data.lock_by_hand": ("; {n} posta(s) por si — ficam sempre, não precisam de cadeado",
+                               "; {n} placed by you — they always stay and need no lock"),
     "auto.data.dims_cleared": (": {n} cota(s) tirada(s)", ": {n} dimension(s) removed"),
     "auto.data.sheets": (": {n} folha(s) nova(s)", ": {n} new sheet(s)"),
     "auto.data.sheets_there": (": {n} folha(s) nova(s); {k} já existia(m)", ": {n} new sheet(s); {k} already there"),

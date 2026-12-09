@@ -155,6 +155,27 @@ _FLOWS = (
       "changed by hand stay."),
      "furnishing", {"where": _WHERE},
      _by_where("tirar", "doc.furnish.clear", {})),
+    ("trancar_pecas", ("Trancar as peças selecionadas", "Lock the selected pieces"),
+     ("Tranca onde estão as peças selecionadas que a automação colocou: ao mobilar outra vez, ou ao pedir outra "
+      "alternativa, ficam e o resto arruma-se à volta delas; «Tirar o mobiliário automático» também as deixa. "
+      "Trancar uma peça de um conjunto (uma mesa de cabeceira, um móvel da bancada) mantém o conjunto todo. Com um "
+      "ambiente selecionado, tranca todas as peças automáticas dele. As peças que colocou ou moveu à mão não "
+      "precisam de cadeado: ficam sempre.",
+      "Locks where they are the selected pieces the automation placed: furnishing again, or asking for another "
+      "alternative, they stay and the rest is arranged round them; «Remove the automatic furniture» leaves them "
+      "too. Locking one piece of a set (a bedside table, a unit of the bench) keeps the whole set. With a room "
+      "selected, every automatic piece in it is locked. The pieces you placed or moved need no lock: they always "
+      "stay."),
+     "furnishing", {},
+     [("trancar", "doc.furnish.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True})]),
+    ("destrancar_pecas", ("Destrancar as peças selecionadas", "Unlock the selected pieces"),
+     ("Tira o cadeado às peças selecionadas (ou a todas as do ambiente selecionado): a automação volta a poder "
+      "arrumá-las ou tirá-las.",
+      "Takes the lock off the selected pieces (or all those of the selected room): the automation can arrange them "
+      "or take them away again."),
+     "furnishing", {},
+     [("destrancar", "doc.furnish.lock",
+       {"elements": {"$context": "selection"}, "locked": False, "selected": True})]),
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

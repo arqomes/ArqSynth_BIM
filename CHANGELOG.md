@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.682.0 — 2026-12-09
+
+- **AutoFurnishing: trancar uma peça.** «Esta fica onde está; arruma o resto à volta.» Depois de mobilar,
+  selecione no desenho a peça de que gosta e clique no **cadeado**, no fim da linha «Alternativa» da aba
+  Automação. A partir daí as setas ◀ ▶ só mostram arranjos à volta dela, e correr a automação outra vez não a
+  move. Clicar no cadeado com a peça trancada selecionada destranca-a.
+- **Um conjunto conta como uma coisa só**: trancar uma mesa de cabeceira mantém a cama e a outra mesa; trancar o
+  frigorífico ou um móvel da cozinha mantém a bancada inteira.
+- **Um compartimento inteiro**: com o ambiente selecionado, o cadeado tranca todas as peças automáticas dele.
+- Duas automações novas em AutoFurnishing fazem o mesmo pela lista: **«Trancar as peças selecionadas»** e
+  **«Destrancar as peças selecionadas»**.
+- **«Tirar o mobiliário automático» deixa as peças trancadas** e diz quantas ficaram. O resultado de «Mobilar»
+  nomeia as peças trancadas de cada compartimento.
+- As peças que colocou ou moveu à mão não precisam de cadeado: sempre ficaram, e continuam a ficar.
+- Entre as setas passa a ler-se **«2/3»** em vez de «2 de 3», para o nome do compartimento caber ao lado.
+- **Corrigido**: em «Mobilar os compartimentos», com a janela baixa, os cinco campos (Onde, Quartos, Banho,
+  Preferir, Passagens) ficavam espremidos e ilegíveis. A descrição da automação passa a ter barra de
+  deslocamento e os campos ficam com a altura devida.
+- **Ainda não há** sinal no desenho a dizer que uma peça está trancada, e o cadeado não impede movê-la à mão.
+
 ## 0.681.0 — 2026-12-09
 
 - **AutoFurnishing: alternativas a escolher.** Depois de mobilar (Automação ▸ AutoFurnishing ▸ «Mobilar os

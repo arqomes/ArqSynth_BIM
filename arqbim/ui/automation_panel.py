@@ -14,7 +14,7 @@ message(text, warning) and after_run(run)."""
 import os
 import time
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.automation import flow as flows
 from ..core.automation import library, profiles
@@ -74,6 +74,9 @@ def step_words(step_run):
             by_hand = sum(r.get("by_hand", 0) for r in d["rooms"])
             if by_hand:
                 words += t("auto.data.furnish_by_hand", n=by_hand)
+            held = sum(len(r.get("locked") or ()) for r in d["rooms"])     # (0.682)
+            if held:
+                words += t("auto.data.furnish_locked", n=held)
         if d.get("rooms") and d.get("without_programme"):
             words += t("auto.data.furnish_without", n=len(d["without_programme"]))
         return words
@@ -88,6 +91,18 @@ def step_words(step_run):
         words = t("auto.data.furnish_cleared", n=d.get("objects", 0))
         if d.get("kept_changed"):
             words += t("auto.data.furnish_cleared_kept", n=d["kept_changed"])
+        if d.get("kept_locked"):
+            words += t("auto.data.furnish_cleared_locked", n=d["kept_locked"])
+        return words
+    if command == "doc.furnish.lock":                   # (0.682, automation)
+        on = "lock" if d.get("locked", True) else "unlock"
+        n = len(step_run.changed)
+        words = t("auto.data." + on, n=n, names=", ".join(d.get("names") or ())) if n \
+            else t("auto.data." + on + "_none")
+        if d.get("already"):
+            words += t("auto.data.lock_already", n=d["already"])
+        if d.get("by_hand") and on == "lock":
+            words += t("auto.data.lock_by_hand", n=d["by_hand"])
         return words
     return ""
 
@@ -107,6 +122,8 @@ def furnish_lines(step_run):
                 words += t("auto.data.furnish_triangle", m=_number(room["kitchen"]["triangle"], 2))
             lines.append(words)
             lines += ["    " + m["text"] for m in room["missing"] if m["role"] == "programme"]
+            if room.get("locked"):                      # (0.682) what the architect locked: it stays
+                lines.append("    " + t("auto.data.furnish_locked_room", names=", ".join(room["locked"])))
             if room.get("of", 0) > 1:                   # (0.681) its other arrangements, to choose from
                 lines.append("    " + t("auto.data.furnish_alt", n=room["alternative"], of=room["of"])
                              + t("auto.data.furnish_alt_chosen" if room.get("chosen") else "auto.data.furnish_alt_best"))
@@ -135,6 +152,23 @@ def alternative_rooms(run):
                 out += [(r["room"], r.get("name") or "?", r["alternative"], r["of"])
                         for r in (s.data or {}).get("rooms") or () if r.get("of", 0) > 1]
     return out
+
+
+def lock_icon(colour, size=16):
+    """(0.682) A padlock drawn in a colour of the theme's."""
+    pixmap = QtGui.QPixmap(size, size)
+    pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+    painter = QtGui.QPainter(pixmap)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    u = size / 16.0
+    painter.setPen(QtGui.QPen(colour, 1.7 * u))
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    painter.drawArc(QtCore.QRectF(4.8 * u, 1.8 * u, 6.4 * u, 9.0 * u), 0, 180 * 16)     # (its shackle)
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.setBrush(colour)
+    painter.drawRoundedRect(QtCore.QRectF(3.0 * u, 7.2 * u, 10.0 * u, 7.3 * u), 1.5 * u, 1.5 * u)
+    painter.end()
+    return QtGui.QIcon(pixmap)
 
 
 def command_name(command_id):
@@ -182,6 +216,37 @@ def run_words(run, flow):
         for s in run.steps:
             lines += ["    · " + text for text in furnish_lines(s)]
     return "\n".join(lines)
+
+
+class _Described(QtWidgets.QScrollArea):
+    """(0.682) A wrapped text that asks for its own height, gives it up when the column is short (two lines at
+    least) and is scrolled then."""
+
+    def __init__(self, label):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Maximum)
+        self.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        self.viewport().setAutoFillBackground(False)
+        label.setAutoFillBackground(False)
+        self.setWidget(label)
+
+    def _whole(self):
+        width = self.viewport().width() if self.viewport().width() > 40 else 250
+        return max(self.widget().heightForWidth(width), 0)
+
+    def sizeHint(self):
+        return QtCore.QSize(120, self._whole())
+
+    def minimumSizeHint(self):
+        return QtCore.QSize(40, min(self._whole(), 2 * self.fontMetrics().lineSpacing() + 2))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.updateGeometry()                       # (another width: the text wraps into another height)
 
 
 class AutomationPanel(QtWidgets.QDockWidget):
@@ -236,7 +301,12 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.about = QtWidgets.QLabel()
         self.about.setWordWrap(True)
         self.about.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-        column.addWidget(self.about)
+        self.about.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop | QtCore.Qt.AlignmentFlag.AlignLeft)
+        # (0.682) a long description takes the room there is and is scrolled: as a label in the column it took its
+        # whole height and the fields under it were squeezed flat (the five of «Mobilar», in a 740 px window)
+        self.about_area = _Described(self.about)
+        self.about_area.setObjectName("automation_about")
+        column.addWidget(self.about_area)
         self.steps_label = QtWidgets.QLabel()
         self.steps_label.setWordWrap(True)
         column.addWidget(self.steps_label)
@@ -311,6 +381,11 @@ class AutomationPanel(QtWidgets.QDockWidget):
             self.alt_buttons[how] = b
             if how == "previous":
                 alt.addWidget(self.alt_count)
+        self.alt_lock = QtWidgets.QToolButton()         # (0.682) the pieces selected locked where they are
+        self.alt_lock.setObjectName("automation_alt_lock")
+        self.alt_lock.setToolTip(t("auto.alt.tip.lock"))
+        self.alt_lock.clicked.connect(lambda _on=False: self.lock_selection())
+        alt.addWidget(self.alt_lock)
         self.alt_room.currentIndexChanged.connect(lambda _k: self._show_alt_count())
         self.alt_host.setFixedHeight(ALT_ROW - column.spacing())
         self.alt_host.setVisible(False)
@@ -335,6 +410,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         for label in (self.steps_label, self.where, self.folder_label, self.profile_label, self.alt_label):
             label.setStyleSheet(muted)
         self.name_label.setStyleSheet("font-weight: 600;")
+        self.alt_lock.setIcon(lock_icon(theme.qcolor(theme.C["text"])))
 
     # ---- the list
     def reload(self, keep=None):
@@ -435,7 +511,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         while self.inputs.rowCount():
             self.inputs.removeRow(0)
         one = flow is not None
-        for w in (self.about, self.steps_label, self.inputs_host, self.where):
+        for w in (self.about_area, self.steps_label, self.inputs_host, self.where):
             w.setVisible(one)
         if self._alt is not None and self._alt[0] != key:   # (0.681: the arrows are of the automation that ran)
             self._show_alt_row(False)
@@ -448,7 +524,9 @@ class AutomationPanel(QtWidgets.QDockWidget):
             return
         self.name_label.setText(flow.name)
         self.about.setText(flow.description)
-        self.about.setVisible(bool(flow.description))
+        self.about_area.setVisible(bool(flow.description))
+        self.about_area.verticalScrollBar().setValue(0)
+        self.about_area.updateGeometry()
         self.steps_label.setText(t("auto.steps", steps=" → ".join(
             s.label or command_name(s.command) for s in flow.steps
             if not (s.when and s.when.get("input") == "scope" and s.when.get("value") == "storey"))))
@@ -537,6 +615,26 @@ class AutomationPanel(QtWidgets.QDockWidget):
         context = dict(self.context() or {}, selection=[room])
         return self._run(key, dict(inputs, where="selection", alternative=how), context, False, asked=inputs)
 
+    def lock_selection(self):
+        """(0.682) The pieces selected locked where they are — unlocked, when all of them already are —: the
+        program's own automation for it, run by the engine as any other. One undo step. The arrows then arrange
+        the rest round what is locked. Returns the Run, or None."""
+        doc = self.doc()
+        if doc is None:
+            return None
+        from ..model import furnish, furnish_commands
+        context = dict(self.context() or {})
+        pieces, _by_hand, _other = furnish_commands.lock_targets(doc, context.get("selection") or ())
+        on = not (pieces and all(furnish.locked(doc, g) for g in pieces))
+        run = self._run("native:trancar_pecas" if on else "native:destrancar_pecas", {}, context, False, asked={})
+        for step in (run.steps if run is not None and run.state == "done" else ()):
+            for room in (step.data or {}).get("rooms") or () if step.changed else ():
+                at = self.alt_room.findData(room)       # (its arrangements are others now: said by the next arrow)
+                if at >= 0:
+                    self.alt_room.setItemData(at, None, COUNT)
+        self._show_alt_count()
+        return run
+
     def _show_alternatives(self, run, key, inputs):
         rooms = alternative_rooms(run)
         flow = self._flows.get(key)
@@ -558,7 +656,10 @@ class AutomationPanel(QtWidgets.QDockWidget):
 
     def _show_alt_count(self):
         found = self.alt_room.currentData(COUNT)
-        self.alt_count.setText(t("auto.alt.count", n=found[0], of=found[1]) if found else "")
+        known = found or self.alt_room.currentData() is None
+        self.alt_count.setText(t("auto.alt.count", n=found[0], of=found[1]) if found
+                               else "" if known else t("auto.alt.count_unknown"))
+        self.alt_count.setToolTip("" if known else t("auto.alt.tip.count_unknown"))
 
     def _show_alt_row(self, on):
         """The row of the alternatives shown or hidden — the result gives it the height it takes: the panel asks

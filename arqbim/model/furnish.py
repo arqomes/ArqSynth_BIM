@@ -20,6 +20,7 @@ from ..i18n import lang
 
 STAMP = "Mobilar"               # the parameter a piece of the program's says how it was made in
 CHOICE = "MobilarEscolha"       # (0.681) the parameter a room says which arrangement the architect chose in
+LOCK = "MobilarTrancada"        # (0.682) the parameter a piece of the program's the architect locked says so in
 NEAR, TURNED = 2e-3, 0.2        # m, degrees: a piece nearer than this to where it was put has not been moved
 REACH = 0.60                    # m: an opening this far from a room's outline is not one of its own
 WARDROBE_DEPTH = 0.60           # m: a wardrobe's carcass and fronts (core/cabinets: 0.58 + 0.018)
@@ -77,6 +78,27 @@ def choice_of(doc, room_guid):
     core/furnish/layout.signature), or "": the best one."""
     e = doc.ifc.by_guid(room_guid)
     return str(doc.ifc._params(e).get(CHOICE) or "") if e is not None else ""
+
+
+def locked(doc, guid):
+    """(0.682) Whether the architect locked a piece: it stays where it is, the rest is arranged round it."""
+    e = doc.ifc.by_guid(guid)
+    return bool(e is not None and doc.ifc._params(e).get(LOCK))
+
+
+def set_locked(doc, guids, on, label):
+    """(0.682) Pieces locked or unlocked, in one undo step (none: nothing to change). Returns those changed."""
+    from .document import IfcCommand
+    change = [g for g in guids if doc.ifc.by_guid(g) is not None and locked(doc, g) != bool(on)]
+    if not change:
+        return []
+
+    def action(ifc):
+        for guid in change:
+            ifc._set_params(ifc.by_guid(guid), {LOCK: "1" if on else ""})
+
+    doc.execute(IfcCommand(label, action, touched=list(change)))
+    return change
 
 
 def _stamp(room, need, part, unit, place):
@@ -180,7 +202,9 @@ def _items(doc, guid, storey, level, floor, known):
                     height=float(hi[2] - level), base=float(lo[2] - level), name=obj.name or "")
         if piece is not None:
             item.piece, item.x, item.y, item.angle, item.size = key, x, y, angle, (w, d, h)
-        if stamp is not None and stamp.get("room") == guid and piece is not None and _same_place(stamp, piece[1:]):
+        item.locked = stamp is not None and locked(doc, obj.id)     # (0.682: «this one stays»)
+        if stamp is not None and stamp.get("room") == guid and piece is not None \
+                and _same_place(stamp, piece[1:]) and not item.locked:
             item.fixed, item.auto = False, stamp            # (the program's, as it put it: its own to move)
         else:
             item.auto = stamp                               # (None: by hand; else: the program's, moved since)
@@ -355,6 +379,25 @@ def _make(ifc, piece, level, storey, language):
     return element.GlobalId
 
 
+def _as_wanted(item, piece):
+    """Whether a piece of the program's standing in a room is the one an arrangement wants there."""
+    return (item.auto.get("need") == piece["need"] and item.auto.get("slot") == piece["slot"]
+            and item.piece == piece["obj"].key
+            and _same_place(item.auto, (piece["x"], piece["y"], piece["angle"], piece["size"])))
+
+
+def stands(there, wanted):
+    """(0.682) Whether an arrangement is the one standing: each piece it wants is there, and nothing else of the
+    program's is."""
+    left = list(there)
+    for piece in wanted:
+        same = next((item for item in left if _as_wanted(item, piece)), None)
+        if same is None:
+            return False
+        left.remove(same)
+    return not left
+
+
 def apply(doc, changes, label, choices=None):
     """Arrangements made into elements, in one undo step. changes: [(room GlobalId, storey GlobalId, level, [the
     program's pieces there now — Items —], [the pieces wanted — pieces_of])]. A piece there that is wanted as it is
@@ -373,9 +416,7 @@ def apply(doc, changes, label, choices=None):
         left = list(there)
         stay, new = [], []
         for piece in wanted:
-            same = next((item for item in left if item.auto.get("need") == piece["need"]
-                         and item.auto.get("slot") == piece["slot"] and item.piece == piece["obj"].key
-                         and _same_place(item.auto, (piece["x"], piece["y"], piece["angle"], piece["size"]))), None)
+            same = next((item for item in left if _as_wanted(item, piece)), None)
             if same is not None:
                 left.remove(same)
                 kept += 1

@@ -1049,6 +1049,49 @@ class Alternatives(unittest.TestCase):
         self.assertEqual(layout.missing_of(sc, other), [])
 
 
+class Locks(unittest.TestCase):
+    """0.682 — a piece the architect locked: it stays where it is, its need of the programme is met — its whole
+    unit's —, the rest is arranged round it."""
+
+    works = Bedrooms("assert_works").assert_works
+
+    def locked(self, key, x, y, angle, need, ident=None, of_room="r"):
+        item = piece(key, x, y, angle, ident=ident)
+        item.locked, item.auto = True, {"room": of_room, "need": need, "slot": need}
+        return item
+
+    def test_the_rest_is_arranged_round_it(self):
+        _sc, free = arrange(room())
+        ward = next(s for s in free.layouts[0].placed if s.need.slot == "roupeiro")
+        # a wardrobe locked where no arrangement had it: against the right wall, by the window's corner
+        r = room(items=[self.locked("roupeiro", 3.70, 2.2, 270.0, "roupeiro")])
+        sc, result = arrange(r)
+        self.assertEqual([n.slot for n, _k in result.satisfied], ["roupeiro"])
+        best = result.layouts[0]
+        self.assertEqual([s.need.slot for s in best.placed if s.need.role == "programme"], ["cama"])
+        self.works(sc, best)
+        self.assertGreater(abs(ward.x - 3.70), 1.0)                     # (it is not where the program would put it)
+        self.assertNotIn("roupeiro", layout.signature(best.placed))     # (what stays has no place to be said)
+
+    def test_one_piece_of_a_unit_keeps_its_unit(self):
+        # a bedside table of the program's locked: the bed it was placed with is not placed again beside it
+        table = self.locked("mesa_cabeceira", 3.75, 0.76, 270.0, "cama")
+        _sc, result = arrange(room(items=[table]))
+        self.assertIn("cama", [n.slot for n, _k in result.satisfied])
+        self.assertNotIn("cama", [s.need.slot for lay in result.layouts for s in lay.placed])
+        # not locked, the same table is a thing in the way: a bed is placed
+        loose = piece("mesa_cabeceira", 3.75, 0.76, 270.0)
+        loose.auto = {"room": "r", "need": "cama", "slot": "mesa_esq"}
+        _sc, result = arrange(room(items=[loose]))
+        self.assertIn("cama", [s.need.slot for s in result.layouts[0].placed])
+        # locked, but the program's of another room (copied there): a thing in the way, no more
+        other = self.locked("mesa_cabeceira", 3.75, 0.76, 270.0, "cama", of_room="outro")
+        _sc, result = arrange(room(items=[other]))
+        self.assertIn("cama", [s.need.slot for s in result.layouts[0].placed])
+        self.assertEqual((layout.locked_for(table, "r"), layout.locked_for(loose, "r"),
+                          layout.locked_for(other, "r")), ("cama", "", ""))
+
+
 class Checking(unittest.TestCase):
     def test_a_room_that_works(self):
         sc, result = arrange(room())

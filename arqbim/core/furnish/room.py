@@ -47,6 +47,7 @@ class Item:
     size: tuple = None
     fixed: bool = True          # the architect's: never moved or taken away
     auto: dict = None           # how AutoFurnishing made it (model/furnish.py), None: by hand
+    locked: bool = False        # (0.682) the architect said «this one stays»: fixed, and its need of the programme met
     name: str = ""
 
     @property

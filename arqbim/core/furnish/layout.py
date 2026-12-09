@@ -450,13 +450,26 @@ def _fitted(scene, need):
 
 
 def _met_by(scene, need):
-    """What already in the room meets a need: an object of the need's category (its Standing), or None."""
+    """What already in the room meets a need: an object of the need's category (its Standing) — or (0.682) a piece
+    the program placed for that need in this room and the architect locked: its whole unit stays as it is (a bed
+    with its bedside tables, a kitchen's bench), whichever of its pieces has the lock —, or None."""
     for s in scene.fixed:
         item = s.item
         obj = scene.library.get(item.piece) if item is not None and item.piece else None
         if obj is not None and obj.category == need.category:
             return s
+    for s in scene.fixed:
+        item = s.item
+        if item is not None and item.locked and locked_for(item, scene.room.key) == need.slot:
+            return s
     return None
+
+
+def locked_for(item, room_key):
+    """(0.682) The need of the programme a locked piece was placed for in this room ("" none: not locked, placed by
+    hand, or the program's of another room)."""
+    made = item.auto or {}
+    return str(made.get("need") or "") if item.locked and made.get("room") == room_key else ""
 
 
 def _search(scene, needs, beam, relaxed, budget):

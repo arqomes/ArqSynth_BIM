@@ -665,6 +665,146 @@ class Alternatives(unittest.TestCase):
         self.assertEqual((bare.data["rooms"][0]["alternative"], keys(doc).count("armario_parede")), (2, 0))
 
 
+def made_for(doc, room, need):
+    """The pieces the program placed in a room for a need of its programme: [GlobalId]."""
+    return [i.key for i in furnish.read_room(doc, room).items if (i.auto or {}).get("need") == need]
+
+
+class Locks(unittest.TestCase):
+    """0.682 — a piece locked: it stays where it is, the rest is arranged round it."""
+
+    def test_locked_in_one_undo_step_and_only_what_is_the_programs(self):
+        doc, room, _door, _window, walls = bedroom()
+        mine = bim.add_loose(doc, "planta", np.array((3.8, 0.4, 0.0)), 0.0)
+        commands.run(doc, "doc.furnish.rooms", {})
+        ward = made_for(doc, room, "roupeiro")
+        mark = doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.lock", {"elements": ward + [mine, walls[0]]})
+        self.assertTrue(result.ok, result.message)
+        d = result.data
+        self.assertEqual((result.changed, d["names"], d["pieces"], d["already"], d["by_hand"], d["other"],
+                          d["rooms"], doc.undo_mark() - mark),
+                         (ward, ["Roupeiro 1"], 1, 0, 1, 1, [room], 1))
+        self.assertEqual((furnish.locked(doc, ward[0]), furnish.locked(doc, mine)), (True, False))
+        item = next(i for i in furnish.read_room(doc, room).items if i.key == ward[0])
+        self.assertEqual((item.fixed, item.locked, item.auto["need"]), (True, True, "roupeiro"))
+        again = commands.run(doc, "doc.furnish.lock", {"elements": ward})      # (already so: no step)
+        self.assertEqual((again.changed, again.data["already"], doc.undo_mark() - mark), ([], 1, 1))
+        # a piece placed by hand alone: it always stays — said, nothing written
+        hand = commands.run(doc, "doc.furnish.lock", {"elements": [mine]})
+        self.assertEqual((hand.ok, hand.changed, hand.data["by_hand"], doc.undo_mark() - mark), (True, [], 1, 1))
+        # nothing that is furniture: it says what to select
+        for elements in ([], [walls[0]]):
+            none = commands.run(doc, "doc.furnish.lock", {"elements": elements, "selected": True})
+            self.assertFalse(none.ok)
+            self.assertIn("Selecione primeiro a peça a trancar", none.message)
+        doc.undo()
+        self.assertFalse(furnish.locked(doc, ward[0]))
+        doc.redo()
+        off = commands.run(doc, "doc.furnish.lock", {"elements": ward, "locked": False})
+        self.assertEqual((off.changed, furnish.locked(doc, ward[0]), doc.undo_mark() - mark), (ward, False, 2))
+        item = next(i for i in furnish.read_room(doc, room).items if i.key == ward[0])
+        self.assertEqual((item.fixed, item.locked), (False, False))     # (the program's again, to arrange)
+
+    def test_the_rest_is_arranged_round_it(self):
+        doc, room, _door, _window, _walls = bedroom()
+        free = commands.run(doc, "doc.furnish.rooms", {}).data["rooms"][0]
+        ward = made_for(doc, room, "roupeiro")
+        place = pieces(doc)[ward[0]]
+        commands.run(doc, "doc.furnish.lock", {"elements": ward})
+        mark, before = doc.undo_mark(), pieces(doc)
+        same = commands.run(doc, "doc.furnish.rooms", {})                # (asked again: nothing moves, no step)
+        told = same.data["rooms"][0]
+        self.assertEqual((pieces(doc), doc.undo_mark() - mark), (before, 0))
+        self.assertEqual((told["locked"], told["by_hand"], told["satisfied"]), (["Roupeiro 1"], 0, ["Roupeiro"]))
+        self.assertLess(told["of"], free["of"])                          # (only those with the wardrobe there)
+        self.assertGreaterEqual(told["of"], 2)
+        self.assertTrue(all("Roupeiro" not in [w["name"] for w in o["where"]] for o in told["options"]))
+        other = commands.run(doc, "doc.furnish.rooms", {"alternative": "next"})
+        self.assertEqual((other.data["rooms"][0]["alternative"], doc.undo_mark() - mark), (2, 1))
+        after = pieces(doc)
+        self.assertEqual(after[ward[0]], place)                          # (the same element, where it was)
+        self.assertNotEqual({k: v for k, v in after.items() if v[0] == "cama_casal"},
+                            {k: v for k, v in before.items() if v[0] == "cama_casal"})
+        self.assertEqual(commands.run(doc, "doc.furnish.check", {}).data["hard"], 0)
+        for objective in ("circulation", "balanced"):                    # (the one chosen round it stays)
+            commands.run(doc, "doc.furnish.rooms", {"objective": objective})
+            self.assertEqual((pieces(doc), doc.undo_mark() - mark), (after, 1), objective)
+        # taken away: the locked one stays, and is said
+        cleared = commands.run(doc, "doc.furnish.clear", {})
+        self.assertEqual((keys(doc), cleared.data["kept_locked"], cleared.data["kept_changed"]),
+                         (["roupeiro"], 1, 0))
+        commands.run(doc, "doc.furnish.lock", {"elements": ward, "locked": False})
+        commands.run(doc, "doc.furnish.clear", {})
+        self.assertEqual(keys(doc), [])
+
+    def test_one_piece_of_a_set_keeps_the_set_and_a_room_all_of_its(self):
+        doc, room, _door, _window, _walls = bedroom()
+        commands.run(doc, "doc.furnish.rooms", {})
+        before = pieces(doc)
+        table = [g for g, v in before.items() if v[0] == "mesa_cabeceira"][:1]
+        commands.run(doc, "doc.furnish.lock", {"elements": table})
+        mark = doc.undo_mark()
+        for how in ("next", "previous", "best"):                         # (the bed and its tables: one thing)
+            told = commands.run(doc, "doc.furnish.rooms", {"alternative": how}).data["rooms"][0]
+            self.assertEqual({g: v for g, v in pieces(doc).items() if v[0] != "roupeiro"},
+                             {g: v for g, v in before.items() if v[0] != "roupeiro"}, how)
+            self.assertIn("Cama", told["satisfied"])
+        # the room chosen: all that the program placed in it
+        whole = commands.run(doc, "doc.furnish.lock", {"elements": [room]})
+        self.assertEqual((whole.data["pieces"], len(whole.changed), whole.data["already"]), (4, 3, 1))
+        now, mark = pieces(doc), doc.undo_mark()
+        for params in ({"alternative": "next"}, {"objective": "circulation"}):
+            commands.run(doc, "doc.furnish.rooms", params)
+            self.assertEqual((pieces(doc), doc.undo_mark() - mark), (now, 0), params)
+        cleared = commands.run(doc, "doc.furnish.clear", {})
+        self.assertEqual((cleared.data["objects"], cleared.data["kept_locked"]), (0, 4))
+        off = commands.run(doc, "doc.furnish.lock", {"elements": [room], "locked": False})
+        self.assertEqual(len(off.changed), 4)
+
+    def test_a_unit_of_a_kitchens_bench_keeps_the_bench(self):
+        doc, room, _door, _window, _walls = bedroom(3.2, 3.8, "Cozinha", window_at=1.0)
+        commands.run(doc, "doc.furnish.rooms", {})
+        before, top = pieces(doc), list(doc.ifc.worktops())
+        fridge = [g for g, v in before.items() if v[0] == "frigorifico"]
+        commands.run(doc, "doc.furnish.lock", {"elements": fridge})
+        mark = doc.undo_mark()
+        told = commands.run(doc, "doc.furnish.rooms", {"alternative": "next"}).data["rooms"][0]
+        self.assertEqual((pieces(doc), list(doc.ifc.worktops()), doc.undo_mark() - mark), (before, top, 0))
+        self.assertEqual((told["locked"], told["satisfied"]), (["Frigorífico 1"], ["Bancada de cozinha"]))
+        commands.run(doc, "doc.furnish.lock", {"elements": fridge, "locked": False})
+        commands.run(doc, "doc.furnish.rooms", {"alternative": "next"})  # (unlocked: another bench again)
+        self.assertNotEqual(sorted(pieces(doc).values()), sorted(before.values()))
+        self.assertEqual(len(doc.ifc.worktops()), 1)
+
+    def test_which_arrangement_is_the_rooms(self):
+        from types import SimpleNamespace as N
+        from arqbim.model.furnish_commands import _kept_at, _pick
+
+        def lay(*parts):
+            return N(placed=[N(key=k, side=s, unit=N(tag="")) for k, s in parts])
+
+        found = [lay(("cama", 1)), lay(("cama", 3), ("secretaria", 2)), lay(("cama", 0))]
+        marks = ["cama:1", "cama:3;secretaria:2", "cama:0"]
+        self.assertEqual([_kept_at(marks, m) for m in marks], [0, 1, 2])
+        # kept before a piece was locked: it says more than the arrangements now do — the one agreeing with it
+        self.assertEqual(_kept_at(marks, "cama:3;roupeiro:0;secretaria:2"), 1)
+        self.assertEqual(_kept_at(marks, "cama:0;roupeiro:2"), 2)
+        # kept with a piece locked, unlocked since: it says less
+        self.assertEqual(_kept_at(["cama:1;roupeiro:0", "cama:3;roupeiro:0"], "cama:3"), 1)
+        self.assertEqual((_kept_at(marks, ""), _kept_at(marks, "cama:2"), _kept_at(marks, "sofa:1")),
+                         (None, None, None))
+        # none kept: «next» starts from the one standing; asked as it is, the best — with a piece locked, the one
+        # standing round it
+        self.assertEqual(_pick(found, "", "next", None, lambda: 1), (2, "cama:0"))
+        self.assertEqual(_pick(found, "", "previous", None, lambda: 1), (0, ""))
+        self.assertEqual(_pick(found, "", "next", None, lambda: None), (1, "cama:3;secretaria:2"))
+        self.assertEqual(_pick(found, "", "keep", None, lambda: 1), (0, None))
+        self.assertEqual(_pick(found, "", "keep", None, lambda: 1, True), (1, None))
+        self.assertEqual(_pick(found, "", "keep", None, lambda: None, True), (0, None))
+        self.assertEqual(_pick(found, "cama:0", "keep", None, lambda: 1, True), (2, None))
+
+
 class Checking(unittest.TestCase):
     def test_furniture_placed_by_hand_that_does_not_work(self):
         doc, _room, _door, _window, _walls = bedroom()
@@ -783,6 +923,38 @@ class Automations(unittest.TestCase):
         self.assertIn("▸ 2) ", words)
         _flow, again = self.run_flow(doc, "mobilar")
         self.assertEqual((again.undo_steps, automation_panel.alternative_rooms(again)), (0, [(room, "Quarto", 2, 3)]))
+
+    def test_locked_and_unlocked_by_the_engine(self):
+        from arqbim.core.automation import native
+        from arqbim.ui import automation_panel
+        self.assertEqual([native.get(k).category for k in ("trancar_pecas", "destrancar_pecas")],
+                         ["furnishing", "furnishing"])
+        doc, room, _door, _window, _walls = bedroom()
+        self.run_flow(doc, "mobilar")
+        ward = made_for(doc, room, "roupeiro")
+        mark = doc.undo_mark()
+        flow, none = self.run_flow(doc, "trancar_pecas")                 # (nothing selected: it says what to do)
+        self.assertEqual((none.ok, doc.undo_mark()), (False, mark))
+        self.assertIn("Selecione primeiro a peça a trancar", automation_panel.run_words(none, flow))
+        flow, tried = self.run_flow(doc, "trancar_pecas", selection=ward, trial=True)
+        self.assertEqual((tried.state, furnish.locked(doc, ward[0]), doc.undo_mark()), ("trial", False, mark))
+        flow, run = self.run_flow(doc, "trancar_pecas", selection=ward)
+        self.assertEqual((run.state, run.undo_steps, run.total("changed"), furnish.locked(doc, ward[0])),
+                         ("done", 1, 1, True))
+        self.assertIn("1 peça(s) trancada(s) — Roupeiro 1. Ficam onde estão", automation_panel.run_words(run, flow))
+        flow, again = self.run_flow(doc, "trancar_pecas", selection=ward)
+        self.assertEqual(again.undo_steps, 0)
+        self.assertIn("nada a trancar; 1 já estava(m) assim", automation_panel.run_words(again, flow))
+        flow, furnished = self.run_flow(doc, "mobilar")
+        words = automation_panel.run_words(furnished, flow)
+        self.assertIn("; 1 trancada(s)", words)
+        self.assertIn("trancada(s), ficam onde estão: Roupeiro 1", words)
+        self.assertNotIn("objeto(s) seus mantidos", words)
+        flow, cleared = self.run_flow(doc, "tirar_mobiliario")
+        self.assertIn("3 peça(s) tirada(s); 1 trancada(s), mantida(s)", automation_panel.run_words(cleared, flow))
+        flow, off = self.run_flow(doc, "destrancar_pecas", selection=ward)
+        self.assertEqual((off.undo_steps, furnish.locked(doc, ward[0])), (1, False))
+        self.assertIn("1 peça(s) destrancada(s) — Roupeiro 1", automation_panel.run_words(off, flow))
 
     def test_check_and_clear(self):
         from arqbim.ui import automation_panel

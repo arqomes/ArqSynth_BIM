@@ -279,6 +279,7 @@ Cada objeto posto pelo AutoFurnishing leva a marca de como foi feito (compartime
 | posto à mão (sem marca) | fica; conta como obstáculo e, se for do tipo pedido, como já satisfeito |
 | automático, mexido à mão (posição, tamanho, peça) | passa a ser do arquiteto: fica como está |
 | automático, intacto | pode ser reposto pela nova solução; se a solução é a mesma, nada muda (nem passo de desfazer) |
+| automático, **trancado** (0.682) | fica onde está, como se fosse do arquiteto, e a necessidade do programa para que foi posto conta como satisfeita — com o conjunto todo a que pertence (a cama com as mesas de cabeceira, a bancada da cozinha) |
 
 Nunca é apagado nem substituído mobiliário manual.
 
@@ -288,7 +289,8 @@ Nunca é apagado nem substituído mobiliário manual.
 |---|---|---|
 | `doc.furnish.check` | Verifica o mobiliário que existe: colisões físicas e funcionais, portas, janelas, percursos com largura, manobra. Não altera nada | Testada (0.677) |
 | `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche; `upper`: cozinhas com ou sem móveis superiores; `alternative` / `choice` (0.681): qual dos arranjos do compartimento | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679), cozinhas (0.680) |
-| `doc.furnish.clear` | Tira o mobiliário automático intacto | Testada (0.677) |
+| `doc.furnish.clear` | Tira o mobiliário automático intacto; o trancado fica (0.682) | Testada (0.677) |
+| `doc.furnish.lock` | (0.682) Tranca (`locked` falso: destranca) as peças automáticas indicadas em `elements` — ou, indicando um ambiente, todas as dele. Um passo de desfazer; nada a mudar: nenhum. As peças postas à mão são ditas, não alteradas (ficam sempre) | Testada (0.682) |
 
 Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
 compartimentos** (Onde · Quartos · Banho · Preferir · Passagens para), **Equipar as instalações sanitárias** (0.679 —
@@ -333,6 +335,30 @@ a menos.
   frigorífico nas mesmas paredes e pela mesma ordem contam como uma só (não são alternativas dois arranjos que só
   diferem num módulo de 10 cm).
 
+### Trancar uma peça (0.682)
+
+«Esta fica onde está; arruma o resto à volta.» A peça leva a marca `MobilarTrancada` (em `ArqSynth_Parametros`,
+ao lado de «Mobilar») e passa a ser tratada como as que o arquiteto pôs à mão: nunca é movida nem tirada, conta
+como obstáculo com o seu espaço de uso, e a necessidade do programa que satisfaz não é posta outra vez.
+
+- **Na aba Automação**, de duas maneiras: o botão do **cadeado** no fim da linha «Alternativa» (aparece depois de
+  mobilar) tranca as peças selecionadas no desenho — ou destranca-as, se todas já estiverem trancadas; e as
+  automações **«Trancar as peças selecionadas»** e **«Destrancar as peças selecionadas»** (AutoFurnishing). As
+  duas vias correm a mesma automação pelo motor: um passo de desfazer, uma linha no histórico.
+- **Depois de trancar**, as setas ◀ ▶ percorrem só os arranjos à volta da peça trancada; entre as setas fica «…»
+  até à primeira troca (o número de alternativas já não é o que estava dito). O resultado de «Mobilar» nomeia as
+  peças trancadas de cada compartimento.
+- **Um conjunto é uma coisa só**: trancar uma mesa de cabeceira mantém a cama e a outra mesa; trancar um móvel,
+  o lava-loiça ou o frigorífico de uma cozinha mantém a bancada inteira (com o tampo).
+- **Um ambiente selecionado** tranca (ou destranca) todas as peças automáticas dele: «este compartimento está
+  bom, não lhe mexas».
+- **O arranjo não salta**: com uma peça trancada, correr outra vez mantém o que está de pé à volta dela — a
+  escolha guardada no compartimento é reconhecida mesmo dizendo mais (ou menos) peças do que os arranjos de
+  agora, e, não havendo escolha guardada, fica o arranjo que lá está se for um dos possíveis.
+- **«Tirar o mobiliário automático» deixa as trancadas** e diz quantas. Para as tirar: destrancar primeiro, ou
+  apagá-las à mão.
+- Uma peça que pôs ou moveu à mão **não precisa de cadeado**: o comando diz isso e não escreve nada.
+
 ## 10. Valores — recomendações a confirmar
 
 Nenhum destes valores é apresentado como exigência legal. Estão em `docs/VALORES-A-CONFIRMAR.md` (§17) e são
@@ -346,7 +372,7 @@ ajustáveis por ficheiro.
 | 2 | Circulação: área percorrível, alcance, larguras, manobra | **Testada (0.677)** |
 | 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Testada** — quartos (casal, individual) e escritório com secretária (0.677); salas de estar, de jantar e de estar e jantar (0.678). Limites no §12 |
 | 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | **Testada** — instalações sanitárias (0.679); cozinhas em linha, em L e com o frigorífico noutra parede (0.680). Limites no §12 |
-| 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada e 3 objetivos (0.677); **alternativas mostradas e escolhidas na janela — testada (0.681)**; falta o cadeado de um objeto |
+| 5 | Otimização: alternativas por objetivo, objetos bloqueados | **Testada** — retrocesso, pontuação explicada e 3 objetivos (0.677); alternativas mostradas e escolhidas na janela (0.681); peças trancadas, com o resto arrumado à volta (0.682). Limitações no §12 |
 | 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
 | 7 | Paisagismo (AutoLandscape) — precisa de dados botânicos verificados; nenhum é inventado | Planeada |
 | 8 | Estacionamento (AutoParking) | Planeada |
@@ -355,7 +381,7 @@ ajustáveis por ficheiro.
 
 ## 12. Limitações conhecidas
 
-Na 0.681.0:
+Na 0.682.0:
 
 - **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar, escritórios, instalações
   sanitárias e cozinhas.** Refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
@@ -407,8 +433,13 @@ Na 0.681.0:
   são lidos com a altura a que começam: não colidem com o que está por baixo, mas contam à frente de uma janela.
 - **Porta de duas folhas**: o varrimento é o das duas folhas iguais; folhas desiguais não são lidas. **Porta sem
   lado de abertura legível**: tratada como abrindo para dentro pelos dois lados, e assinalada.
-- **Bloquear um objeto** ainda não existe como comando: o que o arquiteto põe ou move à mão já fica sempre; um
-  objeto automático intacto pode ser reposto.
+- **Peças trancadas (0.682)**: **não há sinal no desenho** de que uma peça está trancada — sabe-se pelo resultado
+  de «Mobilar» (que as nomeia) e pelo botão do cadeado, que destranca o que está selecionado e trancado. O
+  cadeado é só do AutoFurnishing: **não impede mover ou apagar a peça à mão**. Numa cozinha tranca-se a bancada
+  toda, não é possível fixar só o lava-loiça e deixar o resto mudar de parede. Uma peça trancada que deixe de
+  funcionar (porque mudou uma porta, por exemplo) **não é corrigida**: «Verificar circulação e colisões»
+  assinala-a. Uma peça trancada copiada para outro compartimento fica lá como obstáculo, sem satisfazer o
+  programa desse compartimento.
 - **A marca do AutoFurnishing** vai no conjunto de propriedades do objeto (`ArqSynth_Parametros`, «Mobilar»);
   copiar um objeto automático para outro compartimento copia a marca — nesse outro compartimento passa a ser do
   arquiteto (a marca diz o compartimento de origem).

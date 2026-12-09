@@ -176,19 +176,29 @@ def _rooms(doc, p, context):
         met = {n.slot for n in programme.needs
                if any(i.piece and known.get(i.piece) is not None and known.get(i.piece).category == n.category
                       for i in mine)}
+        # (0.682) …and what it placed with a piece the architect locked: a bed locked keeps its bedside tables, a
+        # bedside table locked keeps its bed, a unit of a kitchen's bench the whole bench
+        met |= {layouts.locked_for(i, guid) for i in mine} - {""}
+        held = [i for i in mine if i.locked]
         ours = [i for i in room.items if not i.fixed and i.auto.get("need") not in met]
         kept_with = [i for i in room.items if not i.fixed and i.auto.get("need") in met]
         scene = scenes.Scene(dataclasses.replace(room, items=mine + kept_with), known, profile)
         scene.options["upper"] = bool(p["upper"])
         result = layouts.arrange(scene, programme, p["objective"], keep=ALTERNATIVES)
         kept_choice = furnish.choice_of(doc, guid)
-        index, mark = _pick(result.layouts, kept_choice, p["alternative"], p.get("choice"))
+
+        def standing(found=result.layouts, scene=scene, ours=ours, guid=guid):
+            return next((k for k, lay in enumerate(found)
+                         if furnish.stands(ours, furnish.pieces_of(scene, lay, guid))), None)
+
+        index, mark = _pick(result.layouts, kept_choice, p["alternative"], p.get("choice"), standing, bool(held))
         best = result.layouts[index] if result.layouts else None
         if mark is not None and mark != kept_choice:    # (what the architect chooses now: kept by the room)
             choices[guid] = mark
         wanted = furnish.pieces_of(scene, best, guid) if best is not None else []
         changes.append((guid, fact.storey, float(levels.get(fact.storey, fact.level)), ours, wanted))
-        told.append(_told(scene, programme, why, result, best, len(mine), index))
+        told.append(_told(scene, programme, why, result, best, len(mine) - len(held), index))
+        told[-1]["locked"] = [i.name or "?" for i in held]
     made, gone, kept = furnish.apply(doc, changes, t("furnish.cmd"), choices) if changes else ([], [], 0)
     missing = sum(1 for r in told for m in r["missing"] if m["role"] == "programme")
     return {"created": made, "removed": gone, "rooms": told, "furnished": sum(1 for r in told if r["placed"]),
@@ -196,24 +206,45 @@ def _rooms(doc, p, context):
             "missing": missing, "profile": profile.key, "objective": p["objective"], "library_problems": wrong}
 
 
-def _pick(found, kept, how, number):
+def _kept_at(marks, kept):
+    """Which arrangement is the one a room kept — its index, or None: none chosen, or not one of these any more.
+    (0.682) With a piece locked since (or unlocked), the arrangements say less (or more) than the one kept — its
+    bed has no place to be said, it stays —: it is the first that agrees with it in all that both say."""
+    if not kept:
+        return None
+    if kept in marks:
+        return marks.index(kept)
+    said = set(kept.split(";"))
+    for k, mark in enumerate(marks):
+        parts = set(mark.split(";")) if mark else set()
+        if parts and (parts <= said or said <= parts):
+            return k
+    return None
+
+
+def _pick(found, kept, how, number, standing=None, held=False):
     """(0.681) Which of a room's arrangements is made — (its index, what the room is to keep of it: its signature,
     "" for the best, None for «as it is»): the one the architect chose before, the next or the previous one, the
-    best again, or the one of a number."""
+    best again, or the one of a number. (0.682) standing(): the index of the arrangement that is standing in the
+    room, or None — where «next» and «previous» start from when the room kept none; held: the room has a piece
+    locked — asked again as it is, what stands round it stays when it is one of the arrangements (the architect
+    locked a piece of it: the rest does not jump to what is now the best)."""
     if not found:
         return 0, None
     marks = [layouts.signature(lay.placed) for lay in found]
-    now = marks.index(kept) if kept in marks else 0
+    now = _kept_at(marks, kept)
     if number:
         index = min(int(number), len(found)) - 1
     elif how == "best":
         index = 0
-    elif how == "next":
-        index = (now + 1) % len(found)
-    elif how == "previous":
-        index = (now - 1) % len(found)
-    else:
-        return now, None                                # («keep» writes nothing: asked again, no undo step)
+    elif how in ("next", "previous"):
+        if now is None:
+            now = (standing() if standing is not None else None) or 0
+        index = (now + (1 if how == "next" else -1)) % len(found)
+    else:                                               # («keep» writes nothing: asked again, no undo step)
+        if now is None and held and standing is not None:
+            now = standing()
+        return now or 0, None
     return index, marks[index] if index else ""
 
 
@@ -317,17 +348,71 @@ def _clear(doc, p, context):
     facts, rooms = _asked(doc, p)
     known, _wrong = furnish.library()
     levels = {g: z for g, _n, z in doc.storeys()}
-    changes, kept, choices = [], 0, {}
+    changes, kept, choices, held = [], 0, {}, 0
     for guid in rooms:
         room = furnish.read_room(doc, guid, facts, known)
         if room is None:
             continue
         ours = [i for i in room.items if not i.fixed]
-        kept += sum(1 for i in room.items if i.fixed and i.auto is not None)
+        kept += sum(1 for i in room.items if i.fixed and i.auto is not None and not i.locked)
+        held += sum(1 for i in room.items if i.locked)  # (0.682: locked — the architect said they stay)
         if ours:
             fact = facts.rooms[guid]
             changes.append((guid, fact.storey, float(levels.get(fact.storey, fact.level)), ours, []))
             if furnish.choice_of(doc, guid):            # (0.681: …and with them the arrangement chosen for the room)
                 choices[guid] = ""
     _made, gone, _kept = furnish.apply(doc, changes, t("furnish.cmd_clear"), choices) if changes else ([], [], 0)
-    return {"removed": gone, "objects": len(gone), "kept_changed": kept}
+    return {"removed": gone, "objects": len(gone), "kept_changed": kept, "kept_locked": held}
+
+
+# ---------------------------------------------------------------- lock
+
+@command("doc.furnish.lock", ("Trancar mobiliário", "Lock furniture"), "furnishing",
+         params={"elements": _GUIDS, "locked": {"type": "boolean", "default": True},
+                 "selected": {"type": "boolean"}})
+def _lock(doc, p, context):
+    """(0.682) Pieces AutoFurnishing placed locked where they are (locked false: unlocked): `doc.furnish.rooms`
+    arranges the rest round them and `doc.furnish.clear` leaves them. elements: the pieces — or rooms: every piece
+    of the program's in them. A piece of a unit locked (a bedside table, a unit of a kitchen's bench) keeps the
+    whole unit. A piece placed by hand needs no lock: it always stays — said, not changed. One undo step; nothing
+    to change: none."""
+    on = bool(p["locked"])
+    pieces, by_hand, other = lock_targets(doc, p.get("elements") or ())
+    if not pieces and not by_hand:
+        raise CommandError("precondition", t("furnish.lock.need" if on else "furnish.lock.need_unlock"))
+    changed = furnish.set_locked(doc, pieces, on, t("furnish.cmd_lock" if on else "furnish.cmd_unlock"))
+    in_rooms = sorted({(furnish.stamp_of(doc, g) or {}).get("room") or "" for g in pieces} - {""})
+
+    def names(guids):
+        return [getattr(doc.get(g), "name", "") or "?" for g in guids]
+
+    return {"changed": changed, "locked": on, "pieces": len(pieces), "names": names(changed),
+            "already": len(pieces) - len(changed), "by_hand": len(by_hand), "by_hand_names": names(by_hand),
+            "other": other, "rooms": in_rooms}
+
+
+def lock_targets(doc, elements):
+    """(0.682) What a lock asked of these elements is for: ([the program's pieces — GlobalIds], [pieces placed by
+    hand: they need none], how many are not furniture). A room among them: every piece of the program's in it."""
+    wanted = list(dict.fromkeys(elements or ()))
+    pieces, by_hand, other = [], [], 0
+    rooms = [g for g in wanted if doc.ifc.by_guid(g) is not None and doc.ifc.by_guid(g).is_a("IfcSpace")]
+    if rooms:                                           # (a room: all that the program placed in it)
+        from ..verify import reader
+        facts = reader.read(doc)
+        known, _wrong = furnish.library()
+        for guid in rooms:
+            room = furnish.read_room(doc, guid, facts, known)
+            pieces += [i.key for i in (room.items if room is not None else ())
+                       if i.auto is not None and i.auto.get("room") == guid]
+    for guid in wanted:
+        obj = doc.get(guid)
+        if guid in rooms:
+            continue
+        if obj is None or getattr(obj, "ifc_class", "") not in furnish.STANDING:
+            other += 1
+        elif furnish.stamp_of(doc, guid) is None:
+            by_hand.append(guid)
+        elif guid not in pieces:
+            pieces.append(guid)
+    return pieces, by_hand, other

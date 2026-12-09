@@ -2153,7 +2153,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~instalações sanitárias~~ (0.679.0: louças do programa, banheira que dá lugar ao duche, lava-mãos);
    ~~cozinhas~~ (0.680.0: bancada à medida em linha ou em L, móveis, tampo e aparelhos do programa, triângulo de
    trabalho; faltam U, paralela e ilha); ~~alternativas a escolher na janela~~ (0.681.0: «Alternativa ◀ ▶» na aba Automação,
-   guardada no compartimento); a seguir o cadeado de um objeto, tipologias especializadas, paisagismo, estacionamento, documentação. Um passo por versão; nada se dá por
+   guardada no compartimento); ~~cadeado de uma peça~~ (0.682.0: `doc.furnish.lock`, botão do cadeado, o resto
+   arruma-se à volta); a seguir o modo conceptual, cozinhas em U/paralela/ilha, tipologias especializadas, paisagismo, estacionamento, documentação. Um passo por versão; nada se dá por
    feito só por pôr móveis dentro do compartimento.
 
 ## 5. Como se trabalha cada passo
