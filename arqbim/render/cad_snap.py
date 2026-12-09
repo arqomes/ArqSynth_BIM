@@ -37,3 +37,36 @@ class CadSnapObject:
         self.storey = storey
         self.matrix = _I4
         self.mesh = _Lines(segments, z)
+
+
+class _Placed:
+    """(0.666) A linked project's element's shape where the set has it: its corners moved there, its edges the
+    block's own (worked out once, in the block)."""
+
+    def __init__(self, mesh, matrix):
+        m = np.asarray(matrix, dtype=float)
+        self.verts = np.asarray(mesh.verts, dtype=float).reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        self._source = mesh
+        self._bounds = (self.verts.min(axis=0), self.verts.max(axis=0)) if len(self.verts) else None
+
+    def edge_array(self):
+        return self._source.edge_array()
+
+    def bounds(self):
+        return self._bounds
+
+
+class LinkSnapObject:
+    """(0.666) The snaps of a linked project's element (model/project_links.py): its corners, its edges and their
+    middles, as an element's — kept by the snap index beside the document's objects, as a linked CAD drawing's
+    lines: it is not in the document (nothing selects, moves or deletes it). `storey`: the set's storey it shows
+    on."""
+    is_bim = True
+
+    def __init__(self, obj_id, obj, matrix, storey):
+        self.id = obj_id
+        self.name = obj.name
+        self.ifc_class = obj.ifc_class
+        self.storey = storey
+        self.matrix = _I4
+        self.mesh = _Placed(obj.mesh, matrix)

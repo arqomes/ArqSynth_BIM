@@ -2106,6 +2106,20 @@ Por decidir com o dono antes de continuar:
 - a laje e os pavimentos por omissão (laje de 15 cm; madeira nas salas e quartos, cerâmico nas zonas húmidas,
   betão na garagem): docs/VALORES-A-CONFIRMAR.md §15;
 - por onde seguir depois do MVP (E a H) e que tipologia vem a seguir à habitação.
+
+### Vínculo de projetos — um projeto grande feito de blocos (pedido do dono do projeto, 2026-12-09)
+«Trabalhar cada bloco separadamente, e depois juntar tudo no terreno num único ficheiro»; o vínculo traz também as
+folhas já paginadas, as tabelas e outros parâmetros. As decisões do dono (vínculo vivo, prefixo por bloco nas
+folhas, posição guardada no conjunto, portas/quantitativos/ambientes e áreas, o utilizador escolhe o que cada
+vínculo traz), o modo de fazer e os limites estão em **docs/PLANO-VINCULO-DE-PROJETOS.md**.
+
+1. ~~**Vincular um bloco e pô-lo no terreno**~~ (0.666.0: Inserir ▸ Vincular ▸ Vincular um projeto… e Projetos
+   vinculados…; X, Y, cota e rotação por vínculo; mover e rodar com o rato; visto no 3D e nas plantas, cortes e
+   alçados do ecrã, com snaps; recarregado ao abrir, ao voltar ao conjunto e em «Recarregar»).
+2. **As folhas dos blocos no conjunto**, com o prefixo de cada bloco (A-01…): ver, imprimir e exportar.
+3. **As tabelas e as áreas dos blocos**: as de cada bloco e as do conjunto que somam os blocos (coluna «Bloco»).
+4. **Atualização e acabamento**: as folhas do conjunto a desenhar os blocos, a planta de cada bloco à sua altura
+   de corte, o arco das portas, selecionar um bloco com um clique.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

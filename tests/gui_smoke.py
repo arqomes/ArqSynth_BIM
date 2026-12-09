@@ -1063,6 +1063,7 @@ def bim_flow():
     project_tabs_flow()               # (0.647: their tabs)
     transfer_flow()                   # (0.648: Transferir normas do projeto)
     paste_between_flow()              # (0.650: copiar e colar entre projetos)
+    project_link_flow()               # (0.666: um bloco vinculado num conjunto)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3320,6 +3321,138 @@ def _paste_between_flow():
           "A_intacto={} y_depois_do_clique={} barra={!r}".format(copied, following, here, len(walls), len(doors),
                                                                  undone, placed, same_place, untouched, placed_at,
                                                                  win.last_message))
+
+
+def project_link_flow():
+    with several_projects():
+        _project_link_flow()
+
+
+def _project_link_flow():
+    """0.666 (the owner: «trabalhar cada bloco separadamente, e depois juntar tudo no terreno num único ficheiro»):
+    block A — a wall with a door — saved in its own file; in the set (Novo), Inserir ▸ Vincular ▸ Vincular projeto:
+    the block drawn here, origin on origin, nothing of it in the set's IFC, not picked by a click; Projetos
+    vinculados: its level typed, «Mover com o rato» — a click on the block's corner (the snaps find it), a click
+    where it goes: moved, one undo step; the block worked on in its own tab (one more wall) and saved: back in the
+    set it is read again by itself; the set saved, closed, opened: the block read with it. Captured:
+    666_bloco_vinculado.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import project_links as links_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    wall = bim_actions.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((6.0, 0.0, 0.0)), spec)
+    bim_actions.add_opening(doc, wall, catalog.OPENING_BY_KEY["porta_80"], bim_actions.wall_frame(doc, wall), 2.0, 1)
+    pump(300)
+    path_a = os.path.join(OUT, "bloco_A.ifc")
+    win.save_to(path_a)
+    pump(300)
+    slot_a = win.projects.front
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    win.set_discipline("insert")
+    pump(200)
+    on_ribbon = win.ribbon_item("project_link") is win.act_project_link and \
+        win.ribbon_item("project_links") is win.act_project_links
+    roots = len(doc.ifc.file.by_type("IfcRoot"))
+    link = win.link_project(path_a)
+    pump(600)
+    block = links_model.document(path_a)
+    linked = link is not None and doc.project_links == [link] and link.prefix == "A" and block is not None and \
+        tuple(link.origin) == (0.0, 0.0, 0.0) and "vinculado" in win.last_message
+    drawn = len(vp._link_objects) == 1 and len(vp._link_objects[link.uid][1]) == 2 if link else False
+    apart = len(doc.ifc.file.by_type("IfcRoot")) == roots and not any(o.is_bim for o in doc.objects.values())
+    vp.set_view("iso")
+    vp.zoom_extents()
+    pump(500)
+    middle = near((3.0, -0.1, 1.2))
+    not_picked = vp.pick_object(*middle) is None and vp.link_at(*middle) == (link.uid if link else None)
+    seen = {}
+
+    def in_dialog():
+        d = getattr(win, "_links_dialog", None)
+        if d is None or not d.isVisible():
+            QtCore.QTimer.singleShot(100, in_dialog)
+            return
+        seen["row"] = d.links.item(0).text() if d.links.count() else None
+        seen["file"] = d.file_label.text()
+        d.coords[2].setText("1,5m")
+        d._coord_typed(2)
+        d.grab().save(os.path.join(OUT, "666_projetos_vinculados.png"))
+        d._place("move")
+
+    QtCore.QTimer.singleShot(100, in_dialog)
+    win.project_links()
+    pump(400)
+    raised = bool(doc.project_links) and tuple(doc.project_links[0].origin) == (0.0, 0.0, 1.5)
+    listed = seen.get("row") == "A — bloco_A" and "2 elementos" in seen.get("file", "")
+    on_tool = win.tool.name == "place_link" and win.tool.only == (link.uid if link else None) and \
+        win.tool.mode == "move"
+    corner = links_model.box_corners(doc.project_links[0])[0] if doc.project_links else np.zeros(3)
+    move(near(corner, 3, -2), 5)                     # a little off the block's corner: the snap lands on it
+    pump(200)
+    click()
+    pump(300)
+    took = win.tool._a is not None and float(np.linalg.norm(win.tool._a - corner)) < 1e-6 if on_tool else False
+    move(at((8.0, 5.0, 0.0)), 6)
+    pump(200)
+    click()
+    pump(400)
+    now = doc.project_links[0] if doc.project_links else None
+    moved = now is not None and abs(now.origin[0] - (8.0 - corner[0])) < 0.05 and \
+        abs(now.origin[1] - (5.0 - corner[1])) < 0.05 and abs(now.origin[2] - 1.5) < 1e-9 and \
+        "movido" in win.last_message
+    vp.zoom_extents()
+    pump(400)
+    win.grab().save(os.path.join(OUT, "666_bloco_vinculado.png"))
+    key(Qt.Key.Key_Escape)
+    pump(200)
+    key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    undone = bool(doc.project_links) and tuple(doc.project_links[0].origin) == (0.0, 0.0, 1.5)
+    key(Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    # the block worked on in its own tab and saved: the set reads it again when it comes back to the front
+    slot_set = win.projects.front
+    win.switch_project(slot_a)
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, 0.0, 0.0)), np.array((0.0, 4.0, 0.0)), spec)
+    pump(300)
+    time.sleep(0.05)
+    win.save_to(path_a)
+    pump(300)
+    win.switch_project(slot_set)
+    pump(800)
+    again = links_model.document(path_a)
+    followed = again is not None and again is not block and len(doc.project_links) == 1 and \
+        len(vp._link_objects.get(doc.project_links[0].uid, (None, ()))[1]) == 3 and not links_model.stale(path_a)
+    path_set = os.path.join(OUT, "conjunto.ifc")
+    win.save_to(path_set)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for doc_ in links_model.forget_unused([]):       # (as a program started again: nothing read yet)
+        doc_.discard()
+    reopen(path_set)
+    pump(1000)
+    back = len(doc.project_links) == 1 and links_model.document(path_a) is not None and \
+        len(vp._link_objects) == 1 and abs(doc.project_links[0].origin[2] - 1.5) < 1e-9
+    win.set_discipline("architecture")
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("bloco_vinculado", on_ribbon and linked and drawn and apart and not_picked and listed and raised and
+          on_tool and took and moved and undone and followed and back,
+          "fita={} vinculado={} desenhado={} fora_do_ifc={} nao_selecionavel={} lista={} {} cota={} ferramenta={} "
+          "canto={} movido={} {} desfeito={} acompanha={} reaberto={} barra={!r}".format(
+              on_ribbon, linked, drawn, apart, not_picked, listed, seen, raised, on_tool, took, moved,
+              None if now is None else np.round(now.origin, 3), undone, followed, back, win.last_message))
 
 
 def library_open_flow():

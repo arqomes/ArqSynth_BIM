@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.666.0 — 2026-12-09
+
+- **Vincular um projeto: um projeto grande feito de blocos** (pedido do dono: «trabalhar cada bloco separadamente, e
+  depois juntar tudo no terreno num único ficheiro»). Primeiro passo de quatro — ver
+  docs/PLANO-VINCULO-DE-PROJETOS.md.
+  - **Inserir ▸ Vincular ▸ Vincular um projeto…** (também em Ficheiro): escolhe-se o ficheiro de um bloco e ele
+    aparece neste projeto — o **conjunto** — como está gravado no ficheiro dele. **Não é uma cópia**: o conjunto
+    lê o ficheiro do bloco, e o bloco edita-se no ficheiro dele (que pode estar aberto noutra aba).
+  - **O vínculo é vivo.** Ao abrir o conjunto, ao voltar a ele vindo de outro projeto aberto, ou em
+    **Recarregar**, cada bloco aparece como foi gravado pela última vez. Se o ficheiro de um bloco não for
+    encontrado, o programa diz qual e o conjunto abre na mesma.
+  - **A posição é do conjunto.** Cada bloco fica desenhado à volta da sua própria origem; o conjunto guarda, para
+    cada vínculo, **X, Y, Cota e Rotação**. O ficheiro do bloco nunca é alterado pelo conjunto, e o mesmo bloco
+    pode ser vinculado duas vezes em sítios diferentes.
+  - **Inserir ▸ Vincular ▸ Projetos vinculados…**: a lista dos blocos e, para o escolhido, o **Nome**, o
+    **Prefixo das folhas** (A, B… — usado a partir do próximo passo), **X**, **Y**, **Cota**, **Rotação (°)**,
+    **Visível**, **Fixo** (não se move por engano), o estado («mudou no disco», «ficheiro em falta»…) e os
+    botões **Mover com o rato**, **Rodar com o rato**, **Recarregar**, **Abrir o bloco**, **Vincular projeto…** e
+    **Remover vínculo**.
+  - **Mover com o rato**: clique num ponto do bloco (os snaps agarram-lhe os cantos) e clique no sítio onde esse
+    ponto fica. **Rodar com o rato**: clique no centro, numa direção do bloco, e na direção para onde ela deve
+    ficar — ou escreva o ângulo e Enter. Cada gesto é um passo de **Desfazer** (Ctrl+Z).
+  - **Onde se vê.** No 3D e nas plantas, cortes e alçados do ecrã. Cada pavimento do bloco aparece no pavimento do
+    conjunto que contém a sua cota. Os snaps e a Fita métrica agarram os cantos dos blocos, para desenhar e medir
+    a partir deles. Os elementos dos blocos **não se selecionam nem se editam** no conjunto.
+  - **Por fazer (próximos passos):** as folhas dos blocos no conjunto, com o prefixo (0.667); as tabelas, os
+    quantitativos e as áreas dos blocos (0.668); cada vínculo com caixas para escolher o que traz. Limites deste
+    passo: a planta do conjunto corta todos os blocos à mesma altura; as portas dos blocos não têm o arco de
+    abertura; as folhas **do conjunto** (PDF, DXF) ainda não desenham os blocos; a cota escreve-se (o rato move em
+    planta).
+  - Para quem programa: `model/project_links.py` (novo: `ProjectLink`, a memória dos blocos lidos — um `Document`
+    sem ouvintes por ficheiro —, `storey_in_set`, `elements`, `bounds`); `Document.project_links`,
+    `ProjectLinksChange`, `LINKS_CHANGED`, a chave `"links"` do `.arqsynthbim`; `Viewport._show_links`/`link_at`
+    (os elementos entram nos lotes do modelo com o id `link:<vínculo>:<GlobalId>`); `cad_snap.LinkSnapObject`;
+    `tools/place_link.py`; `ui/links_dialog.py`; `tests/test_project_links.py` (21 testes) e o percurso
+    `project_link_flow` da janela real.
+
 ## 0.665.0 — 2026-12-09
 
 - **Concepção: a porta abre sozinha para o lado certo** (reparo do dono ao testar a 0.664: «não tenho controlo da

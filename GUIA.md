@@ -1013,6 +1013,11 @@ Vincular desenhos CAD e nuvens de pontos; importar imagens, modelos 3D, componen
 
 ### Inserir ▸ Vincular
 
+#### Vincular um projeto…
+
+- **O que faz:** Vincula outro ficheiro de projeto a este — por exemplo um bloco, num ficheiro de conjunto. O bloco aparece aqui como está gravado no ficheiro dele: não é uma cópia, e não se edita aqui.
+- **Passos de teste:** docs/PLANO-VINCULO-DE-PROJETOS.md §6
+
 #### Ligar um desenho DXF/DWG…
 
 - **O que faz:** Liga uma planta em DXF ou DWG ao pavimento ativo, como linhas para desenhar por cima (nas coordenadas do levantamento quando estão perto delas).
@@ -1022,6 +1027,11 @@ Vincular desenhos CAD e nuvens de pontos; importar imagens, modelos 3D, componen
 
 - **O que faz:** Liga uma nuvem de pontos de um levantamento (XYZ, PTS, PLY, LAS, LAZ, E57) ao pavimento ativo, para modelar por cima dela.
 - **Passos de teste (TESTAR.md):** 0.161 «Ligar uma nuvem de pontos»
+
+#### Projetos vinculados…
+
+- **O que faz:** Os projetos vinculados: a posição, a cota e a rotação de cada bloco, o prefixo das suas folhas; recarregar, abrir o bloco, mover ou rodar com o rato.
+- **Passos de teste:** docs/PLANO-VINCULO-DE-PROJETOS.md §6
 
 #### Desenhos CAD ligados…
 

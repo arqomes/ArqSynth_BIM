@@ -46,6 +46,8 @@ from ..model.view_templates import mark_key
 from ..model.document import GUIDES_CHANGED, STOREY_CHANGED
 from . import canvas as views_canvas
 from .batches import CLEAR, GROUND, POCHE_LIFT, BatchedElements, Piece, physical, plain_pieces
+from .cad_snap import LinkSnapObject
+from ..model.project_links import is_link_id as _is_link_id
 
 # (0.315) a view style's faces as the batches draw them
 FACE_LOOKS = {"shaded": "shaded", "consistent": "consistent", "white": "hidden", "none": "wire", "xray": "xray"}
@@ -567,6 +569,8 @@ class Viewport:
         self._image_objects = []        # the background images on screen (0.154)
         self._cad_objects = {}          # link uid -> (what it was made from, its lines on screen) (0.158)
         self._cloud_objects = {}        # cloud uid -> (what it was made from, its points on screen) (0.161)
+        self._link_objects = {}         # (0.666) project link uid -> (what it was made from, its elements' ids in
+        #                                 the batches, its box)
         self._contour_objects = []      # the terrains' contour lines on screen (0.155)
         self.show_slopes = False        # the terrains coloured by their slope (0.156; View ▸ Terrain slopes)
         self.show_analytical = False    # the analytical model over the model (0.163; View ▸ Analytical model)
@@ -1276,6 +1280,10 @@ class Viewport:
             if len(v):
                 w = v @ obj.matrix[:3, :3].T + obj.matrix[:3, 3]
                 parts += (w.min(axis=0), w.max(axis=0))
+        if objects is None:                                  # (0.666: with the linked projects' blocks drawn)
+            for _key, _ids, box in self._link_objects.values():
+                if box is not None:
+                    parts += box
         if not parts:
             return None
         pts = np.array(parts)
@@ -1432,7 +1440,8 @@ class Viewport:
             return None
         hit = self.bim.pick(wobj, info.get("face_index"))    # an IFC element, in a batch
         if hit is not None:
-            return hit
+            # (0.666) a linked project's element is not the document's: nothing picks it (link_at finds its link)
+            return None if _is_link_id(hit[0]) else hit
         obj_id = self._by_wobj.get(id(wobj))
         if obj_id is None or obj_id not in self._views:
             return None
@@ -1979,6 +1988,70 @@ class Viewport:
             self.scene.add(wobj)
             self.snap_index.update(CadSnapObject(uid, every, key[1], link.storey))   # (the tools snap to it)
         self._clip(*[w.material for _k, w in self._cad_objects.values()])
+
+    # ------------------------------------------------------------ projects linked (0.666)
+
+    def links_shown(self):
+        """The project links drawn now: the visible ones whose block is read."""
+        from ..model import project_links as links_model
+        return [c for c in getattr(self.doc, "project_links", ())
+                if c.visible and links_model.document(c.path) is not None]
+
+    def _show_links(self):
+        """(0.666) Each linked project's elements (model/project_links.py: a set's blocks) in the batches, where the
+        set says the block is — so a plan, a section, the visual styles, the shadows show them as they show the set's
+        own. Each element on the set's storey its own storey's level falls in (a plan shows the block's floor at that
+        height); the classes a view hides, hidden. In their category's colour or their own parts' (not dressed by
+        materials: those are the block's). Not the document's objects: nothing selects or edits them; the tools snap
+        to them. Made again only when the link's place, its block (read again), the set's storeys or the canvas
+        changed."""
+        from ..model import project_links as links_model
+        storeys = self.doc.storeys()
+        dark, lit = self._model_dark(), self._edges_light()
+        look = (tuple((g, round(float(z), 4)) for g, _n, z in storeys), frozenset(self._split), dark, lit)
+        wanted = {}
+        for link in self.links_shown():
+            block = links_model.document(link.path)
+            wanted[link.uid] = (link, block, (block.uid, block.revision, tuple(float(c) for c in link.origin),
+                                              float(link.angle), look))
+        for uid in list(self._link_objects):
+            key, ids, _box = self._link_objects[uid]
+            if uid not in wanted or wanted[uid][2] != key:
+                for obj_id in ids:
+                    self.bim.remove(obj_id)
+                    self.snap_index.remove(obj_id)
+                del self._link_objects[uid]
+        made = False
+        for uid, (link, block, key) in wanted.items():
+            if uid in self._link_objects:
+                continue
+            m = link.matrix(block.ifc.origin)
+            levels = links_model.storeys_in_set(link, storeys)
+            edge = _physical_in(EDGE_COLOR, lit)
+            ids = []
+            for obj_id, obj in links_model.elements(link):
+                ground = obj.ifc_class == TERRAIN_CLASS
+                own = getattr(obj.mesh, "colors", None) is not None
+                face = None if own else _physical_in(BIM_COLORS.get(obj.ifc_class, BIM_DEFAULT), dark)
+                piece = Piece(obj.mesh, m, face, edge, ground=ground, turned=dark)
+                storey = levels.get(obj.storey)
+                cls = obj.ifc_class if obj.ifc_class in self._split else None
+                self.bim.put(obj_id, piece, (storey, cls, GROUND if ground else None, None))
+                self.snap_index.update(LinkSnapObject(obj_id, obj, m, storey))      # (the tools snap to it)
+                ids.append(obj_id)
+            self._link_objects[uid] = (key, ids, links_model.bounds(link))
+            made = True
+        if made and self.bim.shadows:
+            self._place_sun()
+
+    def link_at(self, x, y):
+        """(0.666) The uid of the project link whose block is under the pixel, or None."""
+        from ..model import project_links as links_model
+        info = self.renderer.get_pick_info((x, y))
+        wobj = info.get("world_object") if info else None
+        hit = self.bim.pick(wobj, info.get("face_index")) if wobj is not None else None
+        found = links_model.split_id(hit[0]) if hit is not None else None
+        return found[0] if found is not None else None
 
     # ------------------------------------------------------------ the analytical model (0.163)
 
@@ -3368,6 +3441,7 @@ class Viewport:
             else:
                 bounds = [o.mesh.bounds() for o in self.doc.objects.values()
                           if o.is_bim and o.mesh.bounds() is not None]
+                bounds += [box for _k, _i, box in self._link_objects.values() if box is not None]    # (0.666)
                 bottom = min((float(b[0][2]) for b in bounds), default=0.0)
                 if getattr(self, "_sun_box", None):
                     self._sun_box = (*self._sun_box[:2], bottom)
@@ -3693,6 +3767,7 @@ class Viewport:
                     and (cls is None or cls not in self.hidden_classes)
                     and (phase is None or phase not in self.hidden_phases))
 
+        self._show_links()                          # (0.666: before the batches are shown or hidden — theirs too)
         self.bim.set_visible(shown)
         if self._effect is not None:                # (0.486: an effect playing draws the model itself)
             self._hide_batches()
@@ -5235,6 +5310,8 @@ class Viewport:
         if wobj is None:
             return None
         hit = self.bim.pick(wobj, info.get("face_index"))
+        if hit is not None and _is_link_id(hit[0]):         # (0.666: a linked project's — not the document's)
+            return None
         return hit[0] if hit is not None else self._by_wobj.get(id(wobj))
 
     def refresh_object(self, obj_id):

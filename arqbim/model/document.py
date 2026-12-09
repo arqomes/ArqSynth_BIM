@@ -169,8 +169,9 @@ IMAGES_CHANGED = "__images__"   # marker: the background images changed (0.154)
 CAD_CHANGED = "__cad__"         # marker: the CAD drawings linked changed (0.158)
 CLOUD_CHANGED = "__clouds__"    # marker: the point clouds linked changed (0.161)
 CONCEPT_CHANGED = "__concept__"  # marker: the Concept (rooms, zones, relations: core/concept) changed (0.661)
+LINKS_CHANGED = "__links__"     # marker: the projects linked (the blocks of a set) changed, or were read again (0.666)
 ALL_MARKERS = frozenset({GUIDES_CHANGED, STOREY_CHANGED, VIEWS_CHANGED, GRID_CHANGED, DIMS_CHANGED, NOTES_CHANGED,
-                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED})
+                         IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED})
 
 
 _LAST_REVISION = [0]
@@ -368,6 +369,22 @@ class CloudLinksChange(Command):
     def undo(self, doc):
         doc.cloud_links = list(self.before)
         doc._changed.add(CLOUD_CHANGED)
+
+
+class ProjectLinksChange(Command):
+    """(0.666) The projects linked (model/project_links.py: the blocks of a set) before and after a change — linked,
+    moved, turned, what it brings, removed…: one undo step."""
+
+    def __init__(self, before, after, label=""):
+        self.before, self.after, self.label = list(before), list(after), label
+
+    def do(self, doc):
+        doc.project_links = list(self.after)
+        doc._changed.add(LINKS_CHANGED)
+
+    def undo(self, doc):
+        doc.project_links = list(self.before)
+        doc._changed.add(LINKS_CHANGED)
 
 
 class ViewsChange(Command):
@@ -630,6 +647,8 @@ class Document:
         self.images = []            # images.BackgroundImage: pictures laid on the storeys (0.154; kept with the views)
         self.cad_links = []         # cad_links.CadLink: DXF drawings laid on the storeys (0.158; kept with the views)
         self.cloud_links = []       # cloud_links.CloudLink: point clouds in the model (0.161; kept with the views)
+        self.project_links = []     # (0.666) project_links.ProjectLink: the projects linked — a set's blocks, each a
+        #                             file of its own shown here where the set says it is (kept with the views)
         self.templates = []         # view_templates.ViewTemplate (kept in the .arqbim file)
         self.view_styles = []       # view_styles.ViewStyle: the project's own (0.315; kept with the views)
         self.notes = []             # notes.Note: coordination notes (kept in <name>.bcfzip beside the IFC)
@@ -1547,6 +1566,7 @@ class Document:
             self.images = _read_images(side, ifc_model.origin) if path else []
             self.cad_links = _read_cad_links(side, ifc_model.origin) if path else []
             self.cloud_links = _read_cloud_links(side, ifc_model.origin) if path else []
+            self.project_links = _read_project_links(side, ifc_model.origin) if path else []    # (0.666)
             self.templates, self.view_templates = _read_templates(side) if path else ([], {})
             self.view_styles = _read_view_styles(side) if path else []
             self.view_props = _read_view_props(side, ifc_model.origin) if path else {}
@@ -1559,7 +1579,7 @@ class Document:
             self.work_plane = _read_work_plane(side, ifc_model.origin) if path else None
             self.concept = _read_concept(side, ifc_model.origin) if path else concept_data.Concept()     # (0.661)
         self.command_log = []
-        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED}
+        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED}
         if path and not self.grids and hasattr(ifc_model, "read_grids"):
             self.grids = [GridAxis(*axis) for axis in ifc_model.read_grids()]      # (a grid from another program)
         self._grid_dims = {}
@@ -1661,6 +1681,7 @@ class Document:
             self.images = _read_images(side, origin)
             self.cad_links = _read_cad_links(side, origin)
             self.cloud_links = _read_cloud_links(side, origin)
+            self.project_links = _read_project_links(side, origin)   # (0.666)
             self.templates, self.view_templates = _read_templates(side)
             self.view_styles = _read_view_styles(side)
             self.view_props = _read_view_props(side, origin)
@@ -1672,7 +1693,7 @@ class Document:
             self.work_plane = _read_work_plane(side, origin)         # (0.413)
             self.concept = _read_concept(side, origin)               # (0.661)
         self.command_log = []
-        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED}
+        self._changed |= {IMAGES_CHANGED, CAD_CHANGED, CLOUD_CHANGED, CONCEPT_CHANGED, LINKS_CHANGED}
         self._grid_dims = {}
         self._changed.add(GRID_CHANGED)
         self.notes = _read_notes(preview.path)
@@ -1749,7 +1770,7 @@ class Document:
                         self.grid_settings, self.annotations, self.dim_style, self.graphic_style,
                         self.schedule_defs, self.details, self.clash_status, self.images, self.cad_links,
                         self.cloud_links, self.view_styles, self.presentation, self.panoramas,
-                        work_plane=self.work_plane, concept=self.concept)
+                        work_plane=self.work_plane, concept=self.concept, project_links=self.project_links)
         notes_path = notes_file(path)
         if self.notes or os.path.exists(notes_path):      # (no notes left: the file is kept, empty)
             notes_model.save(self.notes, notes_path, os.path.splitext(os.path.basename(path))[0])
@@ -2190,7 +2211,8 @@ def _write_sketches(path, sketches, guides=(), origin=(0.0, 0.0, 0.0), sections=
                     sheets=(), dimensions=(), templates=(), view_templates=None, title_block=None, open_views=None,
                     view_props=None, views3d=(), grids=(), grid_settings=None, annotations=(), dim_style=None,
                     graphic_style=None, schedule_defs=(), details=(), clash_status=None, images=(), cad_links=(),
-                    cloud_links=(), view_styles=(), presentation=None, panoramas=(), work_plane=None, concept=None):
+                    cloud_links=(), view_styles=(), presentation=None, panoramas=(), work_plane=None, concept=None,
+                    project_links=()):
     """Sketches, guides, the named sections and the dimensions in the program's coordinates, with
     the model origin they are relative to; the sheets (in mm on paper) and their title block; the
     views' templates and own properties."""
@@ -2246,6 +2268,9 @@ def _write_sketches(path, sketches, guides=(), origin=(0.0, 0.0, 0.0), sections=
     if cloud_links:                                     # (0.161) the point clouds linked (their files where they are)
         from . import cloud_links as cloud_model
         data["clouds"] = [cloud_model.to_dict(c, os.path.dirname(os.path.abspath(path))) for c in cloud_links]
+    if project_links:                                   # (0.666) the projects linked (their files where they are)
+        from . import project_links as links_model
+        data["links"] = [links_model.to_dict(c, os.path.dirname(os.path.abspath(path))) for c in project_links]
     if templates:
         data["templates"] = [templates_model.to_dict(tpl) for tpl in templates]
         data["view_templates"] = [[list(view), uid] for view, uid in (view_templates or {}).items()]
@@ -2531,6 +2556,19 @@ def _read_cloud_links(path, origin=(0.0, 0.0, 0.0)):
     shift = np.array(data.get("origin", (0.0, 0.0, 0.0)), dtype=float) - np.asarray(origin, dtype=float)
     base = os.path.dirname(os.path.abspath(path))
     found = [cloud_model.from_dict(item, shift, base) for item in data.get("clouds", ()) if isinstance(item, dict)]
+    return [c for c in found if c is not None]
+
+
+def _read_project_links(path, origin=(0.0, 0.0, 0.0)):
+    """(0.666) The projects linked (a set's blocks), saved beside an IFC file, in the program's coordinates."""
+    from . import project_links as links_model
+    try:
+        data = _sidecar_data(path)
+    except (OSError, ValueError):
+        return []
+    shift = np.array(data.get("origin", (0.0, 0.0, 0.0)), dtype=float) - np.asarray(origin, dtype=float)
+    base = os.path.dirname(os.path.abspath(path))
+    found = [links_model.from_dict(item, shift, base) for item in data.get("links", ()) if isinstance(item, dict)]
     return [c for c in found if c is not None]
 
 

@@ -1477,6 +1477,19 @@ def _cad_links(a):
     _link(a, 24, 24, 9)
 
 
+def _project_link(a):
+    """(0.666) Vincular projeto: a building — a block of the set — and the chain's two links."""
+    a.box(0, 0, 0, 3.4, 2.6, 2.4, "wall")
+    x, y = a.iso(3.4, 0, 0)
+    _link(a, x + 0.2, y + 0.6, 2.6)
+
+
+def _project_links(a):
+    """(0.666) Projetos vinculados: the list of the blocks, a building beside it."""
+    _list_sheet(a, 3, 4, 20, 22)
+    a.poly([(18, 29), (18, 21.5), (23.5, 17), (29, 21.5), (29, 29)], theme.ART["wall"][0])
+
+
 def _cloud_links(a):
     _list_sheet(a, 3, 4, 20, 22)
     _cloud(a, 24, 23, 6.5, n=20)
@@ -2691,6 +2704,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "electrical_proposal": _electrical_proposal, "remove_electrical_proposal": _remove_electrical_proposal,
          "electrical_check": _electrical_check, "size_circuits": _size_circuits,
          "cad_link": _cad_link, "cloud_link": _cloud_link, "cad_links": _cad_links, "cloud_links": _cloud_links,
+         "project_link": _project_link, "project_links": _project_links,               # (0.666)
          "import_image": _import_image, "import_model": _import_model, "images": _images,
          "import_components": _import_components, "terrain_points": _terrain_points, "terrain_dxf": _terrain_dxf,
          "dim_exterior": _dim_exterior, "dim_interior": _dim_interior, "dimension_walls": _dimension_walls,

@@ -369,6 +369,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.reveal_hidden = False                             # (0.585) «Revelar elementos ocultos» on
         self.tools["wall_profile"] = WallProfileTool(self)     # (no button: Editar perfil of a wall, 0.109)
         self.tools["roof_blocks"] = RoofBlocksTool(self)       # (no button: a roof's blocks in the 3D view, 0.385)
+        from ..tools.place_link import PlaceLinkTool
+        self.tools["place_link"] = PlaceLinkTool(self)         # (no button: a linked project moved or turned, 0.666)
         self.tools["pres_label"] = LabelPlaceTool(self)        # (no button: the Presentation tab's labels, 0.485)
         self._build_menus()
         self._build_toolbar()
@@ -798,6 +800,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_edit_platform.setToolTip(t("tip.edit_platform"))
         self.act_cad_link = self._action(t("act.cad_link"), lambda: self.link_cad(), icon=icons.cad_link_icon())
         self.act_cad_links = self._action(t("act.cad_links"), lambda: self.cad_links())                # (0.158)
+        # (0.666) Inserir ▸ Vincular ▸ Projeto: a set's blocks, each a file of its own (model/project_links.py)
+        self.act_project_link = self._action(t("act.project_link"), lambda: self.link_project())
+        self.act_project_links = self._action(t("act.project_links"), lambda: self.project_links())
         self.act_walls_from_cad = self._action(t("act.walls_from_cad"), lambda: self.walls_from_cad(),
                                                icon=icons.walls_from_cad_icon())                       # (0.159)
         self.act_cloud_link = self._action(t("act.cloud_link"), lambda: self.link_cloud(),
@@ -1098,6 +1103,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction(self.act_import_image)                 # (0.154)
         m.addAction(self.act_terrain_points)                # (0.155)
         m.addAction(self.act_terrain_dxf)                   # (0.156)
+        m.addAction(self.act_project_link)                  # (0.666)
         m.addAction(self.act_cad_link)                      # (0.158)
         m.addAction(self.act_cloud_link)                    # (0.161)
         m.addSeparator()
@@ -1156,6 +1162,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addSeparator()
         m.addAction(self.act_templates)
         m.addAction(self.act_images)                        # (0.154)
+        m.addAction(self.act_project_links)                 # (0.666)
         m.addAction(self.act_cad_links)                     # (0.158)
         m.addAction(self.act_cloud_links)                   # (0.161)
         m.addAction(self.act_slopes)                        # (0.156)
@@ -8409,6 +8416,18 @@ class MainWindow(QtWidgets.QMainWindow):
         self._cloud_dialog = None
         return dialog
 
+    def link_project(self, path=None):
+        """Inserir ▸ Vincular ▸ Projeto (0.666): another project's file — a block of this set — linked to this one,
+        shown where this one says it is, never copied (ui/links_dialog.py). Returns the link, or None."""
+        from . import links_dialog
+        return links_dialog.link_project(self, path)
+
+    def project_links(self):
+        """Inserir ▸ Vincular ▸ Projetos vinculados… (0.666): the blocks linked — where each is, its sheets' prefix,
+        read again, opened, moved or turned with the mouse."""
+        from . import links_dialog
+        return links_dialog.show_links(self)
+
     def cad_links(self):
         """View ▸ Linked CAD drawings… (0.158): the DXF drawings linked — units, shown, locked, their layers."""
         from . import cad_dialog
@@ -9724,6 +9743,9 @@ class MainWindow(QtWidgets.QMainWindow):
             sep = "." if lang() == "pt" else ","
             text += t("info.recentred", x="{:,.0f}".format(x).replace(",", sep), y="{:,.0f}".format(y).replace(",", sep))
         self.message(text)
+        if self.doc.project_links:                  # (0.666) a set: its blocks read now, each from its own file
+            from . import links_dialog
+            links_dialog.after_opening(self)
         if remember:                                # (0.387) the recent documents; its picture once it is drawn
             self._remember_file(path, picture=False)
             QtCore.QTimer.singleShot(1500, lambda p=path: self._remember_file(p) if self.doc.path == p else None)
@@ -9897,6 +9919,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self.viewport.set_selection(chosen)
         self._update_title()
         self._show_share_status()                 # (0.647: a shared project's reservations, or none)
+        if self.doc.project_links:                # (0.666) a set back in front: the blocks saved meanwhile read again
+            from . import links_dialog
+            links_dialog.after_opening(self)
 
     def switch_project(self, slot):
         """(0.646) Another project open brought to the front (Vista ▸ Janelas ▸ Trocar de projeto; Ctrl+F6) — the
