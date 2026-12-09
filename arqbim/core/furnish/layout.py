@@ -475,8 +475,12 @@ def _search(scene, needs, beam, relaxed, budget):
         # (0.678) what the programme asks for is tried in several places; what it recommends in two; an optional
         # piece in its best place only — the arrangements differ by where the main pieces are, not the plant
         wide = beam if need.role == "programme" else min(beam, 2) if need.role == "recommended" else 1
+        fitted, led, tier = bool(need.fit), 0, None
         for unit in need.units:
+            if tier is not None and unit.tier != tier:  # (0.681: …and no lesser one beside those that do)
+                break
             budget[0] -= 1
+            here = len(leaves)
             for thing in _beam(scene, candidates(scene, need, unit, standing), standing, wide):
                 go(i + 1, placed + [thing], skipped)
                 if len(leaves) >= MOST_LEAVES or budget[0] <= 0:
@@ -484,8 +488,16 @@ def _search(scene, needs, beam, relaxed, budget):
             # the preferred alternative that leads somewhere: that one. (Tried and taken back, 0.677: going on to
             # the smaller ones whenever a recommended piece was left out — in rooms where the desk fits with no
             # wardrobe at all it gave 80 cm wardrobes and beds without their tables, for more free floor.)
-            if len(leaves) > before:
+            if len(leaves) > before and not fitted:
                 return
+            # (0.681) the units of a need made for the room are places of the one thing — a kitchen's bench on this
+            # wall, on that one, round a corner —, not smaller things: as many as a beam, of those as whole
+            if len(leaves) > here:
+                led, tier = led + 1, unit.tier
+                if led >= wide:
+                    return
+        if len(leaves) > before:
+            return
         if need.role != "programme" or relaxed:         # (it has no place here: the arrangement without it)
             go(i + 1, placed, skipped + [need])
 
@@ -538,8 +550,20 @@ def _criteria(scene, placed, skipped, needs, objective, full):
 def _signature(placed):
     """What makes two arrangements different ones: a unit on another side of the room (or, a free one, elsewhere)
     — not the same one moved a little."""
-    return tuple((s.key, s.side) if s.side is not None else (s.key, round(s.x / APART), round(s.y / APART))
+    return tuple((s.key, s.unit.tag) if getattr(s.unit, "tag", "")      # (0.681: a bench made for the room: which)
+                 else (s.key, s.side) if s.side is not None else (s.key, round(s.x / APART), round(s.y / APART))
                  for s in placed)
+
+
+def signature(placed):
+    """(0.681) An arrangement's signature as text: what a room keeps of the one the architect chose."""
+    return ";".join(":".join(str(v) for v in part) for part in _signature(placed))
+
+
+def missing_of(scene, layout):
+    """(0.681) Why each need an arrangement leaves out has no place in it: [Missing]."""
+    standing = scene.fixed + layout.placed
+    return [m for m in (why_not(scene, need, standing) for need in layout.skipped) if m is not None]
 
 
 def why_not(scene, need, standing):
@@ -628,15 +652,23 @@ def arrange(scene, programme, objective=DEFAULT_OBJECTIVE, keep=KEEP):
     # washbasin where one fits with the WC somewhere else, not a hand basin for the WC's first place
     def rank(placed):
         by = {id(s.need): s.unit for s in placed}
-        return tuple(next((k for k, u in enumerate(n.units) if u is by.get(id(n))), len(n.units))
+        return tuple((by[id(n)].tier if id(n) in by else 99) if n.fit      # (0.681: of a bench, how whole it is)
+                     else next((k for k, u in enumerate(n.units) if u is by.get(id(n))), len(n.units))
                      for n in needs if n.role == "programme")
     first = min(rank(p) for p, _s in leaves)
     leaves = [(p, s) for p, s in leaves if rank(p) == first]
+
+    # (0.681) …and a bench made for the room by its own merit first (the sink under the window, the work triangle):
+    # the arrangement with the best bench is the one given, those with the next ones are its alternatives
+    def made(placed):
+        by = {id(s.need): s.unit for s in placed}
+        return tuple(next((k for k, u in enumerate(n.units) if u is by.get(id(n))), len(n.units))
+                     for n in needs if n.fit)
     rough = []
     for placed, skipped in leaves:
         score, criteria, metrics = _criteria(scene, placed, skipped, needs, objective, False)
         rough.append((score, placed, skipped))
-    rough.sort(key=lambda r: (-r[0], _signature(r[1])))
+    rough.sort(key=lambda r: (made(r[1]), -r[0], _signature(r[1])))
     seen, layouts = set(), []
     for _score, placed, skipped in rough:
         sig = _signature(placed)
@@ -647,7 +679,7 @@ def arrange(scene, programme, objective=DEFAULT_OBJECTIVE, keep=KEEP):
         layouts.append(Layout(placed, score, criteria, metrics, skipped))
         if len(layouts) >= MOST_SCORED:
             break
-    layouts.sort(key=lambda l: (-l.score, _signature(l.placed)))
+    layouts.sort(key=lambda l: (made(l.placed), -l.score, _signature(l.placed)))
     result.layouts = layouts[:keep]
     if result.layouts:
         best = result.layouts[0]

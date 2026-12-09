@@ -287,7 +287,7 @@ Nunca é apagado nem substituído mobiliário manual.
 | Comando | O que faz | Estado |
 |---|---|---|
 | `doc.furnish.check` | Verifica o mobiliário que existe: colisões físicas e funcionais, portas, janelas, percursos com largura, manobra. Não altera nada | Testada (0.677) |
-| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche; `upper`: cozinhas com ou sem móveis superiores | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679), cozinhas (0.680) |
+| `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche; `upper`: cozinhas com ou sem móveis superiores; `alternative` / `choice` (0.681): qual dos arranjos do compartimento | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679), cozinhas (0.680) |
 | `doc.furnish.clear` | Tira o mobiliário automático intacto | Testada (0.677) |
 
 Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
@@ -307,6 +307,32 @@ posto, a passagem mais apertada, a área livre, a pontuação com os seus crité
 quantos objetos do arquiteto foram mantidos, quantas alternativas diferentes existiam, e os compartimentos cuja
 função ainda não tem programa.
 
+### Alternativas a escolher (0.681)
+
+Cada compartimento mobilado é dito com **os seus arranjos possíveis** (até 6, o melhor primeiro; `options` no
+resultado do comando): onde fica cada peça — «parede de cima / de baixo / da esquerda / da direita» da planta, ou
+«no meio do compartimento» —, o que cada um deixa de fora e a pontuação. Todos passaram pelos mesmos testes: um
+arranjo alternativo não é um arranjo pior verificado com menos rigor, nem o compartimento com uma peça do programa
+a menos.
+
+- **No comando** (`doc.furnish.rooms`): `alternative` = `keep` (o escolhido antes para o compartimento, senão o
+  melhor), `next` / `previous` (o seguinte / o anterior, em roda), `best` (outra vez o primeiro); `choice` = o
+  número do arranjo (1 = o melhor).
+- **Na aba Automação**: depois de «Mobilar os compartimentos», «Equipar as instalações sanitárias» ou «Equipar as
+  cozinhas», aparece por baixo dos botões a linha **Alternativa: [compartimento] ◀ 2 de 3 ▶**. As setas correm a
+  mesma automação só nesse compartimento, com o que foi pedido da primeira vez — um passo de desfazer cada uma. O
+  resultado lista os arranjos e marca (▸) o que está feito. «Alternativa» é uma entrada escondida das três
+  automações (`hidden`): não é um campo, para não ficar esquecida em «seguinte» e mudar os compartimentos a cada
+  execução.
+- **A escolha fica guardada no compartimento** (parâmetro `MobilarEscolha` do Ambiente: a assinatura do arranjo —
+  que peça em que lado), no mesmo passo de desfazer. Correr outra vez **mantém o arranjo escolhido**, mesmo com
+  outro «Preferir» ou sem móveis superiores; «Tirar o mobiliário automático» apaga a escolha. Se o compartimento
+  mudar e o arranjo escolhido deixar de existir, é feito o melhor.
+- **Cozinhas**: as alternativas são outras bancadas igualmente completas — noutra parede, à volta de outro canto,
+  em linha em vez de em L —, pela ordem do mérito de cada uma. Duas bancadas com o lava-loiça, a placa e o
+  frigorífico nas mesmas paredes e pela mesma ordem contam como uma só (não são alternativas dois arranjos que só
+  diferem num módulo de 10 cm).
+
 ## 10. Valores — recomendações a confirmar
 
 Nenhum destes valores é apresentado como exigência legal. Estão em `docs/VALORES-A-CONFIRMAR.md` (§17) e são
@@ -320,7 +346,7 @@ ajustáveis por ficheiro.
 | 2 | Circulação: área percorrível, alcance, larguras, manobra | **Testada (0.677)** |
 | 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Testada** — quartos (casal, individual) e escritório com secretária (0.677); salas de estar, de jantar e de estar e jantar (0.678). Limites no §12 |
 | 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | **Testada** — instalações sanitárias (0.679); cozinhas em linha, em L e com o frigorífico noutra parede (0.680). Limites no §12 |
-| 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada, 3 objetivos e alternativas calculadas já existem (0.677); falta mostrar e escolher as alternativas na janela e o cadeado de um objeto |
+| 5 | Otimização: alternativas por objetivo, objetos bloqueados | Em desenvolvimento — retrocesso, pontuação explicada e 3 objetivos (0.677); **alternativas mostradas e escolhidas na janela — testada (0.681)**; falta o cadeado de um objeto |
 | 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
 | 7 | Paisagismo (AutoLandscape) — precisa de dados botânicos verificados; nenhum é inventado | Planeada |
 | 8 | Estacionamento (AutoParking) | Planeada |
@@ -329,7 +355,7 @@ ajustáveis por ficheiro.
 
 ## 12. Limitações conhecidas
 
-Na 0.680.0:
+Na 0.681.0:
 
 - **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar, escritórios, instalações
   sanitárias e cozinhas.** Refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
@@ -363,8 +389,13 @@ Na 0.680.0:
   aparador nem mesas redondas ou extensíveis. **Na sala de estar e jantar o programa não sabe qual é a porta da
   cozinha**: a mesa vai para o maior espaço livre, não para junto dela.
 - **Uma sala de estar e jantar demora 1 a 2 s** a mobilar (um quarto, 0,1 a 0,3 s).
-- **As alternativas são calculadas mas não se escolhem na janela**: é aplicada a melhor; o resultado diz quantas
-  outras havia. Trocar de objetivo («Preferir») dá outra solução.
+- **Alternativas (0.681)**: são ditas por palavras (em que parede fica cada peça), **não há miniaturas nem
+  pré-visualização lado a lado** — vê-se cada uma fazendo-a (um clique, um Ctrl+Z para voltar). São no máximo 6
+  por compartimento e diferem pelo lado em que as peças principais ficam; um compartimento pequeno pode ter só
+  uma. As setas trocam um compartimento de cada vez. A escolha é guardada pela assinatura do arranjo: se mexer nas
+  paredes, nas portas ou puser uma peça à mão, o arranjo escolhido pode deixar de existir e é feito o melhor, sem
+  aviso próprio (o resultado diz «alternativa 1»). Trocar de objetivo («Preferir») só dá outra solução nos
+  compartimentos onde ainda não escolheu.
 - **Uma peça recomendada não faz encolher uma do programa**: se a secretária só coubesse com um roupeiro menor,
   fica o roupeiro maior e a secretária é dita como sem lugar. (Experimentado ao contrário: dava roupeiros de 80 cm
   sem necessidade.)

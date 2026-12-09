@@ -49,6 +49,13 @@ _BATH = {"type": "string", "enum": ["auto", "banheira", "duche"], "default": "au
                     "banheira": ("Só banheira", "A bath only"),
                     "duche": ("Só base de duche", "A shower only")}}
 _UPPER = {"type": "boolean", "default": True, "title": ("Móveis superiores", "Wall units")}
+# (0.681) which of a room's arrangements: not a field of the panel (left on «next» it would change the rooms at every
+# run) — the panel's arrows under the result ask for it, one room at a time
+_ALT = {"type": "string", "enum": ["keep", "best", "next", "previous"], "default": "keep", "hidden": True,
+        "title": ("Alternativa", "Alternative"),
+        "labels": {"keep": ("A escolhida (ou a melhor)", "The one chosen (or the best)"),
+                   "best": ("A melhor", "The best"), "next": ("A seguinte", "The next"),
+                   "previous": ("A anterior", "The previous")}}
 _BEDROOM = {"type": "string", "enum": ["auto", "casal", "individual"], "default": "auto",
             "title": ("Quartos", "Bedrooms"),
             "labels": {"auto": ("Pelo nome e pela área", "By name and area"),
@@ -90,10 +97,11 @@ _FLOWS = (
       "recommendations, not legal requirements. The bathrooms get their fixtures (a bath or a shower tray, a WC, a "
       "washbasin, a bidet) and the kitchens their bench with the sink, the hob, the oven, the dishwasher and the "
       "fridge. The other uses have no programme yet: they are said in the result, not furnished."),
-     "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "bath": _BATH, "aim": _AIM, "who": _WHO},
+     "furnishing", {"where": _WHERE, "bedroom": _BEDROOM, "bath": _BATH, "aim": _AIM, "who": _WHO,
+                    "alternative": _ALT},
      _by_where("mobilar", "doc.furnish.rooms",
                {"objective": {"$input": "aim"}, "profile": {"$input": "who"}, "bedroom": {"$input": "bedroom"},
-                "bath": {"$input": "bath"}})),
+                "bath": {"$input": "bath"}, "alternative": {"$input": "alternative"}})),
     ("equipar_cozinhas", ("Equipar as cozinhas", "Fit out the kitchens"),
      ("Só as cozinhas: faz em cada uma a bancada à medida das paredes livres — em linha, em L num canto, ou em "
       "linha com o frigorífico noutra parede —, com móveis inferiores e bancada (tampo), lava-loiça e placa embutidos, forno "
@@ -110,9 +118,10 @@ _FLOWS = (
       "in front of it, the doors and the ways stay free; the sink goes under the window when it can. They are the "
       "program's units and appliances, with their water, drain and power connections. A kitchen of 12 m² or more "
       "gets a table too, if it fits. The measures are recommendations, not legal requirements."),
-     "furnishing", {"where": _WHERE, "upper": _UPPER, "who": _WHO},
+     "furnishing", {"where": _WHERE, "upper": _UPPER, "who": _WHO, "alternative": _ALT},
      _by_where("equipar_cozinha", "doc.furnish.rooms",
-               {"profile": {"$input": "who"}, "upper": {"$input": "upper"}, "uses": ["cozinha"]})),
+               {"profile": {"$input": "who"}, "upper": {"$input": "upper"}, "uses": ["cozinha"],
+                "alternative": {"$input": "alternative"}})),
     ("equipar_sanitarios", ("Equipar as instalações sanitárias", "Fit out the bathrooms"),
      ("Só as instalações sanitárias: põe em cada uma as louças do seu programa — banheira (ou base de duche, quando "
       "a banheira não cabe), sanita, lavatório e, havendo lugar, bidé ao lado da sanita; nas pequenas (menos de "
@@ -126,9 +135,10 @@ _FLOWS = (
       "drain connections: «Ligar à rede» can follow. The front of each fixture, the clearances beside the WC, the "
       "doors and the ways stay free; the WC is kept out of the door's sight when it can be, and the fixtures on one "
       "wall. The measures are recommendations, not legal requirements."),
-     "furnishing", {"where": _WHERE, "bath": _BATH, "who": _WHO},
+     "furnishing", {"where": _WHERE, "bath": _BATH, "who": _WHO, "alternative": _ALT},
      _by_where("equipar", "doc.furnish.rooms",
-               {"profile": {"$input": "who"}, "bath": {"$input": "bath"}, "uses": ["sanitario"]})),
+               {"profile": {"$input": "who"}, "bath": {"$input": "bath"}, "uses": ["sanitario"],
+                "alternative": {"$input": "alternative"}})),
     ("verificar_mobiliario", ("Verificar circulação e colisões", "Check ways and collisions"),
      ("Vê o mobiliário que está em cada compartimento, seja de quem for: peças sobrepostas, no caminho de uma porta "
       "ou a tapar uma janela, peças sem espaço para serem usadas, sítios onde não se chega com a largura pedida. "

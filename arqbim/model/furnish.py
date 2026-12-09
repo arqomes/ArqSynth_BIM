@@ -19,6 +19,7 @@ from ..core.furnish.room import Item, Opening, Room, rectangle
 from ..i18n import lang
 
 STAMP = "Mobilar"               # the parameter a piece of the program's says how it was made in
+CHOICE = "MobilarEscolha"       # (0.681) the parameter a room says which arrangement the architect chose in
 NEAR, TURNED = 2e-3, 0.2        # m, degrees: a piece nearer than this to where it was put has not been moved
 REACH = 0.60                    # m: an opening this far from a room's outline is not one of its own
 WARDROBE_DEPTH = 0.60           # m: a wardrobe's carcass and fronts (core/cabinets: 0.58 + 0.018)
@@ -69,6 +70,13 @@ def stamp_of(doc, guid):
     except (TypeError, ValueError):
         return None
     return found if isinstance(found, dict) and found.get("room") else None
+
+
+def choice_of(doc, room_guid):
+    """(0.681) The arrangement the architect chose for a room, among those AutoFurnishing found (its signature —
+    core/furnish/layout.signature), or "": the best one."""
+    e = doc.ifc.by_guid(room_guid)
+    return str(doc.ifc._params(e).get(CHOICE) or "") if e is not None else ""
 
 
 def _stamp(room, need, part, unit, place):
@@ -347,11 +355,13 @@ def _make(ifc, piece, level, storey, language):
     return element.GlobalId
 
 
-def apply(doc, changes, label):
+def apply(doc, changes, label, choices=None):
     """Arrangements made into elements, in one undo step. changes: [(room GlobalId, storey GlobalId, level, [the
     program's pieces there now — Items —], [the pieces wanted — pieces_of])]. A piece there that is wanted as it is
     stays the element it is; the others of the program's go, the new ones are made. Returns (made [GlobalId], gone
-    [GlobalId], kept — how many stayed); nothing to do: no step."""
+    [GlobalId], kept — how many stayed); nothing to do: no step. (0.681) choices: {room GlobalId: the arrangement
+    chosen for it — a signature, "" for the best}, written on the rooms in the same step."""
+    choices = dict(choices or {})
     from .document import IfcCommand
     language = lang()
     remove, make, kept, tops = [], [], 0, []
@@ -378,10 +388,14 @@ def apply(doc, changes, label):
         remove += [item.key for item in left]
         if new:
             tops.append((stay, new))
-    if not remove and not make:
+    if not remove and not make and not choices:
         return [], [], kept
 
     def action(ifc):
+        for guid, text in choices.items():
+            room = ifc.by_guid(guid)
+            if room is not None:
+                ifc._set_params(room, {CHOICE: str(text)})
         if remove:
             ifc.remove(list(remove))
         made = [_make(ifc, piece, level, storey, language) for piece, level, storey in make]
@@ -395,5 +409,5 @@ def apply(doc, changes, label):
                                         language).GlobalId)
         return made
 
-    made = doc.execute(IfcCommand(label, action)).result or []
+    made = doc.execute(IfcCommand(label, action, touched=list(choices))).result or []
     return list(made), list(remove), kept

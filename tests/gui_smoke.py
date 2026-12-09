@@ -29577,6 +29577,7 @@ def automation_flow():
     automation_living_part(panel)                           # (0.678) automacao: salas
     automation_bath_part(panel)                             # (0.679) automacao: instalações sanitárias
     automation_kitchen_part(panel)                          # (0.680) automacao: cozinhas
+    automation_alternatives_part(panel)                     # (0.681) automacao: alternativas a escolher
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29858,6 +29859,112 @@ def automation_living_part(panel):
     while doc.undo_mark() > mark:
         win.act_undo.trigger()
         pump(250)
+    win.set_module("project")
+    pump(300)
+
+
+def automation_alternatives_part(panel):
+    """0.681 — (in automation_flow) the other arrangements of a room, chosen in the automation panel: a kitchen
+    3,00 × 3,60 furnished with «Equipar as cozinhas»; under the buttons a row appears with the room («Cozinha — 1 de
+    3») between two arrows; the result lists the three benches, the one made marked; ▶ makes the next one — another
+    bench, one undo step, the result and the row saying «2 de 3», nothing broken when checked; Executar again keeps
+    it (no undo step); ◀ goes back to the first, and round to the last; another automation chosen: the row goes; the hidden
+    «Alternativa» is no field of the panel; the window keeps its size. Captured: 681_automacao_alternativas.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import furnish as furnish_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (3.2, 0.0, 0.0), (3.2, 3.8, 0.0),
+                                                                   (0.0, 3.8, 0.0))],
+                                      catalog.BY_KEY["parede_alv_20"])
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 1.0, -1)
+    room = bim_actions.add_room(doc, (1.6, 1.9), "Cozinha")
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    panel.choose("native:equipar_cozinhas")
+    pump(200)
+    hidden_before = panel.alt_host.isVisible()
+    no_field = "alternative" not in panel._editors and "upper" in panel._editors
+
+    def bench():
+        return sorted((i.piece, round(i.x, 2), round(i.y, 2)) for i in furnish_model.read_room(doc, room).items)
+
+    def alt_said():
+        return "{} {}".format(panel.alt_room.currentText(), panel.alt_count.text())
+
+    mark = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    first, said = bench(), panel.result.toPlainText()
+    row = panel.alt_host.isVisible() and panel.alt_room.count() == 1 and panel.alt_room.currentData() == room
+    check("automacao_alternativas_aparecem",
+          not hidden_before and no_field and row and alt_said() == "Cozinha 1 de 3"
+          and "alternativa 1 de 3 (a melhor)" in said and said.count("Bancada em") >= 4 and "▸ 1)" in said
+          and doc.undo_mark() == mark + 1 and win.size() == size,
+          "antes={} sem_campo={} linha={} texto={!r} janela={}→{} dito={!r}".format(
+              hidden_before, no_field, row, alt_said(), size, win.size(), said[-420:]))
+    QtTest.QTest.mouseClick(panel.alt_buttons["next"], Qt.MouseButton.LeftButton)
+    pump(1500)
+    second, said = bench(), panel.result.toPlainText()
+    shot("681_automacao_alternativas.png")
+    drawn = all(doc.get(i.key) is not None and doc.get(i.key).mesh is not None
+                for i in furnish_model.read_room(doc, room).items)
+    check("automacao_alternativa_seguinte",
+          panel.last_run.state == "done" and second != first and doc.undo_mark() == mark + 2 and drawn
+          and alt_said() == "Cozinha 2 de 3" and "alternativa 2 de 3 (escolhida por si)" in said
+          and "▸ 2)" in said and len(doc.ifc.worktops()) == 1 and furnish_model.choice_of(doc, room) != ""
+          and win.size() == size,
+          "estado={} outra={} desfazer={}→{} desenhada={} linha={!r} tampos={} escolha={!r} janela={}→{} "
+          "dito={!r}".format(panel.last_run.state, second != first, mark, doc.undo_mark(), drawn,
+                             alt_said(), len(doc.ifc.worktops()),
+                             furnish_model.choice_of(doc, room), size, win.size(), said[-420:]))
+    panel.choose("native:verificar_mobiliario")
+    pump(200)
+    gone = not panel.alt_host.isVisible()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(800)
+    checked = panel.result.toPlainText()
+    panel.choose("native:equipar_cozinhas")
+    pump(200)
+    steps = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)   # (asked again: the one chosen stays)
+    pump(1500)
+    check("automacao_alternativa_escolhida_fica",
+          gone and "0 problema(s)" in checked and bench() == second and doc.undo_mark() == steps
+          and panel.alt_host.isVisible() and alt_said() == "Cozinha 2 de 3",
+          "linha_saiu={} verificação={!r} a_mesma={} desfazer={}→{} linha={!r}".format(
+              gone, checked[:120], bench() == second, steps, doc.undo_mark(), alt_said()))
+    QtTest.QTest.mouseClick(panel.alt_buttons["previous"], Qt.MouseButton.LeftButton)
+    pump(1500)
+    back = bench() == first and alt_said() == "Cozinha 1 de 3" \
+        and furnish_model.choice_of(doc, room) == ""
+    QtTest.QTest.mouseClick(panel.alt_buttons["previous"], Qt.MouseButton.LeftButton)      # (round: the last one)
+    pump(1500)
+    last = alt_said()
+    panel.other_alternative("best")                         # (what the arrows ask, asked for the first one)
+    pump(1500)
+    check("automacao_alternativa_anterior_e_melhor",
+          back and last == "Cozinha 3 de 3" and bench() == first and doc.undo_mark() == steps + 3
+          and alt_said() == "Cozinha 1 de 3" and win.size() == size,
+          "voltou={} última={!r} a_primeira={} desfazer={}→{} linha={!r} janela={}→{}".format(
+              back, last, bench() == first, steps, doc.undo_mark(), alt_said(), size, win.size()))
+    while doc.undo_mark() > mark:
+        win.act_undo.trigger()
+        pump(250)
+    check("automacao_alternativas_desfaz",
+          furnish_model.read_room(doc, room).items == [] and not doc.ifc.worktops()
+          and furnish_model.choice_of(doc, room) == "",
+          "peças={} tampos={} escolha={!r}".format(len(furnish_model.read_room(doc, room).items),
+                                                   len(doc.ifc.worktops()), furnish_model.choice_of(doc, room)))
     win.set_module("project")
     pump(300)
 

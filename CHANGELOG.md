@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.681.0 — 2026-12-09
+
+- **AutoFurnishing: alternativas a escolher.** Depois de mobilar (Automação ▸ AutoFurnishing ▸ «Mobilar os
+  compartimentos», «Equipar as instalações sanitárias» ou «Equipar as cozinhas»), aparece por baixo dos botões a
+  linha **Alternativa: [compartimento] ◀ 2 de 3 ▶**. As setas fazem o arranjo seguinte ou o anterior **nesse
+  compartimento** — um clique, um passo de desfazer. O que pôs ou moveu à mão fica.
+- **O resultado lista os arranjos possíveis** de cada compartimento (até 6, o melhor primeiro): em que parede fica
+  cada peça («parede de cima», «da esquerda»… da planta), o que cada um deixa de fora e a pontuação. O que está
+  feito leva a marca ▸. Com mais de dois compartimentos mobilados de uma vez, diz só «alternativa 1 de 3» em cada
+  um, e a lista aparece quando troca com as setas.
+- **A escolha fica guardada no compartimento.** Correr a automação outra vez mantém o arranjo que escolheu — mesmo
+  mudando «Preferir» ou tirando os móveis superiores da cozinha. Para voltar ao melhor, use as setas até «1 de N»;
+  «Tirar o mobiliário automático» também apaga a escolha. Ctrl+Z desfaz a troca e a escolha.
+- **Cozinhas com várias bancadas em alternativa**: em L à volta de um canto, à volta do outro, em linha noutra
+  parede. A primeira continua a ser a de maior mérito (lava-loiça à janela, triângulo de trabalho); as outras são
+  igualmente completas.
+- Todas as alternativas passam pelos mesmos testes (espaço de uso, portas, janelas, passagens): nenhuma é um arranjo
+  «quase bom».
+- **Ainda não há** miniaturas nem comparação lado a lado: vê-se cada alternativa fazendo-a. O cadeado de uma peça
+  («esta fica, arruma o resto») é o passo seguinte.
+
 ## 0.680.0 — 2026-12-09
 
 - **AutoFurnishing: cozinhas.** O programa passa a fazer a cozinha: na aba **Automação** ▸ AutoFurnishing há uma

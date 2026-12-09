@@ -580,6 +580,91 @@ class Kitchens(unittest.TestCase):
         self.assertEqual(result.data["missing"], 1)
 
 
+class Alternatives(unittest.TestCase):
+    """0.681 — another arrangement of a room chosen: made in one undo step, kept by the room."""
+
+    def test_the_arrangements_of_a_room_are_told(self):
+        doc, room, _door, _window, _walls = bedroom()
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        told = result.data["rooms"][0]
+        self.assertEqual((told["alternative"], told["of"], told["chosen"], told["alternatives"]), (1, 3, False, 2))
+        self.assertEqual([o["n"] for o in told["options"]], [1, 2, 3])
+        self.assertEqual(sorted(o["score"] for o in told["options"])[::-1], [o["score"] for o in told["options"]])
+        first = told["options"][0]
+        self.assertEqual([(w["need"], w["name"]) for w in first["where"]], [("cama", "Cama"), ("roupeiro", "Roupeiro")])
+        self.assertEqual([w["at"] for w in first["where"]], ["parede da direita", "parede da esquerda"])
+        self.assertEqual((first["left_out"], told["options"][1]["left_out"]), (["Secretária"], []))
+        self.assertEqual(furnish.choice_of(doc, room), "")
+
+    def test_the_next_one_is_made_and_kept(self):
+        doc, room, _door, _window, _walls = bedroom()
+        commands.run(doc, "doc.furnish.rooms", {})
+        first, mark = pieces(doc), doc.undo_mark()
+        result = commands.run(doc, "doc.furnish.rooms", {"alternative": "next"})
+        self.assertTrue(result.ok, result.message)
+        told = result.data["rooms"][0]
+        self.assertEqual((told["alternative"], told["of"], told["chosen"], doc.undo_mark() - mark), (2, 3, True, 1))
+        second = pieces(doc)
+        self.assertNotEqual(sorted(second.values()), sorted(first.values()))
+        self.assertIn("secretaria", keys(doc))                          # (the one with the desk)
+        self.assertEqual(told["missing"], [])
+        self.assertNotEqual(furnish.choice_of(doc, room), "")
+        self.assertEqual(commands.run(doc, "doc.furnish.check", {}).data["hard"], 0)
+        # asked again — as it is, or preferring something else —: the one chosen stays, no undo step
+        for params in ({}, {"objective": "circulation"}, {"objective": "free"}):
+            again = commands.run(doc, "doc.furnish.rooms", params)
+            if params.get("objective") == "free":                       # (the essential only: the desk is not it)
+                continue
+            self.assertEqual((again.data["rooms"][0]["alternative"], pieces(doc), doc.undo_mark() - mark),
+                             (2, second, 1), params)
+        # the best again: the first ones' places, the room keeping nothing; undone, its choice is back
+        commands.run(doc, "doc.furnish.rooms", {"alternative": "next"})
+        back = commands.run(doc, "doc.furnish.rooms", {"alternative": "best"})
+        self.assertEqual((back.data["rooms"][0]["alternative"], back.data["rooms"][0]["chosen"]), (1, False))
+        self.assertEqual((sorted(pieces(doc).values()), furnish.choice_of(doc, room)), (sorted(first.values()), ""))
+        doc.undo()
+        self.assertNotEqual(furnish.choice_of(doc, room), "")
+
+    def test_round_by_number_and_cleared(self):
+        doc, room, _door, _window, _walls = bedroom()
+        commands.run(doc, "doc.furnish.rooms", {})
+        first = sorted(pieces(doc).values())
+        last = commands.run(doc, "doc.furnish.rooms", {"alternative": "previous"})      # (before the first: the last)
+        self.assertEqual(last.data["rooms"][0]["alternative"], 3)
+        third = sorted(pieces(doc).values())
+        round_ = commands.run(doc, "doc.furnish.rooms", {"alternative": "next"})        # (after the last: the first)
+        self.assertEqual((round_.data["rooms"][0]["alternative"], sorted(pieces(doc).values())), (1, first))
+        by_number = commands.run(doc, "doc.furnish.rooms", {"choice": 3})
+        self.assertEqual((by_number.data["rooms"][0]["alternative"], sorted(pieces(doc).values())), (3, third))
+        beyond = commands.run(doc, "doc.furnish.rooms", {"choice": 9})                  # (there is no ninth: the last)
+        self.assertEqual((beyond.data["rooms"][0]["alternative"], beyond.undo_steps), (3, 0))
+        cleared = commands.run(doc, "doc.furnish.clear", {})
+        self.assertEqual((keys(doc), furnish.choice_of(doc, room)), ([], ""))
+        self.assertTrue(cleared.ok)
+        fresh = commands.run(doc, "doc.furnish.rooms", {})
+        self.assertEqual((fresh.data["rooms"][0]["alternative"], sorted(pieces(doc).values())), (1, first))
+
+    def test_another_bench_for_a_kitchen(self):
+        doc, room, _door, _window, _walls = bedroom(3.2, 3.8, "Cozinha", window_at=1.0)
+        result = commands.run(doc, "doc.furnish.rooms", {})
+        told = result.data["rooms"][0]
+        self.assertEqual((told["alternative"], told["of"]), (1, 3))
+        self.assertEqual(told["options"][0]["where"][0]["name"], "Bancada em L de 5,40 m")
+        self.assertEqual(told["options"][0]["where"][0]["at"],
+                         "lava-loiça na parede de cima, frigorífico na parede de cima, placa na parede da direita")
+        top, mark = list(doc.ifc.worktops()), doc.undo_mark()
+        other = commands.run(doc, "doc.furnish.rooms", {"alternative": "next"})
+        self.assertTrue(other.ok, other.message)
+        self.assertEqual((other.data["rooms"][0]["alternative"], doc.undo_mark() - mark), (2, 1))
+        self.assertEqual(len(doc.ifc.worktops()), 1)                    # (the old bench's worktop went with it)
+        self.assertNotEqual(list(doc.ifc.worktops()), top)
+        self.assertEqual([keys(doc).count(k) for k in ("lava_loica", "placa", "frigorifico")], [1, 1, 1])
+        self.assertEqual(commands.run(doc, "doc.furnish.check", {}).data["hard"], 0)
+        # without its wall units it is still the bench chosen
+        bare = commands.run(doc, "doc.furnish.rooms", {"upper": False})
+        self.assertEqual((bare.data["rooms"][0]["alternative"], keys(doc).count("armario_parede")), (2, 0))
+
+
 class Checking(unittest.TestCase):
     def test_furniture_placed_by_hand_that_does_not_work(self):
         doc, _room, _door, _window, _walls = bedroom()
@@ -677,6 +762,27 @@ class Automations(unittest.TestCase):
         self.assertNotIn("móveis superiores", words)
         _flow, bath = self.run_flow(doc, "equipar_sanitarios")     # (the bathrooms' own leaves it alone)
         self.assertEqual((bath.undo_steps, keys(doc).count("placa")), (0, 1))
+
+    def test_another_arrangement_asked_of_the_engine(self):
+        from arqbim.core.automation import native
+        from arqbim.ui import automation_panel
+        for key in ("mobilar", "equipar_sanitarios", "equipar_cozinhas"):
+            prop = native.get(key).inputs["alternative"]
+            self.assertEqual((prop["default"], prop["hidden"]), ("keep", True), key)
+        doc, room, _door, _window, _walls = bedroom()
+        flow, run = self.run_flow(doc, "mobilar")
+        words = automation_panel.run_words(run, flow)
+        self.assertIn("alternativa 1 de 3 (a melhor)", words)
+        self.assertIn("▸ 1) Cama: parede da direita; Roupeiro: parede da esquerda; sem Secretária — pontuação", words)
+        self.assertEqual(automation_panel.alternative_rooms(run), [(room, "Quarto", 1, 3)])
+        mark = doc.undo_mark()
+        flow, other = self.run_flow(doc, "mobilar", {"where": "selection", "alternative": "next"}, [room])
+        self.assertEqual((other.state, doc.undo_mark() - mark), ("done", 1))
+        words = automation_panel.run_words(other, flow)
+        self.assertIn("alternativa 2 de 3 (escolhida por si)", words)
+        self.assertIn("▸ 2) ", words)
+        _flow, again = self.run_flow(doc, "mobilar")
+        self.assertEqual((again.undo_steps, automation_panel.alternative_rooms(again)), (0, [(room, "Quarto", 2, 3)]))
 
     def test_check_and_clear(self):
         from arqbim.ui import automation_panel

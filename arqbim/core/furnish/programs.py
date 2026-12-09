@@ -64,6 +64,8 @@ class Unit:
     merit: float = None         # …how good it is there (0…1), and why ((name, value, weight), …)
     why: tuple = ()
     facts: tuple = ()           # …and what is said of it ((name, value), …: its length, its work triangle)
+    tier: int = 0               # (0.681) …how much of the whole it is (0: all of it): of two, the lower comes first
+    tag: str = ""               # (0.681) …and which place of the room it is, whatever its options (wall units or not)
 
     def boxes(self, library):
         """Its pieces' footprints in its own frame: [(Part, object, (x0, y0, x1, y1) of the piece's frame, w, d, h)]."""

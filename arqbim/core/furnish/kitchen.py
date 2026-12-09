@@ -461,12 +461,23 @@ def _unit(scene, standing, shape, elements, apart, upper):
     first = elements[0]
     tag = "cozinha_{}_{}".format(shape, "_".join("{}{}.{:.0f}".format(e[0][0], e[1].index, e[2] * 100)
                                                   for e in elements))
+    # (0.681) which bench it is, to tell one alternative from another: its shape, the wall the sink, the hob and
+    # the fridge are each on, and the end the sink is at (before or after the hob, the fridge) — not a base unit
+    # 10 cm wider, nor the sink one module along
+    main = {e[0]: e for e in elements if e[0] in ("fridge", "sink", "hob")}
+    place = "{}_{}".format(shape, "_".join(
+        "{}{}{}".format(kind[0], e[1].index,
+                        "" if kind == "sink" or e[1].index != main["sink"][1].index
+                        else "<" if e[2] < main["sink"][2] else ">")
+        for kind, e in sorted(main.items())))
     unit = Unit(tag + ("_a" if apart else "") + ("_s" if upper else ""), tuple(parts),
-                names=_names(shape, elements, apart, upper, length),
+                names=_names(shape, elements, apart, upper, length), tier=_tier(elements, apart), tag=place,
                 at=(0.0, 0.0, 0.0, first[1].index, float(first[2])), merit=merit, why=why,
                 facts=(("shape", shape), ("length", round(length, 2)),
                        ("triangle", None if triangle is None else round(triangle, 2)),
-                       ("dishwasher", any(e[0] == "machine" for e in elements)), ("fridge_apart", bool(apart))))
+                       ("dishwasher", any(e[0] == "machine" for e in elements)), ("fridge_apart", bool(apart)),
+                       # (0.681) …and the side of the room each of the three is on, to tell one bench from another
+                       ("walls", tuple((e[0], e[1].index) for e in elements if e[0] in ("sink", "hob", "fridge")))))
     return unit if _sound(unit, library) else None
 
 
@@ -526,13 +537,16 @@ def units(scene, need, standing=None):
         else:
             tally["blocks_use"] = tally.get("blocks_use", 0) + 1
     found.sort(key=lambda f: f[:3])
-    out = []
+    out, places = [], set()
     for _tier_, _merit_, _key, unit in found:
+        if unit.tag in places:                          # (0.681: the better one of that place is already given)
+            continue
         x, y, angle, side, along = unit.at
         thing = scene.standing(unit, x, y, angle, need, side, along)
         why = scene.refuses(thing, standing) or scene.cut(standing + [thing])
         if why is None:
             out.append(unit)
+            places.add(unit.tag)
             if len(out) >= MOST:
                 break
         else:

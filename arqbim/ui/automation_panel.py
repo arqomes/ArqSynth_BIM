@@ -25,6 +25,13 @@ from . import theme
 KEY = QtCore.Qt.ItemDataRole.UserRole
 
 
+COUNT = QtCore.Qt.ItemDataRole.UserRole + 1     # (0.681) a room of the alternatives' list: (which one, of how many)
+RESULT_LEAST = 60               # px: the result's least height
+ALT_ROW = 30                    # px: the row of the alternatives with its spacing — taken from the result's least
+OPTIONS_ROOMS = 2               # (0.681) a room's arrangements are listed one by one when this few rooms were furnished
+OPTION_PIECES = 4               # …each with where this many of its pieces stand
+
+
 def _number(value, digits=1):
     return "{:.{}f}".format(value, digits).replace(".", decimal_sep())
 
@@ -100,9 +107,34 @@ def furnish_lines(step_run):
                 words += t("auto.data.furnish_triangle", m=_number(room["kitchen"]["triangle"], 2))
             lines.append(words)
             lines += ["    " + m["text"] for m in room["missing"] if m["role"] == "programme"]
+            if room.get("of", 0) > 1:                   # (0.681) its other arrangements, to choose from
+                lines.append("    " + t("auto.data.furnish_alt", n=room["alternative"], of=room["of"])
+                             + t("auto.data.furnish_alt_chosen" if room.get("chosen") else "auto.data.furnish_alt_best"))
+                if len(d.get("rooms") or ()) <= OPTIONS_ROOMS:
+                    lines += ["    " + option_words(o, o["n"] == room["alternative"]) for o in room["options"]]
     elif step_run.command == "doc.furnish.check":
         lines += [i["text"] for i in (d.get("issues") or ())[:12]]
     return lines
+
+
+def option_words(option, current):
+    """(0.681) One of a room's arrangements in a line: where its pieces stand, what it leaves out, its score."""
+    where = "; ".join("{}: {}".format(w["name"], w["at"]) for w in option["where"][:OPTION_PIECES])
+    if option.get("left_out"):
+        where += t("auto.data.furnish_option_out", what=", ".join(option["left_out"]))
+    return t("auto.data.furnish_option", mark="▸" if current else " ", n=option["n"], where=where,
+             score=_number(option["score"], 2))
+
+
+def alternative_rooms(run):
+    """(0.681) The rooms a run furnished that have more than one arrangement: [(room GlobalId, name, n, of)]."""
+    out = []
+    if run is not None and run.state == "done":
+        for s in run.steps:
+            if s.state == "done" and s.command == "doc.furnish.rooms":
+                out += [(r["room"], r.get("name") or "?", r["alternative"], r["of"])
+                        for r in (s.data or {}).get("rooms") or () if r.get("of", 0) > 1]
+    return out
 
 
 def command_name(command_id):
@@ -162,6 +194,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.after_run = lambda run: None       # (run): the window's own refreshing after a run
         self.show_progress = True               # (the tests turn the progress window off)
         self.last_run = None
+        self._alt = None                        # (0.681) (flow key, its inputs) of the run whose rooms have alternatives
         self._flows = {}                        # key -> Flow, as listed
         self._editors = {}                      # input name -> () -> its value
         self._setting_profile = False
@@ -251,11 +284,42 @@ class AutomationPanel(QtWidgets.QDockWidget):
             b.setMinimumWidth(40)
             b.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
         column.addLayout(buttons)
+        # (0.681) the other arrangements of a room just furnished: its room, the one before, the one after, the best
+        self.alt_host = QtWidgets.QWidget()
+        self.alt_host.setObjectName("automation_alternatives")
+        alt = QtWidgets.QHBoxLayout(self.alt_host)
+        alt.setContentsMargins(0, 0, 0, 0)
+        alt.setSpacing(4)
+        self.alt_label = QtWidgets.QLabel(t("auto.alt"))
+        alt.addWidget(self.alt_label)
+        self.alt_room = QtWidgets.QComboBox()
+        self.alt_room.setObjectName("automation_alt_room")
+        self.alt_room.setMinimumWidth(40)
+        self.alt_room.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.alt_room.setToolTip(t("auto.alt.tip.room"))
+        alt.addWidget(self.alt_room, 1)
+        self.alt_buttons = {}
+        self.alt_count = QtWidgets.QLabel()             # («2 de 3», between the arrows)
+        self.alt_count.setObjectName("automation_alt_count")
+        for how, text in (("previous", "◀"), ("next", "▶")):
+            b = QtWidgets.QToolButton()
+            b.setObjectName("automation_alt_" + how)
+            b.setText(text)
+            b.setToolTip(t("auto.alt.tip." + how))
+            b.clicked.connect(lambda _on=False, how=how: self.other_alternative(how))
+            alt.addWidget(b)
+            self.alt_buttons[how] = b
+            if how == "previous":
+                alt.addWidget(self.alt_count)
+        self.alt_room.currentIndexChanged.connect(lambda _k: self._show_alt_count())
+        self.alt_host.setFixedHeight(ALT_ROW - column.spacing())
+        self.alt_host.setVisible(False)
+        column.addWidget(self.alt_host)
         self.result = QtWidgets.QPlainTextEdit()
         self.result.setObjectName("automation_result")
         self.result.setReadOnly(True)
         self.result.setMinimumWidth(40)
-        self.result.setMinimumHeight(60)
+        self.result.setMinimumHeight(RESULT_LEAST)
         self.result.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.WidgetWidth)
         column.addWidget(self.result, 2)
         self.folder_label = QtWidgets.QLabel(t("auto.folder"))
@@ -268,7 +332,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
 
     def restyle(self):
         muted = "color: %s;" % theme.qcolor(theme.C["muted"]).name()
-        for label in (self.steps_label, self.where, self.folder_label, self.profile_label):
+        for label in (self.steps_label, self.where, self.folder_label, self.profile_label, self.alt_label):
             label.setStyleSheet(muted)
         self.name_label.setStyleSheet("font-weight: 600;")
 
@@ -373,6 +437,8 @@ class AutomationPanel(QtWidgets.QDockWidget):
         one = flow is not None
         for w in (self.about, self.steps_label, self.inputs_host, self.where):
             w.setVisible(one)
+        if self._alt is not None and self._alt[0] != key:   # (0.681: the arrows are of the automation that ran)
+            self._show_alt_row(False)
         if not one:
             self.name_label.setText(t("auto.none"))
             for b in (self.trial_button, self.run_button, self.favorite_button):
@@ -388,6 +454,8 @@ class AutomationPanel(QtWidgets.QDockWidget):
             if not (s.when and s.when.get("input") == "scope" and s.when.get("value") == "storey"))))
         wrong = [p.text(lang()) for p in automation.validate(flow) if p.severity == "error"]
         for name, prop in flow.inputs.items():
+            if prop.get("hidden"):                      # (0.681: asked for by the panel itself — the alternative)
+                continue
             made = self._editor(prop)
             if made is None:
                 continue                                # (a list, an object: its default is used)
@@ -452,7 +520,59 @@ class AutomationPanel(QtWidgets.QDockWidget):
     # ---- running
     def run_chosen(self, trial=False):
         """The chosen automation run on the document (trial: tried, nothing changed). Returns the Run, or None."""
-        flow = self._flows.get(self.current())
+        return self._run(self.current(), self.input_values(), self.context(), trial)
+
+    def other_alternative(self, how):
+        """(0.681) Another arrangement for the room shown beside the arrows — how: "next", "previous", "best" —: the
+        automation that furnished it run again on that room alone, with what it was asked then. One undo step.
+        Returns the Run, or None."""
+        room = self.alt_room.currentData()
+        if self._alt is None or room is None:
+            return None
+        key, inputs = self._alt
+        flow = self._flows.get(key)
+        if flow is None or "alternative" not in flow.inputs \
+                or "selection" not in (flow.inputs.get("where") or {}).get("enum", ()):
+            return None
+        context = dict(self.context() or {}, selection=[room])
+        return self._run(key, dict(inputs, where="selection", alternative=how), context, False, asked=inputs)
+
+    def _show_alternatives(self, run, key, inputs):
+        rooms = alternative_rooms(run)
+        flow = self._flows.get(key)
+        if not rooms or flow is None or "alternative" not in flow.inputs:
+            if run is None or run.state != "trial":     # (an «Ensaiar» in between leaves the arrows as they were)
+                self._show_alt_row(False)
+            return
+        keep = self.alt_room.currentData()
+        self._alt = (key, dict(inputs))
+        self.alt_room.blockSignals(True)
+        self.alt_room.clear()
+        for guid, name, n, of in rooms:
+            self.alt_room.addItem(name, guid)
+            self.alt_room.setItemData(self.alt_room.count() - 1, (n, of), COUNT)
+        self.alt_room.setCurrentIndex(max(0, self.alt_room.findData(keep)))
+        self.alt_room.blockSignals(False)
+        self._show_alt_count()
+        self._show_alt_row(True)
+
+    def _show_alt_count(self):
+        found = self.alt_room.currentData(COUNT)
+        self.alt_count.setText(t("auto.alt.count", n=found[0], of=found[1]) if found else "")
+
+    def _show_alt_row(self, on):
+        """The row of the alternatives shown or hidden — the result gives it the height it takes: the panel asks
+        for no more room than it did (the window does not grow)."""
+        if not on:
+            self._alt = None
+            self.alt_host.setVisible(False)
+            self.result.setMinimumHeight(RESULT_LEAST)
+            return
+        self.result.setMinimumHeight(RESULT_LEAST - ALT_ROW)    # (first: shown with the old minimum, the dock grows)
+        self.alt_host.setVisible(True)
+
+    def _run(self, key, inputs, context, trial, asked=None):
+        flow = self._flows.get(key)
         doc = self.doc()
         if flow is None or doc is None:
             return None
@@ -477,7 +597,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
                 QtWidgets.QApplication.processEvents()
 
         try:
-            run = automation.run(doc, flow, self.input_values(), self.context(), trial=trial, progress=progress,
+            run = automation.run(doc, flow, inputs, context, trial=trial, progress=progress,
                                  cancelled=(lambda: dialog.wasCanceled()) if dialog is not None else None)
         finally:
             if dialog is not None:
@@ -486,9 +606,17 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.last_run = run
         self.result.setPlainText(run_words(run, flow))
         if not trial:
-            library.record(dict(run.to_dict(), key=self.current(),
+            library.record(dict(run.to_dict(), key=key,
                                 project=os.path.basename(getattr(doc, "path", None) or "")))
         self.message(self.result.toPlainText().split("\n")[0], not run.ok)
+        if asked is None:                               # (0.681) the rooms it furnished that can be arranged otherwise
+            self._show_alternatives(run, key, inputs)
+        elif alternative_rooms(run):                    # (one room changed: its line beside the arrows said again)
+            guid, name, n, of = alternative_rooms(run)[0]
+            at = self.alt_room.findData(guid)
+            if at >= 0:
+                self.alt_room.setItemData(at, (n, of), COUNT)
+                self._show_alt_count()
         self.after_run(run)
         return run
 
@@ -514,6 +642,11 @@ class AutomationPanel(QtWidgets.QDockWidget):
 
     def doc_changed(self):
         """The document changed (an undo, another project): the profile shown again, and where a flow runs."""
+        doc = self.doc()
+        if self._alt is not None and (doc is None or any(                # (0.681: another project: its rooms are
+                doc.ifc.by_guid(self.alt_room.itemData(k)) is None      # not those of the arrows)
+                for k in range(self.alt_room.count()))):
+            self._show_alt_row(False)
         if self.isVisible():
             self._fill_profiles()
             self._show_where()

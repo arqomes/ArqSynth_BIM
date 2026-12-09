@@ -996,6 +996,59 @@ class Kitchens(unittest.TestCase):
         self.assertIsNotNone(s)
 
 
+class Alternatives(unittest.TestCase):
+    """0.681 — a room's other arrangements, to choose from: each different from the others, each one that works,
+    told apart by a signature that does not change from one run to the next."""
+
+    works = Bedrooms("assert_works").assert_works
+
+    def test_each_is_another_arrangement_that_works(self):
+        for r in (room(), room(3.0, 2.4, door=(0.3, 0.8), window=(1.4, 0.8), use="sanitario", name="Casa de banho"),
+                  room(3.0, 3.6, door=(0.3, 0.8), window=(0.9, 1.2), use="cozinha", name="Cozinha")):
+            sc = scene.Scene(r, LIB, ADULT)
+            prog = programs.for_room(r.use, r.name, r.area, programmes=PROGRAMMES)[0]
+            result = layout.arrange(sc, prog, keep=layout.MOST_SCORED)
+            self.assertGreaterEqual(len(result.layouts), 2, r.name)
+            marks = [layout.signature(lay.placed) for lay in result.layouts]
+            self.assertEqual(len(set(marks)), len(marks), r.name)
+            for lay in result.layouts:
+                self.works(sc, lay)
+            again = layout.arrange(scene.Scene(r, LIB, ADULT), prog, keep=layout.MOST_SCORED)
+            self.assertEqual([layout.signature(lay.placed) for lay in again.layouts], marks, r.name)
+            # as much of the programme in each: an alternative is not the room with a piece less
+            asked = lambda lay: sum(1 for n in lay.skipped if n.role == "programme")     # noqa: E731
+            self.assertEqual({asked(lay) for lay in result.layouts}, {0}, r.name)
+
+    def test_a_kitchens_alternatives_are_other_benches(self):
+        r = room(3.0, 3.6, door=(0.3, 0.8), window=(0.9, 1.2), use="cozinha", name="Cozinha")
+        sc = scene.Scene(r, LIB, ADULT)
+        result = layout.arrange(sc, PROGRAMMES["cozinha"], keep=layout.MOST_SCORED)
+        benches = [lay.placed[0].unit for lay in result.layouts]
+        self.assertEqual(len(benches), 3)
+        # the first the one of the most merit — the L with its sink under the window —, whatever the room's score
+        self.assertEqual(dict(benches[0].facts)["shape"], "L")
+        self.assertEqual(max(b.merit for b in benches), benches[0].merit)
+        self.assertEqual({b.tier for b in benches}, {0})                # (each as whole: none a lesser kitchen)
+        self.assertEqual(len({b.tag for b in benches}), 3)
+        walls = [dict(b.facts)["walls"] for b in benches]
+        self.assertEqual(len({tuple(sorted(w)) for w in walls} | {dict(b.facts)["shape"] for b in benches}), 5)
+        # with or without wall units it is the same place: what the room keeps of a choice does not change
+        bare = scene.Scene(r, LIB, ADULT)
+        bare.options["upper"] = False
+        other = layout.arrange(bare, PROGRAMMES["cozinha"], keep=layout.MOST_SCORED)
+        self.assertEqual([layout.signature(lay.placed) for lay in other.layouts],
+                         [layout.signature(lay.placed) for lay in result.layouts])
+        self.assertNotEqual(other.layouts[0].placed[0].unit.key, benches[0].key)
+
+    def test_what_another_one_leaves_out_is_explained_in_it(self):
+        sc, result = arrange(room())
+        best, other = result.layouts[0], result.layouts[1]
+        self.assertEqual([n.slot for n in best.skipped], ["secretaria"])
+        self.assertEqual(other.skipped, [])
+        self.assertEqual([m.need.slot for m in layout.missing_of(sc, best)], ["secretaria"])
+        self.assertEqual(layout.missing_of(sc, other), [])
+
+
 class Checking(unittest.TestCase):
     def test_a_room_that_works(self):
         sc, result = arrange(room())

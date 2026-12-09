@@ -272,6 +272,58 @@ class Panel(unittest.TestCase):
         self.assertEqual(box.itemText(box.findData(key)), "Atelier (seu)")
 
     # ---- the panel's own manners
+    def test_the_other_arrangements_of_a_room(self):
+        # (0.681) a bedroom furnished: under the buttons, its room between two arrows; ▶ the next arrangement
+        from arqbim.model import furnish
+        doc = Document()
+        walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (4.2, 0.0, 0.0), (4.2, 3.7, 0.0),
+                                                               (0.0, 3.7, 0.0))], catalog.BY_KEY["parede_alv_20"])
+        frame = bim.wall_frame(doc, walls[0])
+        bim.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+        room_guid = bim.add_room(doc, (2.1, 1.85), "Quarto")
+        self.doc = doc
+        panel = self.panel
+        self.assertFalse(panel.alt_host.isVisible())
+        self.assertIsNone(panel.other_alternative("next"))              # (nothing furnished yet: nothing to change)
+        panel.choose("native:mobilar")
+        self.assertNotIn("alternative", panel._editors)                 # (asked by the arrows, not a field)
+        self.assertIn("aim", panel._editors)
+        panel.run_chosen(trial=True)
+        APP.processEvents()
+        self.assertFalse(panel.alt_host.isVisible())                    # (tried only: nothing to rearrange)
+        least = panel.widget().minimumSizeHint().height()
+        run = panel.run_chosen()
+        APP.processEvents()
+        self.assertEqual(run.state, "done")
+        self.assertTrue(panel.alt_host.isVisible())
+        of = panel.alt_room.currentData(automation_panel.COUNT)[1]
+        self.assertGreaterEqual(of, 2)
+        self.assertEqual((panel.alt_room.count(), panel.alt_room.currentData(), panel.alt_room.currentText(),
+                          panel.alt_count.text()), (1, room_guid, "Quarto", "1 de {}".format(of)))
+        # (the row takes its height from the result: the panel asks for no more room than it did)
+        self.assertLessEqual(panel.widget().minimumSizeHint().height(), least)
+        before = sorted(i.key for i in furnish.read_room(doc, room_guid).items)
+        mark, history = doc.undo_mark(), len(library.history())
+        other = panel.other_alternative("next")
+        APP.processEvents()
+        self.assertEqual((other.state, doc.undo_mark() - mark, len(library.history()) - history), ("done", 1, 1))
+        self.assertNotEqual(sorted(i.key for i in furnish.read_room(doc, room_guid).items), before)
+        self.assertEqual(panel.alt_count.text(), "2 de {}".format(of))
+        self.assertIn("alternativa 2 de {} (escolhida por si)".format(of), panel.result.toPlainText())
+        self.assertIs(self.ran[-1], other)
+        panel.run_chosen()                                              # (asked again: the one chosen stays)
+        self.assertEqual((doc.undo_mark() - mark, panel.alt_count.text()), (1, "2 de {}".format(of)))
+        panel.other_alternative("previous")
+        self.assertEqual((panel.alt_count.text(), furnish.choice_of(doc, room_guid)), ("1 de {}".format(of), ""))
+        panel.choose("native:verificar_mobiliario")                     # (another automation: the arrows go)
+        self.assertFalse(panel.alt_host.isVisible())
+        panel.choose("native:mobilar")
+        panel.run_chosen()
+        self.assertTrue(panel.alt_host.isVisible())
+        self.doc = Document()                                           # (another project: not its rooms)
+        panel.doc_changed()
+        self.assertFalse(panel.alt_host.isVisible())
+
     def test_it_fits_the_column(self):
         self.panel.choose("native:documentacao_base")
         APP.processEvents()
