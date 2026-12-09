@@ -1068,6 +1068,7 @@ def bim_flow():
     linked_tables_flow()              # (0.668: as tabelas e as áreas dos blocos no conjunto)
     linked_drawings_flow()            # (0.669: os blocos nos desenhos e nas folhas do conjunto)
     linked_choice_flow()              # (0.670: um bloco escolhido com um clique)
+    linked_sheet_tables_flow()        # (0.671: as tabelas somadas numa folha do conjunto e no painel Tabelas)
     library_open_flow()               # (0.651: componentes de outros projetos pela Biblioteca)
     paste_notes_flow()                # (0.652: cotas e anotações entre projetos)
 
@@ -3841,6 +3842,98 @@ def _linked_choice_flow():
     check("bloco_escolhido", chosen and opened and let_go and own,
           "escolhido={} dialogo={} {} largado={} parede_do_conjunto={} barra={!r}".format(
               chosen, opened, seen, let_go, own, said))
+
+
+def linked_sheet_tables_flow():
+    with several_projects():
+        _linked_sheet_tables_flow()
+
+
+def _linked_sheet_tables_flow():
+    """0.671 (step 4 of the links: «as tabelas somadas numa folha do conjunto e no painel Tabelas»): a block — four
+    walls — saved; the set, a wall of its own, links it. The Tabelas panel lists «Conjunto e blocos vinculados»; a
+    click on «Paredes» opens the blocks' tables on it; «Pôr numa folha…» puts the walls added up by block on a new
+    sheet, named so in the navigator; the sheet draws it (the set 1, the block 4); a wall added in the block and
+    saved: the sheet follows (5). Captured: 671_tabela_na_folha.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.ui import pdf as pdf_writer
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)]
+    for k in range(4):
+        (x0, y0), (x1, y1) = corners[k], corners[(k + 1) % 4]
+        bim_actions.add_wall(doc, np.array((x0, y0, 0.0)), np.array((x1, y1, 0.0)), spec)
+    pump(300)
+    path_t = os.path.join(OUT, "bloco_tabela_folha.ifc")
+    win.save_to(path_t)
+    pump(300)
+    slot_b = win.projects.front
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)                          # the set
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, -5.0, 0.0)), np.array((10.0, -5.0, 0.0)), spec)
+    pump(300)
+    win.set_module("quantities")                     # (the Tabelas panel shown: it follows the links)
+    pump(400)
+    link = win.link_project(path_t)
+    pump(800)
+    panel = win.tables_panel
+    listed = panel.isVisible() and "Conjunto e blocos vinculados (1)" in panel.text()
+    item = panel.item_for("links:sum:walls:types")
+    seen = {}
+
+    def in_dialog():
+        d = getattr(win, "_linked_tables_dialog", None)
+        if d is None or not d.isVisible():
+            QtCore.QTimer.singleShot(100, in_dialog)
+            return
+        seen["what"] = d.what_box.currentData()
+        d.choose("walls", "blocks")
+        seen["placed"] = d.to_sheet(None)
+        seen["note"] = d.note.text()
+        d.accept()
+
+    QtCore.QTimer.singleShot(100, in_dialog)
+    if item is not None:
+        panel._open(item)
+    pump(700)
+    placed = seen.get("placed")
+    sheet = doc.sheets[placed[0]] if placed is not None else None
+    view = sheet.views[placed[1]] if sheet is not None else None
+    made = win.make_drawings([view], fresh=True).get(win.drawing_key("schedule", view.ref)) if view else None
+    name = link.name if link is not None else "?"
+    rows = [list(r[:2]) for r in made.rows] if made is not None else None
+    on_sheet = seen.get("what") == ("sum", "walls") and rows == [["Conjunto", "1"], [name, "4"]] and \
+        win.view_label("schedule", view.ref) == "Paredes — conjunto e blocos, Somado por bloco" and \
+        "posta na folha" in seen.get("note", "")
+    if sheet is not None:
+        pages = win._sheet_pages([sheet])
+        for path in pdf_writer.write_images(OUT, pages, "png", dpi=100):
+            os.replace(path, os.path.join(OUT, "671_tabela_na_folha.png"))
+    slot_set = win.projects.front
+    win.switch_project(slot_b)                       # the block worked on in its own tab and saved
+    pump(400)
+    bim_actions.add_wall(doc, np.array((0.0, 2.0, 0.0)), np.array((6.0, 2.0, 0.0)), spec)
+    pump(300)
+    time.sleep(0.05)
+    win.save_to(path_t)
+    pump(300)
+    win.switch_project(slot_set)
+    pump(800)
+    again = win.make_drawings([view]).get(win.drawing_key("schedule", view.ref)) if view else None
+    followed = again is not None and [list(r[:2]) for r in again.rows] == [["Conjunto", "1"], [name, "5"]]
+    win.set_module("project")
+    for slot in list(win.projects.behind()):
+        win.close_project_behind(slot, ask=False)
+    doc.modified = False
+    pump(200)
+    check("tabelas_na_folha", listed and on_sheet and followed,
+          "painel={} folha={} {} acompanha={} {} {}".format(
+              listed, on_sheet, rows, followed, None if again is None else [list(r[:2]) for r in again.rows],
+              seen))
 
 
 def library_open_flow():

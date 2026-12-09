@@ -42,7 +42,9 @@ outros parâmetros.»
      e os arcos das portas dos blocos.
    - ~~**Escolher um bloco com um clique**~~ (0.670.0): com Selecionar, um clique num bloco escolhe-o inteiro (caixa
      tracejada, nome e posição em baixo); duplo clique abre Projetos vinculados nesse bloco.
-   - As tabelas somadas numa folha do conjunto e no painel Tabelas.
+   - ~~**As tabelas somadas numa folha do conjunto e no painel Tabelas**~~ (0.671.0): «Pôr numa folha…» na janela
+     das tabelas dos blocos; a tabela refaz-se quando a folha se desenha; grupo «Conjunto e blocos vinculados» no
+     painel Tabelas.
    - As folhas dos blocos numa aba e nos conjuntos de folhas a publicar.
 
 ## 4. Como está feito (para quem programa)
@@ -73,8 +75,8 @@ outros parâmetros.»
 
 ## 5. Limites conhecidos (por fazer ou por decidir)
 
-- As tabelas somadas veem-se e exportam-se na janela «Tabelas do conjunto e dos blocos»: ainda não se põem numa
-  folha do conjunto nem aparecem no painel Tabelas. As tabelas de cálculo (térmica, acústica, águas, elétrica,
+- As tabelas somadas veem-se na janela «Tabelas do conjunto e dos blocos» e numa folha do conjunto, mas não numa
+  aba das vistas como as tabelas do projeto, nem se formatam como folha de cálculo. As tabelas de cálculo (térmica, acústica, águas, elétrica,
   fases) não se somam entre blocos.
 - As folhas dos blocos veem-se numa janela à parte (não numa aba das vistas); não se exportam para PNG/SVG nem
   entram nos conjuntos de folhas a publicar. As vistas dessas folhas mostram só o bloco, como no ficheiro dele.
@@ -98,8 +100,8 @@ outros parâmetros.»
 Os passos abaixo foram verificados pelos testes automáticos sem janela (`tests/test_project_links.py`,
 `tests/test_link_sheets.py`, `tests/test_link_tables.py` e `tests/test_link_drawings.py`, que usam o código da
 própria janela para as folhas e para exportar) e pelo percurso na janela real (`project_link_flow`,
-`linked_sheets_flow`, `linked_tables_flow`, `linked_drawings_flow` e `linked_choice_flow` de `tests/gui_smoke.py`),
-corrido a 2026-12-09 no Linux do Windows (WSL): os cinco passam.
+`linked_sheets_flow`, `linked_tables_flow`, `linked_drawings_flow`, `linked_choice_flow` e `linked_sheet_tables_flow`
+de `tests/gui_smoke.py`), corrido a 2026-12-09 no Linux do Windows (WSL): os seis passam.
 No Windows nativo a janela real não foi conduzida por testes.
 
 ### 6.1 Preparar dois blocos (uma vez)
@@ -206,3 +208,17 @@ No Windows nativo a janela real não foi conduzida por testes.
    outra vez a folha do Térreo: só o bloco A. Volte a marcar **Visível**.
 7. Carregue em **F4** (planta do ecrã): as paredes cortadas dos blocos têm as tramas e as portas o arco. (No ecrã
    o bloco B, mais alto, ainda é cortado à altura do conjunto — ver §5.)
+
+### 6.7 As tabelas do conjunto e dos blocos numa folha (0.671)
+
+1. Com o `Conjunto` aberto, na barra de ícones da esquerda clique em **Tabelas**. No painel, por baixo das tabelas
+   de sempre, há um grupo **Conjunto e blocos vinculados (2)** com Portas, Janelas, Materiais: quantidades…
+2. Clique em **Portas** nesse grupo: abre-se a janela «Tabelas do conjunto e dos blocos» já nas portas.
+3. Em **Ver:** escolha **Somado por bloco**. Clique em **Pôr numa folha…**, escolha **Folha nova** e clique em
+   **OK**. Por baixo lê-se «… posta na folha …». Clique em **Fechar**.
+4. Na barra da esquerda clique em **Folhas** e faça **duplo clique** na folha nova: tem a tabela «Portas — conjunto
+   e blocos, Somado por bloco», com uma linha por bloco.
+5. Abra o Bloco A (**Projetos vinculados ▸ Abrir o bloco**), apague uma porta, grave (**Ctrl+S**) e volte à aba do
+   **Conjunto**. Abra outra vez a folha: a linha do Bloco A tem menos uma porta.
+6. No painel **Tabelas**, clique com o botão direito em **Janelas** (do grupo dos blocos) e escolha **Pôr numa
+   folha nova**: fica numa folha nova, com as janelas somadas por tipo.

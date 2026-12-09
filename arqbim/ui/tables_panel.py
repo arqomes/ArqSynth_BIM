@@ -35,6 +35,7 @@ class TablesPanel(QtWidgets.QDockWidget):
         self.on_delete = None            # (ref) — the project's own
         self.on_export = None            # (ref)
         self.on_put = None               # (ref): Pôr na folha (a new one)
+        self.on_links = None             # (0.671) (ref "links:…"): a table of the set with its blocks, in its window
         self.doc = None
         page = QtWidgets.QWidget()
         column = QtWidgets.QVBoxLayout(page)
@@ -209,6 +210,21 @@ class TablesPanel(QtWidgets.QDockWidget):
                 top.addChild(leaf)
                 current = leaf if keep == key else current
             top.setExpanded(True)
+        if getattr(doc, "project_links", None):             # (0.671) the set's tables with its linked blocks
+            from ..model import link_tables
+            top = QtWidgets.QTreeWidgetItem([t("tables.group.links") + " ({})".format(len(doc.project_links))])
+            top.setData(0, REF, None)
+            top.setFlags(top.flags() & ~QtCore.Qt.ItemFlag.ItemIsSelectable)
+            top.setToolTip(0, t("tables.links_tip"))
+            self.tree.addTopLevelItem(top)
+            for category in link_tables.CATEGORIES:
+                ref = link_tables.sheet_ref(category, "types")
+                leaf = QtWidgets.QTreeWidgetItem([link_tables.category_label(category)])
+                leaf.setData(0, REF, ref)
+                leaf.setToolTip(0, t("tables.links_tip"))
+                top.addChild(leaf)
+                current = leaf if keep == ref else current
+            top.setExpanded(True)
         if current is not None:
             self.tree.setCurrentItem(current)
         self.tree.blockSignals(False)
@@ -267,12 +283,16 @@ class TablesPanel(QtWidgets.QDockWidget):
     def _buttons(self):
         ref = self.current()
         own = bool(ref) and ref.startswith("def:")
+        linked = bool(ref) and ref.startswith("links:")      # (0.671: seen and exported in its own window)
         for b in (self.props_button, self.dup_button, self.export_button):
-            b.setEnabled(bool(ref))
+            b.setEnabled(bool(ref) and not linked)
         self.delete_button.setEnabled(own)
 
     def _open(self, item):
         ref = item.data(0, REF) if item is not None else None
+        if ref and ref.startswith("links:"):                 # (0.671) the set with its blocks: in its own window
+            self._call(self.on_links, ref)
+            return
         if ref and self.on_open is not None:
             self.on_open(ref)
 
@@ -280,7 +300,11 @@ class TablesPanel(QtWidgets.QDockWidget):
         item = self.tree.itemAt(pos)
         ref = item.data(0, REF) if item is not None else None
         menu = QtWidgets.QMenu(self)
-        if ref:
+        if ref and ref.startswith("links:"):                 # (0.671) the set with its blocks
+            menu.addAction(t("tables.open"), lambda: self._call(self.on_links, ref))
+            menu.addAction(t("tables.put"), lambda: self._call(self.on_put, ref))
+            menu.addSeparator()
+        elif ref:
             menu.addAction(t("tables.open"), lambda: self._call(self.on_open, ref))
             menu.addAction(t("sched.properties"), lambda: self._call(self.on_properties, ref))
             menu.addAction(t("tables.duplicate"), lambda: self._call(self.on_duplicate, ref))

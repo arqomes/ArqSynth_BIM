@@ -320,6 +320,88 @@ class Dialog(_Base):
         self.assertGreater(os.path.getsize(book), 1000)
 
 
+class OnASheet(_Base):
+    """(0.671) A table of the set with its blocks put on one of its sheets: a view of kind "schedule" whose ref says
+    which table and how it is seen; made again whenever the sheet is drawn."""
+
+    def test_the_refs(self):
+        self.assertEqual(lt.sheet_ref("doors", "types"), "links:sum:doors:types")
+        self.assertEqual(lt.parse_ref("links:sum:doors:types"), ("sum", "doors", "types"))
+        self.assertEqual(lt.parse_ref(lt.sheet_ref(("own", "L1", "T1"))), ("own", "L1", "T1"))
+        for bad in ("doors", "def:abc", "links:sum:nada:types", "links:sum:doors:nada", "links:own:x"):
+            self.assertIsNone(lt.parse_ref(bad))
+
+    def test_an_added_up_table_on_a_sheet(self):
+        title, headings, rows, total = lt.sheet_table(self.doc, lt.sheet_ref("walls", "blocks"))
+        self.assertEqual(title, "Paredes — conjunto e blocos, Somado por bloco")
+        self.assertEqual(headings, ["Bloco", "Quantidade", "Comprimento", "Área", "Volume"])
+        self.assertEqual([row[:2] for row in rows], [["Conjunto", "1"], ["Bloco A", "4"], ["Bloco B", "4"]])
+        self.assertIn("Comprimento: 48,40 m", total)
+
+    def test_a_blocks_own_table_on_a_sheet(self):
+        link, _block, defn = lt.own_tables(self.doc)[0]
+        title, headings, rows, _total = lt.sheet_table(self.doc, lt.sheet_ref(("own", link.uid, defn.uid)))
+        self.assertEqual(title, "Bloco A · Paredes do bloco (tabela do bloco)")
+        self.assertEqual(list(headings), ["Nome", "Comprimento"])
+        self.assertEqual(len(rows), 4)
+        self.assertIsNone(lt.sheet_table(self.doc, lt.sheet_ref(("own", "gone", defn.uid))))
+
+    def test_drawn_on_the_sheet_and_put_by_the_dialog(self):
+        from arqbim.model import drawings
+        dialog = ui_lt.LinkedTablesDialog(None, self.doc, SET)
+        dialog.choose("doors", "types")
+        placed = dialog.to_sheet(None)                       # (a new sheet)
+        self.assertIsNotNone(placed)
+        sheet = self.doc.sheets[placed[0]]
+        view = sheet.views[placed[1]]
+        self.assertEqual((view.kind, view.ref), ("schedule", "links:sum:doors:types"))
+        self.assertIn("posta na folha", dialog.note.text())
+        made = drawings.of_view(self.doc, view.kind, view.ref, "")
+        self.assertEqual(made.header, ["Tipo", "Quantidade"])
+        self.assertEqual(sorted(row[0] for row in made.rows), ["Porta 80×210", "Porta 90×210"])
+        self.b.visible = True
+        self.b.brings["tables"] = False                       # (the sheet follows what the block brings)
+        made = drawings.of_view(self.doc, view.kind, view.ref, "")
+        self.assertEqual(sorted(row[1] for row in made.rows), ["1", "1"])
+        self.assertEqual(dialog.to_sheet(placed[0]), placed)   # (not put twice)
+        dialog.close()
+
+    def test_in_the_tables_panel(self):
+        from arqbim.ui.tables_panel import TablesPanel
+        panel = TablesPanel(None)
+        asked = []
+        panel.on_links = asked.append
+        panel.on_open = lambda ref: self.fail("opened as a project's table: " + ref)
+        panel.show_document(self.doc)
+        text = panel.text()
+        self.assertIn("Conjunto e blocos vinculados (2)\n  Portas\n  Janelas\n  Materiais: quantidades", text)
+        item = panel.item_for("links:sum:doors:types")
+        panel.tree.setCurrentItem(item)
+        self.assertFalse(panel.export_button.isEnabled())       # (exported from its own window)
+        panel._open(item)
+        self.assertEqual(asked, ["links:sum:doors:types"])
+        alone = Document()
+        alone.new()
+        panel.show_document(alone)
+        self.assertNotIn("Conjunto e blocos", panel.text())
+        alone.discard()
+        panel.close()
+
+    def test_the_dialog_opened_on_a_table(self):
+        class Window(QtWidgets.QWidget):
+            pass
+
+        window = Window()
+        window.doc = self.doc
+        seen = {}
+        QtCore.QTimer.singleShot(0, lambda: (seen.update(what=window._linked_tables_dialog.what_box.currentData(),
+                                                          mode=window._linked_tables_dialog.mode_box.currentData()),
+                                             window._linked_tables_dialog.accept()))
+        ui_lt.show(window, "links:sum:walls:blocks")
+        self.assertEqual(seen, {"what": ("sum", "walls"), "mode": "blocks"})
+        window.close()
+
+
 class Exported(_Base):
     """ui_lt.export with a stand-in window that borrows the real window's writer."""
 

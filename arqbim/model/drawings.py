@@ -167,6 +167,10 @@ def schedule_drawing(doc, ref, title):
     """The table of a schedule (a category key, or "def:<uid>" for the project's own) for a sheet, or None."""
     from ..i18n import t
     from . import schedules as schedules_model
+    if str(ref).startswith("links:"):          # (0.671) a table of the set with its blocks (model/link_tables.py)
+        from . import link_tables
+        made = link_tables.sheet_table(doc, ref, decimal_sep())
+        return TableDrawing(made[0] or title, list(made[1]), made[2], made[3]) if made is not None else None
     found = schedules_model.table_of(doc, ref, lambda c: t("sched.col." + c), decimal_sep())
     if found is None:
         return None

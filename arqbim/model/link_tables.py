@@ -207,3 +207,85 @@ def own_tables(doc):
 def own_table(block, defn, label_of, decimal=","):
     """A block's own table as it is in its file: (title, headings, rows of texts, totals text), or None."""
     return schedules.table_of(block, "def:" + defn.uid, label_of, decimal)
+
+
+# ---------------------------------------------------------------- (0.671) on a sheet of the set
+
+SHEET_REF = "links:"            # a sheet's view of kind "schedule" whose ref starts so: a table of the set with its blocks
+
+
+def sheet_ref(what, mode=None):
+    """The ref of a table of the set with its blocks put on one of its sheets (a view of kind "schedule"): an added-up
+    table (a category; how it is seen) — or a block's own table, ("own", link uid, table uid)."""
+    if isinstance(what, str):
+        return "{}sum:{}:{}".format(SHEET_REF, what, mode or "types")
+    return "{}own:{}:{}".format(SHEET_REF, what[1], what[2])
+
+
+def parse_ref(ref):
+    """("sum", category, mode) or ("own", link uid, table uid) of such a ref, or None."""
+    if not str(ref).startswith(SHEET_REF):
+        return None
+    parts = tuple(str(ref)[len(SHEET_REF):].split(":"))
+    if len(parts) == 3 and parts[0] == "sum" and parts[1] in CATEGORIES and parts[2] in MODES:
+        return parts
+    if len(parts) == 3 and parts[0] == "own" and parts[1] and parts[2]:
+        return parts
+    return None
+
+
+def category_label(category):
+    from ..i18n import t
+    return t("ltables.cat.materials") if category == MATERIALS else t("sched.cat." + category)
+
+
+def column_label(column, category=None):
+    from ..i18n import t
+    if column == "block":
+        return t("ltables.col.block")
+    if column == "count" and category == MATERIALS:          # (how many elements have the material)
+        return t("ltables.col.elements")
+    return t("sched.col." + column)
+
+
+def set_name_of(doc):
+    """What the set's own lines say in the «Bloco» column: the set's file's name, «Conjunto» while it has none."""
+    import os
+    from ..i18n import t
+    return os.path.splitext(os.path.basename(doc.path))[0] if getattr(doc, "path", None) else t("ltables.set")
+
+
+def title_of(doc, ref):
+    """The name of such a table, as the sheet and the navigator say it, or None (not such a ref)."""
+    from ..i18n import t
+    found = parse_ref(ref)
+    if found is None:
+        return None
+    if found[0] == "sum":
+        return t("ltables.sheet_title", what=category_label(found[1]), mode=t("ltables.mode." + found[2]))
+    hit = next(((link, defn) for link, _block, defn in own_tables(doc)
+                if link.uid == found[1] and defn.uid == found[2]), None)
+    return t("ltables.own", block=hit[0].name, name=hit[1].name) if hit is not None else t("ltables.gone")
+
+
+def sheet_table(doc, ref, decimal=","):
+    """A table of the set with its blocks as a sheet prints it (drawings.schedule_drawing): (title, headings, rows of
+    texts, totals text), or None (not such a ref, or a block's table no longer there). Made from the blocks as they
+    were last read, as the dialog shows it."""
+    found = parse_ref(ref)
+    if found is None:
+        return None
+    if found[0] == "sum":
+        _kind, category, mode = found
+        columns, lines = table(doc, category, mode, set_name_of(doc))
+        sums = totals(columns, lines, category)
+        total = "   ".join("{}: {}".format(column_label(c, category), schedules.text_of(c, v, decimal))
+                           for c, v in sums.items())
+        return title_of(doc, ref), [column_label(c, category) for c in columns], texts(columns, lines, decimal), total
+    hit = next(((link, block, defn) for link, block, defn in own_tables(doc)
+                if link.uid == found[1] and defn.uid == found[2]), None)
+    made = own_table(hit[1], hit[2], column_label, decimal) if hit is not None else None
+    if made is None:
+        return None
+    _title, headings, lines, sums = made
+    return title_of(doc, ref), headings, lines, sums

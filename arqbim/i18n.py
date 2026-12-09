@@ -242,6 +242,22 @@ _STRINGS = {
                          "Left out: {f} (file not read, or “{w}” unticked in Linked projects)."),
     "ltables.set": ("Conjunto", "Set"),
     "ltables.export": ("Exportar…", "Export…"),
+    # (0.671) a table of the set with its blocks on a sheet of the set
+    "ltables.to_sheet": ("Pôr numa folha…", "Put on a sheet…"),
+    "ltables.to_sheet_tip": ("Põe esta tabela numa folha do conjunto. Na folha, a tabela é feita outra vez sempre que "
+                             "se desenha — com os blocos como foram lidos da última vez.",
+                             "Puts this table on a sheet of the set. On the sheet it is made again whenever it is "
+                             "drawn — with the blocks as they were last read."),
+    "ltables.which_sheet": ("Em que folha?", "On which sheet?"),
+    "ltables.new_sheet": ("Folha nova", "New sheet"),
+    "ltables.on_sheet": ("«{t}» posta na folha «{s}».", "“{t}” put on sheet “{s}”."),
+    "ltables.sheet_title": ("{what} — conjunto e blocos, {mode}", "{what} — set and blocks, {mode}"),
+    "ltables.gone": ("Tabela de um bloco que já não está vinculado", "A table of a block no longer linked"),
+    "tables.group.links": ("Conjunto e blocos vinculados", "Set and linked blocks"),
+    "tables.links_tip": ("Este conjunto somado com os blocos vinculados: abre a janela «Tabelas do conjunto e dos "
+                         "blocos» (linha a linha, por tipo ou por bloco; exportar; pôr numa folha).",
+                         "This set added up with its linked blocks: opens the window “Tables of the set and its "
+                         "blocks” (line by line, by type or by block; export; put on a sheet)."),
     "links.brings.tables": ("Tabelas", "Tables"),
     "links.brings.tables_tip": ("As portas, janelas, paredes, lajes e materiais deste bloco entram nas tabelas do "
                                 "conjunto (Inserir ▸ Vincular ▸ Tabelas dos blocos), e as tabelas feitas no bloco "

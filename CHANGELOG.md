@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.671.0 — 2026-12-09
+
+- **As tabelas do conjunto com os blocos numa folha e no painel Tabelas** (vínculo de projetos, passo 4 — ver
+  docs/PLANO-VINCULO-DE-PROJETOS.md).
+  - Na janela **Tabelas do conjunto e dos blocos** há um botão novo, **Pôr numa folha…**: pergunta em que folha do
+    conjunto (ou numa folha nova) e põe lá a tabela que se está a ver — por exemplo «Paredes — conjunto e blocos,
+    Somado por bloco». Também as tabelas feitas em cada bloco se põem numa folha do conjunto.
+  - Na folha, a tabela **faz-se outra vez sempre que a folha se desenha** (no ecrã, em PDF, DXF ou imagem), com os
+    blocos como foram lidos da última vez: um bloco alterado e gravado muda a folha do conjunto sozinho.
+  - No painel **Tabelas**, um conjunto com blocos vinculados tem um grupo novo, **Conjunto e blocos vinculados**,
+    com Portas, Janelas, Materiais: quantidades, Ambientes… Um clique abre a janela das tabelas dos blocos nessa
+    tabela; com o botão direito, **Pôr numa folha nova**.
+
 ## 0.670.0 — 2026-12-09
 
 - **Um bloco vinculado escolhe-se com um clique** (vínculo de projetos, passo 4 — ver

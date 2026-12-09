@@ -2509,6 +2509,7 @@ class MainWindow(QtWidgets.QMainWindow):
         tp.on_open, tp.on_new, tp.on_properties = self.open_table, self.new_table, self.table_properties
         tp.on_duplicate, tp.on_delete, tp.on_export = self.duplicate_table, self.delete_table, self.export_table
         tp.on_put = lambda ref: self.sheet_action("put", None, "schedule", ref)
+        tp.on_links = lambda ref: self.project_tables(ref)        # (0.671: the set with its blocks)
         tp.on_insert = lambda kind, key: self.schedules_panel.insert(kind, key) if self.table_shown() else None
         tp.on_make_own = lambda: self.schedules_panel.make_own() if self.table_shown() else None      # (0.478)
         tp.visibilityChanged.connect(lambda shown: self._refresh_tables_panel() if shown else None)
@@ -8431,11 +8432,11 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import links_dialog
         return links_dialog.show_links(self)
 
-    def project_tables(self):
+    def project_tables(self, ref=None):
         """Inserir ▸ Vincular ▸ Tabelas dos blocos… (0.668): the set's tables added up with its linked blocks' —
         doors, quantities of material, rooms and areas… — and the tables each block already has (ui/link_tables.py)."""
         from . import link_tables
-        return link_tables.show(self)
+        return link_tables.show(self, ref)                     # (0.671: on a table, from the Tabelas panel)
 
     def choose_link(self, uid, open_it=False):
         """(0.670) A linked block clicked in the canvas (tools/select.py): chosen — its box shown, what it is said
@@ -10247,9 +10248,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.schedules_panel.wants(changed, removed):
             self.schedules_panel.refresh()
         if hasattr(self, "tables_panel") and self.tables_panel.isVisible() and (       # (0.477: the tree's counts)
-                changed is None or removed or VIEWS_CHANGED in changed or any(
+                changed is None or removed or VIEWS_CHANGED in changed or LINKS_CHANGED in changed or any(
                     self.doc.get(i) is not None and self.doc.get(i).is_bim for i in changed)):
-            self._refresh_tables_panel()
+            self._refresh_tables_panel()             # (0.671: a link's too — the set with its blocks)
 
     def _render_usable(self):
         """(0.603) Can the realistic render run here? Mitsuba not installed: the Linux set-up's message; installed but
@@ -11365,6 +11366,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if kind == "steel_assemblies":                                 # (0.515: the steel assemblies' drawing)
             return t("tree.steel_assemblies")
         if kind == "schedule":                                         # (a schedule's table, 0.132)
+            if str(ref).startswith("links:"):                         # (0.671: a table of the set with its blocks)
+                from ..model import link_tables
+                return link_tables.title_of(doc, ref) or ref
             if str(ref).startswith("def:"):
                 own = next((d for d in doc.schedule_defs if "def:" + d.uid == ref), None)
                 return own.name if own is not None else ref
