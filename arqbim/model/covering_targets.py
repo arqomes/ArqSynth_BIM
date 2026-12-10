@@ -178,3 +178,47 @@ def room_walls(ifc, info, height):
             point = tl.to_space([(c.x, c.y)], tl.face_frame(ol))[0]
             out.append((g, point, np.asarray(fn, float), ol, hs, (a, b, float(height))))
     return out
+
+
+def room_faces(ifc, info):
+    """(0.684, AutoFinishing) [(index, a, b, host, (outline, holes, normal))] of every side of a room's outline: its
+    ends (3D, at the room's level) and the face of the wall that looks into the room there — the whole face (its
+    openings as holes), to be cut to the side by whoever uses it —, or host None and no face: no wall behind that
+    side (an open side, a column). Pure lookups, as room_walls (which cuts the faces itself)."""
+    if Polygon(info["outline"]).buffer(0).is_empty:
+        return []
+    ccw = Polygon(info["outline"]).exterior.is_ccw
+    ring = list(Polygon(info["outline"]).exterior.coords)
+    level = float(info["level"])
+    height = float(info["height"])
+    walls = [e.GlobalId for e in ifc.file.by_type("IfcWall") if ifc.storey_of(e.GlobalId) == info["storey"]]
+    cache, out = {}, []
+    for index, (a, b) in enumerate(zip(ring, ring[1:])):
+        a, b = np.array((a[0], a[1], level)), np.array((b[0], b[1], level))
+        d = b - a
+        ln = float(np.linalg.norm(d[:2]))
+        if ln < 0.05:
+            continue
+        n = np.array((-d[1], d[0], 0.0)) / ln * (1.0 if ccw else -1.0)
+        mid = (a + b) / 2.0 + np.array((0.0, 0.0, min(1.0, height / 2.0)))
+        best = None
+        for g in walls:
+            found = _mesh(ifc, g, cache)
+            if found is None:
+                continue
+            v = np.asarray(found[0], float)
+            if (v.min(axis=0)[:2] - 0.05 > np.maximum(a, b)[:2]).any() or \
+                    (v.max(axis=0)[:2] + 0.05 < np.minimum(a, b)[:2]).any():
+                continue
+            face = face_region.face_at(v, np.asarray(found[1]), mid, n, reach=max(ln, 0.5))
+            if face is None:
+                continue
+            gap = abs(float((np.asarray(face[0][0]) - a) @ n))
+            if gap < 0.02 and (best is None or gap < best[0]):
+                best = (gap, g, ifc.tiled_on(g, mid, n, reach=max(ln, 0.5)) or face)
+        if best is None:
+            out.append((index, a, b, None, None))
+            continue
+        _gap, g, (outline, holes, fn) = best
+        out.append((index, a, b, g, (outline, holes, np.asarray(fn, float))))
+    return out

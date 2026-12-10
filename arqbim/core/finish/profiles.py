@@ -1,0 +1,115 @@
+"""(0.684) Finish profiles (docs/ARQSYNTH_AUTOFINISHING.md §4): what a room of a use is finished with — its floor,
+its walls (a finish, up to a height or to the ceiling) and what is above, its ceiling, its skirting, and the zones
+its equipment asks for (a shower tray: tiles to the ceiling on the walls it stands against; a kitchen's bench: tiles
+from its top to the wall units over it). Plain data: every finish is a core/covering_finishes key, every value a
+project's default the architect changes — none is a legal requirement, none a confirmed technical recommendation.
+
+The roles a zone has: FLOOR, WALLS (the room's wall finish), ABOVE (over the walls' height, or the whole wall where
+the room has no wall finish), SKIRTING, CEILING, ZONE (asked for by a piece of equipment)."""
+
+from dataclasses import dataclass, replace
+
+FLOOR, WALLS, ABOVE, SKIRTING, CEILING, ZONE = "floor", "walls", "above", "skirting", "ceiling", "zone"
+ROLES = (FLOOR, WALLS, ABOVE, SKIRTING, ZONE, CEILING)
+HEIGHT, TO_CEILING, WET = "height", "ceiling", "wet"
+WALL_MODES = (HEIGHT, TO_CEILING, WET)      # the walls' finish: up to a height, to the ceiling, in the wet zones only
+NONE = "none"                               # an option's «nothing here»
+WALL_HEIGHT = 2.10                          # m: tiles up to the doors' heads (the program's since 0.119)
+SPLASH = 0.60                               # m: a bench's tiles over its top, where no wall unit hangs over it
+BASIN_HEIGHT = 1.20                         # m: tiles behind a washbasin, where the walls are painted
+BASIN_SIDE = 0.15                           # m: …and this far past its ends
+
+
+@dataclass(frozen=True)
+class ZoneRule:
+    """What a piece of equipment asks of the wall it stands against."""
+    key: str
+    names: tuple                # (pt, en)
+    pieces: tuple               # the furniture library's objects it is for (core/furnish/objects keys)
+    finish: str = ""            # a finish key — "": the profile's wall finish; "splash": its splash finish
+    base: str = "floor"         # from the "floor", or from the piece's "top"
+    top: str = "ceiling"        # to the "ceiling"; to a "height" over the floor; "over": `height` over the piece's
+    #                             top, or less — up to what hangs over it
+    height: float = 0.0
+    side: float = 0.0           # m past the piece's ends, along the wall
+    modes: tuple = ()           # the wall modes it is for (() every one)
+
+
+@dataclass(frozen=True)
+class Profile:
+    key: str
+    names: tuple                # (pt, en)
+    uses: tuple                 # the rooms' uses it is for (model/program_rules)
+    floor: str = ""             # finish keys — "": none
+    walls: str = ""
+    mode: str = WET             # WALL_MODES: how far the walls' finish goes
+    wall_height: float = WALL_HEIGHT
+    above: str = ""             # over the walls' finish, and the whole wall where there is none
+    ceiling: str = ""
+    skirting: str = ""          # at the foot of the walls that have no finish from the floor
+    splash: str = ""            # a bench's
+    zones: tuple = ()           # [ZoneRule], the first the weakest
+    bare: tuple = ()            # the pieces behind which nothing is applied (fitted units, built-in appliances)
+    behind: bool = False        # True: finished behind them too
+
+    def finish_of(self, rule):
+        """The finish a zone rule lays: its own, the profile's splash, or the walls'."""
+        if rule.finish == "splash":
+            return self.splash
+        return rule.finish or self.walls
+
+
+_WET_PIECES = ("base_duche", "banheira")
+_BENCH = ("armario_base", "maquina_loica", "forno", "lava_loica", "placa")
+_FITTED = ("armario_base", "armario_parede", "roupeiro", "frigorifico", "maquina_loica", "forno")
+
+PROFILES = {p.key: p for p in (
+    Profile("is_residencial", ("Instalação sanitária residencial", "Home bathroom"), ("sanitario",),
+            floor="porcelanico_60x60", walls="azulejo_30x60", mode=HEIGHT, above="pintura_branca",
+            ceiling="pintura_branca", skirting="rodape_ceramico",
+            zones=(ZoneRule("lavatorio", ("Lavatório", "Washbasin"), ("lavatorio", "lava_maos"), top="height",
+                            height=BASIN_HEIGHT, side=BASIN_SIDE, modes=(WET,)),
+                   ZoneRule("duche", ("Zona de duche", "Shower zone"), _WET_PIECES))),
+    Profile("cozinha_residencial", ("Cozinha residencial", "Home kitchen"), ("cozinha",),
+            floor="porcelanico_60x60", walls="", mode=WET, above="pintura_branca", ceiling="pintura_branca",
+            skirting="rodape_ceramico", splash="metro_10x20",
+            zones=(ZoneRule("bancada", ("Zona de bancada", "Bench zone"), _BENCH, finish="splash", base="top",
+                            top="over", height=SPLASH),),
+            bare=_FITTED),
+)}
+OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind")
+
+
+def for_use(use, profiles=None):
+    """The profile of a room's use, or None: no profile for it yet (an unknown use is never finished by guess)."""
+    if not use:
+        return None
+    for profile in (profiles or PROFILES).values():
+        if use in profile.uses:
+            return profile
+    return None
+
+
+def with_options(profile, options):
+    """A profile with the architect's own choices over it: {floor, walls, above, ceiling, skirting, splash: a finish
+    key, or NONE; mode: WALL_MODES; wall_height: m; behind: bool} — what is not given, or given empty, stays the
+    profile's."""
+    changes = {}
+    for key in ("floor", "walls", "above", "ceiling", "skirting", "splash"):
+        value = options.get(key)
+        if value:
+            changes[key] = "" if value == NONE else str(value)
+    if options.get("mode") in WALL_MODES:
+        changes["mode"] = options["mode"]
+    if options.get("wall_height"):
+        changes["wall_height"] = float(options["wall_height"])
+    if options.get("behind") is not None:
+        changes["behind"] = bool(options["behind"])
+    return replace(profile, **changes) if changes else profile
+
+
+def finishes_of(profile):
+    """Every finish key a profile may lay."""
+    keys = {profile.floor, profile.walls, profile.above, profile.ceiling, profile.skirting, profile.splash}
+    keys |= {rule.finish for rule in profile.zones if rule.finish not in ("", "splash")}
+    return sorted(k for k in keys if k)

@@ -78,7 +78,8 @@ class Registry(unittest.TestCase):
             self.assertTrue(s.name[0] and s.name[1], s.id)                  # (Portuguese and English)
             self.assertIn(s.category, ("concept", "bim",                    # (0.674) …and the documentation's
                                        "dimension", "annotation", "sheets", "check",
-                                       "furnishing"))                       # (0.677) …and AutoFurnishing's
+                                       "furnishing",                        # (0.677) …and AutoFurnishing's
+                                       "finishing"))                        # (0.684) …and AutoFinishing's
             self.assertGreaterEqual(s.version, 1)
             self.assertTrue(callable(s.run))
             for key in s.required:

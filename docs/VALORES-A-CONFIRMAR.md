@@ -560,3 +560,21 @@ não declara conformidade); a área a partir da qual um quarto é de casal; e, n
 TV e a área a partir da qual a sala de estar recebe a mesa de jantar; nas instalações sanitárias, os 0,70 m à frente
 das louças (com 0,60 m a banheira já cabe na casa de banho de 1,70 × 2,10 m), se o bidé deve ser pedido ou
 opcional, e os valores do lava-mãos para as redes.
+
+## 18. AutoFinishing — perfis de acabamento (`arqbim/core/finish/profiles.py`, `PROFILES`)
+
+**Não são valores de nenhum regulamento**: são predefinições do programa (0.684) para os acabamentos automáticos.
+Configuráveis em cada execução (campos «Paredes», «Altura do revestimento», «Revestir por trás dos móveis») e
+guardadas no compartimento. O programa nunca as apresenta como exigência legal nem como garantia de desempenho.
+
+| Valor | O que é | Proposta |
+|---|---|---|
+| Altura do azulejo na instalação sanitária | paredes revestidas até esta altura, pintura por cima | 2,10 m |
+| Zona de duche / banheira | paredes onde encostam, do pavimento ao teto, na largura da peça | até ao teto |
+| Zona do lavatório (modo «só zonas húmidas») | atrás do lavatório e do lava-mãos | até 1,20 m, 0,15 m para cada lado |
+| Salpicos da bancada da cozinha | do tampo até à base dos móveis superiores; sem móvel por cima | 0,60 m acima do tampo |
+| Por trás dos móveis encastrados e do frigorífico | revestir ou não | não (opção) |
+| Rodapé | onde a parede não é revestida desde o chão; interrompido em vãos e móveis | rodapé cerâmico 8 cm |
+| Acabamentos de origem | instalação sanitária: porcelânico 60 × 60, azulejo 30 × 60, pintura branca; cozinha: porcelânico 60 × 60, pintura branca, azulejo de metro 10 × 20, rodapé cerâmico | — |
+| Cola e betume | estimativa genérica por m² e por mm de espessura (desde a 0.570), não o rendimento de um produto | 1,4 kg/m²/mm |
+| Tinta | sem rendimento no material | indeterminada |

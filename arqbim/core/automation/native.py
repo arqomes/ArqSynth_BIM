@@ -62,6 +62,20 @@ _BEDROOM = {"type": "string", "enum": ["auto", "casal", "individual"], "default"
                        "casal": ("Todos de casal", "All double"),
                        "individual": ("Todos individuais", "All single")}}
 
+# (0.684) AutoFinishing: the inputs of its automations
+_FIN_WALLS = {"type": "string", "enum": ["profile", "height", "ceiling", "wet"], "default": "profile",
+              "title": ("Paredes", "Walls"),
+              "labels": {"profile": ("Como o perfil diz", "As the profile says"),
+                         "height": ("Revestidas até uma altura", "Finished up to a height"),
+                         "ceiling": ("Revestidas até ao teto", "Finished to the ceiling"),
+                         "wet": ("Só nas zonas húmidas", "In the wet zones only")}}
+_FIN_HEIGHT = {"type": "number", "default": 2.10, "minimum": 0.3, "maximum": 6.0,
+               "title": ("Altura do revestimento (m)", "Height of the wall finish (m)")}
+_FIN_BEHIND = {"type": "boolean", "default": False,
+               "title": ("Revestir por trás dos móveis", "Finish behind the units")}
+_FIN_ABOUT = (" Os valores são predefinições do projeto, não exigências legais nem garantia de desempenho.",
+              " The values are the project's defaults, not legal requirements nor a guarantee of performance.")
+
 
 def _by_where(step_id, command, params):
     """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
@@ -188,6 +202,70 @@ _FLOWS = (
       "requirements."),
      "furnishing", {"aim": _AIM, "who": _WHO},
      [("mobilar_estudo", "concept.furnish", {"objective": {"$input": "aim"}, "profile": {"$input": "who"}})]),
+    ("acabar", ("Aplicar acabamentos", "Apply finishes"),
+     ("Aplica a cada instalação sanitária e cozinha o perfil de acabamento da sua função: pavimento, paredes, teto, "
+      "rodapé e as zonas que o equipamento pede — na base de duche ou na banheira, o revestimento das paredes até "
+      "ao teto; na bancada da cozinha, do tampo até aos móveis superiores. Cada zona é um revestimento na face da "
+      "parede virada para o compartimento, com as portas e as janelas descontadas, e segue a parede. Correr outra "
+      "vez não duplica; o que alterou à mão ou trancou fica. Os outros compartimentos ainda não têm perfil: são "
+      "ditos, não acabados." + _FIN_ABOUT[0],
+      "Applies to each bathroom and kitchen the finish profile of its use: floor, walls, ceiling, skirting and the "
+      "zones its equipment asks for — at a shower tray or a bath, the walls' finish to the ceiling; at a kitchen's "
+      "bench, from its top to the wall units. Each zone is a finish on the face of the wall that looks into the "
+      "room, the doors and windows taken off, and it follows the wall. Run again, nothing is doubled; what you "
+      "changed by hand or locked stays. The other rooms have no profile yet: they are said, not finished."
+      + _FIN_ABOUT[1]),
+     "finishing", {"where": _WHERE, "walls": _FIN_WALLS, "height": _FIN_HEIGHT, "behind": _FIN_BEHIND},
+     _by_where("acabar", "doc.finish.rooms",
+               {"mode": {"$input": "walls"}, "wall_height": {"$input": "height"}, "behind": {"$input": "behind"}})),
+    ("atualizar_acabamentos", ("Atualizar os acabamentos", "Update the finishes"),
+     ("Refaz os acabamentos dos compartimentos já acabados, cada um com o perfil e as opções com que foi acabado: "
+      "só as zonas que mudaram (a base de duche mudou de sítio, a bancada cresceu) são refeitas; as outras ficam o "
+      "elemento que eram. O que alterou à mão ou trancou fica.",
+      "Makes again the finishes of the rooms finished before, each with the profile and options it was finished "
+      "with: only the zones that changed (the shower tray moved, the bench grew) are made again; the others stay "
+      "the elements they are. What you changed by hand or locked stays."),
+     "finishing", {"where": _WHERE},
+     _by_where("atualizar", "doc.finish.rooms", {"update": True})),
+    ("verificar_acabamentos", ("Verificar os acabamentos", "Check the finishes"),
+     ("Compara os acabamentos de cada compartimento com o que o perfil pede agora: em dia ou desatualizados (o "
+      "equipamento ou o compartimento mudou), revestimentos repetidos, um trancado por cima do que o perfil pede, "
+      "compartimentos por acabar ou sem perfil. Não altera nada.",
+      "Sets each room's finishes against what its profile asks for now: up to date or not (the equipment or the "
+      "room changed), finishes doubled, a locked one over what the profile asks for, rooms not finished or with no "
+      "profile. It changes nothing."),
+     "finishing", {"where": _WHERE},
+     _by_where("verificar_acabamentos", "doc.finish.check", {})),
+    ("quantidades_acabamentos", ("Quantidades dos acabamentos", "Finish quantities"),
+     ("Mede os acabamentos automáticos por compartimento e por acabamento: área assente (vãos descontados), área "
+      "bruta, área a comprar (cada peça cortada conta como inteira, sem margem de quebras nem embalagens), peças "
+      "inteiras e cortadas, juntas, comprimento de rodapé. A cola e o betume são estimados por um valor genérico; "
+      "a tinta fica indeterminada enquanto o material não tiver rendimento. Não altera nada.",
+      "Measures the automatic finishes by room and by finish: area laid (openings taken off), gross area, area to "
+      "buy (each cut piece counts whole, no breakage margin nor packs), pieces whole and cut, joints, skirting "
+      "length. Glue and grout are estimated by a generic figure; paint stays not known while the material has no "
+      "yield. It changes nothing."),
+     "finishing", {"where": _WHERE},
+     _by_where("quantidades", "doc.finish.quantities", {})),
+    ("tirar_acabamentos", ("Tirar os acabamentos automáticos", "Remove the automatic finishes"),
+     ("Tira os revestimentos que a automação aplicou. Os que alterou à mão ou trancou ficam.",
+      "Takes away the finishes the automation applied. Those you changed by hand or locked stay."),
+     "finishing", {"where": _WHERE},
+     _by_where("tirar_acabamentos", "doc.finish.clear", {})),
+    ("trancar_acabamentos", ("Trancar os acabamentos selecionados", "Lock the selected finishes"),
+     ("Tranca os revestimentos automáticos selecionados (ou todos os do ambiente selecionado): ficam como estão "
+      "quando aplicar ou atualizar outra vez, e «Tirar os acabamentos automáticos» também os deixa.",
+      "Locks the selected automatic finishes (or all those of the selected room): they stay as they are when "
+      "applying or updating again, and «Remove the automatic finishes» leaves them too."),
+     "finishing", {},
+     [("trancar_acabamentos", "doc.finish.lock", {"elements": {"$context": "selection"}, "locked": True,
+                                                  "selected": True})]),
+    ("destrancar_acabamentos", ("Destrancar os acabamentos selecionados", "Unlock the selected finishes"),
+     ("Tira o cadeado aos revestimentos selecionados (ou a todos os do ambiente selecionado).",
+      "Takes the lock off the selected finishes (or all those of the selected room)."),
+     "finishing", {},
+     [("destrancar_acabamentos", "doc.finish.lock", {"elements": {"$context": "selection"}, "locked": False,
+                                                     "selected": True})]),
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

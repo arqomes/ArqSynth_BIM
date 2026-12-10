@@ -1,0 +1,424 @@
+"""(0.684) AutoFinishing's commands in the one registry (docs/ARQSYNTH_AUTOFINISHING.md §5), run by the automation
+engine as any other: `doc.finish.rooms` (each room finished with its use's profile — today bathrooms and kitchens),
+`doc.finish.check` (whether what is there is what the profiles ask for now — it changes nothing),
+`doc.finish.quantities` (what it takes, room by room and finish by finish — it changes nothing), `doc.finish.clear`
+and `doc.finish.lock`. The rules are core/finish; the project's side model/finish.py.
+
+None asks anything, opens a window or writes a file. Run again, `doc.finish.rooms` makes nothing twice: a zone that
+is there as asked stays the element it is; what the architect locked, or gave another finish, stays his."""
+
+from ..core import covering_finishes as cf
+from ..core.finish import profiles as pf
+from ..core.finish import zones as zn
+from ..i18n import lang, t
+from . import finish, furnish
+from . import furnish_commands
+from .commands import CommandError, command
+
+_GUIDS = {"type": "array", "items": {"type": "string", "maxLength": 40}, "maxItems": 500}
+_FINISH = {"type": "string", "maxLength": 60}
+_OPTIONS = {"mode": {"type": "string", "enum": ["profile"] + list(pf.WALL_MODES), "default": "profile"},
+            "wall_height": {"type": "number", "minimum": 0.3, "maximum": 6.0},
+            "floor": _FINISH, "walls": _FINISH, "above": _FINISH, "ceiling": _FINISH, "skirting": _FINISH,
+            "splash": _FINISH, "behind": {"type": "boolean"}}
+ISSUES_MOST = 40
+SHARED_MOST = 0.01              # m²: two zones sharing more than this are over each other
+
+
+def _name(pair):
+    return pair[0 if lang() == "pt" else 1] or pair[0]
+
+
+def _asked(doc, p):
+    """(facts, [room GlobalId]) of what a command is asked to work on — as AutoFurnishing's (rooms, things standing
+    in rooms, storeys, or everything), and a Revestimento of the program's chosen: the room it was made for."""
+    if p.get("selected") and not p.get("rooms"):
+        raise CommandError("precondition", t("finish.need_room"))
+    wanted = []
+    for guid in p.get("rooms") or ():
+        e = doc.ifc.by_guid(guid)
+        stamp = finish.stamp_of(doc.ifc, e) if e is not None and e.is_a("IfcCovering") else None
+        wanted.append(stamp["room"] if stamp and stamp.get("room") else guid)
+    return furnish_commands._asked(doc, dict(p, rooms=list(dict.fromkeys(wanted))))
+
+
+def _options(p):
+    """The architect's choices a command was given ({} none): finishes that exist, or «none»."""
+    out = {}
+    for key in ("floor", "walls", "above", "ceiling", "skirting", "splash"):
+        value = p.get(key)
+        if not value:
+            continue
+        if value != pf.NONE and value not in cf.FINISHES:
+            raise CommandError("invalid_params", t("finish.err.finish", name=value))
+        out[key] = value
+    if p.get("mode") in pf.WALL_MODES:
+        out["mode"] = p["mode"]
+    if p.get("wall_height"):
+        out["wall_height"] = round(float(p["wall_height"]), 3)
+    if p.get("behind") is not None:
+        out["behind"] = bool(p["behind"])
+    return out
+
+
+def _plans(doc, p):
+    """What `doc.finish.rooms` would do, nothing done: ([model/finish.Change], [what is said of each room], [rooms
+    with no profile], how many rooms were passed over — `update`, and never finished)."""
+    facts, rooms = _asked(doc, p)
+    known, _wrong = furnish.library()
+    cf.load_library()
+    doc.ifc.load_custom_finishes()
+    given = _options(p)
+    there = finish.existing(doc)
+    only = set(p.get("uses") or ())
+    changes, told, without, passed = [], [], [], 0
+    for guid in rooms:
+        found = finish.read(doc, guid, facts, known)
+        if found is None:
+            continue
+        room = found.room
+        if only and room.use not in only:
+            continue
+        kept = finish.room_stamp(doc, guid)
+        if p.get("update") and kept is None:
+            passed += 1
+            continue
+        base = pf.PROFILES.get(kept["profile"]) if kept and kept.get("profile") in pf.PROFILES else None
+        if base is None or room.use not in base.uses:   # (never finished, or its use is another one now)
+            base, kept = pf.for_use(room.use), None
+        if base is None:
+            without.append({"room": guid, "name": room.name, "use": room.use})
+            continue
+        options = dict((kept or {}).get("options") or {}, **given)     # (what the room kept, what is asked now over it)
+        profile = pf.with_options(base, options)
+        jobs, zones = finish.plan(found, profile)
+        change = finish.compare(guid, profile, options, jobs, there.get(guid, []))
+        changes.append(change)
+        told.append(_told(doc, found, base, profile, change, zones))
+    return changes, told, without, passed
+
+
+def _told(doc, found, base, profile, change, zones):
+    """What is said of a room: its profile, each zone with its rule and its areas, the sums by finish."""
+    room = found.room
+    state = {id(job): "new" for job in change.create}
+    state.update({id(job): "changed" for _made, job in change.retile})
+    state.update({id(job): "kept" for _made, job in change.kept})
+    state.update({id(job): "by_hand" for _made, job in change.by_hand})
+    names = {thing.key: thing.name or thing.piece for thing in found.things}
+    rows, sums = [], {}
+    for job in change.jobs:
+        zone = job.zone
+        hand = next((made.finish for made, j in change.by_hand if j is job), None)
+        key = hand or zone.finish
+        rows.append({"role": zone.role, "rule": zone.rule, "why": rule_words(base, profile, zone),
+                     "finish": key, "finish_name": finish.finish_name(key), "host": job.host,
+                     "net": job.net, "gross": job.gross, "width": finish.length_of(job.rect) or None,
+                     "z0": zone.z0, "z1": zone.z1, "sources": [names.get(k, "?") for k in zone.sources],
+                     "state": state.get(id(job), "new")})
+        total = sums.setdefault((zone.role, key), {"role": zone.role, "finish": key,
+                                                   "finish_name": finish.finish_name(key), "net": 0.0,
+                                                   "gross": 0.0, "length": 0.0})
+        total["net"] += job.net
+        total["gross"] += job.gross
+        if zone.role == pf.SKIRTING and zone.height > 1e-6:
+            total["length"] += job.net / zone.height
+    asked = {rule.key for rule in profile.zones if not rule.modes or zn.wall_mode(profile) in rule.modes}
+    met = {zone.rule for zone in zones if zone.role == pf.ZONE}
+    notes = []
+    if asked and not met:
+        notes.append("no_equipment")
+    if found.open_sides:
+        notes.append("open_sides")
+    if not found.stretches:
+        notes.append("no_walls")
+    return {"room": room.key, "name": room.name, "use": room.use, "profile": base.key,
+            "profile_name": _name(base.names), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
+            "options": dict(change.options), "zones": rows,
+            "areas": sorted(sums.values(), key=lambda s: (pf.ROLES.index(s["role"]), s["finish"])),
+            "created": len(change.create), "changed": len(change.retile), "removed": len(change.remove),
+            "unchanged": len(change.kept), "by_hand": len(change.by_hand),
+            "locked": len(change.held) + sum(1 for made, _j in change.kept + change.by_hand if made.locked),
+            "held": len(change.held), "open_sides": found.open_sides, "notes": notes,
+            "equipment": sorted({names.get(k, "?") for zone in zones for k in zone.sources})}
+
+
+def rule_words(base, profile, zone):
+    """The rule a zone comes from, in words."""
+    if zone.role == pf.ZONE:
+        rule = next((r for r in profile.zones if r.key == zone.rule), None)
+        return t("finish.why.zone", zone=_name(rule.names) if rule is not None else zone.rule)
+    if zone.role == pf.WALLS and profile.mode == pf.HEIGHT:
+        return t("finish.why.walls_height", profile=_name(base.names), h=_m(profile.wall_height))
+    return t("finish.why." + zone.role, profile=_name(base.names))
+
+
+def _m(value):
+    return ("{:.2f}".format(float(value or 0.0))).replace(".", ",")
+
+
+def _summary(changes, told, without, passed, made=(), gone=(), retiled=()):
+    return {"created": list(made), "removed": list(gone), "changed": list(retiled), "rooms": told,
+            "finished": len(told), "new": sum(len(c.create) for c in changes),
+            "retiled": sum(len(c.retile) for c in changes), "taken": sum(len(c.remove) for c in changes),
+            "unchanged": sum(len(c.kept) for c in changes), "by_hand": sum(len(c.by_hand) for c in changes),
+            "locked": sum(r["locked"] for r in told),
+            "coverings": sum(len(c.create) + len(c.retile) + len(c.kept) + len(c.by_hand) + len(c.held)
+                             for c in changes),
+            "area": sum(row["net"] for r in told for row in r["zones"]),
+            "without_profile": without, "not_finished_before": passed}
+
+
+# ---------------------------------------------------------------- finish
+
+def _preview(doc, p):
+    changes, told, without, passed = _plans(doc, p)
+    return dict(_summary(changes, told, without, passed), would_change=any(not c.idle for c in changes))
+
+
+@command("doc.finish.rooms", ("Aplicar acabamentos", "Apply finishes"), "finishing", preview=_preview,
+         params=dict({"rooms": _GUIDS, "storeys": _GUIDS, "selected": {"type": "boolean"},
+                      "uses": {"type": "array", "items": {"type": "string"}},
+                      "update": {"type": "boolean", "default": False}}, **_OPTIONS))
+def _rooms(doc, p, context):
+    """Each room (these, those of these storeys, or all) finished with the profile of its use — today bathrooms
+    and kitchens: its floor, its walls (a finish up to a height, to the ceiling, or in the wet zones only — mode,
+    wall_height — and what is above), the zones its equipment asks for (a shower tray or a bath: the walls' finish
+    to the ceiling where it stands; a kitchen's bench: its splash finish from its top to the wall units), its
+    skirting where the wall has no finish from the floor, its ceiling. Each zone is one of the program's
+    Revestimentos on the face of the wall that looks into the room, its openings taken off, following its wall.
+    One undo step; asked twice, nothing changes.
+
+    floor, walls, above, ceiling, skirting, splash: a finish of the catalogue over the profile's, or "none";
+    behind: finished behind the fitted units too. What a room was asked is kept by it: asked again with nothing
+    said, it stays as it was chosen. update: only the rooms finished before, each as it was asked — what changed
+    since (a shower tray moved, a bench longer) made again, the rest left the elements they are. What the architect
+    locked, or gave another finish, stays. A room whose use has no profile is said, not finished. With preview: the
+    zones and their areas, nothing made."""
+    changes, told, without, passed = _plans(doc, p)
+    made, gone, retiled = finish.apply(doc, changes, t("finish.cmd")) if changes else ([], [], [])
+    return _summary(changes, told, without, passed, made, gone, retiled)
+
+
+# ---------------------------------------------------------------- check
+
+@command("doc.finish.check", ("Verificar os acabamentos", "Check the finishes"), "finishing", read_only=True,
+         params={"rooms": _GUIDS, "storeys": _GUIDS, "selected": {"type": "boolean"},
+                 "fail_on": {"type": "string", "enum": ["none", "stale"], "default": "none"}})
+def _check(doc, p, context):
+    """The finishes of each room (these, those of these storeys, or all) set against what its profile asks for
+    now: up to date, or not (a piece of equipment moved, the room changed) and what would be made, taken away or
+    changed; zones over each other; a locked one over what the profile asks for now; rooms never finished; rooms
+    whose use has no profile. It changes nothing. fail_on "stale": the command fails when a room is not up to
+    date."""
+    facts, rooms = _asked(doc, p)
+    known, _wrong = furnish.library()
+    cf.load_library()
+    doc.ifc.load_custom_finishes()
+    there = finish.existing(doc)
+    told, issues = [], []
+    counts = {finish.CURRENT: 0, finish.STALE: 0, finish.NONE: 0}
+    without = 0
+
+    def issue(room, code, level, elements=(), **data):
+        issues.append({"room": room.key, "room_name": room.name, "code": code, "level": level,
+                       "elements": list(elements), "data": data,
+                       "text": t("finish.issue." + code, room=room.name or "?", **data)})
+
+    for guid in rooms:
+        found = finish.read(doc, guid, facts, known)
+        if found is None:
+            continue
+        room, made = found.room, there.get(guid, [])
+        kept = finish.room_stamp(doc, guid)
+        base = pf.PROFILES.get(kept["profile"]) if kept and kept.get("profile") in pf.PROFILES else None
+        if base is None:
+            if pf.for_use(room.use) is None:
+                without += 1
+                issue(room, "no_profile", "info")
+            else:
+                counts[finish.NONE] += 1
+                issue(room, "unfinished", "info")
+            told.append({"room": guid, "name": room.name, "state": finish.NONE, "coverings": len(made)})
+            continue
+        profile = pf.with_options(base, kept.get("options") or {})
+        jobs, _zones = finish.plan(found, profile)
+        change = finish.compare(guid, profile, kept.get("options") or {}, jobs, made)
+        state = finish.CURRENT if change.idle else finish.STALE
+        counts[state] += 1
+        told.append({"room": guid, "name": room.name, "state": state, "profile": base.key,
+                     "profile_name": _name(base.names), "coverings": len(made), "new": len(change.create),
+                     "gone": len(change.remove), "changed": len(change.retile), "by_hand": len(change.by_hand),
+                     "locked": sum(1 for m in made if m.locked)})
+        if state == finish.STALE:
+            issue(room, "stale", "warning", [m.guid for m in change.remove], new=len(change.create),
+                  gone=len(change.remove), changed=len(change.retile))
+        if found.open_sides:
+            issue(room, "open_sides", "info", n=found.open_sides)
+        ids = {}
+        for m in made:
+            ids.setdefault(m.stamp["id"], []).append(m.guid)
+        for same in ids.values():
+            if len(same) > 1:
+                issue(room, "duplicate", "error", same, n=len(same))
+        for m in change.held:                           # (a locked one that is no zone of the plan any more)
+            over = sum(finish.shared(m.stamp.get("rect") or (), job.rect) for job in jobs if job.host)
+            if over > SHARED_MOST:
+                issue(room, "locked_over", "warning", [m.guid], area=_m(over))
+    levels = {level: sum(1 for i in issues if i["level"] == level) for level in ("error", "warning", "info")}
+    if p["fail_on"] == "stale" and counts[finish.STALE]:
+        raise CommandError("failed_check", t("finish.check_failed", n=counts[finish.STALE]))
+    return {"rooms": told, "checked": len(told), "current": counts[finish.CURRENT], "stale": counts[finish.STALE],
+            "unfinished": counts[finish.NONE], "without_profile": without, "errors": levels["error"],
+            "warnings": levels["warning"], "infos": levels["info"], "issues": issues[:ISSUES_MOST]}
+
+
+# ---------------------------------------------------------------- quantities
+
+_SUMS = ("net", "gross", "buy", "joints_m", "glue_kg", "grout_kg", "length")
+_COUNTS = ("coverings", "pieces", "whole", "cut")
+
+
+@command("doc.finish.quantities", ("Quantidades dos acabamentos", "Finish quantities"), "finishing",
+         read_only=True, params={"rooms": _GUIDS, "storeys": _GUIDS, "selected": {"type": "boolean"}})
+def _quantities(doc, p, context):
+    """What the finishes AutoFinishing made take, room by room and finish by finish, and together: the area laid
+    (net: the openings taken off), the zones' rectangles (gross), the area to buy (every cut piece a whole one — no
+    breakage margin, no packs), the pieces whole and cut, the joints, the glue and the grout (by a generic figure,
+    not a product's yield), a skirting's length. A seamless finish (paint, render): its area only — what it takes
+    depends on the product's yield, which the material does not have: it is said not known, never guessed. It
+    changes nothing."""
+    from . import bim
+    _facts, rooms = _asked(doc, p)
+    there = finish.existing(doc)
+    told, totals = [], {}
+    for guid in rooms:
+        made = there.get(guid, [])
+        if not made:
+            continue
+        each, _total = bim.covering_quantities(doc, [m.guid for m in made])
+        for m in made:                                  # (laid: the face covered — the pieces and their joints)
+            if m.guid in each:
+                each[m.guid]["face"] = float(doc.ifc.tiled_face(m.guid)[1].area)
+        rows = {}
+        for m in made:
+            q = each.get(m.guid)
+            if q is None:
+                continue
+            fin = cf.finish(m.finish)
+            seamless = doc.ifc.tiled_params(m.guid)["layout"]["pattern"] == "continuo"
+            role = m.stamp.get("role") or ""
+            for key, into in (((role, m.finish), rows), (m.finish, totals)):
+                row = into.setdefault(key, dict({k: 0.0 for k in _SUMS}, **{k: 0 for k in _COUNTS}))
+                row.update(finish=m.finish, finish_name=finish.finish_name(m.finish), seamless=seamless)
+                if into is rows:
+                    row["role"] = role
+                row["coverings"] += 1
+                row["net"] += q["face"]
+                row["gross"] += float(m.stamp.get("gross") or 0.0)
+                if seamless:
+                    continue
+                row["buy"] += q["buy_area"]
+                for k in ("joints_m", "glue_kg", "grout_kg"):
+                    row[k] += q[k]
+                for k in ("pieces", "whole", "cut"):
+                    row[k] += q[k]
+                if role == pf.SKIRTING and fin.h > 1e-6:
+                    row["length"] += q["face"] / fin.h
+        info = doc.ifc.space_info(guid) or {}
+        told.append({"room": guid, "name": info.get("name") or "",
+                     "rows": sorted(rows.values(), key=lambda r: (pf.ROLES.index(r["role"]) if r["role"] in pf.ROLES
+                                                                  else 9, r["finish"]))})
+    total_rows = sorted(totals.values(), key=lambda r: r["finish"])
+    for row in total_rows + [r for room in told for r in room["rows"]]:
+        if row["seamless"]:                             # (no yield: not known — never a guess)
+            for k in ("buy", "pieces", "whole", "cut", "joints_m", "glue_kg", "grout_kg"):
+                row[k] = None
+            row["consumption"] = None
+    notes = []
+    if any(r["seamless"] for r in total_rows):
+        notes.append("yield_missing")
+    if any(not r["seamless"] and (r["glue_kg"] or r["grout_kg"]) for r in total_rows):
+        notes.append("generic_figures")
+    return {"rooms": told, "totals": total_rows, "counted": len(told),
+            "net": sum(r["net"] for r in total_rows), "gross": sum(r["gross"] for r in total_rows),
+            "coverings": sum(r["coverings"] for r in total_rows), "notes": notes}
+
+
+# ---------------------------------------------------------------- clear
+
+@command("doc.finish.clear", ("Tirar os acabamentos automáticos", "Remove the automatic finishes"), "finishing",
+         params={"rooms": _GUIDS, "storeys": _GUIDS, "selected": {"type": "boolean"}})
+def _clear(doc, p, context):
+    """The Revestimentos AutoFinishing made, taken away (these rooms, these storeys, or all). Those the architect
+    locked, or gave another finish, stay. One undo step; nothing to take: none."""
+    from .document import IfcCommand
+    _facts, rooms = _asked(doc, p)
+    there = finish.existing(doc)
+    remove, kept_changed, kept_locked, marks = [], 0, 0, []
+    for guid in rooms:
+        made = there.get(guid, [])
+        for m in made:
+            if m.locked:
+                kept_locked += 1
+            elif m.by_hand:
+                kept_changed += 1
+            else:
+                remove.append(m.guid)
+        if finish.room_stamp(doc, guid) is not None:
+            marks.append((guid, not any(m.locked or m.by_hand for m in made)))
+    if remove or marks:
+        def action(ifc):
+            for guid, bare in marks:
+                ifc._set_params(ifc.by_guid(guid), {finish.STAMP: ""})
+                if bare:
+                    ifc.set_space_data(guid, finishes={key: "" for key in finish.PSET.values()})
+            if remove:
+                ifc.remove(list(remove))
+
+        doc.execute(IfcCommand(t("finish.cmd_clear"), action, touched=[g for g, _b in marks], plan=False))
+    return {"removed": remove, "objects": len(remove), "kept_changed": kept_changed, "kept_locked": kept_locked,
+            "rooms": len(marks)}
+
+
+# ---------------------------------------------------------------- lock
+
+@command("doc.finish.lock", ("Trancar acabamentos", "Lock finishes"), "finishing",
+         params={"elements": _GUIDS, "locked": {"type": "boolean", "default": True},
+                 "selected": {"type": "boolean"}})
+def _lock(doc, p, context):
+    """Revestimentos AutoFinishing made locked as they are (locked false: unlocked): `doc.finish.rooms` leaves
+    them — whatever the profile asks for after — and `doc.finish.clear` leaves them. elements: the Revestimentos —
+    or rooms: every one of the program's in them. One made by hand needs no lock: it is never touched — said, not
+    changed. One undo step; nothing to change: none."""
+    on = bool(p["locked"])
+    ours, by_hand, other = lock_targets(doc, p.get("elements") or ())
+    if not ours and not by_hand:
+        raise CommandError("precondition", t("finish.lock.need" if on else "finish.lock.need_unlock"))
+    changed = finish.set_locked(doc, ours, on, t("finish.cmd_lock" if on else "finish.cmd_unlock"))
+    return {"changed": changed, "locked": on, "coverings": len(ours), "already": len(ours) - len(changed),
+            "by_hand": len(by_hand), "other": other,
+            "names": [getattr(doc.get(g), "name", "") or "?" for g in changed]}
+
+
+def lock_targets(doc, elements):
+    """What a lock asked of these elements is for: ([the program's Revestimentos], [Revestimentos made by hand:
+    they need none], how many are something else). A room among them: every one the program made for it."""
+    wanted = list(dict.fromkeys(elements or ()))
+    ours, by_hand, other = [], [], 0
+    there = None
+    for guid in wanted:
+        e = doc.ifc.by_guid(guid)
+        if e is None:
+            other += 1
+        elif e.is_a("IfcSpace"):
+            there = finish.existing(doc) if there is None else there
+            ours += [m.guid for m in there.get(guid, []) if m.guid not in ours]
+        elif e.is_a("IfcCovering") and doc.ifc._params(e).get("Elemento") == finish.KIND:
+            if finish.stamp_of(doc.ifc, e) is None:
+                by_hand.append(guid)
+            elif guid not in ours:
+                ours.append(guid)
+        else:
+            other += 1
+    return ours, by_hand, other

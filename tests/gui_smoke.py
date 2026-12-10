@@ -29580,6 +29580,7 @@ def automation_flow():
     automation_alternatives_part(panel)                     # (0.681) automacao: alternativas a escolher
     automation_lock_part(panel)                             # (0.682) automacao: trancar uma peça
     automation_concept_part()                               # (0.683) automacao: mobilar o estudo prévio (Concepção)
+    automation_finish_part(panel)                           # (0.684) automacao: acabamentos (AutoFinishing)
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29861,6 +29862,174 @@ def automation_living_part(panel):
     while doc.undo_mark() > mark:
         win.act_undo.trigger()
         pump(250)
+    win.set_module("project")
+    pump(300)
+
+
+def automation_finish_part(panel):
+    """0.684 — (in automation_flow) AutoFinishing from the automation panel: a bathroom 3,00 × 2,40 inside with its
+    door and window, its fixtures placed (a shower tray); «Aplicar acabamentos» listed under AutoFinishing; Ensaiar
+    changes nothing; Executar finishes it in one undo step — its floor, its walls tiled to 2,10 m and painted above,
+    the shower tray's walls tiled to the ceiling, its ceiling —, each a Revestimento of the model tied to its wall and
+    its room, said room by room with the rule of each zone; run again, nothing changes; «Verificar os acabamentos»:
+    up to date; «Quantidades dos acabamentos» says the areas and that the paint's quantity is not known; a kitchen
+    furnished: its bench's tiles between its top and the wall units; Ctrl+Z takes it all away. Captured:
+    684_acabamentos_casa_de_banho.png (3D, the near walls and the ceiling hidden), 684_acabamentos_cozinha.png,
+    684_acabamentos_resultado.png (the panel)."""
+    from arqbim.ifc import catalog
+    from arqbim.model import bim as bim_actions
+    from arqbim.model import finish as finish_model
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (3.2, 0.0, 0.0), (3.2, 2.6, 0.0),
+                                                                   (0.0, 2.6, 0.0))], spec)
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 1.5, -1)
+    room = bim_actions.add_room(doc, (1.6, 1.3), "Casa de banho")
+    win.open_view("plan", doc.active_storey)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    panel.choose("native:equipar_sanitarios")
+    pump(200)
+    editor = getattr(panel._editors.get("bath"), "__self__", None)
+    if editor is not None:
+        editor.setCurrentIndex(editor.findData("duche"))
+        pump(150)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    fixtures = len(finish_model.read(doc, room).things)
+    groups = [panel.tree.topLevelItem(k).text(0) for k in range(panel.tree.topLevelItemCount())] \
+        if hasattr(panel, "tree") else []
+    listed = panel.choose("native:acabar")
+    pump(200)
+    fields = sorted(panel._editors)
+    mark, before = doc.undo_mark(), len(doc.objects)
+    trial_button = getattr(panel, "trial_button", None)
+    if trial_button is not None:
+        QtTest.QTest.mouseClick(trial_button, Qt.MouseButton.LeftButton)
+        pump(1000)
+    tried = panel.last_run
+    trial_ok = trial_button is not None and tried is not None and tried.state == "trial" \
+        and doc.undo_mark() == mark and len(doc.objects) == before and finish_model.existing(doc) == {}
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    made = finish_model.existing(doc).get(room, [])
+    roles = sorted({m.stamp["role"] for m in made})
+    shower = [m for m in made if m.stamp["rule"] == "duche"]
+    tied = all(doc.ifc.by_guid(m.guid).CoversSpaces and doc.get(m.guid) is not None
+               and doc.get(m.guid).mesh is not None for m in made)
+    shot("684_acabamentos_resultado.png")
+    check("automacao_acabar_casa_de_banho",
+          listed and fixtures >= 3 and trial_ok and ran is not None and ran.state == "done"
+          and doc.undo_mark() == mark + 1 and roles == ["above", "ceiling", "floor", "walls", "zone"]
+          and len(shower) == 2 and tied and "Zona de duche" in said and "Azulejo 30 × 60" in said
+          and "Casa de banho (Instalação sanitária residencial)" in said and win.size() == size,
+          "listada={} campos={} louças={} ensaio={} estado={} um_passo={} papéis={} duche={} presos={} grupos={} "
+          "janela={}→{} dito={!r}".format(listed, fields, fixtures, trial_ok, getattr(ran, "state", None),
+                                         doc.undo_mark() - mark, roles, len(shower), tied, groups, size, win.size(),
+                                         said[:420]))
+    # in 3D: the two near walls, what is on them and the ceiling hidden — the tiles and the shower's corner seen
+    win.open_view("3d", None)
+    pump(400)
+    near = set(walls[:2]) | {m.guid for m in made if m.stamp["role"] == "ceiling"}
+    near |= {m.guid for m in made if doc.ifc.by_guid(m.guid).CoversElements
+             and doc.ifc.by_guid(m.guid).CoversElements[0].RelatingBuildingElement.GlobalId in walls[:2]}
+    vp.set_hidden_elements(near)
+    vp.view_along(np.array((-0.55, 0.75, -0.42)), center=(1.6, 1.3, 1.2), radius=2.6)
+    pump(900)
+    shot("684_acabamentos_casa_de_banho.png")
+    vp.set_hidden_elements(set())
+    pump(300)
+    win.open_view("plan", doc.active_storey)
+    pump(400)
+    steps = doc.undo_mark()
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    again = panel.result.toPlainText()
+    check("automacao_acabar_outra_vez_nao_duplica",
+          doc.undo_mark() == steps and sorted(m.guid for m in finish_model.existing(doc).get(room, []))
+          == sorted(m.guid for m in made) and "como estavam" in again,
+          "desfazer={}→{} dito={!r}".format(steps, doc.undo_mark(), again[:200]))
+    panel.choose("native:verificar_acabamentos")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(800)
+    checked = panel.result.toPlainText()
+    panel.choose("native:quantidades_acabamentos")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(800)
+    counted = panel.result.toPlainText()
+    check("automacao_verifica_e_mede_os_acabamentos",
+          "1 em dia" in checked and "Azulejo 30 × 60" in counted and "rendimento" in counted
+          and doc.undo_mark() == steps,
+          "verificação={!r} quantidades={!r}".format(checked[:200], counted[:400]))
+    while doc.undo_mark() > mark:
+        win.act_undo.trigger()
+        pump(250)
+    check("automacao_acabar_desfaz", finish_model.existing(doc).get(room, []) == [] and win.size() == size,
+          "revestimentos={} janela={}→{}".format(len(finish_model.existing(doc).get(room, [])), size, win.size()))
+    # a kitchen: its bench, then its finishes — the bench's tiles from its top to the wall units
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (3.2, 0.0, 0.0), (3.2, 3.8, 0.0),
+                                                                   (0.0, 3.8, 0.0))], spec)
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    frame = bim_actions.wall_frame(doc, walls[2])
+    bim_actions.add_opening(doc, walls[2], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 1.0, -1)
+    kitchen = bim_actions.add_room(doc, (1.6, 1.9), "Cozinha")
+    win.open_view("plan", doc.active_storey)
+    pump(500)
+    panel.choose("native:equipar_cozinhas")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    panel.choose("native:acabar")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    said = panel.result.toPlainText()
+    made = finish_model.existing(doc).get(kitchen, [])
+    splash = [m for m in made if m.stamp["rule"] == "bancada"]
+    found = finish_model.read(doc, kitchen)
+    tops = [t.top for t in found.things if t.piece == "armario_base"]
+    from_top = bool(splash) and bool(tops) and all(abs(m.stamp["rect"][4] - tops[0]) < 1e-3 for m in splash)
+    win.open_view("3d", None)
+    pump(400)
+
+    def host_of(guid):
+        e = doc.ifc.by_guid(guid)
+        return e.CoversElements[0].RelatingBuildingElement.GlobalId if e.CoversElements else None
+
+    bench_walls = {host_of(m.guid) for m in splash}
+    hide = {m.guid for m in made if m.stamp["role"] == "ceiling" or (host_of(m.guid) not in (None,)
+                                                                     and host_of(m.guid) not in bench_walls)}
+    vp.set_hidden_elements(hide | (set(walls) - bench_walls))
+    bench_mid = np.mean([np.mean(np.asarray(t.ring), axis=0) for t in found.things if t.piece == "armario_base"],
+                        axis=0) if tops else np.array((1.6, 1.9))
+    look = np.array((float(bench_mid[0]) - 1.6, float(bench_mid[1]) - 1.9, 0.0))
+    look = look / (np.linalg.norm(look) or 1.0) + np.array((0.0, 0.0, -0.35))
+    vp.view_along(look, center=(float(bench_mid[0]), float(bench_mid[1]), 1.2), radius=2.8)
+    pump(900)
+    shot("684_acabamentos_cozinha.png")
+    vp.set_hidden_elements(set())
+    pump(300)
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    check("automacao_acabar_cozinha",
+          bool(made) and from_top and "Zona de bancada" in said and "Cozinha (Cozinha residencial)" in said
+          and win.size() == size,
+          "revestimentos={} bancada={} do_tampo={} topo={} janela={}→{} dito={!r}".format(
+              len(made), len(splash), from_top, tops[:1], size, win.size(), said[:420]))
     win.set_module("project")
     pump(300)
 

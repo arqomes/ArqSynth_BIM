@@ -136,6 +136,7 @@ def _load():
     from . import doc_commands         # noqa: F401  (0.674: the documentation's — dimensions, marks, sheets, checks)
     from . import furnish_commands     # noqa: F401  (0.677: AutoFurnishing's — check, furnish, clear)
     from . import concept_furnish_commands     # noqa: F401  (0.683: …and its conceptual mode, on the Concept)
+    from . import finish_commands     # noqa: F401  (0.684: AutoFinishing)
 
 
 # ---------------------------------------------------------------- parameters

@@ -1,0 +1,378 @@
+"""(0.684) AutoFinishing on a project (docs/ARQSYNTH_AUTOFINISHING.md): a room read as the zone engine sees it —
+its wall stretches with the face of the wall that looks into it, what stands in it —, the zones planned made into
+the program's own Revestimentos (ifc/tiled_coverings: an IfcCovering with its type, its layers, tied to its wall or
+its room, following its wall), each marked with the rule it comes from, and what there is compared with what the
+profile asks for now.
+
+Nothing here lays a piece or cuts a face by itself: the faces are model/covering_targets', the cutting
+core/face_region's, the elements ifc/tiled_coverings'. What is new is knowing *what goes where, and why* — and
+finding it again: run twice, nothing is made twice; what the architect locked or changed by hand stays."""
+
+import json
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+from shapely.geometry import MultiPoint, Polygon
+
+from ..core import covering_finishes as cf
+from ..core import face_region
+from ..core import tiling as tl
+from ..core.finish import profiles as pf
+from ..core.finish import zones as zn
+from ..i18n import lang
+from . import covering_targets as ct
+from . import furnish
+
+STAMP = "Acabar"                # the parameter a Revestimento of the program's says how it was made in; a room: with
+#                                 which profile and options it was finished
+LOCK = "AcabarTrancado"         # the parameter a Revestimento the architect locked says so in
+KIND = "tiled_covering"
+MIN_AREA = 0.02                 # m²: a part of a zone smaller than this is not made
+UNDER_TOP = 0.01                # m: a thing whose underside is this far under a worktop's top is under it
+PSET = {pf.FLOOR: "FloorCovering", pf.WALLS: "WallCovering", pf.CEILING: "CeilingCovering"}
+NONE, CURRENT, STALE = "none", "current", "stale"
+
+
+def finish_name(key):
+    found = cf.FINISHES.get(key)
+    if found is None:
+        return key
+    return found.name_pt if lang() == "pt" else found.name_en
+
+
+# ---------------------------------------------------------------- what is there
+
+@dataclass
+class Made:
+    """A Revestimento AutoFinishing made, as it is now."""
+    guid: str
+    stamp: dict
+    finish: str                 # its finish now (the architect may have changed it)
+    locked: bool = False
+
+    @property
+    def by_hand(self):
+        """Its finish is not the one it was made with: the architect's."""
+        return self.finish != self.stamp.get("finish")
+
+
+def stamp_of(ifc, element):
+    raw = ifc._params(element).get(STAMP) if element is not None else None
+    if not raw:
+        return None
+    try:
+        found = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def locked(doc, guid):
+    e = doc.ifc.by_guid(guid)
+    return bool(e is not None and doc.ifc._params(e).get(LOCK))
+
+
+def existing(doc):
+    """{room GlobalId: [Made]} of every Revestimento AutoFinishing made that is still there."""
+    ifc = doc.ifc
+    out = {}
+    for e in ifc.file.by_type("IfcCovering"):
+        params = ifc._params(e)
+        if params.get("Elemento") != KIND or not params.get(STAMP):
+            continue
+        stamp = stamp_of(ifc, e)
+        if not stamp or not stamp.get("room") or not stamp.get("id"):
+            continue
+        out.setdefault(stamp["room"], []).append(
+            Made(e.GlobalId, stamp, str(params.get("Acabamento") or ""), bool(params.get(LOCK))))
+    return out
+
+
+def room_stamp(doc, guid):
+    """With which profile and options a room was finished ({profile, options}), or None: it was not."""
+    found = stamp_of(doc.ifc, doc.ifc.by_guid(guid))
+    return found if found and found.get("profile") else None
+
+
+# ---------------------------------------------------------------- reading
+
+@dataclass
+class Read:
+    """A room as the zone engine sees it."""
+    room: object                # core/furnish/room.Room (its use, its openings, its items)
+    info: dict                  # ifc.space_info
+    stretches: list = field(default_factory=list)       # [zones.Stretch]
+    faces: dict = field(default_factory=dict)           # {stretch index: (outline, holes, normal) of the wall's face}
+    things: list = field(default_factory=list)          # [zones.Thing]
+    open_sides: int = 0         # sides of the room with no wall behind them (nothing is laid there)
+
+
+def _worktops(doc, level):
+    """[(footprint, top over the floor)] of the worktops: what stands under one has its top."""
+    out = []
+    for guid in list(doc.ifc.worktops()) if hasattr(doc.ifc, "worktops") else ():
+        obj = doc.get(guid)
+        mesh = getattr(obj, "mesh", None)
+        if mesh is None or mesh.bounds() is None or len(mesh.verts) < 3:
+            continue
+        hull = MultiPoint([(float(x), float(y)) for x, y in np.asarray(mesh.verts, dtype=float)[:, :2]]).convex_hull
+        if hull.geom_type == "Polygon" and hull.area > 1e-4:
+            out.append((hull, float(mesh.bounds()[1][2]) - level))
+    return out
+
+
+def _things(doc, room, level):
+    tops = _worktops(doc, level)
+    out = []
+    for item in room.items:
+        ring = tuple((float(x), float(y)) for x, y in item.ring)
+        top = float(item.height)
+        if len(ring) >= 3 and tops:
+            poly = Polygon(ring)
+            for hull, over in tops:
+                if item.base < over - UNDER_TOP and poly.area > 1e-6 \
+                        and poly.intersection(hull).area >= 0.5 * poly.area:
+                    top = over                           # (a base unit, a sink, a hob, a dishwasher: the bench's top)
+        out.append(zn.Thing(item.key, item.piece or "", ring, float(item.base), top, item.name or ""))
+    return out
+
+
+def read(doc, guid, facts=None, known=None):
+    """A room read for AutoFinishing (Read), or None: not a room."""
+    room = furnish.read_room(doc, guid, facts, known)
+    info = doc.ifc.space_info(guid)
+    if room is None or info is None:
+        return None
+    found = Read(room, info)
+    height = float(info["height"])
+    for index, a, b, host, face in ct.room_faces(doc.ifc, info):
+        if host is None:
+            found.open_sides += 1
+            continue
+        found.stretches.append(zn.Stretch(index, (float(a[0]), float(a[1])), (float(b[0]), float(b[1])), height,
+                                          host))
+        found.faces[index] = face
+    found.things = _things(doc, room, float(info["level"]))
+    return found
+
+
+# ---------------------------------------------------------------- planning
+
+@dataclass
+class Job:
+    """A zone (or a part of one, where an opening cuts it in two) to be made a Revestimento."""
+    zone: object                # zones.Zone
+    ident: str                  # what it is found again by
+    outline: object
+    holes: list
+    normal: object
+    host: str = ""              # the wall it is on ("": the room's floor or ceiling)
+    point: object = None
+    stretch: tuple = None       # (a, b, height) of its rectangle on the wall's face (world)
+    net: float = 0.0            # m²: what is covered (the openings taken off)
+    gross: float = 0.0          # m²: its rectangle, the openings not taken off (an opening from its foot to its top
+    #                             cuts a zone in two parts: each its share of the rectangle, by what it covers)
+    rect: tuple = ()            # (ax, ay, bx, by, z0, z1) over the room's floor: where it is, to compare
+
+
+def _flat_area(outline, holes):
+    frame = tl.face_frame(outline)
+    return float(Polygon(tl.to_plane(outline, frame), [tl.to_plane(h, frame) for h in holes]).buffer(0).area)
+
+
+def plan(found, profile):
+    """([Job], [zones.Zone]) of a room for a profile: every zone the engine asks for, cut to the wall's face as it
+    is (its openings taken off). A zone the face leaves nothing of (all of it an opening) makes no job."""
+    info = found.info
+    level = float(info["level"])
+    zones = zn.room_zones(profile, found.stretches, found.things)
+    by_index = {s.index: s for s in found.stretches}
+    jobs = []
+    for zone in zones:
+        if zone.role == pf.FLOOR:
+            outline, holes = ct.room_floor(info)
+            area = _flat_area(outline, holes)
+            jobs.append(Job(zone, "floor", outline, holes, np.array((0.0, 0.0, 1.0)), net=area, gross=area))
+            continue
+        if zone.role == pf.CEILING:
+            outline, holes = ct.room_ceiling(info)
+            area = _flat_area(outline, holes)
+            jobs.append(Job(zone, "ceiling", outline, holes, np.array((0.0, 0.0, -1.0)), net=area, gross=area))
+            continue
+        stretch = by_index[zone.stretch]
+        outline, holes, normal = found.faces[zone.stretch]
+        (ax, ay), (bx, by) = stretch.at(zone.u0), stretch.at(zone.u1)
+        a = np.array((ax, ay, level + zone.z0))
+        b = np.array((bx, by, level + zone.z0))
+        along = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
+        parts = [(o, h, _flat_area(o, h)) for o, h in face_region.clip_to_stretch(outline, holes, a, b, zone.height)]
+        parts = [q for q in parts if q[2] >= MIN_AREA]
+        laid = sum(q[2] for q in parts)
+        for part_outline, part_holes, net in parts:
+            pa, pb = a, b
+            if len(parts) > 1:                              # (an opening from the floor up cut it in two: each part
+                us = (np.asarray(part_outline, dtype=float) - a) @ along      # its own stretch, to follow by itself)
+                pa, pb = a + along * float(us.min()), a + along * float(us.max())
+            frame = tl.face_frame(part_outline)
+            c = Polygon(tl.to_plane(part_outline, frame)).representative_point()
+            point = tl.to_space([(c.x, c.y)], frame)[0]
+            width = float(np.linalg.norm(pb - pa))
+            mid = (pa + pb) / 2.0
+            ident = "{}:{}:{:.2f},{:.2f}:{:.2f}:{:.2f}-{:.2f}".format(zone.role, zone.rule, mid[0], mid[1], width,
+                                                                      zone.z0, zone.z1)
+            jobs.append(Job(zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
+                            point, (pa, pb, float(zone.height)), net, zone.gross * net / laid,
+                            (round(float(pa[0]), 3), round(float(pa[1]), 3), round(float(pb[0]), 3),
+                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3))))
+    return jobs, zones
+
+
+def _stamp(room, profile, job):
+    return json.dumps({"room": room, "profile": profile.key, "role": job.zone.role, "rule": job.zone.rule,
+                       "id": job.ident, "finish": job.zone.finish, "sources": list(job.zone.sources),
+                       "gross": round(job.gross, 4), "rect": list(job.rect)}, sort_keys=True)
+
+
+@dataclass
+class Change:
+    """What a room needs done to be as its profile asks."""
+    room: str
+    profile: object
+    options: dict
+    create: list = field(default_factory=list)          # [Job]
+    retile: list = field(default_factory=list)          # [(Made, Job)]: the same zone, another finish
+    remove: list = field(default_factory=list)          # [Made]
+    kept: list = field(default_factory=list)            # [(Made, Job)]: as asked
+    by_hand: list = field(default_factory=list)         # [(Made, Job)]: the architect's finish on it — it stays
+    held: list = field(default_factory=list)            # [Made]: locked, and no zone of the plan is it any more
+    jobs: list = field(default_factory=list)
+
+    @property
+    def idle(self):
+        return not (self.create or self.retile or self.remove)
+
+
+def compare(room, profile, options, jobs, there):
+    """What is there set against what is asked (a Change)."""
+    change = Change(room, profile, dict(options), jobs=list(jobs))
+    left = {made.stamp["id"]: made for made in there}
+    for job in jobs:
+        made = left.pop(job.ident, None)
+        if made is None:
+            change.create.append(job)
+        elif made.locked or made.by_hand:
+            (change.kept if made.finish == job.zone.finish else change.by_hand).append((made, job))
+        elif made.finish == job.zone.finish:
+            change.kept.append((made, job))
+        else:
+            change.retile.append((made, job))
+    for made in left.values():
+        (change.held if made.locked else change.remove).append(made)
+    return change
+
+
+def room_words(profile, jobs):
+    """What a room's Pset_SpaceCoveringRequirements says: its floor's, its walls' and its ceiling's finishes, the
+    largest first."""
+    by_role = {}
+    for job in jobs:
+        role = pf.WALLS if job.zone.role in (pf.WALLS, pf.ABOVE, pf.ZONE) else job.zone.role
+        if role in PSET:
+            areas = by_role.setdefault(role, {})
+            areas[job.zone.finish] = areas.get(job.zone.finish, 0.0) + job.net
+    return {PSET[role]: " + ".join(finish_name(k) for k, _a in sorted(areas.items(), key=lambda q: -q[1]))
+            for role, areas in by_role.items()}
+
+
+def apply(doc, changes, label):
+    """Changes made in the project, in one undo step: (made [GlobalId], gone [GlobalId], retiled [GlobalId]).
+    Nothing to do in any room: no step."""
+    from ..ifc.tiled_coverings import face_frame_and_shape
+    from .document import IfcCommand
+    language = lang()
+    marks = {}
+    for change in changes:
+        text = json.dumps({"profile": change.profile.key, "options": change.options}, sort_keys=True)
+        had = doc.ifc._params(doc.ifc.by_guid(change.room)).get(STAMP) or ""
+        if text != had or not change.idle:
+            marks[change.room] = (text, room_words(change.profile, change.jobs))
+    work = [c for c in changes if not c.idle]
+    if not work and not marks:
+        return [], [], []
+    remove = [made.guid for c in work for made in c.remove]
+    retile = [(made.guid, job.zone.finish, _stamp(c.room, c.profile, job)) for c in work for made, job in c.retile]
+    names = {c.room: (doc.ifc.space_info(c.room) or {}).get("name") or "" for c in work}
+
+    def action(ifc):
+        for guid, (text, words) in marks.items():
+            ifc._set_params(ifc.by_guid(guid), {STAMP: text})
+            if words:
+                ifc.set_space_data(guid, finishes=words)
+        if remove:
+            ifc.remove(list(remove))
+        for guid, finish, stamp in retile:
+            ifc.set_tiled_covering(guid, finish=finish, lang=language)
+            ifc._set_params(ifc.by_guid(guid), {STAMP: stamp})
+        made = []
+        for change in work:
+            for job in change.create:
+                frame, face = face_frame_and_shape(job.outline, job.holes)
+                if face.is_empty or face.area < MIN_AREA:
+                    continue
+                name = "{} — {}".format(finish_name(job.zone.finish), names[change.room] or "?")
+                e = ifc.add_tiled_covering(frame, face, job.zone.finish, name, None, job.host or change.room, language,
+                                           storey=ifc.space_storey(change.room))
+                if job.host:
+                    ifc.remember_face(e.GlobalId, job.host, job.point, job.normal, job.stretch)
+                ifc.cover_space(e.GlobalId, change.room)
+                ifc._set_params(e, {STAMP: _stamp(change.room, change.profile, job)})
+                made.append(e.GlobalId)
+        return made
+
+    made = doc.execute(IfcCommand(label, action, changed=[g for g, _f, _s in retile], touched=list(marks))).result or []
+    return list(made), list(remove), [g for g, _f, _s in retile]
+
+
+def set_locked(doc, guids, on, label):
+    """Revestimentos locked or unlocked, in one undo step (none: nothing to change). Those changed."""
+    from .document import IfcCommand
+    change = [g for g in guids if doc.ifc.by_guid(g) is not None and locked(doc, g) != bool(on)]
+    if not change:
+        return []
+
+    def action(ifc):
+        for guid in change:
+            ifc._set_params(ifc.by_guid(guid), {LOCK: "1" if on else ""})
+
+    doc.execute(IfcCommand(label, action, touched=list(change), plan=False))
+    return change
+
+
+# ---------------------------------------------------------------- comparing rectangles
+
+def shared(first, second):
+    """m²: how much two zones' rectangles (a Made's stamp «rect») share on one wall face — 0 when they are not on
+    the same line."""
+    if len(first) != 6 or len(second) != 6:
+        return 0.0
+    a = np.array(first[:2], dtype=float)
+    d = np.array(first[2:4], dtype=float) - a
+    length = float(np.linalg.norm(d))
+    if length < 1e-6:
+        return 0.0
+    d /= length
+    normal = np.array((-d[1], d[0]))
+    us = []
+    for q in (second[:2], second[2:4]):
+        v = np.array(q, dtype=float) - a
+        if abs(float(v @ normal)) > 0.03:
+            return 0.0
+        us.append(float(v @ d))
+    du = min(length, max(us)) - max(0.0, min(us))
+    dz = min(first[5], second[5]) - max(first[4], second[4])
+    return du * dz if du > 0.01 and dz > 0.01 else 0.0
+
+
+def length_of(rect):
+    return math.hypot(rect[2] - rect[0], rect[3] - rect[1]) if len(rect) == 6 else 0.0

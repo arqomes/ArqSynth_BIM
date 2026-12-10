@@ -198,6 +198,7 @@ de origem estão **por confirmar** com o dono (docs/VALORES-A-CONFIRMAR.md §16)
 | AutoConcepção | `concept.regularise`, `concept.validate`, `concept.generate` (já existiam) | Regularizar e gerar BIM | 1 |
 | AutoModelação | `bim.walls.create` (já existia) | — | — |
 | **AutoFurnishing** (0.677) | `doc.furnish.rooms`, `doc.furnish.check`, `doc.furnish.clear` | Mobilar os compartimentos; Verificar circulação e colisões; Tirar o mobiliário automático | módulo próprio — `docs/ARQSYNTH_AUTOFURNISHING.md` |
+| **AutoFinishing** (0.684) | `doc.finish.rooms`, `doc.finish.check`, `doc.finish.quantities`, `doc.finish.clear`, `doc.finish.lock` | Aplicar acabamentos; Atualizar os acabamentos; Verificar os acabamentos; Quantidades dos acabamentos; Tirar os acabamentos automáticos; Trancar / Destrancar os acabamentos selecionados | módulo próprio — `docs/ARQSYNTH_AUTOFINISHING.md` |
 | AutoCotagem | `doc.dimensions.exterior`, `doc.dimensions.interior`, `doc.dimensions.clear` | Cotar por fora; Cotar por dentro; Cotar as plantas; Tirar as cotas automáticas | 1 → 2 |
 | AutoAnotação | `doc.openings.renumber` | Numerar portas e janelas | 1 → 3 |
 | AutoVistas | — | — | 5 |
@@ -430,6 +431,26 @@ ativo, a seleção), `native._FLOWS` (automações de origem), `automation_panel
 palavras). O que acrescentou ao motor: o grupo «furnishing» em `flow.CATEGORIES`; e, no painel, um passo que não
 se aplica por ser o gémeo de outro que correu (o mesmo comando para outro «Onde») deixa de ser dito.
 
+### Módulo AutoFinishing — Acabamentos automáticos — **Em desenvolvimento** (0.684.0)
+
+Módulo integrante do motor (pedido «ARQSYNTH AUTOMATION ENGINE — AUTOFINISHING»), como o AutoFurnishing: **não
+tem motor próprio** nem gerador de geometria próprio. Decide o quê, onde e porquê (perfil da função do
+compartimento, regras do equipamento, opções guardadas no compartimento) e manda fazer pelo **gerador de
+revestimentos que já existia** (0.562–0.572: `IfcCovering` com tipo e camadas, face da parede com os vãos,
+paginação, quantidades, revestimento que segue a parede). Lê o que o AutoFurnishing pôs (base de duche, banheira,
+lavatório, bancada com o tampo e os móveis superiores). Comandos no registo único, automações no grupo
+**AutoFinishing** da aba Automação, um passo de desfazer, Ensaiar. Especificação, 8 fases e limitações:
+**`docs/ARQSYNTH_AUTOFINISHING.md`**.
+
+| Fase do AutoFinishing | Estado |
+|---|---|
+| 1 Fundação · 2 Acabamentos interiores · 3 Integração funcional | **Testada (0.684.0)** no caso pedido para começar: instalação sanitária e cozinha residencial (reconhecimento, faces, materiais, parcial/integral, vãos, equipamento, atualização, quantidades, ensaio, edição à mão, desfazer) |
+| 4 Paginação contínua · 5 Expansão construtiva · 6 Quantificação · 7 Documentação · 8 Integração avançada · modo conceptual | Planeadas |
+
+O que acrescentou ao motor: o grupo «finishing» em `flow.CATEGORIES`; `covering_targets.room_faces` (cada lado do
+compartimento com a face da parede virada para ele), que a cobertura de um compartimento da 0.565 pode passar a
+usar.
+
 ### Fase 9 — IA opcional — **Planeada**
 
 Linguagem natural → fluxo no formato do §2.2, validado localmente, mostrado, guardado; fornecedores e custos.
@@ -458,6 +479,7 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | A12 | AutoFurnishing: cozinha com a bancada feita à medida (linha, L, frigorífico noutra parede); 0,90 m livres à frente; preparação 0,60 m (mínimo 0,30); 0,30 m depois da placa; bancada até 4,80 m; triângulo de trabalho entre 3,60 e 6,60 m; mesa nas cozinhas com 12 m² ou mais; móveis superiores de 1,45 a 2,17 m; pesos do mérito | **Por confirmar com o dono** — docs/VALORES-A-CONFIRMAR.md §17 «Cozinhas (0.680)» |
 | A13 | AutoFurnishing: a alternativa escolhida para um compartimento fica mesmo quando se muda «Preferir» ou se volta a correr (só «◀ ▶» ou «Tirar o mobiliário automático» a mudam); até 6 alternativas por compartimento; numa cozinha a primeira é a bancada de maior mérito, não a de maior pontuação do compartimento | **Por confirmar com o dono** |
 | A14 | AutoFurnishing: trancar uma peça de um conjunto mantém o conjunto todo (cama e mesas de cabeceira; a bancada inteira de uma cozinha); com uma peça trancada, correr outra vez mantém o arranjo que está de pé à volta dela em vez de saltar para o melhor; «Tirar o mobiliário automático» deixa as trancadas; o cadeado não impede mover a peça à mão | **Por confirmar com o dono** |
+| A16 | AutoFinishing: perfil escolhido pela **função** do compartimento (só sanitário e cozinha nesta versão; os outros ditos e não acabados); instalação sanitária com azulejo até 2,10 m e pintura por cima, até ao teto nas paredes da base de duche ou da banheira, lavatório com zona de 1,20 m só no modo «só zonas húmidas»; cozinha com pintura nas paredes, rodapé cerâmico, e na bancada azulejo do tampo até aos móveis superiores (ou 0,60 m); nada por trás dos móveis encastrados nem do frigorífico (opção «Revestir por trás dos móveis»); pavimento por baixo de tudo; cada zona é um Revestimento na face da parede que segue a parede ao vivo, mas equipamento ou perfil que muda só se refaz com «Atualizar os acabamentos»; as opções pedidas ficam guardadas no compartimento; um acabamento mudado à mão fica enquanto a zona existir | **Por confirmar com o dono** (VALORES-A-CONFIRMAR §18) |
 | A15 | AutoFurnishing, modo conceptual: o estudo usa o mesmo motor e os mesmos valores do modo BIM (o que é simplificado é o desenho); fica guardado no compartimento e **não se refaz sozinho** — depois de uma alteração é mostrado como desatualizado; «não cabe» é um **aviso** que não impede gerar o BIM; nenhuma parede, vão ou limite é alterado; para o BIM os ambientes gerados são mobilados de novo e verificados com as dimensões do modelo (não se copiam peças); o botão da Concepção usa o perfil de uma pessoa e o objetivo equilíbrio | **Por confirmar com o dono** |
 
 ---
@@ -476,3 +498,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | 0.681.0 | 2026-12-09 | AutoFurnishing, fase 5 (1.ª parte): alternativas a escolher — `doc.furnish.rooms` com `alternative` / `choice` e os arranjos ditos um a um; linha «Alternativa ◀ n de N ▶» na aba Automação; a escolha guardada no compartimento; cozinhas com várias bancadas em alternativa | Testada: 3 testes de geometria, 4 no projeto, 1 de automação, 1 do painel; janela real (5 verificações, 1 captura) |
 | 0.682.0 | 2026-12-09 | AutoFurnishing, fase 5 (2.ª parte): trancar uma peça — `doc.furnish.lock`; a peça trancada fica e a sua necessidade conta como satisfeita; automações «Trancar / Destrancar as peças selecionadas» e botão do cadeado na linha «Alternativa»; a descrição da automação passa a ter deslocamento (os campos de «Mobilar» ficavam espremidos) | Testada: 2 testes de geometria, 5 no projeto, 1 de automação, 1 do painel (alargado); janela real (3 verificações, 1 captura) |
 | 0.683.0 | 2026-12-09 | AutoFurnishing, modo conceptual (integração com a Concepção): `model/concept_furnish.py` lê cada compartimento regularizado como o motor vê um ambiente (contorno entre faces, portas e janelas como vão ser geradas) e guarda o estudo em `Space.furnish`; comandos `concept.furnish`, `.clear`, `.state`, `.to_bim`; botão «Mobilar o estudo» na barra da Concepção, peças esquemáticas no quadro, linha nas propriedades, aviso `furnish_unfit` e informação `furnish_stale` na validação; automação «Mobilar o estudo prévio (Concepção)» | Testada: 19 testes de geometria e de projeto (incl. compartimento lido = ambiente gerado, peças reais onde o estudo as desenhou), 2 do quadro; janela real (5 verificações, 3 capturas) |
+| 0.684.0 | 2026-12-10 | Módulo AutoFinishing, caso sanitário + cozinha residencial: `core/finish/` (perfis, motor de zonas por faixas com hierarquia: compartimento < regras de equipamento < nada por trás dos móveis), `model/finish.py` (leitura do compartimento e do equipamento, plano de zonas, comparação com o que existe pelo carimbo `Acabar`, aplicação num passo), 5 comandos `doc.finish.*`, 7 automações de origem no grupo AutoFinishing; `covering_targets.room_faces` | Testada: 19 testes de geometria, 24 no projeto (incl. IFC escrito e lido, parede entre dois compartimentos); janela real (5 verificações, 3 capturas) |

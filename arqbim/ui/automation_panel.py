@@ -111,6 +111,41 @@ def step_words(step_run):
         if d.get("without_programme"):
             words += t("auto.data.furnish_without", n=len(d["without_programme"]))
         return words
+    if command == "doc.finish.rooms":                   # (0.684, automation — AutoFinishing)
+        if not d.get("rooms"):
+            return t("auto.data.finish_none")
+        words = t("auto.data.finish", n=d.get("coverings", 0), k=d.get("finished", 0), a=_number(d.get("area", 0.0)))
+        if step_run.created or step_run.removed or step_run.changed:
+            words += t("auto.data.finish_changes", c=d.get("new", 0), m=d.get("retiled", 0), r=d.get("taken", 0),
+                       u=d.get("unchanged", 0))
+        elif d.get("coverings") and not d.get("new"):
+            words += t("auto.data.finish_same")
+        if d.get("by_hand"):
+            words += t("auto.data.finish_by_hand", n=d["by_hand"])
+        if d.get("locked"):
+            words += t("auto.data.finish_locked", n=d["locked"])
+        if d.get("without_profile"):
+            words += t("auto.data.finish_without", n=len(d["without_profile"]))
+        return words
+    if command == "doc.finish.check":
+        if not d.get("checked"):
+            return t("auto.data.finish_check_none")
+        return t("auto.data.finish_check", c=d.get("current", 0), s=d.get("stale", 0), u=d.get("unfinished", 0))
+    if command == "doc.finish.quantities":
+        if not d.get("counted"):
+            return t("auto.data.finish_quantities_none")
+        return t("auto.data.finish_quantities", a=_number(d.get("net", 0.0)), n=d.get("coverings", 0))
+    if command == "doc.finish.clear":
+        words = t("auto.data.finish_cleared", n=d.get("objects", 0))
+        if d.get("kept_changed"):
+            words += t("auto.data.finish_by_hand", n=d["kept_changed"])
+        if d.get("kept_locked"):
+            words += t("auto.data.finish_locked", n=d["kept_locked"])
+        return words
+    if command == "doc.finish.lock":
+        on = "lock" if d.get("locked", True) else "unlock"
+        n = len(step_run.changed)
+        return t("auto.data.finish_" + on, n=n) if n else t("auto.data.finish_lock_none")
     return ""
 
 
@@ -147,6 +182,56 @@ def furnish_lines(step_run):
                 lines.append(t("auto.data.study_room_unfit", room=room["name"], programme=room["programme_name"],
                                what=", ".join(room["unfit"])))
                 lines += ["    " + text for text in room["missing"][:3]]
+    return lines
+
+
+def finish_lines(step_run):
+    """(0.684, automation) What AutoFinishing did, room by room: each surface's finish and area, each equipment zone
+    with the rule it comes from; for a check, each thing found; for the quantities, each finish."""
+    d, lines = step_run.data or {}, []
+    if step_run.command == "doc.finish.rooms":
+        for room in d.get("rooms") or ():
+            lines.append(t("auto.data.finish_room", room=room.get("name") or "?", profile=room["profile_name"]))
+            for a in room["areas"]:
+                if a["role"] == "zone":
+                    continue
+                role = t("finish.role." + a["role"])
+                if a["role"] == "skirting" and a.get("length"):
+                    lines.append("    " + t("auto.data.finish_area_length", role=role, finish=a["finish_name"],
+                                            length=_number(a["length"], 2)))
+                else:
+                    lines.append("    " + t("auto.data.finish_area", role=role, finish=a["finish_name"],
+                                            net=_number(a["net"], 2)))
+            seen = set()
+            for z in room["zones"]:
+                if z["role"] != "zone":
+                    continue
+                key = (z["why"], z["finish_name"], z["z0"], z["z1"], tuple(z["sources"]))
+                if key in seen:
+                    continue
+                seen.add(key)
+                lines.append("    " + t("auto.data.finish_zone", why=z["why"], finish=z["finish_name"],
+                                        z0=_number(z["z0"], 2), z1=_number(z["z1"], 2),
+                                        what=", ".join(z["sources"]) or "?"))
+            if "no_equipment" in room.get("notes", ()):
+                lines.append("    " + t("auto.data.finish_no_equipment"))
+            if room.get("open_sides"):
+                lines.append("    " + t("auto.data.finish_open_sides", n=room["open_sides"]))
+    elif step_run.command == "doc.finish.check":
+        lines += [i["text"] for i in (d.get("issues") or ())[:12]]
+    elif step_run.command == "doc.finish.quantities":
+        for row in d.get("totals") or ():
+            if row["seamless"]:
+                lines.append(t("auto.data.finish_q_seamless", finish=row["finish_name"], net=_number(row["net"], 2)))
+                continue
+            words = t("auto.data.finish_q_row", finish=row["finish_name"], net=_number(row["net"], 2),
+                      gross=_number(row["gross"], 2), buy=_number(row["buy"] or 0.0, 2), pieces=row["pieces"] or 0,
+                      cut=row["cut"] or 0)
+            if row.get("length"):
+                words += t("auto.data.finish_q_length", length=_number(row["length"], 2))
+            lines.append(words)
+        if "generic_figures" in (d.get("notes") or ()):
+            lines.append(t("auto.data.finish_q_generic"))
     return lines
 
 
@@ -230,7 +315,7 @@ def run_words(run, flow):
                 lines.append("    · " + text)
     if run.state in ("done", "trial"):                  # (0.677: automation — the furniture, room by room)
         for s in run.steps:
-            lines += ["    · " + text for text in furnish_lines(s)]
+            lines += ["    · " + text for text in furnish_lines(s) + finish_lines(s)]
     return "\n".join(lines)
 
 

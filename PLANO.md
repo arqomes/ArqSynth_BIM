@@ -2158,6 +2158,14 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    aviso quando o equipamento da função não cabe, passagem para o BIM com nova verificação); a seguir cozinhas
    em U/paralela/ilha, tipologias especializadas, paisagismo, estacionamento, documentação. Um passo por versão; nada se dá por
    feito só por pôr móveis dentro do compartimento.
+5. **Módulo AutoFinishing — acabamentos automáticos** (em curso; especificação e 8 fases próprias em
+   **docs/ARQSYNTH_AUTOFINISHING.md**): ~~caso funcional completo de instalação sanitária e cozinha residencial~~
+   (0.684.0: perfis pela função, zonas pelo equipamento do AutoFurnishing — duche e banheira até ao teto,
+   lavatório, bancada do tampo aos móveis superiores —, vãos descontados, revestimentos que seguem a parede,
+   «Atualizar» só do que mudou, quantidades, ensaio, à mão e trancados mantidos); a seguir esquinas e encontros,
+   paginação contínua entre zonas, outros compartimentos (com perfis só quando a função é conhecida), sistemas
+   multicamada especificados, documentação (plantas de acabamentos, alçados interiores), modo conceptual. Não se dá
+   por concluído só por mudar a cor ou a textura de uma superfície.
 
 ## 5. Como se trabalha cada passo
 

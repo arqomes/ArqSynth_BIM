@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.684.0 — 2026-12-10
+
+- **AutoFinishing: acabamentos automáticos nas instalações sanitárias e nas cozinhas.** Na aba Automação, grupo
+  novo **AutoFinishing ▸ «Aplicar acabamentos»** dá a cada compartimento o perfil de acabamento da sua função:
+  pavimento, paredes, teto, rodapé e as zonas que o equipamento pede. Cada zona é um **Revestimento** do modelo
+  (com tipo, material e camadas, como os que se fazem à mão desde a 0.562) colado à face da parede virada para o
+  compartimento — com as **portas e as janelas descontadas** — e ligado à parede e ao compartimento.
+- **Instalação sanitária**: pavimento em porcelânico, paredes em azulejo **até 2,10 m** e pintura por cima, teto
+  pintado. Nas paredes onde encosta a **base de duche ou a banheira**, o azulejo vai **até ao teto**. O campo
+  «Paredes» também deixa pedir **até ao teto** em todas, ou **só nas zonas húmidas** (duche, e atrás do lavatório
+  até 1,20 m, com 15 cm para cada lado; o resto pintado, com rodapé). A altura do azulejo muda-se no campo.
+- **Cozinha**: pavimento em porcelânico, paredes pintadas, rodapé cerâmico, e na **bancada** azulejo de metro
+  **do tampo até aos móveis superiores** (onde não há móvel por cima, 60 cm). **Nada por trás dos móveis
+  encastrados nem do frigorífico** — a não ser que marque «Revestir por trás dos móveis». O rodapé interrompe-se
+  nos móveis e nas portas.
+- O equipamento é o que o **AutoFurnishing** pôs (ou o que pôs à mão). **Os outros compartimentos não são
+  acabados**: ainda não têm perfil, e o programa diz quais ficaram por fazer.
+- **Correr outra vez não duplica nada.** As opções que pediu ficam guardadas no compartimento. **O que alterou à
+  mão** (outro material numa parede) **fica**; o que **trancou** («Trancar os acabamentos selecionados») também,
+  mesmo que o perfil mude.
+- **Atualização**: mexer numa parede ou acrescentar uma janela — o revestimento acompanha sozinho. Mudar o
+  equipamento (a banheira para outra parede) deixa os acabamentos **desatualizados**: «Verificar os acabamentos»
+  diz quais, e **«Atualizar os acabamentos»** refaz só as zonas que mudaram.
+- **«Quantidades dos acabamentos»**: por acabamento, área assente (vãos descontados), área bruta, área a comprar,
+  peças inteiras e cortadas, metros de rodapé. A cola e o betume são uma estimativa genérica, e assim é dito; a
+  quantidade de tinta fica **indeterminada** enquanto o material não tiver rendimento — nunca é inventada.
+- **Ensaiar** mostra as zonas e as áreas sem alterar nada; **Executar** é um só Ctrl+Z.
+- Ainda não: remate das esquinas interiores e do encontro do pavimento com a parede, paginação contínua entre
+  zonas, outros compartimentos, impermeabilização e outras camadas, plantas de acabamentos. Os acabamentos e as
+  alturas são predefinições do programa, **não exigências legais nem garantia de estanqueidade**.
 ## 0.683.0 — 2026-12-09
 
 - **AutoFurnishing: modo conceptual — mobilar ainda na aba «Concepção», antes de gerar o BIM.** O botão novo

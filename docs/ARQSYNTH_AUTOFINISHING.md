@@ -1,0 +1,268 @@
+# ArqSynth Automation Engine — AutoFinishing
+
+Revestimentos e acabamentos automáticos. Módulo do motor de automação (`docs/ARQSYNTH_AUTOMATION_ROADMAP.md`),
+irmão do AutoFurnishing (`docs/ARQSYNTH_AUTOFURNISHING.md`).
+
+**Princípio:** o arquiteto especifica o sistema de acabamento; o ArqSynth calcula, aplica, organiza, quantifica,
+documenta e atualiza.
+
+Estados usados neste documento: **Planeada** · **Em desenvolvimento** · **Implementada** (código feito, sem teste
+automático) · **Testada** (testes automáticos e janela real). Nada é dado por concluído só porque a interface
+existe, nem só porque uma superfície mudou de cor.
+
+---
+
+## 1. O que o pedido exige (resumo das regras que mandam)
+
+- Um módulo **do motor de automação existente** — não um motor paralelo. Reutilizar materiais, paredes,
+  pavimentos, tetos, compartimentos, geometria, exportação e o AutoFurnishing; não duplicar.
+- Determinístico, local, sem IA. A IA (opcional, fase 8) só traduz um pedido em comandos autorizados.
+- Acabamentos **geometricamente corretos, semanticamente identificados, quantificáveis, editáveis,
+  documentáveis e associados ao modelo de origem**.
+- **Não inventar**: propriedades desconhecidas ficam por definir; consumos sem rendimento do produto ficam
+  «indeterminados»; nada é apresentado como garantia de estanqueidade, de desempenho ou de segurança.
+- Separar **especificação de projeto**, **recomendação técnica** e **requisito legal confirmado**. Os valores
+  deste módulo (alturas, faixas) são predefinições editáveis, não exigências.
+- Função desconhecida → não aplicar um sistema especializado; dizer e deixar o arquiteto atribuir a função.
+- Reexecução sem duplicar; desfazer e refazer; pré-visualização que não altera o projeto; o que o arquiteto
+  tranca ou altera à mão fica.
+- Explicar que regra originou cada acabamento.
+
+---
+
+## 2. O que já existe e é reutilizado
+
+Analisado antes de escrever código (0.684). O programa já tem um gerador de revestimentos completo
+(0.562–0.572); o AutoFinishing **decide onde e o quê**, e manda fazer com o que existe.
+
+| Necessidade do AutoFinishing | O que já existe | Como é usado |
+|---|---|---|
+| Elemento de acabamento com semântica IFC | `ifc/tiled_coverings.py`: `IfcCovering` «Revestimento» com `IfcCoveringType`, camadas (`IfcMaterialLayerSet`: cama + peça), `IfcRelCoversBldgElements` (parede) ou `IfcRelCoversSpaces` (pavimento, teto), `Qto_CoveringBaseQuantities` | Cada zona de acabamento é um destes elementos. Nenhum elemento novo |
+| Catálogo de acabamentos (peça, espessura, junta, cama, betume) | `core/covering_finishes.py`: 31 acabamentos + «os meus» (`revestimentos.json`) | Os perfis apontam para chaves deste catálogo |
+| Materiais com cor, textura, densidade, condutibilidade | `ifc/catalog.py` `MATERIALS`, painel Materiais | Sem alteração |
+| Face de uma parede virada para um compartimento, com os vãos descontados | `model/covering_targets.py` `room_walls`, `core/face_region.py` `face_at` / `clip_to_stretch` | O «Surface Recognition Engine» da fase 1 é isto; o AutoFinishing junta-lhe o compartimento e o troço |
+| Referência persistente à face (não ao índice da malha) | `remember_face`: ponto e normal no referencial do elemento de origem + `Recorte` (troço e altura) | Usado tal como está: o retângulo de cada zona é um `Recorte` |
+| Atualização quando a parede muda ou ganha um vão | `follow_tiled` (chamado pelo motor de edição) | Sem alteração: as zonas seguem a parede ao vivo |
+| Paginação (15 aparelhos, origem automática sem tiras estreitas, corte mínimo) | `core/tiling.py` | Sem alteração; a continuidade entre zonas é da fase 4 |
+| Quantidades (peças inteiras e cortadas, área a comprar, juntas, cola, betume), desenho de paginação DXF, lista XLSX | `core/covering_quantities.py`, `bim.covering_quantities`, `bim.covering_export` | `doc.finish.quantities` soma por compartimento e por acabamento |
+| Função do compartimento | `model/program_rules.room_uses` (a mesma do AutoFurnishing e do Verificador) | Escolhe o perfil |
+| Equipamentos do compartimento (o que são, onde estão, altura) | `model/furnish.read_room` (peças do AutoFurnishing **e** postas à mão) | As zonas dependentes de equipamentos |
+| Mapa de acabamentos por compartimento | Tabela «Acabamentos» (`Pset_SpaceCoveringRequirements`) e tabela «Revestimentos» | O AutoFinishing preenche o Pset do compartimento; as tabelas já existem |
+| Regras por nome de compartimento | `model/covering_rules.py` (0.567: «WC|banho» → pavimento, paredes até altura, rodapé, teto) | Fica como está (ferramenta manual). O AutoFinishing parte da **função** e dos **equipamentos**, e sabe o que fez |
+| Rodapé, sanca, friso como perfil corrido | `bim.room_profile`, `wall_sweep` (`core/profiles.py`) | Não usado na 0.684 (o rodapé é uma zona de revestimento, para poder ser interrompido pelos móveis); a ligar na fase 2 completa |
+| Tetos falsos e pavimentos simples | `bim.add_ceiling`, `add_flooring` | Não usados na 0.684; tetos falsos na fase 2 completa |
+| Registo de comandos, automações, aba Automação, histórico | `model/commands.py`, `core/automation/`, `ui/automation_panel.py` | Os comandos `doc.finish.*` e o grupo «AutoFinishing» |
+
+---
+
+## 3. Arquitetura
+
+```
+core/finish/profiles.py      perfis de acabamento (dados simples) e a escolha por função
+core/finish/zones.py         motor de zonas: troços de parede + equipamentos + perfil → retângulos com acabamento
+model/finish.py              lado do projeto: lê o compartimento, planeia, aplica, marca, compara
+model/finish_commands.py     comandos `doc.finish.*` no registo único
+core/automation/native.py    automações de origem do grupo AutoFinishing
+ui/automation_panel.py       o que a aba Automação diz de cada passo
+```
+
+`core/finish` é geometria pura (shapely, sem janela e sem IFC) — testável com números. `model/finish.py` é a
+única parte que toca no projeto, e fá-lo pelas funções que já existiam.
+
+### 3.1. Reconhecimento (o que é lido)
+
+De cada compartimento: o contorno útil e o pé-direito; a função; cada **troço** do contorno com a parede e a
+face que olha para dentro (com os vãos já descontados na face); os equipamentos com a pegada, a base e o topo.
+Uma parede entre dois compartimentos tem uma face para cada um: cada face recebe o acabamento do seu lado.
+
+### 3.2. Motor de zonas
+
+Em cada troço de parede:
+
+1. projetam-se no troço os equipamentos encostados a ele (a menos de 6 cm) — cada um dá um intervalo;
+2. em cada intervalo monta-se a «receita» de baixo para cima, pela hierarquia do §3.3;
+3. juntam-se os intervalos vizinhos com a mesma faixa — cada faixa é um retângulo (troço × altura);
+4. cada retângulo é uma **zona**, com: papel (pavimento, paredes, acima, rodapé, zona de equipamento, teto),
+   acabamento, a regra que o originou e o equipamento de que depende.
+
+Na mesma camada as zonas não se sobrepõem (é uma partição da face).
+
+### 3.3. Hierarquia
+
+Do mais forte para o mais fraco (pedido §10). Implementado na 0.684 o que está marcado:
+
+1. Restrições obrigatórias e incompatibilidades técnicas conhecidas — *planeada (não há dados de
+   incompatibilidade confirmados)*;
+2. **Alterações manuais trancadas — feito**;
+3. Especificação particular da superfície — *planeada (editor de zonas, fase 2 completa)*;
+4. **Regras de equipamento — feito** (duche, banheira, lavatório, bancada);
+5. **Regras do compartimento — feito** (o perfil da função, com as opções do pedido);
+6. Regras do piso · 7. Regras da tipologia · 8. Perfil geral do projeto — *planeadas*.
+
+Cada zona guarda a regra de origem; o resultado di-la por palavras.
+
+### 3.4. O que fica escrito no modelo
+
+- Em cada Revestimento feito pelo programa: o parâmetro `Acabar` (compartimento, papel, regra, equipamento de
+  origem, perfil, identificação da zona, acabamento) e, se o arquiteto o trancar, `AcabarTrancado`.
+- No compartimento: `Acabar` (perfil e opções com que foi acabado) e o `Pset_SpaceCoveringRequirements`
+  (pavimento, paredes, teto) que a tabela «Acabamentos» mostra.
+
+### 3.5. Atualização associativa
+
+- **A parede muda, ganha ou perde um vão:** os revestimentos dela são refeitos ao vivo (mecanismo existente).
+- **Um equipamento muda de sítio, o perfil muda, o compartimento muda de forma:** o compartimento passa a
+  **desatualizado** — dito por «Verificar os acabamentos» — e «Atualizar os acabamentos» refaz **só as zonas que
+  mudaram** (as outras ficam o elemento que eram). Não é automático nesta versão (ver §12).
+
+---
+
+## 4. Perfis de acabamento
+
+Um perfil diz: pavimento · paredes (acabamento e até que altura) · acima dessa altura · teto · rodapé · zonas de
+equipamento · se reveste por trás dos móveis encostados. Totalmente editável pelas opções do comando; os perfis
+de origem (0.684):
+
+### Instalação sanitária residencial (`is_residencial`, função «sanitário»)
+
+| Superfície | Predefinição | Opção |
+|---|---|---|
+| Pavimento | Porcelânico 60 × 60 | `floor` |
+| Paredes | Azulejo 30 × 60 até 2,10 m; pintura acima | `walls`: até uma altura · até ao teto · só nas zonas húmidas; `wall_height` |
+| Zona de duche / banheira | O azulejo das paredes do pavimento ao teto, nas paredes a que a base de duche ou a banheira encosta | — |
+| Lavatório (só com «só nas zonas húmidas») | Azulejo do pavimento até 1,20 m atrás do lavatório | — |
+| Teto | Pintura | `ceiling` |
+| Rodapé | Nenhum onde a parede é azulejada desde o pavimento; cerâmico de 8 cm onde é pintada | `skirting` |
+
+### Cozinha residencial (`cozinha_residencial`, função «cozinha»)
+
+| Superfície | Predefinição | Opção |
+|---|---|---|
+| Pavimento | Porcelânico 60 × 60 | `floor` |
+| Paredes gerais | Pintura | `paint` |
+| Zona de bancada | Azulejo 10 × 20 desencontrado, do tampo até à base dos móveis superiores; onde não há móvel superior, 60 cm acima do tampo | `splash` |
+| Por trás dos móveis e dos eletrodomésticos encostados | Sem acabamento | `behind` |
+| Teto | Pintura | `ceiling` |
+| Rodapé | Cerâmico de 8 cm, interrompido nos móveis e nos vãos | `skirting` |
+
+Todos os valores são **predefinições de projeto**, não recomendações técnicas confirmadas nem requisitos legais
+(`docs/VALORES-A-CONFIRMAR.md` §18). A pintura do catálogo é uma pintura genérica: o programa **não afirma** que é
+lavável, resistente à humidade ou ao calor — essas propriedades não estão definidas no material.
+
+---
+
+## 5. Comandos
+
+| Comando | O que faz | Estado |
+|---|---|---|
+| `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada | **Testada (0.684.0)** |
+| `doc.finish.check` | Só leitura: de cada compartimento, se os acabamentos estão em dia, o que mudou, zonas sobrepostas, revestimentos cuja parede desapareceu | **Testada (0.684.0)** |
+| `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé | **Testada (0.684.0)** |
+| `doc.finish.clear` | Tira os acabamentos que o programa fez (ficam os trancados e os alterados à mão) | **Testada (0.684.0)** |
+| `doc.finish.lock` | Tranca ou destranca revestimentos automáticos: ficam como estão nas execuções seguintes | **Testada (0.684.0)** |
+
+Automações de origem (aba Automação, grupo **AutoFinishing**): Aplicar acabamentos · Atualizar os acabamentos ·
+Verificar os acabamentos · Quantidades dos acabamentos · Tirar os acabamentos automáticos · Trancar /
+Destrancar os acabamentos selecionados. Só aparecem categorias com comandos reais.
+
+---
+
+## 6. Quantidades — o que é medido e o que não é
+
+- **Área líquida**: a que fica revestida (vãos descontados geometricamente).
+- **Área bruta**: o retângulo da zona sem descontar vãos. O critério contratual de medição (por exemplo, não
+  descontar vãos pequenos) **não está configurado** — as duas áreas são dadas para o arquiteto aplicar o seu.
+- **Área a comprar**: cada peça cortada conta como uma inteira (do módulo de quantidades existente). Não inclui
+  margem de quebras, embalagens nem arredondamento comercial (fase 6).
+- **Cola e betume**: estimativa com um valor genérico por m² e por mm (existente desde a 0.570), **não o
+  rendimento de um produto**. Por confirmar.
+- **Pintura**: só a área. Os litros ficam **indeterminados** enquanto o material não tiver rendimento.
+- **Rodapé**: comprimento líquido (interrompido nos vãos e nos móveis).
+
+---
+
+## 7. Fases
+
+| Fase | Conteúdo | Estado |
+|---|---|---|
+| 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Biblioteca de materiais com as propriedades do pedido §4 e sistemas multicamada além de cama + peça: planeados |
+| 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções. Restantes compartimentos, tetos falsos, editor gráfico de zonas: planeados |
+| 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Sistemas de proteção (impermeabilização): planeados — dependem de sistemas especificados |
+| 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | Planeada (a paginação de cada zona já existe) |
+| 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
+| 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Planeada (as quantidades geométricas existem) |
+| 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | Planeada |
+| 8 Integração avançada | AutoFluxos, adaptador CAD, exportação BIM verificada, IA opcional, atualização ao vivo | Planeada |
+
+---
+
+## 8. Modo conceptual (pedido §23)
+
+Planeado, depois das fases 1–3: atribuir o perfil ao compartimento na aba Concepção (o perfil viaja com o
+compartimento para o BIM, como o estudo de mobiliário da 0.683) e ver pavimentos e áreas estimadas no quadro.
+
+---
+
+## 9. Interoperabilidade
+
+Os acabamentos são `IfcCovering` (FLOORING, CLADDING, CEILING) com tipo, camadas, quantidades base e relação com
+a parede ou com o compartimento — não objetos genéricos. O esquema é o IFC4 que o programa já escreve. Falta
+verificar a ida e volta noutros programas BIM (fase 8).
+
+---
+
+## 10. Testes
+
+Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e `tests/test_finish_doc.py`
+(no projeto), e na janela real (`automation_finish_part` em `tests/gui_smoke.py`). O estado de cada um está no
+§11.
+
+---
+
+## 11. Estado
+
+**0.684.0 — caso funcional completo de instalação sanitária e cozinha residencial: Testado.**
+
+| O que o pedido §36 pede para o primeiro caso | Onde | Estado |
+|---|---|---|
+| Reconhecimento do compartimento | `model/finish.read` (função pelo programa de necessidades, contorno, nível, pé-direito, equipamento do AutoFurnishing com o topo do tampo) | Testado |
+| Identificação das faces | `covering_targets.room_faces`: cada lado do contorno com a face da parede virada para o compartimento (normal para dentro); lado sem parede dito | Testado |
+| Aplicação de materiais | um Revestimento (`IfcCovering` com tipo, material, camadas) por zona, com o acabamento do perfil | Testado |
+| Revestimento parcial e integral | até 2,10 m + pintura; até ao teto; só zonas húmidas | Testado |
+| Desconto de vãos | geométrico (a face da parede tem os vãos como furos; uma porta do chão aos 2,10 parte a zona em duas) | Testado |
+| Integração com equipamentos | base de duche e banheira (até ao teto nas paredes onde encosta), lavatório (zona de 1,20 m, 15 cm para cada lado, no modo «só zonas húmidas»), bancada (do tampo aos móveis superiores ou 0,60 m), nada por trás dos móveis encastrados nem do frigorífico, rodapé interrompido | Testado |
+| Atualização associativa | parede ou vão que muda: o revestimento segue sozinho (como os da 0.562); equipamento ou perfil que muda: «desatualizado» na verificação; «Atualizar os acabamentos» refaz só as zonas que mudaram (as outras mantêm o GlobalId) | Testado |
+| Quantificação | `doc.finish.quantities`: área assente, bruta, a comprar, peças, cortes, juntas, cola/betume (valor genérico, dito), rodapé em metros; tinta indeterminada | Testado |
+| Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
+| Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
+| Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+Testes: `tests/test_finish_core.py` (19, geometria com valores calculados à mão), `tests/test_finish_doc.py`
+(24, no projeto: casa de banho 3,00 × 2,40 com porta e janela, cozinha 3,00 × 3,60 mobilada pelo AutoFurnishing,
+parede entre dois compartimentos, IFC escrito e lido), janela real `automation_finish_part` (5 verificações, 3
+capturas: `684_acabamentos_casa_de_banho.png`, `684_acabamentos_cozinha.png`, `684_acabamentos_resultado.png`).
+
+---
+
+## 12. Limitações conhecidas
+
+Na 0.684.0:
+
+- Só há perfis para **instalações sanitárias e cozinhas residenciais**. Os outros compartimentos são ditos e não
+  acabados (pedido §8: «não aplicar automaticamente um sistema especializado a um espaço cuja função seja
+  desconhecida»).
+- **Esquinas interiores** e **encontro pavimento/parede** não são resolvidos: cada zona é um retângulo na face da
+  sua parede, e as peças de duas paredes encontram-se no canto sem remate.
+- **Continuidade da paginação** entre zonas da mesma parede e entre compartimentos: cada zona é paginada a partir
+  do seu canto (fase 4). Na bancada em L as fiadas coincidem porque as zonas têm a mesma base.
+- **Sistemas multicamada** além de cama + peça (impermeabilização, primário, isolamento) não são criados: dependem
+  de sistemas especificados (fase 3/5). A aplicação automática **não é garantia de estanqueidade**.
+- Equipamento ou perfil que muda **não refaz sozinho**: a verificação diz «desatualizado» e «Atualizar os
+  acabamentos» refaz. Paredes e vãos seguem ao vivo.
+- **Tetos falsos**, sancas, pavimentos com desnível, soleiras e remates de vão: não.
+- O **critério contratual de medição** (descontar ou não vãos pequenos) não está configurado: são dadas a área
+  bruta e a líquida.
+- **Cola e betume** por um valor genérico; tinta sem rendimento = indeterminada; sem margem de quebras nem
+  embalagens.
+- **Modo conceptual** (perfil atribuído na aba Concepção): planeado (§8).
+- Os acabamentos do perfil são **recomendações configuráveis**, não exigências legais (decisão A16).

@@ -1,0 +1,553 @@
+"""0.684 — AutoFinishing on a project (docs/ARQSYNTH_AUTOFINISHING.md): a bathroom and a kitchen finished through
+the command — each zone one of the program's Revestimentos on the face of the wall that looks into the room, its
+openings taken off, tied to its wall and its room, marked with the rule it comes from —, run again, undone, changed
+by hand, locked, set against the equipment as it is now, measured. The zones alone: tests/test_finish_core.py."""
+
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
+os.environ.setdefault("ARQSYNTH_HOME", os.path.join(tempfile.gettempdir(), "arqsynth_test_home"))
+
+import ifcopenshell.util.element  # noqa: E402
+
+from arqbim.core import covering_finishes as cf  # noqa: E402
+from arqbim.core.finish import profiles as pf  # noqa: E402
+from arqbim.ifc import catalog  # noqa: E402
+from arqbim.model import bim, commands, finish  # noqa: E402
+from arqbim.model.document import Document  # noqa: E402
+
+DOOR = catalog.OPENING_BY_KEY["porta_80"]
+WINDOW = catalog.OPENING_BY_KEY["janela_120"]
+TILE, PAINT, FLOOR, FOOT, SPLASH = "azulejo_30x60", "pintura_branca", "porcelanico_60x60", "rodape_ceramico", \
+    "metro_10x20"
+
+
+def room_of(width, depth, name, door_at=0.5, window_at=1.5):
+    """A room `width` × `depth` between axes (20 cm walls: 20 cm less inside), a door (80 × 210, opening in) in its
+    south wall, a window (120 × 120, sill 1,00) in its north wall: (doc, room, walls)."""
+    doc = Document()
+    walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (width, 0.0, 0.0), (width, depth, 0.0),
+                                                           (0.0, depth, 0.0))], catalog.BY_KEY["parede_alv_20"])
+    frame = bim.wall_frame(doc, walls[0])
+    bim.add_opening(doc, walls[0], DOOR, frame, frame.x0 + door_at, -1)
+    if window_at is not None:
+        frame = bim.wall_frame(doc, walls[2])
+        bim.add_opening(doc, walls[2], WINDOW, frame, frame.x0 + window_at, -1)
+    room = bim.add_room(doc, (width / 2.0, depth / 2.0), name)
+    return doc, room, walls
+
+
+def run(doc, command, params=None, **more):
+    result = commands.run(doc, command, params or {}, **more)
+    assert result.ok, result.message
+    return result
+
+
+def made(doc, room):
+    return finish.existing(doc).get(room, [])
+
+
+def net(doc, guid):
+    e = doc.ifc.by_guid(guid)
+    return float(ifcopenshell.util.element.get_psets(e)["Qto_CoveringBaseQuantities"]["GrossArea"])
+
+
+def area(doc, room, role=None, finish_key=None, rule=None):
+    """m² laid (the openings taken off) of a room's zones of a role, a finish, a rule."""
+    return sum(net(doc, m.guid) for m in made(doc, room)
+               if (role is None or m.stamp["role"] == role) and (finish_key is None or m.finish == finish_key)
+               and (rule is None or m.stamp["rule"] == rule))
+
+
+class Bathroom(unittest.TestCase):
+    """A bathroom 3,00 × 2,40 m inside: 10,80 m of walls, a door 0,80 × 2,10 and a window 1,20 × 1,20 at 1,00."""
+
+    def setUp(self):
+        self.doc, self.room, self.walls = room_of(3.2, 2.6, "Casa de banho")
+        self.info = self.doc.ifc.space_info(self.room)
+        self.height = float(self.info["height"])
+        self.perimeter = 2 * (3.0 + 2.4)
+
+    def furnish(self, bath="duche"):
+        return run(self.doc, "doc.furnish.rooms", {"bath": bath})
+
+    def tray(self):
+        return next(i for i in finish.read(self.doc, self.room).things if i.piece in ("base_duche", "banheira"))
+
+    def test_the_room_is_read_with_the_faces_that_look_into_it(self):
+        found = finish.read(self.doc, self.room)
+        self.assertEqual((found.room.use, len(found.stretches), found.open_sides), ("sanitario", 4, 0))
+        self.assertAlmostEqual(sum(s.length for s in found.stretches), self.perimeter, places=2)
+        self.assertEqual(sorted(s.host for s in found.stretches), sorted(self.walls))
+        centre = np.array((1.6, 1.3))
+        for s in found.stretches:                           # (each face's normal points into the room)
+            _outline, _holes, normal = found.faces[s.index]
+            mid = (np.array(s.a) + np.array(s.b)) / 2.0
+            self.assertGreater(float((centre - mid) @ np.asarray(normal)[:2]), 0.0)
+
+    def test_finished_with_its_profile(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        mark = doc.undo_mark()
+        result = run(doc, "doc.finish.rooms")
+        told = result.data["rooms"][0]
+        self.assertEqual((told["profile"], told["mode"], doc.undo_mark() - mark), ("is_residencial", pf.HEIGHT, 1))
+        self.assertEqual(len(result.created), len(made(doc, room)))
+        self.assertEqual(result.data["finished"], 1)
+        # its floor and its ceiling: the room's own area
+        self.assertAlmostEqual(area(doc, room, pf.FLOOR), 3.0 * 2.4, delta=0.02)
+        self.assertAlmostEqual(area(doc, room, pf.CEILING), 3.0 * 2.4, delta=0.02)
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.FLOOR}, {FLOOR})
+        # its walls: tiles and paint together are the whole of them less the door and the window
+        walls = self.perimeter * self.height - DOOR.width * DOOR.height - WINDOW.width * WINDOW.height
+        on_walls = sum(net(doc, m.guid) for m in made(doc, room) if m.stamp["role"] in (pf.WALLS, pf.ABOVE, pf.ZONE))
+        self.assertAlmostEqual(on_walls, walls, delta=0.05)
+        self.assertEqual(area(doc, room, pf.SKIRTING), 0.0)
+        # the shower tray's two walls: tiled to the ceiling, 80 cm each
+        tray = self.tray()
+        shower = [m for m in made(doc, room) if m.stamp["rule"] == "duche"]
+        self.assertEqual(len(shower), 2)
+        for m in shower:
+            self.assertEqual((m.finish, m.stamp["sources"], m.stamp["rect"][4]), (TILE, [tray.key], 0.0))
+            self.assertAlmostEqual(m.stamp["rect"][5], self.height, places=3)
+            self.assertAlmostEqual(finish.length_of(m.stamp["rect"]), 0.8, delta=0.02)
+        # beside it: tiles to 2,10 m, paint above
+        gross_tiles = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] == pf.WALLS)
+        self.assertAlmostEqual(gross_tiles, (self.perimeter - 1.6) * 2.10, delta=0.05)
+        gross_paint = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] == pf.ABOVE)
+        self.assertAlmostEqual(gross_paint, (self.perimeter - 1.6) * (self.height - 2.10), delta=0.05)
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.ABOVE}, {PAINT})
+
+    def test_each_zone_is_a_covering_of_the_model(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        kinds = {}
+        for m in made(doc, room):
+            e = doc.ifc.by_guid(m.guid)
+            self.assertTrue(e.is_a("IfcCovering"))
+            self.assertEqual(doc.ifc.kind_of(m.guid), "tiled_covering")
+            self.assertEqual(e.CoversSpaces[0].RelatingSpace.GlobalId, room)      # (tied to its room…)
+            kind = ifcopenshell.util.element.get_predefined_type(e)
+            kinds[m.stamp["role"]] = kind
+            if m.stamp["role"] in (pf.FLOOR, pf.CEILING):
+                self.assertFalse(e.CoversElements)
+            else:                                           # (…and a wall's to its wall)
+                self.assertIn(e.CoversElements[0].RelatingBuildingElement.GlobalId, self.walls)
+            self.assertIsNotNone(ifcopenshell.util.element.get_type(e))
+            self.assertIsNotNone(ifcopenshell.util.element.get_material(e, should_skip_usage=True))
+            self.assertIn(cf.finish(m.finish).name_pt, e.Name)
+        self.assertEqual((kinds[pf.FLOOR], kinds[pf.CEILING], kinds[pf.WALLS]), ("FLOORING", "CEILING", "CLADDING"))
+        words = doc.ifc.space_info(room)["finishes"]       # (the room's own data: the «Acabamentos» table reads it)
+        self.assertEqual(words["FloorCovering"], cf.finish(FLOOR).name_pt)
+        self.assertIn(cf.finish(TILE).name_pt, words["WallCovering"])
+        self.assertIn(cf.finish(PAINT).name_pt, words["WallCovering"])
+
+    def test_the_door_and_the_window_are_taken_off(self):
+        doc, room = self.doc, self.room
+        result = run(doc, "doc.finish.rooms")              # (no equipment: every wall tiles to 2,10 m and paint)
+        told = result.data["rooms"][0]
+        self.assertIn("no_equipment", told["notes"])
+        tiles = [z for z in told["zones"] if z["role"] == pf.WALLS]
+        self.assertEqual(len({z["host"] for z in tiles}), 4)
+        self.assertEqual(len(tiles), 5)                     # (the door, from the floor to 2,10: its wall's in two)
+        gross = sum(z["gross"] for z in tiles)
+        self.assertAlmostEqual(gross, self.perimeter * 2.10, delta=0.02)
+        # of the tiles: the whole door (2,10 high) and the window from its sill (1,00) to 2,10
+        off = DOOR.width * 2.10 + WINDOW.width * (2.10 - WINDOW.sill)
+        self.assertAlmostEqual(sum(z["net"] for z in tiles), gross - off, delta=0.05)
+        self.assertAlmostEqual(area(doc, room, pf.WALLS), gross - off, delta=0.05)
+        # of the paint above: the window from 2,10 to its head (2,20)
+        paint = [z for z in told["zones"] if z["role"] == pf.ABOVE]
+        off = WINDOW.width * (WINDOW.sill + WINDOW.height - 2.10)
+        self.assertAlmostEqual(sum(z["net"] for z in paint), self.perimeter * (self.height - 2.10) - off, delta=0.05)
+
+    def test_asked_twice_nothing_changes(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        first = run(doc, "doc.finish.rooms")
+        before = sorted(m.guid for m in made(doc, room))
+        mark = doc.undo_mark()
+        again = run(doc, "doc.finish.rooms")
+        self.assertEqual((again.created, again.removed, doc.undo_mark()), ([], [], mark))
+        self.assertEqual(again.data["unchanged"], len(first.created))
+        self.assertEqual(sorted(m.guid for m in made(doc, room)), before)
+        self.assertEqual(again.data["rooms"][0]["zones"][0]["state"], "kept")
+
+    def test_undone_and_done_again(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        result = run(doc, "doc.finish.rooms")
+        n = len(result.created)
+        doc.undo()
+        self.assertEqual((made(doc, room), finish.room_stamp(doc, room)), ([], None))
+        self.assertEqual(doc.ifc.space_info(room)["finishes"]["FloorCovering"], "")
+        doc.redo()
+        self.assertEqual(len(made(doc, room)), n)
+        self.assertEqual(finish.room_stamp(doc, room)["profile"], "is_residencial")
+
+    def test_a_preview_makes_nothing(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        mark, before = doc.undo_mark(), len(doc.objects)
+        tried = run(doc, "doc.finish.rooms", preview=True)
+        self.assertEqual((doc.undo_mark(), len(doc.objects), made(doc, room)), (mark, before, []))
+        self.assertTrue(tried.data["would_change"])
+        self.assertGreater(tried.data["new"], 8)
+        self.assertAlmostEqual(tried.data["area"],
+                               2 * 3.0 * 2.4 + self.perimeter * self.height - DOOR.width * DOOR.height
+                               - WINDOW.width * WINDOW.height, delta=0.1)
+        done = run(doc, "doc.finish.rooms")
+        self.assertEqual(len(done.created), tried.data["new"])
+        self.assertFalse(run(doc, "doc.finish.rooms", preview=True).data["would_change"])
+
+    def test_to_the_ceiling_and_the_wet_zones_only(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        floor = [m.guid for m in made(doc, room) if m.stamp["role"] == pf.FLOOR]
+        result = run(doc, "doc.finish.rooms", {"mode": "ceiling"})
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] in (pf.WALLS, pf.ZONE)}, {TILE})
+        self.assertEqual(area(doc, room, pf.ABOVE), 0.0)
+        self.assertEqual([m.guid for m in made(doc, room) if m.stamp["role"] == pf.FLOOR], floor)   # (as it was)
+        self.assertGreater(result.data["unchanged"], 0)
+        # what the room was asked stays: asked again with nothing said, nothing changes
+        mark = doc.undo_mark()
+        again = run(doc, "doc.finish.rooms")
+        self.assertEqual((again.created, again.removed, doc.undo_mark()), ([], [], mark))
+        self.assertEqual(again.data["rooms"][0]["mode"], pf.TO_CEILING)
+        # the wet zones only: paint, a skirting at its foot, the shower's walls and behind the basin tiled
+        run(doc, "doc.finish.rooms", {"mode": "wet"})
+        rules = sorted({m.stamp["rule"] for m in made(doc, room) if m.stamp["role"] == pf.ZONE})
+        self.assertEqual(rules, ["duche", "lavatorio"])
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.SKIRTING}, {FOOT})
+        self.assertEqual(area(doc, room, pf.WALLS), 0.0)
+        basin = next(m for m in made(doc, room) if m.stamp["rule"] == "lavatorio")
+        self.assertEqual(tuple(basin.stamp["rect"][4:]), (0.0, pf.BASIN_HEIGHT))
+        self.assertAlmostEqual(finish.length_of(basin.stamp["rect"]), 0.60 + 2 * pf.BASIN_SIDE, delta=0.03)
+
+    def test_another_height_and_other_finishes(self):
+        doc, room = self.doc, self.room
+        result = run(doc, "doc.finish.rooms", {"wall_height": 1.5, "floor": "marmore_60x60", "ceiling": "none"})
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.FLOOR}, {"marmore_60x60"})
+        self.assertEqual(area(doc, room, pf.CEILING), 0.0)
+        gross = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] == pf.WALLS)
+        self.assertAlmostEqual(gross, self.perimeter * 1.5, delta=0.02)
+        self.assertEqual(result.data["rooms"][0]["wall_height"], 1.5)
+        wrong = commands.run(doc, "doc.finish.rooms", {"floor": "kryptonite"})
+        self.assertFalse(wrong.ok)
+        self.assertIn("kryptonite", wrong.message)
+
+    def test_the_equipment_changes_and_only_what_depends_on_it_is_made_again(self):
+        self.furnish("duche")
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        self.assertEqual(run(doc, "doc.finish.check").data["current"], 1)
+        before = {m.stamp["id"]: m.guid for m in made(doc, room)}
+        self.furnish("banheira")                            # (a bath where the tray was: other walls, another length)
+        checked = run(doc, "doc.finish.check")
+        self.assertEqual((checked.data["current"], checked.data["stale"]), (0, 1))
+        self.assertEqual([i["code"] for i in checked.data["issues"] if i["level"] == "warning"], ["stale"])
+        self.assertEqual(sorted(m.guid for m in made(doc, room)), sorted(before.values()))     # (it changed nothing)
+        mark = doc.undo_mark()
+        result = run(doc, "doc.finish.rooms", {"update": True})
+        self.assertEqual(doc.undo_mark() - mark, 1)
+        self.assertGreater(len(result.created), 0)
+        self.assertGreater(len(result.removed), 0)
+        after = {m.stamp["id"]: m.guid for m in made(doc, room)}
+        same = set(before) & set(after)
+        self.assertIn("floor", same)
+        self.assertIn("ceiling", same)
+        for ident in same:                                  # (what did not change is the element it was)
+            self.assertEqual(before[ident], after[ident])
+        self.assertEqual(result.data["unchanged"], len(same))
+        self.assertEqual(run(doc, "doc.finish.check").data["current"], 1)
+        bath = self.tray()
+        self.assertEqual(bath.piece, "banheira")
+        for m in made(doc, room):
+            if m.stamp["rule"] == "duche":
+                self.assertEqual(m.stamp["sources"], [bath.key])
+
+    def test_a_window_put_in_after_is_taken_off_by_itself(self):
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        before = area(doc, room, pf.WALLS)
+        frame = bim.wall_frame(doc, self.walls[1])          # (the east wall: a second window)
+        bim.add_opening(doc, self.walls[1], WINDOW, frame, frame.x0 + 0.6, -1)
+        after = area(doc, room, pf.WALLS)
+        self.assertAlmostEqual(before - after, WINDOW.width * (2.10 - WINDOW.sill), delta=0.05)
+        self.assertEqual(run(doc, "doc.finish.check").data["current"], 1)     # (the zones are the same ones)
+
+    def test_what_the_architect_changed_or_locked_stays(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        tiles = [m for m in made(doc, room) if m.stamp["role"] == pf.WALLS]
+        stone, held = tiles[0].guid, tiles[1].guid
+        bim.set_covering(doc, stone, finish="pedra_60x40")  # (by hand: stone on one wall)
+        locked = run(doc, "doc.finish.lock", {"elements": [held]})
+        self.assertEqual((locked.changed, finish.locked(doc, held)), ([held], True))
+        self.assertEqual(run(doc, "doc.finish.lock", {"elements": [held]}).data["already"], 1)
+        again = run(doc, "doc.finish.rooms")
+        self.assertEqual((again.created, again.removed, again.data["by_hand"]), ([], [], 1))
+        self.assertEqual(doc.ifc.tiled_params(stone)["finish"], "pedra_60x40")
+        self.assertEqual(run(doc, "doc.finish.check").data["current"], 1)
+        # the profile asked otherwise: the locked one stays as it is, the one changed by hand goes with its zone
+        run(doc, "doc.finish.rooms", {"mode": "ceiling"})
+        self.assertIsNotNone(doc.ifc.by_guid(held))
+        self.assertTrue(any(i["code"] == "locked_over" for i in run(doc, "doc.finish.check").data["issues"]))
+        cleared = run(doc, "doc.finish.clear")
+        self.assertEqual(cleared.data["kept_locked"], 1)
+        self.assertEqual([m.guid for m in made(doc, room)], [held])
+        run(doc, "doc.finish.lock", {"elements": [room], "locked": False})
+        self.assertFalse(finish.locked(doc, held))
+        none = commands.run(doc, "doc.finish.lock", {"elements": []})
+        self.assertFalse(none.ok)
+
+    def test_taken_away(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        result = run(doc, "doc.finish.rooms")
+        mark = doc.undo_mark()
+        cleared = run(doc, "doc.finish.clear")
+        self.assertEqual((cleared.data["objects"], doc.undo_mark() - mark), (len(result.created), 1))
+        self.assertEqual((made(doc, room), finish.room_stamp(doc, room)), ([], None))
+        self.assertEqual(doc.ifc.space_info(room)["finishes"]["FloorCovering"], "")
+        self.assertEqual(run(doc, "doc.finish.clear").data["objects"], 0)
+        self.assertEqual(doc.undo_mark() - mark, 1)
+
+    def test_what_it_takes(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        mark = doc.undo_mark()
+        q = run(doc, "doc.finish.quantities").data
+        self.assertEqual(doc.undo_mark(), mark)
+        rows = {r["finish"]: r for r in q["totals"]}
+        self.assertEqual(sorted(rows), sorted([FLOOR, TILE, PAINT]))
+        self.assertAlmostEqual(q["net"], sum(net(doc, m.guid) for m in made(doc, room)), places=4)
+        tile = rows[TILE]
+        self.assertAlmostEqual(tile["net"], area(doc, room, finish_key=TILE), places=4)
+        self.assertGreater(tile["gross"], tile["net"])      # (the door and the window)
+        self.assertGreaterEqual(tile["buy"], tile["net"])   # (a cut piece is a whole one bought)
+        self.assertEqual(tile["pieces"], tile["whole"] + tile["cut"])
+        self.assertGreater(tile["cut"], 0)
+        self.assertGreater(tile["glue_kg"], 0.0)
+        paint = rows[PAINT]                                 # (no yield in the material: not known, never guessed)
+        self.assertTrue(paint["seamless"])
+        self.assertEqual((paint["buy"], paint["pieces"], paint["glue_kg"], paint["consumption"]),
+                         (None, None, None, None))
+        self.assertAlmostEqual(paint["net"], area(doc, room, finish_key=PAINT), places=4)
+        self.assertEqual(sorted(q["notes"]), ["generic_figures", "yield_missing"])
+        by_role = {(r["role"], r["finish"]) for r in q["rooms"][0]["rows"]}
+        self.assertIn((pf.FLOOR, FLOOR), by_role)
+        self.assertIn((pf.ZONE, TILE), by_role)
+
+    def test_written_and_read_again(self):
+        self.furnish()
+        doc, room = self.doc, self.room
+        result = run(doc, "doc.finish.rooms")
+        path = os.path.join(tempfile.mkdtemp(), "acabamentos.ifc")
+        doc.ifc.file.write(path)
+        import ifcopenshell
+        f = ifcopenshell.open(path)
+        for guid in result.created:
+            e = f.by_guid(guid)
+            self.assertTrue(e.is_a("IfcCovering"))
+            self.assertEqual(e.CoversSpaces[0].RelatingSpace.GlobalId, room)
+            psets = ifcopenshell.util.element.get_psets(e)
+            self.assertGreater(psets["Qto_CoveringBaseQuantities"]["GrossArea"], 0.0)
+            self.assertIn("Acabar", psets["ArqSynth_Parametros"])
+
+
+class Kitchen(unittest.TestCase):
+    """A kitchen 3,00 × 3,60 m inside, furnished by AutoFurnishing (a bench with its wall units, a fridge)."""
+
+    def setUp(self):
+        self.doc, self.room, self.walls = room_of(3.2, 3.8, "Cozinha", window_at=1.0)
+        run(self.doc, "doc.furnish.rooms")
+        self.found = finish.read(self.doc, self.room)
+        self.height = float(self.found.info["height"])
+
+    def test_the_bench_is_read_with_its_top(self):
+        base = [t for t in self.found.things if t.piece == "armario_base"]
+        self.assertGreater(len(base), 1)
+        tops = {round(t.top, 3) for t in self.found.things if t.piece in ("armario_base", "lava_loica", "placa",
+                                                                         "maquina_loica", "forno")}
+        self.assertEqual(len(tops), 1)                      # (all under one worktop: one top)
+        self.assertTrue(0.85 <= tops.pop() <= 0.95)
+
+    def test_finished_with_its_profile(self):
+        doc, room = self.doc, self.room
+        mark = doc.undo_mark()
+        result = run(doc, "doc.finish.rooms")
+        told = result.data["rooms"][0]
+        self.assertEqual((told["profile"], doc.undo_mark() - mark), ("cozinha_residencial", 1))
+        self.assertNotIn("no_equipment", told["notes"])
+        top = next(t.top for t in self.found.things if t.piece == "armario_base")
+        splash = [m for m in made(doc, room) if m.stamp["rule"] == "bancada"]
+        self.assertGreater(len(splash), 0)
+        hanging = [t for t in self.found.things if t.base > top + 0.05]
+        for m in splash:                                    # (from the bench's top to what hangs over it, or 60 cm)
+            z0, z1 = m.stamp["rect"][4:]
+            self.assertEqual(m.finish, SPLASH)
+            self.assertAlmostEqual(z0, top, places=3)
+            self.assertLessEqual(z1, top + pf.SPLASH + 1e-6)
+            self.assertTrue(abs(z1 - (top + pf.SPLASH)) < 1e-3 or any(abs(z1 - t.base) < 1e-3 for t in hanging))
+        # nothing behind the units: no zone of the room starts under the bench's top where a base unit stands
+        from shapely.geometry import LineString, Polygon
+        units = [Polygon(t.ring) for t in self.found.things if t.piece in ("armario_base", "frigorifico")]
+        for m in made(doc, room):
+            if m.stamp["role"] in (pf.FLOOR, pf.CEILING):
+                continue
+            ax, ay, bx, by, z0, _z1 = m.stamp["rect"]
+            line = LineString([(ax, ay), (bx, by)])
+            shrunk = line.interpolate(0.03).coords[0], line.interpolate(line.length - 0.03).coords[0]
+            if z0 < top - 0.01:
+                for unit in units:
+                    self.assertGreater(unit.distance(LineString(shrunk)), 0.02, m.stamp)
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.ABOVE}, {"pintura_branca"})
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.SKIRTING}, {FOOT})
+        # the skirting: shorter than the walls less the door — it stops at the units too
+        length = next(a["length"] for a in told["areas"] if a["role"] == pf.SKIRTING)
+        self.assertLess(length, 2 * (3.0 + 3.6) - DOOR.width - 1.0)
+        self.assertGreater(length, 2.0)
+        self.assertEqual(run(doc, "doc.finish.check").data["current"], 1)
+
+    def test_behind_the_units_when_asked(self):
+        doc, room = self.doc, self.room
+        run(doc, "doc.finish.rooms")
+        bare = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] not in (pf.FLOOR, pf.CEILING))
+        run(doc, "doc.finish.rooms", {"behind": True})
+        full = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] not in (pf.FLOOR, pf.CEILING))
+        self.assertAlmostEqual(full, 2 * (3.0 + 3.6) * self.height, delta=0.05)
+        self.assertLess(bare, full - 1.0)
+
+    def test_what_it_takes_with_the_skirtings_length(self):
+        doc, room = self.doc, self.room
+        told = run(doc, "doc.finish.rooms").data["rooms"][0]
+        q = run(doc, "doc.finish.quantities").data
+        rows = {r["finish"]: r for r in q["totals"]}
+        self.assertEqual(sorted(rows), sorted([FLOOR, PAINT, FOOT, SPLASH]))
+        length = next(a["length"] for a in told["areas"] if a["role"] == pf.SKIRTING)
+        self.assertAlmostEqual(rows[FOOT]["length"], length, delta=0.02)
+        self.assertGreater(rows[SPLASH]["pieces"], 10)
+
+
+class Rooms(unittest.TestCase):
+    def test_a_room_whose_use_has_no_profile_is_said_not_finished(self):
+        doc, room, _walls = room_of(4.2, 3.7, "Quarto")
+        mark = doc.undo_mark()
+        result = run(doc, "doc.finish.rooms")
+        self.assertEqual((result.created, doc.undo_mark(), result.data["finished"]), ([], mark, 0))
+        self.assertEqual([(w["room"], w["use"]) for w in result.data["without_profile"]], [(room, "quarto")])
+        checked = run(doc, "doc.finish.check").data
+        self.assertEqual((checked["without_profile"], [i["code"] for i in checked["issues"]]), (1, ["no_profile"]))
+
+    def test_a_wall_between_two_rooms_has_each_rooms_finish_on_its_own_face(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        outer = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (6.4, 0.0, 0.0), (6.4, 3.2, 0.0),
+                                                               (0.0, 3.2, 0.0))], spec)
+        between = bim.add_wall(doc, np.array((3.2, 0.0, 0.0)), np.array((3.2, 3.2, 0.0)), spec)
+        bath = bim.add_room(doc, (1.6, 1.6), "Casa de banho")
+        kitchen = bim.add_room(doc, (4.8, 1.6), "Cozinha")
+        result = run(doc, "doc.finish.rooms")
+        self.assertEqual(result.data["finished"], 2)
+        on = {}
+        for room in (bath, kitchen):
+            for m in made(doc, room):
+                e = doc.ifc.by_guid(m.guid)
+                if m.stamp["role"] in (pf.FLOOR, pf.CEILING):
+                    continue
+                if e.CoversElements[0].RelatingBuildingElement.GlobalId == between:
+                    on.setdefault(room, []).append(m)
+        self.assertEqual({m.finish for m in on[bath]}, {TILE, PAINT})        # (tiles and paint on the bathroom's face)
+        self.assertEqual({m.finish for m in on[kitchen]}, {FOOT, PAINT})     # (a skirting and paint on the kitchen's)
+        xs = {room: {round(m.stamp["rect"][0], 2) for m in on[room]} for room in on}
+        self.assertTrue(max(xs[bath]) < 3.2 < min(xs[kitchen]))             # (each on its own side of the wall)
+        self.assertTrue(outer)
+
+    def test_the_selected_room_only_and_the_uses_asked(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (6.4, 0.0, 0.0), (6.4, 3.2, 0.0),
+                                                       (0.0, 3.2, 0.0))], spec)
+        bim.add_wall(doc, np.array((3.2, 0.0, 0.0)), np.array((3.2, 3.2, 0.0)), spec)
+        bath = bim.add_room(doc, (1.6, 1.6), "Casa de banho")
+        kitchen = bim.add_room(doc, (4.8, 1.6), "Cozinha")
+        run(doc, "doc.finish.rooms", {"rooms": [kitchen], "selected": True})
+        self.assertEqual((len(made(doc, bath)), len(made(doc, kitchen)) > 0), (0, True))
+        none = commands.run(doc, "doc.finish.rooms", {"rooms": [], "selected": True})
+        self.assertFalse(none.ok)
+        run(doc, "doc.finish.rooms", {"uses": ["sanitario"]})
+        self.assertGreater(len(made(doc, bath)), 0)
+        # a covering chosen stands for its room; update leaves alone what was never finished
+        run(doc, "doc.finish.clear", {"rooms": [made(doc, kitchen)[0].guid], "selected": True})
+        self.assertEqual((len(made(doc, kitchen)), len(made(doc, bath)) > 0), (0, True))
+        updated = run(doc, "doc.finish.rooms", {"update": True})
+        self.assertEqual((updated.data["not_finished_before"], updated.created), (1, []))
+
+
+class Automations(unittest.TestCase):
+    """The same, through the automation engine — the way the «Automação» tab runs it."""
+
+    def run_flow(self, doc, key, inputs=None, selection=(), trial=False):
+        from arqbim.core.automation import native
+        from arqbim.model import automation
+        flow = native.get(key)
+        return flow, automation.run(doc, flow, inputs or {}, automation.context_of(doc, selection=selection),
+                                    trial=trial)
+
+    def test_apply_check_quantities_and_what_the_panel_says(self):
+        from arqbim.ui import automation_panel
+        doc, room, _walls = room_of(3.2, 2.6, "Casa de banho")
+        run(doc, "doc.furnish.rooms", {"bath": "duche"})
+        mark = doc.undo_mark()
+        _flow, tried = self.run_flow(doc, "acabar", trial=True)
+        self.assertEqual((tried.state, doc.undo_mark(), made(doc, room)), ("trial", mark, []))
+        flow, done = self.run_flow(doc, "acabar")
+        self.assertEqual((done.state, doc.undo_mark() - mark), ("done", 1))
+        words = automation_panel.run_words(done, flow)
+        self.assertIn("em 1 compartimento(s)", words)
+        self.assertIn("Casa de banho (Instalação sanitária residencial)", words)
+        self.assertIn("Zona de duche", words)
+        self.assertIn("Azulejo 30 × 60", words)
+        again_flow, again = self.run_flow(doc, "acabar")
+        self.assertEqual((again.state, again.undo_steps), ("done", 0))
+        self.assertIn("como estavam", automation_panel.run_words(again, again_flow))
+        flow, checked = self.run_flow(doc, "verificar_acabamentos")
+        self.assertIn("1 em dia", automation_panel.run_words(checked, flow))
+        flow, counted = self.run_flow(doc, "quantidades_acabamentos")
+        words = automation_panel.run_words(counted, flow)
+        self.assertIn("Azulejo 30 × 60", words)
+        self.assertIn("rendimento", words)                  # (the paint: what it takes is not known)
+        flow, up = self.run_flow(doc, "acabar", {"walls": "ceiling"})
+        self.assertEqual(up.state, "done")
+        self.assertEqual(area(doc, room, pf.ABOVE), 0.0)
+        flow, updated = self.run_flow(doc, "atualizar_acabamentos")
+        self.assertEqual((updated.state, updated.undo_steps), ("done", 0))
+        one = made(doc, room)[0].guid
+        flow, locked = self.run_flow(doc, "trancar_acabamentos", selection=[one])
+        self.assertEqual((locked.state, finish.locked(doc, one)), ("done", True))
+        flow, cleared = self.run_flow(doc, "tirar_acabamentos")
+        self.assertEqual([m.guid for m in made(doc, room)], [one])
+        flow, unlocked = self.run_flow(doc, "destrancar_acabamentos", selection=[one])
+        self.assertFalse(finish.locked(doc, one))
+
+    def test_the_group_is_in_the_library(self):
+        from arqbim.core.automation import native
+        keys = [f.uid.split("-", 1)[-1] for f in native.all_flows() if f.category == "finishing"]
+        self.assertEqual(keys, ["acabar", "atualizar_acabamentos", "verificar_acabamentos",
+                                "quantidades_acabamentos", "tirar_acabamentos", "trancar_acabamentos",
+                                "destrancar_acabamentos"])
+
+
+if __name__ == "__main__":
+    unittest.main()
