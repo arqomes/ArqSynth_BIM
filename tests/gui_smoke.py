@@ -29946,6 +29946,37 @@ def automation_finish_part(panel):
     vp.view_along(np.array((-0.55, 0.75, -0.42)), center=(1.6, 1.3, 1.2), radius=2.6)
     pump(900)
     shot("684_acabamentos_casa_de_banho.png")
+    # (0.688) the shower's wall seen close where its zone meets the tiles beside it: one grid — the joints go on
+    import json as json_688
+
+    def start_of(guid):
+        m = np.asarray(doc.ifc.tiled_face(guid)[0], dtype=float)
+        d = json_688.loads(doc.ifc._params(doc.ifc.by_guid(guid))["Paginacao"])
+        return d.get("origin"), m[:3, 3] + d["point"][0] * m[:3, 0] + d["point"][1] * m[:3, 1], m[:3, 2]
+
+    def host_688(guid):
+        e = doc.ifc.by_guid(guid)
+        return e.CoversElements[0].RelatingBuildingElement.GlobalId if e.CoversElements else None
+
+    far = [m for m in shower if host_688(m.guid) in walls[2:]] or shower
+    one_grid, seam = False, None
+    if far:
+        wall_688 = host_688(far[0].guid)
+        on_wall = [m for m in made if m.finish == "azulejo_30x60" and host_688(m.guid) == wall_688]
+        starts = [start_of(m.guid) for m in on_wall]
+        one_grid = len(on_wall) > 1 and all(s[0] == "ponto" and np.allclose(s[1], starts[0][1], atol=1e-4)
+                                            for s in starts)
+        ax, ay, bx, by, _z0, _z1 = far[0].stamp["rect"]
+        ends = [np.array((ax, ay)), np.array((bx, by))]
+        inner = [np.array(c) for c in ((0.1, 0.1), (3.1, 0.1), (3.1, 2.5), (0.1, 2.5))]
+        seam = max(ends, key=lambda q: min(float(np.linalg.norm(q - c)) for c in inner))
+        toward = np.append(seam - np.array((1.6, 1.3)), 0.0)        # (from the room's middle to the seam)
+        vp.view_along(toward / (np.linalg.norm(toward) or 1.0) + np.array((0.0, 0.0, -0.15)),
+                      center=(float(seam[0]), float(seam[1]), 1.85), radius=1.1)
+        pump(900)
+    shot("688_paginacao_continua.png")
+    check("automacao_acabar_paginacao_continua", one_grid and win.size() == size,
+          "uma_grelha={} junta_entre_zonas={} janela={}→{}".format(one_grid, seam, size, win.size()))
     vp.set_hidden_elements(set())
     pump(300)
     win.open_view("plan", doc.active_storey)
@@ -30105,7 +30136,8 @@ def automation_finish_part(panel):
     check("automacao_acabar_remates",
           floor_top > 0.005 and stands and not inside and butted >= 4 and win.size() == size,
           "pavimento_acabado={:.4f} sobre_o_pavimento={} uns_nos_outros={} cortados={} janela={}→{}".format(
-              floor_top, stands, inside[:3], butted, size, win.size()))    # (0.686) the architect's profiles: the form exported, a bedroom's profile brought back by «Importar» (said in
+              floor_top, stands, inside[:3], butted, size, win.size()))
+    # (0.686) the architect's profiles: the form exported, a bedroom's profile brought back by «Importar» (said in
     # the panel), applied again — the bedroom on oak boards with a wooden skirting —, then the program's again
     import json as json_
     import tempfile as tempfile_

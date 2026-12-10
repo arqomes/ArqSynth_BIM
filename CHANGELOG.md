@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.688.0 — 2026-12-10
+
+- **AutoFinishing: paginação contínua.** As zonas de azulejo de uma parede (a do duche e a do lado, as duas
+  partes de uma parede cortada por uma porta) passam a ter **as juntas em linha**: uma só grelha por parede, a
+  que melhor serve a parede inteira.
+- **As fiadas começam inteiras em cima do pavimento acabado**, em todas as paredes do compartimento: as juntas
+  horizontais dão a volta à mesma altura.
+- **O pavimento continua de um compartimento para o outro** através das portas: uma grelha por piso para cada
+  acabamento, a que melhor serve o maior compartimento. Acabar ou tirar um compartimento não mexe nos outros.
+- Compartimentos acabados antes aparecem desatualizados: «Atualizar os acabamentos» refá-los.
+
 ## 0.687.0 — 2026-12-10
 
 - **AutoFinishing: remates.** O revestimento das paredes passa a **assentar no pavimento acabado** (o rodapé e o

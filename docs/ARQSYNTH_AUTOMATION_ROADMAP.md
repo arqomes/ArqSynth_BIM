@@ -431,7 +431,7 @@ ativo, a seleção), `native._FLOWS` (automações de origem), `automation_panel
 palavras). O que acrescentou ao motor: o grupo «furnishing» em `flow.CATEGORIES`; e, no painel, um passo que não
 se aplica por ser o gémeo de outro que correu (o mesmo comando para outro «Onde») deixa de ser dito.
 
-### Módulo AutoFinishing — Acabamentos automáticos — **Em desenvolvimento** (0.684.0–0.687.0)
+### Módulo AutoFinishing — Acabamentos automáticos — **Em desenvolvimento** (0.684.0–0.688.0)
 
 Módulo integrante do motor (pedido «ARQSYNTH AUTOMATION ENGINE — AUTOFINISHING»), como o AutoFurnishing: **não
 tem motor próprio** nem gerador de geometria próprio. Decide o quê, onde e porquê (perfil da função do
@@ -448,7 +448,8 @@ lavatório, bancada com o tampo e os móveis superiores). Comandos no registo ú
 | Compartimentos correntes (perfil geral: reboco e pintura, só a pintura onde a parede ou a laje já tem reboco) | **Testada (0.685.0)** |
 | Perfis do arquiteto em JSON (importar pelo botão das automações, formulário para preencher à mão ou por IA, verificação campo a campo, perfil escolhido para um compartimento) | **Testada (0.686.0)** |
 | Remates: o revestimento das paredes assenta no pavimento acabado e para debaixo do teto; nas esquinas interiores o mais fino encosta ao mais grosso (por alturas), nas exteriores o mais grosso continua; guardado em cada revestimento | **Testada (0.687.0)** |
-| 4 Paginação contínua · 5 Expansão construtiva · 6 Quantificação · 7 Documentação · 8 Integração avançada · modo conceptual | Planeadas |
+| 4 Paginação contínua: uma grelha por parede para todas as suas zonas, fiadas a partir do pavimento acabado, uma grelha de pavimento por piso (a do maior compartimento) | **Testada (0.688.0)** |
+| 5 Expansão construtiva · 6 Quantificação · 7 Documentação · 8 Integração avançada · modo conceptual | Planeadas |
 
 O que acrescentou ao motor: o grupo «finishing» em `flow.CATEGORIES`; `covering_targets.room_faces` (cada lado do
 compartimento com a face da parede virada para ele), que a cobertura de um compartimento da 0.565 pode passar a
@@ -507,3 +508,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | 0.685.0 | 2026-12-10 | AutoFinishing, perfil geral (`geral`) para as funções correntes e as não indicadas; regra do reboco em todos os perfis: a camada da parede do lado do compartimento e a camada inferior da laje lidas do `IfcMaterialLayerSetUsage` — reboco ou gesso = só pintura, senão o acabamento `render` do perfil; compartimentos exteriores e de função especializada ditos e não acabados | Testada: 8 testes no projeto (alvenaria, betão, ETICS, laje, função não indicada, função especializada, habitação inteira); janela real (1 verificação, 1 captura) |
 | 0.686.0 | 2026-12-10 | AutoFinishing, perfis do arquiteto: `core/finish/library.py` (formato `arqsynth-finish-profiles` com campos em português, verificação campo a campo com o sítio de cada erro, guardado em `<suite>/automacoes/configuracao/`, formulário com `_valores` para preencher à mão ou por IA, repor); `doc.finish.rooms` com `profile` (perfil escolhido, guardado pelo compartimento) e `render`; o perfil da função lido de novo em cada execução; aba Automação: «Importar» reconhece o ficheiro de perfis e diz o resultado no painel, «Exportar perfis de acabamento (formulário)», «Repor os perfis do programa», campo «Perfil»; campos das automações com dica (`help`) e títulos curtos; exemplo em `docs/exemplos/` | Testada: 13 testes; janela real (1 verificação, 1 captura) |
 | 0.687.0 | 2026-12-10 | AutoFinishing, remates: `core/finish/zones.py` (`thickness`, faixas do pavimento acabado ao teto acabado, `corner_kind`, `corners` — interior: o mais fino encosta; exterior: o mais grosso continua; só nas alturas em que se encontram); `core/face_region.clip_to_stretch(ends=…)` (cortes e prolongamentos por alturas); `ifc/tiled_coverings` guarda os remates no «Recorte» e mantém-nos ao acompanhar a parede; `model/finish.py` (o teto como fica assente, `Job.ends`, `ends` na marca, identidade com os remates) | Testada: 6 testes novos (4 do motor, 2 no projeto) e 10 postos às medidas novas; janela real (1 verificação, 1 captura) |
+| 0.688.0 | 2026-12-10 | AutoFinishing, paginação contínua: `model/finish.py` (`auto_start`, `FloorDatums` — a grelha do maior compartimento do piso —, `plan(floor_datum)` com um início por parede e acabamento, `Job.datum`, `layout_at` — paginação «ponto» com junta no início —, `datum` na marca e na identidade da zona); `doc.finish.rooms` e `.check` com a mesma grelha | Testada: 2 testes novos no projeto (grelha peça a peça), os do AutoFinishing postos em dia; janela real (1 verificação, 1 captura) |

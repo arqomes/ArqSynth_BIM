@@ -96,7 +96,7 @@ def _plans(doc, p):
     given = _options(p, profiles)
     there = finish.existing(doc)
     only = set(p.get("uses") or ())
-    changes, told, without, passed = [], [], [], 0
+    changes, told, without, passed, asked = [], [], [], 0, []
     for guid in rooms:
         found = finish.read(doc, guid, facts, known)
         if found is None:
@@ -122,8 +122,10 @@ def _plans(doc, p):
             without.append({"room": guid, "name": room.name, "use": room.use, "why": "no_profile"})
             continue
         options = dict((kept or {}).get("options") or {}, **given)     # (what the room kept, what is asked now over it)
-        profile = pf.with_options(base, options)
-        jobs, zones = finish.plan(found, profile)
+        asked.append((guid, found, base, options, pf.with_options(base, options)))
+    datums = finish.FloorDatums(doc)                    # (0.688: the floors of a storey, one grid)
+    for guid, found, base, options, profile in asked:
+        jobs, zones = finish.plan(found, profile, datums.get(found.info["storey"], profile.floor))
         change = finish.compare(guid, profile, options, jobs, there.get(guid, []))
         changes.append(change)
         told.append(_told(doc, found, base, profile, change, zones))
@@ -259,6 +261,7 @@ def _check(doc, p, context):
     doc.ifc.load_custom_finishes()
     there = finish.existing(doc)
     profiles = fl.all_profiles()
+    datums = finish.FloorDatums(doc)                    # (0.688: the floors of a storey, one grid)
     told, issues = [], []
     counts = {finish.CURRENT: 0, finish.STALE: 0, finish.NONE: 0}
     without = 0
@@ -288,7 +291,7 @@ def _check(doc, p, context):
             told.append({"room": guid, "name": room.name, "state": finish.NONE, "coverings": len(made)})
             continue
         profile = pf.with_options(base, kept.get("options") or {})
-        jobs, _zones = finish.plan(found, profile)
+        jobs, _zones = finish.plan(found, profile, datums.get(found.info["storey"], profile.floor))
         change = finish.compare(guid, profile, kept.get("options") or {}, jobs, made)
         state = finish.CURRENT if change.idle else finish.STALE
         counts[state] += 1

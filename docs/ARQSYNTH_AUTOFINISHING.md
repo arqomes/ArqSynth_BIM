@@ -239,6 +239,30 @@ ocupam o mesmo sítio — o azulejo de uma parede dentro do da outra, o rodapé 
 Não há perfis de remate (cantoneiras, juntas de dilatação, silicone): o encontro é geométrico. A junta
 pavimento/parede de material elástico, quando especificada, é uma linha de pormenor, não um elemento.
 
+### 4.5. Paginação contínua (0.688)
+
+Até à 0.687 cada zona era paginada por si («início automático»: sem tiras estreitas nas pontas dela), e duas
+zonas vizinhas do mesmo azulejo — a do duche e a do lado, as duas partes de uma parede cortada por uma porta —
+tinham as juntas desencontradas. Desde a 0.688:
+
+- **Uma grelha por parede**: todas as zonas de uma parede com o mesmo acabamento partilham a mesma grelha. O
+  início é o que melhor serve **a parede inteira** (sem tiras estreitas nos cantos dela), não o de cada zona.
+- **Fiadas a partir do pavimento acabado**: a primeira fiada começa inteira em cima do pavimento, em todas as
+  paredes do compartimento — as juntas horizontais dão a volta ao compartimento à mesma altura. Uma zona que não
+  começa no chão (os salpicos da bancada) começa inteira onde começa (em cima do tampo).
+- **Uma grelha por piso para o pavimento**: os pavimentos do mesmo acabamento num piso têm a mesma grelha — as
+  juntas continuam de um compartimento para o outro através das portas. A grelha é a que melhor serve o **maior
+  compartimento do piso** (o principal): depende só da planta, nunca de quais compartimentos estão acabados —
+  acabar ou tirar um compartimento não mexe nos outros.
+- O início fica **guardado em cada revestimento** (paginação «a partir de um ponto», com uma junta nele) e na
+  marca do AutoFinishing (`datum`, em coordenadas do mundo). A pintura e o reboco (contínuos) não têm grelha.
+- Um compartimento acabado antes da 0.688 aparece desatualizado; «Atualizar os acabamentos» refá-lo com a grelha
+  contínua.
+
+Não muda: a grelha não continua **de uma parede para a seguinte** na esquina (as juntas verticais de duas paredes
+não se correspondem — em obra cada pano começa no seu canto); o arquiteto pode mudar o início de um revestimento
+à mão (Propriedades ▸ Paginação), e o AutoFinishing guarda essa mudança (é dele).
+
 ---
 
 ## 5. Comandos
@@ -278,7 +302,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Biblioteca de materiais com as propriedades do pedido §4 e sistemas multicamada além de cama + peça: planeados |
 | 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). Tetos falsos, editor gráfico de zonas: planeados |
 | 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Sistemas de proteção (impermeabilização): planeados — dependem de sistemas especificados |
-| 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | Planeada (a paginação de cada zona já existe) |
+| 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
 | 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Planeada (as quantidades geométricas existem) |
 | 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | Planeada |
@@ -327,6 +351,12 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
 
+**0.688.0 — paginação contínua: Testado.** No projeto: as zonas de azulejo da mesma parede com o mesmo
+início, peça a peça (as juntas de todas as peças inteiras na mesma grelha, ao décimo de milímetro), as fiadas a
+partir do pavimento acabado; os pavimentos de dois compartimentos ligados por uma porta acabados um de cada vez
+com a mesma grelha, e o primeiro intocado quando o segundo (o maior) é tirado; janela real com captura da junta
+entre a zona do duche e a do lado (`688_paginacao_continua.png`).
+
 **0.687.0 — remates: Testado.** Motor (`zones.corners`, `zones.thickness`): pavimento, teto, esquinas
 interiores do mesmo acabamento, azulejo contra reboco por alturas, esquina exterior num compartimento em L; no
 projeto: contas exatas de cada área com os remates (diferença menor que 0,02 m²), nenhum revestimento dentro de
@@ -365,8 +395,9 @@ Na 0.684.0:
 - Desde a 0.687 as esquinas e o encontro com o pavimento e o teto têm remate (§4.4). Uma zona que encontra, na
   mesma esquina, duas zonas de espessura diferente é cortada por alturas; a junta entre as peças de duas paredes
   (a última fiada cortada) não é desenhada como peça à parte.
-- **Continuidade da paginação** entre zonas da mesma parede e entre compartimentos: cada zona é paginada a partir
-  do seu canto (fase 4). Na bancada em L as fiadas coincidem porque as zonas têm a mesma base.
+- Desde a 0.688 a paginação é contínua entre as zonas de uma parede e entre os pavimentos de um piso (§4.5); não
+  continua de uma parede para a seguinte na esquina, nem do pavimento para a parede. A otimização dos cortes
+  (centrar num eixo, numa porta) não é feita: o início é o automático da parede ou do maior compartimento.
 - **Sistemas multicamada** além de cama + peça (impermeabilização, primário, isolamento) não são criados: dependem
   de sistemas especificados (fase 3/5). A aplicação automática **não é garantia de estanqueidade**.
 - Equipamento ou perfil que muda **não refaz sozinho**: a verificação diz «desatualizado» e «Atualizar os

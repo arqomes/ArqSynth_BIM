@@ -223,11 +223,53 @@ class Job:
     rect: tuple = ()            # (ax, ay, bx, by, z0, z1) over the room's floor: where it is, to compare
     coat: tuple = None          # (0.685) the wall's or the slab's own layer under it ((category, name), None: not known)
     ends: tuple = ()            # (0.687) its ends at the room's corners: ((end, depth, z0, z1), …) — face_region
+    datum: tuple = None         # (0.688) where its pattern starts (x, y, z in the world) — shared with the zones of its
+    #                             wall (and the floors of its storey) of the same finish; None: its own (continuous)
 
 
 def _flat_area(outline, holes):
     frame = tl.face_frame(outline)
     return float(Polygon(tl.to_plane(outline, frame), [tl.to_plane(h, frame) for h in holes]).buffer(0).area)
+
+
+def auto_start(points, finish_key):
+    """(0.688) Where a finish's pattern starts best over a polygon [(x, y)…] (its plane): the start «auto» picks —
+    no narrow strips. None: a continuous finish (paint, render), or not one that can be laid there."""
+    try:
+        f = cf.finish(finish_key)
+    except (KeyError, ValueError):
+        return None
+    if f.pattern == "continuo":
+        return None
+    d = dict(f.layout(), origin="auto")
+    try:
+        return tuple(float(v) for v in tl.lay(list(points), d).origin)
+    except (tl.LayoutError, ValueError):
+        return None
+
+
+class FloorDatums:
+    """(0.688) Where the floors of one finish start on a storey: one grid for all of them, so that the joints go on
+    from a room into the next through the doors — the grid that suits best the storey's largest room (the main
+    one). It depends on the plan only, never on which rooms are finished: finishing or clearing one leaves the
+    others' as they are. `get(storey, finish)` → (x, y), or None (a continuous finish, no room)."""
+
+    def __init__(self, doc):
+        self.doc, self._largest, self._starts = doc, {}, {}
+
+    def get(self, storey, finish_key):
+        if not finish_key:
+            return None
+        if storey not in self._largest:
+            rooms = [i for i in self.doc.ifc.spaces(storey) if not i.get("external") and len(i["outline"]) >= 3]
+            self._largest[storey] = max(rooms, key=lambda i: (round(Polygon(i["outline"]).buffer(0).area, 4),
+                                                              i["guid"]), default=None)
+        largest = self._largest[storey]
+        key = (storey, finish_key)
+        if key not in self._starts:
+            start = auto_start(largest["outline"], finish_key) if largest is not None else None
+            self._starts[key] = (round(start[0], 4), round(start[1], 4)) if start is not None else None
+        return self._starts[key]
 
 
 def _on_coat(profile, zone, coat):
@@ -240,11 +282,33 @@ def _on_coat(profile, zone, coat):
     return zone
 
 
-def plan(found, profile):
+def plan(found, profile, floor_datum=None):
     """([Job], [zones.Zone]) of a room for a profile: every zone the engine asks for, cut to the wall's face as it
-    is (its openings taken off). A zone the face leaves nothing of (all of it an opening) makes no job."""
+    is (its openings taken off). A zone the face leaves nothing of (all of it an opening) makes no job. (0.688)
+    Where each pattern starts: on a wall, one grid for all its zones of a finish, its rows from the finished floor
+    (or from where the zone starts, a bench's splash); the floor from `floor_datum` (x, y: the storey's, from
+    floor_datums), else the start that suits the room."""
     info = found.info
     level = float(info["level"])
+    up = zn.thickness(profile.floor)
+    starts = {}
+
+    def wall_datum(stretch, zone):
+        base = up if zone.z0 <= up + 1e-6 else zone.z0
+        key = (stretch.index, zone.finish, round(base, 4))
+        if key not in starts:
+            starts[key] = None
+            try:
+                rw, rh = tl.repeat(tl.layout(cf.finish(zone.finish).layout()))
+            except (KeyError, ValueError):
+                rw = rh = 0.0
+            length = stretch.length
+            start = auto_start([(0.0, 0.0), (length, 0.0), (length, rh), (0.0, rh)], zone.finish) if rh > 0 else None
+            if start is not None:
+                u = float(start[0]) % rw if rw > 1e-9 else 0.0      # (along the wall from its start; the rows
+                (x, y) = stretch.at(min(u, length))                  # from `base`)
+                starts[key] = (round(x, 4), round(y, 4), round(level + base, 4))
+        return starts[key]
     ceiling = None
     if profile.ceiling:                                 # (0.687: the walls stop under the ceiling's finish as laid)
         ceiling = _on_coat(profile, zn.Zone(pf.CEILING, zn.ROOM, profile.ceiling), found.ceiling_coat).finish
@@ -257,7 +321,11 @@ def plan(found, profile):
         if zone.role == pf.FLOOR:
             outline, holes = ct.room_floor(info)
             area = _flat_area(outline, holes)
-            jobs.append(Job(zone, "floor", outline, holes, np.array((0.0, 0.0, 1.0)), net=area, gross=area))
+            start = floor_datum or auto_start(info["outline"], zone.finish)
+            datum = (round(float(start[0]), 4), round(float(start[1]), 4), round(level, 4)) if start else None
+            ident = "floor" if datum is None else "floor:o{:.3f},{:.3f}".format(datum[0], datum[1])
+            jobs.append(Job(zone, ident, outline, holes, np.array((0.0, 0.0, 1.0)), net=area, gross=area,
+                            datum=datum))
             continue
         if zone.role == pf.CEILING:
             outline, holes = ct.room_ceiling(info)
@@ -296,10 +364,13 @@ def plan(found, profile):
                                                                       zone.z0, zone.z1)
             if ends:                                    # (0.687: its corners' joints — another joint, another one)
                 ident += ":" + ",".join("{}{:+.3f}@{:.2f}-{:.2f}".format(*q) for q in ends)
+            datum = wall_datum(stretch, zone)
+            if datum is not None:                       # (0.688: its grid — another start, another one)
+                ident += ":o{:.3f},{:.3f},{:.3f}".format(*datum)
             jobs.append(Job(laid_zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
                             point, (pa, pb, float(zone.height)), net, zone.gross * net / laid,
                             (round(float(pa[0]), 3), round(float(pa[1]), 3), round(float(pb[0]), 3),
-                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here))
+                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here, datum))
     return jobs, zones
 
 
@@ -307,6 +378,8 @@ def _stamp(room, profile, job):
     data = {"room": room, "profile": profile.key, "role": job.zone.role, "rule": job.zone.rule, "id": job.ident,
             "finish": job.zone.finish, "sources": list(job.zone.sources), "gross": round(job.gross, 4),
             "rect": list(job.rect)}
+    if job.datum is not None:                           # (0.688: where its pattern starts)
+        data["datum"] = list(job.datum)
     if job.ends:                                        # (0.687: its joints at the room's corners)
         data["ends"] = [[end, round(float(d), 5), round(float(c0), 4), round(float(c1), 4)]
                         for end, d, c0, c1 in job.ends]
@@ -364,6 +437,17 @@ def room_words(profile, jobs):
             for role, areas in by_role.items()}
 
 
+def layout_at(frame, datum):
+    """(0.688) The layout keys that start a pattern at a point of the world (datum) on a face's plane (frame (4, 4)
+    of ifc/tiled_coverings.face_frame_and_shape): its pattern from that point, a joint on it. None: its own."""
+    if datum is None:
+        return None
+    m = np.asarray(frame, dtype=float)
+    d = np.asarray(datum, dtype=float) - m[:3, 3]
+    return {"origin": "ponto", "point": (round(float(d @ m[:3, 0]), 5), round(float(d @ m[:3, 1]), 5)),
+            "align": "junta", "dx": 0.0, "dy": 0.0}
+
+
 def apply(doc, changes, label):
     """Changes made in the project, in one undo step: (made [GlobalId], gone [GlobalId], retiled [GlobalId]).
     Nothing to do in any room: no step."""
@@ -400,8 +484,8 @@ def apply(doc, changes, label):
                 if face.is_empty or face.area < MIN_AREA:
                     continue
                 name = "{} — {}".format(finish_name(job.zone.finish), names[change.room] or "?")
-                e = ifc.add_tiled_covering(frame, face, job.zone.finish, name, None, job.host or change.room, language,
-                                           storey=ifc.space_storey(change.room))
+                e = ifc.add_tiled_covering(frame, face, job.zone.finish, name, layout_at(frame, job.datum),
+                                           job.host or change.room, language, storey=ifc.space_storey(change.room))
                 if job.host:
                     ifc.remember_face(e.GlobalId, job.host, job.point, job.normal, job.stretch, job.ends)
                 ifc.cover_space(e.GlobalId, change.room)

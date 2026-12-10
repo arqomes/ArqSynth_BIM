@@ -279,7 +279,7 @@ class Bathroom(unittest.TestCase):
         self.assertGreater(len(result.removed), 0)
         after = {m.stamp["id"]: m.guid for m in made(doc, room)}
         same = set(before) & set(after)
-        self.assertIn("floor", same)
+        self.assertTrue(any(i.startswith("floor") for i in same))     # (0.688: «floor:o…» — with its grid)
         self.assertIn("ceiling", same)
         for ident in same:                                  # (what did not change is the element it was)
             self.assertEqual(before[ident], after[ident])
@@ -707,6 +707,88 @@ class Joints(unittest.TestCase):
         host = doc.ifc.by_guid(skirting.guid).CoversElements[0].RelatingBuildingElement.GlobalId
         self.assertIn(skirting.guid, doc.ifc.follow_tiled([host]))
         self.assertAlmostEqual(net(doc, skirting.guid), before, places=4)
+
+def grid_of(doc, guid):
+    """(0.688) A covering's pattern: where it starts in the world, its repeat (w along its face, h up it) and the
+    corners of its whole pieces in the world."""
+    import json
+    m = np.asarray(doc.ifc.tiled_face(guid)[0], dtype=float)
+    d = json.loads(doc.ifc._params(doc.ifc.by_guid(guid))["Paginacao"])
+    start = m[:3, 3] + d["point"][0] * m[:3, 0] + d["point"][1] * m[:3, 1]
+    result, _mats = doc.ifc.tiled_pieces(guid)
+    corners = [m[:3, 3] + x * m[:3, 0] + y * m[:3, 1] for p in result.pieces if p.whole for x, y in p.points]
+    return d, start, np.asarray(corners).reshape(-1, 3), m[:3, 0]
+
+
+def phases(values, start, step):
+    """Where values fall in a repeat `step` from `start` (folded: 0 … step/2), to 0,1 mm."""
+    d = (np.asarray(values, dtype=float) - start) % step
+    return set(np.round(np.minimum(d, step - d), 4))
+
+
+class Tiling(unittest.TestCase):
+    """0.688 — continuous tiling: the zones of a wall one grid (their joints in line), the rows from the finished
+    floor, the floors of a storey one grid through the doors — kept when a room is finished or cleared alone."""
+
+    def test_the_zones_of_a_wall_one_grid_from_the_finished_floor(self):
+        doc, room, walls = room_of(3.2, 2.6, "Casa de banho")
+        run(doc, "doc.furnish.rooms", {"bath": "duche"})
+        run(doc, "doc.finish.rooms")
+        level = float(doc.ifc.space_info(room)["level"])
+        by_wall = {}
+        for m in made(doc, room):
+            if m.finish == TILE:
+                host = doc.ifc.by_guid(m.guid).CoversElements[0].RelatingBuildingElement.GlobalId
+                by_wall.setdefault(host, []).append(m)
+        shared = [ms for ms in by_wall.values() if len(ms) > 1]
+        self.assertTrue(shared)                             # (the shower's zone and the tiles beside it; the door's two)
+        for ms in shared:
+            grids = [grid_of(doc, m.guid) for m in ms]
+            self.assertEqual({g[0]["origin"] for g in grids}, {"ponto"})
+            first = grids[0][1]
+            w, h = grids[0][0]["w"], grids[0][0]["h"]
+            along = np.asarray(grids[0][3][:2], dtype=float)
+            seen_u, seen_z = set(), set()
+            for _d, start, corners, _x in grids:
+                self.assertTrue(np.allclose(start, first, atol=1e-4), (start, first))
+                if len(corners):
+                    seen_u |= phases(corners[:, :2] @ along, float(first[:2] @ along), w)
+                    seen_z |= phases(corners[:, 2], level + UP, h)
+            self.assertLessEqual(len(seen_u), 2, seen_u)    # (its joints, and the rows' half-bond: in line)
+            self.assertEqual(len(seen_z), 1, seen_z)        # (the rows from the finished floor)
+            self.assertAlmostEqual(first[2], level + UP, places=3)
+
+    def test_the_floors_go_on_through_the_door(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (7.4, 0.0, 0.0), (7.4, 3.2, 0.0),
+                                                       (0.0, 3.2, 0.0))], spec)
+        between = bim.add_wall(doc, np.array((3.2, 0.0, 0.0)), np.array((3.2, 3.2, 0.0)), spec)
+        frame = bim.wall_frame(doc, between)
+        bim.add_opening(doc, between, DOOR, frame, frame.x0 + 1.0, -1)
+        bath = bim.add_room(doc, (1.6, 1.6), "Casa de banho")
+        kitchen = bim.add_room(doc, (5.3, 1.6), "Cozinha")
+        run(doc, "doc.finish.rooms", {"rooms": [bath], "selected": True})      # (one, then the other)
+        run(doc, "doc.finish.rooms", {"rooms": [kitchen], "selected": True})
+        floors = {r: next(m for m in made(doc, r) if m.stamp["role"] == pf.FLOOR) for r in (bath, kitchen)}
+        grids = {r: grid_of(doc, m.guid) for r, m in floors.items()}
+        self.assertTrue(np.allclose(grids[bath][1], grids[kitchen][1], atol=1e-4))
+        start = grids[bath][1]
+        w, h = grids[bath][0]["w"], grids[bath][0]["h"]
+        xs = [phases(g[2][:, 0], start[0], w) for g in grids.values()]
+        ys = [phases(g[2][:, 1], start[1], h) for g in grids.values()]
+        self.assertEqual(xs[0], xs[1])                      # (the joints of both on the same lines)
+        self.assertEqual(ys[0], ys[1])
+        self.assertEqual(len(ys[0]), 1)
+        # without the grid of the storey each room's own start: not in line (this plan's rooms ask for other ones)
+        own = {r: finish.auto_start(doc.ifc.space_info(r)["outline"], FLOOR) for r in (bath, kitchen)}
+        self.assertTrue(own[bath] is not None and own[kitchen] is not None)
+        # the grid is the larger room's (the kitchen): clearing it leaves the bathroom's floor as it was
+        kept = floors[bath].guid
+        run(doc, "doc.finish.clear", {"rooms": [kitchen], "selected": True})
+        again = run(doc, "doc.finish.rooms", {"rooms": [bath], "selected": True})
+        self.assertEqual(again.created, [])
+        self.assertIn(kept, [m.guid for m in made(doc, bath)])
 
 if __name__ == "__main__":
     unittest.main()
