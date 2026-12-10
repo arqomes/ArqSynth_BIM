@@ -30462,6 +30462,51 @@ def automation_finish_part(panel):
           and "Paginação (Paginação simétrica)" in said_layout and win.size() == size,
           "nada_mudou={} início={} meio={} centrado={} comparado={!r} dito={!r}".format(
               unchanged, datum_, mids_, centred_, compared[:500], said_layout[-400:]))
+    # (0.699) the interior elevations: «Alçados interiores» makes the bedroom's sheet — its 4 walls (A to D) and its
+    # finishes table —; run again, nothing twice; «Plantas de acabamentos» then shows the walls' marks in the room
+    mark = doc.undo_mark()
+    win.set_module("automation")
+    pump(300)
+    sheets_699 = len(doc.sheets)
+    panel.choose("native:alcados_interiores")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    told_699 = panel.result.toPlainText()
+    new_699 = doc.sheets[sheets_699:]
+    from arqbim.model import finish_elevations as fe_699
+    elevs_699 = [d for d in doc.details if tuple(d.parent)[0] == fe_699.KIND]
+    if new_699:
+        win.open_sheet(doc.sheets.index(new_699[0]))
+        pump(2500)
+    shot("699_alcados_interiores.png")
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    twice_699 = len(doc.sheets) - sheets_699
+    panel.choose("native:plantas_acabamentos")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    plan_699 = next((d for d in doc.details if tuple(d.parent)[0] == "finishes"), None)
+    from arqbim.model import drawings as drawings_699
+    marks_699 = sorted(m.tag for m in drawings_699.of_view(doc, "detail", plan_699.uid, "").marks) \
+        if plan_699 is not None else []
+    plan_sheet = next((s for s in doc.sheets if any(v.ref == getattr(plan_699, "uid", None) for v in s.views)), None)
+    if plan_sheet is not None:
+        win.open_sheet(doc.sheets.index(plan_sheet))
+        pump(2000)
+    shot("699_planta_com_marcas.png")
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    while doc.undo_mark() > mark:
+        doc.undo()
+    pump(300)
+    check("automacao_alcados_interiores",
+          [s.name for s in new_699][:1] == ["Alçados interiores — 1 Quarto"] and len(elevs_699) == 4
+          and twice_699 == 1 and marks_699 == ["A", "B", "C", "D"] and "alçados A, B, C, D" in told_699
+          and not any(tuple(d.parent)[0] == fe_699.KIND for d in doc.details) and win.size() == size,
+          "folhas={} alçados={} duas_vezes={} marcas={} dito={!r}".format(
+              [s.name for s in new_699], len(elevs_699), twice_699, marks_699, told_699[:300]))
     win.set_module("project")
     pump(300)
 

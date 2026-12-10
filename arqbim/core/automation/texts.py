@@ -349,6 +349,28 @@ STRINGS = {
                          "Select the finish to lock first (or the room, for all of its finishes)."),
     "finish.lock.need_unlock": ("Selecione primeiro o revestimento a destrancar (ou o ambiente, para todos os dele).",
                                 "Select the finish to unlock first (or the room, for all of its finishes)."),
+    # (0.699) the interior elevations
+    "finish.elev.name": ("Alçado {letter} — {room}", "Elevation {letter} — {room}"),
+    "finish.elev.sheet": ("Alçados interiores — {room}", "Interior elevations — {room}"),
+    "finish.elev.table": ("Acabamentos — {room}", "Finishes — {room}"),
+    "finish.elev.undo": ("Alçados interiores", "Interior elevations"),
+    "finish.elev.all_of_it": ("todo o compartimento", "the whole room"),
+    "finish.elev.col.code": ("Código", "Code"),
+    "finish.elev.col.finish": ("Acabamento", "Finish"),
+    "finish.elev.col.thickness": ("Espessura", "Thickness"),
+    "finish.elev.col.walls": ("Alçados", "Elevations"),
+    "finish.elev.none": ("Nenhum compartimento acabado pela automação com paredes para mostrar: aplique os "
+                         "acabamentos primeiro.",
+                         "No room finished by the automation with walls to show: apply the finishes first."),
+    "auto.data.finish_elevations": (": {n} folha(s) nova(s), {k} alçado(s) novo(s)",
+                                    ": {n} new sheet(s), {k} new elevation(s)"),
+    "auto.data.finish_elevations_same": (": as folhas já existiam e estavam em dia",
+                                         ": the sheets were there and up to date"),
+    "auto.data.finish_elevations_room": ("    {room}: alçados {letters}", "    {room}: elevations {letters}"),
+    "auto.data.finish_elevations_updated": ("    {n} alçado(s) posto(s) em dia, {k} tirado(s) (parede que já não "
+                                            "existe)",
+                                            "    {n} elevation(s) brought up to date, {k} taken away (a wall no "
+                                            "longer there)"),
     "finish.plan.name": ("Planta de acabamentos — {storey}", "Finish plan — {storey}"),
     "finish.plan.sheet": ("Acabamentos — {storey}", "Finishes — {storey}"),
     "finish.plan.map": ("Mapa de acabamentos", "Finishes schedule"),

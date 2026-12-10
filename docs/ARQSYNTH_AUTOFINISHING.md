@@ -458,6 +458,33 @@ compartimento, as sete lado a lado — peças inteiras e cortadas, o corte mais 
 e com o que alinha —, para o arquiteto escolher. Ajustes à mão: o início de cada revestimento continua a poder ser
 mudado nas suas propriedades; fica assim enquanto a prioridade e a zona não mudarem (outra prioridade refaz-o).
 
+### 4.12. Alçados interiores (0.699)
+
+Para cada compartimento acabado pela automação, **um alçado de cada parede visto de dentro**: um corte pelo meio do
+compartimento a olhar para essa parede, recortado a ela (as paredes laterais, o pavimento e a laje por cima ficam
+cortados nas bordas). As paredes têm letras **A, B, C…** à volta do compartimento, a começar pela que dá para sul
+(empate: a mais a poente). As paredes em linha (duas paredes seguidas no mesmo alinhamento) formam um só alçado; um
+troço com menos de 0,30 m, ou sem parede, não tem alçado.
+
+Em cada alçado:
+- o que a automação assentou na parede, pintado pela cor do seu código (as cores das regras gráficas, pela ordem dos
+  códigos R e depois Rd), com as juntas das peças como o motor de paginação as desenha;
+- a etiqueta de cada código (R paredes, Rd rodapé) num retângulo com chamada — a do rodapé por baixo do pavimento,
+  para não tapar o mobiliário;
+- as alturas onde os acabamentos mudam, numa cadeia de cotas à direita: do pavimento acabado ao teto acabado;
+- as portas e janelas com os sinais de abertura; o mobiliário solto que o corte apanharia ao meio fica de fora (uma
+  cama não aparece cortada em dois).
+
+Ficam numa folha do compartimento («Alçados interiores — 1 Quarto», A3, alçados a 1:50) com a **tabela dos seus
+acabamentos**: cada código, o acabamento, a espessura e os alçados onde está (o pavimento e o teto: «todo o
+compartimento»). As **marcas dos alçados** (a letra na cabeça, a olhar para a parede) aparecem na planta de
+acabamentos do piso (§ 0.690). Cada alçado é uma vista de pormenor de tipo próprio, refeita a partir do modelo
+cada vez que é desenhada: nada é escrito no IFC. Correr outra vez não duplica as folhas: põe os alçados em dia
+(o retângulo de cada um), tira o de uma parede que já não existe e põe na folha o de uma parede nova.
+
+Automação **«Alçados interiores»** (grupo Acabamentos, «Onde»: o piso ativo, o ambiente selecionado ou todos os
+pisos) e comando `doc.finish.elevations`.
+
 ---
 
 ## 5. Comandos
@@ -465,6 +492,7 @@ mudado nas suas propriedades; fica assim enquanto a prioridade e a zona não mud
 | Comando | O que faz | Estado |
 |---|---|---|
 | `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada. (0.697) `false_ceiling` (`teto_gesso`, `teto_hidrofugo`, `teto_modular_60`, `none`) e `ceiling_height` (m): o teto falso (§4.10) | **Testada (0.684.0; teto falso 0.697.0)** |
+| `doc.finish.elevations` | Os alçados interiores dos compartimentos acabados (estes, os destes pisos, ou todos), numa folha de cada compartimento com a tabela dos seus acabamentos; as marcas na planta de acabamentos (§4.12). Uma vez só desfaz; já em dia: nada | **Testada (0.699.0)** |
 | `doc.finish.tiling` | Só leitura: para o pavimento de cada compartimento, onde começar as peças por cada prioridade e o que dá cada uma (§4.11). (0.698) `doc.finish.rooms` aceita `layout` (`continuidade`, `desperdicio`, `cortes`, `simetrica`, `porta`, `equipamento`, `visual`) | **Testada (0.698.0)** |
 | `doc.finish.check` | Só leitura: de cada compartimento, se os acabamentos estão em dia, o que mudou, zonas sobrepostas, revestimentos cuja parede desapareceu | **Testada (0.684.0)** |
 | `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé; (0.695) consumo pelo rendimento e custo estimado pelo preço da ficha técnica, onde a ficha os diz | **Testada (0.684.0; ficha 0.695.0)** |
@@ -505,7 +533,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. **Otimização por prioridade (desperdício, cortes, simetria, portas, equipamento, composição visual), restrição do corte mínimo primeiro, comparação das alternativas: testada (0.698.0)**. Padrões novos (chevron, padrões do utilizador), direção da textura, restrições do fabricante: planeados |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
 | 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Quantidades geométricas (0.684); **consumo por rendimento e custo estimado pela ficha técnica: testados (0.695.0)**. Quebras, embalagens, sobras, mapa de quantidades em folha: planeados |
-| 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | **Plantas e mapa de acabamentos: testados (0.690.0)** (folha por piso, códigos P/Rd/R/T, legenda, mapa). Alçados interiores, cotagem das zonas: planeados |
+| 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | **Plantas e mapa de acabamentos: testados (0.690.0)** (folha por piso, códigos P/Rd/R/T, legenda, mapa). **Alçados interiores: testados (0.699.0)** (um por parede, A, B, C… a partir da sul, códigos e alturas, folha do compartimento com a tabela, marcas na planta). Cotagem em planta das zonas, alçados de bancadas e móveis: planeados |
 | 8 Integração avançada | AutoFluxos, adaptador CAD, exportação BIM verificada, IA opcional, atualização ao vivo | Planeada |
 
 ---
@@ -550,6 +578,17 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.699.0 — alçados interiores: Testado.** `tests/test_finish_elevations.py` (7): as paredes da casa de banho com
+letras a partir da sul (sul, nascente, norte, poente; a sul vista da ponta nascente), comprimentos 3,00 e 2,40;
+alçado C com R1 e R2 etiquetados, o azulejo de 0 a 3,00 (14 mm antes da esquina, onde o da vizinha passa) com a
+janela recortada (área), as alturas 2,08 e o resto, as paredes laterais cortadas; uma letra que não existe: nada;
+a tabela (P1, R1, R2, T1; R1 nos alçados A–D; P1 «todo o compartimento»); a folha (4 alçados com o nome de cada um
+e a tabela), outra vez nada e sem passo de desfazer, as marcas A–D na planta de acabamentos, desfeito tudo; duas
+paredes em linha = um alçado; um quarto com rodapé (Rd1 etiquetado, a planta de acabamentos feita com ele); nada
+acabado: recusado. Janela real: «Alçados interiores» e «Plantas de acabamentos» no quarto
+(`699_alcados_interiores.png`, `699_planta_com_marcas.png`). Corrigido: a planta de acabamentos da 0.690 parava com
+um erro quando havia rodapé (código «Rd1»).
 
 **0.698.0 — otimização da paginação: Testado.** Núcleo (`tests/test_tile_layout.py`, pavimento 3,10 × 2,45 com
 60 × 60 e junta de 3 mm, contas à mão): simétrica com junta no meio num sentido e meio de peça no outro (cortes de
@@ -690,7 +729,12 @@ Na 0.684.0:
   renomeados.
 - **Modo conceptual** (perfil atribuído na aba Concepção): planeado (§8).
 - **Plantas de acabamentos** (0.690): só nas folhas (papel, PDF, imagem) — na vista de planta do ecrã não há o
-  modo «acabamentos». A cor é a do pavimento; as paredes e o teto vão por código. Sem alçados interiores. Os
+  modo «acabamentos». A cor é a do pavimento; as paredes e o teto vão por código. Os
   acabamentos não são escritos nas propriedades do compartimento no IFC (`Pset_SpaceCoveringRequirements`): estão
   em cada revestimento.
+- **Alçados interiores** (0.699): só nas folhas, a 1:50 (como as plantas de acabamentos); paredes em arco ou em
+  curva não têm alçado (só os lados retos); o corte é pelo meio do compartimento, por isso o que está entre ele e
+  a parede oposta não se vê (num compartimento em L, a outra perna pode tapar uma parte); o mobiliário solto que o
+  corte apanha fica de fora; só se cotam as alturas (do pavimento acabado ao teto acabado, onde os acabamentos
+  mudam), não os comprimentos; os tetos falsos aparecem como estão no modelo, sem código próprio.
 - Os acabamentos do perfil são **recomendações configuráveis**, não exigências legais (decisão A16).

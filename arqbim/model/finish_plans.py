@@ -112,7 +112,7 @@ def finish_plan(doc, storey, title):
             used.add(floor)
     drawing.finish_fills = list(fills.items())
     rows = [(colours[key], "{} — {}".format(code, finish.finish_name(key)))
-            for (g, key), code in sorted(table.items(), key=lambda kv: (kv[0][0], int(kv[1][1:])))
+            for (g, key), code in sorted(table.items(), key=lambda kv: (kv[0][0], int(kv[1][len(kv[0][0]):])))
             if g == "P" and key in used]
     drawing.finish_legend = (t("finish.plan.legend"), rows) if rows else None
     tags = []                                           # (the rooms' tags: their codes under their area)
@@ -127,6 +127,8 @@ def finish_plan(doc, storey, title):
         tags.append((np.array(label_point(poly), dtype=float), info["name"], info["number"],
                      "{} — {}".format(area, extra) if extra else area))
     drawing.rooms = tags
+    from .finish_elevations import plan_marks       # (0.699) its rooms' interior elevations: their marks
+    drawing.kept_marks = plan_marks(doc, storey)
     return drawing
 
 

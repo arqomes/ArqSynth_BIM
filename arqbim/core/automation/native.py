@@ -421,6 +421,19 @@ _FLOWS = (
       "again, the sheets are not doubled: the plans are brought up to date."),
      "finishing", {"scope": _SCOPE},
      _by_scope("plantas_acabamentos", "doc.finish.plans", {})),
+    ("alcados_interiores", ("Alçados interiores", "Interior elevations"),
+     ("Faz, para cada compartimento acabado pela automação, um alçado de cada parede visto de dentro (A, B, C… "
+      "a começar pela que dá para sul), com os acabamentos pintados pela cor do seu código, os códigos (R paredes, "
+      "Rd rodapé) e as alturas onde mudam; numa folha do compartimento, com a tabela dos seus acabamentos. As "
+      "marcas dos alçados aparecem na planta de acabamentos. Correr outra vez não duplica as folhas: põe os "
+      "alçados em dia.",
+      "Makes, for each room finished by the automation, an elevation of each wall seen from inside (A, B, C… "
+      "starting with the one facing south), with the finishes coloured by their code, the codes (R walls, Rd "
+      "skirting) and the heights where they change; on a sheet of the room's, with its finishes table. The "
+      "elevations' marks show on the finish plan. Run again, the sheets are not doubled: the elevations are "
+      "brought up to date."),
+     "finishing", {"where": _WHERE},
+     _by_where("alcados_interiores", "doc.finish.elevations", {})),
     ("tirar_acabamentos", ("Tirar os acabamentos automáticos", "Remove the automatic finishes"),
      ("Tira os revestimentos que a automação aplicou. Os que alterou à mão ou trancou ficam.",
       "Takes away the finishes the automation applied. Those you changed by hand or locked stay."),

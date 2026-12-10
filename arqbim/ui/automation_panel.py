@@ -135,6 +135,10 @@ def step_words(step_run):
         if d.get("meets"):
             words += t("auto.data.finish_meets", n=d["meets"])
         return words
+    if command == "doc.finish.elevations":              # (0.699)
+        if not d.get("sheets") and not d.get("details") and not d.get("updated") and not d.get("removed"):
+            return t("auto.data.finish_elevations_same")
+        return t("auto.data.finish_elevations", n=len(d.get("sheets") or ()), k=len(d.get("details") or ()))
     if command == "doc.finish.tiling":                  # (0.698)
         return t("auto.data.tiling", n=d["compared"]) if d.get("compared") else t("auto.data.tiling_none")
     if command == "doc.finish.check":
@@ -377,6 +381,12 @@ def finish_lines(step_run):
                     lines.append(t("auto.data.finish_tiling_not_met", n=tiling["not_met"]))
                 if "layout_fallback" in room.get("notes", ()):
                     lines.append(t("auto.data.finish_layout_fallback"))
+    elif step_run.command == "doc.finish.elevations":       # (0.699) each room's walls
+        for name, letters in sorted((d.get("rooms") or {}).items()):
+            lines.append(t("auto.data.finish_elevations_room", room=name, letters=", ".join(letters)))
+        if d.get("updated") or d.get("removed"):
+            lines.append(t("auto.data.finish_elevations_updated", n=len(d.get("updated") or ()),
+                           k=len(d.get("removed") or ())))
     elif step_run.command == "doc.finish.tiling":           # (0.698) the alternatives side by side
         for room in d.get("rooms") or ():
             lines.append(t("auto.data.tiling_room", room=room.get("name") or "?", finish=room["finish_name"]))

@@ -813,6 +813,33 @@ def _plans_sheets(doc, p, context):
                 rooms={names.get(r, "?"): finish_plans.tag_words(groups) for r, groups in per_room.items()})
 
 
+# ---------------------------------------------------------------- the interior elevations (0.699)
+
+@command("doc.finish.elevations", ("Alçados interiores", "Interior elevations"), "finishing",
+         params={"rooms": _GUIDS, "storeys": _GUIDS, "selected": {"type": "boolean"},
+                 "paper": {"type": "string", "default": "A3", "maxLength": 8},
+                 "template": {"type": "string", "default": "full", "maxLength": 20}})
+def _elevations_sheets(doc, p, context):
+    """The interior elevations of each room AutoFinishing finished (these rooms, those of these storeys, or all):
+    an elevation of each wall, seen from inside (lettered A, B, C… from the one facing south), with its finishes
+    in their codes' colours, their codes, the heights where they change — on a sheet of the room's with its
+    finishes table; their marks on the room's finish plan. A sheet already there is not made again; elevations
+    already made are brought up to date. One undo step. Fails when no room was finished."""
+    from . import finish_elevations
+    from . import sheets as sheets_model
+    if p["paper"] not in sheets_model.PAPERS:
+        raise CommandError("invalid_params", "paper must be one of: {}".format(", ".join(sheets_model.PAPERS)))
+    if p["template"] not in sheets_model.TEMPLATES:
+        raise CommandError("invalid_params", "template must be one of: {}".format(", ".join(sheets_model.TEMPLATES)))
+    _facts, rooms = _asked(doc, p)
+    there = finish.existing(doc)
+    rooms = [r for r in rooms if there.get(r)]
+    made = finish_elevations.make(doc, rooms, p["paper"], p["template"]) if rooms else None
+    if not made or not made["rooms"]:
+        raise CommandError("precondition", t("finish.elev.none"))
+    return made
+
+
 # ---------------------------------------------------------------- clear
 
 @command("doc.finish.clear", ("Tirar os acabamentos automáticos", "Remove the automatic finishes"), "finishing",

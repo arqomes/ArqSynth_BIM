@@ -1280,6 +1280,8 @@ def detail_drawing(doc, uid, title):
                        and (a[0] != "text" or inside(a[4]))]
     out.levels = [(z, name) for z, name in out.levels if y0 <= z <= y1]
     out.marks, out.north, out.callouts = [], False, []
+    if getattr(base, "kept_marks", None):           # (0.699: a finish plan's interior elevations' marks, inside it)
+        out.marks = [m for m in base.kept_marks if inside(m.a)]
     out.title = title
     out.frame = (x0, y0, x1, y1)
     return out
@@ -1474,6 +1476,12 @@ def of_view(doc, kind, ref, title):
     if kind == "finish_map":                                        # (0.690: the finishes schedule)
         from .finish_plans import schedule
         return schedule(doc, title or None)
+    if kind == "finish_elevation":                                  # (0.699: a room's interior elevation)
+        from .finish_elevations import elevation as interior    # (not `elevation`: that name is this module's own)
+        return interior(doc, ref, title)
+    if str(kind).startswith("finish_room:"):                        # (0.699: a room's finishes table)
+        from .finish_elevations import room_table
+        return room_table(doc, kind.split(":", 1)[1], title or None)
     if kind == "openings":                                          # (the project's mapa de vãos, 0.293)
         from .openings_map import openings_map
         return openings_map(doc, title)

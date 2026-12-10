@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.699.0 — 2026-12-10
+
+- **AutoFinishing: alçados interiores.** Automação nova **«Alçados interiores»**: para cada compartimento acabado
+  pela automação, um alçado de cada parede visto de dentro. As paredes têm letras A, B, C…, a começar pela que dá
+  para sul. Cada alçado mostra:
+  - os acabamentos pintados pela cor do seu código;
+  - as etiquetas dos códigos (R paredes, Rd rodapé);
+  - as alturas onde os acabamentos mudam;
+  - as portas e as janelas.
+- Os alçados de cada compartimento ficam numa folha própria, com a tabela dos seus acabamentos (código,
+  acabamento, espessura, alçados onde está).
+- A planta de acabamentos passa a mostrar as marcas dos alçados.
+- Correr outra vez não duplica as folhas: põe os alçados em dia.
+- Corrigido: a planta de acabamentos (0.690) parava com um erro quando um compartimento tinha rodapé.
 ## 0.698.0 — 2026-12-10
 
 - **AutoFinishing: otimização da paginação.** A automação **«Aplicar acabamentos»** tem um campo novo,
