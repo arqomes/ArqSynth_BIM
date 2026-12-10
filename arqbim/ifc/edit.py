@@ -31,6 +31,7 @@ for _m in ("attribute", "geometry", "material", "pset", "root", "style", "type")
     importlib.import_module("ifcopenshell.api." + _m)
 api = ifcopenshell.api
 
+SWAPS = "MateriaisSubstituidos"         # (0.696) on the building: the materials replaced (edit.material_swaps)
 PARAM_PSET = "ArqSynth_Parametros"     # (0.77; until 0.76 "ArqBIM_Parametros": renamed when a file is opened)
 LEGACY_PARAM_PSET = "ArqBIM_Parametros"
 _CONNECTION = {"start": "ATSTART", "end": "ATEND", "path": "ATPATH"}
@@ -1756,6 +1757,11 @@ class EditMixin:
         material = next((m for m in self.file.by_type("IfcMaterial") if m.Name == old), None) if old else None
         if material is None:
             material = api.material.add_material(self.file, name=name, category=spec.category or None)
+        if material.Name != name:                          # (0.696) its own style follows its name
+            try:
+                self._material_style(material).Name = name
+            except StopIteration:
+                pass
         material.Name = name
         material.Category = spec.category or None
         self.set_material_colour(material, spec.color)
@@ -1774,6 +1780,89 @@ class EditMixin:
         pset = self.file.by_id(existing["id"]) if existing else api.pset.add_pset(self.file, product=material,
                                                                                     name=ms.PSET)
         api.pset.edit_pset(self.file, pset=pset, properties=ms.to_props(sheet), should_purge=True)
+
+    # ---------------------------------------------------------------- (0.696) materials replaced
+
+    def material_swaps(self):
+        """(0.696) The project's materials replaced by others: {old key: (new key, where)} — where "all" (every
+        element made from now on with it gets the new one) or "finishes" (only the Revestimentos). Kept on the
+        building (ArqSynth_Parametros «MateriaisSubstituidos»)."""
+        import json
+        from . import catalog
+        building = next(iter(self.file.by_type("IfcBuilding")), None)
+        raw = self._params(building).get(SWAPS) if building is not None else None
+        if not raw:
+            return {}
+        try:
+            found = json.loads(raw)
+        except (TypeError, ValueError):
+            return {}
+        out = {}
+        for old, value in (found.items() if isinstance(found, dict) else ()):
+            try:
+                new, where = value
+            except (TypeError, ValueError):
+                continue
+            if new in catalog.MATERIALS and where in ("all", "finishes") and new != old:
+                out[str(old)] = (str(new), str(where))
+        return out
+
+    def swapped(self, key, finishes=True):
+        """(0.696) The material a key stands for now in this project: the one it was replaced by (finishes False:
+        only a replacement in every element), else itself."""
+        if not key:
+            return key
+        found = self.material_swaps().get(key)
+        if found is None or (not finishes and found[1] != "all"):
+            return key
+        return found[0]
+
+    def set_material_swap(self, old, new, where):
+        """(0.696) `old` replaced by `new` from now on (where "all" | "finishes"); a replacement back to what it was
+        forgets it, and one that pointed at `old` points at `new`."""
+        import json
+        swaps = self.material_swaps()
+        if swaps.get(new, ("",))[0] == old:
+            swaps.pop(new)
+        for key, (to, scope) in list(swaps.items()):
+            if to == old:
+                swaps[key] = (new, scope)
+        if old != new:
+            swaps[old] = (new, where)
+        swaps = {k: v for k, v in swaps.items() if k != v[0]}
+        building = next(iter(self.file.by_type("IfcBuilding")), None)
+        if building is not None:
+            self._set_params(building, {SWAPS: json.dumps({k: list(v) for k, v in sorted(swaps.items())},
+                                                          ensure_ascii=False) if swaps else ""})
+
+    def replace_material_refs(self, old, new):
+        """(0.696) Every reference to the IfcMaterial `old` made to `new`: the layers, constituents and profiles of
+        every set (the types' and the elements'), the materials associated straight, and the shapes styled with its
+        surface style. Returns how many references changed."""
+        f, n = self.file, 0
+        for cls, attr in (("IfcMaterialLayer", "Material"), ("IfcMaterialConstituent", "Material"),
+                          ("IfcMaterialProfile", "Material")):
+            for item in f.by_type(cls):
+                if getattr(item, attr, None) == old:
+                    setattr(item, attr, new)
+                    n += 1
+        for rel in f.by_type("IfcRelAssociatesMaterial"):
+            if rel.RelatingMaterial == old:
+                rel.RelatingMaterial = new
+                n += 1
+        try:                                            # (their own styles: model._material made them)
+            was, now = self._material_style(old), self._material_style(new)
+        except StopIteration:
+            was = now = None
+        if was is not None and now is not None:
+            for item in f.by_type("IfcStyledItem"):
+                if item.Item is None:                   # (a material's own style: not a shape's)
+                    continue
+                kept = list(item.Styles or ())
+                if was in kept:
+                    item.Styles = [now if s == was else s for s in kept]
+                    n += 1
+        return n
 
     def material_sheet(self, name):
         """(0.695) The technical sheet of the project's material of that name (() when it has none)."""

@@ -1122,6 +1122,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
     # ------------------------------------------------------------ catalogue types
 
     def _material(self, key, lang):
+        key = self.swapped(key, finishes=False)            # (0.696: replaced in every element of this project)
         spec = catalog.MATERIALS[key]
         name = spec.name_pt if lang == "pt" else spec.name_en
         for m in self.file.by_type("IfcMaterial"):

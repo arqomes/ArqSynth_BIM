@@ -19,6 +19,8 @@ janela flutuante nesse caso»). Two tabs, as 3D modelling programs' Materials pa
     metallic, height, ambient occlusion, opacity, emission — and how they lie on the faces (their size in metres,
     turned, shifted);
   - «Dados»: its density and thermal conductivity (IFC4's Pset_MaterialCommon / Pset_MaterialThermal);
+  - (0.696) «Substituir…» (beside Repor / Aplicar): this material replaced by another of the project, in every
+    element or in the finishes only (model/finish_commands «doc.material.replace»);
   - (0.695) «Ficha técnica»: its technical sheet (core/finish/material_sheet) — generic or a product, maker,
     reference, unit and unit price, yield and coats, its classes, how it is laid and kept, the source of the data.
     Each field empty is not defined: nothing is filled in for the architect.
@@ -121,6 +123,39 @@ def _number(text):
 
 def _text(value):
     return "" if value is None else ("{:g}".format(value)).replace(".", decimal_sep())
+
+
+class _ReplaceDialog(QtWidgets.QDialog):
+    """(0.696) «Substituir «X» por: [material] · Onde: [todo o projeto / só os revestimentos]»."""
+
+    def __init__(self, parent, material):
+        super().__init__(parent)
+        self.setWindowTitle(t("matswap.title"))
+        col = QtWidgets.QVBoxLayout(self)
+        col.addWidget(QtWidgets.QLabel(t("matswap.by", name=_name(material))))
+        self.choice = QtWidgets.QComboBox()
+        others = sorted((o for o in catalog.MATERIALS.values() if o.key != material.key), key=lambda o: _name(o).lower())
+        for o in others:
+            kind = ms.as_dict(o.sheet).get("kind")
+            label = t("matswap.kind", name=_name(o), kind=t("matsheet.kind." + kind)) if kind else _name(o)
+            self.choice.addItem(label, o.key)
+        col.addWidget(self.choice)
+        col.addWidget(QtWidgets.QLabel(t("matswap.where")))
+        self.where = QtWidgets.QComboBox()
+        for key in ("all", "finishes"):
+            self.where.addItem(t("matswap.where." + key), key)
+        col.addWidget(self.where)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok
+                                             | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        col.addWidget(buttons)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setEnabled(bool(others))
+
+    def ask(self):
+        if self.exec() != QtWidgets.QDialog.DialogCode.Accepted or self.choice.currentData() is None:
+            return None
+        return self.choice.currentData(), self.where.currentData()
 
 
 def _choice_name(key, value):
@@ -829,7 +864,8 @@ class MaterialEditor(QtWidgets.QWidget):
             g.addWidget(label, k, 0)
             g.addWidget(w, k, 1)
             self.sheet_fields[f.key] = w
-        g.setColumnStretch(1, 1)
+        g.setColumnStretch(0, 1)                         # (half and half: the names fold, the fields show their
+        g.setColumnStretch(1, 1)                         # «Não definida»)
         form.addWidget(sheet)
         self.sheet_section = sheet
         form.addStretch(1)
@@ -837,6 +873,10 @@ class MaterialEditor(QtWidgets.QWidget):
         col.addWidget(scroll, 1)
         self.edit_scroll = scroll
         bottom = QtWidgets.QHBoxLayout()
+        self.replace = QtWidgets.QPushButton(t("matswap.button"))           # (0.696)
+        self.replace.setToolTip(t("matswap.button_tip"))
+        self.replace.clicked.connect(lambda: self.replace_material())
+        bottom.addWidget(self.replace)
         self.revert = QtWidgets.QPushButton(t("matp.revert"))
         self.revert.setToolTip(t("tip.matp.revert"))
         self.apply = QtWidgets.QPushButton(t("types.apply"))
@@ -1475,6 +1515,31 @@ class MaterialEditor(QtWidgets.QWidget):
         p.setPen(QtGui.QPen(QtGui.QColor("#9aa3ad"), 1.0))
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
         p.drawRect(QtCore.QRectF(0.5, 0.5, w - 1, h - 1))
+
+    def replace_material(self, new=None, where=None):
+        """(0.696) The material shown replaced by another of the project (new, where given: no window — as the
+        tests and the automations do), in one undo step; what was done said under the name. Returns the result's
+        data, or None (cancelled, nothing shown)."""
+        from ..model import commands
+        m = self.current
+        if m is None:
+            return None
+        if new is None or where is None:
+            asked = _ReplaceDialog(self, m).ask()
+            if asked is None:
+                return None
+            new, where = asked
+        result = commands.run(self.doc, "doc.material.replace", {"old": m.key, "new": new, "where": where})
+        if not result.ok:
+            self.used.setText(result.message)
+            return None
+        from . import automation_panel
+        d = result.data
+        import types
+        words = t("matswap.title") + automation_panel.step_words(
+            types.SimpleNamespace(data=d, command="doc.material.replace", created=[], removed=[]))
+        self.used.setText("\n".join([words] + automation_panel.matswap_lines(d)))
+        return d
 
     def _show_sheet(self, sheet):
         """(0.695) The technical sheet in its fields (a field not defined: empty)."""

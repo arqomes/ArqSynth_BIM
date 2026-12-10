@@ -370,10 +370,9 @@ def _check(doc, p, context):
     sheets, used = _sheets(doc), {}                     # (0.695) the materials of these finishes with no sheet
     for guid in rooms:
         for m in there.get(guid, []):
-            fin = cf.finish(m.finish)
-            if fin is not None:
-                used.setdefault(fin.material, []).append(m.guid)
-            for material, _depth in doc.ifc.tiled_params(m.guid).get("under") or ():
+            params = doc.ifc.tiled_params(m.guid)             # (0.696: the material it has now)
+            used.setdefault(params["material"], []).append(m.guid)
+            for material, _depth in params.get("under") or ():
                 used.setdefault(material, []).append(m.guid)
     for material, guids in sorted(used.items()):
         if material not in sheets:
@@ -434,9 +433,9 @@ def _quantities(doc, p, context):
             role = m.stamp.get("role") or ""
             for key, into in (((role, m.finish), rows), (m.finish, totals)):
                 row = into.setdefault(key, dict({k: 0.0 for k in _SUMS}, **{k: 0 for k in _COUNTS}))
+                material = doc.ifc.tiled_params(m.guid)["material"]     # (0.696: a replaced one: the new)
                 row.update(finish=m.finish, finish_name=finish.finish_name(m.finish), seamless=seamless,
-                           material=fin.material if fin is not None else "",
-                           material_name=_material_name(fin.material) if fin is not None else "")
+                           material=material, material_name=_material_name(material))
                 if into is rows:
                     row["role"] = role
                 row["coverings"] += 1
@@ -484,6 +483,143 @@ def _quantities(doc, p, context):
             "cost": sum(r["cost"]["cost"] for r in priced) if priced else None,
             "cost_rows": len(priced), "unpriced": [r["material_name"] for r in total_rows + layers
                                                    if r["cost"]["cost"] is None]}
+
+
+# ---------------------------------------------------------------- replacing a material (0.696)
+
+_MATERIAL = {"type": "string", "maxLength": 120}
+_COVERING_KEYS = (("Material", "material"), ("MaterialCama", "bed_material"), ("Junta", "grout"))
+
+
+def material_key(text):
+    """A material of the project by its key or its name (either language, case and spaces ignored); None."""
+    from ..ifc import catalog
+    text = " ".join(str(text or "").split())
+    if text in catalog.MATERIALS:
+        return text
+    low = text.lower()
+    return next((k for k, m in catalog.MATERIALS.items()
+                 if low and low in (" ".join((m.name_pt or "").split()).lower(),
+                                    " ".join((m.name_en or "").split()).lower())), None)
+
+
+def _coverings(ifc):
+    from ..ifc.tiled_coverings import KIND
+    return [e.GlobalId for e in ifc.file.by_type("IfcCovering") if ifc._params(e).get("Elemento") == KIND]
+
+
+def _covering_change(ifc, guid, old, new):
+    """What set_tiled_covering is given to make a Revestimento's `old` material `new` ({} : it has none of it)."""
+    params = ifc.tiled_params(guid)
+    out = {}
+    for _raw, key in _COVERING_KEYS:
+        if params.get(key) == old:
+            out[key] = new
+    under = params.get("under") or []
+    if any(m == old for m, _t in under):
+        out["under"] = [(new if m == old else m, t) for m, t in under]
+    return out
+
+
+def _sheet_kind(key):
+    from ..ifc import catalog
+    m = catalog.MATERIALS.get(key)
+    return ms.as_dict(getattr(m, "sheet", ())).get("kind") if m is not None else None
+
+
+def _replace_plan(doc, p):
+    """(old, new, where, [covering GlobalId], [other element GlobalId], remember) — or a CommandError."""
+    import ifcopenshell.util.element
+    from . import project_types
+    from ..ifc import catalog
+    old, new = material_key(p.get("old")), material_key(p.get("new"))
+    for asked, found in ((p.get("old"), old), (p.get("new"), new)):
+        if found is None:
+            raise CommandError("invalid_params", t("matswap.err.unknown", name=asked or "?"))
+    if old == new:
+        raise CommandError("invalid_params", t("matswap.err.same", name=_material_name(old)))
+    where = p.get("where") or "all"
+    only = None
+    if p.get("rooms") or p.get("selected"):            # (the Revestimentos of these rooms, or these Revestimentos)
+        if not p.get("rooms"):
+            raise CommandError("precondition", t("matswap.need_selection"))
+        only = set()
+        there = finish.existing(doc)
+        for guid in p["rooms"]:
+            e = doc.ifc.by_guid(guid)
+            if e is not None and e.is_a("IfcCovering"):
+                only.add(guid)
+            only.update(m.guid for m in there.get(guid, []))
+        where = "finishes"
+    coverings = [g for g in _coverings(doc.ifc) if (only is None or g in only)
+                 and _covering_change(doc.ifc, g, old, new)]
+    others = []
+    if where == "all" and only is None:
+        found = project_types.find_material(doc.ifc, catalog.MATERIALS[old])
+        if found is not None:
+            skip = set(coverings)
+            others = sorted({e.GlobalId for e in ifcopenshell.util.element.get_elements_by_material(
+                doc.ifc.file, found) if getattr(e, "GlobalId", None) in doc.objects and e.GlobalId not in skip})
+    return old, new, where, coverings, others, only is None
+
+
+def _replace_summary(doc, old, new, where, coverings, others, remember):
+    notes = []
+    kind = _sheet_kind(new)
+    if kind is None:
+        notes.append("new_unspecified")
+    elif kind == "generico":
+        notes.append("new_generic")
+    return {"old": old, "old_name": _material_name(old), "new": new, "new_name": _material_name(new),
+            "where": where, "coverings": len(coverings), "elements": len(others), "remembered": remember,
+            "changed": list(coverings) + list(others), "notes": notes}
+
+
+def _replace_preview(doc, p):
+    old, new, where, coverings, others, remember = _replace_plan(doc, p)
+    return dict(_replace_summary(doc, old, new, where, coverings, others, remember),
+                would_change=bool(coverings or others or (remember and doc.ifc.material_swaps().get(old) !=
+                                                          (new, where))))
+
+
+@command("doc.material.replace", ("Substituir materiais", "Replace materials"), "finishing",
+         preview=_replace_preview, required=("old", "new"),
+         params={"old": _MATERIAL, "new": _MATERIAL,
+                 "where": {"type": "string", "enum": ["all", "finishes"], "default": "all"},
+                 "rooms": _GUIDS, "selected": {"type": "boolean"}})
+def _replace(doc, p, context):
+    """A material of the project replaced by another (by key or name) — a generic one of the study by a product,
+    for instance: where "all", in every element that has it (the layers of the types and of the elements, the
+    Revestimentos, the shapes' colours) and in every one made from now on; "finishes", in the Revestimentos only
+    (those there and those AutoFinishing makes from now on); rooms (or Revestimentos) given, in theirs only, now
+    only. The quantities, the costs and the checks then read the new one's sheet. One undo step; nothing to do: no
+    step. The old material stays in the project (the Materials panel can remove it once nothing uses it)."""
+    from .document import IfcCommand
+    from ..ifc import catalog
+    from . import project_types
+    old, new, where, coverings, others, remember = _replace_plan(doc, p)
+    swap_now = remember and doc.ifc.material_swaps().get(old) != (new, where)
+    out = _replace_summary(doc, old, new, where, coverings, others, remember)
+    if not coverings and not others and not swap_now:
+        out["changed"] = []
+        return dict(out, nothing=True)
+    language = lang()
+    changes = {g: _covering_change(doc.ifc, g, old, new) for g in coverings}
+
+    def action(ifc):
+        if remember:
+            ifc.set_material_swap(old, new, where)
+        for guid, change in changes.items():
+            ifc.set_tiled_covering(guid, lang=language, **change)
+        if remember and where == "all":                 # (the types too, those with no element yet)
+            was = project_types.find_material(ifc, catalog.MATERIALS[old])
+            if was is not None:
+                ifc.replace_material_refs(was, ifc._material(new, language))
+        if others:
+            ifc.fill_ifc_data(list(others))                 # (their U and the like, from the new one's data)
+
+    doc.execute(IfcCommand(t("matswap.cmd"), action, changed=list(coverings) + list(others)))
+    return out
 
 
 # ---------------------------------------------------------------- the finish plans (0.690)

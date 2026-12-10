@@ -347,6 +347,30 @@ como qualquer outra alteração do material.
 **«Verificar os acabamentos»** diz, como informação, cada material dos acabamentos (e das camadas) que **não tem
 ficha técnica**.
 
+### 4.9. Substituir materiais (0.696, pedido §2 e §4)
+
+No estudo prévio usa-se um material **genérico** («Tinta branca»); mais tarde escolhe-se o **produto**. Para trocar
+um pelo outro: **Materiais ▸ Editar** (com o material genérico escolhido) **▸ Substituir…**, escolher o produto e
+onde:
+
+- **Em todo o projeto (e no que se fizer depois)**: todas as camadas dos tipos e dos elementos (paredes, lajes…),
+  os revestimentos e as cores das formas passam ao novo; o que se fizer depois com o material antigo (uma parede
+  nova do mesmo tipo, um acabamento) já usa o novo.
+- **Só nos revestimentos (e nos que se fizerem depois)**: os revestimentos que existem e os que o AutoFinishing
+  fizer depois; as paredes e os outros elementos ficam.
+
+Também é uma automação do grupo AutoFinishing, **«Substituir materiais»** (comando `doc.material.replace`, por
+chave ou por nome do material), com uma terceira escolha: **nos compartimentos selecionados** (só agora, sem ficar
+guardada).
+
+O que depende do material acompanha: as camadas e a cor de cada revestimento, as **quantidades e o custo** (passam
+a ler a ficha técnica do novo), a verificação (deixa de pedir a ficha do antigo), a transmissão térmica dos
+elementos (pelos dados do novo). Os acabamentos **não** ficam «desatualizados»: o perfil continua o mesmo.
+
+A troca fica guardada no projeto (no edifício, `ArqSynth_Parametros` «MateriaisSubstituidos»). Trocar de volta
+esquece-a; uma troca que apontava para o material antigo passa a apontar para o novo. O material antigo **fica no
+projeto** (o painel Materiais pode apagá-lo quando nada o usar). Um passo de desfazer; pedido outra vez, nada muda.
+
 ---
 
 ## 5. Comandos
@@ -387,7 +411,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Ficha técnica dos materiais com as propriedades do pedido §4, genérico / produto: **testada (0.695.0)**. Substituir um material genérico por um produto e sistemas multicamada além de cama + peça: planeados |
+| 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Ficha técnica dos materiais com as propriedades do pedido §4, genérico / produto: **testada (0.695.0)**. Substituir um material genérico por um produto: **testada (0.696.0)**. Sistemas multicamada além de cama + peça: planeados |
 | 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). Tetos falsos, editor gráfico de zonas: planeados |
 | 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Camadas por baixo (impermeabilização da zona de duche e do pavimento): **testadas (0.689.0)**, como especificação do perfil |
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
@@ -438,6 +462,16 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.696.0 — substituir materiais: Testado.** Trocas guardadas (esquecer ao voltar, encadear sem voltas); a tinta
+de uma casa de banho trocada por um produto só nos revestimentos (camadas e cor do novo, nenhum com o antigo,
+quantidades com os litros e o custo da ficha do novo, a verificação sem pedir a ficha, nada «desatualizado»;
+outra vez sem passo; Ctrl+Z repõe); acabamentos feitos depois já com o novo; em todo o projeto (as paredes e uma
+parede nova do mesmo tipo com o bloco novo, o antigo sem elementos); só no compartimento selecionado (não
+guardada); ensaio e erros (material desconhecido, o mesmo, sem seleção); material renomeado no painel (a cor
+encontrada no próprio material); botão do painel e automação. Janela real: botão **Substituir…**, janela
+preenchida, revestimentos com o produto, custo, desfazer (`696_substituir_janela.png`,
+`696_material_substituido.png`).
 
 **0.695.0 — ficha técnica dos materiais: Testado.** Núcleo (`core/finish/material_sheet.py`): nada definido de
 origem (nem nos materiais do catálogo), valores verificados (número, lista, texto longo, campo desconhecido),
@@ -527,8 +561,12 @@ Na 0.684.0:
   embalagens.
 - **Ficha técnica** (0.695): os valores são os que o arquiteto escreve — o programa não os confirma nem os compara
   com a regulamentação (por exemplo, a classe de escorregamento de uma instalação sanitária). O custo é uma
-  estimativa por preço unitário. Substituir um material genérico por um produto em todos os acabamentos de uma vez
-  («Substituir materiais», pedido §2): ainda não — muda-se o material no painel, que é o mesmo em todos os sítios.
+  estimativa por preço unitário.
+- **Substituir materiais** (0.696): em todo o projeto, troca as referências ao material no IFC (camadas,
+  constituintes, perfis, associações, cores das formas). Elementos que guardam o material nos seus próprios
+  parâmetros e se refazem a partir deles (painéis perfurados, módulos 3D) só o tomam quando forem refeitos — os
+  revestimentos são refeitos logo. Os nomes dos conjuntos de camadas antigos (por exemplo «Bloco 15 mm») não são
+  renomeados.
 - **Modo conceptual** (perfil atribuído na aba Concepção): planeado (§8).
 - **Plantas de acabamentos** (0.690): só nas folhas (papel, PDF, imagem) — na vista de planta do ecrã não há o
   modo «acabamentos». A cor é a do pavimento; as paredes e o teto vão por código. Sem alçados interiores. Os

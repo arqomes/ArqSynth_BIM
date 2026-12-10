@@ -512,12 +512,14 @@ class TiledCoveringMixin:
             under = [(str(m), float(t)) for m, t in json.loads(p.get("Camadas") or "[]")]
         except (ValueError, TypeError):
             under = []
-        return {"finish": p.get("Acabamento") or fin.key, "layout": tl.layout(layout), "under": under,
-                "material": p.get("Material") or fin.material,
+        swap = self.swapped                               # (0.696) a material replaced in this project: the new one
+        return {"finish": p.get("Acabamento") or fin.key, "layout": tl.layout(layout),
+                "under": [(swap(m), t) for m, t in under],
+                "material": swap(p.get("Material") or fin.material),
                 "thickness": float(p.get("Espessura") if p.get("Espessura") is not None else fin.thickness),
                 "bed": float(p.get("Cama") if p.get("Cama") is not None else fin.bed),
-                "bed_material": p.get("MaterialCama") or fin.bed_material,
-                "grout": p.get("Junta") if p.get("Junta") is not None else fin.grout,
+                "bed_material": swap(p.get("MaterialCama") or fin.bed_material),
+                "grout": swap(p.get("Junta") if p.get("Junta") is not None else fin.grout),
                 "recess": float(p.get("Recuo") if p.get("Recuo") is not None else fin.recess),
                 "source": p.get("Origem") or ""}
 
@@ -873,7 +875,7 @@ class TiledCoveringMixin:
             lift += depth
         groups = {}                                      # (0.566: each material its own item — bands, mix, picks)
         for pc, m in zip(result.pieces, mats):
-            groups.setdefault(m or p["material"], []).append((pc.points, pc.holes))
+            groups.setdefault(self.swapped(m) or p["material"], []).append((pc.points, pc.holes))
         for key, polys in groups.items():
             verts, tris = solid(polys, lift + bed, lift + bed + t, pieces=True)
             item(verts, tris, key)

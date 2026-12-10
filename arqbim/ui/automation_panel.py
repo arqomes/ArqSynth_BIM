@@ -139,6 +139,11 @@ def step_words(step_run):
         if not d.get("counted"):
             return t("auto.data.finish_quantities_none")
         return t("auto.data.finish_quantities", a=_number(d.get("net", 0.0)), n=d.get("coverings", 0))
+    if command == "doc.material.replace":              # (0.696)
+        if d.get("nothing"):
+            return t("auto.data.matswap_nothing", old=d.get("old_name", ""), new=d.get("new_name", ""))
+        return t("auto.data.matswap", old=d.get("old_name", ""), new=d.get("new_name", ""),
+                 coverings=d.get("coverings", 0), elements=d.get("elements", 0))
     if command == "doc.finish.clear":
         words = t("auto.data.finish_cleared", n=d.get("objects", 0))
         if d.get("kept_changed"):
@@ -377,6 +382,8 @@ def finish_lines(step_run):
         if d.get("cost") is not None:                   # (0.695) the estimated cost, from the sheets' prices
             lines.append(t("auto.data.finish_q_cost_total", cost=_number(d["cost"], 2), n=d["cost_rows"],
                            missing=len(d.get("unpriced") or ())))
+    elif step_run.command == "doc.material.replace":        # (0.696) what follows from it
+        lines += matswap_lines(d)
     elif step_run.command == "doc.finish.plans":            # (0.690) the sheets made, and the codes
         if d.get("sheets"):
             lines.append(t("auto.data.finish_plans", n=len(d["sheets"]), names=", ".join(d["sheets"])))
@@ -385,6 +392,17 @@ def finish_lines(step_run):
         for row in d.get("codes") or ():
             lines.append(t("auto.data.finish_plans_codes", code=row["code"], finish=row["finish_name"],
                            rooms=", ".join(row["rooms"])))
+    return lines
+
+
+def matswap_lines(d):
+    """(0.696) A material replaced: what follows from it, in words."""
+    lines = []
+    if d.get("remembered"):
+        key = "auto.data.matswap_remembered_all" if d.get("where") == "all" else "auto.data.matswap_remembered"
+        lines.append(t(key, old=d.get("old_name", ""), new=d.get("new_name", "")))
+    for note in d.get("notes") or ():
+        lines.append(t("auto.data.matswap_" + note, new=d.get("new_name", "")))
     return lines
 
 

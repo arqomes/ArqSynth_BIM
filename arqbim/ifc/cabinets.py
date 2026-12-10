@@ -90,7 +90,15 @@ class CabinetMixin:
             "NominalHeight": (c.top - (c.elevation if c.kind == "wall" else 0.0)) * u, "IsBuiltIn": True})
 
     def _material_style(self, material):
-        """(0.243) The surface style a material was made with (model._material: its own name)."""
+        """(0.243) The surface style a material was made with (model._material: its own name). (0.696) First the
+        style the material itself carries — a material of the project renamed in the Materials panel keeps its
+        style under the name it was made with."""
+        for rep in getattr(material, "HasRepresentation", None) or ():
+            for representation in rep.Representations or ():
+                for item in representation.Items or ():
+                    for style in getattr(item, "Styles", None) or ():
+                        if style.is_a("IfcSurfaceStyle"):
+                            return style
         return next(s for s in self.file.by_type("IfcSurfaceStyle") if s.Name == material.Name)
 
     def _cabinet_material(self, element, c, lang):

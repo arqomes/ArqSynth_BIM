@@ -2172,7 +2172,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    zona de duche, camadas do arquiteto no ficheiro, ditas como especificação), ~~plantas de acabamentos~~ (0.690.0:
    folha por piso com os compartimentos pela cor do pavimento, códigos P/Rd/R/T e legenda, mapa de acabamentos),
    ~~ficha técnica dos materiais~~ (0.695.0: propriedades do pedido §4, todas «não definida» de origem; consumo
-   pelo rendimento e custo estimado pelo preço nas quantidades), substituir um material genérico por um produto,
+   pelo rendimento e custo estimado pelo preço nas quantidades), ~~substituir um material genérico por um
+   produto~~ (0.696.0: em todo o projeto ou só nos revestimentos, guardado para o que se fizer depois),
    outros compartimentos (com perfis só quando a função é conhecida), sistemas
    multicamada especificados, documentação (alçados interiores), modo conceptual. Não se dá
    por concluído só por mudar a cor ou a textura de uma superfície.

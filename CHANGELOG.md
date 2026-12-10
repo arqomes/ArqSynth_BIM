@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.696.0 — 2026-12-10
+
+- **AutoFinishing: substituir materiais.** No painel **Materiais ▸ Editar** há um botão novo, **Substituir…**:
+  troca o material escolhido — por exemplo a tinta genérica do estudo prévio — por outro do projeto, como o
+  produto escolhido com a sua ficha técnica.
+  - **Em todo o projeto**: paredes, lajes, revestimentos e cores passam ao novo, e o que se fizer depois com o
+    antigo já usa o novo. **Só nos revestimentos**: os acabamentos que existem e os que se fizerem depois.
+  - O que depende do material acompanha: camadas e cor dos revestimentos, **quantidades e custo pela ficha do
+    novo**, verificação, transmissão térmica. Os acabamentos não ficam «desatualizados».
+  - Também como automação **«Substituir materiais»** (grupo AutoFinishing), que pode agir só nos compartimentos
+    selecionados.
+  - Um passo de desfazer; o material antigo fica no projeto até o apagar.
+- Corrigido: um material criado no painel Materiais e depois renomeado não podia ser usado num revestimento (a
+  cor era procurada pelo nome antigo).
+
 ## 0.695.0 — 2026-12-10
 
 - **AutoFinishing: ficha técnica dos materiais.** No painel **Materiais ▸ Editar** há uma secção nova, **Ficha

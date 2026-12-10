@@ -84,6 +84,19 @@ _FIN_BEHIND = {"type": "boolean", "default": False,
                "title": ("Atrás dos móveis", "Behind units"),
                "help": ("Revestir também por trás dos móveis encastrados e do frigorífico",
                         "Finish behind the fitted units and the fridge too")}
+# (0.696) «Substituir materiais»
+_SWAP_OLD = {"type": "string", "default": "", "maxLength": 120, "title": ("Material a substituir", "Material to replace"),
+             "help": ("O nome ou a chave de um material do projeto (por exemplo «Pintura branca»).",
+                      "The name or key of a material of the project (for instance «White paint»).")}
+_SWAP_NEW = {"type": "string", "default": "", "maxLength": 120, "title": ("Substituir por", "Replace by"),
+             "help": ("O material que fica no lugar dele — por exemplo o produto escolhido, com a sua ficha técnica.",
+                      "The material that takes its place — the product chosen, for instance, with its technical "
+                      "sheet.")}
+_SWAP_WHERE = {"type": "string", "enum": ["all", "finishes", "selection"], "default": "all",
+               "title": ("Onde", "Where"),
+               "labels": {"all": ("Em todo o projeto", "In the whole project"),
+                          "finishes": ("Só nos revestimentos", "In the finishes only"),
+                          "selection": ("Nos compartimentos selecionados", "In the selected rooms")}}
 _FIN_ABOUT = (" Os valores são predefinições do projeto, não exigências legais nem garantia de desempenho.",
               " The values are the project's defaults, not legal requirements nor a guarantee of performance.")
 
@@ -326,6 +339,24 @@ _FLOWS = (
       "and the estimated cost (not a bill of quantities). It changes nothing."),
      "finishing", {"where": _WHERE},
      _by_where("quantidades", "doc.finish.quantities", {})),
+    ("substituir_materiais", ("Substituir materiais", "Replace materials"),
+     ("Substitui um material por outro — por exemplo o genérico do estudo prévio pelo produto escolhido: em todo o "
+      "projeto (camadas dos tipos e dos elementos, revestimentos, cores) e no que se fizer depois, só nos "
+      "revestimentos, ou só nos compartimentos selecionados. As quantidades, o custo e a verificação passam a ler a "
+      "ficha técnica do novo. O material antigo fica no projeto. Ctrl+Z desfaz.",
+      "Replaces a material by another — the study's generic one by the product chosen, for instance: in the whole "
+      "project (the types' and the elements' layers, the finishes, the colours) and in what is made later, in the "
+      "finishes only, or in the selected rooms only. The quantities, the cost and the check then read the new one's "
+      "technical sheet. The old material stays in the project. Ctrl+Z undoes it."),
+     "finishing", {"old": _SWAP_OLD, "new": _SWAP_NEW, "where": _SWAP_WHERE},
+     [("substituir", "doc.material.replace", {"old": {"$input": "old"}, "new": {"$input": "new"}, "where": "all"},
+       {"when": {"input": "where", "op": "eq", "value": "all"}}),
+      ("substituir_revestimentos", "doc.material.replace",
+       {"old": {"$input": "old"}, "new": {"$input": "new"}, "where": "finishes"},
+       {"when": {"input": "where", "op": "eq", "value": "finishes"}}),
+      ("substituir_selecao", "doc.material.replace",
+       {"old": {"$input": "old"}, "new": {"$input": "new"}, "rooms": {"$context": "selection"}, "selected": True},
+       {"when": {"input": "where", "op": "eq", "value": "selection"}})]),
     ("plantas_acabamentos", ("Plantas de acabamentos", "Finish plans"),
      ("Faz, para cada piso com compartimentos acabados pela automação, a planta de acabamentos numa folha: os "
       "compartimentos pintados pela cor do pavimento, os códigos de cada um (P pavimento, Rd rodapé, R paredes, "

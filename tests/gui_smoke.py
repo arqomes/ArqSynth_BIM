@@ -30274,6 +30274,74 @@ def automation_finish_part(panel):
           and not (set(given) & unspecified) and sheet_.PSET and not left and fits and win.size() == size,
           "dados={} guardado={} sem_ficha={} desfeito={} cabe={} quantidades={!r}".format(
               given, kept, sorted(unspecified), not left, widths, counted[:500]))
+    # (0.696) «Substituir…»: a product made in Materials (its sheet: a price per litre and a yield), the study's
+    # paint replaced by it in the finishes by the button and its window; the finishes take its colour and layers,
+    # the quantities its litres and cost; Ctrl+Z as before
+    import ifcopenshell.util.element as element_util_
+    from arqbim.ui import material_editor as material_editor_
+    mark = doc.undo_mark()
+    win.edit_materials()
+    pump(300)
+    editor = win.materials_panel.editor
+    made_key = editor.new_material()
+    pump(200)
+    editor.select(made_key)
+    editor.tabs.setCurrentIndex(1)
+    editor.name.setText("Tinta Fábrica X")
+    editor.name.textEdited.emit("Tinta Fábrica X")
+    for field, value in {"kind": "produto", "price": "8", "unit": "l", "yield": "10", "yield_unit": "m2_l",
+                         "coats": "2"}.items():
+        w = editor.sheet_fields[field]
+        if isinstance(w, QtWidgets.QComboBox):
+            w.setCurrentIndex(w.findData(value))
+        else:
+            w.setText(value)
+            w.textEdited.emit(value)
+    product = editor.apply_changes()
+    pump(300)
+    old_paint = smooth["material"] if smooth else ""
+    editor.select(old_paint)
+    pump(200)
+    seen_ = {}
+
+    def answer():
+        box = QtWidgets.QApplication.activeModalWidget()
+        if isinstance(box, material_editor_._ReplaceDialog):
+            box.choice.setCurrentIndex(box.choice.findData(product))
+            box.where.setCurrentIndex(box.where.findData("finishes"))
+            pump(100)
+            seen_["window"] = box.choice.currentText()
+            if not os.environ.get("ARQBIM_GUI_NO_SHOTS"):
+                box.grab().save(os.path.join(OUT, "696_substituir_janela.png"))
+            box.accept()
+        else:
+            seen_["window"] = None
+            if box is not None:
+                box.reject()
+
+    QtCore.QTimer.singleShot(400, answer)
+    QtTest.QTest.mouseClick(editor.replace, Qt.MouseButton.LeftButton)
+    pump(800)
+    said_ = editor.used.text()
+    shot("696_material_substituido.png")
+    painted = [m.guid for ms_ in finish_model.existing(doc).values() for m in ms_
+               if doc.ifc.tiled_params(m.guid)["material"] == product]
+    layers_ = {layer.Material.Name for g in painted for layer in
+               element_util_.get_material(doc.ifc.by_guid(g), should_skip_usage=True).MaterialLayers}
+    rows_ = commands_.run(doc, "doc.finish.quantities", {}).data["totals"]
+    paint_row = next((r for r in rows_ if smooth and r["finish"] == smooth["finish"]), {})
+    while doc.undo_mark() > mark:
+        doc.undo()
+    pump(300)
+    back = not any(doc.ifc.tiled_params(m.guid)["material"] == product
+                   for ms_ in finish_model.existing(doc).values() for m in ms_) and doc.ifc.material_swaps() == {}
+    check("automacao_substituir_material",
+          bool(product) and bool(seen_.get("window")) and painted and "Tinta Fábrica X" in layers_
+          and paint_row.get("material") == product and (paint_row.get("cost") or {}).get("cost") is not None
+          and "Tinta Fábrica X" in said_ and back and win.size() == size,
+          "produto={} janela={!r} pintados={} camadas={} custo={} dito={!r} desfeito={}".format(
+              product, seen_.get("window"), len(painted), sorted(layers_), (paint_row.get("cost") or {}),
+              said_[:300], back))
     win.set_module("project")
     pump(300)
 
