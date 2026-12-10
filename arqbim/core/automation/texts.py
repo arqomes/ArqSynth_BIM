@@ -494,6 +494,53 @@ STRINGS = {
                                     "rendimento definido)",
                                     "{finish}: {net} m² — product quantity not known (the material has no yield "
                                     "defined)"),
+    "auto.data.finish_q_seamless_known": (
+        "{finish}: {net} m² — {amount} {unit} de produto ({coats} demão(s), pelo rendimento da ficha)",
+        "{finish}: {net} m² — {amount} {unit} of product ({coats} coat(s), by the sheet's yield)"),
+    "auto.data.finish_q_used": ("; {amount} {unit} ({coats} demão(s), pelo rendimento da ficha)",
+                                "; {amount} {unit} ({coats} coat(s), by the sheet's yield)"),
+    "auto.data.finish_q_cost": ("; custo estimado {cost} ({amount} {unit} ao preço da ficha)",
+                                "; estimated cost {cost} ({amount} {unit} at the sheet's price)"),
+    "auto.data.finish_q_cost_missing_price": ("; custo indeterminado (sem preço unitário na ficha do material)",
+                                              "; cost not known (no unit price in the material's sheet)"),
+    "auto.data.finish_q_cost_missing_unit": ("; custo indeterminado (a ficha não diz a unidade de medição)",
+                                             "; cost not known (the sheet does not say the unit of measurement)"),
+    "auto.data.finish_q_cost_missing_amount": (
+        "; custo indeterminado (a quantidade nessa unidade não é conhecida — falta o rendimento?)",
+        "; cost not known (the quantity in that unit is not known — is the yield missing?)"),
+    "auto.data.finish_q_cost_total": (
+        "Custo estimado: {cost} em {n} linha(s), com os preços das fichas dos materiais — não é um orçamento; "
+        "{missing} linha(s) sem custo",
+        "Estimated cost: {cost} over {n} row(s), with the prices of the materials' sheets — not a bill of "
+        "quantities; {missing} row(s) with no cost"),
+    "finish.issue.material_unspecified": (
+        "O material «{material}» não tem ficha técnica: fabricante, preço, rendimento e propriedades estão por "
+        "definir (painel Materiais ▸ Editar ▸ Ficha técnica).",
+        "The material «{material}» has no technical sheet: maker, price, yield and properties are not defined "
+        "(Materials panel ▸ Edit ▸ Technical sheet)."),
+    "matsheet.section": ("Ficha técnica", "Technical sheet"),
+    "matsheet.not_defined": ("Não definida", "Not defined"),
+    "matsheet.note": (
+        "O que não escrever fica por definir: o programa não inventa valores. As quantidades e o custo usam o "
+        "rendimento, a unidade e o preço daqui.",
+        "What you leave empty stays not defined: the program makes up no value. The quantities and the cost use "
+        "the yield, the unit and the price given here."),
+    "matsheet.err": ("Ficha técnica — «{field}»: {why}", "Technical sheet — «{field}»: {why}"),
+    "matsheet.err.number": ("escreva um número positivo", "write a positive number"),
+    "matsheet.err.choice": ("escolha um valor da lista", "choose a value of the list"),
+    "matsheet.err.long": ("texto demasiado comprido", "text too long"),
+    "matsheet.err.unknown": ("campo desconhecido", "unknown field"),
+    "matsheet.kind.generico": ("Genérico (estudo)", "Generic (study)"),
+    "matsheet.kind.produto": ("Produto comercial", "Commercial product"),
+    "matsheet.unit.m2": ("m²", "m²"),
+    "matsheet.unit.m": ("m", "m"),
+    "matsheet.unit.un": ("peça(s)", "piece(s)"),
+    "matsheet.unit.kg": ("kg", "kg"),
+    "matsheet.unit.l": ("l", "l"),
+    "matsheet.yield.m2_l": ("m² por litro", "m² per litre"),
+    "matsheet.yield.m2_kg": ("m² por kg", "m² per kg"),
+    "matsheet.yield.kg_m2": ("kg por m²", "kg per m²"),
+    "matsheet.yield.l_m2": ("litros por m²", "litres per m²"),
     "auto.data.finish_q_generic": ("cola e betume estimados por um valor genérico, não pelo rendimento de um produto",
                                    "glue and grout estimated by a generic figure, not a product's yield"),
     "auto.data.finish_cleared": (": {n} revestimento(s) tirado(s)", ": {n} finish(es) removed"),

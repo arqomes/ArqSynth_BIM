@@ -30213,6 +30213,67 @@ def automation_finish_part(panel):
           and finish_library.load() == {} and win.size() == size,
           "exportado={!r} importado={!r} pavimento={} dito={!r}".format(exported[:80], imported[:160], floors,
                                                                        said[:300]))
+    # (0.695) the materials' technical sheet: a seamless finish's material given a yield, 2 coats and a price per
+    # litre, a tiled one's a price per m², in Materiais ▸ Editar ▸ Ficha técnica; «Quantidades dos acabamentos» then
+    # says the litres and the estimated cost; the check no longer says those two have no sheet; undone after
+    from arqbim.core.finish import material_sheet as sheet_
+    from arqbim.model import commands as commands_
+    from arqbim.model import project_types as project_types_
+    rows = commands_.run(doc, "doc.finish.quantities", {}).data["totals"]
+    smooth = next((r for r in rows if r["seamless"]), None)
+    tiled = next((r for r in rows if not r["seamless"]), None)
+    mark = doc.undo_mark()
+    win.edit_materials()
+    pump(300)
+    editor = win.materials_panel.editor
+    given = {}
+    for row, values in ((smooth, {"yield": "10", "yield_unit": "m2_l", "coats": "2", "price": "8", "unit": "l",
+                                  "kind": "generico", "source": "Estudo prévio"}),
+                        (tiled, {"price": "20", "unit": "m2", "kind": "produto", "manufacturer": "Fábrica X"})):
+        if row is None:
+            continue
+        editor.select(row["material"])
+        editor.tabs.setCurrentIndex(1)
+        editor.sheet_section.head.setChecked(True)
+        pump(200)
+        for field, value in values.items():
+            w = editor.sheet_fields[field]
+            if isinstance(w, QtWidgets.QComboBox):
+                w.setCurrentIndex(w.findData(value))
+            else:
+                w.setText(value)
+                w.textEdited.emit(value)
+        given[row["material"]] = editor.apply_changes()
+        pump(200)
+    editor.edit_scroll.verticalScrollBar().setValue(editor.sheet_section.y())
+    editor.edit_scroll.horizontalScrollBar().setValue(0)
+    pump(300)
+    shot("695_ficha_tecnica.png")
+    widths = (editor.sheet_section.minimumSizeHint().width(), editor.edit_scroll.viewport().width())
+    fits = widths[0] <= widths[1]                       # (the names fold: the sheet fits the column)
+    kept = {k: dict(next((m.sheet for m in project_types_.materials(doc.ifc) if m.key == k), ()))
+            for k in given}
+    win.set_module("automation")
+    pump(300)
+    panel.choose("native:quantidades_acabamentos")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    counted = panel.result.toPlainText()
+    shot("695_quantidades_com_custo.png")
+    unspecified = {i["data"]["material"] for i in commands_.run(doc, "doc.finish.check", {}).data["issues"]
+                   if i["code"] == "material_unspecified"}
+    while doc.undo_mark() > mark:
+        doc.undo()
+    pump(300)
+    left = [k for k in given if any(m.key == k and m.sheet for m in project_types_.materials(doc.ifc))]
+    check("automacao_ficha_tecnica_dos_materiais",
+          smooth is not None and tiled is not None and all(given.values())
+          and kept.get(smooth["material"], {}).get("yield") == 10.0 and "demão" in counted
+          and "custo estimado" in counted.lower() and "Custo estimado" in counted
+          and not (set(given) & unspecified) and sheet_.PSET and not left and fits and win.size() == size,
+          "dados={} guardado={} sem_ficha={} desfeito={} cabe={} quantidades={!r}".format(
+              given, kept, sorted(unspecified), not left, widths, counted[:500]))
     win.set_module("project")
     pump(300)
 

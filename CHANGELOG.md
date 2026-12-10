@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.695.0 — 2026-12-10
+
+- **AutoFinishing: ficha técnica dos materiais.** No painel **Materiais ▸ Editar** há uma secção nova, **Ficha
+  técnica**: genérico (estudo) ou produto comercial, código, fabricante, referência comercial, descrição, unidade
+  de medição, preço unitário, rendimento e a sua unidade, demãos, resistência à humidade, à abrasão e ao
+  escorregamento, reação ao fogo, características acústicas, resistência térmica, instalação, manutenção,
+  documentação técnica e **fonte das propriedades**.
+  - Todos os campos começam **«Não definida»**: o programa não inventa valores, nem para os materiais do
+    catálogo.
+  - A ficha fica no ficheiro IFC junto do material; desfaz-se com Ctrl+Z como as outras alterações.
+  - **Quantidades dos acabamentos** usa a ficha: com rendimento (e demãos), os **litros ou kg** de tinta e de
+    tela; com preço unitário e unidade, o **custo estimado** de cada linha e o total. O que a ficha não diz fica
+    «indeterminado», com o que falta. O custo **não é um orçamento** (sem quebras, embalagens, mão de obra nem
+    IVA).
+  - **Verificar os acabamentos** diz que materiais dos acabamentos ainda não têm ficha técnica.
+
 ## 0.694.0 — 2026-12-10
 
 - **AutoStructure: aberturas das escadas e dos elevadores nas lajes.** As lajes geradas passam a ser **abertas**

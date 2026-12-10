@@ -353,19 +353,30 @@ def finish_lines(step_run):
     elif step_run.command == "doc.finish.quantities":
         for row in d.get("totals") or ():
             if row["seamless"]:
-                lines.append(t("auto.data.finish_q_seamless", finish=row["finish_name"], net=_number(row["net"], 2)))
+                if row.get("consumption"):              # (0.695: by the yield of its sheet)
+                    words = t("auto.data.finish_q_seamless_known", finish=row["finish_name"],
+                              net=_number(row["net"], 2), **_used(row["consumption"]))
+                else:
+                    words = t("auto.data.finish_q_seamless", finish=row["finish_name"], net=_number(row["net"], 2))
+                lines.append(words + _cost_words(row))
                 continue
             words = t("auto.data.finish_q_row", finish=row["finish_name"], net=_number(row["net"], 2),
                       gross=_number(row["gross"], 2), buy=_number(row["buy"] or 0.0, 2), pieces=row["pieces"] or 0,
                       cut=row["cut"] or 0)
             if row.get("length"):
                 words += t("auto.data.finish_q_length", length=_number(row["length"], 2))
-            lines.append(words)
+            lines.append(words + _cost_words(row))
         for row in d.get("layers") or ():                # (0.689) the layers under them
-            lines.append(t("auto.data.finish_layer_total", name=row["material_name"],
-                           mm=_number(row["thickness"] * 1000.0, 1), area=_number(row["area"], 2)))
+            words = t("auto.data.finish_layer_total", name=row["material_name"],
+                      mm=_number(row["thickness"] * 1000.0, 1), area=_number(row["area"], 2))
+            if row.get("consumption"):
+                words += t("auto.data.finish_q_used", **_used(row["consumption"]))
+            lines.append(words + _cost_words(row))
         if "generic_figures" in (d.get("notes") or ()):
             lines.append(t("auto.data.finish_q_generic"))
+        if d.get("cost") is not None:                   # (0.695) the estimated cost, from the sheets' prices
+            lines.append(t("auto.data.finish_q_cost_total", cost=_number(d["cost"], 2), n=d["cost_rows"],
+                           missing=len(d.get("unpriced") or ())))
     elif step_run.command == "doc.finish.plans":            # (0.690) the sheets made, and the codes
         if d.get("sheets"):
             lines.append(t("auto.data.finish_plans", n=len(d["sheets"]), names=", ".join(d["sheets"])))
@@ -375,6 +386,22 @@ def finish_lines(step_run):
             lines.append(t("auto.data.finish_plans_codes", code=row["code"], finish=row["finish_name"],
                            rooms=", ".join(row["rooms"])))
     return lines
+
+
+def _used(consumption):
+    """(0.695) A product consumed, as the words take it."""
+    unit = consumption["unit"]
+    return {"amount": _number(consumption["amount"], 2), "unit": "l" if unit == "l" else "kg",
+            "coats": consumption["coats"]}
+
+
+def _cost_words(row):
+    """(0.695) «; custo estimado …» or «; sem preço» — what the sheet of its material says of its cost."""
+    cost = row.get("cost") or {}
+    if cost.get("cost") is not None:
+        return t("auto.data.finish_q_cost", cost=_number(cost["cost"], 2), amount=_number(cost["amount"], 2),
+                 unit=t("matsheet.unit." + cost["unit"]))
+    return t("auto.data.finish_q_cost_missing_" + (cost.get("missing") or "price"))
 
 
 def finish_import_words(path):

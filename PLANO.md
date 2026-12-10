@@ -2171,6 +2171,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    pavimento contínuo no piso), ~~impermeabilização e outras camadas~~ (0.689.0: tela de 2 mm no pavimento e na
    zona de duche, camadas do arquiteto no ficheiro, ditas como especificação), ~~plantas de acabamentos~~ (0.690.0:
    folha por piso com os compartimentos pela cor do pavimento, códigos P/Rd/R/T e legenda, mapa de acabamentos),
+   ~~ficha técnica dos materiais~~ (0.695.0: propriedades do pedido §4, todas «não definida» de origem; consumo
+   pelo rendimento e custo estimado pelo preço nas quantidades), substituir um material genérico por um produto,
    outros compartimentos (com perfis só quando a função é conhecida), sistemas
    multicamada especificados, documentação (alçados interiores), modo conceptual. Não se dá
    por concluído só por mudar a cor ou a textura de uma superfície.

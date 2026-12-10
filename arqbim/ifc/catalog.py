@@ -33,6 +33,9 @@ class MaterialSpec:
     finish: str = ""
     # (0.468) its realistic look (core/pbr.Look: its kind, roughness, metallic…, its pictures) — None: its finish's
     look: object = None
+    # (0.695) its technical sheet (core/finish/material_sheet: sorted (field, value) pairs) — what is not given is
+    # not defined; the catalogue's materials have none (nothing is made up for them)
+    sheet: tuple = ()
 
     @property
     def own_cut(self):

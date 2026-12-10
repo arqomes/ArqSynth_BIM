@@ -311,6 +311,42 @@ a folha é desenhada: acabar ou mudar um compartimento aparece na folha sem corr
 O programa não escolhe **que** sistema de impermeabilização se usa (membrana líquida, tela, banda nas esquinas)
 nem lhe dá propriedades: põe o material que o perfil nomeia, com a espessura que o perfil diz.
 
+### 4.8. Ficha técnica dos materiais (0.695, pedido §4)
+
+Cada material do projeto tem uma **ficha técnica**, no painel **Materiais ▸ Editar ▸ Ficha técnica** (por baixo
+de «Dados»). Todos os campos começam **«Não definida»** e o programa **não preenche nenhum**: nem os materiais do
+catálogo trazem valores (pedido: «As propriedades desconhecidas deverão permanecer como não definidas»).
+
+| Campo | O que é |
+|---|---|
+| Especificação | **Genérico (estudo)** — o material do estudo prévio — ou **Produto comercial** |
+| Código, Fabricante, Referência comercial, Descrição técnica | texto livre |
+| Unidade de medição | m², m, peça(s), kg, l — a unidade em que o preço é dado |
+| Preço unitário | por essa unidade |
+| Rendimento + Unidade do rendimento | m² por litro, m² por kg, kg por m², litros por m² |
+| Demãos | quantas vezes a área é coberta (tintas) |
+| Resistência à humidade, à abrasão, ao escorregamento; Reação ao fogo; Características acústicas | texto livre (a classe tal como o fabricante a escreve) |
+| Resistência térmica (m²·K/W) | número |
+| Condições de instalação e de manutenção; Documentação técnica | texto livre |
+| **Fonte das propriedades** | de onde vêm os valores (ficha do fabricante, ensaio, estimativa do estudo) |
+
+A massa volúmica e a condutibilidade térmica continuam em «Dados», nos conjuntos de propriedades do IFC4
+(`Pset_MaterialCommon`, `Pset_MaterialThermal`). A ficha fica no IFC ao lado do material, no conjunto
+**`ArqSynth_FichaTecnica`**; um campo não definido não é escrito. Lê-se de volta ao abrir o ficheiro e desfaz-se
+como qualquer outra alteração do material.
+
+**O que a ficha muda nas quantidades** («Quantidades dos acabamentos»):
+
+- **Consumo** de uma tinta ou de uma camada (a tela): área × demãos ÷ rendimento (m²/l, m²/kg) ou × rendimento
+  (kg/m², l/m²). Sem rendimento: **indeterminado**, como antes.
+- **Custo estimado** de cada linha: preço unitário × a quantidade na unidade da ficha — m² a comprar (as peças
+  cortadas contam inteiras), m de rodapé, número de peças, ou kg / l consumidos. Falta o preço, a unidade ou a
+  quantidade nessa unidade: «custo indeterminado» com o que falta. O total diz quantas linhas ficaram sem custo e
+  que **não é um orçamento** (sem quebras, embalagens, mão de obra nem IVA).
+
+**«Verificar os acabamentos»** diz, como informação, cada material dos acabamentos (e das camadas) que **não tem
+ficha técnica**.
+
 ---
 
 ## 5. Comandos
@@ -319,7 +355,7 @@ nem lhe dá propriedades: põe o material que o perfil nomeia, com a espessura q
 |---|---|---|
 | `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada | **Testada (0.684.0)** |
 | `doc.finish.check` | Só leitura: de cada compartimento, se os acabamentos estão em dia, o que mudou, zonas sobrepostas, revestimentos cuja parede desapareceu | **Testada (0.684.0)** |
-| `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé | **Testada (0.684.0)** |
+| `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé; (0.695) consumo pelo rendimento e custo estimado pelo preço da ficha técnica, onde a ficha os diz | **Testada (0.684.0; ficha 0.695.0)** |
 | `doc.finish.clear` | Tira os acabamentos que o programa fez (ficam os trancados e os alterados à mão) | **Testada (0.684.0)** |
 | `doc.finish.lock` | Tranca ou destranca revestimentos automáticos: ficam como estão nas execuções seguintes | **Testada (0.684.0)** |
 
@@ -338,9 +374,11 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
   margem de quebras, embalagens nem arredondamento comercial (fase 6).
 - **Cola e betume**: estimativa com um valor genérico por m² e por mm (existente desde a 0.570), **não o
   rendimento de um produto**. Por confirmar.
-- **Pintura**: só a área. Os litros ficam **indeterminados** enquanto o material não tiver rendimento.
+- **Pintura**: só a área. Os litros ficam **indeterminados** enquanto a ficha técnica do material não tiver
+  rendimento; desde a 0.695, com rendimento e demãos na ficha, os litros (ou kg) são dados (§4.8).
 - **Camadas** (0.689): a área de cada uma por material e espessura (a face revestida). O consumo é o do produto:
-  **não conhecido**, nunca estimado.
+  **não conhecido** sem rendimento na ficha, nunca estimado.
+- **Custo** (0.695): só onde a ficha do material tem preço unitário e unidade (§4.8); estimativa, não orçamento.
 - **Rodapé**: comprimento líquido (interrompido nos vãos e nos móveis).
 
 ---
@@ -349,12 +387,12 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Biblioteca de materiais com as propriedades do pedido §4 e sistemas multicamada além de cama + peça: planeados |
+| 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Ficha técnica dos materiais com as propriedades do pedido §4, genérico / produto: **testada (0.695.0)**. Substituir um material genérico por um produto e sistemas multicamada além de cama + peça: planeados |
 | 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). Tetos falsos, editor gráfico de zonas: planeados |
 | 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Camadas por baixo (impermeabilização da zona de duche e do pavimento): **testadas (0.689.0)**, como especificação do perfil |
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
-| 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Planeada (as quantidades geométricas existem) |
+| 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Quantidades geométricas (0.684); **consumo por rendimento e custo estimado pela ficha técnica: testados (0.695.0)**. Quebras, embalagens, sobras, mapa de quantidades em folha: planeados |
 | 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | **Plantas e mapa de acabamentos: testados (0.690.0)** (folha por piso, códigos P/Rd/R/T, legenda, mapa). Alçados interiores, cotagem das zonas: planeados |
 | 8 Integração avançada | AutoFluxos, adaptador CAD, exportação BIM verificada, IA opcional, atualização ao vivo | Planeada |
 
@@ -400,6 +438,15 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.695.0 — ficha técnica dos materiais: Testado.** Núcleo (`core/finish/material_sheet.py`): nada definido de
+origem (nem nos materiais do catálogo), valores verificados (número, lista, texto longo, campo desconhecido),
+escrita e leitura do conjunto de propriedades, consumo pelas quatro unidades de rendimento com as demãos, custo
+com o que falta dito. No projeto (`tests/test_material_sheet.py`): sem ficha, nenhum custo e o rendimento dito em
+falta; com ficha, os litros da tinta (área × 2 ÷ 10) e o custo da tinta e do azulejo (m² a comprar × preço), o
+total; a ficha guardada no IFC escrito e lido, e desfeita; a verificação diz os materiais sem ficha e deixa de dizer
+o que a recebeu. Janela real: os campos preenchidos no painel Materiais, as quantidades com litros e custo
+(`695_ficha_tecnica.png`, `695_quantidades_com_custo.png`).
 
 **0.690.0 — plantas e mapa de acabamentos: Testado.** No projeto: códigos por sítio (um por acabamento onde
 vai, P1 o pavimento), a planta com o compartimento pintado pela cor do pavimento (a área pintada igual à do
@@ -478,6 +525,10 @@ Na 0.684.0:
   bruta e a líquida.
 - **Cola e betume** por um valor genérico; tinta sem rendimento = indeterminada; sem margem de quebras nem
   embalagens.
+- **Ficha técnica** (0.695): os valores são os que o arquiteto escreve — o programa não os confirma nem os compara
+  com a regulamentação (por exemplo, a classe de escorregamento de uma instalação sanitária). O custo é uma
+  estimativa por preço unitário. Substituir um material genérico por um produto em todos os acabamentos de uma vez
+  («Substituir materiais», pedido §2): ainda não — muda-se o material no painel, que é o mesmo em todos os sítios.
 - **Modo conceptual** (perfil atribuído na aba Concepção): planeado (§8).
 - **Plantas de acabamentos** (0.690): só nas folhas (papel, PDF, imagem) — na vista de planta do ecrã não há o
   modo «acabamentos». A cor é a do pavimento; as paredes e o teto vão por código. Sem alçados interiores. Os

@@ -18,7 +18,10 @@ janela flutuante nesse caso»). Two tabs, as 3D modelling programs' Materials pa
     sheen, refraction, emission, each picture (texture) it may have — base colour, normal (relief), roughness,
     metallic, height, ambient occlusion, opacity, emission — and how they lie on the faces (their size in metres,
     turned, shifted);
-  - «Dados»: its density and thermal conductivity (IFC4's Pset_MaterialCommon / Pset_MaterialThermal).
+  - «Dados»: its density and thermal conductivity (IFC4's Pset_MaterialCommon / Pset_MaterialThermal);
+  - (0.695) «Ficha técnica»: its technical sheet (core/finish/material_sheet) — generic or a product, maker,
+    reference, unit and unit price, yield and coats, its classes, how it is laid and kept, the source of the data.
+    Each field empty is not defined: nothing is filled in for the architect.
   A picture of it, lit, on top, follows each change. Applying is one undo step, done by the window (on_save).
 
 The same editor goes into a window of its own only where a window asks for it (the type editor's «Materiais…»)."""
@@ -30,6 +33,7 @@ import os
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import pbr
+from ..core.finish import material_sheet as ms
 from ..i18n import decimal_sep, lang, t
 from ..ifc import catalog
 from ..ifc.model import HATCH_WORDS
@@ -117,6 +121,12 @@ def _number(text):
 
 def _text(value):
     return "" if value is None else ("{:g}".format(value)).replace(".", decimal_sep())
+
+
+def _choice_name(key, value):
+    """(0.695) A choice of the technical sheet, in words."""
+    group = {"kind": "kind", "unit": "unit", "yield_unit": "yield"}[key]
+    return t("matsheet.{}.{}".format(group, value))
 
 
 def _settings():
@@ -787,6 +797,41 @@ class MaterialEditor(QtWidgets.QWidget):
         for w in (self.density, self.conductivity):
             w.setMaximumWidth(110)
         form.addWidget(data)
+
+        # (0.695) «Ficha técnica»
+        sheet = _Section(t("matsheet.section"), "ficha", opened=False)
+        g = sheet.grid
+        note = QtWidgets.QLabel(t("matsheet.note"))
+        note.setWordWrap(True)
+        _tint(note, "note")
+        g.addWidget(note, 0, 0, 1, 2)
+        self.sheet_fields = {}
+        for k, f in enumerate(ms.FIELDS, start=1):
+            if f.kind == "choice":
+                w = QtWidgets.QComboBox()
+                w.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+                w.setMinimumContentsLength(6)
+                w.addItem(t("matsheet.not_defined"), "")
+                for value in f.choices:
+                    w.addItem(_choice_name(f.key, value), value)
+                w.currentIndexChanged.connect(lambda _i: self._changed())
+            else:
+                w = QtWidgets.QLineEdit()
+                w.setPlaceholderText(t("matsheet.not_defined"))
+                w.textEdited.connect(lambda _t: self._changed())
+                if f.kind != "text":
+                    w.setMaximumWidth(110)
+            w.setObjectName("matsheet_" + f.key)
+            w.setMinimumWidth(56)                    # (narrow: the column's width — the names fold, not the column)
+            label = QtWidgets.QLabel((f.name_pt if lang() == "pt" else f.name_en) +
+                                     (" ({})".format(f.unit) if f.unit else ""))
+            label.setWordWrap(True)
+            g.addWidget(label, k, 0)
+            g.addWidget(w, k, 1)
+            self.sheet_fields[f.key] = w
+        g.setColumnStretch(1, 1)
+        form.addWidget(sheet)
+        self.sheet_section = sheet
         form.addStretch(1)
         scroll.setWidget(inner)
         col.addWidget(scroll, 1)
@@ -1224,6 +1269,7 @@ class MaterialEditor(QtWidgets.QWidget):
         self.cut.set(m.cut_fg, m.cut_bg)
         self.density.setText(_text(m.density))
         self.conductivity.setText(_text(m.conductivity))
+        self._show_sheet(getattr(m, "sheet", ()))
         self._set_look(render_scene.look_of(m))
         self._loading = False
         self._refresh_samples()
@@ -1430,6 +1476,29 @@ class MaterialEditor(QtWidgets.QWidget):
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
         p.drawRect(QtCore.QRectF(0.5, 0.5, w - 1, h - 1))
 
+    def _show_sheet(self, sheet):
+        """(0.695) The technical sheet in its fields (a field not defined: empty)."""
+        given = ms.as_dict(sheet)
+        for key, w in self.sheet_fields.items():
+            value = given.get(key)
+            if isinstance(w, QtWidgets.QComboBox):
+                w.setCurrentIndex(max(0, w.findData(value or "")))
+            elif value is None:
+                w.setText("")
+            elif ms.BY_KEY[key].kind == "text":
+                w.setText(str(value))
+            else:
+                w.setText(_text(value))
+
+    def sheet_values(self):
+        """(0.695) {field: value} as the fields have it (empty ones left out)."""
+        out = {}
+        for key, w in self.sheet_fields.items():
+            value = w.currentData() if isinstance(w, QtWidgets.QComboBox) else w.text().strip()
+            if value:
+                out[key] = value
+        return out
+
     def draft(self):
         """The material as the form has it (a MaterialSpec with the shown one's key), or an error text."""
         m = self.current
@@ -1441,6 +1510,12 @@ class MaterialEditor(QtWidgets.QWidget):
         density, conductivity = _number(self.density.text()), _number(self.conductivity.text())
         if density is False or conductivity is False:
             return t("mat.err_number")
+        try:
+            sheet = ms.clean(self.sheet_values())       # (0.695)
+        except ms.SheetError as e:
+            f = ms.BY_KEY.get(e.key)
+            return t("matsheet.err", field=(f.name_pt if lang() == "pt" else f.name_en) if f else e.key,
+                     why=t("matsheet.err." + e.code))
         hatch = self.hatch.currentData()
         category = m.category if hatch == hatch_of(m.category, _name(m)) else hatch    # (kept unless changed)
         surface_fg, surface_bg = self.surface.values()
@@ -1452,7 +1527,7 @@ class MaterialEditor(QtWidgets.QWidget):
         return catalog.MaterialSpec(m.key, name, name, category, self.colour, density, conductivity,
                                     surface_fg=surface_fg, surface_bg=surface_bg,
                                     transparency=self.transparency.value() / 100.0, cut_fg=cut_fg, cut_bg=cut_bg,
-                                    finish=finish, look=look)
+                                    finish=finish, look=look, sheet=sheet)
 
     # ------------------------------------------------------------ actions
 

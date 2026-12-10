@@ -316,11 +316,14 @@ _FLOWS = (
      ("Mede os acabamentos automáticos por compartimento e por acabamento: área assente (vãos descontados), área "
       "bruta, área a comprar (cada peça cortada conta como inteira, sem margem de quebras nem embalagens), peças "
       "inteiras e cortadas, juntas, comprimento de rodapé. A cola e o betume são estimados por um valor genérico; "
-      "a tinta fica indeterminada enquanto o material não tiver rendimento. Não altera nada.",
+      "a tinta fica indeterminada enquanto o material não tiver rendimento. Onde a ficha técnica do material diz o "
+      "rendimento, o preço unitário e a unidade, dá o consumo e o custo estimado (não é um orçamento). Não altera "
+      "nada.",
       "Measures the automatic finishes by room and by finish: area laid (openings taken off), gross area, area to "
       "buy (each cut piece counts whole, no breakage margin nor packs), pieces whole and cut, joints, skirting "
       "length. Glue and grout are estimated by a generic figure; paint stays not known while the material has no "
-      "yield. It changes nothing."),
+      "yield. Where the material's technical sheet gives the yield, the unit price and the unit, the consumption "
+      "and the estimated cost (not a bill of quantities). It changes nothing."),
      "finishing", {"where": _WHERE},
      _by_where("quantidades", "doc.finish.quantities", {})),
     ("plantas_acabamentos", ("Plantas de acabamentos", "Finish plans"),

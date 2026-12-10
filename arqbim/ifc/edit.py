@@ -1761,7 +1761,27 @@ class EditMixin:
         self.set_material_colour(material, spec.color)
         self.set_material_properties(material, spec)
         self.set_material_graphics(material, spec)         # (0.314)
+        self.set_material_sheet(material, getattr(spec, "sheet", ()))      # (0.695)
         return material
+
+    def set_material_sheet(self, material, sheet):
+        """(0.695) A material's technical sheet (core/finish/material_sheet) kept in its property set
+        ArqSynth_FichaTecnica: a field not defined is not written (and taken away if it was)."""
+        from ..core.finish import material_sheet as ms
+        existing = ifcopenshell.util.element.get_psets(material).get(ms.PSET)
+        if not sheet and existing is None:
+            return
+        pset = self.file.by_id(existing["id"]) if existing else api.pset.add_pset(self.file, product=material,
+                                                                                    name=ms.PSET)
+        api.pset.edit_pset(self.file, pset=pset, properties=ms.to_props(sheet), should_purge=True)
+
+    def material_sheet(self, name):
+        """(0.695) The technical sheet of the project's material of that name (() when it has none)."""
+        from ..core.finish import material_sheet as ms
+        material = next((m for m in self.file.by_type("IfcMaterial") if m.Name == name), None)
+        if material is None:
+            return ()
+        return ms.from_props(ifcopenshell.util.element.get_psets(material).get(ms.PSET) or {})
 
     def set_material_graphics(self, material, spec, always=True):
         """(0.314) A material's transparency (its surface style's) and its surface and cut patterns (fill area styles

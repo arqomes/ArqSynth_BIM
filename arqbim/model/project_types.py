@@ -53,7 +53,8 @@ def _colour(material):
 
 def read_material(m):
     """A MaterialSpec of an IfcMaterial: its category (its hatch), its style's colour, its density and thermal
-    conductivity (0.89)."""
+    conductivity (0.89); (0.695) its technical sheet."""
+    from ..core.finish import material_sheet as ms
     from ..ifc import material_graphics
     key = material_key(m.Name)
     start = catalog._STARTER_MATERIALS.get(key)
@@ -68,7 +69,8 @@ def read_material(m):
     look = material_graphics.read_look(m)                      # (0.468)
     graphics = dict(patterns, transparency=clear if clear is not None else (start.transparency if start else 0.0),
                     finish=finish if finish is not None else (start.finish if start else ""),
-                    look=look if look is not None else (start.look if start else None))
+                    look=look if look is not None else (start.look if start else None),
+                    sheet=ms.from_props(psets.get(ms.PSET) or {}))
     if start is not None:                          # (a catalogue material keeps its names in both languages)
         return catalog.MaterialSpec(key, start.name_pt, start.name_en, m.Category or "",
                                     _colour(m) or start.color, density, conductivity, **graphics)
@@ -92,7 +94,8 @@ def materials(ifc):
         start = catalog._STARTER_MATERIALS.get(spec.key)
         if start is not None and spec.category == start.category and _same_value(spec.density, start.density) and \
                 _same_value(spec.conductivity, start.conductivity) and \
-                all(abs(a - b) < 1e-3 for a, b in zip(spec.color, start.color)) and spec.graphics() == start.graphics():
+                all(abs(a - b) < 1e-3 for a, b in zip(spec.color, start.color)) and spec.graphics() == start.graphics() \
+                and not spec.sheet:
             continue
         out.append(spec)
     return out

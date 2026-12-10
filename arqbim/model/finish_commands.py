@@ -9,6 +9,7 @@ is there as asked stays the element it is; what the architect locked, or gave an
 
 from ..core import covering_finishes as cf
 from ..core.finish import library as fl
+from ..core.finish import material_sheet as ms
 from ..core.finish import profiles as pf
 from ..core.finish import zones as zn
 from ..i18n import lang, t
@@ -225,6 +226,30 @@ def _material_name(key):
     return (getattr(m, "name_pt" if lang() == "pt" else "name_en", None) or key) if m is not None else key
 
 
+def _sheets(doc):
+    """(0.695) {material key: its technical sheet} of the project's materials that have one."""
+    import ifcopenshell.util.element
+    from . import project_types
+    out = {}
+    for m in doc.ifc.file.by_type("IfcMaterial"):
+        sheet = ms.from_props(ifcopenshell.util.element.get_psets(m).get(ms.PSET) or {})
+        if sheet:
+            out[project_types.material_key(m.Name)] = sheet
+    return out
+
+
+def _priced(row, sheet, amounts):
+    """(0.695) A row of the quantities with what the material's sheet gives: the product consumed (by its yield)
+    and the estimated cost (by its unit price) — each None, with what is missing, when the sheet does not say."""
+    used = ms.consumption(sheet, amounts.get("m2_laid")) if row.get("seamless") or row.get("layer") else None
+    if used is not None:
+        amounts = dict(amounts, **{used[1]: used[0]})
+    row["consumption"] = {"amount": used[0], "unit": used[1], "coats": used[2]} if used is not None else None
+    row["cost"] = ms.cost(sheet, {k: v for k, v in amounts.items() if k != "m2_laid"})
+    row["sheet"] = bool(sheet)
+    return row
+
+
 def _m(value):
     return ("{:.2f}".format(float(value or 0.0))).replace(".", ",")
 
@@ -342,6 +367,19 @@ def _check(doc, p, context):
             over = sum(finish.shared(m.stamp.get("rect") or (), job.rect) for job in jobs if job.host)
             if over > SHARED_MOST:
                 issue(room, "locked_over", "warning", [m.guid], area=_m(over))
+    sheets, used = _sheets(doc), {}                     # (0.695) the materials of these finishes with no sheet
+    for guid in rooms:
+        for m in there.get(guid, []):
+            fin = cf.finish(m.finish)
+            if fin is not None:
+                used.setdefault(fin.material, []).append(m.guid)
+            for material, _depth in doc.ifc.tiled_params(m.guid).get("under") or ():
+                used.setdefault(material, []).append(m.guid)
+    for material, guids in sorted(used.items()):
+        if material not in sheets:
+            issues.append({"room": "", "room_name": "", "code": "material_unspecified", "level": "info",
+                           "elements": list(dict.fromkeys(guids)), "data": {"material": material},
+                           "text": t("finish.issue.material_unspecified", material=_material_name(material))})
     levels = {level: sum(1 for i in issues if i["level"] == level) for level in ("error", "warning", "info")}
     if p["fail_on"] == "stale" and counts[finish.STALE]:
         raise CommandError("failed_check", t("finish.check_failed", n=counts[finish.STALE]))
@@ -363,8 +401,10 @@ def _quantities(doc, p, context):
     (net: the openings taken off), the zones' rectangles (gross), the area to buy (every cut piece a whole one — no
     breakage margin, no packs), the pieces whole and cut, the joints, the glue and the grout (by a generic figure,
     not a product's yield), a skirting's length. A seamless finish (paint, render): its area only — what it takes
-    depends on the product's yield, which the material does not have: it is said not known, never guessed. It
-    changes nothing."""
+    depends on the product's yield, which the material does not have: it is said not known, never guessed.
+    (0.695) Where the material's technical sheet gives a yield, the product consumed (a paint's, a layer's); where
+    it gives a unit price and a unit, the estimated cost — the price times the quantity in that unit (m² to buy,
+    m of skirting, pieces, kg or l consumed); otherwise not known, and said. It changes nothing."""
     from . import bim
     _facts, rooms = _asked(doc, p)
     there = finish.existing(doc)
@@ -378,7 +418,7 @@ def _quantities(doc, p, context):
             for material, depth in doc.ifc.tiled_params(m.guid).get("under") or ():
                 row = under.setdefault((material, round(depth, 5)), {
                     "material": material, "material_name": _material_name(material), "thickness": depth,
-                    "area": 0.0, "coverings": 0, "consumption": None})
+                    "area": 0.0, "coverings": 0, "consumption": None, "layer": True})
                 row["area"] += float(doc.ifc.tiled_face(m.guid)[1].area)
                 row["coverings"] += 1
         for m in made:                                  # (laid: the face covered — the pieces and their joints)
@@ -394,7 +434,9 @@ def _quantities(doc, p, context):
             role = m.stamp.get("role") or ""
             for key, into in (((role, m.finish), rows), (m.finish, totals)):
                 row = into.setdefault(key, dict({k: 0.0 for k in _SUMS}, **{k: 0 for k in _COUNTS}))
-                row.update(finish=m.finish, finish_name=finish.finish_name(m.finish), seamless=seamless)
+                row.update(finish=m.finish, finish_name=finish.finish_name(m.finish), seamless=seamless,
+                           material=fin.material if fin is not None else "",
+                           material_name=_material_name(fin.material) if fin is not None else "")
                 if into is rows:
                     row["role"] = role
                 row["coverings"] += 1
@@ -414,20 +456,34 @@ def _quantities(doc, p, context):
                      "rows": sorted(rows.values(), key=lambda r: (pf.ROLES.index(r["role"]) if r["role"] in pf.ROLES
                                                                   else 9, r["finish"]))})
     total_rows = sorted(totals.values(), key=lambda r: r["finish"])
+    sheets = _sheets(doc)                               # (0.695) what the materials' sheets say
     for row in total_rows + [r for room in told for r in room["rows"]]:
         if row["seamless"]:                             # (no yield: not known — never a guess)
             for k in ("buy", "pieces", "whole", "cut", "joints_m", "glue_kg", "grout_kg"):
                 row[k] = None
-            row["consumption"] = None
+            _priced(row, sheets.get(row["material"], ()), {"m2": row["net"], "m2_laid": row["net"]})
+            continue
+        amounts = {"m2": row["buy"], "un": row["pieces"], "m2_laid": row["net"]}
+        if row.get("length"):
+            amounts["m"] = row["length"]
+        _priced(row, sheets.get(row["material"], ()), amounts)
+    layers = sorted(under.values(), key=lambda r: (r["material"], r["thickness"]))
+    for row in layers:
+        _priced(row, sheets.get(row["material"], ()), {"m2": row["area"], "m2_laid": row["area"]})
+    priced = [r for r in total_rows + layers if r["cost"]["cost"] is not None]
     notes = []
-    if any(r["seamless"] for r in total_rows) or under:     # (a layer's consumption: its product's — not known)
-        notes.append("yield_missing")
+    if any((r.get("seamless") or r.get("layer")) and r["consumption"] is None for r in total_rows + layers):
+        notes.append("yield_missing")               # (a paint's, a layer's consumption: its product's — not known)
     if any(not r["seamless"] and (r["glue_kg"] or r["grout_kg"]) for r in total_rows):
         notes.append("generic_figures")
-    return {"rooms": told, "totals": total_rows, "counted": len(told),
-            "layers": sorted(under.values(), key=lambda r: (r["material"], r["thickness"])),
+    if priced:
+        notes.append("estimated_cost")
+    return {"rooms": told, "totals": total_rows, "counted": len(told), "layers": layers,
             "net": sum(r["net"] for r in total_rows), "gross": sum(r["gross"] for r in total_rows),
-            "coverings": sum(r["coverings"] for r in total_rows), "notes": notes}
+            "coverings": sum(r["coverings"] for r in total_rows), "notes": notes,
+            "cost": sum(r["cost"]["cost"] for r in priced) if priced else None,
+            "cost_rows": len(priced), "unpriced": [r["material_name"] for r in total_rows + layers
+                                                   if r["cost"]["cost"] is None]}
 
 
 # ---------------------------------------------------------------- the finish plans (0.690)
