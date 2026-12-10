@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.694.0 — 2026-12-10
+
+- **AutoStructure: aberturas das escadas e dos elevadores nas lajes.** As lajes geradas passam a ser **abertas**
+  onde uma escada do projeto chega a elas e onde passa a caixa de um elevador.
+  - A abertura da escada é a planta dos lanços e dos patamares intermédios, até ao último espelho (daí para a
+    frente a escada assenta na laje); numa escada em U, o intervalo entre os lanços fica aberto também.
+  - Só é aberta a laje a que a escada chega: a escada do rés-do-chão abre o chão do piso de cima, não a cobertura.
+  - Se colocar ou mudar a escada depois, **Verificar conflitos da estrutura** diz que a estrutura está
+    desatualizada; gerar outra vez refaz só essa laje. A escada nunca é alterada.
+  - O resultado diz que laje foi aberta para que escada; **Analisar a arquitetura** diz o que atravessa a laje de
+    cada piso.
+  - Avisos novos: uma **viga que atravessa a abertura** (fica por cima de quem sobe) e um **pilar dentro da
+    abertura**.
+- O pé-direito por baixo da laje não é medido (a abertura não é encurtada) e a sua própria laje não é aberta.
+
 ## 0.693.0 — 2026-12-10
 
 - **AutoStructure: lajes.** **Gerar a estrutura automática** passa a fazer, além dos pilares e das vigas, **uma

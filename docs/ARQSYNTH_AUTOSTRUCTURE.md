@@ -157,7 +157,8 @@ Por cima de cada piso lido, **uma laje** — o chão do piso de cima, ou a cober
 | Onde o piso de cima é mais pequeno | A laje cobre o piso de baixo todo: a parte sem piso por cima é um terraço |
 | Onde o piso de cima é maior (balanço) | A laje **não é prolongada**; é dito como aviso, com a área que fica de fora |
 | Laje do arquiteto | Onde já há uma laje estrutural sua a esse nível (o nível dentro do corpo da laje, ±10 cm) sobre mais de metade da área, **fica a sua** e nenhuma é feita; se cobrir só uma parte, faz-se o resto ao lado |
-| O que não faz | A laje do piso mais baixo (é das fundações), aberturas de escadas ou de courettes, lajes inclinadas, rebaixos |
+| Aberturas (0.694) | Onde chega uma escada e onde passa a caixa de um elevador — §5.3 |
+| O que não faz | A laje do piso mais baixo (é das fundações), aberturas de courettes, lajes inclinadas, rebaixos |
 
 - É a laje do programa (tipo do catálogo ou do projeto, função «estrutural»), com a marca `AutoEstrutura` e o
   estado «Proposta conceptual». Entra no mesmo passo de desfazer dos pilares e das vigas.
@@ -167,6 +168,28 @@ Por cima de cada piso lido, **uma laje** — o chão do piso de cima, ou a cober
 - «Tirar a estrutura automática» tira-as com o resto; as mudadas à mão e as trancadas ficam.
 - Os painéis de laje continuam a ser medidos pelas linhas de apoio (§5, ponto 2): a laje gerada é uma só por piso,
   não uma por painel.
+
+### 5.3 Aberturas das escadas e dos elevadores (0.694) (`core/autostructure/openings.py`)
+
+A laje gerada é **aberta** onde uma escada do projeto chega a ela e onde a caixa de um elevador a atravessa. A
+abertura faz parte do contorno da laje (um furo, ou um recorte quando toca o bordo), não é um elemento à parte.
+
+| | Regra |
+|---|---|
+| Que escadas | As do programa — de betão (reta, em L, em U, em V, em caracol) e metálicas. Uma escada vinda de outro programa, sem parâmetros, não abre nada |
+| Que laje | A laje a que a escada **chega**: o topo da escada a 5 cm ou menos do nível da laje, e o pé pelo menos 50 cm abaixo. Uma escada de meio piso não abre nada; a do piso de cima abre a laje seguinte, não a do seu chão |
+| A abertura | A planta inteira dos lanços e dos patamares intermédios, com a largura da escada; o último lanço **até ao último espelho** (daí para a frente o lanço assenta na laje). Numa escada em U, o intervalo entre os lanços fica aberto também. Numa metálica, mais 10 cm de cada lado para as vigas laterais |
+| Elevador | O contorno de fora da caixa (com as paredes de 15 cm), em todas as lajes acima de 50 cm do fundo da caixa — a de cobertura incluída |
+| Pé-direito | **Não é medido**: a abertura não é encurtada onde já haveria altura para passar por baixo da laje. Quem a quiser mais curta muda o contorno à mão (a laje fica como a deixar) |
+
+- Dito no resultado: «Lajes abertas para: Escada 1 (laje por cima de Térreo)…»; «Analisar a arquitetura» diz, em
+  cada piso, o que atravessa a laje de cima.
+- **Regenerar**: uma escada colocada, movida ou mudada depois faz a verificação dizer «desatualizada»; gerar outra
+  vez refaz só a laje que mudou (pilares e vigas ficam). A escada nunca é alterada.
+- Avisos novos: **uma viga atravessa a abertura** (fica por cima de quem sobe — com o comprimento atravessado) e
+  **um pilar fica dentro da abertura**. Nada é mudado sozinho.
+- A laje do arquiteto não é aberta (é dele). Um elevador colocado depois continua a abrir as lajes que encontrar,
+  como já fazia; ao gerar outra vez, a laje gerada passa a ter a abertura no próprio contorno.
 
 ## 6. Continuidade vertical (`core/autostructure/continuity.py`)
 
@@ -226,19 +249,22 @@ pessoa. Nenhum estado significa «pronta para construir».
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; pilar que nasce em viga de transição **Testado (0.692.0)**; lajes geradas **Testado (0.693.0)**; faltam: zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes resistentes, fundações preliminares |
+| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; pilar que nasce em viga de transição **Testado (0.692.0)**; lajes geradas **Testado (0.693.0)**; aberturas das escadas e dos elevadores nas lajes **Testado (0.694.0)**; faltam: zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes resistentes, fundações preliminares |
 | 2 Análise conceptual e pré-dimensionamento | Ligar às ações, à análise e à verificação que já existem; secções propostas; estado «Pré-dimensionada» | Planeada |
 | 3 Optimização económica | Base de custos local com incerteza, três alternativas (execução simplificada, custo-benefício, liberdade espacial), frente de Pareto com a segurança como restrição | Planeada |
 | 4 Análise e interoperabilidade | Modelo analítico e relatório no grupo; formatos de troca só os testados | Planeada |
 | 5 Verificação regulamentar avançada | Biblioteca de regulamentos por país e versão (cada regra com fonte, versão, âmbito, unidades, validade) | Planeada |
 
-## 11. Limitações conhecidas (0.693.0)
+## 11. Limitações conhecidas (0.694.0)
 
 - **Não dimensiona nem verifica.** As secções (20×50 de origem) são as do desenho, não de cálculo.
 - Só estrutura reticulada de pilares e vigas sobre as paredes, com uma laje por cima de cada piso (0.693). Não
   gera fundações, núcleos, paredes resistentes nem contraventamentos; não propõe vigas onde não há parede (avisa).
-- **Lajes (0.693):** a espessura é a do tipo, igual em todos os pisos — não depende do vão. Não se abrem as
-  escadas nem as courettes (abre-se à mão: a laje fica como a deixar). Não se faz a laje do piso mais baixo. Um
+- **Aberturas (0.694):** a abertura da escada é a planta inteira da escada — o pé-direito por baixo da laje não é
+  medido, por isso não é encurtada; não há viga de bordo (cadeia) à volta da abertura nem reforço: é só o furo. A
+  laje do arquiteto não é aberta nem se avisa que lhe falta a abertura. As courettes não são abertas.
+- **Lajes (0.693):** a espessura é a do tipo, igual em todos os pisos — não depende do vão. Não se faz a laje do
+  piso mais baixo. Um
   balanço não é desenhado (aviso). A laje, a viga e a parede de fachada têm as faces de fora no mesmo plano e a
   laje ocupa os 15 cm de cima das paredes de baixo: o corpo das paredes não é recortado pela laje (só pelos
   pilares e vigas). A laje de cobertura é plana, sem platibanda nem pendentes.
@@ -271,5 +297,6 @@ pessoa. Nenhum estado significa «pronta para construir».
 | A22 | Linhas de apoio = paredes exteriores + as interiores precisas para os painéis de laje; não todas as paredes | Menos pilares do que um em cada encontro; a «Propor estrutura» antiga continua para quem a quiser |
 | A23 | Pilar com o lado maior ao longo da parede e, no canto, dentro da parede à face exterior; viga 20×50 e pilar 20×50 de origem | Não sair da parede; valores de desenho, por confirmar |
 | A24 | O AutoStructure não baixa as paredes até à viga (a proposta antiga baixava) | O pedido proíbe alterar paredes sem autorização; o recorte da 0.531 já resolve o desenho |
+| A27 | (0.694) A laje gerada é aberta para cada escada que chega a ela (a planta inteira da escada, até ao último espelho; sem medir o pé-direito) e para a caixa de cada elevador; uma viga ou um pilar na abertura é só avisado | Pedido do dono a 2026-12-10 («Sim, faça a 0.694»); as medidas são escolhas minhas, a confirmar |
 | A26 | (0.693) Uma laje por cima de cada piso, cobertura incluída, até à face de fora das vigas das fachadas, com a espessura do tipo (15 cm de origem — não é dimensionamento); onde o arquiteto já tem laje estrutural a esse nível, fica a dele; sem laje no piso mais baixo e sem aberturas de escadas; um balanço é só avisado | Pedido do dono a 2026-12-10 («Sim, faça a 0.693»); o resto são escolhas minhas, a confirmar |
 | A25 | (0.692) Um pilar que não pode descer nasce numa viga de transição, dita como **aviso** e não como erro; por cima de um vão de fachada usa-se a viga da fachada sem pilares novos; noutros casos a viga mais curta de parede a parede (1 m por pilar novo), até 12 m | Pedido do dono a 2026-12-10 (desenho do pilar deslocado sobre a viga); a segurança fica com o engenheiro |

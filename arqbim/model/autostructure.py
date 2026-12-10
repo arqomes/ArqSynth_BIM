@@ -21,6 +21,7 @@ from shapely.ops import unary_union
 from ..core.autostructure import building as bd
 from ..core.autostructure import continuity as ct
 from ..core.autostructure import layout as lay
+from ..core.autostructure import openings as op
 from ..core.autostructure import strategy as st
 from ..i18n import lang, t
 from ..ifc import catalog
@@ -122,6 +123,7 @@ class Read:
     unread: int = 0
     slabs: list = field(default_factory=list)           # (0.693) [(GlobalId, bottom, top, its plan filled)]: the
     #                                                     architect's
+    voids: list = field(default_factory=list)           # (0.694) [bd.Void]: the stairs, the elevators' shafts
 
 
 def stamp_of(ifc, element):
@@ -209,9 +211,46 @@ def _read_slab(doc, obj, out):
             out.slabs.append((obj.id, float(info["bottom"]), float(info["top"]), filled))
 
 
+def _voids(doc):
+    """(0.694) What goes up through the slabs: the stairs of the project — the program's own, of concrete or of
+    steel — and the elevators' shafts, each with its plan where it is. A stair or a shaft that cannot be read
+    (another program's, with no parameters) opens nothing."""
+    from ..ifc.architecture import SHAFT_WALL
+    out = []
+    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+        if not obj.is_bim or obj.ifc_class not in ("IfcStair", "IfcTransportElement"):
+            continue
+        kind, element = doc.ifc.kind_of(obj.id), doc.ifc.by_guid(obj.id)
+        try:
+            if kind == "stair":
+                p = doc.ifc.stair_params(obj.id)
+                rings = op.stair_rings(p["form"], p["rise"], p["width"], p["going"], p["turn"])
+                rise = float(p["rise"])
+            elif kind == "steel_stair":
+                p = doc.ifc.steel_stair_params(obj.id)
+                rings = op.stair_rings("straight", p["rise"], p["width"], p["going"], side=op.STRINGER)
+                rise = float(p["rise"])
+            elif kind == "elevator":
+                p = doc.ifc._params(element)
+                rings = [op.shaft_ring(float(p["Largura"]), float(p["Profundidade"]), SHAFT_WALL)]
+                rise = float(p["Altura"])
+            else:
+                continue
+            m = doc.ifc._placement_si(element)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        world = tuple(tuple((round(float(v[0]), 4) + 0.0, round(float(v[1]), 4) + 0.0)
+                            for v in (m @ np.array((x, y, 0.0, 1.0)) for x, y in ring)) for ring in rings)
+        base = float(m[2, 3])
+        out.append(bd.Void(obj.id, "elevator" if kind == "elevator" else "stair", obj.name or "", world,
+                           base, base + rise))
+    return out
+
+
 def read(doc):
     """The building as the generator reads it, and the structure that is there."""
     out = Read()
+    out.voids = _voids(doc)
     levels = sorted(doc.storeys(), key=lambda s: (s[2], s[1]))
     walls, rooms = _walls(doc), _rooms(doc)
     with_walls = [k for k, (guid, _n, _z) in enumerate(levels) if walls.get(guid, [[], 0, 0.0])[0]]
@@ -282,6 +321,7 @@ class Plan:
     slabs: list = field(default_factory=list)           # (0.693) [(ident, level, outline, holes, stamp)] to make
     kept_slabs: int = 0
     slab_areas: list = field(default_factory=list)      # [(storey index, area)] of every slab wanted
+    slab_voids: list = field(default_factory=list)      # (0.694) [(storey index, void key)]: what they are opened for
     slabs_standing: int = 0     # the slabs wanted that the architect's own stand for
 
     @property
@@ -353,6 +393,8 @@ def _plan_slabs(out, there, layout):
             continue
         pieces = lay.slab_outlines(whole.difference(unary_union(near))) if near \
             else [(slab.outline, slab.holes, slab.area)]
+        if pieces:
+            out.slab_voids += [(slab.storey, key) for key in slab.voids]
         for outline, holes, area in pieces:
             ident = _slab_ident(storey.key, slab.level, out.slab_spec, outline, holes)
             wanted.add(ident)
@@ -377,7 +419,8 @@ def plan(doc, found=None):
     mode = found.get("slabs") if found.get("slabs") in st.SLABS else st.SLABS[0]
     there = read(doc)
     layout = lay.generate(there.storeys, strategy, tuple(float(v) for v in column_spec.profile), there.standing,
-                          edge=float(min(beam_spec.profile)) / 2, slabs=mode if slab_spec is not None else "none")
+                          edge=float(min(beam_spec.profile)) / 2, slabs=mode if slab_spec is not None else "none",
+                          voids=there.voids)
     out = Plan(strategy, layout, there, column_spec=column_spec, beam_spec=beam_spec, slab_spec=slab_spec)
     own = {m.ident: m for m in there.made if m.kind == "column" and not m.locked and not m.by_hand}
     place = {}                                          # (stack, storey) -> its middle

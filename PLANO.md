@@ -2182,7 +2182,7 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    fachada por cima de um vão, ou uma viga de parede a parede; aviso, a calcular pelo engenheiro); ~~lajes geradas~~
    (0.693.0: uma por cima de cada piso, cobertura incluída, com a espessura do tipo; a laje do arquiteto fica);
    falta da fase 1: zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes
-   resistentes, fundações preliminares, aberturas de escadas nas lajes; depois fase 2 (pré-dimensionamento com a
+   resistentes, fundações preliminares; ~~aberturas de escadas e de elevadores nas lajes~~ (0.694.0); depois fase 2 (pré-dimensionamento com a
    análise que já existe), 3 (custos e alternativas), 4 (modelo analítico e relatório no grupo), 5 (biblioteca de
    regulamentos). Nunca dar uma proposta conceptual como verificada.
 

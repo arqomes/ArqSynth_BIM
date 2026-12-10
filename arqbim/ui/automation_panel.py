@@ -264,6 +264,9 @@ def structure_lines(step_run):
                            beams=storey["beams"], lines=storey["lines"], inner=storey["inner_lines"],
                            widest=_number(storey["widest"], 2), slabs=storey.get("slabs", 0),
                            area=_number(storey.get("slab_area", 0.0), 2)))
+        if d.get("openings"):                               # (0.694) the stairs and shafts the slabs are opened for
+            lines.append(t("auto.data.struct_openings", what="; ".join(
+                t("struct.opening.over", name=o["name"] or "?", storey=o["storey_name"]) for o in d["openings"])))
         if d.get("slabs_standing"):                         # (0.693)
             lines.append(t("auto.data.struct_slabs_standing", n=d["slabs_standing"]))
         if d.get("stacks"):
@@ -289,6 +292,8 @@ def structure_lines(step_run):
                 lines.append(t("auto.data.struct_read_clear", what=", ".join(storey["clear"])))
             lines.append(t("auto.data.struct_read_bays", lines=storey["lines"], bays=storey["bays"],
                            widest=_number(storey["widest"], 2), over=storey["over"]))
+            if storey.get("through"):                       # (0.694)
+                lines.append(t("auto.data.struct_read_through", what=", ".join(storey["through"])))
         standing = d.get("standing") or {}
         if any(standing.values()):
             lines.append(t("auto.data.struct_standing", **standing))

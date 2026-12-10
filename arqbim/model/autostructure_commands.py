@@ -98,7 +98,7 @@ def _issue(read, conflict):
     for key in ("column", "thickness"):
         if key in data:
             data[key] = _n(float(data[key]) * 100.0, 1)
-    for key in ("span", "limit", "distance", "area"):
+    for key in ("span", "limit", "distance", "area", "length"):
         if key in data:
             data[key] = _n(data[key])
     under = read.storeys[data["storey_under"]].name if "storey_under" in data else ""
@@ -120,15 +120,20 @@ def _summary(found, made=((), (), (), ())):
                         "beams": sum(1 for b in layout.beams if b.storey == k),
                         "slabs": sum(1 for s, _a in found.slab_areas if s == k),
                         "slab_area": round(sum(a for s, a in found.slab_areas if s == k), 2),
+                        "openings": sum(1 for s, _key in found.slab_voids if s == k),
                         "lines": len(layout.lines.get(k, ())),
                         "inner_lines": sum(1 for _w, why in layout.lines.get(k, ()) if why == "bay"),
                         "bays": len(bays), "widest": max((b.span for b in bays), default=0.0)})
     standing = {why: sum(1 for s in read.standing if s.why == why) for why in ("existing", "locked", "by_hand")}
     columns, beams, removed, slabs = made
+    voids = {v.key: v for v in read.voids}
+    openings = [{"storey": read.storeys[s].key, "storey_name": read.storeys[s].name, "element": key,
+                 "kind": voids[key].kind, "name": voids[key].name}
+                for s, key in sorted(found.slab_voids) if key in voids]
     return {"created": list(columns) + list(beams) + list(slabs), "removed": list(removed),
             "columns": len(layout.columns), "beams": len(layout.beams),
             "slabs": len(found.slab_areas), "slab_area": round(sum(a for _s, a in found.slab_areas), 2),
-            "slabs_standing": found.slabs_standing,
+            "slabs_standing": found.slabs_standing, "openings": openings,
             "made_columns": len(found.columns), "made_beams": len(found.beams), "made_slabs": len(found.slabs),
             "taken": len(found.remove),
             "kept": len(found.kept) + found.kept_beams + found.kept_slabs, "standing": standing,
@@ -173,8 +178,9 @@ def _analyse(doc, p, context):
     their heights; the straight walls (external, inner, loose ones that close nothing; the curved and the low ones
     are not read); where columns are wanted (the junctions of walls), where they may not stand (doors and windows,
     ways through, stairs, garages, the rooms the architect closed) and what is there and stays (the architect's
-    columns, the locked ones); the support lines and the bays of slab with their shorter span; the data that is
-    missing before anything can be called verified."""
+    columns, the locked ones); the support lines and the bays of slab with their shorter span; (0.694) the stairs
+    and the elevators that go through the slab over each storey; the data that is missing before anything can be
+    called verified."""
     found, _values, planned = _plan(doc, p)
     layout, read = planned.layout, planned.read
     storeys = []
@@ -189,7 +195,8 @@ def _analyse(doc, p, context):
                         "lines": fact["lines"], "bays": len(bays),
                         "widest": max((b.span for b in bays), default=0.0),
                         "over": sum(1 for b in bays if b.over),
-                        "slab_area": round(sum(s.area for s in layout.slabs if s.storey == k), 2)})
+                        "slab_area": round(sum(s.area for s in layout.slabs if s.storey == k), 2),
+                        "through": list(fact.get("through") or ())})
     return {"storeys": storeys, "strategy": _strategy_data(found),
             "standing": {why: sum(1 for s in read.standing if s.why == why)
                          for why in ("existing", "locked", "by_hand")},
@@ -237,7 +244,8 @@ def _generate(doc, p, context):
     (no beam can be proposed: an error); a beam between the columns next to each other along each line; (0.693)
     a slab over each storey, on its footprint out to the outer face of the façades' beams, its top at the level
     of the storey above (the roof's at the top of the highest one), of the type asked — where a slab of the
-    architect's is there already, his stands; no stair opening is made, nor the ground floor's own slab. Columns,
+    architect's is there already, his stands; (0.694) it is opened where a stair of the project reaches it and
+    where an elevator's shaft goes through it; the ground floor's own slab is not made. Columns,
     beams and slabs are the
     project's own (IFC, tied, in the drawings, read by the analysis). No wall, door, window or room is changed.
 

@@ -46,6 +46,17 @@ class Zone:
 
 
 @dataclass
+class Void:
+    """(0.694) What goes up through the slabs: a stair (its flights, in plan), an elevator's shaft."""
+    key: str
+    kind: str                   # "stair" | "elevator"
+    name: str
+    rings: tuple                # (((x, y), …), …): the plan the slabs it goes through are opened for
+    base: float                 # m: where it starts
+    top: float                  # m: where it reaches
+
+
+@dataclass
 class Storey:
     key: str
     name: str

@@ -605,3 +605,6 @@ Valores de partida do programa para **propor** um traçado; nenhum é de regulam
 | Laje gerada (0.693) | tipo de origem; até onde vai | laje de 15 cm (a espessura do tipo, não dimensionada); face de fora das vigas das fachadas |
 | Laje do arquiteto que conta como a do piso (0.693) | diferença de nível; parte da área coberta | o nível do piso dentro do corpo da laje, ±10 cm; mais de metade |
 | Balanço avisado (0.693) | área do piso de cima fora da laje de baixo | mais de 0,5 m² |
+| Laje que uma escada abre (0.694) | do topo da escada ao nível da laje; do pé da escada à laje | até 5 cm; pelo menos 50 cm |
+| Abertura da escada (0.694) | o que se abre; folga de cada lado de uma escada metálica; intervalo entre peças fechado numa só abertura | a planta dos lanços até ao último espelho (pé-direito não medido); 10 cm; até 16 cm |
+| Viga na abertura avisada (0.694) | comprimento de viga dentro da abertura (5 cm para dentro do bordo) | mais de 20 cm |

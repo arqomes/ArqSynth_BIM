@@ -8,6 +8,7 @@ import unittest
 from arqbim.core.autostructure import building as bd
 from arqbim.core.autostructure import continuity as ct
 from arqbim.core.autostructure import layout as lay
+from arqbim.core.autostructure import openings as op
 from arqbim.core.autostructure import strategy as st
 
 
@@ -416,6 +417,110 @@ class Slabs(unittest.TestCase):
         walls = [bd.Wall("a", (0, 0), (6, 0), 0.20), bd.Wall("b", (6, 0), (6, 4), 0.20)]
         out = lay.generate([storey(walls)], st.strategy("equilibrio", "fiscalizado"))
         self.assertEqual(out.slabs, [])
+
+
+def stair(key="s1", ring=((2.0, 2.0), (6.2, 2.0), (6.2, 3.0), (2.0, 3.0)), base=0.0, top=3.0, kind="stair",
+          name="Escada 1"):
+    return bd.Void(key, kind, name, (tuple(ring),), base, top)
+
+
+def bounds(ring):
+    return (min(p[0] for p in ring), min(p[1] for p in ring), max(p[0] for p in ring), max(p[1] for p in ring))
+
+
+class Openings(unittest.TestCase):
+    """(0.694) The slabs opened where a stair reaches them and where a shaft goes through."""
+
+    def test_a_straight_stairs_plan(self):
+        """16 risers of 17,5 cm: 15 treads of 28 cm — the opening ends at the last riser (past it the flight
+        rests on the slab)."""
+        rings = op.stair_rings("straight", 2.8, 1.0, 0.28)
+        self.assertEqual(len(rings), 1)
+        for got, want in zip(bounds(rings[0]), (0.0, -0.5, 4.2, 0.5)):
+            self.assertAlmostEqual(got, want, places=6)
+        wider = op.stair_rings("straight", 2.8, 0.9, 0.25, side=op.STRINGER)       # (a steel stair's stringers)
+        for got, want in zip(bounds(wider[0]), (0.0, -0.55, 3.75, 0.55)):
+            self.assertAlmostEqual(got, want, places=6)
+
+    def test_a_u_stair_is_opened_as_one_with_its_well(self):
+        rings = op.stair_rings("u", 2.8, 1.0, 0.28)
+        self.assertEqual(len(rings), 3)                            # (two flights and the landing between them)
+        whole = op.region(bd.Void("s", "stair", "", tuple(rings), 0.0, 2.8))
+        self.assertEqual((whole.geom_type, len(whole.interiors)), ("Polygon", 0))
+        for got, want in zip(whole.bounds, (0.0, -0.5, 2.96, 1.6)):
+            self.assertAlmostEqual(got, want, places=3)
+        self.assertAlmostEqual(whole.area, 2.96 * 2.1, places=2)   # (the 10 cm between the flights too)
+        left = op.region(bd.Void("s", "stair", "", tuple(op.stair_rings("l", 2.8, 1.0, 0.28)), 0.0, 2.8))
+        self.assertEqual(left.geom_type, "Polygon")
+        self.assertLess(left.area, left.envelope.area - 1.0)       # (an L: not its whole rectangle)
+
+    def test_which_slabs_a_stair_and_a_shaft_go_through(self):
+        self.assertTrue(op.goes_through(stair(base=0.0, top=3.0), 3.0))
+        self.assertTrue(op.goes_through(stair(base=0.0, top=2.97), 3.0))        # (3 cm short: it reaches it)
+        self.assertFalse(op.goes_through(stair(base=0.0, top=1.5), 3.0))        # (a half flight: it does not)
+        self.assertFalse(op.goes_through(stair(base=3.0, top=6.0), 3.0))        # (it starts on that slab)
+        self.assertTrue(op.goes_through(stair(base=3.0, top=6.0), 6.0))
+        shaft = stair(kind="elevator", base=0.0, top=10.2)
+        self.assertEqual([op.goes_through(shaft, z) for z in (0.0, 3.0, 6.0, 9.0)], [False, True, True, True])
+
+    def test_the_slab_is_opened_for_a_stair(self):
+        walls = box(10.0, 8.0) + [bd.Wall("I", (8, 0), (8, 8), 0.20)]
+        plain = lay.generate([storey(walls)], st.strategy("equilibrio", "fiscalizado"))
+        out = lay.generate([storey(walls)], st.strategy("equilibrio", "fiscalizado"), voids=[stair()])
+        self.assertEqual(len(out.slabs), 1)
+        slab = out.slabs[0]
+        self.assertEqual((slab.outline, slab.voids), (plain.slabs[0].outline, ("s1",)))
+        self.assertEqual([sorted(h) for h in slab.holes], [[(2.0, 2.0), (2.0, 3.0), (6.2, 2.0), (6.2, 3.0)]])
+        self.assertAlmostEqual(slab.area, 10.2 * 8.2 - 4.2, places=2)
+        self.assertEqual(out.facts[0]["through"], ["Escada 1"])
+        self.assertEqual((plain.slabs[0].holes, plain.slabs[0].voids, plain.facts[0]["through"]), ((), (), []))
+        self.assertEqual(places(out), places(plain))               # (columns and beams are the same)
+        self.assertNotIn("void_beam", codes(out))
+
+    def test_a_stair_at_the_edge_notches_the_slab(self):
+        ring = ((-0.3, 2.0), (3.0, 2.0), (3.0, 3.0), (-0.3, 3.0))
+        out = lay.generate([storey(box(10.0, 8.0))], st.strategy("equilibrio", "fiscalizado"),
+                           voids=[stair(ring=ring)])
+        slab = out.slabs[0]
+        self.assertEqual((slab.holes, len(slab.outline), slab.voids), ((), 8, ("s1",)))
+        self.assertAlmostEqual(slab.area, 10.2 * 8.2 - 3.1, places=2)
+        away = lay.generate([storey(box(10.0, 8.0))], st.strategy("equilibrio", "fiscalizado"),
+                            voids=[stair(ring=((20.0, 2.0), (24.0, 2.0), (24.0, 3.0), (20.0, 3.0)))])
+        self.assertEqual((away.slabs[0].voids, len(away.slabs[0].outline)), ((), 4))    # (outside: nothing)
+
+    def test_each_slab_its_own_openings(self):
+        """A stair from the ground to the upper storey opens the upper storey's floor, not the roof; the one of
+        the upper storey, the roof; a shaft, both — whatever the order they are given in."""
+        both = [storey(box(10.0, 8.0), 0), storey(box(10.0, 8.0, prefix="u"), 1)]
+        voids = [stair("a"), stair("b", ((2.0, 5.0), (6.2, 5.0), (6.2, 6.0), (2.0, 6.0)), 3.0, 6.0, name="Escada 2"),
+                 stair("c", ((7.0, 4.0), (9.0, 4.0), (9.0, 6.0), (7.0, 6.0)), 0.0, 10.0, "elevator", "Elevador 1")]
+        first = None
+        for seed in range(4):
+            mixed = list(voids)
+            random.Random(seed).shuffle(mixed)
+            out = lay.generate(both, st.strategy("equilibrio", "fiscalizado"), voids=mixed)
+            found = [(s.storey, s.voids, len(s.holes), s.holes) for s in out.slabs]
+            first = first or found
+            self.assertEqual(found, first)
+        self.assertEqual([f[:3] for f in first], [(0, ("a", "c"), 2), (1, ("b", "c"), 2)])
+        self.assertEqual([f["through"] for f in out.facts], [["Escada 1", "Elevador 1"], ["Escada 2", "Elevador 1"]])
+        none = lay.generate(both, st.strategy("equilibrio", "fiscalizado"), voids=voids, slabs="none")
+        self.assertEqual((none.slabs, none.facts[0]["through"]), ([], ["Escada 1", "Elevador 1"]))
+        floors = lay.generate(both, st.strategy("equilibrio", "fiscalizado"), voids=voids, slabs="floors")
+        self.assertEqual([(s.storey, s.voids) for s in floors.slabs], [(0, ("a", "c"))])
+
+    def test_a_beam_across_a_stairs_opening_is_said(self):
+        walls = box(10.0, 8.0) + [bd.Wall("I", (5, 0), (5, 8), 0.20)]
+        across = stair(ring=((4.0, 3.0), (6.0, 3.0), (6.0, 4.0), (4.0, 4.0)))
+        out = lay.generate([storey(walls)], st.strategy("equilibrio", "fiscalizado"), voids=[across])
+        found = [c for c in out.conflicts if c.code == "void_beam"]
+        self.assertEqual([(c.level, c.storey, c.data["name"], c.data["kind"]) for c in found],
+                         [("warning", 0, "Escada 1", "stair")])
+        self.assertAlmostEqual(found[0].data["length"], 0.9, places=2)
+        self.assertAlmostEqual(found[0].xy[0], 5.0, places=2)
+        beside = stair(ring=((5.1, 3.0), (6.1, 3.0), (6.1, 7.2), (5.1, 7.2)))       # (along the wall: its beam's side)
+        out = lay.generate([storey(walls)], st.strategy("equilibrio", "fiscalizado"), voids=[beside])
+        self.assertNotIn("void_beam", codes(out))
 
 
 class Continuity(unittest.TestCase):

@@ -399,8 +399,8 @@ _FLOWS = (
       "da porta, ou uma viga de parede a parede com um pilar em cada ponta —, dita como aviso: a viga de transição "
       "tem de ser calculada pelo engenheiro (se não houver onde a pôr, é dito como erro); uma viga entre pilares "
       "vizinhos de cada linha; e uma laje por cima de cada piso, até à face das vigas das fachadas, com a "
-      "espessura do tipo escolhido (onde já há uma laje sua, fica a sua; não se fazem aberturas de escadas nem a "
-      "laje do piso térreo). Não altera paredes, portas, janelas nem "
+      "espessura do tipo escolhido, aberta onde passam as escadas e os elevadores (onde já há uma laje sua, fica "
+      "a sua; não se faz a laje do piso térreo). Não altera paredes, portas, janelas nem "
       "compartimentos. Correr outra vez regenera sem duplicar: o que colocou, moveu, mudou de secção ou trancou "
       "fica e o traçado contorna-o." + _ST_ABOUT[0],
       "Proposes the columns and beams of a framed structure for every storey together, from the walls: the "
@@ -411,9 +411,9 @@ _FLOWS = (
       "starts on a transfer beam of the storey under it — the line's own beam over the door, or a beam from wall "
       "to wall with a column at each end —, said as a warning: a transfer beam is the engineer's to design (nowhere "
       "to put one: said as an error); a beam between neighbouring columns of each line; and a slab over each "
-      "storey, out to the face of the façades' beams, as thick as the type chosen (where a slab of yours is there, "
-      "yours stays; no stair opening is made, nor the ground floor's own slab). No wall, door, window or room is "
-      "changed. Run "
+      "storey, out to the face of the façades' beams, as thick as the type chosen, opened where the stairs and the "
+      "elevators go through (where a slab of yours is there, yours stays; the ground floor's own slab is not "
+      "made). No wall, door, window or room is changed. Run "
       "again it is made again without doubling: what you placed, moved, gave another section or locked stays and "
       "the layout goes round it." + _ST_ABOUT[1]),
      "structure", dict(_ST_INPUTS),

@@ -22,9 +22,10 @@ How it goes, always the same way for the same building:
    the engineer's to design; no beam found: an error, as before.
 4. Beams: between the columns next to each other along each support line.
 5. Slabs (0.693): over each storey, one slab on its footprint out to the outer face of the façades' beams — the
-   floor of the storey above, or the roof. Its bays were measured in 2. No stair opening is made in it, and the
-   ground floor's own slab is not made (it is the foundations'). A storey above that reaches past the slab under
-   it is said (an overhang: the slab is not made longer).
+   floor of the storey above, or the roof. Its bays were measured in 2. (0.694) It is opened where a stair
+   reaches it and where an elevator's shaft goes through it (openings.py); a beam that crosses such an opening is
+   said. The ground floor's own slab is not made (it is the foundations'). A storey above that reaches past the
+   slab under it is said (an overhang: the slab is not made longer).
 
 Nothing here knows of IFC: storeys are core/autostructure/building.Storey, results plain data."""
 
@@ -39,6 +40,7 @@ from shapely.ops import polygonize, unary_union
 
 from ..structure import proposal_nodes
 from . import building as bd
+from . import openings as op
 
 TOL = 0.05              # m: as core/structure's
 SNAP = 0.15             # m: two places this near, on a storey or on two, are one column
@@ -107,6 +109,7 @@ class Slab:
     holes: tuple = ()
     area: float = 0.0
     roof: bool = False          # over the highest storey
+    voids: tuple = ()           # (0.694) the keys of the stairs and shafts it is opened for
 
 
 @dataclass
@@ -487,11 +490,12 @@ def slab_outlines(region, edge=0.0):
 
 # ---------------------------------------------------------------- the generator
 
-def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=(), edge=0.10, slabs="all"):
+def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=(), edge=0.10, slabs="all", voids=()):
     """The structural layout of a building — storeys: [building.Storey] from the lowest; size: the column's
     section (its shorter and its longer side, m), the longer one along the wall; standing: the columns that are
     there and stay; zones: [building.Zone]; (0.693) edge: from the façades' axes out to the slabs' edge (half the
-    beams' width); slabs: "all" | "floors" (not the roof's) | "none". Returns a Layout."""
+    beams' width); slabs: "all" | "floors" (not the roof's) | "none"; (0.694) voids: [building.Void] — the stairs
+    and the elevators' shafts the slabs are opened for. Returns a Layout."""
     short, long_ = sorted(float(v) for v in size)
     half = long_ / 2
     out = Layout()
@@ -518,15 +522,35 @@ def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=(), edge=0
         if plan.walls and plan.footprint is None:
             out.conflicts.append(Conflict("no_contour", "note", plan.index))
 
-    for plan in plans if slabs != "none" else ():       # (0.693) the slab over each storey
+    opened = {}                 # (0.694) storey -> [(void, its plan)]: what goes through the slab over it
+    for plan in plans:                                  # (0.693) the slab over each storey
         if plan.footprint is None:
             continue
         roof = plan.index == len(plans) - 1
         storey = storeys[plan.index]
-        if not (roof and slabs == "floors"):
+        level = round(storey.level + storey.height, 4)
+        whole = plan.footprint.buffer(edge, join_style="mitre", mitre_limit=5.0) if edge > 0 else plan.footprint
+        through = []
+        for void in sorted(voids, key=lambda v: v.key):
+            hole = op.region(void) if op.goes_through(void, level) else None
+            if hole is not None and hole.intersection(whole).area > op.LEAST:
+                through.append((void, hole))
+        opened[plan.index] = through
+        out.facts[plan.index]["through"] = [void.name or void.key for void, _hole in through]
+        if slabs == "none" or (roof and slabs == "floors"):
+            continue
+        if not through:
             for outline, holes, area in slab_outlines(plan.footprint, edge):
-                out.slabs.append(Slab(plan.index, round(storey.level + storey.height, 4), outline, holes,
-                                      round(area, 2), roof))
+                out.slabs.append(Slab(plan.index, level, outline, holes, round(area, 2), roof))
+            continue
+        for outline, holes, area in slab_outlines(whole.difference(unary_union([hole for _v, hole in through]))):
+            piece = Polygon(outline, holes)             # (an opening inside it, or a notch in its edge: beside it)
+            out.slabs.append(Slab(plan.index, level, outline, holes, round(area, 2), roof,
+                                  tuple(void.key for void, hole in through if piece.distance(hole) < 0.01)))
+    for plan in plans if slabs != "none" else ():
+        if plan.footprint is None:
+            continue
+        roof = plan.index == len(plans) - 1
         above = plans[plan.index + 1].footprint if not roof else None
         if above is not None:
             past = above.difference(plan.footprint.buffer(edge + 0.01, join_style="mitre", mitre_limit=5.0))
@@ -747,6 +771,25 @@ def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=(), edge=0
     out.stacks = len(stacks)
     out.continuous = sum(1 for s in stacks if s["base"] == 0)
     _fit(out, plans, (short, long_), strategy)
+    for index, through in sorted(opened.items()):       # (0.694) what stands in the way of a stair or a shaft
+        for void, hole in through:
+            inner = hole.buffer(-0.05)
+            if inner.is_empty:
+                continue
+            said = {"kind": void.kind, "name": void.name or void.key}
+            across = [LineString([b.p0, b.p1]).intersection(inner) for b in out.beams
+                      if b.storey == index and b.p0 is not None and b.p1 is not None]
+            across = [part for part in across if not part.is_empty and part.length > 0.0]
+            length = sum(part.length for part in across)
+            if length > 0.20:                           # (a beam across the opening — over the way up —, said once)
+                middle = unary_union(across).centroid
+                out.conflicts.append(Conflict("void_beam", "warning", index, (round(middle.x, 3), round(middle.y, 3)),
+                                              dict(said, length=round(float(length), 2))))
+            for column in out.columns:                  # (a column standing in it)
+                at = column.at or column.xy
+                if column.storey == index and inner.contains(Point(at)):
+                    out.conflicts.append(Conflict("void_column", "warning", index,
+                                                  (round(float(at[0]), 3), round(float(at[1]), 3)), dict(said)))
     out.conflicts.sort(key=lambda c: (("error", "warning", "note").index(c.level), c.storey, c.code,
                                       c.xy or (0.0, 0.0)))
     return out

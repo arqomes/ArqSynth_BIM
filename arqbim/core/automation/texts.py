@@ -216,10 +216,21 @@ STRINGS = {
     "struct.slabs.floors": ("só as de piso", "the floors' only"),
     "struct.slabs.none": ("nenhuma", "none"),
     "struct.note.slabs": (
-        "As lajes têm a espessura do tipo escolhido ({slab}): não é um dimensionamento. Não se fazem aberturas "
-        "de escadas nem a laje do piso térreo.",
-        "The slabs are as thick as the type chosen ({slab}): not a design. No stair opening is made, nor the "
-        "ground floor's own slab."),
+        "As lajes têm a espessura do tipo escolhido ({slab}): não é um dimensionamento. São abertas onde passam "
+        "as escadas e os elevadores do projeto; não se faz a laje do piso térreo.",
+        "The slabs are as thick as the type chosen ({slab}): not a design. They are opened where the stairs and "
+        "the elevators of the project go through; the ground floor's own slab is not made."),
+    "struct.issue.void_beam": (
+        "{storey}: uma viga atravessa a abertura de «{name}» em {length} m — fica por cima do percurso de quem "
+        "sobe: mude a escada ou a parede por baixo da viga, ou tire a viga à mão.",
+        "{storey}: a beam crosses the opening of «{name}» for {length} m — it is over the way up: move the stair "
+        "or the wall under the beam, or take the beam away by hand."),
+    "struct.issue.void_column": (
+        "{storey}: um pilar em ({x}; {y}) fica dentro da abertura de «{name}» — mude a escada ou a parede em que "
+        "o pilar está, ou tire o pilar à mão.",
+        "{storey}: a column at ({x}; {y}) stands inside the opening of «{name}» — move the stair or the wall the "
+        "column is in, or take the column away by hand."),
+    "struct.opening.over": ("{name} (laje por cima de {storey})", "{name} (slab over {storey})"),
     "struct.issue.free_standing": (
         "{storey}: o pilar em ({x}; {y}) vem do piso de cima e fica solto dentro do compartimento «{what}». "
         "Confirme se é aceitável, ou alinhe as paredes dos dois pisos.",
@@ -263,6 +274,8 @@ STRINGS = {
                                  "{name}: the column under it is {cm} cm out of place."),
     "auto.data.struct": ("{columns} pilar(es), {beams} viga(s) e {slabs} laje(s) em {storeys} piso(s)",
                          "{columns} column(s), {beams} beam(s) and {slabs} slab(s) on {storeys} storey(s)"),
+    "auto.data.struct_openings": ("Lajes abertas para: {what}", "Slabs opened for: {what}"),
+    "auto.data.struct_read_through": ("    atravessam a laje de cima: {what}", "    go through the slab above: {what}"),
     "auto.data.struct_slabs_standing": (
         "Onde já havia uma laje sua, fica a sua: {n} laje(s) não foi(ram) feita(s)",
         "Where a slab of yours was there, yours stays: {n} slab(s) not made"),

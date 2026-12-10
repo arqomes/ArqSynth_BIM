@@ -281,6 +281,95 @@ class Slabs(unittest.TestCase):
         self.assertIn("balanço", found[0]["text"])
 
 
+SLAB = catalog.BY_KEY["laje_15"]
+
+
+def holes(doc, slab):
+    """[(x0, y0, x1, y1)] of a slab's openings, rounded."""
+    out = []
+    for ring in doc.ifc.slab_outline(slab)["holes"]:
+        out.append(tuple(round(v, 2) for v in (min(p[0] for p in ring), min(p[1] for p in ring),
+                                               max(p[0] for p in ring), max(p[1] for p in ring))))
+    return sorted(out)
+
+
+class Openings(unittest.TestCase):
+    """(0.694) The generated slabs opened for the stairs and the elevators of the project."""
+
+    def test_the_slab_is_opened_where_the_stair_reaches_it(self):
+        doc, _outer, _inner = house()
+        bim.add_stair(doc, np.array((2.0, 1.0, 0.0)), (0.0, 1.0), SLAB)      # (16 risers up to 2,80 m, along +y)
+        data = run(doc, "doc.structure.generate").data
+        made = slabs(doc)
+        self.assertEqual(len(made), 1)
+        self.assertEqual(holes(doc, made[0]), [(1.5, 1.0, 2.5, 5.2)])
+        self.assertAlmostEqual(doc.ifc.slab_outline(made[0])["area"], 83.64 - 4.2, places=2)
+        self.assertEqual([(o["name"], o["kind"], o["storey_name"]) for o in data["openings"]],
+                         [("Escada 1", "stair", "Térreo")])
+        self.assertEqual(data["storeys"][0]["openings"], 1)
+        self.assertTrue(any("São abertas onde passam as escadas" in note for note in data["strategy"]["notes"]))
+        self.assertEqual(run(doc, "doc.structure.analyse").data["storeys"][0]["through"], ["Escada 1"])
+        steps = doc.undo_mark()
+        again = run(doc, "doc.structure.generate")
+        self.assertEqual((slabs(doc), doc.undo_mark(), again.created), (made, steps, []))
+
+    def test_a_stair_put_afterwards_opens_the_slab_when_generated_again(self):
+        doc, _outer, _inner = house()
+        run(doc, "doc.structure.generate")
+        before = slabs(doc)
+        self.assertEqual(holes(doc, before[0]), [])
+        bim.add_stair(doc, np.array((2.0, 1.0, 0.0)), (0.0, 1.0), SLAB)
+        self.assertEqual(run(doc, "doc.structure.check").data["state_of_model"], "stale")
+        data = run(doc, "doc.structure.generate").data
+        after = slabs(doc)
+        self.assertEqual((len(after), data["made_slabs"], data["taken"]), (1, 1, 1))
+        self.assertNotEqual(after, before)
+        self.assertEqual(holes(doc, after[0]), [(1.5, 1.0, 2.5, 5.2)])
+        self.assertEqual(len(columns(doc)), data["columns"])       # (the columns and the beams stayed)
+        doc.undo()
+        self.assertEqual((slabs(doc), holes(doc, before[0])), (before, []))
+
+    def test_the_upper_floor_is_opened_and_the_roof_is_not(self):
+        doc, _outer, _inner = house(10.0, 6.0)
+        upper(doc, ((0, 0), (10, 0), (10, 6), (0, 6)))
+        bim.add_stair(doc, np.array((7.0, 0.8, 0.0)), (0.0, 1.0), SLAB)
+        data = run(doc, "doc.structure.generate").data
+        found = sorted((round(doc.ifc.slab_outline(g)["top"], 2), holes(doc, g)) for g in slabs(doc))
+        self.assertEqual(found, [(2.8, [(6.5, 0.8, 7.5, 5.0)]), (5.6, [])])
+        self.assertEqual([s["openings"] for s in data["storeys"]], [1, 0])
+
+    def test_a_steel_stair_and_an_elevator(self):
+        doc, _outer, _inner = house()
+        bim.add_steel_stair(doc, np.array((2.0, 1.0, 0.0)), (0.0, 1.0), 2.8, 0.9, 0.25)
+        run(doc, "doc.structure.generate")
+        self.assertEqual(holes(doc, slabs(doc)[0]), [(1.45, 1.0, 2.55, 4.75)])      # (with its stringers' room)
+        bim.add_elevator(doc, (7.0, 3.0))                          # (1,60 × 1,75 m inside, walls of 15 cm)
+        data = run(doc, "doc.structure.generate").data
+        made = slabs(doc)
+        self.assertEqual(len(made), 1)
+        self.assertEqual(holes(doc, made[0]), [(1.45, 1.0, 2.55, 4.75), (6.85, 2.85, 8.75, 4.9)])
+        self.assertEqual(sorted(o["kind"] for o in data["openings"]), ["elevator", "stair"])
+
+    def test_the_architects_own_slab_is_not_opened(self):
+        doc, _outer, _inner = house()
+        mine = bim.add_slab_outline(doc, [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)], bim.WALL_HEIGHT, SLAB)
+        bim.add_stair(doc, np.array((2.0, 1.0, 0.0)), (0.0, 1.0), SLAB)
+        data = run(doc, "doc.structure.generate").data
+        self.assertEqual((slabs(doc), holes(doc, mine)), ([mine], []))
+        self.assertEqual((data["openings"], data["slabs_standing"]), ([], 1))
+
+    def test_a_beam_over_the_way_up_is_said(self):
+        doc, _outer, _inner = house()                              # (its inner wall at x = 5: a support line)
+        bim.add_stair(doc, np.array((3.0, 4.0, 0.0)), (1.0, 0.0), SLAB)      # (across it, from x = 3 to 7,2)
+        data = run(doc, "doc.structure.generate").data
+        found = [i for i in data["issues"] if i["code"] == "void_beam"]
+        self.assertEqual([i["level"] for i in found], ["warning"])
+        self.assertIn("uma viga atravessa a abertura de «Escada 1» em 0,90 m", found[0]["text"])
+        inside = [i for i in data["issues"] if i["code"] == "void_column"]      # (…and the column in its middle)
+        self.assertEqual([(i["level"], i["x"], i["y"]) for i in inside], [("warning", 5.0, 4.0)])
+        self.assertIn("fica dentro da abertura de «Escada 1»", inside[0]["text"])
+
+
 class Storeys(unittest.TestCase):
     def test_every_storey_together(self):
         """The upper storey is half the ground floor, its end wall over the ground floor's inner wall: its columns

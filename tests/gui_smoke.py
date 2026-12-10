@@ -30241,7 +30241,15 @@ def automation_structure_part(panel):
     15 cm thick, marked, out to the outer face of the façades' beams; «Lajes a fazer: Só as de piso» takes the
     roof's away in one undo step and says so; back to «Todas», it is made again; the check: up to date. Captured:
     693_lajes_3d.png (the frame and its slabs, the walls hidden), 693_lajes_por_baixo.png (from below: the slab on
-    its beams), 693_lajes_com_paredes.png, 693_lajes_planta_piso1.png, 693_lajes_so_de_piso.png."""
+    its beams), 693_lajes_com_paredes.png, 693_lajes_planta_piso1.png, 693_lajes_so_de_piso.png.
+
+    0.694 — the slabs opened for the stairs: a stair put in the same house, from the ground floor up to «Piso 1»;
+    «Analisar a arquitetura» says it goes through the slab above; the check says the structure is out of date;
+    «Gerar a estrutura automática» makes the upper storey's floor again with the stair's opening (the roof's is
+    not touched: the stair does not reach it), in one undo step, and says which slab was opened for which stair;
+    run again, nothing changes. Captured: 694_escada_resultado.png, 694_escada_3d.png (the frame, the floor with
+    its opening and the stair; the walls and the roof's slab hidden), 694_escada_de_cima.png,
+    694_escada_planta_piso1.png."""
     from arqbim.ifc import catalog
     from arqbim.model import autostructure as structure_model
     from arqbim.model import bim as bim_actions
@@ -30492,6 +30500,65 @@ def automation_structure_part(panel):
           "passos_fim={} campo={} verificação={!r} dito={!r} dito_só_de_piso={!r}".format(
               first_slabs, stamped, in_storey, floors, steps_floors, back, doc.undo_mark() - mark,
               editor is not None, checked[:160], said[:500], said_floors[:500]))
+    # (0.694) a stair from the ground floor up to «Piso 1»: the floor it reaches is opened for it
+    def holes_694():
+        found = {}
+        for g in pieces("IfcSlab"):
+            info = doc.ifc.slab_outline(g)
+            found[round(float(info["top"]), 2)] = sorted(
+                tuple(round(v, 2) for v in (min(p[0] for p in ring), min(p[1] for p in ring),
+                                            max(p[0] for p in ring), max(p[1] for p in ring)))
+                for ring in info["holes"])
+        return found
+
+    stair = bim_actions.add_stair(doc, np.array((1.0, 0.5, 0.0)), (0.0, 1.0), catalog.BY_KEY["laje_15"])
+    pump(600)
+    mark_694, closed = doc.undo_mark(), holes_694()
+    frame_694 = (pieces("IfcColumn"), pieces("IfcBeam"))
+    panel.choose("native:analisar_arquitetura")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    analysed = panel.result.toPlainText()
+    stale = (registry_692.run(doc, "doc.structure.check", {}).data or {}).get("state_of_model")
+    panel.choose("native:gerar_estrutura")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    opened, steps_694 = holes_694(), doc.undo_mark() - mark_694
+    shot("694_escada_resultado.png")
+    roof_694 = {g for g in pieces("IfcSlab") if round(float(doc.ifc.slab_outline(g)["top"]), 2) == 5.6}
+    vp.set_hidden_elements(set(walls_692) | {window} | roof_694)
+    vp.view_along(np.array((0.35, 0.85, -0.45)), center=(3.0, 2.5, 2.6), radius=6.5)
+    pump(1200)
+    shot("694_escada_3d.png")
+    vp.view_along(np.array((0.12, 0.35, -0.93)), center=(2.5, 2.5, 2.8), radius=5.5)
+    pump(1200)
+    shot("694_escada_de_cima.png")
+    vp.set_hidden_elements(set())
+    win.open_view("plan", above)
+    pump(700)
+    vp.zoom_extents()
+    pump(500)
+    shot("694_escada_planta_piso1.png")
+    win.open_view("3d", None)
+    pump(500)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    again = panel.result.toPlainText()
+    check("automacao_estrutura_abre_a_laje_para_a_escada",
+          closed == {2.8: [], 5.6: []} and "atravessam a laje de cima: Escada 1" in analysed and stale == "stale"
+          and ran is not None and ran.state == "done" and steps_694 == 1
+          and opened == {2.8: [(0.5, 0.5, 1.5, 4.7)], 5.6: []}
+          and (pieces("IfcColumn"), pieces("IfcBeam")) == frame_694
+          and "Lajes abertas para: Escada 1 (laje por cima de Térreo)" in said
+          and "São abertas onde passam as escadas" in said and "nada mudou" in again
+          and doc.undo_mark() == mark_694 + 1 and doc.get(stair) is not None and win.size() == size,
+          "antes={} análise={!r} verificação={} estado={} passos={} depois={} estrutura_igual={} outra_vez={!r} "
+          "janela={}→{} dito={!r}".format(
+              closed, analysed[:400], stale, getattr(ran, "state", None), steps_694, opened,
+              (pieces("IfcColumn"), pieces("IfcBeam")) == frame_694, again[:140], size, win.size(), said[:900]))
     win.set_module("project")
     pump(300)
 
