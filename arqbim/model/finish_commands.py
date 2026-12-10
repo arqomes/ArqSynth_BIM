@@ -23,7 +23,9 @@ _OPTIONS = {"mode": {"type": "string", "enum": ["profile"] + list(pf.WALL_MODES)
             "wall_height": {"type": "number", "minimum": 0.3, "maximum": 6.0},
             "floor": _FINISH, "walls": _FINISH, "above": _FINISH, "ceiling": _FINISH, "skirting": _FINISH,
             "splash": _FINISH, "render": _FINISH, "behind": {"type": "boolean"},
-            "profile": {"type": "string", "maxLength": 60}, "layers": {"type": "boolean"}}
+            "profile": {"type": "string", "maxLength": 60}, "layers": {"type": "boolean"},
+            "false_ceiling": {"type": "string", "maxLength": 40},
+            "ceiling_height": {"type": "number", "minimum": 0.0, "maximum": 6.0}}
 ISSUES_MOST = 40
 SHARED_MOST = 0.01              # m²: two zones sharing more than this are over each other
 
@@ -74,6 +76,15 @@ def _options(p, profiles=None):
         out["layers"] = False
     elif p.get("layers") is True:
         out["layers"] = True
+    value = str(p.get("false_ceiling") or "")           # (0.697) a false ceiling system, or «none»; "profile": its
+    if value and value != "profile":
+        if value != pf.NONE and value not in pf.CEILING_SYSTEMS:
+            raise CommandError("invalid_params", t("finish.err.false_ceiling", name=value))
+        out["false_ceiling"] = value
+    if p.get("ceiling_height"):
+        if not 1.8 <= float(p["ceiling_height"]) <= 6.0:
+            raise CommandError("invalid_params", t("finish.err.ceiling_height"))
+        out["ceiling_height"] = round(float(p["ceiling_height"]), 3)
     return out
 
 
@@ -100,6 +111,8 @@ def _plans(doc, p):
     profiles = fl.all_profiles()
     given = _options(p, profiles)
     there = finish.existing(doc)
+    ceilings = finish.existing_ceilings(doc)            # (0.697)
+    over = finish.Over(doc)
     only = set(p.get("uses") or ())
     changes, told, without, passed, asked = [], [], [], 0, []
     for guid in rooms:
@@ -130,8 +143,11 @@ def _plans(doc, p):
         asked.append((guid, found, base, options, pf.with_options(base, options)))
     datums = finish.FloorDatums(doc)                    # (0.688: the floors of a storey, one grid)
     for guid, found, base, options, profile in asked:
-        jobs, zones = finish.plan(found, profile, datums.get(found.info["storey"], profile.floor))
+        laid, ceiling, meets = finish.false_ceiling(found, profile, over)       # (0.697)
+        jobs, zones = finish.plan(found, laid, datums.get(found.info["storey"], profile.floor))
         change = finish.compare(guid, profile, options, jobs, there.get(guid, []))
+        finish.compare_ceiling(change, ceiling, ceilings.get(guid, []))
+        change.meets = meets
         changes.append(change)
         told.append(_told(doc, found, base, profile, change, zones))
     return changes, told, without, passed
@@ -191,7 +207,18 @@ def _told(doc, found, base, profile, change, zones):
                            "area": sum(job.net for job in on), "where": places})
     if layers:
         notes.append("layers_spec")
-    return {"room": room.key, "name": room.name, "use": room.use, "profile": base.key,
+    false = None                                        # (0.697) its false ceiling, and what it meets
+    if change.ceiling is not None:
+        job = change.ceiling
+        state = "new" if change.ceiling_create else "by_hand" if change.ceiling_by_hand else \
+            "held" if change.ceiling_held else "kept"
+        false = {"system": job.system.key, "name": finish.finish_name(job.system.key), "height": job.height,
+                 "area": job.area, "plenum": job.plenum, "state": state,
+                 "material": job.system.material, "material_name": _material_name(job.system.material)}
+        notes.append("false_ceiling_support")
+    meets = [dict(m, text=t("finish.issue." + m["code"], room=room.name or "?", **_meet_words(m["data"])))
+             for m in change.meets]
+    return {"room": room.key, "false_ceiling": false, "meets": meets, "name": room.name, "use": room.use, "profile": base.key,
             "profile_name": _name(base.names), "profile_source": fl.source(base.key), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
             "options": dict(change.options), "zones": rows,
             "areas": sorted(sums.values(), key=lambda s: (pf.ROLES.index(s["role"]), s["finish"])),
@@ -200,6 +227,15 @@ def _told(doc, found, base, profile, change, zones):
             "locked": len(change.held) + sum(1 for made, _j in change.kept + change.by_hand if made.locked),
             "held": len(change.held), "open_sides": found.open_sides, "notes": notes, "layers": layers,
             "equipment": sorted({names.get(k, "?") for zone in zones for k in zone.sources})}
+
+
+def _meet_words(data):
+    """(0.697) The figures of what a false ceiling meets, written as the texts want them."""
+    out = dict(data)
+    for key in ("h", "room_h", "z", "head", "top"):
+        if key in out:
+            out[key] = _m(out[key])
+    return out
 
 
 def rule_place(profile, zone):
@@ -260,6 +296,9 @@ def _summary(changes, told, without, passed, made=(), gone=(), retiled=()):
             "retiled": sum(len(c.retile) for c in changes), "taken": sum(len(c.remove) for c in changes),
             "unchanged": sum(len(c.kept) for c in changes), "by_hand": sum(len(c.by_hand) for c in changes),
             "locked": sum(r["locked"] for r in told),
+            "false_ceilings": sum(1 for c in changes if c.ceiling is not None),       # (0.697)
+            "false_ceilings_new": sum(1 for c in changes if c.ceiling_create),
+            "meets": sum(len(r.get("meets") or ()) for r in told),
             "coverings": sum(len(c.create) + len(c.retile) + len(c.kept) + len(c.by_hand) + len(c.held)
                              for c in changes),
             "area": sum(row["net"] for r in told for row in r["zones"]),
@@ -313,6 +352,8 @@ def _check(doc, p, context):
     cf.load_library()
     doc.ifc.load_custom_finishes()
     there = finish.existing(doc)
+    ceilings = finish.existing_ceilings(doc)            # (0.697) the false ceilings, and what they meet
+    over = finish.Over(doc)
     profiles = fl.all_profiles()
     datums = finish.FloorDatums(doc)                    # (0.688: the floors of a storey, one grid)
     told, issues = [], []
@@ -344,8 +385,10 @@ def _check(doc, p, context):
             told.append({"room": guid, "name": room.name, "state": finish.NONE, "coverings": len(made)})
             continue
         profile = pf.with_options(base, kept.get("options") or {})
-        jobs, _zones = finish.plan(found, profile, datums.get(found.info["storey"], profile.floor))
+        laid, ceiling, meets = finish.false_ceiling(found, profile, over)
+        jobs, _zones = finish.plan(found, laid, datums.get(found.info["storey"], profile.floor))
         change = finish.compare(guid, profile, kept.get("options") or {}, jobs, made)
+        finish.compare_ceiling(change, ceiling, ceilings.get(guid, []))
         state = finish.CURRENT if change.idle else finish.STALE
         counts[state] += 1
         told.append({"room": guid, "name": room.name, "state": state, "profile": base.key,
@@ -353,8 +396,13 @@ def _check(doc, p, context):
                      "gone": len(change.remove), "changed": len(change.retile), "by_hand": len(change.by_hand),
                      "locked": sum(1 for m in made if m.locked)})
         if state == finish.STALE:
-            issue(room, "stale", "warning", [m.guid for m in change.remove], new=len(change.create),
-                  gone=len(change.remove), changed=len(change.retile))
+            issue(room, "stale", "warning", [m.guid for m in change.remove + change.ceiling_remove],
+                  new=len(change.create) + int(change.ceiling_create),
+                  gone=len(change.remove) + len(change.ceiling_remove), changed=len(change.retile))
+        for m in meets:                                 # (0.697) what its false ceiling meets: said, never solved
+            issue(room, m["code"], "warning", m["elements"], **_meet_words(m["data"]))
+        if change.ceiling_held and ceiling is not None and not change.ceiling_kept and not change.ceiling_by_hand:
+            issue(room, "false_ceiling_held", "info", [m.guid for m in change.ceiling_held])
         if found.open_sides:
             issue(room, "open_sides", "info", n=found.open_sides)
         ids = {}
@@ -469,7 +517,13 @@ def _quantities(doc, p, context):
     layers = sorted(under.values(), key=lambda r: (r["material"], r["thickness"]))
     for row in layers:
         _priced(row, sheets.get(row["material"], ()), {"m2": row["area"], "m2_laid": row["area"]})
-    priced = [r for r in total_rows + layers if r["cost"]["cost"] is not None]
+    ceilings = _ceiling_rows(doc, rooms)                # (0.697) the false ceilings, by system
+    for row in ceilings:
+        amounts = {"m2": row["buy"] if row["buy"] is not None else row["area"]}
+        if row["pieces"] is not None:
+            amounts["un"] = row["pieces"]
+        _priced(row, sheets.get(row["material"], ()), amounts)
+    priced = [r for r in total_rows + layers + ceilings if r["cost"]["cost"] is not None]
     notes = []
     if any((r.get("seamless") or r.get("layer")) and r["consumption"] is None for r in total_rows + layers):
         notes.append("yield_missing")               # (a paint's, a layer's consumption: its product's — not known)
@@ -477,12 +531,36 @@ def _quantities(doc, p, context):
         notes.append("generic_figures")
     if priced:
         notes.append("estimated_cost")
-    return {"rooms": told, "totals": total_rows, "counted": len(told), "layers": layers,
+    return {"rooms": told, "totals": total_rows, "counted": len(told), "layers": layers, "ceilings": ceilings,
             "net": sum(r["net"] for r in total_rows), "gross": sum(r["gross"] for r in total_rows),
             "coverings": sum(r["coverings"] for r in total_rows), "notes": notes,
             "cost": sum(r["cost"]["cost"] for r in priced) if priced else None,
-            "cost_rows": len(priced), "unpriced": [r["material_name"] for r in total_rows + layers
+            "cost_rows": len(priced), "unpriced": [r["material_name"] for r in total_rows + layers + ceilings
                                                    if r["cost"]["cost"] is None]}
+
+
+def _ceiling_rows(doc, rooms):
+    """(0.697) The false ceilings AutoFinishing made in these rooms, a row a system and material: the area, the
+    perimeter (its trim), a modular one's tiles whole and cut and the area to buy (a cut tile a whole one)."""
+    from ..core import ceilings as core_ceilings
+    there = finish.existing_ceilings(doc)
+    rows = {}
+    for guid in rooms:
+        for m in there.get(guid, []):
+            q = finish.ceiling_quantities(doc, m.guid)
+            key = (m.stamp.get("finish") or "", q["material"])
+            row = rows.setdefault(key, {"finish": key[0], "finish_name": finish.finish_name(key[0]),
+                                        "material": key[1], "material_name": _material_name(key[1]),
+                                        "ceilings": 0, "area": 0.0, "perimeter": 0.0, "pieces": None,
+                                        "whole": None, "cut": None, "buy": None, "seamless": False})
+            row["ceilings"] += 1
+            row["area"] += q["area"]
+            row["perimeter"] += q["perimeter"]
+            if q["pieces"] is not None:
+                for k in ("pieces", "whole", "cut"):
+                    row[k] = (row[k] or 0) + q[k]
+                row["buy"] = (row["buy"] or 0.0) + q["pieces"] * core_ceilings.TILE ** 2
+    return sorted(rows.values(), key=lambda r: (r["finish"], r["material"]))
 
 
 # ---------------------------------------------------------------- replacing a material (0.696)
@@ -673,9 +751,10 @@ def _clear(doc, p, context):
     from .document import IfcCommand
     _facts, rooms = _asked(doc, p)
     there = finish.existing(doc)
+    ceilings = finish.existing_ceilings(doc)            # (0.697) its false ceilings too
     remove, kept_changed, kept_locked, marks = [], 0, 0, []
     for guid in rooms:
-        made = there.get(guid, [])
+        made = there.get(guid, []) + ceilings.get(guid, [])
         for m in made:
             if m.locked:
                 kept_locked += 1
@@ -730,9 +809,12 @@ def lock_targets(doc, elements):
         if e is None:
             other += 1
         elif e.is_a("IfcSpace"):
-            there = finish.existing(doc) if there is None else there
+            if there is None:
+                there = finish.existing(doc)
+                for room, made in finish.existing_ceilings(doc).items():      # (0.697) its false ceiling too
+                    there.setdefault(room, []).extend(made)
             ours += [m.guid for m in there.get(guid, []) if m.guid not in ours]
-        elif e.is_a("IfcCovering") and doc.ifc._params(e).get("Elemento") == finish.KIND:
+        elif e.is_a("IfcCovering") and doc.ifc._params(e).get("Elemento") in (finish.KIND, finish.CEILING):
             if finish.stamp_of(doc.ifc, e) is None:
                 by_hand.append(guid)
             elif guid not in ours:

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.697.0 — 2026-12-10
+
+- **AutoFinishing: tetos falsos.** A automação **«Aplicar acabamentos»** tem dois campos novos: **Teto falso**
+  (gesso cartonado contínuo, gesso cartonado hidrófugo, modular 60 × 60, ou sem teto falso) e **Altura do teto**
+  (a altura do teto acabado acima do pavimento; 0 = a do perfil, 2,50 m se não disser).
+  - O teto falso é o **«Teto»** que o programa já tem, ligado ao compartimento. As paredes acabam debaixo dele e
+    a pintura do teto vai nele.
+  - O resultado diz o sistema, a área e o **plenum** até à laje. A suspensão não é desenhada nem dimensionada.
+  - **O que ele encontra é dito, nunca mudado**: uma viga, uma conduta ou um tubo que o atravessa; uma luminária
+    ou um detetor que fica por cima dele; uma porta ou uma janela com a padieira mais alta; uma peça mais alta. Se
+    não cabe debaixo da laje, ou se já há um teto feito à mão, não é feito.
+  - **Quantidades dos acabamentos** mede-o: área, perímetro para o remate e, no modular, as placas inteiras e
+    cortadas. Com preço na ficha técnica do material, também o custo.
+  - Correr outra vez não repete; outra altura refaz; «sem teto falso» tira-o. Trancar, «Tirar os acabamentos
+    automáticos» e Ctrl+Z valem para ele como para os revestimentos.
+  - No ficheiro de perfis do arquiteto: `"teto_falso"` e `"altura_teto"`.
 ## 0.696.0 — 2026-12-10
 
 - **AutoFinishing: substituir materiais.** No painel **Materiais ▸ Editar** há um botão novo, **Substituir…**:

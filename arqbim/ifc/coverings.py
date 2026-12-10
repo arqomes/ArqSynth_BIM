@@ -285,8 +285,9 @@ class CoveringMixin:
         self._set_qto(ceiling, "Qto_CoveringBaseQuantities", {"Width": p["thickness"] * u, "GrossArea": area,
                                                               "NetArea": area})
 
-    def add_ceiling(self, outline, z, name, style="continuous", holes=(), lang="pt", storey=None):
-        """A ceiling over `outline` (plan, with holes), its underside at the level z. Returns the IfcCovering."""
+    def add_ceiling(self, outline, z, name, style="continuous", holes=(), lang="pt", storey=None, material="gesso"):
+        """A ceiling over `outline` (plan, with holes), its underside at the level z (0.697: of a material of the
+        catalogue — a gypsum board by default). Returns the IfcCovering."""
         ring = orient(Polygon(outline), 1.0)
         pts = [tuple(c) for c in list(ring.exterior.coords)[:-1]]
         x0, y0 = min(x for x, _y in pts), min(y for _x, y in pts)
@@ -297,7 +298,7 @@ class CoveringMixin:
         self._place(ceiling, m)
         container = self.storey(storey) if storey is not None else self.storey_at(float(z))
         api.spatial.assign_container(f, products=[ceiling], relating_structure=container)
-        api.material.assign_material(f, products=[ceiling], type="IfcMaterial", material=self._material("gesso", lang))
+        api.material.assign_material(f, products=[ceiling], type="IfcMaterial", material=self._material(material, lang))
         common = api.pset.add_pset(f, product=ceiling, name="Pset_CoveringCommon")
         api.pset.edit_pset(f, pset=common, properties={"IsExternal": False})
         self._mark(ceiling, "ceiling")

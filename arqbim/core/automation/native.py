@@ -84,6 +84,24 @@ _FIN_BEHIND = {"type": "boolean", "default": False,
                "title": ("Atrás dos móveis", "Behind units"),
                "help": ("Revestir também por trás dos móveis encastrados e do frigorífico",
                         "Finish behind the fitted units and the fridge too")}
+# (0.697) the false ceiling of «Aplicar acabamentos»
+_FIN_FALSE = {"type": "string",
+              "enum": ["profile", "none", "teto_gesso", "teto_hidrofugo", "teto_modular_60"],
+              "default": "profile", "title": ("Teto falso", "False ceiling"),
+              "labels": {"profile": ("Como o perfil diz", "As the profile says"),
+                         "none": ("Sem teto falso", "No false ceiling"),
+                         "teto_gesso": ("Gesso cartonado contínuo", "Continuous plasterboard"),
+                         "teto_hidrofugo": ("Gesso cartonado hidrófugo contínuo",
+                                             "Continuous moisture-resistant plasterboard"),
+                         "teto_modular_60": ("Modular 60 × 60", "Modular 60 × 60")}}
+_FIN_FALSE_HEIGHT = {"type": "number", "default": 0.0, "minimum": 0.0, "maximum": 6.0,
+                     "title": ("Altura do teto (m)", "Ceiling height (m)"),
+                     "help": ("Altura do teto falso acabado acima do pavimento; 0 = a do perfil (2,50 m se não "
+                              "disser). Os conflitos com vigas, condutas, vãos e luminárias são ditos, não "
+                              "resolvidos.",
+                              "Height of the finished false ceiling over the floor; 0 = the profile's (2.50 m if it "
+                              "does not say). Conflicts with beams, ducts, openings and lights are said, not "
+                              "solved.")}
 # (0.696) «Substituir materiais»
 _SWAP_OLD = {"type": "string", "default": "", "maxLength": 120, "title": ("Material a substituir", "Material to replace"),
              "help": ("O nome ou a chave de um material do projeto (por exemplo «Pintura branca»).",
@@ -293,7 +311,9 @@ _FLOWS = (
       "vez não duplica; o que alterou à mão ou trancou fica. Os compartimentos correntes (quartos, salas, "
       "circulações, escritórios, e os de função não indicada) ficam com pavimento, rodapé e reboco com pintura "
       "branca — só a pintura onde a parede já tem reboco nas suas camadas. Os de função especializada "
-      "(lavandarias, garagens, áreas técnicas, saúde…) são ditos, não acabados." + _FIN_ABOUT[0],
+      "(lavandarias, garagens, áreas técnicas, saúde…) são ditos, não acabados. Um teto falso (gesso cartonado, "
+      "hidrófugo ou modular) à altura escolhida: as paredes acabam debaixo dele, e o que ele encontra (vigas, "
+      "condutas, vãos, luminárias) é dito, nunca mudado." + _FIN_ABOUT[0],
       "Applies to each bathroom and kitchen the finish profile of its use: floor, walls, ceiling, skirting and the "
       "zones its equipment asks for — at a shower tray or a bath, the walls' finish to the ceiling; at a kitchen's "
       "bench, from its top to the wall units. Each zone is a finish on the face of the wall that looks into the "
@@ -301,12 +321,14 @@ _FLOWS = (
       "changed by hand or locked stays. The ordinary rooms (bedrooms, living rooms, corridors, offices, and those "
       "of no use given) get a floor, a skirting and a render with white paint — the paint only where the wall has "
       "a render in its own layers. Rooms of a specialised use (laundries, garages, plant rooms, healthcare…) are "
-      "said, not finished." + _FIN_ABOUT[1]),
+      "said, not finished. A false ceiling (plasterboard, moisture-resistant or modular) at the height chosen: the "
+      "walls end under it, and what it meets (beams, ducts, openings, lights) is said, never moved." + _FIN_ABOUT[1]),
      "finishing", {"where": _WHERE, "walls": _FIN_WALLS, "height": _FIN_HEIGHT, "behind": _FIN_BEHIND,
-                   "profile": _FIN_PROFILE},
+                   "profile": _FIN_PROFILE, "false_ceiling": _FIN_FALSE, "ceiling_height": _FIN_FALSE_HEIGHT},
      _by_where("acabar", "doc.finish.rooms",
                {"mode": {"$input": "walls"}, "wall_height": {"$input": "height"}, "behind": {"$input": "behind"},
-                "profile": {"$input": "profile"}})),
+                "profile": {"$input": "profile"}, "false_ceiling": {"$input": "false_ceiling"},
+                "ceiling_height": {"$input": "ceiling_height"}})),
     ("atualizar_acabamentos", ("Atualizar os acabamentos", "Update the finishes"),
      ("Refaz os acabamentos dos compartimentos já acabados, cada um com o perfil e as opções com que foi acabado: "
       "só as zonas que mudaram (a base de duche mudou de sítio, a bancada cresceu) são refeitas; as outras ficam o "

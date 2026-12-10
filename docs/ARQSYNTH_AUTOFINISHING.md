@@ -371,13 +371,65 @@ A troca fica guardada no projeto (no edifício, `ArqSynth_Parametros` «Materiai
 esquece-a; uma troca que apontava para o material antigo passa a apontar para o novo. O material antigo **fica no
 projeto** (o painel Materiais pode apagá-lo quando nada o usar). Um passo de desfazer; pedido outra vez, nada muda.
 
+### 4.10. Tetos falsos (0.697, pedido §14 AutoCeiling)
+
+Um perfil (ou a automação «Aplicar acabamentos», ou o ficheiro do arquiteto) pode pedir um **teto falso** debaixo da
+laje: um **sistema** e a **altura do teto acabado** acima do pavimento.
+
+| Sistema (chave) | Elemento | Material | Espessura |
+|---|---|---|---|
+| Teto falso contínuo em gesso cartonado (`teto_gesso`) | o «Teto» do programa, contínuo | Placa de gesso | 12,5 mm |
+| Teto falso contínuo em gesso cartonado hidrófugo (`teto_hidrofugo`) | o «Teto», contínuo | Gesso cartonado hidrófugo | 12,5 mm |
+| Teto falso modular 60 × 60 (`teto_modular_60`) | o «Teto», placas na grelha de 60 cm | Placa de gesso | 15 mm |
+
+Nenhum perfil do programa tem teto falso de origem. Sem altura dita: **2,50 m** (predefinição do projeto, VALORES
+§18). Na automação: **Teto falso** (como o perfil diz · sem teto falso · um dos três) e **Altura do teto (m)** (0 = a
+do perfil). No ficheiro do arquiteto: `"teto_falso": "teto_gesso", "altura_teto": 2.40`.
+
+O que acontece:
+
+- O teto falso é o **elemento «Teto» que o programa já tem** (`IfcCovering` CEILING, `ifc/coverings.py`), com o
+  contorno do compartimento (pilares e courettes de fora), a face inferior à altura pedida, ligado ao compartimento
+  (`IfcRelCoversSpaces`) e marcado como feito pela automação. Não há elemento novo.
+- As **paredes acabam debaixo dele**: as zonas «até ao teto» e o acabamento de cima das paredes vão até à face
+  inferior do teto falso, não até à laje.
+- O **acabamento do teto** (a pintura) vai **no teto falso**. É placa: só a pintura, sem reboco.
+- O compartimento diz-o em `Pset_SpaceCoveringRequirements` («Teto falso… + Pintura branca»), e o Verificador da
+  legislação passa a medir o **pé-direito** pelo teto falso.
+- Dito no resultado: o sistema, a altura, a área e o **plenum** (do topo do teto falso à laje). A **suspensão**
+  (tirantes, perfis, afastamentos) é a do sistema escolhido: **não é desenhada nem dimensionada** (pedido: «não
+  inventar soluções de fixação estrutural»).
+- Correr outra vez: nada se repete. Outra altura ou outro sistema: o teto é refeito. «Sem teto falso»: é tirado e as
+  paredes voltam a ir até à laje. Trancado: fica, e não se faz outro por cima. «Tirar os acabamentos automáticos»
+  tira-o (se não estiver trancado). Ctrl+Z desfaz.
+
+**O que ele encontra é dito, nunca mudado** (o pedido: «assegurar que a criação automática do teto falso não gera
+conflitos com os elementos existentes»):
+
+| Situação | O que o programa faz |
+|---|---|
+| O teto falso não cabe debaixo da laje (a altura + a espessura passam o pé-direito do compartimento) | **Não o faz**; as paredes vão até à laje; dito |
+| Já há um teto feito à mão no compartimento | **Não faz outro** por cima; dito |
+| Uma viga, uma conduta, um tubo ou um caminho de cabos atravessa o plano do teto falso | Faz o teto; diz o elemento e a cota (baixar o teto, fazer uma sanca ou mudar o elemento) |
+| Uma luminária, um difusor, um detetor fica por cima do teto falso | Faz o teto; diz o elemento (descê-lo para o teto) |
+| Uma porta ou uma janela tem a padieira acima do teto falso | Faz o teto; diz o vão |
+| Uma peça de mobiliário é mais alta do que o teto falso | Faz o teto; diz a peça |
+
+Uma viga ou uma conduta **toda dentro do plenum** (acima do teto falso) não é conflito. «Verificar os
+acabamentos» diz os mesmos conflitos como avisos.
+
+**Quantidades:** por sistema e material, a **área** e o **perímetro** (o remate ao longo das paredes e à volta dos
+pilares). No modular, também as **placas** (inteiras e cortadas) e a área a comprar (uma placa cortada conta
+inteira). No contínuo, as placas não são contadas: o tamanho delas é do produto. Com preço na ficha técnica do
+material (§4.8), o custo estimado.
+
 ---
 
 ## 5. Comandos
 
 | Comando | O que faz | Estado |
 |---|---|---|
-| `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada | **Testada (0.684.0)** |
+| `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada. (0.697) `false_ceiling` (`teto_gesso`, `teto_hidrofugo`, `teto_modular_60`, `none`) e `ceiling_height` (m): o teto falso (§4.10) | **Testada (0.684.0; teto falso 0.697.0)** |
 | `doc.finish.check` | Só leitura: de cada compartimento, se os acabamentos estão em dia, o que mudou, zonas sobrepostas, revestimentos cuja parede desapareceu | **Testada (0.684.0)** |
 | `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé; (0.695) consumo pelo rendimento e custo estimado pelo preço da ficha técnica, onde a ficha os diz | **Testada (0.684.0; ficha 0.695.0)** |
 | `doc.finish.clear` | Tira os acabamentos que o programa fez (ficam os trancados e os alterados à mão) | **Testada (0.684.0)** |
@@ -412,7 +464,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Ficha técnica dos materiais com as propriedades do pedido §4, genérico / produto: **testada (0.695.0)**. Substituir um material genérico por um produto: **testada (0.696.0)**. Sistemas multicamada além de cama + peça: planeados |
-| 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). Tetos falsos, editor gráfico de zonas: planeados |
+| 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). **Tetos falsos (contínuo, hidrófugo, modular) com os conflitos ditos: testados (0.697.0)**. Sancas, zonas rebaixadas, alçapões, editor gráfico de zonas: planeados |
 | 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Camadas por baixo (impermeabilização da zona de duche e do pavimento): **testadas (0.689.0)**, como especificação do perfil |
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
@@ -462,6 +514,18 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.697.0 — tetos falsos: Testado.** Perfis (sistema e altura, «nenhum», sistema desconhecido ignorado),
+ficheiro do arquiteto (`teto_falso`, `altura_teto`, ida e volta, erro dito). No projeto
+(`tests/test_false_ceiling.py`, quarto 4,00 × 3,00): o teto à cota pedida, em placa de gesso, 12,00 m², num passo
+de desfazer; as paredes acabam debaixo dele; a pintura no teto falso; plenum e suspensão ditos; o compartimento
+diz-o; outra vez nada; Ctrl+Z tira tudo. Outra altura refaz; sem altura dita guarda a pedida; «sem teto falso»
+tira-o e as paredes voltam à laje. Um que não cabe não é feito. Uma viga que o atravessa e uma luminária por cima
+são ditas (nada mexido); uma janela com a padieira acima, a 2,10 m; a viga no plenum, a 2,10 m, não. Um teto feito
+à mão: nenhum automático. Modular: placas inteiras + cortadas, área a comprar, perímetro 14,00 m, sem preço o custo
+fica indeterminado; trancado fica, «Tirar» tira-o. Valores errados recusados. Janela real: campos «Teto falso» e
+«Altura do teto» no painel, o teto a 2,40 m e as paredes até lá, dito, sem repetir, desfeito
+(`697_teto_falso_painel.png`, `697_teto_falso_3d.png`).
 
 **0.696.0 — substituir materiais: Testado.** Trocas guardadas (esquecer ao voltar, encadear sem voltas); a tinta
 de uma casa de banho trocada por um produto só nos revestimentos (camadas e cor do novo, nenhum com o antigo,
@@ -536,8 +600,9 @@ Na 0.684.0:
 - Na 0.684 só havia perfis para instalações sanitárias e cozinhas; **desde a 0.685** os compartimentos correntes
   e os de função não indicada têm o perfil geral (reboco e pintura). As funções especializadas continuam ditas e
   não acabadas (pedido §8).
-- A laje por cima é procurada pela face inferior à cota do teto do compartimento (6 cm de tolerância); um teto
-  falso, uma cobertura inclinada ou uma laje desencontrada não são reconhecidos — o teto é dado como «sem reboco».
+- A laje por cima é procurada pela face inferior à cota do teto do compartimento (6 cm de tolerância); uma
+  cobertura inclinada ou uma laje desencontrada não são reconhecidas — o teto é dado como «sem reboco». (Desde a
+  0.697 um teto falso pedido pelo perfil é sabido: a pintura vai nele.)
 - Desde a 0.687 as esquinas e o encontro com o pavimento e o teto têm remate (§4.4). Uma zona que encontra, na
   mesma esquina, duas zonas de espessura diferente é cortada por alturas; a junta entre as peças de duas paredes
   (a última fiada cortada) não é desenhada como peça à parte.
@@ -550,7 +615,13 @@ Na 0.684.0:
   sítio. A aplicação automática **não é garantia de estanqueidade**.
 - Equipamento ou perfil que muda **não refaz sozinho**: a verificação diz «desatualizado» e «Atualizar os
   acabamentos» refaz. Paredes e vãos seguem ao vivo.
-- **Tetos falsos**, sancas, pavimentos com desnível, soleiras e remates de vão: não.
+- **Tetos falsos** (0.697): um teto plano à mesma altura em todo o compartimento. **Sancas, zonas rebaixadas,
+  alçapões e áreas de manutenção** não são feitos automaticamente — o «Teto» do programa tem sanca e rasgo, à mão
+  nas Propriedades. A suspensão não é desenhada nem dimensionada. Os conflitos são procurados nas vigas, condutas,
+  tubos, caminhos de cabos, luminárias, difusores, detetores, vãos e mobiliário **do mesmo piso**, pela caixa de
+  cada um (uma viga inclinada conta pela caixa toda). O teto falso não entra nas plantas de acabamentos (o código
+  T é o da pintura). Na substituição de materiais «só nos revestimentos», o teto falso não conta (em «todo o
+  projeto», sim). Pavimentos com desnível, soleiras e remates de vão: não.
 - Os perfis do arquiteto valem para **todos os projetos** (pasta da suite); um perfil só deste projeto ainda
   não existe (a escolha por compartimento fica no projeto).
 - O formulário diz que valores existem; **não** impede uma IA de propor um acabamento inadequado à função — o

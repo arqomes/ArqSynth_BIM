@@ -582,6 +582,7 @@ guardadas no compartimento. O programa nunca as apresenta como exigência legal 
 | Funções sem perfil (0.685) | não acabadas, ditas | lavandaria, garagem, técnica, lixo, saúde, laboratório, alimentar, segurança, exterior |
 | Perfis do arquiteto (0.686) | onde ficam e a quem valem | na pasta da suite, para todos os projetos; o perfil do arquiteto vence o do programa com a mesma chave ou função (decisão A18) |
 | Impermeabilização da instalação sanitária (0.689) | debaixo do pavimento e das paredes da zona de duche / banheira; as outras paredes revestidas sem ela; especificação, não garantia (decisão A19) | tela impermeabilizante 2 mm |
+| Teto falso (0.697) | altura do teto acabado quando o perfil pede um sistema e não diz a altura; espessuras dos sistemas (as do «Teto» do programa); nenhum perfil do programa tem teto falso de origem | 2,50 m; gesso cartonado 12,5 mm, placa modular 15 mm (60 × 60, junta 6 mm) |
 
 ## 19. AutoStructure — estratégia e traçado (`arqbim/core/autostructure/strategy.py`, `layout.py`, `building.py`)
 

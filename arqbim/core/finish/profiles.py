@@ -20,6 +20,31 @@ BASIN_HEIGHT = 1.20                         # m: tiles behind a washbasin, where
 BASIN_SIDE = 0.15                           # m: …and this far past its ends
 WATERPROOFING = 0.002                       # m: (0.689) a bathroom's waterproofing under the floor and the shower's
 #                                             walls — a membrane's usual thickness, the profile's (VALORES §18)
+FALSE_CEILING_HEIGHT = 2.50                 # m: (0.697) a false ceiling's finished height over the floor, where the
+#                                             profile names a system and no height — the project's default (VALORES §18)
+
+
+@dataclass(frozen=True)
+class CeilingSystem:
+    """(0.697) A false ceiling system: the program's ceiling (ifc/coverings: a board, or its tiles on a 60 cm grid)
+    with a material of the catalogue. What holds it up (hangers, profiles, their spacing) is the system's own: never
+    drawn nor sized here."""
+    key: str
+    names: tuple                # (pt, en)
+    style: str                  # core/ceilings.STYLES: "continuous" | "tiles"
+    material: str               # ifc/catalog key
+    thickness: float            # m: as ifc/coverings makes it (BOARD, TILE_THICKNESS)
+
+
+CEILING_SYSTEMS = {s.key: s for s in (
+    CeilingSystem("teto_gesso", ("Teto falso contínuo em gesso cartonado", "Continuous plasterboard false ceiling"),
+                  "continuous", "gesso", 0.0125),
+    CeilingSystem("teto_hidrofugo", ("Teto falso contínuo em gesso cartonado hidrófugo",
+                                      "Continuous moisture-resistant plasterboard false ceiling"),
+                  "continuous", "gesso_hidrofugo", 0.0125),
+    CeilingSystem("teto_modular_60", ("Teto falso modular 60 × 60", "Modular false ceiling 60 × 60"), "tiles", "gesso",
+                  0.015),
+)}
 
 
 @dataclass(frozen=True)
@@ -67,6 +92,15 @@ class Profile:
     render: str = ""            # (0.685) where the face is bare (block, concrete — not plaster nor board): the coat laid
     #                             instead of a paint of `above` or `ceiling` (a render with its paint); "": the paint
     under: tuple = ()           # (0.689) [Layer]: what is laid under the finishes, where
+    false_ceiling: str = ""     # (0.697) a CEILING_SYSTEMS key: a false ceiling under the slab ("": none)
+    ceiling_height: float = 0.0  # m: its underside over the floor (0: FALSE_CEILING_HEIGHT)
+
+    @property
+    def false_height(self):
+        """(0.697) m over the floor of its false ceiling's underside, or None: it has none."""
+        if self.false_ceiling not in CEILING_SYSTEMS:
+            return None
+        return float(self.ceiling_height or FALSE_CEILING_HEIGHT)
 
     def finish_of(self, rule):
         """The finish a zone rule lays: its own, the profile's splash, or the walls'."""
@@ -104,7 +138,7 @@ PROFILES = {p.key: p for p in (
             ceiling="pintura_branca", skirting="rodape_ceramico", render="reboco_pintado", bare=_FITTED),
 )}
 OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind", "render",
-           "layers")
+           "layers", "false_ceiling", "ceiling_height")
 
 
 def for_use(use, profiles=None):
@@ -136,6 +170,13 @@ def with_options(profile, options):
         changes["behind"] = bool(options["behind"])
     if options.get("layers") is False and profile.under:   # (0.689: without the layers under the finishes)
         changes["under"] = ()
+    value = options.get("false_ceiling")                # (0.697) a false ceiling system, or «none»
+    if value == NONE:
+        changes["false_ceiling"] = ""
+    elif value in CEILING_SYSTEMS:
+        changes["false_ceiling"] = value
+    if options.get("ceiling_height"):
+        changes["ceiling_height"] = float(options["ceiling_height"])
     return replace(profile, **changes) if changes else profile
 
 

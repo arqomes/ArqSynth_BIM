@@ -28,6 +28,12 @@ STAMP = "Acabar"                # the parameter a Revestimento of the program's 
 #                                 which profile and options it was finished
 LOCK = "AcabarTrancado"         # the parameter a Revestimento the architect locked says so in
 KIND = "tiled_covering"
+CEILING = "ceiling"             # (0.697) the program's ceilings (ifc/coverings): a false ceiling AutoFinishing makes
+FALSE = "false_ceiling"         # …its role in what is said and stamped
+CROSSING = ("IfcBeam", "IfcDuctSegment", "IfcPipeSegment", "IfcCableCarrierSegment", "IfcDuctFitting",
+            "IfcPipeFitting", "IfcFlowSegment")     # (0.697) what a false ceiling must not cut through
+TERMINALS = ("IfcLightFixture", "IfcAirTerminal", "IfcFireSuppressionTerminal", "IfcSensor", "IfcAlarm",
+             "IfcFlowTerminal")                     # …and what would be left hidden over it
 MIN_AREA = 0.02                 # m²: a part of a zone smaller than this is not made
 UNDER_TOP = 0.01                # m: a thing whose underside is this far under a worktop's top is under it
 PSET = {pf.FLOOR: "FloorCovering", pf.WALLS: "WallCovering", pf.CEILING: "CeilingCovering"}
@@ -38,7 +44,8 @@ COATED = ("plaster", "gypsum")  # (0.685) a face whose own layer is of these is 
 def finish_name(key):
     found = cf.FINISHES.get(key)
     if found is None:
-        return key
+        system = pf.CEILING_SYSTEMS.get(key)            # (0.697) a false ceiling system
+        return (system.names[0 if lang() == "pt" else 1] or system.names[0]) if system is not None else key
     return found.name_pt if lang() == "pt" else found.name_en
 
 
@@ -87,6 +94,26 @@ def existing(doc):
             continue
         out.setdefault(stamp["room"], []).append(
             Made(e.GlobalId, stamp, str(params.get("Acabamento") or ""), bool(params.get(LOCK))))
+    return out
+
+
+def existing_ceilings(doc):
+    """(0.697) {room GlobalId: [Made]} of every false ceiling AutoFinishing made that is still there (the program's
+    ceilings, «Teto»): its finish the system it was made with while it keeps that system's style — another style,
+    the architect's (by hand)."""
+    ifc = doc.ifc
+    out = {}
+    for e in ifc.file.by_type("IfcCovering"):
+        params = ifc._params(e)
+        if params.get("Elemento") != CEILING or not params.get(STAMP):
+            continue
+        stamp = stamp_of(ifc, e)
+        if not stamp or not stamp.get("room") or not stamp.get("id"):
+            continue
+        system = pf.CEILING_SYSTEMS.get(stamp.get("finish"))
+        style = str(params.get("Estilo") or "continuous")
+        now = stamp.get("finish") if system is not None and system.style == style else "estilo:" + style
+        out.setdefault(stamp["room"], []).append(Made(e.GlobalId, stamp, now, bool(params.get(LOCK))))
     return out
 
 
@@ -288,7 +315,18 @@ def plan(found, profile, floor_datum=None):
     is (its openings taken off). A zone the face leaves nothing of (all of it an opening) makes no job. (0.688)
     Where each pattern starts: on a wall, one grid for all its zones of a finish, its rows from the finished floor
     (or from where the zone starts, a bench's splash); the floor from `floor_datum` (x, y: the storey's, from
-    floor_datums), else the start that suits the room."""
+    floor_datums), else the start that suits the room. (0.697) A profile with a false ceiling (one that fits — see
+    false_ceiling): the room as under it — its walls' zones up to its underside, the ceiling's finish on it (a
+    board: its paint only)."""
+    false = profile.false_height
+    if false is not None and false < float(found.info["height"]):
+        from dataclasses import replace
+        system = pf.CEILING_SYSTEMS[profile.false_ceiling]
+        found = replace(found, info=dict(found.info, height=false),
+                        stretches=[replace(s, height=false) for s in found.stretches],
+                        ceiling_coat=("gypsum", system.material))
+    else:
+        false = None
     info = found.info
     level = float(info["level"])
     up = zn.floor_top(profile)
@@ -334,7 +372,8 @@ def plan(found, profile, floor_datum=None):
             outline, holes = ct.room_ceiling(info)
             area = _flat_area(outline, holes)
             under = pf.layers_for(profile, zone)
-            jobs.append(Job(_on_coat(profile, zone, found.ceiling_coat), "ceiling" + _under_words(under), outline,
+            ident = "ceiling" if false is None else "ceiling@{:.3f}".format(false)     # (0.697: on a false one)
+            jobs.append(Job(_on_coat(profile, zone, found.ceiling_coat), ident + _under_words(under), outline,
                             holes, np.array((0.0, 0.0, -1.0)), net=area, gross=area, coat=found.ceiling_coat,
                             under=under))
             continue
@@ -381,6 +420,163 @@ def plan(found, profile, floor_datum=None):
     return jobs, zones
 
 
+# ---------------------------------------------------------------- the false ceiling (0.697)
+
+@dataclass
+class CeilingJob:
+    """A room's false ceiling as its profile asks: the program's ceiling (ifc/coverings) over the room's outline
+    (its columns and shafts left out), its underside `height` over the floor."""
+    system: object              # profiles.CeilingSystem
+    height: float               # m over the floor: its underside
+    z: float                    # its underside's level (world)
+    outline: list               # [(x, y)…]
+    holes: list
+    area: float
+    plenum: float               # m: from its top to the slab's underside (the room's height)
+    ident: str = ""
+
+
+class Over:
+    """(0.697) What stands in the project that a false ceiling meets, a storey at a time — read once a command:
+    beams, ducts and pipes (CROSSING), the lights, diffusers and detectors (TERMINALS), the ceilings made by hand.
+    `get(storey)` → [(kind, guid, name, footprint, z0, z1)] — kind "crossing", "terminal" or "ceiling"."""
+
+    def __init__(self, doc):
+        self.doc, self._by_storey = doc, {}
+
+    def get(self, storey):
+        if storey in self._by_storey:
+            return self._by_storey[storey]
+        ifc, out, seen = self.doc.ifc, [], set()
+        for kind, classes in (("crossing", CROSSING), ("terminal", TERMINALS), ("ceiling", ("IfcCovering",))):
+            for cls in classes:
+                try:
+                    found = ifc.file.by_type(cls)
+                except RuntimeError:                    # (a class the schema does not have)
+                    continue
+                for e in found:
+                    if e.GlobalId in seen or ifc.storey_of(e.GlobalId) != storey:
+                        continue                        # (a subtype found by its supertype too: once)
+                    seen.add(e.GlobalId)
+                    if kind == "ceiling":
+                        params = ifc._params(e)
+                        if params.get("Elemento") != CEILING or params.get(STAMP):
+                            continue                    # (only the ceilings made by hand)
+                    obj = self.doc.get(e.GlobalId)
+                    mesh = getattr(obj, "mesh", None)
+                    bounds = mesh.bounds() if mesh is not None else None
+                    if bounds is None or len(mesh.verts) < 3:
+                        continue
+                    hull = MultiPoint([(float(x), float(y))
+                                       for x, y in np.asarray(mesh.verts, dtype=float)[:, :2]]).convex_hull
+                    out.append((kind, e.GlobalId, str(e.Name or ""), hull, float(bounds[0][2]),
+                                float(bounds[1][2])))
+        self._by_storey[storey] = out
+        return out
+
+
+def false_ceiling(found, profile, over=None):
+    """(0.697) (the profile to plan the room with, its CeilingJob or None, [what the false ceiling meets]) — a
+    profile with no false ceiling: as it is, None, []. One that does not fit under the slab (its top over the
+    room's height), or a room with a ceiling made by hand over it: the profile without it (the walls up to the slab,
+    as before), None, and why. Nothing is moved, cut or lowered: what it meets is said — a beam, a duct or a pipe it
+    would cut through, a door or a window whose head is over it, a piece taller than it, a light or a detector left
+    over it."""
+    from dataclasses import replace
+    height = profile.false_height
+    if height is None:
+        return profile, None, []
+    system = pf.CEILING_SYSTEMS[profile.false_ceiling]
+    info = found.info
+    room_h, level = float(info["height"]), float(info["level"])
+    plenum = room_h - height - system.thickness
+    if plenum < -1e-6:
+        return replace(profile, false_ceiling=""), None, [{"code": "false_ceiling_high", "elements": [],
+                                                           "data": {"h": height, "room_h": room_h}}]
+    poly = Polygon(info["outline"], [h for h in info["holes"] if len(h) >= 3]).buffer(0)
+    seen = []
+    bottom, top = level + height, level + height + system.thickness
+    for kind, guid, name, hull, z0, z1 in (over.get(info["storey"]) if over is not None else ()):
+        if poly.is_empty or hull.is_empty or poly.intersection(hull).area < 0.01:
+            continue
+        if kind == "ceiling":
+            seen.append({"code": "false_ceiling_by_hand", "elements": [guid], "data": {"name": name or "?"}})
+        elif kind == "crossing" and z0 < top - 1e-3 and z1 > bottom + 1e-3:
+            seen.append({"code": "false_ceiling_crossing", "elements": [guid],
+                         "data": {"name": name or "?", "z": z0 - level}})
+        elif kind == "terminal" and z0 > top - 1e-3:
+            seen.append({"code": "false_ceiling_terminal", "elements": [guid],
+                         "data": {"name": name or "?", "z": z0 - level}})
+    if any(s["code"] == "false_ceiling_by_hand" for s in seen):
+        return replace(profile, false_ceiling=""), None, [s for s in seen if s["code"] == "false_ceiling_by_hand"]
+    for o in found.room.openings:
+        if float(o.head) > height + 1e-3:
+            seen.append({"code": "false_ceiling_opening", "elements": [o.key],
+                         "data": {"name": o.name or o.kind, "head": float(o.head)}})
+    for item in found.room.items:
+        if float(item.height) > height + 1e-3:
+            seen.append({"code": "false_ceiling_item", "elements": [item.key],
+                         "data": {"name": item.name or item.piece or "?", "top": float(item.height)}})
+    if poly.is_empty or poly.area < 0.05:
+        return replace(profile, false_ceiling=""), None, seen
+    part = max(getattr(poly, "geoms", [poly]), key=lambda g: g.area)
+    outline = [(round(x, 4), round(y, 4)) for x, y in list(part.exterior.coords)[:-1]]
+    holes = [[(round(x, 4), round(y, 4)) for x, y in list(h.coords)[:-1]] for h in part.interiors]
+    x0, y0, x1, y1 = part.bounds
+    ident = "{}@{:.3f}:{:.3f}:{:.2f},{:.2f},{:.2f},{:.2f}".format(system.key, height, part.area, x0, y0, x1, y1)
+    return profile, CeilingJob(system, height, level + height, outline, holes, float(part.area), plenum, ident), seen
+
+
+def compare_ceiling(change, job, there):
+    """(0.697) A room's false ceiling there set against what is asked, into the Change: kept (as asked — or the
+    architect's, by hand), made, taken away; a locked one stays, and nothing is made over it."""
+    change.ceiling = job
+    left = list(there)
+    match = next((m for m in left if job is not None and m.stamp.get("id") == job.ident), None)
+    if match is not None:
+        left.remove(match)
+        (change.ceiling_by_hand if match.by_hand else change.ceiling_kept).append(match)
+    for made in left:
+        (change.ceiling_held if made.locked else change.ceiling_remove).append(made)
+    change.ceiling_create = job is not None and match is None and not change.ceiling_held
+    return change
+
+
+def ceiling_quantities(doc, guid):
+    """(0.697) What a false ceiling takes: {area (m², its flat part and its bulkhead), perimeter (m: its edge along
+    the walls and round its holes — where a trim goes), tiles: pieces, whole, cut (a modular one; None: a board),
+    material (its key)}. The boards' size, the hangers and the profiles are the system's: not counted."""
+    import ifcopenshell.util.element
+    from ..core import ceilings as core_ceilings
+    from . import project_types
+    ifc = doc.ifc
+    e = ifc.by_guid(guid)
+    p, poly, band, _drop = ifc._ceiling_shapes(e)
+    whole = Polygon(p["local"], p["local_holes"]).buffer(0)
+    out = {"area": float(poly.area + (band.area if band is not None else 0.0)), "perimeter": float(whole.length),
+           "pieces": None, "whole": None, "cut": None}
+    if p["style"] == "tiles":
+        full = (core_ceilings.TILE - core_ceilings.JOINT) ** 2
+        areas = []
+        for part in getattr(poly, "geoms", [poly]):
+            for ring in core_ceilings.tiles(list(part.exterior.coords)[:-1],
+                                            holes=[list(h.coords)[:-1] for h in part.interiors]):
+                areas.append(Polygon(ring).area)
+        out["pieces"] = len(areas)
+        out["whole"] = sum(1 for a in areas if a >= full - 1e-4)
+        out["cut"] = out["pieces"] - out["whole"]
+    material = ifcopenshell.util.element.get_material(e)
+    out["material"] = project_types.material_key(material.Name) if material is not None and \
+        material.is_a("IfcMaterial") else ""
+    return out
+
+
+def _ceiling_stamp(room, profile, job):
+    return json.dumps({"room": room, "profile": profile.key, "role": FALSE, "id": job.ident,
+                       "finish": job.system.key, "height": round(job.height, 4), "gross": round(job.area, 4)},
+                      sort_keys=True)
+
+
 def _under_words(under):
     """(0.689) Its layers in its identity: other layers, another zone."""
     return (":u" + "+".join("{}{:.4f}".format(m, t) for m, t in under)) if under else ""
@@ -413,10 +609,17 @@ class Change:
     by_hand: list = field(default_factory=list)         # [(Made, Job)]: the architect's finish on it — it stays
     held: list = field(default_factory=list)            # [Made]: locked, and no zone of the plan is it any more
     jobs: list = field(default_factory=list)
+    ceiling: object = None                              # (0.697) its false ceiling asked (CeilingJob), or None
+    ceiling_create: bool = False
+    ceiling_remove: list = field(default_factory=list)  # [Made] of the program's ceilings
+    ceiling_kept: list = field(default_factory=list)
+    ceiling_by_hand: list = field(default_factory=list)
+    ceiling_held: list = field(default_factory=list)
+    meets: list = field(default_factory=list)           # what the false ceiling meets (false_ceiling)
 
     @property
     def idle(self):
-        return not (self.create or self.retile or self.remove)
+        return not (self.create or self.retile or self.remove or self.ceiling_create or self.ceiling_remove)
 
 
 def compare(room, profile, options, jobs, there):
@@ -477,7 +680,14 @@ def apply(doc, changes, label):
     work = [c for c in changes if not c.idle]
     if not work and not marks:
         return [], [], []
-    remove = [made.guid for c in work for made in c.remove]
+    remove = [made.guid for c in work for made in c.remove + c.ceiling_remove]
+    for change in changes:                              # (0.697) the room says it has a false ceiling
+        if change.room in marks and change.ceiling is not None and (change.ceiling_create or change.ceiling_kept
+                                                                     or change.ceiling_by_hand):
+            text, words = marks[change.room]
+            under = words.get(PSET[pf.CEILING])
+            name = finish_name(change.ceiling.system.key)
+            marks[change.room] = (text, dict(words, **{PSET[pf.CEILING]: name + (" + " + under if under else "")}))
     retile = [(made.guid, job.zone.finish, _stamp(c.room, c.profile, job)) for c in work for made, job in c.retile]
     names = {c.room: (doc.ifc.space_info(c.room) or {}).get("name") or "" for c in work}
 
@@ -506,6 +716,14 @@ def apply(doc, changes, label):
                     ifc.remember_face(e.GlobalId, job.host, job.point, job.normal, job.stretch, job.ends)
                 ifc.cover_space(e.GlobalId, change.room)
                 ifc._set_params(e, {STAMP: _stamp(change.room, change.profile, job)})
+                made.append(e.GlobalId)
+            job = change.ceiling                        # (0.697) its false ceiling: the program's ceiling
+            if change.ceiling_create and job is not None:
+                name = "{} — {}".format(finish_name(job.system.key), names[change.room] or "?")
+                e = ifc.add_ceiling(job.outline, job.z, name, job.system.style, job.holes, language,
+                                    storey=ifc.space_storey(change.room), material=ifc.swapped(job.system.material))
+                ifc.cover_space(e.GlobalId, change.room)
+                ifc._set_params(e, {STAMP: _ceiling_stamp(change.room, change.profile, job)})
                 made.append(e.GlobalId)
         return made
 

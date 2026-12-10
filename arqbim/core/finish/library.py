@@ -147,7 +147,7 @@ def _parse_profile(d, k, known, errors):
         return None
     allowed = {"chave", "nome", "nome_en", "funcoes", "pavimento", "paredes", "modo_paredes", "altura_paredes",
                "acima", "teto", "rodape", "salpicos", "reboco", "revestir_atras_moveis", "zonas",
-               "sem_revestimento_atras", "camadas", "descricao"}
+               "sem_revestimento_atras", "camadas", "descricao", "teto_falso", "altura_teto"}
     for name in d:
         if name not in allowed:
             errors.append("{}.{}: campo desconhecido".format(where, name))
@@ -251,11 +251,20 @@ def _parse_profile(d, k, known, errors):
         if depth:
             under.append(pf.Layer(material, depth, tuple(at), (str(c.get("nome") or material),
                                                                 str(c.get("nome_en") or c.get("nome") or material))))
+    false_ceiling = str(d.get("teto_falso") or "")      # (0.697) a false ceiling system, and its height
+    if false_ceiling in ("nenhum", "none"):
+        false_ceiling = ""
+    if false_ceiling and false_ceiling not in pf.CEILING_SYSTEMS:
+        errors.append("{}.teto_falso: «{}» — um de {}".format(where, false_ceiling, ", ".join(pf.CEILING_SYSTEMS)))
+        false_ceiling = ""
+    ceiling_height = 0.0
+    if d.get("altura_teto") not in (None, "", 0):
+        ceiling_height = _number(d["altura_teto"], where + ".altura_teto", errors, 1.8, 6.0) or 0.0
     return pf.Profile(key, names, tuple(given_uses), floor=fields["pavimento"], walls=fields["paredes"],
                       mode=MODES[mode], wall_height=height, above=fields["acima"], ceiling=fields["teto"],
                       skirting=fields["rodape"], splash=fields["salpicos"], zones=tuple(zones), bare=tuple(bare),
                       behind=bool(d.get("revestir_atras_moveis", False)), render=fields["reboco"],
-                      under=tuple(under))
+                      under=tuple(under), false_ceiling=false_ceiling, ceiling_height=ceiling_height)
 
 
 def parse(data):
@@ -409,7 +418,8 @@ def _profile_dict(p):
     d = {"chave": p.key, "nome": p.names[0], "nome_en": p.names[1], "funcoes": list(p.uses),
          "pavimento": p.floor, "paredes": p.walls, "modo_paredes": back[p.mode], "altura_paredes": p.wall_height,
          "acima": p.above, "teto": p.ceiling, "rodape": p.skirting, "salpicos": p.splash, "reboco": p.render,
-         "revestir_atras_moveis": p.behind, "sem_revestimento_atras": list(p.bare), "zonas": []}
+         "revestir_atras_moveis": p.behind, "sem_revestimento_atras": list(p.bare), "zonas": [],
+         "teto_falso": p.false_ceiling, "altura_teto": p.ceiling_height or None}
     for z in p.zones:
         d["zonas"].append({"chave": z.key, "nome": z.names[0], "nome_en": z.names[1], "pecas": list(z.pieces),
                            "acabamento": "salpicos" if z.finish == "splash" else z.finish,
@@ -428,6 +438,7 @@ def template():
     architect, names only what the program knows. Read back with import_file."""
     from ...model import program_rules
     from .. import covering_finishes as cf
+    from . import profiles as pf
     finishes, uses, pieces, materials = _known()
     return {
         "formato": FORMAT, "versao": VERSION,
@@ -455,6 +466,9 @@ def template():
             "especificação do perfil, não garantia do que a camada faz.",
             "Os valores são do projeto ou do atelier, não exigências legais. Não invente propriedades de "
             "desempenho: este ficheiro só diz que acabamento vai onde.",
+            "teto_falso: um teto falso por baixo da laje (um de _valores.tetos_falsos; vazio = nenhum) e "
+            "altura_teto: a altura do teto acabado acima do pavimento (m; vazio = 2,50). As paredes acabam debaixo "
+            "dele; a suspensão é a do sistema, não é desenhada nem dimensionada.",
             "Acabamentos próprios: chave, nome, material (um de _valores.materiais), comprimento, altura, espessura "
             "(m), aparelho (um de _valores.aparelhos), junta, cama (m), comprimentos (réguas).",
         ],
@@ -463,6 +477,7 @@ def template():
             "funcoes": {u: program_rules.use_label(u) if u else "(função não indicada)" for u in sorted(uses)},
             "pecas": sorted(pieces), "materiais": sorted(materials), "aparelhos": list(PATTERNS),
             "modo_paredes": list(MODES), "base": list(BASES), "topo": list(TOPS), "onde": list(WHERE),
+            "tetos_falsos": {k: s.names[0] for k, s in pf.CEILING_SYSTEMS.items()},
         },
         "acabamentos": [],
         "perfis": [_profile_dict(p) for p in all_profiles().values()],

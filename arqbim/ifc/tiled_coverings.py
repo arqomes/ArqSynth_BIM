@@ -173,8 +173,9 @@ class TiledCoveringMixin:
             self._cover(e, h)                             # (IfcRelCoversBldgElements: the host knows it)
 
     def cover_space(self, guid, space):
-        """(0.567) A Revestimento tied to the room it finishes (IfcRelCoversSpaces: a floor, a ceiling)."""
-        e, _ = self._require(guid, KIND)
+        """(0.567) A Revestimento tied to the room it finishes (IfcRelCoversSpaces: a floor, a ceiling) — (0.697)
+        or a ceiling of the program's (a false ceiling)."""
+        e, _ = self._require(guid, KIND, "ceiling")
         s = self.by_guid(space)
         if s is None:
             return

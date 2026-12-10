@@ -130,6 +130,10 @@ def step_words(step_run):
             words += t("auto.data.finish_locked", n=d["locked"])
         if d.get("without_profile"):
             words += t("auto.data.finish_without", n=len(d["without_profile"]))
+        if d.get("false_ceilings"):                     # (0.697)
+            words += t("auto.data.finish_falses", n=d["false_ceilings"])
+        if d.get("meets"):
+            words += t("auto.data.finish_meets", n=d["meets"])
         return words
     if command == "doc.finish.check":
         if not d.get("checked"):
@@ -353,6 +357,13 @@ def finish_lines(step_run):
                                area=_number(layer["area"], 2)))
             if room.get("open_sides"):
                 lines.append("    " + t("auto.data.finish_open_sides", n=room["open_sides"]))
+            false = room.get("false_ceiling")           # (0.697) its false ceiling, and what it meets
+            if false:
+                lines.append(t("auto.data.finish_false", name=false["name"], h=_number(false["height"], 2),
+                               area=_number(false["area"], 2), plenum=_number(false["plenum"], 2),
+                               state=t("auto.data.finish_false_state_" + false["state"])))
+                lines.append(t("auto.data.finish_false_support"))
+            lines += ["    " + m["text"] for m in room.get("meets") or ()]
     elif step_run.command == "doc.finish.check":
         lines += [i["text"] for i in (d.get("issues") or ())[:12]]
     elif step_run.command == "doc.finish.quantities":
@@ -376,6 +387,13 @@ def finish_lines(step_run):
                       mm=_number(row["thickness"] * 1000.0, 1), area=_number(row["area"], 2))
             if row.get("consumption"):
                 words += t("auto.data.finish_q_used", **_used(row["consumption"]))
+            lines.append(words + _cost_words(row))
+        for row in d.get("ceilings") or ():             # (0.697) the false ceilings
+            words = t("auto.data.finish_q_ceiling", finish=row["finish_name"], material=row["material_name"],
+                      area=_number(row["area"], 2), perimeter=_number(row["perimeter"], 2))
+            if row.get("pieces") is not None:
+                words += t("auto.data.finish_q_ceiling_tiles", pieces=row["pieces"], cut=row["cut"],
+                           buy=_number(row["buy"], 2))
             lines.append(words + _cost_words(row))
         if "generic_figures" in (d.get("notes") or ()):
             lines.append(t("auto.data.finish_q_generic"))

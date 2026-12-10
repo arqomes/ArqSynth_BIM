@@ -30342,6 +30342,67 @@ def automation_finish_part(panel):
           "produto={} janela={!r} pintados={} camadas={} custo={} dito={!r} desfeito={}".format(
               product, seen_.get("window"), len(painted), sorted(layers_), (paint_row.get("cost") or {}),
               said_[:300], back))
+    # (0.697) a false ceiling: «Aplicar acabamentos» with «Teto falso» = continuous plasterboard and «Altura do teto»
+    # 2,40 — the bedroom gets the program's ceiling at 2,40, its walls' finishes end under it, the ceiling's paint is
+    # on it; the panel says it with its plenum and that the suspension is the system's; run again, nothing doubled;
+    # Ctrl+Z as before
+    mark = doc.undo_mark()
+    win.set_module("automation")
+    pump(300)
+    panel.choose("native:acabar")
+    pump(200)
+    by_label = {}
+    for r in range(panel.inputs.rowCount()):
+        lab = panel.inputs.itemAt(r, QtWidgets.QFormLayout.ItemRole.LabelRole)
+        fld = panel.inputs.itemAt(r, QtWidgets.QFormLayout.ItemRole.FieldRole)
+        if lab is not None and fld is not None and lab.widget() is not None:
+            by_label[lab.widget().text()] = fld.widget()
+    false_box, false_spin = by_label.get("Teto falso:"), by_label.get("Altura do teto (m):")
+    if false_box is not None and false_spin is not None:
+        false_box.setCurrentIndex(false_box.findData("teto_gesso"))
+        false_spin.setValue(2.4)
+        pump(100)
+        panel.inputs_area.ensureWidgetVisible(false_spin)
+        QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+        pump(2500)
+    said_false = panel.result.toPlainText()
+    shot("697_teto_falso_painel.png")
+    false_made = finish_model.existing_ceilings(doc).get(bedroom, [])
+    level_ = float(doc.ifc.space_info(bedroom)["level"])
+    false_z = doc.ifc.ceiling_params(false_made[0].guid)["z"] - level_ if false_made else None
+    walls_top_ = max([float(doc.get(m.guid).mesh.bounds()[1][2]) - level_
+                      for m in finish_model.existing(doc).get(bedroom, [])
+                      if m.stamp["role"] not in ("floor", "ceiling")] or [99.0])
+    win.open_view("3d", None)
+    pump(400)
+    hide_ = {e.GlobalId for e in doc.ifc.file.by_type("IfcSlab")} | \
+        {e.GlobalId for e in doc.ifc.file.by_type("IfcRoof")}
+    vp.set_hidden_elements(hide_)
+    if false_made:
+        box_ = np.asarray(doc.get(false_made[0].guid).mesh.bounds(), dtype=float)
+        vp.view_along(np.array((0.6, 0.8, -0.9)), center=tuple((box_[0] + box_[1]) / 2.0),
+                      radius=float(np.linalg.norm(box_[1] - box_[0])) * 0.8)
+    pump(900)
+    shot("697_teto_falso_3d.png")
+    vp.set_hidden_elements(set())
+    pump(300)
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    if false_box is not None:
+        QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+        pump(2000)
+    twice = len(finish_model.existing_ceilings(doc).get(bedroom, []))
+    while doc.undo_mark() > mark:
+        doc.undo()
+    pump(300)
+    gone_ = not finish_model.existing_ceilings(doc)
+    check("automacao_teto_falso",
+          false_box is not None and false_spin is not None and len(false_made) == 1 and false_z is not None
+          and abs(false_z - 2.4) < 1e-3 and walls_top_ <= 2.4 + 1e-3 and "Teto falso" in said_false
+          and "plenum" in said_false and "suspensão" in said_false and twice == 1 and gone_
+          and win.size() == size,
+          "campos={} feitos={} cota={} topo_paredes={:.3f} duas_vezes={} desfeito={} dito={!r}".format(
+              sorted(by_label), len(false_made), false_z, walls_top_, twice, gone_, said_false[:400]))
     win.set_module("project")
     pump(300)
 

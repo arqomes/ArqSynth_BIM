@@ -518,6 +518,58 @@ STRINGS = {
         "definir (painel Materiais ▸ Editar ▸ Ficha técnica).",
         "The material «{material}» has no technical sheet: maker, price, yield and properties are not defined "
         "(Materials panel ▸ Edit ▸ Technical sheet)."),
+    # (0.697) AutoFinishing: false ceilings
+    "finish.err.false_ceiling": ("Sistema de teto falso desconhecido: «{name}»", "Unknown false ceiling system: «{name}»"),
+    "finish.err.ceiling_height": ("A altura do teto falso tem de estar entre 1,80 m e 6,00 m.",
+                                  "The false ceiling's height must be between 1.80 m and 6.00 m."),
+    "finish.issue.false_ceiling_high": (
+        "{room}: o teto falso a {h} m não cabe debaixo da laje (pé-direito {room_h} m) — não foi feito; as paredes "
+        "vão até à laje.",
+        "{room}: the false ceiling at {h} m does not fit under the slab (room height {room_h} m) — not made; the "
+        "walls go up to the slab."),
+    "finish.issue.false_ceiling_by_hand": (
+        "{room}: já tem um teto feito à mão («{name}») — o teto falso automático não foi feito por cima dele.",
+        "{room}: it has a ceiling made by hand already («{name}») — the automatic false ceiling was not made over "
+        "it."),
+    "finish.issue.false_ceiling_crossing": (
+        "{room}: «{name}» (a {z} m) atravessa o teto falso — baixar o teto, fazer uma sanca ou mudar o elemento; "
+        "nada foi alterado.",
+        "{room}: «{name}» (at {z} m) goes through the false ceiling — lower the ceiling, make a bulkhead or move the "
+        "element; nothing was changed."),
+    "finish.issue.false_ceiling_terminal": (
+        "{room}: «{name}» (a {z} m) fica por cima do teto falso, escondido — descê-lo para o teto; nada foi "
+        "alterado.",
+        "{room}: «{name}» (at {z} m) is left over the false ceiling, hidden — bring it down to the ceiling; nothing "
+        "was changed."),
+    "finish.issue.false_ceiling_opening": (
+        "{room}: «{name}» tem a padieira a {head} m, acima do teto falso — o vão ou o teto têm de mudar; nada foi "
+        "alterado.",
+        "{room}: «{name}» has its head at {head} m, over the false ceiling — the opening or the ceiling has to "
+        "change; nothing was changed."),
+    "finish.issue.false_ceiling_item": (
+        "{room}: «{name}» tem {top} m de altura, mais do que o teto falso.",
+        "{room}: «{name}» is {top} m high, more than the false ceiling."),
+    "finish.issue.false_ceiling_held": (
+        "{room}: o teto falso trancado fica como está, mesmo que o perfil peça agora outro.",
+        "{room}: the locked false ceiling stays as it is, even though the profile asks for another now."),
+    "auto.data.finish_false": (
+        "    Teto falso: {name} a {h} m, {area} m², plenum {plenum} m (até à laje){state}",
+        "    False ceiling: {name} at {h} m, {area} m², plenum {plenum} m (to the slab){state}"),
+    "auto.data.finish_false_state_new": (" — feito", " — made"),
+    "auto.data.finish_false_state_kept": (" — já estava", " — there already"),
+    "auto.data.finish_false_state_by_hand": (" — alterado à mão, mantido", " — changed by hand, kept"),
+    "auto.data.finish_false_state_held": (" — o trancado fica", " — the locked one stays"),
+    "auto.data.finish_false_support": (
+        "    A suspensão (tirantes, perfis, afastamentos) é a do sistema escolhido: não é desenhada nem "
+        "dimensionada aqui.",
+        "    The suspension (hangers, profiles, spacing) is the chosen system's: not drawn nor sized here."),
+    "auto.data.finish_falses": ("; {n} teto(s) falso(s)", "; {n} false ceiling(s)"),
+    "auto.data.finish_meets": ("; {n} conflito(s) do teto falso por resolver", "; {n} false ceiling conflict(s) to solve"),
+    "auto.data.finish_q_ceiling": (
+        "{finish} ({material}): {area} m², remate perimetral {perimeter} m",
+        "{finish} ({material}): {area} m², edge trim {perimeter} m"),
+    "auto.data.finish_q_ceiling_tiles": ("; {pieces} placas ({cut} cortadas), {buy} m² a comprar",
+                                         "; {pieces} tiles ({cut} cut), {buy} m² to buy"),
     "matswap.cmd": ("Substituir material", "Replace material"),
     "matswap.err.unknown": ("Não há no projeto o material «{name}».", "There is no material «{name}» in the project."),
     "matswap.err.same": ("«{name}» seria substituído por ele próprio.", "«{name}» would be replaced by itself."),
