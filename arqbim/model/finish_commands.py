@@ -22,7 +22,7 @@ _OPTIONS = {"mode": {"type": "string", "enum": ["profile"] + list(pf.WALL_MODES)
             "wall_height": {"type": "number", "minimum": 0.3, "maximum": 6.0},
             "floor": _FINISH, "walls": _FINISH, "above": _FINISH, "ceiling": _FINISH, "skirting": _FINISH,
             "splash": _FINISH, "render": _FINISH, "behind": {"type": "boolean"},
-            "profile": {"type": "string", "maxLength": 60}}
+            "profile": {"type": "string", "maxLength": 60}, "layers": {"type": "boolean"}}
 ISSUES_MOST = 40
 SHARED_MOST = 0.01              # m²: two zones sharing more than this are over each other
 
@@ -69,6 +69,10 @@ def _options(p, profiles=None):
         out["wall_height"] = round(float(p["wall_height"]), 3)
     if p.get("behind") is not None:
         out["behind"] = bool(p["behind"])
+    if p.get("layers") is False:                        # (0.689: without the profile's layers under the finishes)
+        out["layers"] = False
+    elif p.get("layers") is True:
+        out["layers"] = True
     return out
 
 
@@ -176,6 +180,16 @@ def _told(doc, found, base, profile, change, zones):
             notes.append("render_laid")
     if room.use in (None, "", "outro"):                # (no use given, or «another»)
         notes.append("use_unknown")
+    layers = []                                         # (0.689) the layers under the finishes: where, how much
+    for layer in profile.under:
+        on = [job for job in change.jobs if (layer.material, float(layer.thickness)) in job.under]
+        if on:
+            places = sorted({rule_place(profile, job.zone) for job in on})
+            layers.append({"name": _name(layer.names) or layer.material, "material": layer.material,
+                           "material_name": _material_name(layer.material), "thickness": layer.thickness,
+                           "area": sum(job.net for job in on), "where": places})
+    if layers:
+        notes.append("layers_spec")
     return {"room": room.key, "name": room.name, "use": room.use, "profile": base.key,
             "profile_name": _name(base.names), "profile_source": fl.source(base.key), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
             "options": dict(change.options), "zones": rows,
@@ -183,8 +197,16 @@ def _told(doc, found, base, profile, change, zones):
             "created": len(change.create), "changed": len(change.retile), "removed": len(change.remove),
             "unchanged": len(change.kept), "by_hand": len(change.by_hand),
             "locked": len(change.held) + sum(1 for made, _j in change.kept + change.by_hand if made.locked),
-            "held": len(change.held), "open_sides": found.open_sides, "notes": notes,
+            "held": len(change.held), "open_sides": found.open_sides, "notes": notes, "layers": layers,
             "equipment": sorted({names.get(k, "?") for zone in zones for k in zone.sources})}
+
+
+def rule_place(profile, zone):
+    """(0.689) Where a zone is, in a word: «pavimento», «paredes», the zone's own name."""
+    if zone.role == pf.ZONE:
+        rule = next((r for r in profile.zones if r.key == zone.rule), None)
+        return _name(rule.names) if rule is not None else zone.rule
+    return t("finish.place." + zone.role)
 
 
 def rule_words(base, profile, zone):
@@ -195,6 +217,12 @@ def rule_words(base, profile, zone):
     if zone.role == pf.WALLS and profile.mode == pf.HEIGHT:
         return t("finish.why.walls_height", profile=_name(base.names), h=_m(profile.wall_height))
     return t("finish.why." + zone.role, profile=_name(base.names))
+
+
+def _material_name(key):
+    from ..ifc import catalog
+    m = catalog.MATERIALS.get(key)
+    return (getattr(m, "name_pt" if lang() == "pt" else "name_en", None) or key) if m is not None else key
 
 
 def _m(value):
@@ -340,12 +368,19 @@ def _quantities(doc, p, context):
     from . import bim
     _facts, rooms = _asked(doc, p)
     there = finish.existing(doc)
-    told, totals = [], {}
+    told, totals, under = [], {}, {}
     for guid in rooms:
         made = there.get(guid, [])
         if not made:
             continue
         each, _total = bim.covering_quantities(doc, [m.guid for m in made])
+        for m in made:                                  # (0.689) the layers under them: their area, by material
+            for material, depth in doc.ifc.tiled_params(m.guid).get("under") or ():
+                row = under.setdefault((material, round(depth, 5)), {
+                    "material": material, "material_name": _material_name(material), "thickness": depth,
+                    "area": 0.0, "coverings": 0, "consumption": None})
+                row["area"] += float(doc.ifc.tiled_face(m.guid)[1].area)
+                row["coverings"] += 1
         for m in made:                                  # (laid: the face covered — the pieces and their joints)
             if m.guid in each:
                 each[m.guid]["face"] = float(doc.ifc.tiled_face(m.guid)[1].area)
@@ -385,11 +420,12 @@ def _quantities(doc, p, context):
                 row[k] = None
             row["consumption"] = None
     notes = []
-    if any(r["seamless"] for r in total_rows):
+    if any(r["seamless"] for r in total_rows) or under:     # (a layer's consumption: its product's — not known)
         notes.append("yield_missing")
     if any(not r["seamless"] and (r["glue_kg"] or r["grout_kg"]) for r in total_rows):
         notes.append("generic_figures")
     return {"rooms": told, "totals": total_rows, "counted": len(told),
+            "layers": sorted(under.values(), key=lambda r: (r["material"], r["thickness"])),
             "net": sum(r["net"] for r in total_rows), "gross": sum(r["gross"] for r in total_rows),
             "coverings": sum(r["coverings"] for r in total_rows), "notes": notes}
 

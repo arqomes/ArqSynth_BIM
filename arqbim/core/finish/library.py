@@ -27,6 +27,8 @@ SUBFOLDER = "configuracao"                  # (inside the automations' folder: i
 MODES = {"altura": "height", "teto": "ceiling", "zonas_humidas": "wet"}
 BASES = {"pavimento": "floor", "tampo": "top"}
 TOPS = {"teto": "ceiling", "altura": "height", "acima_do_tampo": "over"}
+WHERE = {"pavimento": "floor", "paredes": "walls", "acima": "above", "teto": "ceiling", "rodape": "skirting",
+         "zonas": "zone"}                # (0.689) where a layer goes (or a zone rule's key)
 FINISH_FIELDS = {"nome": "name_pt", "nome_en": "name_en", "material": "material", "comprimento": "w", "altura": "h",
                  "espessura": "thickness", "aparelho": "pattern", "junta": "joint", "desencontro": "bond",
                  "cama": "bed", "material_cama": "bed_material", "betume": "grout", "recuo_junta": "recess",
@@ -145,7 +147,7 @@ def _parse_profile(d, k, known, errors):
         return None
     allowed = {"chave", "nome", "nome_en", "funcoes", "pavimento", "paredes", "modo_paredes", "altura_paredes",
                "acima", "teto", "rodape", "salpicos", "reboco", "revestir_atras_moveis", "zonas",
-               "sem_revestimento_atras", "descricao"}
+               "sem_revestimento_atras", "camadas", "descricao"}
     for name in d:
         if name not in allowed:
             errors.append("{}.{}: campo desconhecido".format(where, name))
@@ -219,10 +221,41 @@ def _parse_profile(d, k, known, errors):
     for piece in bare:
         if pieces and piece not in pieces:
             errors.append("{}.sem_revestimento_atras: peça desconhecida «{}»".format(where, piece))
+    under = []
+    rules = {z.key for z in zones}
+    for j, c in enumerate(d.get("camadas") or ()):      # (0.689) the layers under the finishes, where
+        cw = "{}.camadas[{}]".format(where, j)
+        if not isinstance(c, dict):
+            errors.append(cw + ": não é um objeto {…}")
+            continue
+        for name in c:
+            if name not in ("material", "espessura", "onde", "nome", "nome_en"):
+                errors.append("{}.{}: campo desconhecido".format(cw, name))
+        material = str(c.get("material") or "")
+        if material not in _materials:
+            errors.append("{}.material: material desconhecido «{}»".format(cw, material))
+        depth = _number(c.get("espessura"), cw + ".espessura", errors, 0.0001, 0.1)
+        places = c.get("onde") or []
+        if not isinstance(places, list) or not places:
+            errors.append(cw + ".onde: em falta (por exemplo [\"pavimento\", \"duche\"])")
+            places = []
+        at = []
+        for place in places:
+            if place in WHERE:
+                at.append(WHERE[place])
+            elif place in rules:
+                at.append(place)
+            else:
+                errors.append("{}.onde: «{}» — um de {} ou a chave de uma zona do perfil".format(
+                    cw, place, ", ".join(WHERE)))
+        if depth:
+            under.append(pf.Layer(material, depth, tuple(at), (str(c.get("nome") or material),
+                                                                str(c.get("nome_en") or c.get("nome") or material))))
     return pf.Profile(key, names, tuple(given_uses), floor=fields["pavimento"], walls=fields["paredes"],
                       mode=MODES[mode], wall_height=height, above=fields["acima"], ceiling=fields["teto"],
                       skirting=fields["rodape"], splash=fields["salpicos"], zones=tuple(zones), bare=tuple(bare),
-                      behind=bool(d.get("revestir_atras_moveis", False)), render=fields["reboco"])
+                      behind=bool(d.get("revestir_atras_moveis", False)), render=fields["reboco"],
+                      under=tuple(under))
 
 
 def parse(data):
@@ -383,6 +416,9 @@ def _profile_dict(p):
                            "base": {v: k for k, v in BASES.items()}[z.base],
                            "topo": {v: k for k, v in TOPS.items()}[z.top], "altura": z.height, "lateral": z.side,
                            "modos": [{v: k for k, v in MODES.items()}[m] for m in z.modes]})
+    back_where = {v: k for k, v in WHERE.items()}
+    d["camadas"] = [{"nome": c.names[0], "nome_en": c.names[1], "material": c.material, "espessura": c.thickness,
+                     "onde": [back_where.get(w, w) for w in c.where]} for c in p.under]
     return d
 
 
@@ -413,6 +449,10 @@ def template():
             "lateral (m para cada lado da peça), modos (em que modos das paredes vale; vazio = todos).",
             "sem_revestimento_atras: as peças encastradas por trás das quais nada se aplica, a não ser com "
             "«revestir_atras_moveis»: true.",
+            "camadas: o que vai por baixo dos acabamentos (uma impermeabilização, um primário, uma manta) — "
+            "material (um de _valores.materiais), espessura (m), onde (pavimento, paredes, acima, teto, rodape, "
+            "zonas — todas as zonas do equipamento — ou a chave de uma zona do perfil, por exemplo «duche»). É a "
+            "especificação do perfil, não garantia do que a camada faz.",
             "Os valores são do projeto ou do atelier, não exigências legais. Não invente propriedades de "
             "desempenho: este ficheiro só diz que acabamento vai onde.",
             "Acabamentos próprios: chave, nome, material (um de _valores.materiais), comprimento, altura, espessura "
@@ -422,7 +462,7 @@ def template():
             "acabamentos": {k: cf.FINISHES[k].name_pt for k in sorted(finishes)},
             "funcoes": {u: program_rules.use_label(u) if u else "(função não indicada)" for u in sorted(uses)},
             "pecas": sorted(pieces), "materiais": sorted(materials), "aparelhos": list(PATTERNS),
-            "modo_paredes": list(MODES), "base": list(BASES), "topo": list(TOPS),
+            "modo_paredes": list(MODES), "base": list(BASES), "topo": list(TOPS), "onde": list(WHERE),
         },
         "acabamentos": [],
         "perfis": [_profile_dict(p) for p in all_profiles().values()],

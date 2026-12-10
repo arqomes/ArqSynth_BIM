@@ -238,7 +238,8 @@ class Joints(unittest.TestCase):
 
     def test_on_the_floor_and_under_the_ceiling(self):
         zones = zn.room_zones(BATH, self.walls, [])
-        up, down = zn.thickness(BATH.floor), zn.thickness(BATH.ceiling)
+        up, down = zn.floor_top(BATH), zn.thickness(BATH.ceiling)     # (0.689: its waterproofing under the floor)
+        self.assertAlmostEqual(up, zn.thickness(BATH.floor) + pf.WATERPROOFING)
         self.assertGreater(up, 0.005)
         tiles = [z for z in zones if z.role == pf.WALLS]
         above = [z for z in zones if z.role == pf.ABOVE]

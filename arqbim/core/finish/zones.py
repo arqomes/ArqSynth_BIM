@@ -254,6 +254,12 @@ def _zone(stretch, key, u0, u1, sources):
     return Zone(role, rule, finish, stretch.index, round(u0, 4), round(u1, 4), z0, z1, tuple(sources))
 
 
+def floor_top(profile):
+    """(0.687, 0.689) m: how far over the floor its finish stands — the finish and the layers under it."""
+    under = pf.layers_for(profile, Zone(pf.FLOOR, ROOM, profile.floor)) if profile.floor else ()
+    return thickness(profile.floor) + sum(t for _m, t in under)
+
+
 def room_zones(profile, stretches, things, ceiling=None, joints=True):
     """Every zone of a room: its floor, its walls' (stretch by stretch) — standing on the floor's finish and under
     the ceiling's (`ceiling`: the finish laid there, if not the profile's; joints False: from the floor to the
@@ -261,8 +267,10 @@ def room_zones(profile, stretches, things, ceiling=None, joints=True):
     zones = []
     if profile.floor:
         zones.append(Zone(pf.FLOOR, ROOM, profile.floor))
-    up = thickness(profile.floor) if joints else 0.0
-    down = thickness(profile.ceiling if ceiling is None else ceiling) if joints else 0.0
+    up = floor_top(profile) if joints else 0.0
+    laid = profile.ceiling if ceiling is None else ceiling
+    under = pf.layers_for(profile, Zone(pf.CEILING, ROOM, laid)) if laid else ()
+    down = thickness(laid) + sum(t for _m, t in under) if joints else 0.0
     for stretch in stretches:
         zones += stretch_zones(stretch, things, profile, up, down)
     if profile.ceiling:

@@ -29,6 +29,7 @@ TILE, PAINT, FLOOR, FOOT, SPLASH = "azulejo_30x60", "pintura_branca", "porcelani
     "metro_10x20"
 RENDER = "reboco_pintado"
 UP = zn.thickness(FLOOR)            # (0.687) the walls' finishes stand on the floor's…
+UP_BATH = zn.floor_top(pf.PROFILES["is_residencial"])   # (0.689) …a bathroom's on its waterproofing too
 DOWN = zn.thickness(RENDER)         # …and stop under the ceiling's (no slab over these rooms: a render, 2 cm)
 
 
@@ -116,7 +117,7 @@ class Bathroom(unittest.TestCase):
         self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.FLOOR}, {FLOOR})
         # its walls: tiles and paint together are the whole of them less the door and the window
         # (0.687: from the floor's finish to the ceiling's, less what butts in the corners — some cm² a corner)
-        walls = self.perimeter * (self.height - UP - DOWN) - DOOR.width * (DOOR.height - UP) \
+        walls = self.perimeter * (self.height - UP_BATH - DOWN) - DOOR.width * (DOOR.height - UP_BATH) \
             - WINDOW.width * WINDOW.height
         on = (pf.WALLS, pf.ABOVE, pf.ZONE)
         on_walls = sum(net(doc, m.guid) for m in made(doc, room) if m.stamp["role"] in on)
@@ -129,12 +130,12 @@ class Bathroom(unittest.TestCase):
         shower = [m for m in made(doc, room) if m.stamp["rule"] == "duche"]
         self.assertEqual(len(shower), 2)
         for m in shower:
-            self.assertEqual((m.finish, m.stamp["sources"], m.stamp["rect"][4]), (TILE, [tray.key], round(UP, 3)))
+            self.assertEqual((m.finish, m.stamp["sources"], m.stamp["rect"][4]), (TILE, [tray.key], round(UP_BATH, 3)))
             self.assertAlmostEqual(m.stamp["rect"][5], self.height - DOWN, places=3)
             self.assertAlmostEqual(finish.length_of(m.stamp["rect"]), 0.8, delta=0.02)
         # beside it: tiles to 2,10 m, paint above
         gross_tiles = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] == pf.WALLS)
-        self.assertAlmostEqual(gross_tiles, (self.perimeter - 1.6) * (2.10 - UP), delta=0.05)
+        self.assertAlmostEqual(gross_tiles, (self.perimeter - 1.6) * (2.10 - UP_BATH), delta=0.05)
         gross_paint = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] == pf.ABOVE)
         self.assertAlmostEqual(gross_paint, (self.perimeter - 1.6) * (self.height - DOWN - 2.10), delta=0.05)
         self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.ABOVE}, {PAINT})
@@ -173,9 +174,9 @@ class Bathroom(unittest.TestCase):
         self.assertEqual(len({z["host"] for z in tiles}), 4)
         self.assertEqual(len(tiles), 5)                     # (the door, from the floor to 2,10: its wall's in two)
         gross = sum(z["gross"] for z in tiles)
-        self.assertAlmostEqual(gross, self.perimeter * (2.10 - UP), delta=0.02)
+        self.assertAlmostEqual(gross, self.perimeter * (2.10 - UP_BATH), delta=0.02)
         # of the tiles: the whole door (2,10 high) and the window from its sill (1,00) to 2,10 — and the corners
-        off = DOOR.width * (2.10 - UP) + WINDOW.width * (2.10 - WINDOW.sill) + corners(doc, room, (pf.WALLS,))
+        off = DOOR.width * (2.10 - UP_BATH) + WINDOW.width * (2.10 - WINDOW.sill) + corners(doc, room, (pf.WALLS,))
         self.assertAlmostEqual(sum(z["net"] for z in tiles), gross - off, delta=0.02)
         self.assertAlmostEqual(area(doc, room, pf.WALLS), gross - off, delta=0.02)
         # of the paint above: the window from 2,10 to its head (2,20)
@@ -219,8 +220,8 @@ class Bathroom(unittest.TestCase):
         done = run(doc, "doc.finish.rooms")
         self.assertEqual(len(done.created), tried.data["new"])
         self.assertAlmostEqual(tried.data["area"],
-                               2 * 3.0 * 2.4 + self.perimeter * (self.height - UP - DOWN)
-                               - DOOR.width * (DOOR.height - UP) - WINDOW.width * WINDOW.height
+                               2 * 3.0 * 2.4 + self.perimeter * (self.height - UP_BATH - DOWN)
+                               - DOOR.width * (DOOR.height - UP_BATH) - WINDOW.width * WINDOW.height
                                - corners(doc, room), delta=0.03)
         self.assertFalse(run(doc, "doc.finish.rooms", preview=True).data["would_change"])
 
@@ -246,7 +247,7 @@ class Bathroom(unittest.TestCase):
         self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.SKIRTING}, {FOOT})
         self.assertEqual(area(doc, room, pf.WALLS), 0.0)
         basin = next(m for m in made(doc, room) if m.stamp["rule"] == "lavatorio")
-        self.assertEqual(tuple(basin.stamp["rect"][4:]), (round(UP, 3), pf.BASIN_HEIGHT))
+        self.assertEqual(tuple(basin.stamp["rect"][4:]), (round(UP_BATH, 3), pf.BASIN_HEIGHT))
         self.assertAlmostEqual(finish.length_of(basin.stamp["rect"]), 0.60 + 2 * pf.BASIN_SIDE, delta=0.03)
 
     def test_another_height_and_other_finishes(self):
@@ -255,7 +256,8 @@ class Bathroom(unittest.TestCase):
         self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.FLOOR}, {"marmore_60x60"})
         self.assertEqual(area(doc, room, pf.CEILING), 0.0)
         gross = sum(m.stamp["gross"] for m in made(doc, room) if m.stamp["role"] == pf.WALLS)
-        self.assertAlmostEqual(gross, self.perimeter * (1.5 - zn.thickness("marmore_60x60")), delta=0.02)
+        self.assertAlmostEqual(gross, self.perimeter * (1.5 - zn.thickness("marmore_60x60") - pf.WATERPROOFING),
+                               delta=0.02)
         self.assertEqual(result.data["rooms"][0]["wall_height"], 1.5)
         wrong = commands.run(doc, "doc.finish.rooms", {"floor": "kryptonite"})
         self.assertFalse(wrong.ok)
@@ -753,10 +755,10 @@ class Tiling(unittest.TestCase):
                 self.assertTrue(np.allclose(start, first, atol=1e-4), (start, first))
                 if len(corners):
                     seen_u |= phases(corners[:, :2] @ along, float(first[:2] @ along), w)
-                    seen_z |= phases(corners[:, 2], level + UP, h)
+                    seen_z |= phases(corners[:, 2], level + UP_BATH, h)
             self.assertLessEqual(len(seen_u), 2, seen_u)    # (its joints, and the rows' half-bond: in line)
             self.assertEqual(len(seen_z), 1, seen_z)        # (the rows from the finished floor)
-            self.assertAlmostEqual(first[2], level + UP, places=3)
+            self.assertAlmostEqual(first[2], level + UP_BATH, places=3)
 
     def test_the_floors_go_on_through_the_door(self):
         doc = Document()
@@ -789,6 +791,80 @@ class Tiling(unittest.TestCase):
         again = run(doc, "doc.finish.rooms", {"rooms": [bath], "selected": True})
         self.assertEqual(again.created, [])
         self.assertIn(kept, [m.guid for m in made(doc, bath)])
+
+class Layers(unittest.TestCase):
+    """0.689 — what goes under the finishes where the profile says: a bathroom's waterproofing under its floor and
+    its shower's walls — built under the bed, in the covering's layers, measured, said as the profile's
+    specification; without it when asked; and a layer of the architect's own profile."""
+
+    def setUp(self):
+        self.doc, self.room, _walls = room_of(3.2, 2.6, "Casa de banho")
+        run(self.doc, "doc.furnish.rooms", {"bath": "duche"})
+
+    def test_under_the_floor_and_the_shower_only(self):
+        doc, room = self.doc, self.room
+        told = run(doc, "doc.finish.rooms").data["rooms"][0]
+        under = {m.stamp["role"] + ":" + m.stamp["rule"]: m.stamp.get("under") for m in made(doc, room)}
+        self.assertEqual(under["floor:perfil"], [["tela", pf.WATERPROOFING]])
+        self.assertEqual(under["zone:duche"], [["tela", pf.WATERPROOFING]])
+        self.assertIsNone(under["walls:perfil"])            # (the tiles beside: on their bed only)
+        self.assertIsNone(under.get("ceiling:perfil"))
+        floor = next(m for m in made(doc, room) if m.stamp["role"] == pf.FLOOR)
+        e = doc.ifc.by_guid(floor.guid)
+        layers = ifcopenshell.util.element.get_material(e, should_skip_usage=True).MaterialLayers
+        self.assertEqual([layer.Material.Name for layer in layers][0], "Tela impermeabilizante")
+        width = ifcopenshell.util.element.get_psets(e)["Qto_CoveringBaseQuantities"]["Width"]
+        self.assertAlmostEqual(width * doc.ifc.unit_scale, UP_BATH, places=4)  # (the membrane, the bed, the piece)
+        level = float(doc.ifc.space_info(room)["level"])
+        self.assertAlmostEqual(np.asarray(doc.get(floor.guid).mesh.bounds())[1][2], level + UP_BATH, places=4)
+        # said: where, how much, as the profile's specification
+        layer = told["layers"][0]
+        self.assertEqual((layer["material"], layer["where"]), ("tela", ["Zona de duche", "pavimento"]))
+        self.assertGreater(layer["area"], 3.0 * 2.4)
+        self.assertIn("layers_spec", told["notes"])
+        q = run(doc, "doc.finish.quantities").data
+        self.assertEqual([(r["material"], r["consumption"]) for r in q["layers"]], [("tela", None)])
+        self.assertAlmostEqual(q["layers"][0]["area"], layer["area"], delta=0.02)
+        # asked again: nothing changes; without the layers: the floor and the shower's walls made again, on their bed
+        mark = doc.undo_mark()
+        again = run(doc, "doc.finish.rooms")
+        self.assertEqual((again.created, doc.undo_mark()), ([], mark))
+        bare = run(doc, "doc.finish.rooms", {"layers": False})
+        self.assertGreater(len(bare.created), 2)
+        self.assertEqual([m for m in made(doc, room) if m.stamp.get("under")], [])
+        self.assertEqual(run(doc, "doc.finish.check").data["current"], 1)
+
+    def test_a_layer_of_the_architects_profile(self):
+        from arqbim.core.finish import library as fl
+        fl.remove()
+        try:
+            fl.import_file(_profiles_file({
+                "chave": "is_com_primario", "nome": "IS com primário", "funcoes": ["sanitario"],
+                "pavimento": FLOOR, "paredes": TILE, "modo_paredes": "altura", "altura_paredes": 2.1,
+                "acima": PAINT, "teto": PAINT,
+                "camadas": [{"nome": "Primário", "material": "tela", "espessura": 0.001, "onde": ["paredes", "zonas"]}],
+                "zonas": [{"chave": "duche", "nome": "Duche", "pecas": ["base_duche", "banheira"]}]}))
+            doc, room = self.doc, self.room
+            run(doc, "doc.finish.rooms")
+            under = {m.stamp["role"] for m in made(doc, room) if m.stamp.get("under")}
+            self.assertEqual(under, {pf.WALLS, pf.ZONE})
+            with self.assertRaises(fl.ProfilesError) as caught:
+                fl.import_file(_profiles_file({"chave": "x", "funcoes": ["sanitario"], "pavimento": FLOOR,
+                                               "camadas": [{"material": "kryptonite", "espessura": 0.5,
+                                                            "onde": ["lua"]}]}))
+            said = "\n".join(caught.exception.errors)
+            for word in ("material desconhecido «kryptonite»", "camadas[0].espessura", "«lua»"):
+                self.assertIn(word, said)
+        finally:
+            fl.remove()
+
+
+def _profiles_file(*profiles):
+    import json
+    path = os.path.join(tempfile.mkdtemp(), "perfis.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"formato": "arqsynth-finish-profiles", "versao": 1, "perfis": list(profiles)}, fh)
+    return path
 
 if __name__ == "__main__":
     unittest.main()

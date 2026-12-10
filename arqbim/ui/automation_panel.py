@@ -219,6 +219,10 @@ def finish_lines(step_run):
             for note in ("use_unknown", "coat_of_walls", "render_laid"):        # (0.685)
                 if note in room.get("notes", ()):
                     lines.append("    " + t("auto.data.finish_" + note))
+            for layer in room.get("layers") or ():     # (0.689) what goes under the finishes, said as specified
+                lines.append("    " + t("auto.data.finish_layers_spec", name=layer["name"], material=layer["material_name"],
+                               mm=_number(layer["thickness"] * 1000.0, 1), where=" e ".join(layer["where"]),
+                               area=_number(layer["area"], 2)))
             if room.get("open_sides"):
                 lines.append("    " + t("auto.data.finish_open_sides", n=room["open_sides"]))
     elif step_run.command == "doc.finish.check":
@@ -234,6 +238,9 @@ def finish_lines(step_run):
             if row.get("length"):
                 words += t("auto.data.finish_q_length", length=_number(row["length"], 2))
             lines.append(words)
+        for row in d.get("layers") or ():                # (0.689) the layers under them
+            lines.append(t("auto.data.finish_layer_total", name=row["material_name"],
+                           mm=_number(row["thickness"] * 1000.0, 1), area=_number(row["area"], 2)))
         if "generic_figures" in (d.get("notes") or ()):
             lines.append(t("auto.data.finish_q_generic"))
     return lines

@@ -223,6 +223,7 @@ class Job:
     rect: tuple = ()            # (ax, ay, bx, by, z0, z1) over the room's floor: where it is, to compare
     coat: tuple = None          # (0.685) the wall's or the slab's own layer under it ((category, name), None: not known)
     ends: tuple = ()            # (0.687) its ends at the room's corners: ((end, depth, z0, z1), …) — face_region
+    under: tuple = ()           # (0.689) ((material, thickness), …) laid under its finish (the profile's layers)
     datum: tuple = None         # (0.688) where its pattern starts (x, y, z in the world) — shared with the zones of its
     #                             wall (and the floors of its storey) of the same finish; None: its own (continuous)
 
@@ -290,7 +291,7 @@ def plan(found, profile, floor_datum=None):
     floor_datums), else the start that suits the room."""
     info = found.info
     level = float(info["level"])
-    up = zn.thickness(profile.floor)
+    up = zn.floor_top(profile)
     starts = {}
 
     def wall_datum(stretch, zone):
@@ -314,7 +315,8 @@ def plan(found, profile, floor_datum=None):
         ceiling = _on_coat(profile, zn.Zone(pf.CEILING, zn.ROOM, profile.ceiling), found.ceiling_coat).finish
     zones = zn.room_zones(profile, found.stretches, found.things, ceiling)
     joints = zn.corners(zones, found.stretches, Polygon(info["outline"]).exterior.is_ccw is not False,
-                        lambda z: zn.thickness(_on_coat(profile, z, found.coats.get(z.stretch)).finish))   # (as laid)
+                        lambda z: zn.thickness(_on_coat(profile, z, found.coats.get(z.stretch)).finish)   # (as laid,
+                        + sum(t for _m, t in pf.layers_for(profile, z)))                               # 0.689 its layers)
     by_index = {s.index: s for s in found.stretches}
     jobs = []
     for zone in zones:
@@ -324,14 +326,17 @@ def plan(found, profile, floor_datum=None):
             start = floor_datum or auto_start(info["outline"], zone.finish)
             datum = (round(float(start[0]), 4), round(float(start[1]), 4), round(level, 4)) if start else None
             ident = "floor" if datum is None else "floor:o{:.3f},{:.3f}".format(datum[0], datum[1])
-            jobs.append(Job(zone, ident, outline, holes, np.array((0.0, 0.0, 1.0)), net=area, gross=area,
-                            datum=datum))
+            under = pf.layers_for(profile, zone)
+            jobs.append(Job(zone, ident + _under_words(under), outline, holes, np.array((0.0, 0.0, 1.0)), net=area,
+                            gross=area, under=under, datum=datum))
             continue
         if zone.role == pf.CEILING:
             outline, holes = ct.room_ceiling(info)
             area = _flat_area(outline, holes)
-            jobs.append(Job(_on_coat(profile, zone, found.ceiling_coat), "ceiling", outline, holes,
-                            np.array((0.0, 0.0, -1.0)), net=area, gross=area, coat=found.ceiling_coat))
+            under = pf.layers_for(profile, zone)
+            jobs.append(Job(_on_coat(profile, zone, found.ceiling_coat), "ceiling" + _under_words(under), outline,
+                            holes, np.array((0.0, 0.0, -1.0)), net=area, gross=area, coat=found.ceiling_coat,
+                            under=under))
             continue
         stretch = by_index[zone.stretch]
         coat = found.coats.get(zone.stretch)
@@ -367,11 +372,18 @@ def plan(found, profile, floor_datum=None):
             datum = wall_datum(stretch, zone)
             if datum is not None:                       # (0.688: its grid — another start, another one)
                 ident += ":o{:.3f},{:.3f},{:.3f}".format(*datum)
+            under = pf.layers_for(profile, zone)
+            ident += _under_words(under)
             jobs.append(Job(laid_zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
                             point, (pa, pb, float(zone.height)), net, zone.gross * net / laid,
                             (round(float(pa[0]), 3), round(float(pa[1]), 3), round(float(pb[0]), 3),
-                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here, datum))
+                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here, under, datum))
     return jobs, zones
+
+
+def _under_words(under):
+    """(0.689) Its layers in its identity: other layers, another zone."""
+    return (":u" + "+".join("{}{:.4f}".format(m, t) for m, t in under)) if under else ""
 
 
 def _stamp(room, profile, job):
@@ -380,6 +392,8 @@ def _stamp(room, profile, job):
             "rect": list(job.rect)}
     if job.datum is not None:                           # (0.688: where its pattern starts)
         data["datum"] = list(job.datum)
+    if job.under:                                       # (0.689: the layers under it)
+        data["under"] = [[m, round(float(t), 5)] for m, t in job.under]
     if job.ends:                                        # (0.687: its joints at the room's corners)
         data["ends"] = [[end, round(float(d), 5), round(float(c0), 4), round(float(c1), 4)]
                         for end, d, c0, c1 in job.ends]
@@ -484,8 +498,10 @@ def apply(doc, changes, label):
                 if face.is_empty or face.area < MIN_AREA:
                     continue
                 name = "{} — {}".format(finish_name(job.zone.finish), names[change.room] or "?")
+                more = {"under": [list(q) for q in job.under]} if job.under else {}
                 e = ifc.add_tiled_covering(frame, face, job.zone.finish, name, layout_at(frame, job.datum),
-                                           job.host or change.room, language, storey=ifc.space_storey(change.room))
+                                           job.host or change.room, language, storey=ifc.space_storey(change.room),
+                                           **more)
                 if job.host:
                     ifc.remember_face(e.GlobalId, job.host, job.point, job.normal, job.stretch, job.ends)
                 ifc.cover_space(e.GlobalId, change.room)

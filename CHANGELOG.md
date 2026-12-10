@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.689.0 — 2026-12-10
+
+- **AutoFinishing: impermeabilização e outras camadas.** Um perfil passa a poder dizer o que vai **por baixo**
+  dos acabamentos. De origem, a instalação sanitária leva uma **tela impermeabilizante de 2 mm debaixo do
+  pavimento e das paredes da zona de duche / banheira**.
+- A camada é construída no revestimento, entre a parede (ou a laje) e a cama da cerâmica, e aparece nas camadas
+  de material do elemento. O pavimento acabado sobe a sua espessura e os remates contam-na.
+- O resultado diz onde vai e quantos m², **como especificação do perfil, não garantia de estanqueidade**. As
+  quantidades dão a área de cada camada; o consumo é o do produto e fica por saber.
+- No ficheiro de perfis do arquiteto: o campo **«camadas»** (material, espessura, onde — pavimento, paredes,
+  zonas ou uma zona do perfil, por exemplo «duche»). O formulário exportado já o traz.
+
 ## 0.688.0 — 2026-12-10
 
 - **AutoFinishing: paginação contínua.** As zonas de azulejo de uma parede (a do duche e a do lado, as duas

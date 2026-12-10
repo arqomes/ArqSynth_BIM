@@ -581,3 +581,4 @@ guardadas no compartimento. O programa nunca as apresenta como exigência legal 
 | Perfil geral (0.685) | funções correntes e não indicadas: pavimento, rodapé, paredes e teto | porcelânico 60 × 60, rodapé cerâmico 8 cm, reboco pintado 2 cm (só a pintura onde a parede ou a laje já tem reboco ou gesso) |
 | Funções sem perfil (0.685) | não acabadas, ditas | lavandaria, garagem, técnica, lixo, saúde, laboratório, alimentar, segurança, exterior |
 | Perfis do arquiteto (0.686) | onde ficam e a quem valem | na pasta da suite, para todos os projetos; o perfil do arquiteto vence o do programa com a mesma chave ou função (decisão A18) |
+| Impermeabilização da instalação sanitária (0.689) | debaixo do pavimento e das paredes da zona de duche / banheira; as outras paredes revestidas sem ela; especificação, não garantia (decisão A19) | tela impermeabilizante 2 mm |

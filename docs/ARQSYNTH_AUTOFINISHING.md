@@ -263,6 +263,34 @@ Não muda: a grelha não continua **de uma parede para a seguinte** na esquina (
 não se correspondem — em obra cada pano começa no seu canto); o arquiteto pode mudar o início de um revestimento
 à mão (Propriedades ▸ Paginação), e o AutoFinishing guarda essa mudança (é dele).
 
+### 4.6. Camadas por baixo do acabamento — impermeabilização e outras (0.689)
+
+Um perfil pode dizer o que vai **por baixo** dos seus acabamentos (`Profile.under`, uma lista de `Layer`): o
+material (do catálogo), a espessura e onde — o pavimento, as paredes, as paredes acima, o teto, o rodapé, todas
+as zonas do equipamento, ou a chave de uma zona do perfil.
+
+- **Instalação sanitária residencial** (predefinição, decisão A19): tela impermeabilizante de 2 mm debaixo do
+  pavimento e das paredes da **zona de duche / banheira**. As outras paredes revestidas assentam só na cama.
+- A camada é **construída** em cada revestimento, entre a face da parede (ou a laje) e a cama: está no sólido, nas
+  camadas de material do `IfcCovering` (é a primeira, a mais perto da face) e na espessura total. Fica num
+  parâmetro do revestimento («Camadas»), por isso segue a parede como o resto.
+- **Os remates contam-na**: o pavimento acabado sobe a espessura da tela, as paredes assentam em cima dele, e
+  numa esquina a zona do duche (tela + cama + azulejo) é a mais grossa.
+- **Dita como especificação**: o resultado diz «Impermeabilização (Tela impermeabilizante, 2,0 mm) sob Zona de
+  duche e pavimento: <área> m² — especificação do perfil, não garantia de estanqueidade nem de desempenho». As
+  quantidades dão a área de cada camada por material; o consumo é o do produto e fica **não conhecido** (nunca
+  estimado).
+- **Sem as camadas**: a opção `layers: false` de `doc.finish.rooms` (guardada no compartimento como as outras).
+- **No ficheiro do arquiteto** (§4.3): `"camadas": [{"nome": "Impermeabilização", "material": "tela",
+  "espessura": 0.002, "onde": ["pavimento", "duche"]}]`; cada erro dito (material desconhecido, espessura fora de
+  0,1 mm–10 cm, «onde» que não é um sítio nem uma zona do perfil). O formulário exportado traz as camadas de cada
+  perfil e a lista `_valores.onde`.
+- Um compartimento acabado antes da 0.689 aparece desatualizado onde a camada passa a ir; «Atualizar os
+  acabamentos» refá-lo.
+
+O programa não escolhe **que** sistema de impermeabilização se usa (membrana líquida, tela, banda nas esquinas)
+nem lhe dá propriedades: põe o material que o perfil nomeia, com a espessura que o perfil diz.
+
 ---
 
 ## 5. Comandos
@@ -291,6 +319,8 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 - **Cola e betume**: estimativa com um valor genérico por m² e por mm (existente desde a 0.570), **não o
   rendimento de um produto**. Por confirmar.
 - **Pintura**: só a área. Os litros ficam **indeterminados** enquanto o material não tiver rendimento.
+- **Camadas** (0.689): a área de cada uma por material e espessura (a face revestida). O consumo é o do produto:
+  **não conhecido**, nunca estimado.
 - **Rodapé**: comprimento líquido (interrompido nos vãos e nos móveis).
 
 ---
@@ -301,7 +331,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 |---|---|---|
 | 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Biblioteca de materiais com as propriedades do pedido §4 e sistemas multicamada além de cama + peça: planeados |
 | 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). Tetos falsos, editor gráfico de zonas: planeados |
-| 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Sistemas de proteção (impermeabilização): planeados — dependem de sistemas especificados |
+| 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Camadas por baixo (impermeabilização da zona de duche e do pavimento): **testadas (0.689.0)**, como especificação do perfil |
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
 | 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Planeada (as quantidades geométricas existem) |
@@ -346,10 +376,17 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Desconto de vãos | geométrico (a face da parede tem os vãos como furos; uma porta do chão aos 2,10 parte a zona em duas) | Testado |
 | Integração com equipamentos | base de duche e banheira (até ao teto nas paredes onde encosta), lavatório (zona de 1,20 m, 15 cm para cada lado, no modo «só zonas húmidas»), bancada (do tampo aos móveis superiores ou 0,60 m), nada por trás dos móveis encastrados nem do frigorífico, rodapé interrompido | Testado |
 | Atualização associativa | parede ou vão que muda: o revestimento segue sozinho (como os da 0.562); equipamento ou perfil que muda: «desatualizado» na verificação; «Atualizar os acabamentos» refaz só as zonas que mudaram (as outras mantêm o GlobalId) | Testado |
-| Quantificação | `doc.finish.quantities`: área assente, bruta, a comprar, peças, cortes, juntas, cola/betume (valor genérico, dito), rodapé em metros; tinta indeterminada | Testado |
+| Quantificação | `doc.finish.quantities`: área assente, bruta, a comprar, peças, cortes, juntas, cola/betume (valor genérico, dito), rodapé em metros; tinta indeterminada; (0.689) área de cada camada por material, consumo não conhecido | Testado |
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.689.0 — camadas por baixo do acabamento: Testado.** No projeto: a tela só no pavimento e na zona de duche
+de uma casa de banho (não nas outras paredes nem no teto), primeira camada de material do revestimento,
+espessura total certa e o topo do pavimento à cota certa; dita no resultado com a área e as quantidades com o
+consumo não conhecido; correr outra vez não muda nada, sem as camadas refaz as zonas; camada de um perfil do
+arquiteto nas paredes e nas zonas, e cada erro de uma camada mal escrita dito; janela real com a frase no
+resultado (`689_camadas_no_resultado.png`).
 
 **0.688.0 — paginação contínua: Testado.** No projeto: as zonas de azulejo da mesma parede com o mesmo
 início, peça a peça (as juntas de todas as peças inteiras na mesma grelha, ao décimo de milímetro), as fiadas a
@@ -398,8 +435,10 @@ Na 0.684.0:
 - Desde a 0.688 a paginação é contínua entre as zonas de uma parede e entre os pavimentos de um piso (§4.5); não
   continua de uma parede para a seguinte na esquina, nem do pavimento para a parede. A otimização dos cortes
   (centrar num eixo, numa porta) não é feita: o início é o automático da parede ou do maior compartimento.
-- **Sistemas multicamada** além de cama + peça (impermeabilização, primário, isolamento) não são criados: dependem
-  de sistemas especificados (fase 3/5). A aplicação automática **não é garantia de estanqueidade**.
+- Desde a 0.689 um perfil põe **camadas por baixo** do acabamento (§4.6: a tela da zona de duche e do pavimento
+  da instalação sanitária). Não há sistemas completos (bandas nas esquinas, ralo, rodapé da tela a subir a
+  parede fora do duche, isolamento acústico com as suas regras): a camada vai só onde vai o revestimento do seu
+  sítio. A aplicação automática **não é garantia de estanqueidade**.
 - Equipamento ou perfil que muda **não refaz sozinho**: a verificação diz «desatualizado» e «Atualizar os
   acabamentos» refaz. Paredes e vãos seguem ao vivo.
 - **Tetos falsos**, sancas, pavimentos com desnível, soleiras e remates de vão: não.

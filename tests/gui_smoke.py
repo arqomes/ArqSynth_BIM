@@ -29936,6 +29936,16 @@ def automation_finish_part(panel):
           "janela={}→{} dito={!r}".format(listed, fields, fixtures, trial_ok, getattr(ran, "state", None),
                                          doc.undo_mark() - mark, roles, len(shower), tied, groups, size, win.size(),
                                          said[:420]))
+    # (0.689) the waterproofing under the floor and the shower's walls: in the coverings' layers, and said in the
+    # result as the profile's specification — never a guarantee
+    under = sorted({m.stamp["role"] + ":" + m.stamp["rule"] for m in made if m.stamp.get("under")})
+    panel.result.find("Impermeabiliza")
+    pump(200)
+    shot("689_camadas_no_resultado.png")
+    check("automacao_acabar_camadas",
+          under == ["floor:perfil", "zone:duche"] and "Impermeabilização (Tela impermeabilizante, 2,0 mm)" in said
+          and "não garantia de estanqueidade" in said and win.size() == size,
+          "com_camadas={} dito={!r}".format(under, said[said.find("Impermeab") - 10:][:220]))
     # in 3D: the two near walls, what is on them and the ceiling hidden — the tiles and the shower's corner seen
     win.open_view("3d", None)
     pump(400)

@@ -18,6 +18,8 @@ WALL_HEIGHT = 2.10                          # m: tiles up to the doors' heads (t
 SPLASH = 0.60                               # m: a bench's tiles over its top, where no wall unit hangs over it
 BASIN_HEIGHT = 1.20                         # m: tiles behind a washbasin, where the walls are painted
 BASIN_SIDE = 0.15                           # m: …and this far past its ends
+WATERPROOFING = 0.002                       # m: (0.689) a bathroom's waterproofing under the floor and the shower's
+#                                             walls — a membrane's usual thickness, the profile's (VALORES §18)
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,17 @@ class ZoneRule:
     height: float = 0.0
     side: float = 0.0           # m past the piece's ends, along the wall
     modes: tuple = ()           # the wall modes it is for (() every one)
+
+
+@dataclass(frozen=True)
+class Layer:
+    """(0.689) A layer laid under a finish where a profile says — a waterproofing, a primer, an underlay: its
+    material (ifc/catalog), its thickness, where (roles — FLOOR, WALLS… — and zone rules' keys). The profile's
+    specification, said as such: never a guarantee of what it does (a waterproofing is not watertightness)."""
+    material: str
+    thickness: float
+    where: tuple
+    names: tuple = ("", "")
 
 
 @dataclass(frozen=True)
@@ -53,6 +66,7 @@ class Profile:
     behind: bool = False        # True: finished behind them too
     render: str = ""            # (0.685) where the face is bare (block, concrete — not plaster nor board): the coat laid
     #                             instead of a paint of `above` or `ceiling` (a render with its paint); "": the paint
+    under: tuple = ()           # (0.689) [Layer]: what is laid under the finishes, where
 
     def finish_of(self, rule):
         """The finish a zone rule lays: its own, the profile's splash, or the walls'."""
@@ -77,7 +91,8 @@ PROFILES = {p.key: p for p in (
             ceiling="pintura_branca", skirting="rodape_ceramico", render="reboco_pintado",
             zones=(ZoneRule("lavatorio", ("Lavatório", "Washbasin"), ("lavatorio", "lava_maos"), top="height",
                             height=BASIN_HEIGHT, side=BASIN_SIDE, modes=(WET,)),
-                   ZoneRule("duche", ("Zona de duche", "Shower zone"), _WET_PIECES))),
+                   ZoneRule("duche", ("Zona de duche", "Shower zone"), _WET_PIECES)),
+            under=(Layer("tela", WATERPROOFING, (FLOOR, "duche"), ("Impermeabilização", "Waterproofing")),)),
     Profile("cozinha_residencial", ("Cozinha residencial", "Home kitchen"), ("cozinha",),
             floor="porcelanico_60x60", walls="", mode=WET, above="pintura_branca", ceiling="pintura_branca",
             skirting="rodape_ceramico", splash="metro_10x20", render="reboco_pintado",
@@ -88,7 +103,8 @@ PROFILES = {p.key: p for p in (
             GENERAL_USES, floor="porcelanico_60x60", walls="", mode=WET, above="pintura_branca",
             ceiling="pintura_branca", skirting="rodape_ceramico", render="reboco_pintado", bare=_FITTED),
 )}
-OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind", "render")
+OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind", "render",
+           "layers")
 
 
 def for_use(use, profiles=None):
@@ -118,7 +134,19 @@ def with_options(profile, options):
         changes["wall_height"] = float(options["wall_height"])
     if options.get("behind") is not None:
         changes["behind"] = bool(options["behind"])
+    if options.get("layers") is False and profile.under:   # (0.689: without the layers under the finishes)
+        changes["under"] = ()
     return replace(profile, **changes) if changes else profile
+
+
+def layers_for(profile, zone):
+    """(0.689) ((material, thickness), …) laid under a zone's finish: the profile's layers that name its role, or
+    (a zone of equipment) its rule — closest to the face first."""
+    out = []
+    for layer in profile.under:
+        if zone.role in layer.where or (zone.role == ZONE and zone.rule in layer.where):
+            out.append((layer.material, float(layer.thickness)))
+    return tuple(out)
 
 
 def finishes_of(profile):

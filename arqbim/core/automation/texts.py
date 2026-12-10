@@ -105,6 +105,19 @@ STRINGS = {
                          "Select the finish to lock first (or the room, for all of its finishes)."),
     "finish.lock.need_unlock": ("Selecione primeiro o revestimento a destrancar (ou o ambiente, para todos os dele).",
                                 "Select the finish to unlock first (or the room, for all of its finishes)."),
+    "finish.place.floor": ("pavimento", "floor"),
+    "finish.place.walls": ("paredes", "walls"),
+    "finish.place.above": ("paredes acima", "walls above"),
+    "finish.place.ceiling": ("teto", "ceiling"),
+    "finish.place.skirting": ("rodapé", "skirting"),
+    "auto.data.finish_layers_spec": ("{name} ({material}, {mm} mm) sob {where}: {area} m² — especificação do "
+                                     "perfil, não garantia de estanqueidade nem de desempenho.",
+                                     "{name} ({material}, {mm} mm) under the {where}: {area} m² — the "
+                                     "profile's specification, not a guarantee of watertightness or performance."),
+    "auto.data.finish_layer_total": ("sob os acabamentos: {name} {mm} mm — {area} m² (consumo: o do "
+                                     "produto, não conhecido)",
+                                     "under the finishes: {name} {mm} mm — {area} m² (consumption: the "
+                                     "product's, not known)"),
     "finish.err.profile": ("Perfil de acabamento desconhecido: «{name}»", "Unknown finish profile: «{name}»"),
     "finish.profiles.export": ("Exportar perfis de acabamento (formulário)…", "Export finish profiles (form)…"),
     "finish.profiles.reset": ("Repor os perfis de acabamento do programa…", "Back to the program's finish profiles…"),

@@ -508,7 +508,11 @@ class TiledCoveringMixin:
         except ValueError:
             layout = {}
         fin = cf.finish(p.get("Acabamento"))
-        return {"finish": p.get("Acabamento") or fin.key, "layout": tl.layout(layout),
+        try:
+            under = [(str(m), float(t)) for m, t in json.loads(p.get("Camadas") or "[]")]
+        except (ValueError, TypeError):
+            under = []
+        return {"finish": p.get("Acabamento") or fin.key, "layout": tl.layout(layout), "under": under,
                 "material": p.get("Material") or fin.material,
                 "thickness": float(p.get("Espessura") if p.get("Espessura") is not None else fin.thickness),
                 "bed": float(p.get("Cama") if p.get("Cama") is not None else fin.bed),
@@ -752,9 +756,12 @@ class TiledCoveringMixin:
         return e
 
     def set_tiled_covering(self, guid, layout=None, face=None, frame=None, finish=None, material=None,
-                           thickness=None, bed=None, bed_material=None, grout=None, recess=None, lang="pt"):
+                           thickness=None, bed=None, bed_material=None, grout=None, recess=None, lang="pt",
+                           under=None):
         """A Revestimento changed: its layout (all of it, or the keys given), its face or plane, another finish
-        (its piece, layout, bed and grout — the layout's origin kept), or any one of these; its body made again."""
+        (its piece, layout, bed and grout — the layout's origin kept), or any one of these; its body made again.
+        (0.689) `under` [(material, thickness)…]: the layers laid under its bed, closest to the face first ([]: none)
+        — Camadas."""
         e, _ = self._require(guid, KIND)
         p = self._params(e)
         old = json.loads(p.get("Paginacao") or "{}") if p.get("Paginacao") else {}
@@ -789,6 +796,13 @@ class TiledCoveringMixin:
         for key in ("Espessura", "Cama", "Recuo"):
             if key in changes and not 0.0 <= float(changes[key]) <= 0.5:
                 raise EditRefused("tiling_thickness")
+        if under is not None:                             # (0.689) the layers under it
+            layers = [(str(m), float(t)) for m, t in under]
+            if any(m not in catalog.MATERIALS for m, _t in layers):
+                raise EditRefused("tiling_material")
+            if any(not 0.0 < t <= 0.1 for _m, t in layers):
+                raise EditRefused("tiling_thickness")
+            changes["Camadas"] = json.dumps([[m, round(t, 5)] for m, t in layers]) if layers else ""
         if frame is not None:
             self._place(e, np.array(frame, dtype=float))
         if face is not None:
@@ -800,7 +814,7 @@ class TiledCoveringMixin:
                             "Furos": "|".join(_text(list(h.coords)[:-1]) for h in q.interiors)})
         self._set_params(e, changes)
         self._tiled_body(e, lang)
-        if any(k in changes for k in ("Espessura", "Cama")):  # (0.569) those lapped over its end follow it
+        if any(k in changes for k in ("Espessura", "Cama", "Camadas")):  # (0.569) those lapped over its end follow it
             self._relap(guid, lang)
 
     def _tiled_body(self, e, lang="pt"):
@@ -816,6 +830,7 @@ class TiledCoveringMixin:
         if len(result.pieces) > MAX_PIECES:
             raise EditRefused("tiling_too_many")
         bed, t, recess = p["bed"], max(p["thickness"], 0.001), min(p["recess"], p["thickness"])
+        under = p.get("under") or []                      # (0.689) the layers under the bed
         items, styled = [], []
         from ..core import covering_subframe as csub     # (0.571) what holds it off the face, the pieces lifted
         try:
@@ -850,14 +865,18 @@ class TiledCoveringMixin:
             v_, t_ = tl.prisms(tl.sliced(polys, 0.08), z0, z1)
             return tl.bend(v_, t_, cyl)
 
+        q = orient(face, 1.0)
+        outline = (list(q.exterior.coords)[:-1], [list(h.coords)[:-1] for h in q.interiors])
+        for key, depth in under:                         # (0.689) the layers under the bed, from the face out
+            verts, tris = solid([outline], lift, lift + depth)
+            item(verts, tris, key)
+            lift += depth
         groups = {}                                      # (0.566: each material its own item — bands, mix, picks)
         for pc, m in zip(result.pieces, mats):
             groups.setdefault(m or p["material"], []).append((pc.points, pc.holes))
         for key, polys in groups.items():
             verts, tris = solid(polys, lift + bed, lift + bed + t, pieces=True)
             item(verts, tris, key)
-        q = orient(face, 1.0)
-        outline = (list(q.exterior.coords)[:-1], [list(h.coords)[:-1] for h in q.interiors])
         if bed > 1e-6:                                   # (the bed under the pieces)
             verts, tris = solid([outline], lift, lift + bed)
             item(verts, tris, p["bed_material"])
@@ -897,7 +916,8 @@ class TiledCoveringMixin:
         IfcCoveringType of the finish's name."""
         f = self.file
         fin = cf.finish(p["finish"])
-        layers = ([(p["bed_material"], p["bed"])] if p["bed"] > 1e-6 else []) + [(p["material"], p["thickness"])]
+        layers = [tuple(q) for q in p.get("under") or ()] \
+            + ([(p["bed_material"], p["bed"])] if p["bed"] > 1e-6 else []) + [(p["material"], p["thickness"])]
         mats = [(self._material(k, lang), t) for k, t in layers]
         name = " + ".join("{} {:.0f} mm".format(m.Name, t * 1000) for m, t in mats)
         wanted = next((s for s in f.by_type("IfcMaterialLayerSet") if s.LayerSetName == name), None)
