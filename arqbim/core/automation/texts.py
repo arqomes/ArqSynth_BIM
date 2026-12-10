@@ -570,6 +570,38 @@ STRINGS = {
         "{finish} ({material}): {area} m², edge trim {perimeter} m"),
     "auto.data.finish_q_ceiling_tiles": ("; {pieces} placas ({cut} cortadas), {buy} m² a comprar",
                                          "; {pieces} tiles ({cut} cut), {buy} m² to buy"),
+    # (0.698) AutoFinishing: where the tiles start
+    "finish.err.layout": ("Prioridade de paginação desconhecida: «{name}»", "Unknown tile layout priority: «{name}»"),
+    "auto.data.finish_tiling": (
+        "    Paginação ({name}) do pavimento: {whole} peças inteiras e {cut} cortadas, o corte mais estreito "
+        "{narrowest}, {buy} m² a comprar ({waste} m² de sobra){aligned}",
+        "    Tile layout ({name}) of the floor: {whole} whole pieces and {cut} cut, the narrowest cut {narrowest}, "
+        "{buy} m² to buy ({waste} m² left over){aligned}"),
+    "auto.data.finish_tiling_walls": ("    {n} parede(s) paginada(s) por essa prioridade, {k} alinhada(s)",
+                                      "    {n} wall(s) laid out by that priority, {k} aligned"),
+    "auto.data.finish_tiling_not_met": (
+        "    Em {n} superfície(s) não há maneira de evitar cortes mais estreitos do que o mínimo do acabamento: "
+        "ficou a melhor que havia.",
+        "    On {n} surface(s) there is no way to avoid cuts narrower than the finish's minimum: the best there was "
+        "is laid."),
+    "auto.data.finish_layout_fallback": ("    Não há nada desse tipo para alinhar o pavimento: ficou simétrico.",
+                                         "    There is nothing of that kind to align the floor with: it is laid "
+                                         "symmetric."),
+    "auto.data.tiling_aligned_porta": ("; alinhada com {n} porta(s)", "; aligned with {n} door(s)"),
+    "auto.data.tiling_aligned_equipamento": ("; alinhada com {n} peça(s) de equipamento",
+                                             "; aligned with {n} piece(s) of equipment"),
+    "auto.data.tiling_sill": ("; fiada inteira à porta", "; a whole row at the door"),
+    "auto.data.tiling_symmetric": ("; simétrica", "; symmetric"),
+    "auto.data.tiling_no_cut": ("sem cortes", "no cuts"),
+    "auto.data.tiling": (": {n} pavimento(s) comparado(s)", ": {n} floor(s) compared"),
+    "auto.data.tiling_none": (": nenhum pavimento em peças para comparar", ": no tiled floor to compare"),
+    "auto.data.tiling_room": ("{room} — {finish}:", "{room} — {finish}:"),
+    "auto.data.tiling_row": (
+        "    {name}: {whole} inteiras, {cut} cortadas, o corte mais estreito {narrowest}, {buy} m² a comprar "
+        "({waste} m² de sobra){extra}",
+        "    {name}: {whole} whole, {cut} cut, the narrowest cut {narrowest}, {buy} m² to buy ({waste} m² left "
+        "over){extra}"),
+    "auto.data.tiling_not_met": ("; com cortes abaixo do mínimo", "; with cuts under the minimum"),
     "matswap.cmd": ("Substituir material", "Replace material"),
     "matswap.err.unknown": ("Não há no projeto o material «{name}».", "There is no material «{name}» in the project."),
     "matswap.err.same": ("«{name}» seria substituído por ele próprio.", "«{name}» would be replaced by itself."),

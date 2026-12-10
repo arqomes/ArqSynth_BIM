@@ -94,6 +94,8 @@ class Profile:
     under: tuple = ()           # (0.689) [Layer]: what is laid under the finishes, where
     false_ceiling: str = ""     # (0.697) a CEILING_SYSTEMS key: a false ceiling under the slab ("": none)
     ceiling_height: float = 0.0  # m: its underside over the floor (0: FALSE_CEILING_HEIGHT)
+    layout: str = ""            # (0.698) where the tiles start (core/finish/tile_layout.PRIORITIES): "" continuity —
+    #                             one grid a wall, one a storey's floors (0.688) — or a priority room by room
 
     @property
     def false_height(self):
@@ -138,7 +140,7 @@ PROFILES = {p.key: p for p in (
             ceiling="pintura_branca", skirting="rodape_ceramico", render="reboco_pintado", bare=_FITTED),
 )}
 OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind", "render",
-           "layers", "false_ceiling", "ceiling_height")
+           "layers", "false_ceiling", "ceiling_height", "layout")
 
 
 def for_use(use, profiles=None):
@@ -177,6 +179,9 @@ def with_options(profile, options):
         changes["false_ceiling"] = value
     if options.get("ceiling_height"):
         changes["ceiling_height"] = float(options["ceiling_height"])
+    from .tile_layout import CONTINUITY, PRIORITIES      # (0.698) the tiles' start: continuity, or a priority
+    if options.get("layout") in PRIORITIES:
+        changes["layout"] = "" if options["layout"] == CONTINUITY else options["layout"]
     return replace(profile, **changes) if changes else profile
 
 

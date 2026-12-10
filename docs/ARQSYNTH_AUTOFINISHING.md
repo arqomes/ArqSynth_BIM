@@ -423,6 +423,41 @@ pilares). No modular, também as **placas** (inteiras e cortadas) e a área a co
 inteira). No contínuo, as placas não são contadas: o tamanho delas é do produto. Com preço na ficha técnica do
 material (§4.8), o custo estimado.
 
+### 4.11. Otimização da paginação (0.698, pedido §18.3–18.4 AutoTileLayout)
+
+Onde começam as peças de um revestimento modular (pavimento, azulejo, rodapé). Até à 0.697 havia só a
+**continuidade** (0.688): uma grelha por parede e uma por piso para os pavimentos. Desde a 0.698 o perfil, a
+automação («Aplicar acabamentos» ▸ **Paginação**) ou o ficheiro do arquiteto (`"paginacao"`) podem pedir, compartimento
+a compartimento:
+
+| Prioridade (chave) | Escolhe |
+|---|---|
+| Continuidade entre compartimentos (`continuidade`) | a grelha da parede e do piso, como antes (predefinição) |
+| Menor desperdício (`desperdicio`) | menos peças a comprar; depois menos cortes; depois os cortes mais largos |
+| Menor número de cortes (`cortes`) | menos peças cortadas; depois menos peças a comprar |
+| Paginação simétrica (`simetrica`) | o meio da superfície numa junta ou no meio de uma peça, nos dois sentidos — os cortes iguais dos dois lados; dos simétricos, o de cortes mais largos |
+| Alinhada com as portas (`porta`) | o eixo de cada porta numa junta ou no meio de uma peça; no pavimento, uma **fiada inteira à soleira** quando cabe; nas paredes, o eixo das portas e das janelas dessa parede |
+| Alinhada com o equipamento (`equipamento`) | o eixo do lavatório, da sanita, do bidé, da base de duche, da banheira, do lava-loiça, da placa (no pavimento, pelo lado maior da peça; nas paredes, o equipamento encostado a menos de 0,80 m) |
+| Melhor composição visual (`visual`) | sem tiras com menos de um terço de peça; depois simétrica; depois os cortes mais largos; depois menos cortes |
+
+Como escolhe: faz as origens candidatas — de quarto em quarto da repetição do aparelho, centradas (junta ou meio de
+peça no meio da superfície) e as das portas e do equipamento — e assenta cada uma (o motor de paginação de
+sempre). Mede de cada uma as peças inteiras e cortadas, o corte mais estreito, a área a comprar (cada peça cortada
+conta inteira) e a sobra, a simetria e com o que está alinhada. **A restrição obrigatória vem primeiro**: só
+entram as que não têm cortes mais estreitos do que o mínimo do acabamento (5 cm nos de origem). Se nenhuma
+cumpre — por exemplo réguas de comprimentos variáveis —, fica a melhor que havia e **é dito**. Sem portas (ou
+sem equipamento) para alinhar, fica a simétrica, dito.
+
+Nas paredes, as fiadas continuam a começar no pavimento acabado: só se escolhe o início ao longo da parede, e
+uma grelha por parede e por acabamento serve todas as suas zonas, como na 0.688. Com outra prioridade que não a
+continuidade, cada compartimento tem a sua grelha de pavimento: as juntas já não seguem pela porta para o
+compartimento ao lado.
+
+**«Comparar paginações»** (automação e comando `doc.finish.tiling`, só leitura) mostra, para o pavimento de cada
+compartimento, as sete lado a lado — peças inteiras e cortadas, o corte mais estreito, a área a comprar e a sobra,
+e com o que alinha —, para o arquiteto escolher. Ajustes à mão: o início de cada revestimento continua a poder ser
+mudado nas suas propriedades; fica assim enquanto a prioridade e a zona não mudarem (outra prioridade refaz-o).
+
 ---
 
 ## 5. Comandos
@@ -430,6 +465,7 @@ material (§4.8), o custo estimado.
 | Comando | O que faz | Estado |
 |---|---|---|
 | `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada. (0.697) `false_ceiling` (`teto_gesso`, `teto_hidrofugo`, `teto_modular_60`, `none`) e `ceiling_height` (m): o teto falso (§4.10) | **Testada (0.684.0; teto falso 0.697.0)** |
+| `doc.finish.tiling` | Só leitura: para o pavimento de cada compartimento, onde começar as peças por cada prioridade e o que dá cada uma (§4.11). (0.698) `doc.finish.rooms` aceita `layout` (`continuidade`, `desperdicio`, `cortes`, `simetrica`, `porta`, `equipamento`, `visual`) | **Testada (0.698.0)** |
 | `doc.finish.check` | Só leitura: de cada compartimento, se os acabamentos estão em dia, o que mudou, zonas sobrepostas, revestimentos cuja parede desapareceu | **Testada (0.684.0)** |
 | `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé; (0.695) consumo pelo rendimento e custo estimado pelo preço da ficha técnica, onde a ficha os diz | **Testada (0.684.0; ficha 0.695.0)** |
 | `doc.finish.clear` | Tira os acabamentos que o programa fez (ficam os trancados e os alterados à mão) | **Testada (0.684.0)** |
@@ -466,7 +502,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Ficha técnica dos materiais com as propriedades do pedido §4, genérico / produto: **testada (0.695.0)**. Substituir um material genérico por um produto: **testada (0.696.0)**. Sistemas multicamada além de cama + peça: planeados |
 | 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). **Tetos falsos (contínuo, hidrófugo, modular) com os conflitos ditos: testados (0.697.0)**. Sancas, zonas rebaixadas, alçapões, editor gráfico de zonas: planeados |
 | 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Camadas por baixo (impermeabilização da zona de duche e do pavimento): **testadas (0.689.0)**, como especificação do perfil |
-| 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
+| 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. **Otimização por prioridade (desperdício, cortes, simetria, portas, equipamento, composição visual), restrição do corte mínimo primeiro, comparação das alternativas: testada (0.698.0)**. Padrões novos (chevron, padrões do utilizador), direção da textura, restrições do fabricante: planeados |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
 | 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Quantidades geométricas (0.684); **consumo por rendimento e custo estimado pela ficha técnica: testados (0.695.0)**. Quebras, embalagens, sobras, mapa de quantidades em folha: planeados |
 | 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | **Plantas e mapa de acabamentos: testados (0.690.0)** (folha por piso, códigos P/Rd/R/T, legenda, mapa). Alçados interiores, cotagem das zonas: planeados |
@@ -514,6 +550,17 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.698.0 — otimização da paginação: Testado.** Núcleo (`tests/test_tile_layout.py`, pavimento 3,10 × 2,45 com
+60 × 60 e junta de 3 mm, contas à mão): simétrica com junta no meio num sentido e meio de peça no outro (cortes de
+0,35 e 0,325 dos dois lados; os outros deixavam tiras de 5 e 2,5 cm); menos cortes = 15 inteiras e 15 cortadas
+(6 colunas × 5 fiadas); menos desperdício = 30 peças, o mínimo; nenhuma escolha com corte abaixo de 5 cm, e com
+um mínimo de 40 cm, impossível, dito; porta: eixo numa junta ou meio de peça e fiada inteira à soleira; sem porta,
+simétrica dita; parede: só ao longo, fiadas do pavimento; acabamento contínuo sem escolha. Perfis e ficheiro
+(`paginacao`, erro dito). No projeto (casa de banho 3,10 × 2,55): «simétrica» muda o início do pavimento para o meio
+do compartimento, guardada (outra vez nada, sem passo), Ctrl+Z repõe; «equipamento» alinha paredes; comparação das
+7 sem mudar nada, a da porta alinhada; valor errado recusado. Janela real: «Comparar paginações» e «Aplicar
+acabamentos» com «Simétrica» (`698_comparar_paginacoes.png`, `698_pavimento_simetrico.png`).
 
 **0.697.0 — tetos falsos: Testado.** Perfis (sistema e altura, «nenhum», sistema desconhecido ignorado),
 ficheiro do arquiteto (`teto_falso`, `altura_teto`, ida e volta, erro dito). No projeto
@@ -607,8 +654,11 @@ Na 0.684.0:
   mesma esquina, duas zonas de espessura diferente é cortada por alturas; a junta entre as peças de duas paredes
   (a última fiada cortada) não é desenhada como peça à parte.
 - Desde a 0.688 a paginação é contínua entre as zonas de uma parede e entre os pavimentos de um piso (§4.5); não
-  continua de uma parede para a seguinte na esquina, nem do pavimento para a parede. A otimização dos cortes
-  (centrar num eixo, numa porta) não é feita: o início é o automático da parede ou do maior compartimento.
+  continua de uma parede para a seguinte na esquina, nem do pavimento para a parede. Desde a 0.698 o início pode
+  ser escolhido por prioridade (§4.11): por compartimento e por parede, não para o piso inteiro de uma vez; as
+  zonas de uma parede partilham a grelha escolhida para a sua primeira zona; uma porta ou um equipamento só se
+  alinha quando o seu eixo é paralelo ao aparelho; a comparação é só do pavimento; não há direção de textura nem
+  restrições do fabricante; a área a comprar não tem quebras nem embalagens.
 - Desde a 0.689 um perfil põe **camadas por baixo** do acabamento (§4.6: a tela da zona de duche e do pavimento
   da instalação sanitária). Não há sistemas completos (bandas nas esquinas, ralo, rodapé da tela a subir a
   parede fora do duche, isolamento acústico com as suas regras): a camada vai só onde vai o revestimento do seu

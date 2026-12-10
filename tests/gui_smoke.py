@@ -30403,6 +30403,65 @@ def automation_finish_part(panel):
           and win.size() == size,
           "campos={} feitos={} cota={} topo_paredes={:.3f} duas_vezes={} desfeito={} dito={!r}".format(
               sorted(by_label), len(false_made), false_z, walls_top_, twice, gone_, said_false[:400]))
+    # (0.698) where the tiles start: «Comparar paginações» lists, for each floor, the 7 priorities with their pieces
+    # and changes nothing; «Aplicar acabamentos» with «Paginação» = Simétrica lays the bedroom's floor with its
+    # middle on a joint or a piece's middle both ways, said; Ctrl+Z as before
+    mark = doc.undo_mark()
+    win.set_module("automation")
+    pump(300)
+    panel.choose("native:comparar_paginacoes")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    compared = panel.result.toPlainText()
+    shot("698_comparar_paginacoes.png")
+    unchanged = doc.undo_mark() == mark
+    panel.choose("native:acabar")
+    pump(200)
+    by_label = {}
+    for r in range(panel.inputs.rowCount()):
+        lab = panel.inputs.itemAt(r, QtWidgets.QFormLayout.ItemRole.LabelRole)
+        fld = panel.inputs.itemAt(r, QtWidgets.QFormLayout.ItemRole.FieldRole)
+        if lab is not None and fld is not None and lab.widget() is not None:
+            by_label[lab.widget().text()] = fld.widget()
+    layout_box = by_label.get("Paginação:")
+    if layout_box is not None:
+        layout_box.setCurrentIndex(layout_box.findData("simetrica"))
+        pump(100)
+        QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+        pump(2500)
+    said_layout = panel.result.toPlainText()
+    floor_ = next((m for m in finish_model.existing(doc).get(bedroom, []) if m.stamp["role"] == "floor"), None)
+    datum_ = (floor_.stamp.get("datum") if floor_ is not None else None) or [0.0, 0.0, 0.0]
+    info_ = doc.ifc.space_info(bedroom)
+    xs_, ys_ = [p_[0] for p_ in info_["outline"]], [p_[1] for p_ in info_["outline"]]
+    mids_ = ((min(xs_) + max(xs_)) / 2.0, (min(ys_) + max(ys_)) / 2.0)
+    centred_ = all(min((m_ - s_) % 0.3, 0.3 - (m_ - s_) % 0.3) < 2e-3 for m_, s_ in zip(mids_, datum_[:2]))
+    win.open_view("3d", None)
+    pump(400)
+    vp.set_hidden_elements({e.GlobalId for e in doc.ifc.file.by_type("IfcSlab")}
+                           | {e.GlobalId for e in doc.ifc.file.by_type("IfcRoof")}
+                           | {e.GlobalId for e in doc.ifc.file.by_type("IfcCovering")
+                              if doc.ifc._params(e).get("Elemento") == "ceiling"}
+                           | {m.guid for m in finish_model.existing(doc).get(bedroom, [])
+                              if m.stamp["role"] == "ceiling"})
+    vp.view_along(np.array((0.0, 0.05, -1.0)), center=(mids_[0], mids_[1], float(info_["level"])),
+                  radius=max(max(xs_) - min(xs_), max(ys_) - min(ys_)) * 0.75)
+    pump(900)
+    shot("698_pavimento_simetrico.png")
+    vp.set_hidden_elements(set())
+    pump(300)
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    while doc.undo_mark() > mark:
+        doc.undo()
+    pump(300)
+    check("automacao_paginacao",
+          unchanged and "Menor desperdício" in compared and "Alinhada com as portas" in compared
+          and layout_box is not None and floor_ is not None and centred_
+          and "Paginação (Paginação simétrica)" in said_layout and win.size() == size,
+          "nada_mudou={} início={} meio={} centrado={} comparado={!r} dito={!r}".format(
+              unchanged, datum_, mids_, centred_, compared[:500], said_layout[-400:]))
     win.set_module("project")
     pump(300)
 

@@ -19,6 +19,7 @@ from ..core import covering_finishes as cf
 from ..core import face_region
 from ..core import tiling as tl
 from ..core.finish import profiles as pf
+from ..core.finish import tile_layout as tlay
 from ..core.finish import zones as zn
 from ..i18n import lang
 from . import covering_targets as ct
@@ -253,6 +254,8 @@ class Job:
     under: tuple = ()           # (0.689) ((material, thickness), …) laid under its finish (the profile's layers)
     datum: tuple = None         # (0.688) where its pattern starts (x, y, z in the world) — shared with the zones of its
     #                             wall (and the floors of its storey) of the same finish; None: its own (continuous)
+    chosen: dict = None         # (0.698) that start as a priority chose it (tile_layout.Choice.as_dict), None: by
+    #                             continuity
 
 
 def _flat_area(outline, holes):
@@ -300,6 +303,83 @@ class FloorDatums:
         return self._starts[key]
 
 
+EQUIPMENT = ("lavatorio", "lava_maos", "sanita", "bide", "base_duche", "banheira", "lava_loica", "placa")
+ALONG_WALL = 0.80               # m: (0.698) a piece of equipment this close to a wall's face is against it
+
+
+def _unit(a, b):
+    v = np.asarray(b, dtype=float)[:2] - np.asarray(a, dtype=float)[:2]
+    n = float(np.linalg.norm(v))
+    return tuple(v / n) if n > 1e-9 else None
+
+
+def floor_anchors(found):
+    """(0.698) What a room's floor may be aligned with: its doors (their axis, and their threshold: a whole row
+    from it) and its sanitary and kitchen equipment (its axis along its longer side)."""
+    out = []
+    for o in found.room.openings:
+        along = _unit(o.a, o.b)
+        if o.kind == "door" and along is not None:
+            mid = ((o.a[0] + o.b[0]) / 2.0, (o.a[1] + o.b[1]) / 2.0)
+            out.append(tlay.Anchor("porta", mid, along, o.name or "", True))
+    for thing in found.things:
+        if thing.piece not in EQUIPMENT or len(thing.ring) < 3:
+            continue
+        env = Polygon(thing.ring).minimum_rotated_rectangle
+        pts = list(env.exterior.coords)[:4] if env.geom_type == "Polygon" else []
+        if len(pts) < 4:
+            continue
+        sides = [(pts[i], pts[i + 1]) for i in range(2)]
+        a, b = max(sides, key=lambda q: math.dist(q[0], q[1]))
+        along = _unit(a, b)
+        c = Polygon(thing.ring).centroid
+        if along is not None:
+            out.append(tlay.Anchor("equipamento", (c.x, c.y), along, thing.name or thing.piece))
+    return out
+
+
+def wall_anchors(found, stretch):
+    """(0.698) What a wall's tiles may be aligned with, along it (u from its start): its doors and windows (their
+    axis) and the equipment against it (its axis)."""
+    a = np.asarray(stretch.a, dtype=float)
+    d = np.asarray(_unit(stretch.a, stretch.b) or (1.0, 0.0))
+    n = np.array((-d[1], d[0]))
+    out = []
+
+    def on_wall(point, reach):
+        p = np.asarray(point, dtype=float)[:2] - a
+        u = float(p @ d)
+        return u if abs(float(p @ n)) <= reach and -1e-3 <= u <= stretch.length + 1e-3 else None
+
+    for o in found.room.openings:
+        mid = ((o.a[0] + o.b[0]) / 2.0, (o.a[1] + o.b[1]) / 2.0)
+        u = on_wall(mid, 0.30)
+        if u is not None:
+            out.append(tlay.Anchor("porta", (u, 0.0), (1.0, 0.0), o.name or o.kind))
+    for thing in found.things:
+        if thing.piece not in EQUIPMENT or len(thing.ring) < 3:
+            continue
+        c = Polygon(thing.ring).centroid
+        u = on_wall((c.x, c.y), ALONG_WALL)
+        if u is not None:
+            out.append(tlay.Anchor("equipamento", (u, 0.0), (1.0, 0.0), thing.name or thing.piece))
+    return out
+
+
+def floor_choice(found, finish_key, priority):
+    """(0.698) The start a priority chooses for a room's floor of a finish (tile_layout.Choice), or None."""
+    try:
+        d = tl.layout(cf.finish(finish_key).layout())
+    except (KeyError, ValueError):
+        return None
+    info = found.info
+    try:
+        surface = tlay.Surface(info["outline"], d, [h for h in info["holes"] if len(h) >= 3], floor_anchors(found))
+        return tlay.choose(surface, priority)
+    except (tl.LayoutError, ValueError):
+        return None
+
+
 def _on_coat(profile, zone, coat):
     """(0.685) The zone as laid on a face of that coat: a paint of the walls or the ceiling, on a face that is not
     rendered nor boarded (block, concrete, not known), becomes the profile's render (with its paint)."""
@@ -338,16 +418,31 @@ def plan(found, profile, floor_datum=None):
         if key not in starts:
             starts[key] = None
             try:
-                rw, rh = tl.repeat(tl.layout(cf.finish(zone.finish).layout()))
+                d = tl.layout(cf.finish(zone.finish).layout())
+                rw, rh = tl.repeat(d)
             except (KeyError, ValueError):
-                rw = rh = 0.0
+                d, rw, rh = None, 0.0, 0.0
             length = stretch.length
-            start = auto_start([(0.0, 0.0), (length, 0.0), (length, rh), (0.0, rh)], zone.finish) if rh > 0 else None
+            start = None
+            if profile.layout and d is not None and rh > 0 and zone.z1 - base > 0.05:     # (0.698) by a priority
+                try:
+                    surface = tlay.Surface([(0.0, 0.0), (length, 0.0), (length, zone.z1 - base),
+                                            (0.0, zone.z1 - base)], d, (), wall_anchors(found, stretch), fixed_v=0.0)
+                    choice = tlay.choose(surface, profile.layout)
+                except (tl.LayoutError, ValueError):
+                    choice = None
+                if choice is not None:
+                    start = choice.option.origin
+                    chosen[key] = choice.as_dict()
+            if start is None:
+                start = auto_start([(0.0, 0.0), (length, 0.0), (length, rh), (0.0, rh)], zone.finish) \
+                    if rh > 0 else None
             if start is not None:
                 u = float(start[0]) % rw if rw > 1e-9 else 0.0      # (along the wall from its start; the rows
                 (x, y) = stretch.at(min(u, length))                  # from `base`)
                 starts[key] = (round(x, 4), round(y, 4), round(level + base, 4))
         return starts[key]
+    chosen = {}                                         # (0.698) the starts a priority chose, by wall key
     ceiling = None
     if profile.ceiling:                                 # (0.687: the walls stop under the ceiling's finish as laid)
         ceiling = _on_coat(profile, zn.Zone(pf.CEILING, zn.ROOM, profile.ceiling), found.ceiling_coat).finish
@@ -361,12 +456,15 @@ def plan(found, profile, floor_datum=None):
         if zone.role == pf.FLOOR:
             outline, holes = ct.room_floor(info)
             area = _flat_area(outline, holes)
-            start = floor_datum or auto_start(info["outline"], zone.finish)
+            choice = floor_choice(found, zone.finish, profile.layout) if profile.layout else None     # (0.698)
+            start = choice.option.origin if choice is not None else \
+                (floor_datum or auto_start(info["outline"], zone.finish))
             datum = (round(float(start[0]), 4), round(float(start[1]), 4), round(level, 4)) if start else None
             ident = "floor" if datum is None else "floor:o{:.3f},{:.3f}".format(datum[0], datum[1])
             under = pf.layers_for(profile, zone)
             jobs.append(Job(zone, ident + _under_words(under), outline, holes, np.array((0.0, 0.0, 1.0)), net=area,
-                            gross=area, under=under, datum=datum))
+                            gross=area, under=under, datum=datum,
+                            chosen=choice.as_dict() if choice is not None else None))
             continue
         if zone.role == pf.CEILING:
             outline, holes = ct.room_ceiling(info)
@@ -413,10 +511,12 @@ def plan(found, profile, floor_datum=None):
                 ident += ":o{:.3f},{:.3f},{:.3f}".format(*datum)
             under = pf.layers_for(profile, zone)
             ident += _under_words(under)
+            base = up if zone.z0 <= up + 1e-6 else zone.z0
             jobs.append(Job(laid_zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
                             point, (pa, pb, float(zone.height)), net, zone.gross * net / laid,
                             (round(float(pa[0]), 3), round(float(pa[1]), 3), round(float(pb[0]), 3),
-                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here, under, datum))
+                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here, under, datum,
+                            chosen.get((stretch.index, zone.finish, round(base, 4)))))
     return jobs, zones
 
 

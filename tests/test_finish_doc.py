@@ -667,7 +667,7 @@ class Automations(unittest.TestCase):
         from arqbim.core.automation import native
         keys = [f.uid.split("-", 1)[-1] for f in native.all_flows() if f.category == "finishing"]
         self.assertEqual(keys, ["acabar", "atualizar_acabamentos", "verificar_acabamentos",
-                                "quantidades_acabamentos", "substituir_materiais", "plantas_acabamentos",
+                                "quantidades_acabamentos", "comparar_paginacoes", "substituir_materiais", "plantas_acabamentos",
                                 "tirar_acabamentos", "trancar_acabamentos", "destrancar_acabamentos"])
         # (0.690: the finish plans; 0.696: replacing a material)
 

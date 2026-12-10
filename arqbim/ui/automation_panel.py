@@ -135,6 +135,8 @@ def step_words(step_run):
         if d.get("meets"):
             words += t("auto.data.finish_meets", n=d["meets"])
         return words
+    if command == "doc.finish.tiling":                  # (0.698)
+        return t("auto.data.tiling", n=d["compared"]) if d.get("compared") else t("auto.data.tiling_none")
     if command == "doc.finish.check":
         if not d.get("checked"):
             return t("auto.data.finish_check_none")
@@ -364,6 +366,26 @@ def finish_lines(step_run):
                                state=t("auto.data.finish_false_state_" + false["state"])))
                 lines.append(t("auto.data.finish_false_support"))
             lines += ["    " + m["text"] for m in room.get("meets") or ()]
+            tiling = room.get("tiling")                 # (0.698) where the tiles start, as a priority chose
+            if tiling:
+                if tiling.get("floor"):
+                    lines.append(t("auto.data.finish_tiling", name=tiling["name"],
+                                   **tiling_words(tiling["floor"])))
+                if tiling.get("walls"):
+                    lines.append(t("auto.data.finish_tiling_walls", n=tiling["walls"], k=tiling["walls_aligned"]))
+                if tiling.get("not_met"):
+                    lines.append(t("auto.data.finish_tiling_not_met", n=tiling["not_met"]))
+                if "layout_fallback" in room.get("notes", ()):
+                    lines.append(t("auto.data.finish_layout_fallback"))
+    elif step_run.command == "doc.finish.tiling":           # (0.698) the alternatives side by side
+        for room in d.get("rooms") or ():
+            lines.append(t("auto.data.tiling_room", room=room.get("name") or "?", finish=room["finish_name"]))
+            for row in room["options"]:
+                words = tiling_words(row)
+                extra = words.pop("aligned")
+                if row.get("restriction_met") is False:
+                    extra += t("auto.data.tiling_not_met")
+                lines.append(t("auto.data.tiling_row", name=row["name"], extra=extra, **words))
     elif step_run.command == "doc.finish.check":
         lines += [i["text"] for i in (d.get("issues") or ())[:12]]
     elif step_run.command == "doc.finish.quantities":
@@ -411,6 +433,22 @@ def finish_lines(step_run):
             lines.append(t("auto.data.finish_plans_codes", code=row["code"], finish=row["finish_name"],
                            rooms=", ".join(row["rooms"])))
     return lines
+
+
+def tiling_words(c):
+    """(0.698) A layout's figures, written for the texts: whole, cut, narrowest, buy, waste, aligned (what it is
+    aligned with, symmetric, a whole row at the door)."""
+    aligned = ""
+    for kind in ("porta", "equipamento"):
+        if (c.get("aligned") or {}).get(kind):
+            aligned += t("auto.data.tiling_aligned_" + kind, n=c["aligned"][kind])
+    if c.get("sill"):
+        aligned += t("auto.data.tiling_sill")
+    if c.get("symmetry") is not None and c["symmetry"] < 0.001:
+        aligned += t("auto.data.tiling_symmetric")
+    narrowest = t("auto.data.tiling_no_cut") if c.get("narrowest") is None else _number(c["narrowest"], 3) + " m"
+    return {"whole": c["whole"], "cut": c["cut"], "narrowest": narrowest, "buy": _number(c["buy"], 2),
+            "waste": _number(c["waste"], 2), "aligned": aligned}
 
 
 def matswap_lines(d):

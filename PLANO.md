@@ -2174,6 +2174,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~ficha técnica dos materiais~~ (0.695.0: propriedades do pedido §4, todas «não definida» de origem; consumo
    pelo rendimento e custo estimado pelo preço nas quantidades), ~~substituir um material genérico por um
    produto~~ (0.696.0: em todo o projeto ou só nos revestimentos, guardado para o que se fizer depois),
+   ~~otimização da paginação~~ (0.698.0: por prioridade — desperdício, cortes, simetria, portas, equipamento,
+   composição visual —, sem cortes abaixo do mínimo, «Comparar paginações»),
    ~~tetos falsos~~ (0.697.0: gesso cartonado, hidrófugo ou modular à altura pedida, as paredes debaixo dele, os
    conflitos com vigas, condutas, luminárias e vãos ditos, nunca resolvidos sozinhos; sancas e alçapões à mão),
    outros compartimentos (com perfis só quando a função é conhecida), sistemas

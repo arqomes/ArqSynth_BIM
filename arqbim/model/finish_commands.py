@@ -11,6 +11,7 @@ from ..core import covering_finishes as cf
 from ..core.finish import library as fl
 from ..core.finish import material_sheet as ms
 from ..core.finish import profiles as pf
+from ..core.finish import tile_layout as tlay
 from ..core.finish import zones as zn
 from ..i18n import lang, t
 from . import finish, furnish
@@ -25,7 +26,8 @@ _OPTIONS = {"mode": {"type": "string", "enum": ["profile"] + list(pf.WALL_MODES)
             "splash": _FINISH, "render": _FINISH, "behind": {"type": "boolean"},
             "profile": {"type": "string", "maxLength": 60}, "layers": {"type": "boolean"},
             "false_ceiling": {"type": "string", "maxLength": 40},
-            "ceiling_height": {"type": "number", "minimum": 0.0, "maximum": 6.0}}
+            "ceiling_height": {"type": "number", "minimum": 0.0, "maximum": 6.0},
+            "layout": {"type": "string", "maxLength": 40}}
 ISSUES_MOST = 40
 SHARED_MOST = 0.01              # m²: two zones sharing more than this are over each other
 
@@ -85,6 +87,11 @@ def _options(p, profiles=None):
         if not 1.8 <= float(p["ceiling_height"]) <= 6.0:
             raise CommandError("invalid_params", t("finish.err.ceiling_height"))
         out["ceiling_height"] = round(float(p["ceiling_height"]), 3)
+    value = str(p.get("layout") or "")                  # (0.698) where the tiles start; "profile": its
+    if value and value != "profile":
+        if value not in tlay.PRIORITIES:
+            raise CommandError("invalid_params", t("finish.err.layout", name=value))
+        out["layout"] = value
     return out
 
 
@@ -218,7 +225,20 @@ def _told(doc, found, base, profile, change, zones):
         notes.append("false_ceiling_support")
     meets = [dict(m, text=t("finish.issue." + m["code"], room=room.name or "?", **_meet_words(m["data"])))
              for m in change.meets]
-    return {"room": room.key, "false_ceiling": false, "meets": meets, "name": room.name, "use": room.use, "profile": base.key,
+    tiling = None                                       # (0.698) where the tiles start, as a priority chose
+    if profile.layout:
+        floor = next((job.chosen for job in change.jobs if job.zone.role == pf.FLOOR and job.chosen), None)
+        walls = {}
+        for job in change.jobs:
+            if job.chosen and job.zone.role != pf.FLOOR:
+                walls.setdefault((job.host, tuple(job.chosen["origin"])), job.chosen)
+        tiling = {"priority": profile.layout, "name": _name(tlay.NAMES[profile.layout]), "floor": floor,
+                  "walls": len(walls), "walls_aligned": sum(1 for w in walls.values()
+                                                            if w["aligned"].get(w["used"], 0)),
+                  "not_met": sum(1 for c in [floor] + list(walls.values()) if c and not c["restriction_met"])}
+        if floor is not None and floor["used"] != floor["priority"]:
+            notes.append("layout_fallback")
+    return {"room": room.key, "false_ceiling": false, "meets": meets, "tiling": tiling, "name": room.name, "use": room.use, "profile": base.key,
             "profile_name": _name(base.names), "profile_source": fl.source(base.key), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
             "options": dict(change.options), "zones": rows,
             "areas": sorted(sums.values(), key=lambda s: (pf.ROLES.index(s["role"]), s["finish"])),
@@ -561,6 +581,58 @@ def _ceiling_rows(doc, rooms):
                     row[k] = (row[k] or 0) + q[k]
                 row["buy"] = (row["buy"] or 0.0) + q["pieces"] * core_ceilings.TILE ** 2
     return sorted(rows.values(), key=lambda r: (r["finish"], r["material"]))
+
+
+# ---------------------------------------------------------------- comparing where the tiles start (0.698)
+
+@command("doc.finish.tiling", ("Comparar paginações", "Compare tile layouts"), "finishing", read_only=True,
+         params={"rooms": _GUIDS, "storeys": _GUIDS, "selected": {"type": "boolean"}})
+def _tiling(doc, p, context):
+    """For each room's floor (these rooms, those of these storeys, or all; its finish as laid, else its profile's),
+    where the tiles would start by each priority — continuity (the storey's grid), least waste, fewest cuts,
+    symmetric, aligned with the doors, with the equipment, best visual composition — and what each gives: whole
+    and cut pieces, the narrowest cut, the area to buy and what is left over, how symmetric, what it is aligned with.
+    The cuts narrower than the finish's minimum are left out first. It changes nothing: to use one, «Aplicar
+    acabamentos» with that «Paginação»."""
+    from ..core import tiling as tl
+    facts, rooms = _asked(doc, p)
+    known, _wrong = furnish.library()
+    cf.load_library()
+    doc.ifc.load_custom_finishes()
+    profiles = fl.all_profiles()
+    there = finish.existing(doc)
+    datums = finish.FloorDatums(doc)
+    told = []
+    for guid in rooms:
+        found = finish.read(doc, guid, facts, known)
+        if found is None or found.info.get("external"):
+            continue
+        laid = next((m.finish for m in there.get(guid, []) if m.stamp.get("role") == pf.FLOOR), None)
+        kept = finish.room_stamp(doc, guid)
+        base = profile_of(found.room, kept, profiles)[0] if kept else pf.for_use(found.room.use, profiles)
+        key = laid or (pf.with_options(base, (kept or {}).get("options") or {}).floor if base else "")
+        if not key or key not in cf.FINISHES or cf.finish(key).pattern == "continuo":
+            continue
+        info = found.info
+        try:
+            surface = tlay.Surface(info["outline"], tl.layout(cf.finish(key).layout()),
+                                   [h for h in info["holes"] if len(h) >= 3], finish.floor_anchors(found))
+        except (tl.LayoutError, ValueError):
+            continue
+        rows = []
+        start = datums.get(info["storey"], key) or finish.auto_start(info["outline"], key)
+        if start is not None:                           # (continuity: the storey's grid, as it is laid now)
+            u = start[0] * surface.ux + start[1] * surface.uy
+            v = start[0] * surface.vx + start[1] * surface.vy
+            rows.append(dict(surface.measure(u, v).as_dict(), priority=tlay.CONTINUITY, used=tlay.CONTINUITY,
+                             name=_name(tlay.NAMES[tlay.CONTINUITY])))
+        for priority, choice in tlay.compare(surface).items():
+            if choice is not None:
+                rows.append(dict(choice.as_dict(), name=_name(tlay.NAMES[priority])))
+        told.append({"room": guid, "name": found.room.name, "finish": key, "finish_name": finish.finish_name(key),
+                     "options": rows, "anchors": {k: sum(1 for a in surface.anchors if a.kind == k)
+                                                  for k in tlay.ANCHORED}})
+    return {"rooms": told, "compared": len(told)}
 
 
 # ---------------------------------------------------------------- replacing a material (0.696)

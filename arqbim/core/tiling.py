@@ -516,6 +516,24 @@ def lay(outline, d=None, holes=()):
     return best[1]
 
 
+def lay_from(outline, d, origin, holes=()):
+    """(0.698) The pieces of layout `d` over `outline` with its origin (a joint corner of the pattern) at the plane
+    point `origin` — what core/finish/tile_layout compares its candidate starts with. A Result."""
+    d = layout(d)
+    poly = Polygon(outline, [list(h) for h in holes]).buffer(0)
+    if poly.is_empty or poly.area < MIN_AREA:
+        raise LayoutError("tiling_empty")
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda g: g.area)
+    return _clip(poly, d, (float(origin[0]), float(origin[1])))
+
+
+def pattern_axes(d):
+    """(0.698) The pattern's own axes in the plane: (u, v) unit vectors — u along its rows."""
+    c, s, _x, _y = _frame(layout(d), (0.0, 0.0))
+    return (c, s), (-s, c)
+
+
 # ---------------------------------------------------------------------------------------------------- zones
 
 ZONE_KINDS = ("faixa", "cercadura")

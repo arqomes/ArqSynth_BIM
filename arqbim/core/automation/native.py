@@ -102,6 +102,23 @@ _FIN_FALSE_HEIGHT = {"type": "number", "default": 0.0, "minimum": 0.0, "maximum"
                               "Height of the finished false ceiling over the floor; 0 = the profile's (2.50 m if it "
                               "does not say). Conflicts with beams, ducts, openings and lights are said, not "
                               "solved.")}
+# (0.698) where the tiles start
+_FIN_LAYOUT = {"type": "string",
+               "enum": ["profile", "continuidade", "desperdicio", "cortes", "simetrica", "porta", "equipamento",
+                        "visual"],
+               "default": "profile", "title": ("Paginação", "Tile layout"),
+               "labels": {"profile": ("Como o perfil diz", "As the profile says"),
+                          "continuidade": ("Continuidade entre compartimentos", "Continuity between rooms"),
+                          "desperdicio": ("Menor desperdício", "Least waste"),
+                          "cortes": ("Menor número de cortes", "Fewest cuts"),
+                          "simetrica": ("Simétrica", "Symmetric"),
+                          "porta": ("Alinhada com as portas", "Aligned with the doors"),
+                          "equipamento": ("Alinhada com o equipamento", "Aligned with the equipment"),
+                          "visual": ("Melhor composição visual", "Best visual composition")},
+               "help": ("Onde começam as peças do pavimento e das paredes. Nunca com cortes mais estreitos do que "
+                        "o mínimo do acabamento, quando há uma maneira.",
+                        "Where the pieces of the floor and the walls start. Never with cuts narrower than the "
+                        "finish's minimum, when there is a way.")}
 # (0.696) «Substituir materiais»
 _SWAP_OLD = {"type": "string", "default": "", "maxLength": 120, "title": ("Material a substituir", "Material to replace"),
              "help": ("O nome ou a chave de um material do projeto (por exemplo «Pintura branca»).",
@@ -324,11 +341,12 @@ _FLOWS = (
       "said, not finished. A false ceiling (plasterboard, moisture-resistant or modular) at the height chosen: the "
       "walls end under it, and what it meets (beams, ducts, openings, lights) is said, never moved." + _FIN_ABOUT[1]),
      "finishing", {"where": _WHERE, "walls": _FIN_WALLS, "height": _FIN_HEIGHT, "behind": _FIN_BEHIND,
-                   "profile": _FIN_PROFILE, "false_ceiling": _FIN_FALSE, "ceiling_height": _FIN_FALSE_HEIGHT},
+                   "profile": _FIN_PROFILE, "false_ceiling": _FIN_FALSE, "ceiling_height": _FIN_FALSE_HEIGHT,
+                   "layout": _FIN_LAYOUT},
      _by_where("acabar", "doc.finish.rooms",
                {"mode": {"$input": "walls"}, "wall_height": {"$input": "height"}, "behind": {"$input": "behind"},
                 "profile": {"$input": "profile"}, "false_ceiling": {"$input": "false_ceiling"},
-                "ceiling_height": {"$input": "ceiling_height"}})),
+                "ceiling_height": {"$input": "ceiling_height"}, "layout": {"$input": "layout"}})),
     ("atualizar_acabamentos", ("Atualizar os acabamentos", "Update the finishes"),
      ("Refaz os acabamentos dos compartimentos já acabados, cada um com o perfil e as opções com que foi acabado: "
       "só as zonas que mudaram (a base de duche mudou de sítio, a bancada cresceu) são refeitas; as outras ficam o "
@@ -361,6 +379,19 @@ _FLOWS = (
       "and the estimated cost (not a bill of quantities). It changes nothing."),
      "finishing", {"where": _WHERE},
      _by_where("quantidades", "doc.finish.quantities", {})),
+    ("comparar_paginacoes", ("Comparar paginações", "Compare tile layouts"),
+     ("Para o pavimento de cada compartimento, compara onde começar as peças: continuidade com o resto do piso, "
+      "menor desperdício, menor número de cortes, simétrica, alinhada com as portas, alinhada com o equipamento, "
+      "melhor composição visual — com as peças inteiras e cortadas, o corte mais estreito, a área a comprar e a "
+      "sobra de cada uma. Os cortes mais estreitos do que o mínimo do acabamento ficam de fora. Não altera nada: "
+      "para usar uma, «Aplicar acabamentos» com essa «Paginação».",
+      "For each room's floor, compares where to start the pieces: continuity with the rest of the storey, least "
+      "waste, fewest cuts, symmetric, aligned with the doors, aligned with the equipment, best visual composition "
+      "— with the whole and cut pieces, the narrowest cut, the area to buy and what is left over of each. Cuts "
+      "narrower than the finish's minimum are left out. It changes nothing: to use one, «Apply finishes» with "
+      "that «Tile layout»."),
+     "finishing", {"where": _WHERE},
+     _by_where("comparar_paginacoes", "doc.finish.tiling", {})),
     ("substituir_materiais", ("Substituir materiais", "Replace materials"),
      ("Substitui um material por outro — por exemplo o genérico do estudo prévio pelo produto escolhido: em todo o "
       "projeto (camadas dos tipos e dos elementos, revestimentos, cores) e no que se fizer depois, só nos "

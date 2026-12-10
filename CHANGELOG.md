@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.698.0 — 2026-12-10
+
+- **AutoFinishing: otimização da paginação.** A automação **«Aplicar acabamentos»** tem um campo novo,
+  **Paginação**, que escolhe onde começam as peças do pavimento e das paredes de cada compartimento:
+  - **Continuidade entre compartimentos**, como até agora (a predefinição).
+  - **Menor desperdício** ou **menor número de cortes**.
+  - **Simétrica**: cortes iguais dos dois lados.
+  - **Alinhada com as portas**: o eixo da porta numa junta ou no meio de uma peça, e uma fiada inteira à soleira
+    quando cabe.
+  - **Alinhada com o equipamento**: lavatório, sanita, base de duche, banheira, lava-loiça, placa.
+  - **Melhor composição visual**: sem tiras finas, simétrica, cortes largos.
+- Nunca fica um corte mais estreito do que o mínimo do acabamento quando há maneira de o evitar. Quando não há
+  (por exemplo réguas de comprimentos variáveis), fica a melhor que havia e o programa diz.
+- Automação nova **«Comparar paginações»**: para o pavimento de cada compartimento, mostra as sete lado a lado —
+  peças inteiras e cortadas, corte mais estreito, área a comprar e sobra. Não altera nada.
+- No ficheiro de perfis do arquiteto: `"paginacao"`.
 ## 0.697.0 — 2026-12-10
 
 - **AutoFinishing: tetos falsos.** A automação **«Aplicar acabamentos»** tem dois campos novos: **Teto falso**
