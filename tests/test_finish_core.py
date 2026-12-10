@@ -38,8 +38,11 @@ class Profiles(unittest.TestCase):
     def test_a_profile_by_use_and_none_for_what_is_not_known(self):
         self.assertEqual(pf.for_use("sanitario").key, "is_residencial")
         self.assertEqual(pf.for_use("cozinha").key, "cozinha_residencial")
-        self.assertIsNone(pf.for_use("quarto"))             # (no profile yet: said, never finished by guess)
-        self.assertIsNone(pf.for_use(""))                   # (use not known)
+        self.assertEqual(pf.for_use("quarto").key, "geral")     # (0.685: the ordinary rooms — and those of no use given)
+        self.assertEqual(pf.for_use("").key, "geral")
+        self.assertEqual(pf.for_use(None).key, "geral")
+        self.assertIsNone(pf.for_use("laboratorio"))         # (a specialised use: said, never finished by guess)
+        self.assertIsNone(pf.for_use("lavandaria"))
 
     def test_every_finish_of_a_profile_is_in_the_catalogue(self):
         for profile in pf.PROFILES.values():

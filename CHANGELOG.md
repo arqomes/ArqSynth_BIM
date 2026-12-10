@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.685.0 — 2026-12-10
+
+- **AutoFinishing: os outros compartimentos — reboco e pintura branca.** «Aplicar acabamentos» passa a acabar
+  também os quartos, salas, circulações, entradas, escadas, arrumos, escritórios, salas de reuniões e de aula,
+  bibliotecas, camaratas e os compartimentos **sem função indicada**: pavimento porcelânico, rodapé cerâmico,
+  paredes e teto em **reboco com pintura branca**.
+- **O reboco não é contado duas vezes.** As paredes de alvenaria do catálogo já têm 2 cm de reboco de cada lado, e
+  as de gesso cartonado já têm a placa. O programa vê a camada da parede **do lado do compartimento**: se já é
+  reboco ou gesso, aplica **só a pintura** (e diz porquê); se é betão ou bloco à vista, aplica reboco e pintura. O
+  mesmo no teto, pela camada de baixo da laje (betão à vista = reboco e pintura). Uma parede com isolamento pelo
+  exterior é lida pela face de dentro.
+- Instalações sanitárias e cozinhas seguem a mesma regra no teto e nas paredes pintadas.
+- **Compartimentos de função especializada** — lavandarias, garagens, áreas técnicas, saúde, laboratórios,
+  alimentar, segurança — e os espaços exteriores **não recebem o perfil geral por adivinhação**: são ditos no
+  resultado e em «Verificar os acabamentos». Na versão seguinte poderá dar-lhes um perfil seu num ficheiro.
+- Os acabamentos continuam a poder ser escolhidos em cada execução (pavimento de madeira e rodapé de madeira num
+  quarto, por exemplo) e ficam guardados no compartimento.
+
 ## 0.684.0 — 2026-12-10
 
 - **AutoFinishing: acabamentos automáticos nas instalações sanitárias e nas cozinhas.** Na aba Automação, grupo

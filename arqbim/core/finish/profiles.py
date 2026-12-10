@@ -51,6 +51,8 @@ class Profile:
     zones: tuple = ()           # [ZoneRule], the first the weakest
     bare: tuple = ()            # the pieces behind which nothing is applied (fitted units, built-in appliances)
     behind: bool = False        # True: finished behind them too
+    render: str = ""            # (0.685) where the face is bare (block, concrete — not plaster nor board): the coat laid
+    #                             instead of a paint of `above` or `ceiling` (a render with its paint); "": the paint
 
     def finish_of(self, rule):
         """The finish a zone rule lays: its own, the profile's splash, or the walls'."""
@@ -59,6 +61,12 @@ class Profile:
         return rule.finish or self.walls
 
 
+GENERAL_USES = ("estar", "quarto", "copa", "refeicoes", "entrada", "circulacao", "escada", "arrumos", "escritorio",
+                "reunioes", "atendimento", "sala_aula", "biblioteca", "camarata", "outro", "")
+#   (0.685) the uses the general profile is for: the ordinary rooms, and those whose use is not known ("") — a render
+#   and a paint is no specialised system. Not: wet or technical rooms, outdoor spaces, garages, the specialised rooms
+#   of a hospital, a laboratory, a shop's cold room… — those are said, not finished.
+
 _WET_PIECES = ("base_duche", "banheira")
 _BENCH = ("armario_base", "maquina_loica", "forno", "lava_loica", "placa")
 _FITTED = ("armario_base", "armario_parede", "roupeiro", "frigorifico", "maquina_loica", "forno")
@@ -66,28 +74,33 @@ _FITTED = ("armario_base", "armario_parede", "roupeiro", "frigorifico", "maquina
 PROFILES = {p.key: p for p in (
     Profile("is_residencial", ("Instalação sanitária residencial", "Home bathroom"), ("sanitario",),
             floor="porcelanico_60x60", walls="azulejo_30x60", mode=HEIGHT, above="pintura_branca",
-            ceiling="pintura_branca", skirting="rodape_ceramico",
+            ceiling="pintura_branca", skirting="rodape_ceramico", render="reboco_pintado",
             zones=(ZoneRule("lavatorio", ("Lavatório", "Washbasin"), ("lavatorio", "lava_maos"), top="height",
                             height=BASIN_HEIGHT, side=BASIN_SIDE, modes=(WET,)),
                    ZoneRule("duche", ("Zona de duche", "Shower zone"), _WET_PIECES))),
     Profile("cozinha_residencial", ("Cozinha residencial", "Home kitchen"), ("cozinha",),
             floor="porcelanico_60x60", walls="", mode=WET, above="pintura_branca", ceiling="pintura_branca",
-            skirting="rodape_ceramico", splash="metro_10x20",
+            skirting="rodape_ceramico", splash="metro_10x20", render="reboco_pintado",
             zones=(ZoneRule("bancada", ("Zona de bancada", "Bench zone"), _BENCH, finish="splash", base="top",
                             top="over", height=SPLASH),),
             bare=_FITTED),
+    Profile("geral", ("Compartimento corrente — reboco e pintura", "Ordinary room — render and paint"),
+            GENERAL_USES, floor="porcelanico_60x60", walls="", mode=WET, above="pintura_branca",
+            ceiling="pintura_branca", skirting="rodape_ceramico", render="reboco_pintado", bare=_FITTED),
 )}
-OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind")
+OPTIONS = ("floor", "walls", "mode", "wall_height", "above", "ceiling", "skirting", "splash", "behind", "render")
 
 
 def for_use(use, profiles=None):
-    """The profile of a room's use, or None: no profile for it yet (an unknown use is never finished by guess)."""
-    if not use:
-        return None
+    """The profile of a room's use, or None: no profile for it. A use some profile names gets that one (the last one
+    naming it: a profile of the architect's, read after the program's, wins); a use no profile names, or one not
+    known (""), the general profile if its uses list it — never a specialised one by guess."""
+    use = use or ""
+    found = None
     for profile in (profiles or PROFILES).values():
-        if use in profile.uses:
-            return profile
-    return None
+        if use in profile.uses and (use or found is None):
+            found = profile
+    return found
 
 
 def with_options(profile, options):
@@ -95,7 +108,7 @@ def with_options(profile, options):
     key, or NONE; mode: WALL_MODES; wall_height: m; behind: bool} — what is not given, or given empty, stays the
     profile's."""
     changes = {}
-    for key in ("floor", "walls", "above", "ceiling", "skirting", "splash"):
+    for key in ("floor", "walls", "above", "ceiling", "skirting", "splash", "render"):
         value = options.get(key)
         if value:
             changes[key] = "" if value == NONE else str(value)
@@ -110,6 +123,7 @@ def with_options(profile, options):
 
 def finishes_of(profile):
     """Every finish key a profile may lay."""
-    keys = {profile.floor, profile.walls, profile.above, profile.ceiling, profile.skirting, profile.splash}
+    keys = {profile.floor, profile.walls, profile.above, profile.ceiling, profile.skirting, profile.splash,
+            profile.render}
     keys |= {rule.finish for rule in profile.zones if rule.finish not in ("", "splash")}
     return sorted(k for k in keys if k)

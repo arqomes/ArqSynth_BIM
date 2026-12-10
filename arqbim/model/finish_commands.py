@@ -83,11 +83,14 @@ def _plans(doc, p):
         if p.get("update") and kept is None:
             passed += 1
             continue
+        if found.info.get("external"):                  # (0.685) an outdoor space: not a room's finishes
+            without.append({"room": guid, "name": room.name, "use": room.use, "why": "external"})
+            continue
         base = pf.PROFILES.get(kept["profile"]) if kept and kept.get("profile") in pf.PROFILES else None
-        if base is None or room.use not in base.uses:   # (never finished, or its use is another one now)
+        if base is None or (room.use or "") not in base.uses:   # (never finished, or its use is another one now)
             base, kept = pf.for_use(room.use), None
         if base is None:
-            without.append({"room": guid, "name": room.name, "use": room.use})
+            without.append({"room": guid, "name": room.name, "use": room.use, "why": "no_profile"})
             continue
         options = dict((kept or {}).get("options") or {}, **given)     # (what the room kept, what is asked now over it)
         profile = pf.with_options(base, options)
@@ -115,6 +118,7 @@ def _told(doc, found, base, profile, change, zones):
                      "finish": key, "finish_name": finish.finish_name(key), "host": job.host,
                      "net": job.net, "gross": job.gross, "width": finish.length_of(job.rect) or None,
                      "z0": zone.z0, "z1": zone.z1, "sources": [names.get(k, "?") for k in zone.sources],
+                     "coat": list(job.coat) if job.coat else None,
                      "state": state.get(id(job), "new")})
         total = sums.setdefault((zone.role, key), {"role": zone.role, "finish": key,
                                                    "finish_name": finish.finish_name(key), "net": 0.0,
@@ -132,6 +136,15 @@ def _told(doc, found, base, profile, change, zones):
         notes.append("open_sides")
     if not found.stretches:
         notes.append("no_walls")
+    if profile.render:                                  # (0.685) where the render was laid, and where the wall had one
+        roles = {pf.ABOVE: profile.above, pf.CEILING: profile.ceiling}
+        painted = [job for job in change.jobs if job.zone.role in roles and roles[job.zone.role]]
+        if any(job.zone.role == pf.ABOVE and finish.coated(job.coat) for job in painted):
+            notes.append("coat_of_walls")
+        if any(job.zone.finish == profile.render for job in painted):
+            notes.append("render_laid")
+    if room.use in (None, "", "outro"):                # (no use given, or «another»)
+        notes.append("use_unknown")
     return {"room": room.key, "name": room.name, "use": room.use, "profile": base.key,
             "profile_name": _name(base.names), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
             "options": dict(change.options), "zones": rows,
@@ -233,6 +246,9 @@ def _check(doc, p, context):
         kept = finish.room_stamp(doc, guid)
         base = pf.PROFILES.get(kept["profile"]) if kept and kept.get("profile") in pf.PROFILES else None
         if base is None:
+            if found.info.get("external"):              # (0.685) an outdoor space: nothing to say
+                told.append({"room": guid, "name": room.name, "state": finish.NONE, "coverings": len(made)})
+                continue
             if pf.for_use(room.use) is None:
                 without += 1
                 issue(room, "no_profile", "info")

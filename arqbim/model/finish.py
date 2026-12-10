@@ -32,6 +32,7 @@ MIN_AREA = 0.02                 # m²: a part of a zone smaller than this is not
 UNDER_TOP = 0.01                # m: a thing whose underside is this far under a worktop's top is under it
 PSET = {pf.FLOOR: "FloorCovering", pf.WALLS: "WallCovering", pf.CEILING: "CeilingCovering"}
 NONE, CURRENT, STALE = "none", "current", "stale"
+COATED = ("plaster", "gypsum")  # (0.685) a face whose own layer is of these is rendered or boarded already: a paint only
 
 
 def finish_name(key):
@@ -106,6 +107,9 @@ class Read:
     faces: dict = field(default_factory=dict)           # {stretch index: (outline, holes, normal) of the wall's face}
     things: list = field(default_factory=list)          # [zones.Thing]
     open_sides: int = 0         # sides of the room with no wall behind them (nothing is laid there)
+    coats: dict = field(default_factory=dict)           # (0.685) {stretch index: (category, name) of the wall's own
+    #                                                     layer on the room's side, or None: not known}
+    ceiling_coat: tuple = None  # …and of the slab over the room: its underside's layer, or None (no slab found)
 
 
 def _worktops(doc, level):
@@ -138,6 +142,47 @@ def _things(doc, room, level):
     return out
 
 
+def _coat_of(ifc, element, normal):
+    """(category, name) of an element's material layer on the side `normal` looks out of — its own plaster, its
+    block, its concrete —, or of its one material; None: not known."""
+    if element is None:
+        return None
+    spans = ifc._layer_spans(element) if hasattr(ifc, "_layer_spans") else None
+    if spans:
+        n = np.asarray(spans[0][1], dtype=float)
+        layer = max(spans, key=lambda s: s[3]) if float(np.dot(n, normal)) > 0.0 else min(spans, key=lambda s: s[2])
+        material = layer[0]
+    else:
+        import ifcopenshell.util.element
+        material = ifcopenshell.util.element.get_material(element, should_skip_usage=True)
+        if material is None or not material.is_a("IfcMaterial"):
+            return None
+    return (str(getattr(material, "Category", "") or ""), str(material.Name or ""))
+
+
+def _ceiling_coat(doc, info):
+    """The coat of the slab over a room (its underside's layer), or None: no slab found over it."""
+    poly = Polygon(info["outline"]).buffer(0)
+    if poly.is_empty:
+        return None
+    c = poly.representative_point()
+    at = float(info["level"]) + float(info["height"])
+    for e in doc.ifc.file.by_type("IfcSlab"):
+        obj = doc.get(e.GlobalId)
+        bounds = getattr(getattr(obj, "mesh", None), "bounds", lambda: None)()
+        if bounds is None:
+            continue
+        (x0, y0, z0), (x1, y1, _z1) = bounds
+        if abs(float(z0) - at) < 0.06 and x0 <= c.x <= x1 and y0 <= c.y <= y1:
+            return _coat_of(doc.ifc, e, np.array((0.0, 0.0, -1.0)))
+    return None
+
+
+def coated(coat):
+    """A face already rendered or boarded (its own layer is plaster or board): only a paint goes on it."""
+    return coat is not None and coat[0] in COATED
+
+
 def read(doc, guid, facts=None, known=None):
     """A room read for AutoFinishing (Read), or None: not a room."""
     room = furnish.read_room(doc, guid, facts, known)
@@ -153,7 +198,9 @@ def read(doc, guid, facts=None, known=None):
         found.stretches.append(zn.Stretch(index, (float(a[0]), float(a[1])), (float(b[0]), float(b[1])), height,
                                           host))
         found.faces[index] = face
+        found.coats[index] = _coat_of(doc.ifc, doc.ifc.by_guid(host), np.asarray(face[2], dtype=float))
     found.things = _things(doc, room, float(info["level"]))
+    found.ceiling_coat = _ceiling_coat(doc, info)
     return found
 
 
@@ -174,11 +221,22 @@ class Job:
     gross: float = 0.0          # m²: its rectangle, the openings not taken off (an opening from its foot to its top
     #                             cuts a zone in two parts: each its share of the rectangle, by what it covers)
     rect: tuple = ()            # (ax, ay, bx, by, z0, z1) over the room's floor: where it is, to compare
+    coat: tuple = None          # (0.685) the wall's or the slab's own layer under it ((category, name), None: not known)
 
 
 def _flat_area(outline, holes):
     frame = tl.face_frame(outline)
     return float(Polygon(tl.to_plane(outline, frame), [tl.to_plane(h, frame) for h in holes]).buffer(0).area)
+
+
+def _on_coat(profile, zone, coat):
+    """(0.685) The zone as laid on a face of that coat: a paint of the walls or the ceiling, on a face that is not
+    rendered nor boarded (block, concrete, not known), becomes the profile's render (with its paint)."""
+    from dataclasses import replace
+    paint = {pf.ABOVE: profile.above, pf.CEILING: profile.ceiling}.get(zone.role)
+    if profile.render and paint and zone.finish == paint and not coated(coat):
+        return replace(zone, finish=profile.render)
+    return zone
 
 
 def plan(found, profile):
@@ -198,9 +256,12 @@ def plan(found, profile):
         if zone.role == pf.CEILING:
             outline, holes = ct.room_ceiling(info)
             area = _flat_area(outline, holes)
-            jobs.append(Job(zone, "ceiling", outline, holes, np.array((0.0, 0.0, -1.0)), net=area, gross=area))
+            jobs.append(Job(_on_coat(profile, zone, found.ceiling_coat), "ceiling", outline, holes,
+                            np.array((0.0, 0.0, -1.0)), net=area, gross=area, coat=found.ceiling_coat))
             continue
         stretch = by_index[zone.stretch]
+        coat = found.coats.get(zone.stretch)
+        laid_zone = _on_coat(profile, zone, coat)
         outline, holes, normal = found.faces[zone.stretch]
         (ax, ay), (bx, by) = stretch.at(zone.u0), stretch.at(zone.u1)
         a = np.array((ax, ay, level + zone.z0))
@@ -221,10 +282,10 @@ def plan(found, profile):
             mid = (pa + pb) / 2.0
             ident = "{}:{}:{:.2f},{:.2f}:{:.2f}:{:.2f}-{:.2f}".format(zone.role, zone.rule, mid[0], mid[1], width,
                                                                       zone.z0, zone.z1)
-            jobs.append(Job(zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
+            jobs.append(Job(laid_zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
                             point, (pa, pb, float(zone.height)), net, zone.gross * net / laid,
                             (round(float(pa[0]), 3), round(float(pa[1]), 3), round(float(pb[0]), 3),
-                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3))))
+                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat))
     return jobs, zones
 
 

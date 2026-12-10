@@ -207,14 +207,18 @@ _FLOWS = (
       "rodapé e as zonas que o equipamento pede — na base de duche ou na banheira, o revestimento das paredes até "
       "ao teto; na bancada da cozinha, do tampo até aos móveis superiores. Cada zona é um revestimento na face da "
       "parede virada para o compartimento, com as portas e as janelas descontadas, e segue a parede. Correr outra "
-      "vez não duplica; o que alterou à mão ou trancou fica. Os outros compartimentos ainda não têm perfil: são "
-      "ditos, não acabados." + _FIN_ABOUT[0],
+      "vez não duplica; o que alterou à mão ou trancou fica. Os compartimentos correntes (quartos, salas, "
+      "circulações, escritórios, e os de função não indicada) ficam com pavimento, rodapé e reboco com pintura "
+      "branca — só a pintura onde a parede já tem reboco nas suas camadas. Os de função especializada "
+      "(lavandarias, garagens, áreas técnicas, saúde…) são ditos, não acabados." + _FIN_ABOUT[0],
       "Applies to each bathroom and kitchen the finish profile of its use: floor, walls, ceiling, skirting and the "
       "zones its equipment asks for — at a shower tray or a bath, the walls' finish to the ceiling; at a kitchen's "
       "bench, from its top to the wall units. Each zone is a finish on the face of the wall that looks into the "
       "room, the doors and windows taken off, and it follows the wall. Run again, nothing is doubled; what you "
-      "changed by hand or locked stays. The other rooms have no profile yet: they are said, not finished."
-      + _FIN_ABOUT[1]),
+      "changed by hand or locked stays. The ordinary rooms (bedrooms, living rooms, corridors, offices, and those "
+      "of no use given) get a floor, a skirting and a render with white paint — the paint only where the wall has "
+      "a render in its own layers. Rooms of a specialised use (laundries, garages, plant rooms, healthcare…) are "
+      "said, not finished." + _FIN_ABOUT[1]),
      "finishing", {"where": _WHERE, "walls": _FIN_WALLS, "height": _FIN_HEIGHT, "behind": _FIN_BEHIND},
      _by_where("acabar", "doc.finish.rooms",
                {"mode": {"$input": "walls"}, "wall_height": {"$input": "height"}, "behind": {"$input": "behind"}})),

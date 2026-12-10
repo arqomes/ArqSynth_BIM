@@ -2162,7 +2162,9 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    **docs/ARQSYNTH_AUTOFINISHING.md**): ~~caso funcional completo de instalação sanitária e cozinha residencial~~
    (0.684.0: perfis pela função, zonas pelo equipamento do AutoFurnishing — duche e banheira até ao teto,
    lavatório, bancada do tampo aos móveis superiores —, vãos descontados, revestimentos que seguem a parede,
-   «Atualizar» só do que mudou, quantidades, ensaio, à mão e trancados mantidos); a seguir esquinas e encontros,
+   «Atualizar» só do que mudou, quantidades, ensaio, à mão e trancados mantidos); ~~compartimentos correntes~~
+   (0.685.0: perfil geral com reboco e pintura branca, só a pintura onde a parede ou a laje já tem reboco); a
+   seguir perfis do arquiteto em JSON, esquinas e encontros,
    paginação contínua entre zonas, outros compartimentos (com perfis só quando a função é conhecida), sistemas
    multicamada especificados, documentação (plantas de acabamentos, alçados interiores), modo conceptual. Não se dá
    por concluído só por mudar a cor ou a textura de uma superfície.

@@ -26,6 +26,7 @@ DOOR = catalog.OPENING_BY_KEY["porta_80"]
 WINDOW = catalog.OPENING_BY_KEY["janela_120"]
 TILE, PAINT, FLOOR, FOOT, SPLASH = "azulejo_30x60", "pintura_branca", "porcelanico_60x60", "rodape_ceramico", \
     "metro_10x20"
+RENDER = "reboco_pintado"
 
 
 def room_of(width, depth, name, door_at=0.5, window_at=1.5):
@@ -330,7 +331,7 @@ class Bathroom(unittest.TestCase):
         q = run(doc, "doc.finish.quantities").data
         self.assertEqual(doc.undo_mark(), mark)
         rows = {r["finish"]: r for r in q["totals"]}
-        self.assertEqual(sorted(rows), sorted([FLOOR, TILE, PAINT]))
+        self.assertEqual(sorted(rows), sorted([FLOOR, TILE, PAINT, RENDER]))    # (0.685: no slab over it: a render)
         self.assertAlmostEqual(q["net"], sum(net(doc, m.guid) for m in made(doc, room)), places=4)
         tile = rows[TILE]
         self.assertAlmostEqual(tile["net"], area(doc, room, finish_key=TILE), places=4)
@@ -434,7 +435,7 @@ class Kitchen(unittest.TestCase):
         told = run(doc, "doc.finish.rooms").data["rooms"][0]
         q = run(doc, "doc.finish.quantities").data
         rows = {r["finish"]: r for r in q["totals"]}
-        self.assertEqual(sorted(rows), sorted([FLOOR, PAINT, FOOT, SPLASH]))
+        self.assertEqual(sorted(rows), sorted([FLOOR, PAINT, FOOT, SPLASH, RENDER]))
         length = next(a["length"] for a in told["areas"] if a["role"] == pf.SKIRTING)
         self.assertAlmostEqual(rows[FOOT]["length"], length, delta=0.02)
         self.assertGreater(rows[SPLASH]["pieces"], 10)
@@ -442,11 +443,11 @@ class Kitchen(unittest.TestCase):
 
 class Rooms(unittest.TestCase):
     def test_a_room_whose_use_has_no_profile_is_said_not_finished(self):
-        doc, room, _walls = room_of(4.2, 3.7, "Quarto")
+        doc, room, _walls = room_of(4.2, 3.7, "Lavandaria")    # (0.685: a bedroom has the general profile now)
         mark = doc.undo_mark()
         result = run(doc, "doc.finish.rooms")
         self.assertEqual((result.created, doc.undo_mark(), result.data["finished"]), ([], mark, 0))
-        self.assertEqual([(w["room"], w["use"]) for w in result.data["without_profile"]], [(room, "quarto")])
+        self.assertEqual([(w["room"], w["use"]) for w in result.data["without_profile"]], [(room, "lavandaria")])
         checked = run(doc, "doc.finish.check").data
         self.assertEqual((checked["without_profile"], [i["code"] for i in checked["issues"]]), (1, ["no_profile"]))
 
@@ -493,6 +494,104 @@ class Rooms(unittest.TestCase):
         self.assertEqual((len(made(doc, kitchen)), len(made(doc, bath)) > 0), (0, True))
         updated = run(doc, "doc.finish.rooms", {"update": True})
         self.assertEqual((updated.data["not_finished_before"], updated.created), (1, []))
+
+
+class General(unittest.TestCase):
+    """0.685 — the other rooms: the general profile (a floor, a skirting, a render and a paint) — the render only
+    where the wall or the slab has none of its own (never counted twice)."""
+
+    def walls_of(self, wall_type, use_name="Quarto"):
+        doc = Document()
+        walls = bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (4.2, 0.0, 0.0), (4.2, 3.7, 0.0),
+                                                               (0.0, 3.7, 0.0))], catalog.BY_KEY[wall_type])
+        frame = bim.wall_frame(doc, walls[0])
+        bim.add_opening(doc, walls[0], DOOR, frame, frame.x0 + 0.5, -1)
+        room = bim.add_room(doc, (2.1, 1.85), use_name)
+        return doc, room, walls
+
+    def test_a_bedroom_painted_on_its_walls_own_render(self):
+        doc, room, _walls = self.walls_of("parede_alv_20")
+        result = run(doc, "doc.finish.rooms")
+        told = result.data["rooms"][0]
+        self.assertEqual((told["profile"], result.data["finished"], result.data["without_profile"]),
+                         ("geral", 1, []))
+        walls = {m.finish for m in made(doc, room) if m.stamp["role"] == pf.ABOVE}
+        self.assertEqual(walls, {PAINT})                    # (the masonry wall has its render: a paint only)
+        self.assertIn("coat_of_walls", told["notes"])
+        for z in told["zones"]:
+            if z["role"] == pf.ABOVE:
+                self.assertEqual(z["coat"][0], "plaster")
+        # the ceiling: no slab over it found — not known, so a render and its paint (said)
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.CEILING}, {"reboco_pintado"})
+        self.assertIn("render_laid", told["notes"])
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.FLOOR}, {FLOOR})
+        # the skirting: all round less the door
+        length = next(a["length"] for a in told["areas"] if a["role"] == pf.SKIRTING)
+        self.assertAlmostEqual(length, 2 * (4.0 + 3.5) - DOOR.width, delta=0.03)
+        # the walls: all of them less the door, the skirting at their foot
+        height = float(doc.ifc.space_info(room)["height"])
+        on_walls = area(doc, room, pf.ABOVE) + area(doc, room, pf.SKIRTING)
+        self.assertAlmostEqual(on_walls, 2 * (4.0 + 3.5) * height - DOOR.width * DOOR.height, delta=0.05)
+
+    def test_bare_concrete_walls_get_a_render(self):
+        doc, room, _walls = self.walls_of("parede_betao_20")
+        told = run(doc, "doc.finish.rooms").data["rooms"][0]
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.ABOVE}, {"reboco_pintado"})
+        self.assertNotIn("coat_of_walls", told["notes"])
+        self.assertEqual({z["coat"][0] for z in told["zones"] if z["role"] == pf.ABOVE}, {"concrete"})
+
+    def test_the_inside_face_is_the_one_read(self):
+        doc, room, _walls = self.walls_of("parede_etics_6")    # (ETICS outside, render inside)
+        run(doc, "doc.finish.rooms")
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] == pf.ABOVE}, {PAINT})
+
+    def test_a_concrete_slab_over_it(self):
+        doc, room, _walls = self.walls_of("parede_alv_20")
+        info = doc.ifc.space_info(room)
+        bim.add_slab_outline(doc, [(-0.1, -0.1), (4.3, -0.1), (4.3, 3.8), (-0.1, 3.8)],
+                             float(info["level"]) + float(info["height"]), catalog.BY_KEY["laje_15"])
+        told = run(doc, "doc.finish.rooms").data["rooms"][0]
+        ceiling = [z for z in told["zones"] if z["role"] == pf.CEILING]
+        self.assertEqual((ceiling[0]["coat"][0], ceiling[0]["finish"]), ("concrete", "reboco_pintado"))
+
+    def test_asked_again_nothing_changes_and_another_finish_can_be_asked(self):
+        doc, room, _walls = self.walls_of("parede_alv_20")
+        run(doc, "doc.finish.rooms")
+        mark = doc.undo_mark()
+        again = run(doc, "doc.finish.rooms")
+        self.assertEqual((again.created, again.removed, doc.undo_mark()), ([], [], mark))
+        run(doc, "doc.finish.rooms", {"floor": "soalho_carvalho", "skirting": "rodape_madeira"})
+        self.assertEqual({m.finish for m in made(doc, room) if m.stamp["role"] in (pf.FLOOR, pf.SKIRTING)},
+                         {"soalho_carvalho", "rodape_madeira"})
+
+    def test_a_use_not_given_gets_the_general_profile_said(self):
+        doc, room, _walls = self.walls_of("parede_alv_20", "Compartimento 7")
+        told = run(doc, "doc.finish.rooms").data["rooms"][0]
+        self.assertEqual(told["profile"], "geral")
+        self.assertIn("use_unknown", told["notes"])
+
+    def test_a_specialised_use_is_said_not_finished(self):
+        doc, room, _walls = self.walls_of("parede_alv_20", "Lavandaria")
+        result = run(doc, "doc.finish.rooms")
+        self.assertEqual((result.created, result.data["finished"]), ([], 0))
+        self.assertEqual([w["use"] for w in result.data["without_profile"]], ["lavandaria"])
+        checked = run(doc, "doc.finish.check").data
+        self.assertEqual([i["code"] for i in checked["issues"]], ["no_profile"])
+
+    def test_a_whole_flat_bathroom_kitchen_and_the_rest(self):
+        doc = Document()
+        spec = catalog.BY_KEY["parede_alv_20"]
+        bim.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (9.6, 0.0, 0.0), (9.6, 3.2, 0.0),
+                                                       (0.0, 3.2, 0.0))], spec)
+        for x in (3.2, 6.4):
+            bim.add_wall(doc, np.array((x, 0.0, 0.0)), np.array((x, 3.2, 0.0)), spec)
+        rooms = [bim.add_room(doc, (1.6, 1.6), "Casa de banho"), bim.add_room(doc, (4.8, 1.6), "Cozinha"),
+                 bim.add_room(doc, (8.0, 1.6), "Sala")]
+        result = run(doc, "doc.finish.rooms")
+        self.assertEqual([r["profile"] for r in result.data["rooms"]],
+                         ["is_residencial", "cozinha_residencial", "geral"])
+        self.assertEqual(result.data["finished"], 3)
+        self.assertTrue(all(made(doc, r) for r in rooms))
 
 
 class Automations(unittest.TestCase):

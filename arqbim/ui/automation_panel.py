@@ -215,6 +215,9 @@ def finish_lines(step_run):
                                         what=", ".join(z["sources"]) or "?"))
             if "no_equipment" in room.get("notes", ()):
                 lines.append("    " + t("auto.data.finish_no_equipment"))
+            for note in ("use_unknown", "coat_of_walls", "render_laid"):        # (0.685)
+                if note in room.get("notes", ()):
+                    lines.append("    " + t("auto.data.finish_" + note))
             if room.get("open_sides"):
                 lines.append("    " + t("auto.data.finish_open_sides", n=room["open_sides"]))
     elif step_run.command == "doc.finish.check":

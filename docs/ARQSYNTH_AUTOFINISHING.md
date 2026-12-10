@@ -149,6 +149,30 @@ Todos os valores são **predefinições de projeto**, não recomendações técn
 (`docs/VALORES-A-CONFIRMAR.md` §18). A pintura do catálogo é uma pintura genérica: o programa **não afirma** que é
 lavável, resistente à humidade ou ao calor — essas propriedades não estão definidas no material.
 
+### Compartimento corrente — reboco e pintura (`geral`, 0.685)
+
+Para as funções correntes — estar, quarto, copa, refeições, entrada, circulação, escada, arrumos, escritório,
+reuniões, atendimento, sala de aula, biblioteca, camarata — e para os compartimentos **sem função indicada**
+(«outro» ou nenhuma, dito no resultado). Um reboco com pintura não é um sistema especializado; as funções que pedem
+um (lavandaria, garagem, área técnica, saúde, laboratório, alimentar, segurança, exterior) **não recebem o perfil
+geral por adivinhação**: são ditas e não acabadas, até o arquiteto lhes dar um perfil seu (0.686).
+
+| Superfície | Predefinição | Opção |
+|---|---|---|
+| Pavimento | Porcelânico 60 × 60 | `floor` |
+| Paredes | Pintura branca sobre o reboco da parede; onde a parede não tem reboco, reboco pintado 2 cm | `above`, `render` |
+| Teto | Pintura branca sobre o reboco da laje; onde não tem (betão à vista, ou laje não encontrada), reboco pintado 2 cm | `ceiling`, `render` |
+| Rodapé | Cerâmico de 8 cm, interrompido nos vãos e nos móveis encastrados | `skirting` |
+
+**Regra do reboco (todos os perfis, 0.685).** As paredes do catálogo já têm reboco nas suas camadas (alvenaria:
+2 cm de cada lado) e as placas de gesso já são o acabamento de base. O programa lê a **camada da parede do lado do
+compartimento** (a camada do `IfcMaterialLayerSetUsage` desse lado, pela categoria do material) e, por baixo do
+teto, a camada inferior da laje: se for reboco ou gesso, aplica **só a pintura** — o reboco não é medido duas vezes
+—; se for betão, bloco, ou não se souber, aplica o acabamento `render` do perfil (reboco pintado). O resultado diz
+qual dos dois casos aconteceu, e cada zona guarda a camada que encontrou. O núcleo da parede nunca é alterado.
+Os azulejos aplicados diretamente sobre betão ou bloco à vista ainda não recebem reboco de regularização por baixo
+(fase 5, camadas).
+
 ---
 
 ## 5. Comandos
@@ -237,6 +261,12 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
 
+**0.685.0 — perfil geral (reboco e pintura) para os compartimentos correntes: Testado.** Quarto de alvenaria
+(só pintura, reboco da parede dito), paredes de betão (reboco pintado), parede com ETICS por fora (lida a face de
+dentro), laje de betão por cima (reboco pintado no teto), função não indicada, função especializada dita e não
+acabada, habitação com instalação sanitária, cozinha e sala num só pedido; janela real com captura
+`685_acabamentos_quarto.png`.
+
 Testes: `tests/test_finish_core.py` (19, geometria com valores calculados à mão), `tests/test_finish_doc.py`
 (24, no projeto: casa de banho 3,00 × 2,40 com porta e janela, cozinha 3,00 × 3,60 mobilada pelo AutoFurnishing,
 parede entre dois compartimentos, IFC escrito e lido), janela real `automation_finish_part` (5 verificações, 3
@@ -248,9 +278,11 @@ capturas: `684_acabamentos_casa_de_banho.png`, `684_acabamentos_cozinha.png`, `6
 
 Na 0.684.0:
 
-- Só há perfis para **instalações sanitárias e cozinhas residenciais**. Os outros compartimentos são ditos e não
-  acabados (pedido §8: «não aplicar automaticamente um sistema especializado a um espaço cuja função seja
-  desconhecida»).
+- Na 0.684 só havia perfis para instalações sanitárias e cozinhas; **desde a 0.685** os compartimentos correntes
+  e os de função não indicada têm o perfil geral (reboco e pintura). As funções especializadas continuam ditas e
+  não acabadas (pedido §8).
+- A laje por cima é procurada pela face inferior à cota do teto do compartimento (6 cm de tolerância); um teto
+  falso, uma cobertura inclinada ou uma laje desencontrada não são reconhecidos — o teto é dado como «sem reboco».
 - **Esquinas interiores** e **encontro pavimento/parede** não são resolvidos: cada zona é um retângulo na face da
   sua parede, e as peças de duas paredes encontram-se no canto sem remate.
 - **Continuidade da paginação** entre zonas da mesma parede e entre compartimentos: cada zona é paginada a partir

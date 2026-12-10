@@ -122,10 +122,12 @@ STRINGS = {
     "finish.role.skirting": ("Rodapé", "Skirting"),
     "finish.role.zone": ("Zonas de equipamento", "Equipment zones"),
     "finish.role.ceiling": ("Teto", "Ceiling"),
-    "finish.issue.no_profile": ("{room}: a função deste compartimento ainda não tem perfil de acabamento (hoje: "
-                                "instalações sanitárias e cozinhas) — não foi acabado.",
-                                "{room}: this room's use has no finish profile yet (today: bathrooms and kitchens) — "
-                                "it was not finished."),
+    "finish.issue.no_profile": ("{room}: a função deste compartimento pede um acabamento especializado que nenhum "
+                                "perfil define (lavandarias, garagens, áreas técnicas, saúde, laboratórios…) — não "
+                                "foi acabado. Pode dar-lhe um perfil seu num ficheiro de perfis.",
+                                "{room}: this room's use asks for a specialised finish no profile defines (laundries, "
+                                "garages, plant rooms, healthcare, laboratories…) — it was not finished. You can give "
+                                "it a profile of yours in a profiles file."),
     "finish.issue.unfinished": ("{room}: ainda sem acabamentos automáticos.", "{room}: no automatic finishes yet."),
     "finish.issue.stale": ("{room}: os acabamentos estão desatualizados (o equipamento ou o compartimento mudou) — "
                            "«Atualizar os acabamentos» faria {new} novo(s), tiraria {gone}, mudaria {changed}.",
@@ -141,15 +143,24 @@ STRINGS = {
                                  "— look at it."),
     "auto.data.finish": (": {n} revestimento(s) em {k} compartimento(s), {a} m²",
                          ": {n} finish(es) in {k} room(s), {a} m²"),
-    "auto.data.finish_none": (": nenhum compartimento com perfil de acabamento (hoje: instalações sanitárias e "
-                              "cozinhas)", ": no room with a finish profile (today: bathrooms and kitchens)"),
+    "auto.data.finish_none": (": nenhum compartimento com perfil de acabamento",
+                              ": no room with a finish profile"),
+    "auto.data.finish_coat_of_walls": ("as paredes já têm reboco nas suas camadas: só a pintura é aplicada (o reboco "
+                                       "não é contado duas vezes)",
+                                       "the walls have a render in their own layers: only the paint is applied (the "
+                                       "render is not counted twice)"),
+    "auto.data.finish_render_laid": ("onde a face não tem reboco (laje de betão, bloco à vista, ou desconhecida): "
+                                     "reboco e pintura",
+                                     "where the face has no render (concrete slab, bare block, or not known): render "
+                                     "and paint"),
+    "auto.data.finish_use_unknown": ("função não indicada: perfil geral", "use not given: the general profile"),
     "auto.data.finish_same": ("; ficaram como estavam", "; they stayed as they were"),
     "auto.data.finish_changes": ("; {c} novo(s), {m} mudado(s), {r} tirado(s), {u} iguais",
                                  "; {c} new, {m} changed, {r} removed, {u} the same"),
     "auto.data.finish_by_hand": ("; {n} alterado(s) por si, mantido(s)", "; {n} changed by you, kept"),
     "auto.data.finish_locked": ("; {n} trancado(s), mantido(s)", "; {n} locked, kept"),
-    "auto.data.finish_without": ("; {n} compartimento(s) sem perfil (ditos, não acabados)",
-                                 "; {n} room(s) with no profile (said, not finished)"),
+    "auto.data.finish_without": ("; {n} compartimento(s) sem perfil ou exteriores (ditos, não acabados)",
+                                 "; {n} room(s) with no profile or outdoors (said, not finished)"),
     "auto.data.finish_room": ("{room} ({profile}):", "{room} ({profile}):"),
     "auto.data.finish_area": ("{role}: {finish} — {net} m²", "{role}: {finish} — {net} m²"),
     "auto.data.finish_area_length": ("{role}: {finish} — {length} m", "{role}: {finish} — {length} m"),

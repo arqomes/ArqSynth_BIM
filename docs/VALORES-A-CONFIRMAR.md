@@ -578,3 +578,5 @@ guardadas no compartimento. O programa nunca as apresenta como exigência legal 
 | Acabamentos de origem | instalação sanitária: porcelânico 60 × 60, azulejo 30 × 60, pintura branca; cozinha: porcelânico 60 × 60, pintura branca, azulejo de metro 10 × 20, rodapé cerâmico | — |
 | Cola e betume | estimativa genérica por m² e por mm de espessura (desde a 0.570), não o rendimento de um produto | 1,4 kg/m²/mm |
 | Tinta | sem rendimento no material | indeterminada |
+| Perfil geral (0.685) | funções correntes e não indicadas: pavimento, rodapé, paredes e teto | porcelânico 60 × 60, rodapé cerâmico 8 cm, reboco pintado 2 cm (só a pintura onde a parede ou a laje já tem reboco ou gesso) |
+| Funções sem perfil (0.685) | não acabadas, ditas | lavandaria, garagem, técnica, lixo, saúde, laboratório, alimentar, segurança, exterior |

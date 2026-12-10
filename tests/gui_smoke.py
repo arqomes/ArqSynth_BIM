@@ -30030,6 +30030,48 @@ def automation_finish_part(panel):
           and win.size() == size,
           "revestimentos={} bancada={} do_tampo={} topo={} janela={}→{} dito={!r}".format(
               len(made), len(splash), from_top, tops[:1], size, win.size(), said[:420]))
+    # (0.685) a bedroom, of masonry walls, under a concrete slab: the general profile — a paint on the walls' own
+    # render, a render and a paint under the slab, a skirting, the floor
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    walls = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (4.2, 0.0, 0.0), (4.2, 3.7, 0.0),
+                                                                   (0.0, 3.7, 0.0))], spec)
+    frame = bim_actions.wall_frame(doc, walls[0])
+    bim_actions.add_opening(doc, walls[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 0.5, -1)
+    bedroom = bim_actions.add_room(doc, (2.1, 1.85), "Quarto")
+    info = doc.ifc.space_info(bedroom)
+    bim_actions.add_slab_outline(doc, [(-0.1, -0.1), (4.3, -0.1), (4.3, 3.8), (-0.1, 3.8)],
+                                 float(info["level"]) + float(info["height"]), catalog.BY_KEY["laje_15"])
+    win.open_view("plan", doc.active_storey)
+    pump(500)
+    panel.choose("native:acabar")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    said = panel.result.toPlainText()
+    made = finish_model.existing(doc).get(bedroom, [])
+    by_role = {}
+    for m in made:
+        by_role.setdefault(m.stamp["role"], set()).add(m.finish)
+    win.open_view("3d", None)
+    pump(400)
+    vp.set_hidden_elements(set(walls[:2]) | {m.guid for m in made if m.stamp["role"] == "ceiling"}
+                           | {m.guid for m in made if doc.ifc.by_guid(m.guid).CoversElements
+                              and doc.ifc.by_guid(m.guid).CoversElements[0].RelatingBuildingElement.GlobalId
+                              in walls[:2]} | {e.GlobalId for e in doc.ifc.file.by_type("IfcSlab")})
+    vp.view_along(np.array((-0.55, 0.75, -0.42)), center=(2.1, 1.85, 1.2), radius=3.2)
+    pump(900)
+    shot("685_acabamentos_quarto.png")
+    vp.set_hidden_elements(set())
+    pump(300)
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    check("automacao_acabar_quarto_perfil_geral",
+          by_role.get("above") == {"pintura_branca"} and by_role.get("ceiling") == {"reboco_pintado"}
+          and by_role.get("skirting") == {"rodape_ceramico"} and by_role.get("floor") == {"porcelanico_60x60"}
+          and "Quarto (Compartimento corrente — reboco e pintura)" in said and "só a pintura" in said
+          and win.size() == size,
+          "papéis={} janela={}→{} dito={!r}".format(by_role, size, win.size(), said[:500]))
     win.set_module("project")
     pump(300)
 
