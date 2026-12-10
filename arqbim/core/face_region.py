@@ -20,18 +20,34 @@ def _frame(n):
     return x, np.cross(n, x), n
 
 
-def clip_to_stretch(outline, holes, a, b, height):
+def clip_to_stretch(outline, holes, a, b, height, ends=()):
     """(0.567) The parts of a face (3D outline and holes) between the two points a, b along it and from their level
-    up `height` — a room's stretch of a wall's face: [(outline, holes)]."""
+    up `height` — a room's stretch of a wall's face: [(outline, holes)]. (0.687) `ends` [(end, depth, z0, z1)]: at
+    the end "a" or "b", from z0 to z1 over a's level, `depth` cut off (> 0: it butts against the finish round an
+    inside corner) or carried on past the face (< 0: over the edge of the one round an outside corner)."""
     from . import tiling as tl
     from shapely.geometry import box
     fr = tl.face_frame(outline)
     o, x, y, _n = fr
     flat = Polygon(tl.to_plane(outline, fr), [tl.to_plane(h, fr) for h in holes]).buffer(0)
     a, b = np.asarray(a, float), np.asarray(b, float)
-    ua, ub = sorted((float((a - o) @ x), float((b - o) @ x)))
+    pa, pb = float((a - o) @ x), float((b - o) @ x)
+    ua, ub = sorted((pa, pb))
     z0 = float((a - o) @ y)
-    cut = flat.intersection(box(ua, z0 - 1e-6, ub, z0 + float(height)))
+    keep = box(ua, z0 - 1e-6, ub, z0 + float(height))
+    for end, depth, c0, c1 in ends or ():
+        at, inward = (pa, 1.0 if pb >= pa else -1.0) if end == "a" else (pb, -1.0 if pb >= pa else 1.0)
+        depth = float(depth)
+        lo, hi = z0 + float(c0), z0 + float(c1)
+        if depth > 0:                                   # (cut off: butting)
+            u0, u1 = sorted((at, at + inward * depth))
+            keep = keep.difference(box(u0, lo - 1e-6, u1, hi + 1e-6))
+        elif depth < 0:                                 # (carried on past the face's end: the face too)
+            u0, u1 = sorted((at - inward * 1e-4, at - inward * (-depth)))
+            more = box(u0, lo, u1, hi)
+            flat = flat.union(more)
+            keep = keep.union(more)
+    cut = flat.intersection(keep)
     out = []
     for part in getattr(cut, "geoms", [cut]):
         if part.geom_type == "Polygon" and part.area > 1e-3:

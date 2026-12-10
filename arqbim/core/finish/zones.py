@@ -8,6 +8,12 @@ tray: tiles to the ceiling; a bench: tiles from its top to what hangs over it), 
 fitted units. Neighbouring intervals with the same band are one rectangle: a Zone, which says the rule it comes
 from and the pieces it depends on. In one layer the zones of a stretch never overlap.
 
+(0.687) The joints: the walls' finishes stand on the floor's finish (what starts at the floor starts at its top; a
+skirting keeps its own height over it) and stop under the ceiling's; where two stretches meet in a corner, `corners`
+says how each zone's end is cut (an inside corner: the thinner finish butts against the thicker, only over the
+heights where they meet) or carried on (an outside corner: the thicker covers the thinner's edge), so that no two
+finishes take the same room and no gap is left.
+
 Pure geometry (shapely, numpy): no window, no IFC."""
 
 import math
@@ -135,19 +141,31 @@ def _put(bands, z0, z1, finish, role, rule, source=None):
     return sorted(out)
 
 
-def _room_bands(profile, height):
-    """What the room's own rules ask of a wall, from the floor to the ceiling."""
+def thickness(finish):
+    """m: how far a finish stands off the face it is laid on — its piece and its bed (0: none, not known)."""
+    if not finish:
+        return 0.0
+    try:
+        f = cf.finish(finish)
+    except (KeyError, ValueError):
+        return 0.0
+    return max(float(f.thickness) + float(f.bed or 0.0), 0.0)
+
+
+def _room_bands(profile, height, base=0.0):
+    """What the room's own rules ask of a wall, from the floor's finish (`base` over the floor) to the ceiling's
+    (`height`)."""
     if profile.walls and profile.mode == pf.TO_CEILING:
-        return [(0.0, height, profile.walls, pf.WALLS, ROOM, ())]
+        return [(base, height, profile.walls, pf.WALLS, ROOM, ())]
     if profile.walls and profile.mode == pf.HEIGHT:
         top = min(float(profile.wall_height), height)
-        bands = [(0.0, top, profile.walls, pf.WALLS, ROOM, ())]
+        bands = [(base, top, profile.walls, pf.WALLS, ROOM, ())]
         if height - top >= MIN_BAND:
             bands.append((top, height, profile.above or None, pf.ABOVE, ROOM, ()))
         return bands
-    foot = min(cf.finish(profile.skirting).h, height) if profile.skirting else 0.0
-    bands = [(0.0, foot, profile.skirting, pf.SKIRTING, ROOM, ())] if foot >= MIN_BAND else []
-    bands.append((foot if bands else 0.0, height, profile.above or None, pf.ABOVE, ROOM, ()))
+    foot = min(base + cf.finish(profile.skirting).h, height) if profile.skirting else base
+    bands = [(base, foot, profile.skirting, pf.SKIRTING, ROOM, ())] if foot - base >= MIN_BAND else []
+    bands.append((foot if bands else base, height, profile.above or None, pf.ABOVE, ROOM, ()))
     return bands
 
 
@@ -156,10 +174,12 @@ def wall_mode(profile):
     return profile.mode if profile.walls else pf.WET
 
 
-def stretch_zones(stretch, things, profile):
-    """The zones of one stretch, from its start to its end and from the floor up."""
-    length, height = stretch.length, float(stretch.height)
-    if length < MIN_RUN or height < MIN_BAND:
+def stretch_zones(stretch, things, profile, floor=0.0, ceiling=0.0):
+    """The zones of one stretch, from its start to its end and from the floor up — (0.687) from the floor's finish
+    (`floor`: its thickness) to the ceiling's (`ceiling`)."""
+    length, height = stretch.length, float(stretch.height) - max(float(ceiling), 0.0)
+    base = max(float(floor), 0.0)
+    if length < MIN_RUN or height - base < MIN_BAND:
         return []
     mode = wall_mode(profile)
     stands, asks = [], []
@@ -189,14 +209,14 @@ def stretch_zones(stretch, things, profile):
     for u0, u1 in zip(ends, ends[1:]):
         mid = (u0 + u1) / 2.0
         here = [thing for (s0, s1), thing in stands if s0 - 1e-6 <= mid <= s1 + 1e-6]
-        bands = _room_bands(profile, height)
+        bands = _room_bands(profile, height, base)
         for _order, (s0, s1), rule, thing in sorted(asks, key=lambda q: q[0]):
             if not (s0 - 1e-6 <= mid <= s1 + 1e-6):
                 continue
             finish = profile.finish_of(rule)
             if not finish:
                 continue
-            z0 = 0.0 if rule.base == "floor" else float(thing.top)
+            z0 = base if rule.base == "floor" else max(float(thing.top), base)
             if rule.top == "height":
                 z1 = float(rule.height)
             elif rule.top == "over":
@@ -234,16 +254,81 @@ def _zone(stretch, key, u0, u1, sources):
     return Zone(role, rule, finish, stretch.index, round(u0, 4), round(u1, 4), z0, z1, tuple(sources))
 
 
-def room_zones(profile, stretches, things):
-    """Every zone of a room: its floor, its walls' (stretch by stretch), its ceiling."""
+def room_zones(profile, stretches, things, ceiling=None, joints=True):
+    """Every zone of a room: its floor, its walls' (stretch by stretch) — standing on the floor's finish and under
+    the ceiling's (`ceiling`: the finish laid there, if not the profile's; joints False: from the floor to the
+    ceiling, as the rules alone ask) —, its ceiling."""
     zones = []
     if profile.floor:
         zones.append(Zone(pf.FLOOR, ROOM, profile.floor))
+    up = thickness(profile.floor) if joints else 0.0
+    down = thickness(profile.ceiling if ceiling is None else ceiling) if joints else 0.0
     for stretch in stretches:
-        zones += stretch_zones(stretch, things, profile)
+        zones += stretch_zones(stretch, things, profile, up, down)
     if profile.ceiling:
         zones.append(Zone(pf.CEILING, ROOM, profile.ceiling))
     return zones
+
+
+# ---------------------------------------------------------------- (0.687) corners
+
+INSIDE, OUTSIDE = "inside", "outside"
+TURN = 0.02                 # sin of the least angle two stretches meet at to be a corner (else: one straight wall)
+
+
+def corner_kind(first, second, ccw=True):
+    """How the end of `first` meets the start of `second` (a room's ring, ccw or not): INSIDE (the two faces look
+    at each other: their finishes meet in the corner), OUTSIDE (they turn their backs: a pier, a column's corner),
+    or None (they do not meet there, or go on straight)."""
+    if math.hypot(first.b[0] - second.a[0], first.b[1] - second.a[1]) > SNAP:
+        return None
+    d1 = np.array((first.b[0] - first.a[0], first.b[1] - first.a[1])) / max(first.length, 1e-9)
+    d2 = np.array((second.b[0] - second.a[0], second.b[1] - second.a[1])) / max(second.length, 1e-9)
+    turn = float(d1[0] * d2[1] - d1[1] * d2[0]) * (1.0 if ccw else -1.0)
+    if abs(turn) < TURN:
+        return None
+    return INSIDE if turn > 0 else OUTSIDE
+
+
+def corners(zones, stretches, ccw=True, thick=None):
+    """{zone: [(end, depth, z0, z1)]}: how each wall zone's ends are cut (depth > 0) or carried on past the corner
+    (depth < 0) — `end` "a" its start, "b" its end; z0, z1 over the floor, only where it meets the zone round the
+    corner. An inside corner: the thinner finish butts against the thicker one's face (the same thickness: the
+    second one, in the room's ring, against the first); an outside corner: the thicker is carried on over the
+    thinner's edge (the same: the first). Over the heights where only one of them has a finish, nothing is cut.
+    `thick(zone)`: how thick a zone's finish stands off its face (by default its finish's piece and bed)."""
+    thick = thick or (lambda zone: thickness(zone.finish))
+    by_stretch = {}
+    for zone in zones:
+        if zone.stretch >= 0:
+            by_stretch.setdefault(zone.stretch, []).append(zone)
+    ordered = sorted(stretches, key=lambda s: s.index)
+    out = {}
+    pairs = list(zip(ordered, ordered[1:] + ordered[:1])) if len(ordered) > 1 else []
+    for first, second in pairs:
+        kind = corner_kind(first, second, ccw)
+        if kind is None:
+            continue
+        ends = [z for z in by_stretch.get(first.index, ()) if first.length - z.u1 <= SNAP]
+        starts = [z for z in by_stretch.get(second.index, ()) if z.u0 <= SNAP]
+        for zi in ends:
+            for zj in starts:
+                z0, z1 = max(zi.z0, zj.z0), min(zi.z1, zj.z1)
+                if z1 - z0 < MIN_BAND:
+                    continue
+                ti, tj = thick(zi), thick(zj)
+                if ti <= 1e-6 and tj <= 1e-6:
+                    continue
+                if kind == INSIDE:
+                    if tj <= ti:
+                        out.setdefault(zj, []).append(("a", round(ti, 5), z0, z1))
+                    else:
+                        out.setdefault(zi, []).append(("b", round(tj, 5), z0, z1))
+                elif ti >= tj:
+                    out.setdefault(zi, []).append(("b", -round(tj, 5), z0, z1))
+                else:
+                    out.setdefault(zj, []).append(("a", -round(ti, 5), z0, z1))
+    return {zone: sorted(cuts) for zone, cuts in out.items()}
 
 
 def overlap(first, second):

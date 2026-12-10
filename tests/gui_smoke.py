@@ -30072,7 +30072,40 @@ def automation_finish_part(panel):
           and "Quarto (Compartimento corrente — reboco e pintura)" in said and "só a pintura" in said
           and win.size() == size,
           "papéis={} janela={}→{} dito={!r}".format(by_role, size, win.size(), said[:500]))
-    # (0.686) the architect's profiles: the form exported, a bedroom's profile brought back by «Importar» (said in
+    # (0.687) the joints, seen close: the skirting and the paint on the floor's tiles, under the ceiling's render; in
+    # each corner one butts against the other — no finish in another, no gap
+    floor_m = next((m for m in made if m.stamp["role"] == "floor"), None)
+    ceiling_m = next((m for m in made if m.stamp["role"] == "ceiling"), None)
+    on_walls = [m for m in made if m.stamp["role"] not in ("floor", "ceiling")]
+
+    def box_of(m):
+        return np.asarray(doc.get(m.guid).mesh.bounds(), dtype=float)
+
+    floor_top = box_of(floor_m)[1][2] if floor_m else 0.0
+    ceiling_under = box_of(ceiling_m)[0][2] if ceiling_m else 99.0
+    stands = all(box_of(m)[0][2] >= floor_top - 1e-4 and box_of(m)[1][2] <= ceiling_under + 1e-4 for m in on_walls)
+    inside = []
+    for i, first in enumerate(on_walls):
+        for second in on_walls[i + 1:]:
+            a, b = box_of(first), box_of(second)
+            if ((np.minimum(a[1], b[1]) - np.maximum(a[0], b[0])) > 1e-4).all():
+                inside.append((first.stamp["id"], second.stamp["id"]))
+    butted = len([m for m in on_walls if m.stamp.get("ends")])
+    win.open_view("3d", None)
+    pump(400)
+    vp.set_hidden_elements({m.guid for m in made if m.stamp["role"] == "ceiling"}
+                           | {e.GlobalId for e in doc.ifc.file.by_type("IfcSlab")})
+    vp.view_along(np.array((0.9, 0.75, -0.55)), center=(4.02, 3.52, 0.12), radius=0.55)
+    pump(900)
+    shot("687_remate_esquina.png")
+    vp.set_hidden_elements(set())
+    pump(300)
+    win.open_view("plan", doc.active_storey)
+    pump(300)
+    check("automacao_acabar_remates",
+          floor_top > 0.005 and stands and not inside and butted >= 4 and win.size() == size,
+          "pavimento_acabado={:.4f} sobre_o_pavimento={} uns_nos_outros={} cortados={} janela={}→{}".format(
+              floor_top, stands, inside[:3], butted, size, win.size()))    # (0.686) the architect's profiles: the form exported, a bedroom's profile brought back by «Importar» (said in
     # the panel), applied again — the bedroom on oak boards with a wooden skirting —, then the program's again
     import json as json_
     import tempfile as tempfile_

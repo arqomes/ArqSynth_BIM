@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.687.0 — 2026-12-10
+
+- **AutoFinishing: remates.** O revestimento das paredes passa a **assentar no pavimento acabado** (o rodapé e o
+  azulejo começam em cima do porcelânico, não dentro dele) e a **parar debaixo do acabamento do teto**.
+- **Esquinas interiores**: o acabamento mais fino encosta ao mais grosso — o reboco ao azulejo, a pintura ao
+  reboco; o mesmo acabamento dos dois lados: um encosta ao outro. Só nas alturas em que se encontram (ao lado de
+  um duche com azulejo até ao teto, o canto fica certo por baixo e por cima dos 2,10 m).
+- **Esquinas exteriores** (pilares, nichos): o mais grosso continua por cima da aresta do outro; sem buraco.
+- O remate fica guardado em cada revestimento: quando a parede muda, mantém-se.
+- As áreas e o comprimento do rodapé contam já os remates. Compartimentos acabados antes aparecem
+  desatualizados: «Atualizar os acabamentos» refá-los.
+
 ## 0.686.0 — 2026-12-10
 
 - **AutoFinishing: perfis de acabamento seus, num ficheiro JSON.** Os perfis do programa (instalação sanitária,

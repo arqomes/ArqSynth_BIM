@@ -212,6 +212,33 @@ Campos de um perfil: `chave`, `nome`, `nome_en`, `funcoes` (lista), `pavimento`,
 O formato `arqsynth-automation-config` (configuração da automação) é aceite com as mesmas listas, para um só
 ficheiro poder vir a juntar várias configurações.
 
+### 4.4. Remates — pavimento, teto e esquinas (0.687)
+
+Cada revestimento é um sólido com a espessura da peça e da cama. Sem remate, dois acabamentos que se encontram
+ocupam o mesmo sítio — o azulejo de uma parede dentro do da outra, o rodapé dentro do pavimento. Desde a 0.687:
+
+- **Pavimento / parede**: os acabamentos das paredes **assentam no pavimento acabado** — o que começava no chão
+  começa à cota de cima do pavimento (a sua espessura com a cama); o **rodapé** sobe com ele e mantém a sua
+  altura. As alturas pedidas (azulejo até 2,10 m, lavatório até 1,20 m) continuam medidas do chão do
+  compartimento.
+- **Parede / teto**: os acabamentos das paredes que iam até ao teto **param debaixo do acabamento do teto** (o
+  reboco pintado tem 2 cm; a pintura 0,5 mm).
+- **Esquinas interiores** (as duas faces olham uma para a outra): **o mais fino encosta ao mais grosso** — o
+  reboco pintado encosta ao azulejo, a pintura ao reboco; com a mesma espessura, o seguinte na volta do
+  compartimento encosta ao anterior. O corte é feito **só nas alturas em que os dois se encontram**: uma parede
+  com azulejo até 2,10 m e pintura por cima, ao lado de uma zona de duche com azulejo até ao teto, fica com o
+  canto certo em cada altura (a forma do revestimento leva um degrau).
+- **Esquinas exteriores** (um pilar, um nicho, a volta de uma parede): **o mais grosso continua** por cima da
+  aresta do mais fino, até à face dele; sem buraco no canto.
+- O remate fica **guardado em cada revestimento** (no recorte da face): quando a parede muda e o revestimento a
+  acompanha, o remate mantém-se. Fica também na marca do AutoFinishing (`ends`), e as quantidades contam a área
+  já sem o que encosta (o rodapé de um quarto fica 4 × 1,3 cm mais curto que o perímetro menos a porta).
+- Um compartimento acabado antes da 0.687 aparece **desatualizado** na verificação; «Atualizar os acabamentos»
+  refá-lo com os remates.
+
+Não há perfis de remate (cantoneiras, juntas de dilatação, silicone): o encontro é geométrico. A junta
+pavimento/parede de material elástico, quando especificada, é uma linha de pormenor, não um elemento.
+
 ---
 
 ## 5. Comandos
@@ -249,7 +276,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 Fundação | Perfis, reconhecimento de superfícies por compartimento, motor de zonas | **Testada (0.684.0)** no necessário para o caso sanitário + cozinha. Biblioteca de materiais com as propriedades do pedido §4 e sistemas multicamada além de cama + peça: planeados |
-| 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções. Restantes compartimentos, tetos falsos, editor gráfico de zonas: planeados |
+| 2 Acabamentos interiores | Paredes, pavimentos, tetos, rodapés, desconto de vãos, pré-visualização | **Testada (0.684.0)** nas duas funções; compartimentos correntes (0.685), perfis do arquiteto (0.686), remates das esquinas e do pavimento/teto (0.687). Tetos falsos, editor gráfico de zonas: planeados |
 | 3 Integração funcional | AutoFurnishing, zonas húmidas, cozinhas, louças, regras de equipamento | **Testada (0.684.0)**: base de duche, banheira, lavatório, bancada com os móveis superiores. Sistemas de proteção (impermeabilização): planeados — dependem de sistemas especificados |
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | Planeada (a paginação de cada zona já existe) |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
@@ -300,6 +327,12 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
 
+**0.687.0 — remates: Testado.** Motor (`zones.corners`, `zones.thickness`): pavimento, teto, esquinas
+interiores do mesmo acabamento, azulejo contra reboco por alturas, esquina exterior num compartimento em L; no
+projeto: contas exatas de cada área com os remates (diferença menor que 0,02 m²), nenhum revestimento dentro de
+outro (caixas de cada sólido), o remate mantido quando o revestimento acompanha a parede; janela real com
+captura de perto de uma esquina (`687_remate_esquina.png`).
+
 **0.686.0 — perfis do arquiteto em JSON: Testado.** Importação pelo botão das automações, formulário
 exportado e reimportado igual, perfil do arquiteto para quartos (e um já acabado que passa a ele), chave do
 programa substituída, acabamento próprio do ficheiro nomeado por um perfil, zonas de um perfil próprio
@@ -329,8 +362,9 @@ Na 0.684.0:
   não acabadas (pedido §8).
 - A laje por cima é procurada pela face inferior à cota do teto do compartimento (6 cm de tolerância); um teto
   falso, uma cobertura inclinada ou uma laje desencontrada não são reconhecidos — o teto é dado como «sem reboco».
-- **Esquinas interiores** e **encontro pavimento/parede** não são resolvidos: cada zona é um retângulo na face da
-  sua parede, e as peças de duas paredes encontram-se no canto sem remate.
+- Desde a 0.687 as esquinas e o encontro com o pavimento e o teto têm remate (§4.4). Uma zona que encontra, na
+  mesma esquina, duas zonas de espessura diferente é cortada por alturas; a junta entre as peças de duas paredes
+  (a última fiada cortada) não é desenhada como peça à parte.
 - **Continuidade da paginação** entre zonas da mesma parede e entre compartimentos: cada zona é paginada a partir
   do seu canto (fase 4). Na bancada em L as fiadas coincidem porque as zonas têm a mesma base.
 - **Sistemas multicamada** além de cama + peça (impermeabilização, primário, isolamento) não são criados: dependem

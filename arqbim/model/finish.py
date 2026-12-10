@@ -222,6 +222,7 @@ class Job:
     #                             cuts a zone in two parts: each its share of the rectangle, by what it covers)
     rect: tuple = ()            # (ax, ay, bx, by, z0, z1) over the room's floor: where it is, to compare
     coat: tuple = None          # (0.685) the wall's or the slab's own layer under it ((category, name), None: not known)
+    ends: tuple = ()            # (0.687) its ends at the room's corners: ((end, depth, z0, z1), …) — face_region
 
 
 def _flat_area(outline, holes):
@@ -244,7 +245,12 @@ def plan(found, profile):
     is (its openings taken off). A zone the face leaves nothing of (all of it an opening) makes no job."""
     info = found.info
     level = float(info["level"])
-    zones = zn.room_zones(profile, found.stretches, found.things)
+    ceiling = None
+    if profile.ceiling:                                 # (0.687: the walls stop under the ceiling's finish as laid)
+        ceiling = _on_coat(profile, zn.Zone(pf.CEILING, zn.ROOM, profile.ceiling), found.ceiling_coat).finish
+    zones = zn.room_zones(profile, found.stretches, found.things, ceiling)
+    joints = zn.corners(zones, found.stretches, Polygon(info["outline"]).exterior.is_ccw is not False,
+                        lambda z: zn.thickness(_on_coat(profile, z, found.coats.get(z.stretch)).finish))   # (as laid)
     by_index = {s.index: s for s in found.stretches}
     jobs = []
     for zone in zones:
@@ -267,32 +273,44 @@ def plan(found, profile):
         a = np.array((ax, ay, level + zone.z0))
         b = np.array((bx, by, level + zone.z0))
         along = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
-        parts = [(o, h, _flat_area(o, h)) for o, h in face_region.clip_to_stretch(outline, holes, a, b, zone.height)]
+        ends = tuple((end, depth, c0 - zone.z0, c1 - zone.z0) for end, depth, c0, c1 in joints.get(zone, ()))
+        parts = [(o, h, _flat_area(o, h))
+                 for o, h in face_region.clip_to_stretch(outline, holes, a, b, zone.height, ends)]
         parts = [q for q in parts if q[2] >= MIN_AREA]
         laid = sum(q[2] for q in parts)
         for part_outline, part_holes, net in parts:
             pa, pb = a, b
             if len(parts) > 1:                              # (an opening from the floor up cut it in two: each part
                 us = (np.asarray(part_outline, dtype=float) - a) @ along      # its own stretch, to follow by itself)
-                pa, pb = a + along * float(us.min()), a + along * float(us.max())
+                lo, hi = float(us.min()), float(us.max())
+                reach = {e: max([abs(q[1]) for q in ends if q[0] == e] + [0.0]) + 0.005 for e in "ab"}
+                pa = a if lo <= reach["a"] else a + along * lo  # (the part at a corner: its end the stretch's, its
+                pb = b if float(np.linalg.norm(b - a)) - hi <= reach["b"] else a + along * hi    # joint kept)
             frame = tl.face_frame(part_outline)
             c = Polygon(tl.to_plane(part_outline, frame)).representative_point()
             point = tl.to_space([(c.x, c.y)], frame)[0]
             width = float(np.linalg.norm(pb - pa))
+            here = tuple(q for q in ends if (q[0] == "a" and pa is a) or (q[0] == "b" and pb is b))
             mid = (pa + pb) / 2.0
             ident = "{}:{}:{:.2f},{:.2f}:{:.2f}:{:.2f}-{:.2f}".format(zone.role, zone.rule, mid[0], mid[1], width,
                                                                       zone.z0, zone.z1)
+            if ends:                                    # (0.687: its corners' joints — another joint, another one)
+                ident += ":" + ",".join("{}{:+.3f}@{:.2f}-{:.2f}".format(*q) for q in ends)
             jobs.append(Job(laid_zone, ident, part_outline, part_holes, np.asarray(normal, dtype=float), stretch.host,
                             point, (pa, pb, float(zone.height)), net, zone.gross * net / laid,
                             (round(float(pa[0]), 3), round(float(pa[1]), 3), round(float(pb[0]), 3),
-                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat))
+                             round(float(pb[1]), 3), round(zone.z0, 3), round(zone.z1, 3)), coat, here))
     return jobs, zones
 
 
 def _stamp(room, profile, job):
-    return json.dumps({"room": room, "profile": profile.key, "role": job.zone.role, "rule": job.zone.rule,
-                       "id": job.ident, "finish": job.zone.finish, "sources": list(job.zone.sources),
-                       "gross": round(job.gross, 4), "rect": list(job.rect)}, sort_keys=True)
+    data = {"room": room, "profile": profile.key, "role": job.zone.role, "rule": job.zone.rule, "id": job.ident,
+            "finish": job.zone.finish, "sources": list(job.zone.sources), "gross": round(job.gross, 4),
+            "rect": list(job.rect)}
+    if job.ends:                                        # (0.687: its joints at the room's corners)
+        data["ends"] = [[end, round(float(d), 5), round(float(c0), 4), round(float(c1), 4)]
+                        for end, d, c0, c1 in job.ends]
+    return json.dumps(data, sort_keys=True)
 
 
 @dataclass
@@ -385,7 +403,7 @@ def apply(doc, changes, label):
                 e = ifc.add_tiled_covering(frame, face, job.zone.finish, name, None, job.host or change.room, language,
                                            storey=ifc.space_storey(change.room))
                 if job.host:
-                    ifc.remember_face(e.GlobalId, job.host, job.point, job.normal, job.stretch)
+                    ifc.remember_face(e.GlobalId, job.host, job.point, job.normal, job.stretch, job.ends)
                 ifc.cover_space(e.GlobalId, change.room)
                 ifc._set_params(e, {STAMP: _stamp(change.room, change.profile, job)})
                 made.append(e.GlobalId)

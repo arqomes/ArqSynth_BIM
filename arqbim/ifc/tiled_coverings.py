@@ -149,10 +149,11 @@ class TiledCoveringMixin:
                 k += len(v)
         return face_region.face_at(np.vstack(verts), np.vstack(tris), point, normal, reach)
 
-    def remember_face(self, guid, host, point, normal, stretch=None):
+    def remember_face(self, guid, host, point, normal, stretch=None, ends=()):
         """(0.564) The face a Revestimento was laid on, kept in its host's own coordinates (so that it follows it):
         Origem, FacePonto, FaceNormal; (0.567) `stretch` (a, b, height): only that stretch of it (a room's) —
-        Recorte."""
+        Recorte; (0.687) `ends`: how its ends are cut or carried on at the room's corners (face_region
+        .clip_to_stretch), kept with it, so that following its wall keeps them."""
         e, _ = self._require(guid, KIND)
         h = self.by_guid(host)
         m = self._placement_si(h)
@@ -165,6 +166,8 @@ class TiledCoveringMixin:
             a, b, height = stretch
             la, lb = (inv @ np.append(np.asarray(q, float), 1.0) for q in (a, b))
             changes["Recorte"] = "{:.6f},{:.6f},{:.6f};{:.6f},{:.6f},{:.6f};{:.6f}".format(*la[:3], *lb[:3], height)
+            if ends:
+                changes["Recorte"] += ";" + "|".join("{}:{:.5f}:{:.4f}:{:.4f}".format(*q) for q in ends)
         self._set_params(e, changes)
         if h.is_a("IfcElement") and not h.is_a("IfcCovering"):
             self._cover(e, h)                             # (IfcRelCoversBldgElements: the host knows it)
@@ -477,9 +480,13 @@ class TiledCoveringMixin:
             outline, holes = found[0], found[1]
             if p.get("Recorte"):                          # (0.567) a room's stretch of the face only
                 from ..core import face_region
-                qa, qb, height = p["Recorte"].split(";")
+                qa, qb, height, *more = p["Recorte"].split(";")
                 a, b = ((m @ np.append([float(v) for v in q.split(",")], 1.0))[:3] for q in (qa, qb))
-                parts = face_region.clip_to_stretch(outline, holes, a, b, float(height))
+                ends = []
+                for q in (more[0].split("|") if more and more[0] else ()):     # (0.687: its corners' joints)
+                    end, depth, c0, c1 = q.split(":")
+                    ends.append((end, float(depth), float(c0), float(c1)))
+                parts = face_region.clip_to_stretch(outline, holes, a, b, float(height), ends)
                 if not parts:
                     continue
                 outline, holes = max(parts, key=lambda q: Polygon(tl.to_plane(q[0], tl.face_frame(q[0]))).area)
