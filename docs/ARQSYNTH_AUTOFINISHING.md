@@ -288,6 +288,26 @@ as zonas do equipamento, ou a chave de uma zona do perfil.
 - Um compartimento acabado antes da 0.689 aparece desatualizado onde a camada passa a ir; «Atualizar os
   acabamentos» refá-lo.
 
+### 4.7. Plantas de acabamentos e mapa de acabamentos (0.690)
+
+A automação **«Plantas de acabamentos»** (grupo AutoFinishing; comando `doc.finish.plans`) faz, para cada piso
+com compartimentos acabados pela automação:
+
+- **A planta de acabamentos numa folha** («Acabamentos — Térreo»): a planta do piso como sai no papel, cada
+  compartimento acabado **pintado pela cor do seu pavimento**, a etiqueta de cada um com a área e os seus
+  **códigos**, e a **legenda dos pavimentos** ao lado. É uma vista de pormenor própria («Planta de acabamentos —
+  Térreo», 1:100), que aparece no painel Projeto e se pode mudar de escala ou de folha como as outras.
+- **O mapa de acabamentos noutra folha**: uma linha por código — onde vai, o acabamento, a espessura (peça e
+  cama), os compartimentos e a área assente — com a nota de que os acabamentos são recomendações do perfil.
+
+**Os códigos**, como nas plantas de acabamentos portuguesas: **P** pavimento, **Rd** rodapé, **R** paredes (as
+zonas do equipamento incluídas), **T** teto, numerados no projeto inteiro (P1, P2…) — o mesmo acabamento tem o mesmo
+código em todos os pisos e no mapa. Um acabamento mudado à mão pelo arquiteto entra com o seu código.
+
+Correr outra vez **não duplica** as folhas nem as plantas: põe o retângulo de cada planta em dia (o edifício
+cresceu) e, se nada mudou, não gasta um passo de desfazer. Os desenhos são refeitos a partir do modelo sempre que
+a folha é desenhada: acabar ou mudar um compartimento aparece na folha sem correr de novo.
+
 O programa não escolhe **que** sistema de impermeabilização se usa (membrana líquida, tela, banda nas esquinas)
 nem lhe dá propriedades: põe o material que o perfil nomeia, com a espessura que o perfil diz.
 
@@ -335,7 +355,7 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | 4 Paginação | Continuidade entre zonas e entre compartimentos, origem comum, otimização | **Testada (0.688.0)**: uma grelha por parede, fiadas do pavimento acabado, uma grelha de pavimento por piso. Otimização (centrar em eixos, portas): planeada |
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
 | 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Planeada (as quantidades geométricas existem) |
-| 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | Planeada |
+| 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | **Plantas e mapa de acabamentos: testados (0.690.0)** (folha por piso, códigos P/Rd/R/T, legenda, mapa). Alçados interiores, cotagem das zonas: planeados |
 | 8 Integração avançada | AutoFluxos, adaptador CAD, exportação BIM verificada, IA opcional, atualização ao vivo | Planeada |
 
 ---
@@ -380,6 +400,14 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.690.0 — plantas e mapa de acabamentos: Testado.** No projeto: códigos por sítio (um por acabamento onde
+vai, P1 o pavimento), a planta com o compartimento pintado pela cor do pavimento (a área pintada igual à do
+compartimento), a legenda e a etiqueta com os códigos, a planta pintada no papel; o mapa pela ordem P, Rd, R, T
+com a espessura e a área assente; as duas folhas num passo de desfazer, a planta guardada como vista de pormenor
+que ainda pinta depois de recortada, outra vez sem folhas a mais nem passo de desfazer, desfazer tira tudo; sem
+nada acabado, dito; janela real com as duas folhas abertas (`690_planta_de_acabamentos.png`,
+`690_mapa_de_acabamentos.png`).
 
 **0.689.0 — camadas por baixo do acabamento: Testado.** No projeto: a tela só no pavimento e na zona de duche
 de uma casa de banho (não nas outras paredes nem no teto), primeira camada de material do revestimento,
@@ -451,4 +479,8 @@ Na 0.684.0:
 - **Cola e betume** por um valor genérico; tinta sem rendimento = indeterminada; sem margem de quebras nem
   embalagens.
 - **Modo conceptual** (perfil atribuído na aba Concepção): planeado (§8).
+- **Plantas de acabamentos** (0.690): só nas folhas (papel, PDF, imagem) — na vista de planta do ecrã não há o
+  modo «acabamentos». A cor é a do pavimento; as paredes e o teto vão por código. Sem alçados interiores. Os
+  acabamentos não são escritos nas propriedades do compartimento no IFC (`Pset_SpaceCoveringRequirements`): estão
+  em cada revestimento.
 - Os acabamentos do perfil são **recomendações configuráveis**, não exigências legais (decisão A16).

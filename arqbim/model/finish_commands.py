@@ -430,6 +430,47 @@ def _quantities(doc, p, context):
             "coverings": sum(r["coverings"] for r in total_rows), "notes": notes}
 
 
+# ---------------------------------------------------------------- the finish plans (0.690)
+
+@command("doc.finish.plans", ("Plantas de acabamentos", "Finish plans"), "finishing",
+         params={"storeys": _GUIDS, "paper": {"type": "string", "default": "A3", "maxLength": 8},
+                 "template": {"type": "string", "default": "full", "maxLength": 20}})
+def _plans_sheets(doc, p, context):
+    """The finish plan of each storey with rooms AutoFinishing finished (the storeys given, or all) — the plan with
+    the rooms filled by their floor's finish, each room's codes (P floor, Rd skirting, R walls, T ceiling), the
+    floors' legend — on a sheet of its own, and the finishes schedule (a row a code: the finish and its
+    thickness, the rooms, the area laid) on another. A sheet already there is not made again; a plan already made
+    gets its rectangle brought up to date. One undo step. Fails when no room was finished."""
+    from . import finish_plans
+    from . import sheets as sheets_model
+    if p["paper"] not in sheets_model.PAPERS:
+        raise CommandError("invalid_params", "paper must be one of: {}".format(", ".join(sheets_model.PAPERS)))
+    if p["template"] not in sheets_model.TEMPLATES:
+        raise CommandError("invalid_params", "template must be one of: {}".format(", ".join(sheets_model.TEMPLATES)))
+    there = finish.existing(doc)
+    finished = {doc.ifc.space_storey(room) for room in there}
+    wanted = set(p.get("storeys") or ())
+    storeys = [(g, n) for g, n, _z in sorted(doc.storeys(), key=lambda s: s[2])
+               if g in finished and (not wanted or g in wanted)]
+    if not storeys:
+        raise CommandError("precondition", t("finish.plan.none"))
+    made = finish_plans.make(doc, storeys, p["paper"], p["template"])
+    table = finish_plans.codes(doc, there)
+    per_room = finish_plans.room_codes(doc, there, table)
+    names = {}
+    for room in there:
+        info = doc.ifc.space_info(room) or {}
+        names[room] = info.get("name") or "?"
+    rows = []
+    for (g, key), code in sorted(table.items(), key=lambda kv: (finish_plans.GROUPS.index(kv[0][0]),
+                                                                int(kv[1][len(kv[0][0]):]))):
+        rooms = sorted({names[r] for r, groups in per_room.items() if code in groups.get(g, ())})
+        rows.append({"code": code, "group": g, "finish": key, "finish_name": finish.finish_name(key),
+                     "rooms": rooms})
+    return dict(made, storeys=[n for _g, n in storeys], codes=rows,
+                rooms={names.get(r, "?"): finish_plans.tag_words(groups) for r, groups in per_room.items()})
+
+
 # ---------------------------------------------------------------- clear
 
 @command("doc.finish.clear", ("Tirar os acabamentos automáticos", "Remove the automatic finishes"), "finishing",

@@ -30013,6 +30013,37 @@ def automation_finish_part(panel):
           "1 em dia" in checked and "Azulejo 30 × 60" in counted and "rendimento" in counted
           and doc.undo_mark() == steps,
           "verificação={!r} quantidades={!r}".format(checked[:200], counted[:400]))
+    # (0.690) the finish plans: a sheet with the storey's plan — the room by its floor's colour, its codes, the
+    # legend — and one with the finishes schedule; run again, no sheet twice
+    sheets_690 = len(doc.sheets)
+    panel.choose("native:plantas_acabamentos")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    told_690 = panel.result.toPlainText()
+    new_690 = doc.sheets[sheets_690:]
+    plan_690 = next((d for d in doc.details if tuple(d.parent)[0] == "finishes"), None)
+    from arqbim.model import drawings as drawings_690
+    drawn_690 = drawings_690.of_view(doc, "detail", plan_690.uid, "") if plan_690 is not None else None
+    if new_690:
+        win.open_sheet(len(doc.sheets) - 2)
+        pump(1500)
+    shot("690_planta_de_acabamentos.png")
+    if new_690:
+        win.open_sheet(len(doc.sheets) - 1)
+        pump(1200)
+    shot("690_mapa_de_acabamentos.png")
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    check("automacao_plantas_de_acabamentos",
+          [s.name for s in new_690] == ["Acabamentos — Térreo", "Mapa de acabamentos"] and plan_690 is not None
+          and drawn_690 is not None and len(drawn_690.finish_fills) == 1 and "P1" in told_690
+          and len(doc.sheets) == sheets_690 + 2 and win.size() == size,
+          "folhas={} planta={} pintados={} dito={!r}".format(
+              [s.name for s in new_690], getattr(plan_690, "name", None),
+              len(getattr(drawn_690, "finish_fills", ()) or ()), told_690[:300]))
+    win.open_view("plan", doc.active_storey)
+    pump(400)
     while doc.undo_mark() > mark:
         win.act_undo.trigger()
         pump(250)

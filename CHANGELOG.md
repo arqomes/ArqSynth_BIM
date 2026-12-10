@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.690.0 — 2026-12-10
+
+- **AutoFinishing: plantas de acabamentos.** Na aba Automação, **AutoFinishing ▸ Plantas de acabamentos** faz,
+  para cada piso com compartimentos acabados, uma folha com a **planta de acabamentos**: cada compartimento
+  pintado pela cor do seu pavimento, com os seus **códigos** por baixo da área (P pavimento, Rd rodapé, R paredes,
+  T teto) e a **legenda** dos pavimentos.
+- E uma folha com o **mapa de acabamentos**: cada código com o acabamento, a espessura, os compartimentos onde vai
+  e a área assente.
+- Correr outra vez não duplica as folhas. A planta é uma vista de pormenor própria (no painel Projeto), que se pode
+  pôr noutra folha ou mudar de escala.
+
 ## 0.689.0 — 2026-12-10
 
 - **AutoFinishing: impermeabilização e outras camadas.** Um perfil passa a poder dizer o que vai **por baixo**

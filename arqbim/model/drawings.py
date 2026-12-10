@@ -1229,6 +1229,10 @@ def crop(drawing, rect):
     inside = lambda p: rect[0] - 1e-6 <= p[0] <= rect[2] + 1e-6 and rect[1] - 1e-6 <= p[1] <= rect[3] + 1e-6  # noqa
     drawing.slopes = [s for s in getattr(drawing, "slopes", ()) if inside(s[0])]               # (0.136)
     drawing.escape = [e for e in getattr(drawing, "escape", ()) if inside(e[0][0])]             # (0.624)
+    if getattr(drawing, "finish_fills", None):                                                  # (0.690)
+        drawing.finish_fills = [(colour, [(r, [h for h in (clip(x) for x in holes) if h is not None])
+                                          for r, holes in ((clip(o), hs) for o, hs in parts) if r is not None])
+                                for colour, parts in drawing.finish_fills]
     drawing.pipe_sizes = [s for s in getattr(drawing, "pipe_sizes", ()) if inside(s[0])]        # (0.635)
     drawing.zones = [r for r in (clip(ring) for ring in getattr(drawing, "zones", ())) if r is not None]   # (0.140)
     drawing.points = [q for q in getattr(drawing, "points", ()) if inside(q[1][:2])]           # (0.143)
@@ -1464,6 +1468,12 @@ def of_view(doc, kind, ref, title):
     if kind == "rebar_details":                                     # (the project's typical details, 0.237)
         from .rebar_details import details_drawing
         return details_drawing(doc, title)
+    if kind == "finishes":                                          # (0.690: a storey's finish plan)
+        from .finish_plans import finish_plan
+        return finish_plan(doc, ref, title)
+    if kind == "finish_map":                                        # (0.690: the finishes schedule)
+        from .finish_plans import schedule
+        return schedule(doc, title or None)
     if kind == "openings":                                          # (the project's mapa de vãos, 0.293)
         from .openings_map import openings_map
         return openings_map(doc, title)

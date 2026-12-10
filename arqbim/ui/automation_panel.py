@@ -243,6 +243,14 @@ def finish_lines(step_run):
                            mm=_number(row["thickness"] * 1000.0, 1), area=_number(row["area"], 2)))
         if "generic_figures" in (d.get("notes") or ()):
             lines.append(t("auto.data.finish_q_generic"))
+    elif step_run.command == "doc.finish.plans":            # (0.690) the sheets made, and the codes
+        if d.get("sheets"):
+            lines.append(t("auto.data.finish_plans", n=len(d["sheets"]), names=", ".join(d["sheets"])))
+        else:
+            lines.append(t("auto.data.finish_plans_same", n=len(d.get("storeys") or ())))
+        for row in d.get("codes") or ():
+            lines.append(t("auto.data.finish_plans_codes", code=row["code"], finish=row["finish_name"],
+                           rooms=", ".join(row["rooms"])))
     return lines
 
 

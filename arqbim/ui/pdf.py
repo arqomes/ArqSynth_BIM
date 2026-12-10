@@ -83,6 +83,8 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         painter.drawLines([QtCore.QLineF(a[0], a[1], b[0], b[1]) for a, b in seg])
     if getattr(drawing, "slope_fills", None):         # the terrains coloured by slope, under all (0.201)
         _slope_fills(painter, drawing.slope_fills, to_page)
+    if getattr(drawing, "finish_fills", None):        # (0.690) the rooms by their floor's finish, under all
+        _finish_fills(painter, drawing.finish_fills, to_page)
     # the terrain's contour lines (0.155): thin, the major ones (every fifth) thicker, in a soft earth colour
     for segs, major, _h in getattr(drawing, "contours", ()):
         seg = to_page(segs)
@@ -218,6 +220,10 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
     if getattr(drawing, "phase_legend", None):        # (0.607) the phases' colours: outside its lower right corner
         right, low = to_page(np.array((hi[0], lo[1]))), 6.0 * dpmm
         _phase_legend(painter, (right[0] + low, right[1]), dpmm, drawing.phase_legend)
+    if getattr(drawing, "finish_legend", None):       # (0.690) the floors' colours: outside its lower right corner
+        right, low = to_page(np.array((hi[0], lo[1]))), 6.0 * dpmm
+        title, rows = drawing.finish_legend
+        _colour_legend(painter, (right[0] + low, right[1]), dpmm, title, rows, width=LEGEND_W + 30.0)
     if label:
         bottom = cy + (hi[1] - lo[1]) * 1000.0 / scale / 2
         if getattr(drawing, "marks", None):           # (under the heads of the marks at its bottom, 0.121)
@@ -547,6 +553,23 @@ def _slope_fills(painter, fills, to_page):
                 path.addPolygon(_polygon(to_page(ring)))
                 path.closeSubpath()
         painter.fillPath(path, colour)
+
+
+FINISH_ALPHA = 110                    # (0.690) a finish plan's floor colours: light enough for its lines and tags
+
+
+def _finish_fills(painter, fills, to_page):
+    """(0.690) A finish plan's rooms, each filled with its floor's colour (no outline): [(colour, [(outline, holes)])]."""
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    for colour, parts in fills:
+        fill = QtGui.QColor(colour)
+        fill.setAlpha(FINISH_ALPHA)
+        path = QtGui.QPainterPath()                        # (odd-even: the holes stay open)
+        for outline, holes in parts:
+            for ring in [outline] + list(holes):
+                path.addPolygon(_polygon(to_page(ring)))
+                path.closeSubpath()
+        painter.fillPath(path, fill)
 
 
 def slope_band_texts():

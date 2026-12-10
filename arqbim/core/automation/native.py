@@ -264,6 +264,17 @@ _FLOWS = (
       "yield. It changes nothing."),
      "finishing", {"where": _WHERE},
      _by_where("quantidades", "doc.finish.quantities", {})),
+    ("plantas_acabamentos", ("Plantas de acabamentos", "Finish plans"),
+     ("Faz, para cada piso com compartimentos acabados pela automação, a planta de acabamentos numa folha: os "
+      "compartimentos pintados pela cor do pavimento, os códigos de cada um (P pavimento, Rd rodapé, R paredes, "
+      "T teto) e a legenda; e o mapa de acabamentos noutra folha (cada código com o acabamento, a espessura, "
+      "os compartimentos e a área). Correr outra vez não duplica as folhas: põe as plantas em dia.",
+      "Makes, for each storey with rooms finished by the automation, the finish plan on a sheet: the rooms "
+      "coloured by their floor, each one's codes (P floor, Rd skirting, R walls, T ceiling) and the legend; and the "
+      "finishes schedule on another sheet (each code with its finish, thickness, rooms and area). Run "
+      "again, the sheets are not doubled: the plans are brought up to date."),
+     "finishing", {"scope": _SCOPE},
+     _by_scope("plantas_acabamentos", "doc.finish.plans", {})),
     ("tirar_acabamentos", ("Tirar os acabamentos automáticos", "Remove the automatic finishes"),
      ("Tira os revestimentos que a automação aplicou. Os que alterou à mão ou trancou ficam.",
       "Takes away the finishes the automation applied. Those you changed by hand or locked stay."),

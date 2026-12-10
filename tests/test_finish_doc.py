@@ -667,8 +667,8 @@ class Automations(unittest.TestCase):
         from arqbim.core.automation import native
         keys = [f.uid.split("-", 1)[-1] for f in native.all_flows() if f.category == "finishing"]
         self.assertEqual(keys, ["acabar", "atualizar_acabamentos", "verificar_acabamentos",
-                                "quantidades_acabamentos", "tirar_acabamentos", "trancar_acabamentos",
-                                "destrancar_acabamentos"])
+                                "quantidades_acabamentos", "plantas_acabamentos", "tirar_acabamentos",
+                                "trancar_acabamentos", "destrancar_acabamentos"])     # (0.690: the finish plans)
 
 class Joints(unittest.TestCase):
     """0.687 — the joints as built: no two finishes take the same room — the walls' on the floor's, under the
