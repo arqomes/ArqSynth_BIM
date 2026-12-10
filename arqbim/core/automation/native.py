@@ -70,9 +70,20 @@ _FIN_WALLS = {"type": "string", "enum": ["profile", "height", "ceiling", "wet"],
                          "ceiling": ("Revestidas até ao teto", "Finished to the ceiling"),
                          "wet": ("Só nas zonas húmidas", "In the wet zones only")}}
 _FIN_HEIGHT = {"type": "number", "default": 2.10, "minimum": 0.3, "maximum": 6.0,
-               "title": ("Altura do revestimento (m)", "Height of the wall finish (m)")}
+               "title": ("Altura (m)", "Height (m)"),
+               "help": ("Altura do revestimento das paredes, quando revestidas até uma altura",
+                        "Height of the walls' finish, when finished up to a height")}
+_FIN_PROFILE = {"type": "string", "default": "", "maxLength": 60,
+                "title": ("Perfil", "Profile"),
+                "help": ("Vazio: cada compartimento com o perfil da sua função. Uma chave (por exemplo "
+                         "«is_residencial», ou a de um perfil seu): esse perfil nos compartimentos escolhidos, que o "
+                         "guardam. «none»: de volta ao da função.",
+                         "Empty: each room with its use's profile. A key (for instance «is_residencial», or one of "
+                         "your own): that profile in the rooms chosen, which keep it. «none»: back to the use's.")}
 _FIN_BEHIND = {"type": "boolean", "default": False,
-               "title": ("Revestir por trás dos móveis", "Finish behind the units")}
+               "title": ("Atrás dos móveis", "Behind units"),
+               "help": ("Revestir também por trás dos móveis encastrados e do frigorífico",
+                        "Finish behind the fitted units and the fridge too")}
 _FIN_ABOUT = (" Os valores são predefinições do projeto, não exigências legais nem garantia de desempenho.",
               " The values are the project's defaults, not legal requirements nor a guarantee of performance.")
 
@@ -219,9 +230,11 @@ _FLOWS = (
       "of no use given) get a floor, a skirting and a render with white paint — the paint only where the wall has "
       "a render in its own layers. Rooms of a specialised use (laundries, garages, plant rooms, healthcare…) are "
       "said, not finished." + _FIN_ABOUT[1]),
-     "finishing", {"where": _WHERE, "walls": _FIN_WALLS, "height": _FIN_HEIGHT, "behind": _FIN_BEHIND},
+     "finishing", {"where": _WHERE, "walls": _FIN_WALLS, "height": _FIN_HEIGHT, "behind": _FIN_BEHIND,
+                   "profile": _FIN_PROFILE},
      _by_where("acabar", "doc.finish.rooms",
-               {"mode": {"$input": "walls"}, "wall_height": {"$input": "height"}, "behind": {"$input": "behind"}})),
+               {"mode": {"$input": "walls"}, "wall_height": {"$input": "height"}, "behind": {"$input": "behind"},
+                "profile": {"$input": "profile"}})),
     ("atualizar_acabamentos", ("Atualizar os acabamentos", "Update the finishes"),
      ("Refaz os acabamentos dos compartimentos já acabados, cada um com o perfil e as opções com que foi acabado: "
       "só as zonas que mudaram (a base de duche mudou de sítio, a bancada cresceu) são refeitas; as outras ficam o "
@@ -348,8 +361,9 @@ def _make(entry, lang):
     shown = {}
     for name_in, prop in inputs.items():                # (the inputs' titles and labels, in the language asked)
         prop = dict(prop)
-        if isinstance(prop.get("title"), tuple):
-            prop["title"] = prop["title"][k]
+        for words in ("title", "help"):                  # (0.686: help — said when the mouse rests on it)
+            if isinstance(prop.get(words), tuple):
+                prop[words] = prop[words][k]
         if isinstance(prop.get("labels"), dict):
             prop["labels"] = {v: (words[k] if isinstance(words, tuple) else words)
                               for v, words in prop["labels"].items()}

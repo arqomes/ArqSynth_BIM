@@ -11,6 +11,7 @@ there. A group with no automation in it is not shown — nothing here is a butto
 The panel knows the window only through four hooks (set by it; the tests set their own): doc(), context(),
 message(text, warning) and after_run(run)."""
 
+import json
 import os
 import time
 
@@ -238,6 +239,29 @@ def finish_lines(step_run):
     return lines
 
 
+def finish_import_words(path):
+    """(0.686) A profiles file taken into the suite, in words: what was taken; or why nothing was (each error where
+    it is in the file)."""
+    from ..core.finish import library as fl
+    try:
+        took = fl.import_file(path)
+    except fl.ProfilesError as exc:
+        errors = exc.errors
+        lines = [t("finish.profiles.refused", n=len(errors))] + ["  · " + e for e in errors[:40]]
+        if len(errors) > 40:
+            lines.append("  …")
+        return "\n".join(lines)
+    except OSError as exc:
+        return t("finish.profiles.not_read", why=str(exc))
+    lines = [t("finish.profiles.taken", n=len(took["profiles"]), k=len(took["finishes"]))]
+    profiles = fl.all_profiles()
+    for key in took["profiles"]:
+        p = profiles.get(key)
+        if p is not None:
+            lines.append("  · {} — {}".format(p.names[0 if lang() == "pt" else 1], ", ".join(p.uses) or "?"))
+    return "\n".join(lines)
+
+
 def option_words(option, current):
     """(0.681) One of a room's arrangements in a line: where its pieces stand, what it leaves out, its score."""
     where = "; ".join("{}: {}".format(w["name"], w["at"]) for w in option["where"][:OPTION_PIECES])
@@ -447,6 +471,9 @@ class AutomationPanel(QtWidgets.QDockWidget):
         more.addSeparator()
         self.act_import = more.addAction(t("auto.import"), self.import_file)
         self.act_export = more.addAction(t("auto.export"), self.export_chosen)
+        more.addSeparator()                                 # (0.686) the architect's finish profiles
+        self.act_finish_form = more.addAction(t("finish.profiles.export"), self.export_finish_form)
+        self.act_finish_reset = more.addAction(t("finish.profiles.reset"), self.reset_finish_profiles)
         more.addSeparator()
         self.act_history = more.addAction(t("auto.history"), self.show_history)
         self.more_button.setMenu(more)
@@ -644,6 +671,8 @@ class AutomationPanel(QtWidgets.QDockWidget):
             widget, value = made
             self._editors[name] = value
             title = prop.get("title") or name
+            if prop.get("help"):                        # (0.686: a short title, what it takes in its tip)
+                widget.setToolTip(str(prop["help"]))
             self.inputs.addRow(str(title) + ":", widget)
         self.inputs_host.setVisible(bool(self._editors))
         self._show_where()
@@ -902,8 +931,40 @@ class AutomationPanel(QtWidgets.QDockWidget):
     def import_file(self, path=None):
         if path is None:
             path, _ = QtWidgets.QFileDialog.getOpenFileName(self, t("auto.import"), "", t("auto.file_filter"))
+        if not path:
+            return
+        from ..core.finish import library as fl
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            data = None
+        if fl.kind_of(data) == "finish":                    # (0.686) a profiles file: said in the result, not a box
+            self.result.setPlainText(finish_import_words(path))
+            return
+        self.reload(self._guard(library.import_from, path))
+
+    def export_finish_form(self, path=None):
+        """(0.686) The finish profiles as they are now, with every value they may name, to fill in (by hand, or by
+        an AI) and bring back with «Importar»."""
+        from ..core.finish import library as fl
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, t("finish.profiles.export"), fl.FILE,
+                                                            t("auto.file_filter"))
         if path:
-            self.reload(self._guard(library.import_from, path))
+            try:
+                fl.export_template(path)
+                self.result.setPlainText(t("finish.profiles.exported", path=path))
+            except OSError as exc:
+                self.result.setPlainText(t("finish.profiles.not_written", why=str(exc)))
+
+    def reset_finish_profiles(self, ask=True):
+        from ..core.finish import library as fl
+        if ask and QtWidgets.QMessageBox.question(self, t("finish.profiles.reset"), t("finish.profiles.confirm_reset")) \
+                != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+        gone = fl.remove()
+        self.result.setPlainText(t("finish.profiles.removed", n=len(gone)))
 
     def export_chosen(self, path=None):
         key = self.current()

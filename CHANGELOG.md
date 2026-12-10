@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.686.0 — 2026-12-10
+
+- **AutoFinishing: perfis de acabamento seus, num ficheiro JSON.** Os perfis do programa (instalação sanitária,
+  cozinha, compartimento corrente) passam a ser um ponto de partida: na aba Automação, **Mais ▸ Exportar perfis
+  de acabamento (formulário)** escreve um ficheiro com todos os perfis e, numa secção «_valores», a lista de tudo
+  o que pode nomear — acabamentos, funções dos compartimentos, peças de equipamento, materiais.
+- **Preencha-o à mão, ou dê-o a uma IA** com o que quer («quartos com soalho de carvalho e rodapé de madeira;
+  lavandarias com azulejo até 1,50 m; garagens com microcimento») e traga-o de volta com **Mais ▸ Importar** — o
+  mesmo botão das automações, que reconhece o ficheiro.
+- **Cada erro é dito com o sítio exato** (por exemplo «perfis[2].pavimento: acabamento desconhecido») e, havendo
+  um erro, **nada do ficheiro é aceite**. Os campos estão em português: pavimento, paredes, teto, rodape,
+  reboco, zonas…
+- Os perfis ficam guardados para **todos os projetos**. Um perfil seu para uma função passa a ser o dessa função —
+  e os compartimentos já acabados passam a ele na próxima execução («Verificar os acabamentos» avisa entretanto).
+  Pode também trazer **acabamentos seus** no mesmo ficheiro.
+- **Campo «Perfil»** em «Aplicar acabamentos»: dá um perfil a compartimentos escolhidos, mesmo de outra função
+  (uma lavandaria com o da instalação sanitária). O compartimento guarda-o; «none» volta ao da função.
+- **Mais ▸ Repor os perfis de acabamento do programa** tira os seus.
+- Os campos da automação têm agora títulos curtos e uma dica ao parar o rato (o painel ficava espremido).
+- Exemplo pronto: `docs/exemplos/perfis_acabamento_exemplo.json` (quarto com soalho, lavandaria, garagem).
+
 ## 0.685.0 — 2026-12-10
 
 - **AutoFinishing: os outros compartimentos — reboco e pintura branca.** «Aplicar acabamentos» passa a acabar

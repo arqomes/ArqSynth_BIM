@@ -8,6 +8,7 @@ None asks anything, opens a window or writes a file. Run again, `doc.finish.room
 is there as asked stays the element it is; what the architect locked, or gave another finish, stays his."""
 
 from ..core import covering_finishes as cf
+from ..core.finish import library as fl
 from ..core.finish import profiles as pf
 from ..core.finish import zones as zn
 from ..i18n import lang, t
@@ -20,7 +21,8 @@ _FINISH = {"type": "string", "maxLength": 60}
 _OPTIONS = {"mode": {"type": "string", "enum": ["profile"] + list(pf.WALL_MODES), "default": "profile"},
             "wall_height": {"type": "number", "minimum": 0.3, "maximum": 6.0},
             "floor": _FINISH, "walls": _FINISH, "above": _FINISH, "ceiling": _FINISH, "skirting": _FINISH,
-            "splash": _FINISH, "behind": {"type": "boolean"}}
+            "splash": _FINISH, "render": _FINISH, "behind": {"type": "boolean"},
+            "profile": {"type": "string", "maxLength": 60}}
 ISSUES_MOST = 40
 SHARED_MOST = 0.01              # m²: two zones sharing more than this are over each other
 
@@ -42,10 +44,19 @@ def _asked(doc, p):
     return furnish_commands._asked(doc, dict(p, rooms=list(dict.fromkeys(wanted))))
 
 
-def _options(p):
-    """The architect's choices a command was given ({} none): finishes that exist, or «none»."""
+def _options(p, profiles=None):
+    """The architect's choices a command was given ({} none): finishes that exist, or «none»; (0.686) a profile
+    of the program's or the architect's for the rooms asked («none»: back to the one of their use)."""
     out = {}
-    for key in ("floor", "walls", "above", "ceiling", "skirting", "splash"):
+    chosen = str(p.get("profile") or "").strip()
+    if chosen:
+        if chosen == pf.NONE:
+            out["profile"] = ""
+        elif chosen not in (profiles or pf.PROFILES):
+            raise CommandError("invalid_params", t("finish.err.profile", name=chosen))
+        else:
+            out["profile"] = chosen
+    for key in ("floor", "walls", "above", "ceiling", "skirting", "splash", "render"):
         value = p.get(key)
         if not value:
             continue
@@ -61,6 +72,19 @@ def _options(p):
     return out
 
 
+def profile_of(room, kept, profiles):
+    """(0.686) (the profile a room is finished with, what it kept — None: start again) — the one chosen for it, if
+    it is still there; else the one it was finished with while its use is still that profile's; else its use's."""
+    options = (kept or {}).get("options") or {}
+    chosen = options.get("profile")
+    if chosen and chosen in profiles:                   # (chosen for it by the architect: it stays)
+        return profiles[chosen], kept
+    base = pf.for_use(room.use, profiles)               # (else its use's, as it is now — a profile of the
+    if base is not None and kept and kept.get("profile") == base.key:      # architect's imported since wins)
+        return base, kept
+    return base, None
+
+
 def _plans(doc, p):
     """What `doc.finish.rooms` would do, nothing done: ([model/finish.Change], [what is said of each room], [rooms
     with no profile], how many rooms were passed over — `update`, and never finished)."""
@@ -68,7 +92,8 @@ def _plans(doc, p):
     known, _wrong = furnish.library()
     cf.load_library()
     doc.ifc.load_custom_finishes()
-    given = _options(p)
+    profiles = fl.all_profiles()
+    given = _options(p, profiles)
     there = finish.existing(doc)
     only = set(p.get("uses") or ())
     changes, told, without, passed = [], [], [], 0
@@ -86,9 +111,13 @@ def _plans(doc, p):
         if found.info.get("external"):                  # (0.685) an outdoor space: not a room's finishes
             without.append({"room": guid, "name": room.name, "use": room.use, "why": "external"})
             continue
-        base = pf.PROFILES.get(kept["profile"]) if kept and kept.get("profile") in pf.PROFILES else None
-        if base is None or (room.use or "") not in base.uses:   # (never finished, or its use is another one now)
-            base, kept = pf.for_use(room.use), None
+        if given.get("profile"):                        # (0.686) a profile chosen now for these rooms
+            base = profiles[given["profile"]]
+            kept = kept if kept and kept.get("profile") == base.key else None
+        elif "profile" in given:                        # («none»: back to the one of their use)
+            base, kept = pf.for_use(room.use, profiles), None
+        else:
+            base, kept = profile_of(room, kept, profiles)
         if base is None:
             without.append({"room": guid, "name": room.name, "use": room.use, "why": "no_profile"})
             continue
@@ -146,7 +175,7 @@ def _told(doc, found, base, profile, change, zones):
     if room.use in (None, "", "outro"):                # (no use given, or «another»)
         notes.append("use_unknown")
     return {"room": room.key, "name": room.name, "use": room.use, "profile": base.key,
-            "profile_name": _name(base.names), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
+            "profile_name": _name(base.names), "profile_source": fl.source(base.key), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
             "options": dict(change.options), "zones": rows,
             "areas": sorted(sums.values(), key=lambda s: (pf.ROLES.index(s["role"]), s["finish"])),
             "created": len(change.create), "changed": len(change.retile), "removed": len(change.remove),
@@ -229,6 +258,7 @@ def _check(doc, p, context):
     cf.load_library()
     doc.ifc.load_custom_finishes()
     there = finish.existing(doc)
+    profiles = fl.all_profiles()
     told, issues = [], []
     counts = {finish.CURRENT: 0, finish.STALE: 0, finish.NONE: 0}
     without = 0
@@ -244,12 +274,12 @@ def _check(doc, p, context):
             continue
         room, made = found.room, there.get(guid, [])
         kept = finish.room_stamp(doc, guid)
-        base = pf.PROFILES.get(kept["profile"]) if kept and kept.get("profile") in pf.PROFILES else None
+        base = profile_of(room, kept, profiles)[0] if kept else None    # (another one now: stale, said)
         if base is None:
             if found.info.get("external"):              # (0.685) an outdoor space: nothing to say
                 told.append({"room": guid, "name": room.name, "state": finish.NONE, "coverings": len(made)})
                 continue
-            if pf.for_use(room.use) is None:
+            if pf.for_use(room.use, profiles) is None:
                 without += 1
                 issue(room, "no_profile", "info")
             else:

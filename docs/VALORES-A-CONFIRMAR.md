@@ -580,3 +580,4 @@ guardadas no compartimento. O programa nunca as apresenta como exigência legal 
 | Tinta | sem rendimento no material | indeterminada |
 | Perfil geral (0.685) | funções correntes e não indicadas: pavimento, rodapé, paredes e teto | porcelânico 60 × 60, rodapé cerâmico 8 cm, reboco pintado 2 cm (só a pintura onde a parede ou a laje já tem reboco ou gesso) |
 | Funções sem perfil (0.685) | não acabadas, ditas | lavandaria, garagem, técnica, lixo, saúde, laboratório, alimentar, segurança, exterior |
+| Perfis do arquiteto (0.686) | onde ficam e a quem valem | na pasta da suite, para todos os projetos; o perfil do arquiteto vence o do programa com a mesma chave ou função (decisão A18) |

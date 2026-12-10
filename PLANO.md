@@ -2164,7 +2164,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    lavatório, bancada do tampo aos móveis superiores —, vãos descontados, revestimentos que seguem a parede,
    «Atualizar» só do que mudou, quantidades, ensaio, à mão e trancados mantidos); ~~compartimentos correntes~~
    (0.685.0: perfil geral com reboco e pintura branca, só a pintura onde a parede ou a laje já tem reboco); a
-   seguir perfis do arquiteto em JSON, esquinas e encontros,
+   seguir ~~perfis do arquiteto em JSON~~ (0.686.0: formulário para preencher à mão ou por IA, importado pelo
+   botão das automações, verificado campo a campo), esquinas e encontros,
    paginação contínua entre zonas, outros compartimentos (com perfis só quando a função é conhecida), sistemas
    multicamada especificados, documentação (plantas de acabamentos, alçados interiores), modo conceptual. Não se dá
    por concluído só por mudar a cor ou a textura de uma superfície.

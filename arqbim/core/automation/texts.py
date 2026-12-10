@@ -105,6 +105,32 @@ STRINGS = {
                          "Select the finish to lock first (or the room, for all of its finishes)."),
     "finish.lock.need_unlock": ("Selecione primeiro o revestimento a destrancar (ou o ambiente, para todos os dele).",
                                 "Select the finish to unlock first (or the room, for all of its finishes)."),
+    "finish.err.profile": ("Perfil de acabamento desconhecido: «{name}»", "Unknown finish profile: «{name}»"),
+    "finish.profiles.export": ("Exportar perfis de acabamento (formulário)…", "Export finish profiles (form)…"),
+    "finish.profiles.reset": ("Repor os perfis de acabamento do programa…", "Back to the program's finish profiles…"),
+    "finish.profiles.confirm_reset": ("Tirar todos os seus perfis de acabamento? Os compartimentos passam a ser "
+                                      "acabados com os perfis do programa na próxima execução.",
+                                      "Take all your finish profiles away? The rooms will be finished with the "
+                                      "program's profiles the next time."),
+    "finish.profiles.removed": ("{n} perfil(is) seu(s) tirado(s): valem os do programa.",
+                                "{n} profile(s) of yours taken away: the program's are used."),
+    "finish.profiles.exported": ("Formulário dos perfis de acabamento escrito em:\n{path}\n\nTem todos os perfis "
+                                 "de agora e, em «_valores», tudo o que podem nomear (acabamentos, funções, peças, "
+                                 "materiais). Altere-o à mão, ou dê-o a uma IA com o pedido do que quer (por "
+                                 "exemplo: «quartos com soalho de carvalho e rodapé de madeira; garagens com "
+                                 "pavimento de betão pintado»), e traga-o de volta com Mais ▸ Importar.",
+                                 "Finish profiles form written to:\n{path}\n\nIt has every profile as it is now "
+                                 "and, in «_valores», all they may name (finishes, uses, pieces, materials). Change "
+                                 "it by hand, or give it to an AI with what you want, and bring it back with More "
+                                 "▸ Import."),
+    "finish.profiles.not_written": ("O formulário não foi escrito: {why}", "The form was not written: {why}"),
+    "finish.profiles.not_read": ("O ficheiro não foi lido: {why}", "The file was not read: {why}"),
+    "finish.profiles.refused": ("O ficheiro de perfis não foi aceite — nada foi importado. {n} erro(s):",
+                                "The profiles file was not taken — nothing was imported. {n} error(s):"),
+    "finish.profiles.taken": ("Perfis de acabamento importados: {n} perfil(is), {k} acabamento(s) próprio(s). "
+                              "Valem para todos os projetos a partir da próxima execução de «Aplicar acabamentos».",
+                              "Finish profiles imported: {n} profile(s), {k} finish(es) of your own. They are used "
+                              "in every project from the next «Apply finishes»."),
     "finish.err.finish": ("Acabamento desconhecido: «{name}»", "Unknown finish: «{name}»"),
     "finish.check_failed": ("{n} compartimento(s) com os acabamentos desatualizados",
                             "{n} room(s) with their finishes out of date"),

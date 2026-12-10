@@ -173,6 +173,45 @@ qual dos dois casos aconteceu, e cada zona guarda a camada que encontrou. O núc
 Os azulejos aplicados diretamente sobre betão ou bloco à vista ainda não recebem reboco de regularização por baixo
 (fase 5, camadas).
 
+### 4.3. Perfis do arquiteto — ficheiro JSON (0.686)
+
+Os perfis do programa são um ponto de partida. O arquiteto (ou o atelier) escreve os seus num ficheiro JSON — à
+mão, ou pedindo a uma IA que preencha o **formulário** que o programa exporta — e importa-o na aba Automação
+(**Mais ▸ Importar**, o mesmo botão das automações: o programa reconhece o ficheiro pelo campo `formato`). Os
+perfis ficam guardados na pasta da suite (`<suite>/automacoes/configuracao/perfis_acabamento.json`) e valem para
+**todos os projetos**.
+
+- **Formulário**: **Mais ▸ Exportar perfis de acabamento (formulário)** escreve todos os perfis de agora (os do
+  programa e os seus) e, em `_valores`, tudo o que um perfil pode nomear — acabamentos (chave e nome), funções,
+  peças de equipamento, materiais, aparelhos, modos —, com `_instrucoes` em português. É o que se dá a uma IA:
+  ela só precisa de escolher valores dessas listas.
+- **Verificação campo a campo**: um campo desconhecido, um acabamento, função, peça ou material que não existe,
+  um modo inválido, uma chave repetida ou em falta, um JSON mal escrito — cada erro é dito com o sítio exato
+  (`perfis[0] «mau».pavimento: acabamento desconhecido «kryptonite»`, `linha 1, coluna 52`) e **nada do ficheiro
+  é aceite** enquanto houver um erro. Nada em falta é adivinhado.
+- **Prioridade**: um perfil seu com a mesma `chave` de um do programa substitui-o; um perfil seu que nomeia uma
+  função passa a ser o dessa função. Um compartimento já acabado passa ao perfil novo da sua função na execução
+  seguinte («Verificar os acabamentos» diz-o desatualizado entretanto).
+- **Perfil escolhido para um compartimento**: campo «Perfil» de «Aplicar acabamentos» (ou `profile` no comando):
+  esse perfil nos compartimentos escolhidos, mesmo de outra função (por exemplo, uma lavandaria com o perfil de
+  instalação sanitária). O compartimento guarda-o; `none` volta ao da função.
+- **Acabamentos próprios** no mesmo ficheiro (`acabamentos`): peça, material do catálogo, medidas, aparelho —
+  entram no grupo «Os meus revestimentos» com o prefixo `proprio_`; um perfil do ficheiro pode nomeá-los pela
+  chave curta.
+- **Repor**: **Mais ▸ Repor os perfis de acabamento do programa** tira os seus (pede confirmação).
+- Um ficheiro guardado estragado à mão: os seus perfis deixam de valer (valem os do programa) e os erros ficam
+  ditos; o programa não adivinha o que se queria.
+
+Campos de um perfil: `chave`, `nome`, `nome_en`, `funcoes` (lista), `pavimento`, `paredes`, `modo_paredes`
+(`altura`, `teto`, `zonas_humidas`), `altura_paredes`, `acima`, `teto`, `rodape`, `salpicos`, `reboco`,
+`revestir_atras_moveis`, `sem_revestimento_atras` (peças), `zonas` (cada uma: `chave`, `nome`, `pecas`,
+`acabamento` — vazio = o das paredes, `salpicos` = o dos salpicos —, `base` `pavimento`/`tampo`, `topo`
+`teto`/`altura`/`acima_do_tampo`, `altura`, `lateral`, `modos`). Exemplo comentado:
+`docs/exemplos/perfis_acabamento_exemplo.json` (quarto com soalho, lavandaria, garagem).
+
+O formato `arqsynth-automation-config` (configuração da automação) é aceite com as mesmas listas, para um só
+ficheiro poder vir a juntar várias configurações.
+
 ---
 
 ## 5. Comandos
@@ -261,6 +300,13 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
 
+**0.686.0 — perfis do arquiteto em JSON: Testado.** Importação pelo botão das automações, formulário
+exportado e reimportado igual, perfil do arquiteto para quartos (e um já acabado que passa a ele), chave do
+programa substituída, acabamento próprio do ficheiro nomeado por um perfil, zonas de um perfil próprio
+(lavandaria), cada erro dito com o sítio e nada aceite, ficheiro guardado estragado, perfil escolhido para um
+compartimento e de volta ao da função, exemplo da documentação lido; janela real (exportar, importar, aplicar,
+repor) com captura `686_perfis_importados.png`.
+
 **0.685.0 — perfil geral (reboco e pintura) para os compartimentos correntes: Testado.** Quarto de alvenaria
 (só pintura, reboco da parede dito), paredes de betão (reboco pintado), parede com ETICS por fora (lida a face de
 dentro), laje de betão por cima (reboco pintado no teto), função não indicada, função especializada dita e não
@@ -292,6 +338,10 @@ Na 0.684.0:
 - Equipamento ou perfil que muda **não refaz sozinho**: a verificação diz «desatualizado» e «Atualizar os
   acabamentos» refaz. Paredes e vãos seguem ao vivo.
 - **Tetos falsos**, sancas, pavimentos com desnível, soleiras e remates de vão: não.
+- Os perfis do arquiteto valem para **todos os projetos** (pasta da suite); um perfil só deste projeto ainda
+  não existe (a escolha por compartimento fica no projeto).
+- O formulário diz que valores existem; **não** impede uma IA de propor um acabamento inadequado à função — o
+  ficheiro é verificado quanto ao que nomeia, não quanto ao bom senso construtivo.
 - O **critério contratual de medição** (descontar ou não vãos pequenos) não está configurado: são dadas a área
   bruta e a líquida.
 - **Cola e betume** por um valor genérico; tinta sem rendimento = indeterminada; sem margem de quebras nem

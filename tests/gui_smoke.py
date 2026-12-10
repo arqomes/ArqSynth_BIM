@@ -30072,6 +30072,40 @@ def automation_finish_part(panel):
           and "Quarto (Compartimento corrente — reboco e pintura)" in said and "só a pintura" in said
           and win.size() == size,
           "papéis={} janela={}→{} dito={!r}".format(by_role, size, win.size(), said[:500]))
+    # (0.686) the architect's profiles: the form exported, a bedroom's profile brought back by «Importar» (said in
+    # the panel), applied again — the bedroom on oak boards with a wooden skirting —, then the program's again
+    import json as json_
+    import tempfile as tempfile_
+    from arqbim.core.finish import library as finish_library
+    form_path = os.path.join(tempfile_.mkdtemp(), "perfis_acabamento.json")
+    panel.export_finish_form(form_path)
+    pump(200)
+    exported = panel.result.toPlainText()
+    with open(form_path, encoding="utf-8") as fh:
+        form = json_.load(fh)
+    form["perfis"] = [{"chave": "quarto_soalho", "nome": "Quarto com soalho", "funcoes": ["quarto"],
+                       "pavimento": "soalho_carvalho", "acima": "pintura_branca", "teto": "pintura_branca",
+                       "rodape": "rodape_madeira", "reboco": "reboco_pintado"}]
+    with open(form_path, "w", encoding="utf-8") as fh:
+        json_.dump(form, fh, ensure_ascii=False)
+    panel.import_file(form_path)
+    pump(300)
+    imported = panel.result.toPlainText()
+    shot("686_perfis_importados.png")
+    panel.choose("native:acabar")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    said = panel.result.toPlainText()
+    floors = {m.finish for m in finish_model.existing(doc).get(bedroom, []) if m.stamp["role"] in ("floor", "skirting")}
+    panel.reset_finish_profiles(ask=False)
+    pump(200)
+    check("automacao_perfis_do_arquiteto",
+          "_valores" in form and "Formulário" in exported and "importados: 1 perfil" in imported
+          and floors == {"soalho_carvalho", "rodape_madeira"} and "Quarto com soalho" in said
+          and finish_library.load() == {} and win.size() == size,
+          "exportado={!r} importado={!r} pavimento={} dito={!r}".format(exported[:80], imported[:160], floors,
+                                                                       said[:300]))
     win.set_module("project")
     pump(300)
 

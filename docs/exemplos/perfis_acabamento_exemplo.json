@@ -1,0 +1,26 @@
+{
+ "formato": "arqsynth-finish-profiles",
+ "versao": 1,
+ "_instrucoes": [
+  "Exemplo de perfis de acabamento do arquiteto (ArqSynth BIM 0.686). Importe-o na aba Automação: Mais ▸ Importar.",
+  "Para ver todos os valores que um perfil pode nomear (acabamentos, funções, peças, materiais), exporte o formulário: Mais ▸ Exportar perfis de acabamento (formulário).",
+  "Os valores são do projeto ou do atelier, não exigências legais."
+ ],
+ "acabamentos": [
+  {"chave": "soalho_pinho", "nome": "Soalho de pinho (réguas)", "material": "carvalho",
+   "comprimento": 1.2, "altura": 0.12, "espessura": 0.02, "aparelho": "reguas", "comprimentos": [0.6, 0.9, 1.2]}
+ ],
+ "perfis": [
+  {"chave": "quarto_soalho", "nome": "Quarto com soalho", "funcoes": ["quarto"],
+   "pavimento": "soalho_pinho", "paredes": "", "modo_paredes": "zonas_humidas",
+   "acima": "pintura_branca", "teto": "pintura_branca", "rodape": "rodape_madeira", "reboco": "reboco_pintado",
+   "sem_revestimento_atras": ["roupeiro"]},
+  {"chave": "lavandaria", "nome": "Lavandaria", "funcoes": ["lavandaria"],
+   "pavimento": "porcelanico_60x60", "paredes": "azulejo_30x60", "modo_paredes": "altura", "altura_paredes": 1.5,
+   "acima": "pintura_branca", "teto": "pintura_branca", "reboco": "reboco_pintado",
+   "zonas": [{"chave": "tanque", "nome": "Tanque", "pecas": ["lavatorio"], "topo": "teto"}]},
+  {"chave": "garagem", "nome": "Garagem", "funcoes": ["garagem"],
+   "pavimento": "microcimento", "paredes": "", "modo_paredes": "zonas_humidas",
+   "acima": "reboco_pintado", "teto": "reboco_pintado"}
+ ]
+}
