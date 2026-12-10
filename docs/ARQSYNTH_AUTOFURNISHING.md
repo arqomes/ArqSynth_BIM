@@ -46,6 +46,8 @@ core/furnish/            geometria pura (sem IFC, sem Qt) — testável com pol�
     check.py             verificação do mobiliário que existe, seja de quem for — com os mesmos testes de scene.py
 model/furnish.py         lê o compartimento do projeto, aplica a solução, reconhece o que foi feito à mão
 model/furnish_commands.py   comandos `doc.furnish.*` no registo único
+model/concept_furnish.py    (0.683) modo conceptual: lê os compartimentos da Concepção, faz e guarda o estudo
+model/concept_furnish_commands.py   (0.683) comandos `concept.furnish*` no registo único
 core/automation/native.py   automações de origem do grupo AutoFurnishing
 ```
 
@@ -291,12 +293,18 @@ Nunca é apagado nem substituído mobiliário manual.
 | `doc.furnish.rooms` | Mobila os compartimentos pedidos (o selecionado, um piso, todos) com o programa da função de cada um, num passo de desfazer. `uses`: só os compartimentos dessas funções; `bath`: banheira se couber / só banheira / só duche; `upper`: cozinhas com ou sem móveis superiores; `alternative` / `choice` (0.681): qual dos arranjos do compartimento | Testada — quartos e escritórios (0.677), salas de estar, de jantar e comuns (0.678), instalações sanitárias (0.679), cozinhas (0.680) |
 | `doc.furnish.clear` | Tira o mobiliário automático intacto; o trancado fica (0.682) | Testada (0.677) |
 | `doc.furnish.lock` | (0.682) Tranca (`locked` falso: destranca) as peças automáticas indicadas em `elements` — ou, indicando um ambiente, todas as dele. Um passo de desfazer; nada a mudar: nenhum. As peças postas à mão são ditas, não alteradas (ficam sempre) | Testada (0.682) |
+| `concept.furnish` | (0.683) Modo conceptual: mobila como **estudo** os compartimentos interiores regularizados da Concepção (`uids`: só esses), com o programa da função de cada um. Não cria nada no modelo; o estudo fica guardado no compartimento. Um passo de desfazer; pedido duas vezes, nada muda. Com `preview`, diz o resultado sem guardar | Testada (0.683) |
+| `concept.furnish.clear` | (0.683) Tira o estudo de mobiliário (de `uids`, ou de todos) | Testada (0.683) |
+| `concept.furnish.state` | (0.683) Só leitura: de cada compartimento com estudo, se está em dia ou desatualizado, se cabe, e o ambiente do BIM gerado a partir dele | Testada (0.683) |
+| `concept.furnish.to_bim` | (0.683) Passa o estudo para o modelo: mobila com `doc.furnish.rooms` os ambientes gerados a partir dos compartimentos com estudo em dia, com o perfil e o objetivo do estudo, e diz onde o modelo não confirma o estudo | Testada (0.683) |
 
 Automações de origem no grupo **AutoFurnishing** (só as que têm comando real por trás): **Mobilar os
 compartimentos** (Onde · Quartos · Banho · Preferir · Passagens para), **Equipar as instalações sanitárias** (0.679 —
 o AutoSanitary do pedido: o mesmo comando, só para as instalações sanitárias; Onde · Banho · Passagens para),
 **Equipar as cozinhas** (0.680 — o AutoKitchen do pedido: o mesmo comando, só para as cozinhas; Onde · Móveis
-superiores · Passagens para), **Verificar circulação e colisões**, **Tirar o mobiliário automático**. As categorias
+superiores · Passagens para), **Verificar circulação e colisões**, **Tirar o mobiliário automático**, **Trancar /
+Destrancar as peças selecionadas** (0.682), **Mobilar o estudo prévio (Concepção)** (0.683 · Preferir · Passagens
+para). As categorias
 AutoEquipment, AutoLandscape, AutoParking, AutoFunctional e AutoOptimize do pedido ainda não têm comandos e por
 isso **não aparecem** — não há botões sem função.
 
@@ -359,6 +367,46 @@ como obstáculo com o seu espaço de uso, e a necessidade do programa que satisf
   apagá-las à mão.
 - Uma peça que pôs ou moveu à mão **não precisa de cadeado**: o comando diz isso e não escreve nada.
 
+### Modo conceptual (0.683)
+
+Mobilar **antes de gerar o BIM**, ainda na aba «Concepção», para saber se cada compartimento tem área **e
+proporções** para a sua função — o caso do pedido: um quarto com a área pretendida em que a cama e o roupeiro não
+cabem com a circulação.
+
+- **O que é lido** (`concept_furnish.read`): cada compartimento interior regularizado é visto como o motor vê um
+  ambiente do modelo — o contorno **entre as faces das paredes** (os mesmos retângulos sobre os quais a geração
+  faz as paredes), as portas **onde a geração as vai pôr** e a abrir para o lado para que vão abrir (regra ou
+  escolha do arquiteto), as janelas onde as regras (ou o arquiteto) as têm, com o peitoril do tipo. Um teste
+  compara este compartimento com o ambiente do BIM gerado a partir dele: contorno, porta, janela e dobradiças
+  coincidem.
+- **O programa de equipamento** é o da função do compartimento (o uso que a tipologia lhe dá ou que o arquiteto
+  escolheu), o mesmo do modo BIM: quarto de casal ou individual pelo nome e pela área, sala com mesa de jantar
+  se a casa não tiver sala de jantar, etc.
+- **O motor é o mesmo** (`core/furnish`): restrições rígidas primeiro, pontuação depois. Não há um segundo
+  algoritmo «simplificado»; simplificado é o desenho.
+- **O que fica guardado** (`Space.furnish`, gravado com o projeto): contornos esquemáticos das peças e dos seus
+  espaços de uso, em metros a partir do canto do compartimento; o que não teve lugar e porquê; a passagem mais
+  apertada; e a **assinatura** do compartimento para que o estudo foi feito (contorno, portas, janelas, função,
+  perfil, objetivo).
+- **Em dia ou desatualizado**: mover a planta inteira mantém o estudo (as medidas são relativas ao compartimento);
+  redimensionar o compartimento, mexer na porta, na janela ou numa parede vizinha deixa-o **desatualizado** — é
+  desenhado a tracejado cinzento, sem espaços de uso, as propriedades dizem-no e a validação tem uma informação.
+  Nunca é mostrado como verdadeiro o que deixou de o ser. «Mobilar o estudo» outra vez refaz só o que mudou.
+- **No quadro**: as peças são contornos claros por baixo do nome do compartimento, os espaços de uso uma mancha
+  leve; o que está pendurado na parede (móveis superiores) vai a tracejado. Com o rato parado sobre uma peça,
+  aparece o nome; de perto (70 px por metro) o nome vai escrito dentro dela. «Mais ▸ Mostrar o mobiliário do
+  estudo» esconde e mostra.
+- **Quando não cabe**: o compartimento fica com o contorno de aviso, a mensagem diz quais, as propriedades dizem
+  o que não teve lugar, e a validação ganha um **aviso** (categoria função) com a proposta por palavras — ver as
+  dimensões, a posição da porta ou da janela. **Nenhuma parede, vão ou limite é alterado**; o aviso não impede
+  «Gerar BIM».
+- **Do estudo para o BIM** (`concept.furnish.to_bim`, «Mais ▸ Mobilar no BIM os compartimentos gerados»): os
+  ambientes gerados são mobilados pelo comando do modo BIM, que **lê o ambiente do modelo** (faces reais das
+  paredes, portas e janelas como ficaram) e **verifica tudo outra vez** com essas dimensões. Como o motor é o
+  mesmo e é determinístico, o resultado é o do estudo quando o modelo é o que a Concepção gerou (testado na casa
+  T3: as peças reais ficam onde o estudo as desenhou); onde o modelo já foi alterado e o resultado difere, é
+  dito, e **vale o modelo**.
+
 ## 10. Valores — recomendações a confirmar
 
 Nenhum destes valores é apresentado como exigência legal. Estão em `docs/VALORES-A-CONFIRMAR.md` (§17) e são
@@ -373,6 +421,7 @@ ajustáveis por ficheiro.
 | 3 | Habitação: quartos; salas de estar; salas de jantar; escritórios | **Testada** — quartos (casal, individual) e escritório com secretária (0.677); salas de estar, de jantar e de estar e jantar (0.678). Limites no §12 |
 | 4 | Sanitários e cozinhas (AutoSanitary, AutoKitchen) | **Testada** — instalações sanitárias (0.679); cozinhas em linha, em L e com o frigorífico noutra parede (0.680). Limites no §12 |
 | 5 | Otimização: alternativas por objetivo, objetos bloqueados | **Testada** — retrocesso, pontuação explicada e 3 objetivos (0.677); alternativas mostradas e escolhidas na janela (0.681); peças trancadas, com o resto arrumado à volta (0.682). Limitações no §12 |
+| — | Integração com a Concepção: modo conceptual (estudo antes do BIM, aviso de função que não cabe, passagem para o BIM com nova verificação) | **Testada (0.683)** — 19 testes de geometria e de projeto, 2 do quadro, janela real (5 verificações, 3 capturas). Limitações no §12 |
 | 6 | Tipologias especializadas (escolas, escritórios, clínicas, comércio, igrejas, auditórios, armazéns) | Planeada |
 | 7 | Paisagismo (AutoLandscape) — precisa de dados botânicos verificados; nenhum é inventado | Planeada |
 | 8 | Estacionamento (AutoParking) | Planeada |
@@ -381,7 +430,7 @@ ajustáveis por ficheiro.
 
 ## 12. Limitações conhecidas
 
-Na 0.682.0:
+Na 0.683.0:
 
 - **Têm programa: quartos, salas de estar, salas de jantar, salas de estar e jantar, escritórios, instalações
   sanitárias e cozinhas.** Refeitórios (sala de refeições com mais de 30 m²) e as outras funções são ditas no
@@ -443,8 +492,24 @@ Na 0.682.0:
 - **A marca do AutoFurnishing** vai no conjunto de propriedades do objeto (`ArqSynth_Parametros`, «Mobilar»);
   copiar um objeto automático para outro compartimento copia a marca — nesse outro compartimento passa a ser do
   arquiteto (a marca diz o compartimento de origem).
-- **Modo conceptual** (mobilar ainda na Concepção, antes de gerar o BIM) e a ligação às tipologias da Concepção:
-  por fazer. Hoje mobila-se o modelo BIM (Ambientes).
+- **Modo conceptual (0.683)**:
+  - Só os compartimentos **interiores e regularizados** (retângulos). Os esboços (bolhas, formas livres) e os
+    espaços exteriores não são mobilados — é dito quantos ficaram por regularizar.
+  - Guarda **só o melhor arranjo**: na Concepção não há alternativas ◀ ▶, nem cadeado, nem peças postas à mão.
+    As peças esquemáticas **não são objetos** — não se selecionam nem se arrastam no quadro.
+  - O botão «Mobilar o estudo» usa o perfil «Uma pessoa (0,60 m)» e o objetivo «Equilíbrio»; para outros, a
+    automação «Mobilar o estudo prévio (Concepção)» da aba Automação. Quarto de casal ou individual: pelo nome
+    e pela área (não há campo na Concepção).
+  - O estudo **não se refaz sozinho**: depois de mexer no compartimento, na porta ou na janela fica
+    desatualizado até pedir «Mobilar o estudo» outra vez (a casa T3 demora cerca de 2 s).
+  - Quando não cabe, o programa **diz o quê e porquê, mas não calcula quanto falta** (não propõe «mais 40 cm de
+    largura») nem experimenta sozinho outra posição da porta.
+  - Um lado **sem parede** (limite «virtual»: sala aberta para a cozinha) é tratado como parede: podem ficar
+    peças de costas para ele e a passagem entre os dois espaços não é guardada. No modo BIM é igual.
+  - **Para o BIM não vão as peças do estudo uma a uma**: os ambientes gerados são mobilados de novo pelo mesmo
+    motor. A alternativa que depois escolher no BIM não volta para o estudo.
+  - Circulações, garagens, lavandarias e as outras funções sem programa não têm estudo (ditas no resultado). Os
+    programas próprios de cada tipologia (sala de aula, consultório…) são a fase 6.
 - **Perfis de circulação**: três de origem; não há ainda editor na janela (mudam-se por ficheiro ou pedindo).
 - **Edifícios grandes**: não há ainda barra de progresso por compartimento
   (a da automação é por passo).

@@ -176,6 +176,18 @@ _FLOWS = (
      "furnishing", {},
      [("destrancar", "doc.furnish.lock",
        {"elements": {"$context": "selection"}, "locked": False, "selected": True})]),
+    ("mobilar_estudo", ("Mobilar o estudo prévio (Concepção)", "Furnish the concept"),
+     ("Antes de gerar o BIM: experimenta em cada compartimento regularizado da aba «Concepção» o mobiliário da sua "
+      "função, com o espaço de uso de cada peça e as passagens, e diz onde o equipamento não cabe. O resultado "
+      "fica desenhado no quadro da Concepção (peças esquemáticas) e entra na validação. Não cria nada no modelo "
+      "nem altera paredes, vãos ou limites. As medidas são recomendações ergonómicas, não exigências legais.",
+      "Before the BIM is generated: tries in each regular room of the «Concept» tab the furniture of its "
+      "function, with each piece's use space and the ways through, and says where the equipment does not fit. The "
+      "result is drawn on the Concept's board (schematic pieces) and joins the validation. It makes nothing in the "
+      "model and changes no wall, opening or limit. The measures are ergonomic recommendations, not legal "
+      "requirements."),
+     "furnishing", {"aim": _AIM, "who": _WHO},
+     [("mobilar_estudo", "concept.furnish", {"objective": {"$input": "aim"}, "profile": {"$input": "who"}})]),
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

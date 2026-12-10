@@ -275,4 +275,84 @@ STRINGS = {
     "auto.state.trial": ("Ensaio", "Trial"),
     "auto.folder": ("As suas automações ficam guardadas neste computador, para todos os projetos.",
                     "Your automations are kept on this computer, for every project."),
+    # (0.683) AutoFurnishing's conceptual mode: the «Concepção» tab's own words for it
+    "concept.act.furnish": ("Mobilar o estudo", "Furnish the study"),
+    "concept.act_tip.furnish": (
+        "Experimenta em cada compartimento regularizado o mobiliário da sua função (cama e roupeiro, sofá, louças, "
+        "bancada…), com o espaço de uso de cada peça e as passagens — antes de gerar o BIM. Com compartimentos "
+        "escolhidos, só nesses. Mostra onde o equipamento não cabe; não altera paredes, vãos nem limites.",
+        "Tries in each regular room the furniture of its function (bed and wardrobe, sofa, fixtures, bench…), with "
+        "each piece's use space and the ways through — before the BIM is generated. With rooms chosen, in those "
+        "only. Shows where the equipment does not fit; it changes no wall, opening or limit."),
+    "concept.act.furnish_clear": ("Tirar o mobiliário do estudo", "Remove the study's furniture"),
+    "concept.act_tip.furnish_clear": (
+        "Tira do estudo prévio o mobiliário esquemático (dos compartimentos escolhidos, ou de todos). O modelo BIM "
+        "não é tocado.",
+        "Takes the schematic furniture out of the concept (of the rooms chosen, or all). The BIM model is not "
+        "touched."),
+    "concept.act.furnish_bim": ("Mobilar no BIM os compartimentos gerados", "Furnish the generated rooms in BIM"),
+    "concept.act_tip.furnish_bim": (
+        "Depois de «Gerar BIM»: põe o mobiliário real nos ambientes gerados a partir dos compartimentos com estudo "
+        "em dia, verificado de novo com as dimensões definitivas do modelo.",
+        "After «Generate BIM»: places the real furniture in the rooms generated from the rooms whose study is up "
+        "to date, verified again with the model's definitive dimensions."),
+    "concept.act.show_furniture": ("Mostrar o mobiliário do estudo", "Show the study's furniture"),
+    "concept.act_tip.show_furniture": ("Mostra ou esconde no quadro as peças esquemáticas e os seus espaços de uso.",
+                                       "Shows or hides the schematic pieces and their use spaces on the board."),
+    "concept.furnish.err.regular": (
+        "Nenhum dos compartimentos escolhidos é interior e está regularizado: use «Regularizar» primeiro.",
+        "None of the rooms chosen is an indoor regular room: use «Regularise» first."),
+    "concept.furnish.err.no_bim": (
+        "Nenhum compartimento com estudo de mobiliário em dia foi ainda gerado no BIM: use «Mobilar o estudo» e "
+        "«Gerar BIM» primeiro.",
+        "No room with an up-to-date furniture study has been generated in BIM yet: use «Furnish the study» and "
+        "«Generate BIM» first."),
+    "concept.issue.furnish_unfit": (
+        "{rooms}: o equipamento da função não cabe com os espaços de uso e as passagens — sem lugar: {note}. "
+        "A ver: as dimensões do compartimento, a posição da porta ou da janela (o programa não as altera).",
+        "{rooms}: the function's equipment does not fit with its use spaces and the ways through — no place for: "
+        "{note}. To look at: the room's size, the door's or the window's place (the program does not change them)."),
+    "concept.issue.furnish_stale": (
+        "{rooms}: o compartimento, a porta ou a janela mudou depois do estudo do mobiliário — repita «Mobilar o "
+        "estudo».",
+        "{rooms}: the room, its door or its window changed after the furniture study — run «Furnish the study» "
+        "again."),
+    "concept.msg.furnished": ("Mobiliário do estudo: {fit} compartimento(s) com tudo no lugar",
+                              "Study's furniture: {fit} room(s) with everything in place"),
+    "concept.msg.furnished_unfit": ("; em {n} o equipamento da função NÃO cabe ({rooms})",
+                                    "; in {n} the function's equipment does NOT fit ({rooms})"),
+    "concept.msg.furnished_without": ("; {n} de função sem programa de equipamento (não mobilados)",
+                                      "; {n} whose use has no equipment programme (not furnished)"),
+    "concept.msg.furnished_irregular": ("; {n} por regularizar (não mobilados)", "; {n} not regular yet (not furnished)"),
+    "concept.msg.furnished_none": (
+        "Nada para mobilar: não há compartimentos interiores regularizados com função conhecida.",
+        "Nothing to furnish: there are no indoor regular rooms of a known use."),
+    "concept.msg.furnish_cleared": ("Mobiliário do estudo tirado de {n} compartimento(s).",
+                                    "Study's furniture removed from {n} room(s)."),
+    "concept.msg.furnish_cleared_none": ("O estudo não tem mobiliário para tirar.",
+                                         "The study has no furniture to remove."),
+    "concept.msg.furnish_bim": (
+        "Mobiliário no BIM: {n} ambiente(s) mobilados com {objects} peça(s), verificados de novo com as dimensões "
+        "do modelo.",
+        "Furniture in BIM: {n} room(s) furnished with {objects} piece(s), verified again with the model's "
+        "dimensions."),
+    "concept.msg.furnish_bim_differs": (" Atenção: no modelo o resultado não é o do estudo em {rooms} — vale o modelo.",
+                                        " Note: in the model the result is not the study's in {rooms} — the model "
+                                        "is what counts."),
+    "concept.ui.room.furnish_fits": ("Mobiliário (estudo): cabe — {n} peça(s), passagem mais apertada {throat} m.",
+                                     "Furniture (study): it fits — {n} piece(s), narrowest way {throat} m."),
+    "concept.ui.room.furnish_unfit": ("Mobiliário (estudo): NÃO cabe — sem lugar: {what}.",
+                                      "Furniture (study): it does NOT fit — no place for: {what}."),
+    "concept.ui.room.furnish_left": ("Deixado de fora (não é do programa mínimo): {what}.",
+                                     "Left out (not of the least programme): {what}."),
+    "concept.ui.room.furnish_stale": (
+        "Mobiliário (estudo): desatualizado — o compartimento, a porta ou a janela mudou. Repita «Mobilar o estudo».",
+        "Furniture (study): out of date — the room, its door or its window changed. Run «Furnish the study» again."),
+    "auto.data.study": ("{fit} compartimento(s) com tudo no lugar, {unfit} em que o equipamento da função não cabe",
+                        "{fit} room(s) with everything in place, {unfit} where the function's equipment does not fit"),
+    "auto.data.study_none": ("nenhum compartimento regularizado para mobilar", "no regular room to furnish"),
+    "auto.data.study_room_fits": ("{room} ({programme}): cabe — {n} peça(s), passagem mais apertada {throat} m",
+                                  "{room} ({programme}): it fits — {n} piece(s), narrowest way {throat} m"),
+    "auto.data.study_room_unfit": ("{room} ({programme}): NÃO cabe — sem lugar: {what}",
+                                   "{room} ({programme}): it does NOT fit — no place for: {what}"),
 }

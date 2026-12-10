@@ -212,6 +212,16 @@ solta-as primeiro (`release`) e elas voltam a ser feitas onde vão (D51).
 - **Comandos:** `concept.door.flip {relation, what}`; `concept.relation.update` aceita `opens` (só um dos dois lados da relação) e `hinge`; `concept.profile.set {door_swing}`.
 - **Tela e coluna:** `ConceptCanvas._swings` (calculado em `refresh`), `_paint_door(…, swing)`, as setas `_flip_points` / `_flip_at` / `_paint_flips` (só com «Selecionar» e uma porta escolhida), `swing_chosen()`; na coluna, `relation_swing`, `door_flips`, `profile_door_swing`, `room_occupancy`.
 
+## 5e. Mobiliário do estudo (AutoFurnishing, modo conceptual) — 0.683
+
+Especificação em `docs/ARQSYNTH_AUTOFURNISHING.md` («Modo conceptual»). Na Concepção fica só o que é dela:
+
+- **Dados** (`core/concept/data.py`): `Space.furnish` — o estudo guardado pelo compartimento (peças e espaços de uso como contornos em metros a partir do seu canto, o que não teve lugar, a assinatura do compartimento para que foi feito). Vazio não é escrito no ficheiro: um projeto sem estudo grava-se como antes.
+- **Leitura e estudo** (`model/concept_furnish.py`): `read` (compartimento → `core.furnish.room.Room`, com `floors_core.bands`, `door_seat`, `doors_core.swing`/`leaf`, `windows_of`), `study`, `states` (em dia / desatualizado), `issues` (para `concept_bim.check`), `shown` (o que o quadro desenha), `generated` (compartimento → ambiente do BIM).
+- **Comandos** (`model/concept_furnish_commands.py`): `concept.furnish`, `concept.furnish.clear`, `concept.furnish.state`, `concept.furnish.to_bim` (chama `doc.furnish.rooms` por `commands.call`, na mesma transação).
+- **Validação**: `furnish_unfit` (aviso, função) e `furnish_stale` (informação). Só existem em compartimentos com estudo.
+- **Tela e coluna**: `ConceptCanvas._furniture` (calculado em `refresh`, só quando há estudos), `_paint_furniture` (por baixo do nome do compartimento), `_piece_at` (nome da peça sob o rato); `ConceptMode.furnish` / `furnish_clear` / `furnish_bim`, botão «Mobilar o estudo» na barra de parâmetros, três entradas em «Mais»; `furnish_words` nas propriedades do compartimento. Os textos estão em `core/automation/texts.py`.
+
 ### O núcleo de geometria e o Windows (`ifc/kernel.py`) — 0.664
 
 `kernel.call(fn)` envolve as três chamadas ao núcleo do IfcOpenShell (`geom.iterator`, `initialize`, `create_shape` em `ifc/model.py`): repete quando o erro diz que o Windows bloqueou uma biblioteca, e levanta `KernelBlocked` (código `kernel_blocked`, texto `lib.kernel_blocked`) quando o bloqueio se mantém. `kernel.warm()` (chamado em `app._read_ahead`) carrega as bibliotecas num processo à parte ao abrir. `IfcCommand.do` desfaz o passo do IFC quando as formas falham (`_back_out`), para o comando por nome poder dizer com verdade «o documento ficou como estava».

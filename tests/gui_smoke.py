@@ -29579,6 +29579,7 @@ def automation_flow():
     automation_kitchen_part(panel)                          # (0.680) automacao: cozinhas
     automation_alternatives_part(panel)                     # (0.681) automacao: alternativas a escolher
     automation_lock_part(panel)                             # (0.682) automacao: trancar uma peça
+    automation_concept_part()                               # (0.683) automacao: mobilar o estudo prévio (Concepção)
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -29860,6 +29861,113 @@ def automation_living_part(panel):
     while doc.undo_mark() > mark:
         win.act_undo.trigger()
         pump(250)
+    win.set_module("project")
+    pump(300)
+
+
+def automation_concept_part():
+    """0.683 — (in automation_flow) AutoFurnishing's conceptual mode (automacao: mobilar o estudo prévio), in the
+    «Concepção» tab: the T3 house regularised; «Mobilar o estudo» on the parameters' bar (all of it seen) furnishes
+    its 8 rooms of a known function as a study — schematic pieces on the board, the window not grown —; a room
+    chosen says in its properties that it fits; a bedroom made 1,50 m wide and furnished again: the message and the
+    validation say its equipment does not fit, and its walls are as the architect left them (Ctrl+Z twice: back);
+    «Gerar BIM» then «Mobilar no BIM os compartimentos gerados»: real pieces in the model's rooms, verified again
+    there, the same result as the study. Captured: 683_concepcao_mobiliario.png, 683_concepcao_nao_cabe.png,
+    683_concepcao_mobiliario_bim.png."""
+    from arqbim.model import concept_furnish
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    win.resize(1280, 740)
+    win.open_view("3d", None)
+    win.set_module("project")
+    pump(400)
+    mode = win.concept_mode
+    board, side = mode.canvas, mode.side
+    mode.confirm = lambda _text: True
+    size, right = win.size(), win.props.width()
+    icon = win.module_bar.widgetForAction(win.module_actions["concept"])
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(500)
+    mode.act_sample.trigger()
+    pump(400)
+    mode.act_regularise.trigger()
+    pump(600)
+    button = win.context_bar.widgetForAction(mode.act_furnish)
+    seen = button is not None and button.isVisible() and button.isEnabled() \
+        and button.mapTo(win.context_bar, button.rect().bottomRight()).x() <= win.context_bar.width()
+    check("automacao_estudo_botao_na_barra", mode.active and seen and not mode.act_furnish_clear.isEnabled(),
+          "ativa={} visto={} texto={!r}".format(mode.active, seen, button.text() if button is not None else None))
+    # «Mobilar o estudo»: the 8 rooms of a known function, drawn on the board
+    QtTest.QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    pump(900)
+    drawn = dict(board._furniture)
+    pieces = sum(len(found["pieces"]) for found in drawn.values())
+    fine = len(drawn) == 8 and all(found["state"] == "current" and not found["unfit"] for found in drawn.values())
+    shot("683_concepcao_mobiliario.png")
+    check("automacao_estudo_mobila", fine and pieces > 40 and win.size() == size and doc.can_undo()
+          and "8" in (win.last_message or ""),
+          "compartimentos={} peças={} janela={}→{} mensagem={!r}".format(len(drawn), pieces, size, win.size(),
+                                                                         win.last_message))
+    # a room chosen: its properties say its study fits, the column no wider
+    box = doc.concept.spaces["quarto1"].box()
+    at = board.to_screen((box[0] + box[2]) / 2.0, box[1] + 0.3)
+    QtTest.QTest.mouseClick(board, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, qp(at.x(), at.y()))
+    pump(300)
+    words = side.room_info.text()
+    check("automacao_estudo_nas_propriedades", board.rooms == ["quarto1"] and "Mobiliário (estudo): cabe" in words
+          and abs(side.width() - right) <= 2 and win.size() == size,
+          "escolhido={} largura={} texto={!r}".format(board.rooms, side.width(), words[-160:]))
+    # a bedroom too narrow for its bed: said by the message and by the validation, its walls untouched
+    board.select()
+    narrow = list(doc.concept.spaces["quarto2"].box())
+    narrow[2] = narrow[0] + 1.5
+    mode.run("concept.space.resize", {"uid": "quarto2", "box": narrow})
+    pump(400)
+    stale = board.furniture_of("quarto2") is not None and board.furniture_of("quarto2")["state"] == "stale"
+    board.select(["quarto2"])
+    pump(200)
+    stale_said = "desatualizado" in side.room_info.text()
+    result = mode.furnish()
+    pump(600)
+    unfit = board.furniture_of("quarto2") is not None and board.furniture_of("quarto2")["unfit"]
+    warned = [i for i in mode.issues if i.code == "furnish_unfit" and i.spaces == ["quarto2"]]
+    same_walls = [round(c, 3) for c in doc.concept.spaces["quarto2"].box()] == [round(c, 3) for c in narrow]
+    shot("683_concepcao_nao_cabe.png")
+    check("automacao_estudo_avisa_onde_nao_cabe", stale and stale_said and result.ok and unfit and len(warned) == 1
+          and same_walls and "NÃO cabe" in (win.last_message or "") and "NÃO cabe" in side.room_info.text()
+          and win.size() == size,
+          "desatualizado={}/{} nao_cabe={} avisos={} paredes={} mensagem={!r}".format(
+              stale, stale_said, unfit, len(warned), same_walls, win.last_message))
+    win.act_undo.trigger()
+    pump(300)
+    win.act_undo.trigger()
+    pump(400)
+    board.select()
+    back = concept_furnish.states(doc.concept) == {uid: "current" for uid in drawn}
+    # on to the BIM: generated, then the generated rooms furnished and verified again there
+    mode.act_generate.trigger()
+    pump(900)
+    mode._fill_more()
+    listed = mode.act_furnish_bim in mode.more_menu.actions() and mode.act_furnish_bim.isEnabled()
+    before = len(doc.ifc.file.by_type("IfcFurnishingElement")) + len(doc.ifc.file.by_type("IfcSanitaryTerminal"))
+    mode.act_furnish_bim.trigger()
+    pump(1200)
+    said = win.last_message or ""
+    made = len(doc.ifc.file.by_type("IfcFurnishingElement")) + len(doc.ifc.file.by_type("IfcSanitaryTerminal"))
+    mode.act_3d.trigger()
+    pump(900)
+    vp.zoom_extents()
+    pump(600)
+    shot("683_concepcao_mobiliario_bim.png")
+    check("automacao_estudo_passa_para_o_bim", back and listed and before == 0 and made > 30
+          and "8 ambiente" in said and "Atenção" not in said and win.size() == size,
+          "reposto={} no_menu={} peças={}→{} janela={}→{} mensagem={!r}".format(back, listed, before, made, size,
+                                                                                win.size(), said))
+    QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+    pump(400)
+    if mode.active:
+        QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+        pump(400)
     win.set_module("project")
     pump(300)
 

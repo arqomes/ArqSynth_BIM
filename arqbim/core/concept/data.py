@@ -118,6 +118,10 @@ class Space:
     origin: str = "manual"
     need: str = ""                  # the programme line's uid (model/room_program.Need) it answers
     show: list = field(default_factory=list)        # what its label hides ("area", "code"…)
+    # (0.683) its furniture study (model/concept_furnish): the pieces of its use's equipment programme and the
+    # spaces they are used from, as schematic outlines in metres from its corner, what has no place, and what the
+    # study was made for (`sign`) — a room resized since has it out of date. {} none
+    furnish: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
 
     # the sketch -------------------------------------------------------------

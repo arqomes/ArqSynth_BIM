@@ -104,6 +104,29 @@ def finish_name(key):
     return t("flooring." + key) if "flooring." + key in _STRINGS else key
 
 
+def furnish_words(concept, space, drawn):
+    """(0.683) What a room's furniture study says, for its properties: it fits (how many pieces, the narrowest
+    way), it does not (what has no place), or it is out of date. [] when the room keeps none."""
+    if drawn is None or not space.furnish:
+        return []
+    if drawn["state"] != "current":
+        return [t("concept.ui.room.furnish_stale")]
+    from ..i18n import lang
+    from ..model import concept_furnish
+    kept = space.furnish
+
+    def names(found):
+        return ", ".join((list(m.get("names") or ()) + ["", ""])[0 if lang() == "pt" else 1]
+                         or (m.get("names") or [""])[0] for m in found)
+    left = concept_furnish.unfit(kept)
+    lines = [t("concept.ui.room.furnish_unfit", what=names(left))] if left else \
+        [t("concept.ui.room.furnish_fits", n=len(kept.get("pieces") or ()), throat=number(kept.get("throat") or 0.0))]
+    others = [m for m in kept.get("missing") or () if m.get("role") != "programme"]
+    if others:
+        lines.append(t("concept.ui.room.furnish_left", what=names(others)))
+    return lines
+
+
 def link_rooms(link):
     """The rooms a generated element stands for (a door's: the two it joins)."""
     if link.kind == "axis":
@@ -905,6 +928,7 @@ class ConceptSide(QtWidgets.QDockWidget):
             if floor is not None:
                 lines.append(t("concept.ui.room.floor_now", finish=finish_name(floor.finish),
                                area=number(floor.area)))
+            lines += furnish_words(concept, space, canvas.furniture_of(space.uid))     # (0.683) its furniture study
             self.room_info.setText("\n".join(lines))
         elif len(rooms) > 1:
             self.box.setTitle(t("concept.ui.selection"))
@@ -1345,6 +1369,13 @@ class ConceptMode(QtCore.QObject):
         self.act_generate_selection = self._act("generate_selection", lambda: self.generate(only=True))
         self.act_adopt = self._act("adopt", self.adopt)
         self.act_3d = self._act("show3d", self.show_3d)
+        # (0.683) AutoFurnishing's conceptual mode: the rooms furnished as a study, before the BIM
+        self.act_furnish = self._act("furnish", self.furnish)
+        self.act_furnish_clear = self._act("furnish_clear", self.furnish_clear)
+        self.act_furnish_bim = self._act("furnish_bim", self.furnish_bim)
+        self.act_furniture = self._act("show_furniture", self._toggle_furniture)
+        self.act_furniture.setCheckable(True)
+        self.act_furniture.setChecked(True)
         self.act_sample = self._act("sample", lambda: self.run("concept.sample.load", {"sketch": True}))
         self.act_clear = self._act("clear", self.clear)
         self.act_variant = self._act("variant_save", lambda: self.run("concept.variant.save", {}))
@@ -1552,6 +1583,10 @@ class ConceptMode(QtCore.QObject):
         self.act_validate.setEnabled(rooms)
         self.act_generate.setEnabled(rooms)
         self.act_generate_selection.setEnabled(bool(self.canvas.rooms))
+        self.act_furnish.setEnabled(any(s.rect and not s.exterior for s in concept.spaces.values()))
+        studied = any(s.furnish for s in concept.spaces.values())
+        self.act_furnish_clear.setEnabled(studied)
+        self.act_furnish_bim.setEnabled(studied and any(k.kind == "space" for k in concept.links))
         self.act_adopt.setEnabled(bool(concept.links))
         self.act_sample.setEnabled(not rooms)
         self.act_clear.setEnabled(not concept.empty())
@@ -1578,7 +1613,7 @@ class ConceptMode(QtCore.QObject):
         from . import icons
         return [("title", t("mod.concept"), icons.module_icon("concept")), ("action", self.act_tools),
                 ("separator",), ("action", self.act_regularise), ("action", self.act_validate),
-                ("action", self.act_generate), ("separator",), ("action", self.act_3d),
+                ("action", self.act_furnish), ("action", self.act_generate), ("separator",), ("action", self.act_3d),
                 ("spacer",), ("action", self.act_more)]
 
     def _fill_more(self):
@@ -1586,6 +1621,10 @@ class ConceptMode(QtCore.QObject):
         menu.clear()
         menu.addAction(self.act_generate_selection)
         menu.addAction(self.act_adopt)
+        menu.addSeparator()
+        menu.addAction(self.act_furnish_bim)            # (0.683) the furniture study: on to the BIM, shown, removed
+        menu.addAction(self.act_furniture)
+        menu.addAction(self.act_furnish_clear)
         menu.addSeparator()
         menu.addAction(self.act_variant)
         variants = menu.addMenu(t("concept.act.variant_restore"))
@@ -1610,6 +1649,10 @@ class ConceptMode(QtCore.QObject):
 
     def _toggle_grid(self):
         self.canvas.show_grid = self.act_grid.isChecked()
+        self.canvas.update()
+
+    def _toggle_furniture(self):
+        self.canvas.show_furniture = self.act_furniture.isChecked()
         self.canvas.update()
 
     # ------------------------------------------------------------ the tools
@@ -1724,6 +1767,51 @@ class ConceptMode(QtCore.QObject):
             if data.get("refused"):
                 text += " " + t("concept.msg.refused", n=len(data["refused"]))
             self.win.message(text, action=self.act_3d if made else None)
+        return result
+
+    def furnish(self):
+        """(0.683) The rooms (those chosen, or all) furnished as a study: schematic pieces on the board, and where
+        the function's equipment has no place said — nothing of the model, no wall, no opening is touched."""
+        params = {"uids": list(self.canvas.rooms)} if self.canvas.rooms else {}
+        result = self._busy("concept.furnish", params)
+        if not result.ok:
+            return result
+        data = result.data
+        if not data.get("studied"):
+            self.win.message(t("concept.msg.furnished_none"), warning=True)
+            return result
+        if not self.act_furniture.isChecked():          # (asked for: shown)
+            self.act_furniture.setChecked(True)
+            self._toggle_furniture()
+        text = t("concept.msg.furnished", fit=data.get("fit", 0))
+        unfit = [r["name"] for r in data["rooms"] if not r["fits"]]
+        if unfit:
+            text += t("concept.msg.furnished_unfit", n=len(unfit), rooms=", ".join(unfit[:4]))
+        if data.get("without_programme"):
+            text += t("concept.msg.furnished_without", n=len(data["without_programme"]))
+        if data.get("not_regular"):
+            text += t("concept.msg.furnished_irregular", n=len(data["not_regular"]))
+        self.win.message(text + ".", warning=bool(unfit))
+        return result
+
+    def furnish_clear(self):
+        params = {"uids": list(self.canvas.rooms)} if self.canvas.rooms else {}
+        result = self.run("concept.furnish.clear", params)
+        if result.ok:
+            self.win.message(t("concept.msg.furnish_cleared", n=len(result.changed)) if result.changed
+                             else t("concept.msg.furnish_cleared_none"))
+        return result
+
+    def furnish_bim(self):
+        """(0.683) The studies taken on to the model: the rooms generated from the rooms studied, furnished there
+        with real pieces and verified again with the model's own dimensions."""
+        params = {"uids": list(self.canvas.rooms)} if self.canvas.rooms else {}
+        result = self._busy("concept.furnish.to_bim", params)
+        if result.ok:
+            text = t("concept.msg.furnish_bim", n=len(result.data["rooms"]), objects=result.data.get("objects", 0))
+            if result.data.get("differs"):
+                text += t("concept.msg.furnish_bim_differs", rooms=", ".join(result.data["differs"][:4]))
+            self.win.message(text, warning=bool(result.data.get("differs")), action=self.act_3d)
         return result
 
     def adopt(self):

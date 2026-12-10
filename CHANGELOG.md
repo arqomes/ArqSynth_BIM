@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.683.0 — 2026-12-09
+
+- **AutoFurnishing: modo conceptual — mobilar ainda na aba «Concepção», antes de gerar o BIM.** O botão novo
+  **«Mobilar o estudo»** (na barra da Concepção, entre «Validar» e «Gerar BIM») experimenta em cada compartimento
+  regularizado o mobiliário da sua função — cama e roupeiro, sofá e TV, mesa com cadeiras, louças, bancada da
+  cozinha —, com o espaço de uso de cada peça, as portas, as janelas e as passagens. Com compartimentos
+  escolhidos, só nesses.
+- **Vê-se no quadro**: as peças aparecem como contornos esquemáticos dentro de cada compartimento, com o espaço de
+  uso numa mancha leve. Parando o rato sobre uma peça, diz o que é.
+- **Avisa quando a função não cabe**: um quarto com a área pretendida mas estreito de mais para a cama fica com o
+  contorno de aviso; a mensagem, as propriedades do compartimento e a validação dizem o que não teve lugar e o
+  que pode rever (dimensões, posição da porta ou da janela). **O programa não mexe em paredes, vãos nem
+  limites** — propõe, não altera. O aviso não impede «Gerar BIM».
+- **O estudo acompanha o projeto**: fica guardado com ele, desfaz-se com Ctrl+Z, e mover a planta inteira não o
+  estraga. Se redimensionar o compartimento ou mexer na porta ou na janela, o estudo passa a **desatualizado**
+  (tracejado cinzento) até pedir «Mobilar o estudo» outra vez — nunca é mostrado como certo o que deixou de o ser.
+- **Do estudo para o BIM**: depois de «Gerar BIM», **Mais ▸ Mobilar no BIM os compartimentos gerados** põe as
+  peças reais nos ambientes do modelo, verificadas de novo com as dimensões definitivas. Na casa de exemplo as
+  peças reais ficam onde o estudo as desenhou; onde o modelo não confirmar o estudo, é dito.
+- **Mais ▸ Mostrar o mobiliário do estudo** e **Mais ▸ Tirar o mobiliário do estudo**.
+- Na aba Automação, grupo AutoFurnishing: **«Mobilar o estudo prévio (Concepção)»**, com «Preferir» e «Passagens
+  para».
+- Ainda não: alternativas e cadeado no estudo, peças postas à mão no quadro, cálculo de «quanto falta» quando
+  não cabe. As medidas são recomendações ergonómicas, não exigências legais.
+
 ## 0.682.0 — 2026-12-09
 
 - **AutoFurnishing: trancar uma peça.** «Esta fica onde está; arruma o resto à volta.» Depois de mobilar,

@@ -302,6 +302,12 @@ def check(doc, concept=None, topo=None, known=None):
     issues = validate.check(concept, topo, thickness_of, door_width_of(concept), conflict, needs)
     issues += windows_of(concept, topo)[1]              # (0.662) the windows that could not be put where asked
     issues += floors_of(concept, topo)[1]               # (0.663) the rooms with no floor left between their walls
+    if any(s.furnish for s in concept.spaces.values()):  # (0.683) the rooms whose function's equipment has no place
+        from . import concept_furnish
+        try:
+            issues += concept_furnish.issues(concept, topo)
+        except Exception:                               # noqa: BLE001 (a study that cannot be read: not said)
+            pass
     return validate.ordered(issues + link_issues(doc, concept, known))
 
 

@@ -676,5 +676,86 @@ class Column(unittest.TestCase):
         self.mode.restyle()
 
 
+class Furniture(unittest.TestCase):
+    """(0.683) «Mobilar o estudo»: the rooms furnished as a study from the tab, drawn on the board and said in the
+    room's properties — through the named commands."""
+
+    setUp = Column.setUp
+    pump = Column.pump
+
+    def painted(self):
+        image = QtGui.QImage(self.board.size(), QtGui.QImage.Format.Format_ARGB32)
+        image.fill(0)
+        self.board.render(image)
+        return image
+
+    def test_furnished_from_the_tab_drawn_and_said(self):
+        mode, board = self.mode, self.board
+        self.assertIn(("action", mode.act_furnish), mode.context_items())
+        self.assertEqual((mode.act_furnish.isEnabled(), mode.act_furnish_clear.isEnabled(),
+                          mode.act_furnish_bim.isEnabled()), (True, False, False))
+        before = self.painted()
+        result = mode.furnish()
+        self.pump()
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual(len(board._furniture), 8)
+        text, warning = self.win.said[-1]
+        self.assertEqual((text, warning), (t("concept.msg.furnished", fit=8)
+                                           + t("concept.msg.furnished_without", n=3) + ".", False))
+        self.assertNotEqual(self.painted(), before)     # (the pieces are on the board)
+        self.assertEqual((mode.act_furnish_clear.isEnabled(), mode.act_furnish_bim.isEnabled()), (True, False))
+        # the piece under the mouse says what it is
+        found = board.furniture_of("quarto1")
+        piece = found["pieces"][0]
+        cx = found["at"][0] + sum(q[0] for q in piece["ring"]) / len(piece["ring"])
+        cy = found["at"][1] + sum(q[1] for q in piece["ring"]) / len(piece["ring"])
+        self.assertEqual(board._piece_at(board.to_screen(cx, cy)), piece["names"][0])
+        # the room chosen: its properties say the study fits
+        board.select(["quarto1"])
+        self.pump()
+        kept = self.win.doc.concept.spaces["quarto1"].furnish
+        self.assertIn(t("concept.ui.room.furnish_fits", n=len(kept["pieces"]),
+                        throat=concept_mode.number(kept["throat"])), self.side.room_info.text())
+        # hidden and shown again from the menu
+        mode.act_furniture.setChecked(False)
+        mode._toggle_furniture()
+        self.assertEqual(board._piece_at(board.to_screen(cx, cy)), "")
+        hidden = self.painted()
+        mode.act_furniture.setChecked(True)
+        mode._toggle_furniture()
+        self.assertNotEqual(self.painted(), hidden)
+        # the room made smaller: its study is out of date — said in its properties, drawn in grey dashes
+        box = list(self.win.doc.concept.spaces["quarto1"].box())
+        box[3] -= 0.5
+        self.assertTrue(commands.run(self.win.doc, "concept.space.resize", {"uid": "quarto1", "box": box}).ok)
+        self.pump()
+        self.assertEqual(board.furniture_of("quarto1")["state"], "stale")
+        self.assertIn(t("concept.ui.room.furnish_stale"), self.side.room_info.text())
+        self.painted()
+        # with that room chosen, «Mobilar o estudo» works on it alone; and «Tirar» takes its study away
+        again = mode.furnish()
+        self.pump()
+        self.assertEqual((again.ok, again.changed), (True, ["quarto1"]))
+        self.assertEqual(board.furniture_of("quarto1")["state"], "current")
+        gone = mode.furnish_clear()
+        self.pump()
+        self.assertEqual(gone.changed, ["quarto1"])
+        self.assertEqual((board.furniture_of("quarto1"), len(board._furniture)), (None, 7))
+        self.assertNotIn("(estudo)", self.side.room_info.text())
+
+    def test_the_generated_rooms_furnished_from_the_menu(self):
+        mode = self.mode
+        self.assertTrue(mode.furnish().ok)
+        self.assertTrue(mode.generate().ok)
+        self.pump()
+        self.assertTrue(mode.act_furnish_bim.isEnabled())
+        self.mode._fill_more()
+        self.assertIn(mode.act_furnish_bim, mode.more_menu.actions())
+        result = mode.furnish_bim()
+        self.pump()
+        self.assertTrue(result.ok, result.message)
+        text, warning = self.win.said[-1]
+        self.assertEqual((text, warning), (t("concept.msg.furnish_bim", n=8, objects=len(result.created)), False))
+
 if __name__ == "__main__":
     unittest.main()

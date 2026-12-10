@@ -17,7 +17,7 @@ from ..core.concept import doors as doors_core
 from ..core.concept import sketching, topology, validate
 from ..core.concept import windows as windows_core
 from ..core.concept.data import EXTERIOR, Relation, clean_places
-from ..i18n import decimal_sep, t
+from ..i18n import decimal_sep, lang, t
 from . import theme
 
 TOOLS = ("select", "room", "free", "relation", "door", "window", "site")
@@ -27,6 +27,8 @@ CATCH_PX = 9            # how near (on the screen) a side catches another, a cli
 MOVE_PX = 4             # a press that moves less than this is a click
 FLIP_PX = 9.0           # (0.665) the radius of each of the two arrows beside the door chosen, on the screen…
 FLIP_NEAR_PX, FLIP_FAR_PX = 16.0, 38.0      # …and how far from its wall's face they are (hinges; side)
+FURNITURE_HIGH = 1.20   # m: (0.683) a schematic piece whose underside is this high hangs over another: in dashes
+FURNITURE_NAMES = 70.0  # px a metre: (0.683) from this near, each schematic piece has its name written in it
 ZOOM_MIN, ZOOM_MAX = 4.0, 400.0     # pixels a metre
 USUAL_SIZE = (3.873, 3.098)         # m: a room clicked with no template — 12 m², 1,25 : 1 (as concept.space.create's)
 MIME = "application/x-arqsynth-concept-room"    # a room of the library dragged from its list: its template's key
@@ -76,6 +78,8 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._windows = []                      # (0.662) where the rules put the windows now (core.concept.windows)
         self._floors = None                     # (0.663) {room uid: its floor finish as it would be laid now}
         self._net = {}                          # room uid -> its clear area (between its walls), when regular
+        self._furniture = {}                    # (0.683) room uid -> its furniture study as drawn (concept_furnish.shown)
+        self.show_furniture = True
         self._fitted = False
         self._press = None                      # what the mouse went down on
         self._drag = None                       # what is being dragged: dict(kind=…)
@@ -118,6 +122,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._swings = self._planned_swings()
         self._floors = None                     # (0.663) worked out when first asked for (floor_of)
         self._net = self._clear_areas(boxes)
+        self._furniture = self._planned_furniture()
         self._preview = None
         self.boundaries = [u for u in self.boundaries if self._topo is not None
                            and self._topo.segment(u) is not None]
@@ -219,6 +224,37 @@ class ConceptCanvas(QtWidgets.QWidget):
             except Exception:                           # noqa: BLE001 (not said rather than the panel not shown)
                 self._floors = {}
         return self._floors.get(space.uid)
+
+    def _planned_furniture(self):
+        """(0.683) The furniture studies the rooms keep (model/concept_furnish.shown): each room's schematic pieces
+        and the spaces they are used from, in metres from the room's corner, and whether the study is still the
+        room's (a room resized since: out of date). Nothing is worked out here but that."""
+        if not any(s.furnish for s in self.concept.spaces.values()):
+            return {}
+        from ..model import concept_furnish
+        try:
+            return concept_furnish.shown(self.concept)
+        except Exception:                               # noqa: BLE001 (not drawn rather than the board not shown)
+            return {}
+
+    def furniture_of(self, uid):
+        """(0.683) What is drawn of a room's furniture study, or None when it keeps none."""
+        return self._furniture.get(uid)
+
+    def _piece_at(self, pos):
+        """(0.683) The name of the schematic piece under a point of the screen ("" none)."""
+        if not self.show_furniture or not self._furniture:
+            return ""
+        x, y = self.to_plan(pos)
+        here = QtCore.QPointF(x, y)
+        for found in self._furniture.values():
+            x0, y0 = found["at"]
+            for piece in reversed(found["pieces"]):
+                shape = QtGui.QPolygonF([QtCore.QPointF(x0 + q[0], y0 + q[1]) for q in piece["ring"]])
+                if shape.containsPoint(here, QtCore.Qt.FillRule.OddEvenFill):
+                    names = list(piece.get("names") or ()) + ["", ""]
+                    return names[0 if lang() == "pt" else 1] or names[0]
+        return ""
 
     def _clear_areas(self, boxes):
         """{room uid: its clear area, m²} of the regular rooms: each rectangle drawn in by half the thickness of the
@@ -944,6 +980,12 @@ class ConceptCanvas(QtWidgets.QWidget):
             if ours or (mods == QtCore.Qt.KeyboardModifier.ControlModifier and event.key() == QtCore.Qt.Key.Key_A):
                 event.accept()
                 return True
+        if event.type() == QtCore.QEvent.Type.ToolTip:  # (0.683) a schematic piece under the mouse: what it is
+            name = self._piece_at(event.pos())
+            if name:
+                QtWidgets.QToolTip.showText(event.globalPos(), name, self)
+                return True
+            QtWidgets.QToolTip.hideText()
         return super().event(event)
 
     def keyPressEvent(self, event):
@@ -1154,6 +1196,8 @@ class ConceptCanvas(QtWidgets.QWidget):
             p.setOpacity(0.25)
             p.drawRect(rect)
             p.setOpacity(1.0)
+        if self.show_furniture and not ghost and space.uid in self._furniture:
+            self._paint_furniture(p, space.uid)         # (0.683) its furniture study, under its name
         if rect.width() < 26 or rect.height() < 16:
             return
         ink = self._ink_on(fill)
@@ -1266,6 +1310,54 @@ class ConceptCanvas(QtWidgets.QWidget):
             p.setOpacity(1.0)
         if measured is not None:
             self._paint_clearances(p, *measured)
+
+    def _paint_furniture(self, p, uid):
+        """(0.683) A room's furniture study, schematic, under the room's name: each piece its outline (what hangs
+        on the wall over another, in dashes), the spaces the pieces are used from a light tint; with the board
+        near enough (FURNITURE_NAMES px a metre), what each piece is, written in it — farther, the mouse over it
+        says it. A study out of date — its room, its door or its window changed since — is drawn in grey dashes
+        with no tint: it is not to be read as true."""
+        found = self._furniture[uid]
+        x0, y0 = found["at"]
+        stale = found["state"] != "current"
+        small = QtGui.QFont(self.font())
+        if small.pointSizeF() > 0:
+            small.setPointSizeF(max(6.0, small.pointSizeF() - 1.5))
+        fine = QtGui.QFontMetricsF(small)
+        index = 0 if lang() == "pt" else 1
+
+        def shape_of(ring):
+            return QtGui.QPolygonF([self.to_screen(x0 + q[0], y0 + q[1]) for q in ring])
+        p.save()
+        p.setFont(small)
+        if not stale:
+            tint = QtGui.QColor(theme.colour("accent"))
+            tint.setAlpha(34)
+            p.setPen(QtCore.Qt.PenStyle.NoPen)
+            p.setBrush(tint)
+            for use in found["uses"]:
+                if not use.get("soft"):
+                    p.drawPolygon(shape_of(use["ring"]))
+        for piece in found["pieces"]:
+            shape = shape_of(piece["ring"])
+            high = float(piece.get("base") or 0.0) >= FURNITURE_HIGH
+            pen = QtGui.QPen(theme.colour("muted" if stale or high else "text"), 1.0)
+            if stale or high:
+                pen.setStyle(QtCore.Qt.PenStyle.DashLine)
+            fill = QtGui.QColor(theme.colour("card"))
+            fill.setAlpha(0 if stale or high else 150)
+            p.setPen(pen)
+            p.setBrush(fill)
+            p.drawPolygon(shape)
+            if stale or high or self.scale < FURNITURE_NAMES:
+                continue
+            names = list(piece.get("names") or ()) + ["", ""]
+            name = names[index] or names[0]
+            box = shape.boundingRect()
+            if name and fine.horizontalAdvance(name) <= box.width() - 4 and fine.height() <= box.height() - 2:
+                p.setPen(theme.colour("muted"))
+                p.drawText(box, QtCore.Qt.AlignmentFlag.AlignCenter, name)
+        p.restore()
 
     def _paint_door(self, p, seat, colour, swing=None):
         """A door: a gap in its wall, its leaf open into the room it opens into — hinged on the jamb its hinges are

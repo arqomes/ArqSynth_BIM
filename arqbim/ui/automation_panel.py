@@ -104,6 +104,13 @@ def step_words(step_run):
         if d.get("by_hand") and on == "lock":
             words += t("auto.data.lock_by_hand", n=d["by_hand"])
         return words
+    if command == "concept.furnish":                    # (0.683, automation) the Concept's rooms, as a study
+        if not d.get("studied"):
+            return t("auto.data.study_none")
+        words = t("auto.data.study", fit=d.get("fit", 0), unfit=d.get("unfit", 0))
+        if d.get("without_programme"):
+            words += t("auto.data.furnish_without", n=len(d["without_programme"]))
+        return words
     return ""
 
 
@@ -131,6 +138,15 @@ def furnish_lines(step_run):
                     lines += ["    " + option_words(o, o["n"] == room["alternative"]) for o in room["options"]]
     elif step_run.command == "doc.furnish.check":
         lines += [i["text"] for i in (d.get("issues") or ())[:12]]
+    elif step_run.command == "concept.furnish":         # (0.683) the study, room by room
+        for room in d.get("rooms") or ():
+            if room["fits"]:
+                lines.append(t("auto.data.study_room_fits", room=room["name"], programme=room["programme_name"],
+                               n=room["pieces"], throat=_number(room.get("throat") or 0.0, 2)))
+            else:
+                lines.append(t("auto.data.study_room_unfit", room=room["name"], programme=room["programme_name"],
+                               what=", ".join(room["unfit"])))
+                lines += ["    " + text for text in room["missing"][:3]]
     return lines
 
 

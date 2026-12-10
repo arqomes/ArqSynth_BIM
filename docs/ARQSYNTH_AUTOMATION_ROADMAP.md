@@ -408,7 +408,7 @@ publicado e revisões.
 Editor em sequência; editor por nós (sobre o Gráfico Visual); painel de propriedades à direita; repetição e
 ramificação.
 
-### Módulo AutoFurnishing — Equipamento e organização espacial automática — **Em desenvolvimento** (0.677.0–0.682.0)
+### Módulo AutoFurnishing — Equipamento e organização espacial automática — **Em desenvolvimento** (0.677.0–0.683.0)
 
 Módulo integrante do motor (pedido «ARQSYNTH AUTOMATION ENGINE — AUTOFURNISHING»): **não tem motor próprio**. Os
 seus comandos estão no registo único, correm pelo motor desta automação (um passo de desfazer, Ensaiar que não
@@ -423,6 +423,7 @@ especificação, as 10 fases próprias e as limitações estão em **`docs/ARQSY
 | 4 Sanitários e cozinhas | instalações sanitárias testadas (0.679.0: louças do programa com as ligações, banheira que dá lugar ao duche, lava-mãos, folgas da sanita, parede das águas) e cozinhas (0.680.0: bancada à medida das paredes livres, em linha, em L ou com o frigorífico noutra parede; móveis, tampo e aparelhos do programa; triângulo de trabalho) — **Testada**; sem U, paralela nem ilha |
 | 6 Tipologias especializadas · 7 Paisagismo · 8 Estacionamento · 9 Documentação · 10 Fluxos e IA | Planeadas |
 | 5 Otimização | **Testada** — alternativas mostradas e escolhidas na aba Automação, guardadas no compartimento (0.681.0); peças trancadas com o resto arrumado à volta (0.682.0) |
+| Integração com a Concepção (modo conceptual) | **Testada (0.683.0)** — os compartimentos regularizados mobilados como estudo antes do BIM, desenhados no quadro da Concepção; aviso na validação quando o equipamento da função não cabe; o estudo passa para o BIM com nova verificação. Sem alternativas nem peças à mão na Concepção |
 
 O que usa do motor central: `commands.command` (registo), `automation.run` (transação, ensaio, contexto — o piso
 ativo, a seleção), `native._FLOWS` (automações de origem), `automation_panel.step_words` (o resultado em
@@ -457,6 +458,7 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | A12 | AutoFurnishing: cozinha com a bancada feita à medida (linha, L, frigorífico noutra parede); 0,90 m livres à frente; preparação 0,60 m (mínimo 0,30); 0,30 m depois da placa; bancada até 4,80 m; triângulo de trabalho entre 3,60 e 6,60 m; mesa nas cozinhas com 12 m² ou mais; móveis superiores de 1,45 a 2,17 m; pesos do mérito | **Por confirmar com o dono** — docs/VALORES-A-CONFIRMAR.md §17 «Cozinhas (0.680)» |
 | A13 | AutoFurnishing: a alternativa escolhida para um compartimento fica mesmo quando se muda «Preferir» ou se volta a correr (só «◀ ▶» ou «Tirar o mobiliário automático» a mudam); até 6 alternativas por compartimento; numa cozinha a primeira é a bancada de maior mérito, não a de maior pontuação do compartimento | **Por confirmar com o dono** |
 | A14 | AutoFurnishing: trancar uma peça de um conjunto mantém o conjunto todo (cama e mesas de cabeceira; a bancada inteira de uma cozinha); com uma peça trancada, correr outra vez mantém o arranjo que está de pé à volta dela em vez de saltar para o melhor; «Tirar o mobiliário automático» deixa as trancadas; o cadeado não impede mover a peça à mão | **Por confirmar com o dono** |
+| A15 | AutoFurnishing, modo conceptual: o estudo usa o mesmo motor e os mesmos valores do modo BIM (o que é simplificado é o desenho); fica guardado no compartimento e **não se refaz sozinho** — depois de uma alteração é mostrado como desatualizado; «não cabe» é um **aviso** que não impede gerar o BIM; nenhuma parede, vão ou limite é alterado; para o BIM os ambientes gerados são mobilados de novo e verificados com as dimensões do modelo (não se copiam peças); o botão da Concepção usa o perfil de uma pessoa e o objetivo equilíbrio | **Por confirmar com o dono** |
 
 ---
 
@@ -473,3 +475,4 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | 0.680.0 | 2026-12-09 | AutoFurnishing, fase 4 (2.ª parte): cozinhas — bancada composta para cada compartimento (core/furnish/kitchen.py) com os móveis, o tampo e os aparelhos do programa; automação «Equipar as cozinhas»; colisões por altura (uma peça por cima de outra); a verificação vê os aparelhos | Testada: 13 testes de geometria, 6 no projeto, 1 de automação; janela real (5 verificações, 2 capturas) |
 | 0.681.0 | 2026-12-09 | AutoFurnishing, fase 5 (1.ª parte): alternativas a escolher — `doc.furnish.rooms` com `alternative` / `choice` e os arranjos ditos um a um; linha «Alternativa ◀ n de N ▶» na aba Automação; a escolha guardada no compartimento; cozinhas com várias bancadas em alternativa | Testada: 3 testes de geometria, 4 no projeto, 1 de automação, 1 do painel; janela real (5 verificações, 1 captura) |
 | 0.682.0 | 2026-12-09 | AutoFurnishing, fase 5 (2.ª parte): trancar uma peça — `doc.furnish.lock`; a peça trancada fica e a sua necessidade conta como satisfeita; automações «Trancar / Destrancar as peças selecionadas» e botão do cadeado na linha «Alternativa»; a descrição da automação passa a ter deslocamento (os campos de «Mobilar» ficavam espremidos) | Testada: 2 testes de geometria, 5 no projeto, 1 de automação, 1 do painel (alargado); janela real (3 verificações, 1 captura) |
+| 0.683.0 | 2026-12-09 | AutoFurnishing, modo conceptual (integração com a Concepção): `model/concept_furnish.py` lê cada compartimento regularizado como o motor vê um ambiente (contorno entre faces, portas e janelas como vão ser geradas) e guarda o estudo em `Space.furnish`; comandos `concept.furnish`, `.clear`, `.state`, `.to_bim`; botão «Mobilar o estudo» na barra da Concepção, peças esquemáticas no quadro, linha nas propriedades, aviso `furnish_unfit` e informação `furnish_stale` na validação; automação «Mobilar o estudo prévio (Concepção)» | Testada: 19 testes de geometria e de projeto (incl. compartimento lido = ambiente gerado, peças reais onde o estudo as desenhou), 2 do quadro; janela real (5 verificações, 3 capturas) |
