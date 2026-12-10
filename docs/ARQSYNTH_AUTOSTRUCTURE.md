@@ -1,0 +1,204 @@
+# ArqSynth Automation Engine — AutoStructure
+
+Concepção estrutural automática orientada pela intenção do projeto. Módulo do motor de automação
+(`docs/ARQSYNTH_AUTOMATION_ROADMAP.md`), irmão do AutoFurnishing e do AutoFinishing.
+
+**Princípio:** o arquiteto diz o que quer da estrutura e onde é construída; o ArqSynth lê a arquitetura de todos
+os pisos, propõe um traçado coerente, mostra os conflitos e mantém a proposta em dia. **O engenheiro dimensiona,
+verifica e assina.**
+
+Estados usados neste documento: **Planeada** · **Em desenvolvimento** · **Implementada** (código feito, sem teste
+automático) · **Testada** (testes automáticos e janela real). Nada é dado por concluído só porque o botão existe.
+
+---
+
+## 1. O que o pedido exige (as regras que mandam)
+
+- Um módulo **do motor de automação existente**, no grupo **AutoStructure** da aba Automação — não uma aplicação
+  à parte. Reutilizar o que o programa já tem; não duplicar.
+- **Algoritmos determinísticos primeiro.** A IA é opcional e nunca calcula nem valida a segurança. Tudo funciona à
+  mão, sem rede; os resultados são reproduzíveis, auditáveis e editáveis.
+- **Não usar coeficientes arbitrários** para compensar materiais desconhecidos ou falta de fiscalização. Dados
+  essenciais em falta → avisos, e nunca «validado».
+- Ler **todos os pisos de uma vez**; nunca resolver cada piso sozinho. Restrições obrigatórias nunca são violadas.
+- **Não alterar** paredes, portas, janelas nem compartimentos sem autorização: mostrar os conflitos e o que teria
+  de mudar.
+- Não escolher sozinho sistemas cujo cálculo não esteja implementado, a não ser como proposta conceptual dita
+  como tal. Fundações sem dados geotécnicos: só estudo preliminar condicionado.
+- Não assumir a regulamentação portuguesa por inteiro (Cabo Verde). Não apresentar estimativas empíricas como
+  cálculo certificado, nem percentagens de segurança sem fundamento analítico.
+- **Nunca** classificar sozinho uma estrutura conceptual como pronta para construir. Guardar o histórico.
+- Não criar funções fictícias, resultados simulados dados como reais, nem botões sem função.
+
+## 2. O que o programa já tinha (e o AutoStructure reutiliza)
+
+| O quê | Onde | Como o AutoStructure o usa |
+|---|---|---|
+| Pilares, vigas, sapatas e lajes como elementos IFC paramétricos, com tipos do catálogo e do projeto | `model/bim.py` (`add_column`, `add_beam`, `add_footing`), `ifc/model.py` | Os pilares e as vigas gerados **são esses mesmos elementos** — nos desenhos, nas tabelas, no IFC |
+| Vigas presas aos seus dois pilares (seguem-nos) | `ifc/edit.py` `tie_beam`, `beams_of` | Cada viga gerada fica presa |
+| A parede recortada onde passa a estrutura (0.531) | `ifc/structure_cuts.py` | Automático: por isso **não é preciso baixar nem alterar paredes** |
+| Nós de um conjunto de paredes (cantos, T, cruzamentos, extremos) | `core/structure.py` `proposal_nodes` (0.98) | O grafo de cada piso |
+| «Propor estrutura» de um piso a partir das paredes (0.98) | `bim.propose_structure` | Fica como estava (um piso, um pilar em cada encontro, baixa as paredes). Os pilares que fizer contam como «seus» |
+| Modelo analítico a partir do modelo físico, com verificações de modelo | `core/structural.py`, `bim.analytical_model`, `ifc/structural.py` (IfcStructuralAnalysisModel) | Lê os pilares e as vigas gerados sem alteração (testado) |
+| Ações, análise de pórtico 3D, combinações, P-Δ | `model/structure_loads.py`, `structure_analysis.py`, `core/space_frame.py` | Fase 2 e 4 |
+| Verificação de betão armado, alvenaria resistente, aço | `model/structure_design.py`, `core/ec2`, `model/wall_loads.py`, `model/steel_analysis.py` | Fase 5 |
+| Quantidades e memória de cálculo | `model/structure_quantities.py`, `structure_report.py` | Fases 3 e 4 |
+| Função de cada compartimento | `verify/reader.py`, `model/program_rules.py` (`room_uses`) | Onde um pilar solto não pode ficar |
+| Comandos, automações, ensaio, um passo de desfazer, painel | `model/commands.py`, `core/automation`, `ui/automation_panel.py` | Tudo: o AutoStructure só acrescenta comandos e textos |
+
+## 3. Estratégia estrutural (`core/autostructure/strategy.py`)
+
+Guardada **no projeto** (no edifício do IFC, `ArqSynth_Parametros.AutoEstrutura`), com o estado e o histórico.
+
+**Objetivo** — o que se quer da estrutura. Nesta fase define só o vão máximo entre apoios e quanto pesa, na
+escolha, um pilar solto dentro de um compartimento do piso de baixo:
+
+| Objetivo | Vão de partida | Peso do pilar solto |
+|---|---|---|
+| Robustez e facilidade de execução | 4,0 m | 1,0 |
+| Menor custo global | 4,5 m | 0,8 |
+| Melhor relação custo-benefício (de origem) | 5,0 m | 0,8 |
+| Grandes vãos | 7,0 m | 1,5 |
+| Elevado desempenho estrutural | 4,5 m | 1,0 |
+| Flexibilidade arquitectónica | 6,0 m | 1,5 |
+| Sustentabilidade | 5,0 m | 0,8 |
+| Personalizado | o vão escrito à mão (2 a 12 m) | o do objetivo escolhido |
+
+**Contexto de construção** — onde é construída. **Não muda nenhum coeficiente de segurança**: com controlo
+limitado pede um traçado mais simples e regular (vão mais curto) e diz os ensaios e dados em falta.
+
+| Contexto | Vão máximo | Diz em falta |
+|---|---|---|
+| Materiais com rastreabilidade ou controlo limitado | 4,0 m | ensaios do betão, certificados do aço, fiscalização, cura |
+| Construção convencional (de origem) | 5,5 m | ensaios do betão |
+| Fiscalização rigorosa | o do objetivo | — |
+| Construção industrializada | o do objetivo | — |
+
+Sempre ditos em falta, em qualquer projeto: **dados geotécnicos** (fundações só como estudo preliminar),
+**regulamentação aplicável** (país e versão — a portuguesa não é assumida) e **ações** por confirmar.
+
+Os valores são **predefinições editáveis** (`docs/VALORES-A-CONFIRMAR.md` §19), não regulamento nem cálculo.
+Um vão escrito à mão acima do que o contexto recomenda é aceite e dito.
+
+## 4. Zonas estruturais
+
+| Zona | O que é | Estado |
+|---|---|---|
+| Preferenciais | Encontros de paredes (cantos, T, cruzamentos) — sobretudo os que coincidem em vários pisos | **Testada** |
+| Permitidas | Ao longo das paredes das linhas de apoio, fora dos vãos | **Testada** |
+| Condicionadas | Um pilar solto dentro de um compartimento do piso de baixo, ou fora do contorno desse piso: aceite, avisado | **Testada** |
+| Proibidas | Portas e janelas (com 10 cm de folga); circulações, entradas, escadas e garagens; os ambientes que o arquiteto fechou | **Testada** |
+| Bloqueados pelo utilizador | Pilares do arquiteto, pilares automáticos movidos, mudados de secção ou trancados: ficam, e o traçado contorna-os | **Testada** |
+| Zonas desenhadas (polígonos livres) | O núcleo aceita-as (`building.Zone`); falta a ferramenta de desenhar | Planeada |
+
+«Definir zonas estruturais» fecha ou abre **ambientes** a pilares soltos (parâmetro `AutoEstruturaZona` do
+compartimento), por cima do que a função diz.
+
+## 5. Como o traçado é gerado (`core/autostructure/layout.py`)
+
+Sempre da mesma maneira para o mesmo edifício (a ordem das paredes não muda o resultado):
+
+1. **Grafo de cada piso.** As paredes retas com 1,50 m ou mais de altura; um nó em cada canto, T, cruzamento e
+   extremo. Os contornos fechados são as células; a sua união, a implantação do piso. Parede com a implantação só
+   de um lado = exterior; a que não fecha nada = solta (fica de fora). As curvas e as baixas não são lidas (dito).
+2. **Linhas de apoio.** As paredes exteriores; e as interiores precisas para que nenhum **painel de laje** (parte
+   da implantação entre linhas de apoio) tenha o vão menor — o maior círculo que lá cabe — acima do vão máximo:
+   toma-se a parede que passa mais perto do meio do maior painel, até não haver nenhum acima ou não haver parede
+   (dito: pede viga à vista, pilar interior ou outro tipo de laje). **Não se força uma malha ortogonal**: as
+   linhas são as da arquitetura, em qualquer ângulo.
+3. **Pilares, do piso de cima para baixo.** Em cada linha de apoio (paredes em fila): um pilar em cada extremo e
+   os menos possíveis entre eles para manter os vãos — primeiro nos encontros, fora das portas e janelas,
+   repartidos por igual. Um sítio vale menos se, nos pisos de baixo, o pilar ficasse solto num compartimento; não
+   é escolhido se ficasse numa porta, numa passagem ou num ambiente fechado. **Cada pilar desce por todos os pisos
+   de baixo**; onde não pode, pára e é dito como erro (viga de transição ou mudar a arquitetura).
+4. **Vigas.** Entre pilares vizinhos de cada linha, pelo eixo da parede, de face a face, com o topo no topo dos
+   pilares (o nível do piso de cima).
+5. **Encaixe.** O pilar tem o lado maior ao longo da parede; no extremo de uma linha fica **dentro da parede**, com
+   o topo à face exterior do canto. Diz-se: pilar dentro de um vão, mais largo do que a parede, dois a menos de
+   80 cm, viga ou painel acima do vão.
+
+Se as paredes não fecham nenhum contorno, todas são linhas de apoio (como a proposta da 0.98) e isso é dito.
+
+## 6. Continuidade vertical (`core/autostructure/continuity.py`)
+
+«Verificar a continuidade vertical» olha para **todos** os pilares do projeto, feitos por quem for: cada um que
+não nasça no nível mais baixo tem de ter por baixo um pilar no mesmo sítio (5 cm) ou uma parede marcada como
+resistente. Desalinhado até 60 cm: aviso com a distância. Sem nada: erro. Só geometria.
+
+## 7. Comandos e automações
+
+Grupo **AutoStructure** da aba Automação (`core/automation/native.py`), sobre comandos do registo único
+(`model/autostructure_commands.py`):
+
+| Automação | Comando | Estado |
+|---|---|---|
+| Configurar a estratégia estrutural | `doc.structure.strategy` | **Testada (0.691.0)** |
+| Analisar a arquitetura | `doc.structure.analyse` (só leitura) | **Testada (0.691.0)** |
+| Definir zonas estruturais (ambientes) | `doc.structure.zone` | **Testada (0.691.0)** |
+| Gerar a estrutura automática (e regenerar: correr outra vez) | `doc.structure.generate` (com ensaio) | **Testada (0.691.0)** |
+| Verificar conflitos da estrutura | `doc.structure.check` (só leitura) | **Testada (0.691.0)** |
+| Verificar a continuidade vertical | `doc.structure.continuity` (só leitura) | **Testada (0.691.0)** |
+| Trancar / Destrancar os pilares e vigas selecionados | `doc.structure.lock` | **Testada (0.691.0)** |
+| Tirar a estrutura automática | `doc.structure.clear` | **Testada (0.691.0)** |
+| Gerar alternativas · Comparar alternativas | — | Planeadas (fase 3) |
+| Pré-dimensionar | — | Planeada (fase 2) |
+| Optimizar estrutura | — | Planeada (fase 3) |
+| Exportar modelo analítico · Gerar relatório estrutural | hoje pelos comandos da fita Estrutura que já existiam | Planeadas no grupo (fase 4) |
+
+**Regenerar** é correr «Gerar» outra vez: o que está igual fica o elemento que é; o que mudou é refeito; o que o
+arquiteto colocou, moveu, mudou de secção ou trancou fica e o traçado contorna-o. Tudo num passo de desfazer;
+sem nada para mudar, nenhum passo.
+
+## 8. O que cada elemento guarda
+
+- Pilar e viga gerados: `ArqSynth_Parametros.AutoEstrutura` (JSON: identidade, sítio, secção, **estado**),
+  `AutoEstruturaTrancado`.
+- Edifício: estratégia (objetivo, contexto, vão, tipos), **estado de validação** e **histórico** das gerações
+  (as últimas 20: objetivo, contexto, vão, pilares, vigas, erros, estado).
+- Compartimento: `AutoEstruturaZona` («forbidden», «allowed» ou vazio).
+
+## 9. Estados de validação
+
+`Proposta conceptual` → `Pré-dimensionada` → `Analisada` → `Verificações pendentes` → `Verificada pelo motor
+regulamentar implementado` → `Revista pelo engenheiro responsável` → `Aprovada pelo responsável técnico`.
+
+**Na 0.691 o programa só põe «Proposta conceptual».** Os dois últimos estados só poderão ser postos por uma
+pessoa. Nenhum estado significa «pronta para construir».
+
+## 10. Fases
+
+| Fase | Conteúdo | Estado |
+|---|---|---|
+| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; faltam: lajes geradas, zonas desenhadas, vigas sem parede por baixo, núcleos e paredes resistentes, fundações preliminares |
+| 2 Análise conceptual e pré-dimensionamento | Ligar às ações, à análise e à verificação que já existem; secções propostas; estado «Pré-dimensionada» | Planeada |
+| 3 Optimização económica | Base de custos local com incerteza, três alternativas (execução simplificada, custo-benefício, liberdade espacial), frente de Pareto com a segurança como restrição | Planeada |
+| 4 Análise e interoperabilidade | Modelo analítico e relatório no grupo; formatos de troca só os testados | Planeada |
+| 5 Verificação regulamentar avançada | Biblioteca de regulamentos por país e versão (cada regra com fonte, versão, âmbito, unidades, validade) | Planeada |
+
+## 11. Limitações conhecidas (0.691.0)
+
+- **Não dimensiona nem verifica.** As secções (20×50 de origem) são as do desenho, não de cálculo.
+- Só estrutura reticulada de pilares e vigas sobre as paredes. Não gera lajes, fundações, núcleos, paredes
+  resistentes nem contraventamentos; não propõe vigas onde não há parede (avisa).
+- Não lê paredes curvas nem com menos de 1,50 m de altura.
+- Uma linha de apoio não salta um intervalo sem parede entre duas paredes em fila.
+- Um pilar de canto junto a uma porta (a menos de 50 cm do canto dos eixos, com pilar de 50 cm) é dito como
+  conflito; não é rodado sozinho.
+- A viga gerada segue o eixo da parede; se depois mover um dos seus pilares à mão, o programa refá-la entre os
+  centros dos dois (comportamento das vigas presas, anterior a este módulo).
+- Tipos metálicos do catálogo são aceites como tipo de pilar ou viga, mas não foram testados neste módulo.
+- O objetivo ainda não altera custos, carbono nem desempenho: só o vão e o peso do pilar solto (dito no
+  resultado).
+- Projetos de aceitação do pedido cobertos por testes: moradia com pisos desalinhados, piso recuado, passagem a
+  manter livre, pilar do arquiteto. Por cobrir: cave de estacionamento, escola, comércio de grandes vãos,
+  armazém, geometria irregular com curvas, piscina na cobertura, terreno inclinado.
+
+## 12. Decisões a confirmar com o dono
+
+| N.º | Decisão tomada | Porquê |
+|---|---|---|
+| A20 | A estratégia, o estado e o histórico ficam no projeto (no edifício do IFC), não na pasta da suite | Viajam com o ficheiro e desfazem-se com Ctrl+Z |
+| A21 | Livres de pilares soltos por função: circulação, entrada, escada, garagem; os outros compartimentos aceitam, com aviso | O arquiteto pode fechar ou abrir qualquer ambiente |
+| A22 | Linhas de apoio = paredes exteriores + as interiores precisas para os painéis de laje; não todas as paredes | Menos pilares do que um em cada encontro; a «Propor estrutura» antiga continua para quem a quiser |
+| A23 | Pilar com o lado maior ao longo da parede e, no canto, dentro da parede à face exterior; viga 20×50 e pilar 20×50 de origem | Não sair da parede; valores de desenho, por confirmar |
+| A24 | O AutoStructure não baixa as paredes até à viga (a proposta antiga baixava) | O pedido proíbe alterar paredes sem autorização; o recorte da 0.531 já resolve o desenho |

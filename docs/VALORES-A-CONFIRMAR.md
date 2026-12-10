@@ -582,3 +582,21 @@ guardadas no compartimento. O programa nunca as apresenta como exigência legal 
 | Funções sem perfil (0.685) | não acabadas, ditas | lavandaria, garagem, técnica, lixo, saúde, laboratório, alimentar, segurança, exterior |
 | Perfis do arquiteto (0.686) | onde ficam e a quem valem | na pasta da suite, para todos os projetos; o perfil do arquiteto vence o do programa com a mesma chave ou função (decisão A18) |
 | Impermeabilização da instalação sanitária (0.689) | debaixo do pavimento e das paredes da zona de duche / banheira; as outras paredes revestidas sem ela; especificação, não garantia (decisão A19) | tela impermeabilizante 2 mm |
+
+## 19. AutoStructure — estratégia e traçado (`arqbim/core/autostructure/strategy.py`, `layout.py`, `building.py`)
+
+Valores de partida do programa para **propor** um traçado; nenhum é de regulamento nem substitui o cálculo.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Vão máximo por objetivo | distância máxima entre apoios e vão menor de um painel de laje | robustez 4,0 m; menor custo 4,5 m; custo-benefício 5,0 m; grandes vãos 7,0 m; desempenho 4,5 m; flexibilidade 6,0 m; sustentabilidade 5,0 m |
+| Vão máximo por contexto | limite ao vão do objetivo (não é coeficiente de segurança) | controlo limitado 4,0 m; convencional 5,5 m; fiscalização rigorosa e industrializada: sem limite próprio |
+| Vão escrito à mão | limites aceites | 2 a 12 m |
+| Peso de um pilar solto num compartimento de baixo | quanto conta contra um sítio, face a um pilar novo (1,0 num encontro; 1,3 ao longo da parede) | 0,8 a 1,5 conforme o objetivo |
+| Secções de origem | com que o traçado é desenhado | pilar 20×50, viga 20×50 |
+| Distância mínima entre pilares de uma linha | abaixo disto não se acrescenta um pilar | o maior de 1,0 m e 25 % do vão |
+| Folga a portas e janelas | da face do pilar ao limite do vão | 10 cm |
+| Funções livres de pilares soltos | onde um pilar do piso de cima não desce | circulação, entrada, escada, garagem |
+| Paredes não lidas | abaixo desta altura (muretes, guardas) | 1,50 m |
+| Pilares «muito juntos» | dito como nota | menos de 80 cm entre centros |
+| Continuidade vertical | alinhado / desalinhado / sem apoio | até 5 cm; até 60 cm; mais |

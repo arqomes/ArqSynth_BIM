@@ -29581,6 +29581,7 @@ def automation_flow():
     automation_lock_part(panel)                             # (0.682) automacao: trancar uma peça
     automation_concept_part()                               # (0.683) automacao: mobilar o estudo prévio (Concepção)
     automation_finish_part(panel)                           # (0.684) automacao: acabamentos (AutoFinishing)
+    automation_structure_part(panel)                        # (0.691) automacao: estrutura (AutoStructure)
     panel.show_progress = True
     win.open_view("3d", None)
     pump(300)
@@ -30212,6 +30213,135 @@ def automation_finish_part(panel):
           and finish_library.load() == {} and win.size() == size,
           "exportado={!r} importado={!r} pavimento={} dito={!r}".format(exported[:80], imported[:160], floors,
                                                                        said[:300]))
+    win.set_module("project")
+    pump(300)
+
+
+def automation_structure_part(panel):
+    """0.691 — (in automation_flow) AutoStructure from the automation panel: a house 10 × 6 m with an inner wall and a
+    door, a smaller storey over half of it; the group «AutoStructure» listed; «Analisar a arquitetura» says what is
+    read and changes nothing; «Gerar a estrutura automática»: Ensaiar makes nothing, Executar makes the columns and
+    beams of both storeys in one undo step — the upper storey's columns come down inside the walls below, none in the
+    door —, said storey by storey with the state «Proposta conceptual» and what is missing; run again, nothing
+    changes; «Verificar conflitos»: up to date; «Verificar a continuidade vertical»: none without support; Ctrl+Z
+    takes it all away. Captured: 691_estrutura_analise.png, 691_estrutura_resultado.png (the panel),
+    691_estrutura_3d.png (the walls hidden: the frame alone), 691_estrutura_com_paredes.png,
+    691_estrutura_planta.png."""
+    from arqbim.ifc import catalog
+    from arqbim.model import autostructure as structure_model
+    from arqbim.model import bim as bim_actions
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    spec = catalog.BY_KEY["parede_alv_20"]
+    outer = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (10.0, 0.0, 0.0), (10.0, 6.0, 0.0),
+                                                                   (0.0, 6.0, 0.0))], spec)
+    bim_actions.add_wall(doc, np.array((5.0, 0.0, 0.0)), np.array((5.0, 6.0, 0.0)), spec)
+    frame = bim_actions.wall_frame(doc, outer[0])
+    door = bim_actions.add_opening(doc, outer[0], catalog.OPENING_BY_KEY["porta_80"], frame, frame.x0 + 2.1, -1)
+    ground = doc.active_storey
+    above = bim_actions.add_storey(doc, "Piso 1", 2.8)
+    upper = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 2.8), (5.0, 0.0, 2.8), (5.0, 6.0, 2.8),
+                                                                   (0.0, 6.0, 2.8))], spec, storey=above)
+    walls_691 = {o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcWall"}
+    win.open_view("plan", ground)
+    pump(600)
+    vp.zoom_extents()
+    pump(300)
+    win.set_module("automation")
+    pump(300)
+    size = win.size()
+    groups = [panel.tree.topLevelItem(k).text(0) for k in range(panel.tree.topLevelItemCount())]
+    mark, before = doc.undo_mark(), len(doc.objects)
+    read = panel.choose("native:analisar_arquitetura")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    analysed = panel.result.toPlainText()
+    shot("691_estrutura_analise.png")
+    check("automacao_estrutura_analisa",
+          read and "AutoStructure" in groups and "Térreo" in analysed and "Piso 1" in analysed
+          and "4 exterior(es), 1 interior(es)" in analysed and "Em falta:" in analysed
+          and doc.undo_mark() == mark and len(doc.objects) == before and win.size() == size,
+          "listada={} grupos={} mudou={} janela={}→{} dito={!r}".format(
+              read, groups, doc.undo_mark() - mark, size, win.size(), analysed[:500]))
+    listed = panel.choose("native:gerar_estrutura")
+    pump(200)
+    fields = sorted(panel._editors)
+    QtTest.QTest.mouseClick(panel.trial_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    tried = panel.last_run
+    trial_ok = tried is not None and tried.state == "trial" and doc.undo_mark() == mark \
+        and len(doc.objects) == before
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    ran, said = panel.last_run, panel.result.toPlainText()
+
+    def pieces(cls, storey=None):
+        return sorted(o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == cls
+                      and (storey is None or o.storey == storey))
+
+    def where(storey):
+        return sorted((round(float(doc.ifc.column_box(g)[0][0]), 2), round(float(doc.ifc.column_box(g)[0][1]), 2))
+                      for g in pieces("IfcColumn", storey))
+
+    columns, beams = pieces("IfcColumn"), pieces("IfcBeam")
+    down = all(xy in where(ground) for xy in where(above))
+    marked = all(structure_model.stamp_of(doc.ifc, doc.ifc.by_guid(g)) is not None for g in columns + beams)
+    door_box = doc.get(door).mesh.bounds()
+    clear = not any(door_box[0][0] - 0.25 < x < door_box[1][0] + 0.25 and abs(y) < 0.2 for x, y in where(ground))
+    shot("691_estrutura_resultado.png")
+    check("automacao_estrutura_gera",
+          listed and trial_ok and ran is not None and ran.state == "done" and doc.undo_mark() == mark + 1
+          and len(where(above)) == 6 and len(where(ground)) == 9 and down and marked and clear and len(beams) == 16
+          and "Proposta conceptual" in said and "Em falta:" in said and "Térreo: 9 pilar(es)" in said
+          and structure_model.settings(doc)["state"] == "conceptual" and win.size() == size,
+          "listada={} campos={} ensaio={} estado={} um_passo={} térreo={} piso1={} descem={} marcados={} "
+          "porta_livre={} vigas={} janela={}→{} dito={!r}".format(
+              listed, fields, trial_ok, getattr(ran, "state", None), doc.undo_mark() - mark, where(ground),
+              where(above), down, marked, clear, len(beams), size, win.size(), said[:600]))
+    # in 3D: the frame alone (the walls hidden), then with the walls
+    win.open_view("3d", None)
+    pump(500)
+    vp.set_hidden_elements(set(walls_691) | {door})
+    vp.view_along(np.array((0.55, 0.75, -0.45)), center=(5.0, 3.0, 2.6), radius=9.5)
+    pump(1200)
+    shot("691_estrutura_3d.png")
+    vp.set_hidden_elements(set())
+    pump(900)
+    shot("691_estrutura_com_paredes.png")
+    win.open_view("plan", ground)
+    pump(700)
+    vp.zoom_extents()
+    pump(500)
+    shot("691_estrutura_planta.png")
+    # again: nothing changes; the check: up to date; the continuity: nothing without support
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    again = panel.result.toPlainText()
+    same = (pieces("IfcColumn"), pieces("IfcBeam")) == (columns, beams) and doc.undo_mark() == mark + 1
+    panel.choose("native:verificar_estrutura")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    checked = panel.result.toPlainText()
+    panel.choose("native:continuidade_vertical")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    stood = panel.result.toPlainText()
+    check("automacao_estrutura_repete_e_verifica",
+          same and "nada mudou" in again and "em dia com a arquitetura" in checked
+          and "15 pilar(es): 0 sem apoio por baixo, 0 desalinhado(s)" in stood and doc.undo_mark() == mark + 1
+          and win.size() == size,
+          "igual={} outra_vez={!r} verificação={!r} continuidade={!r}".format(
+              same, again[:160], checked[:200], stood[:200]))
+    win.act_undo.trigger()
+    pump(600)
+    check("automacao_estrutura_desfaz",
+          pieces("IfcColumn") == [] and pieces("IfcBeam") == [] and len(doc.objects) == before
+          and structure_model.settings(doc)["state"] == "" and len(upper) == 4 and win.size() == size,
+          "pilares={} vigas={} objetos={}→{} janela={}→{}".format(
+              len(pieces("IfcColumn")), len(pieces("IfcBeam")), before, len(doc.objects), size, win.size()))
     win.set_module("project")
     pump(300)
 

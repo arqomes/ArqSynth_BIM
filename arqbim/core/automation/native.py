@@ -87,6 +87,53 @@ _FIN_BEHIND = {"type": "boolean", "default": False,
 _FIN_ABOUT = (" Os valores são predefinições do projeto, não exigências legais nem garantia de desempenho.",
               " The values are the project's defaults, not legal requirements nor a guarantee of performance.")
 
+# (0.691) AutoStructure: the inputs of its automations
+_ST_INTENT = {"type": "string", "enum": ["", "robustez", "custo", "equilibrio", "grandes_vaos", "desempenho",
+                                         "flexibilidade", "sustentabilidade"], "default": "",
+              "title": ("Objetivo", "Intent"),
+              "labels": {"": ("O do projeto", "The project's"),
+                         "robustez": ("Robustez e facilidade de execução", "Robustness and ease of building"),
+                         "custo": ("Menor custo global", "Lowest overall cost"),
+                         "equilibrio": ("Melhor relação custo-benefício", "Best value"),
+                         "grandes_vaos": ("Grandes vãos", "Long spans"),
+                         "desempenho": ("Elevado desempenho estrutural", "High structural performance"),
+                         "flexibilidade": ("Flexibilidade arquitectónica", "Architectural flexibility"),
+                         "sustentabilidade": ("Sustentabilidade", "Sustainability")}}
+_ST_CONTEXT = {"type": "string", "enum": ["", "limitado", "convencional", "fiscalizado", "industrializado"],
+               "default": "", "title": ("Contexto de construção", "Building context"),
+               "labels": {"": ("O do projeto", "The project's"),
+                          "limitado": ("Materiais com controlo limitado", "Materials with limited control"),
+                          "convencional": ("Construção convencional", "Conventional construction"),
+                          "fiscalizado": ("Fiscalização rigorosa", "Strict supervision"),
+                          "industrializado": ("Construção industrializada", "Industrialised construction")}}
+_ST_SPAN = {"type": "number", "default": 0.0, "minimum": 0.0, "maximum": 12.0,
+            "title": ("Vão máximo (m)", "Span (m)"),
+            "help": ("Distância máxima entre apoios. 0: a do objetivo, limitada pelo contexto. Entre 2 e 12 m.",
+                     "The most between supports. 0: the intent's, kept under the context's. From 2 to 12 m.")}
+_ST_COLUMN = {"type": "string", "default": "", "maxLength": 60, "title": ("Pilar (tipo)", "Column (type)"),
+              "help": ("Chave de um tipo de pilar do catálogo ou do projeto (por exemplo «pilar_30»). Vazio: o do "
+                       "projeto (de início, 20×50).",
+                       "Key of a column type of the catalogue or of the project (for instance «pilar_30»). Empty: "
+                       "the project's (20×50 to start with).")}
+_ST_BEAM = {"type": "string", "default": "", "maxLength": 60, "title": ("Viga (tipo)", "Beam (type)"),
+            "help": ("Chave de um tipo de viga do catálogo ou do projeto (por exemplo «viga_20x40»). Vazio: o do "
+                     "projeto (de início, 20×50).",
+                     "Key of a beam type of the catalogue or of the project (for instance «viga_20x40»). Empty: the "
+                     "project's (20×50 to start with).")}
+_ST_INPUTS = {"intent": _ST_INTENT, "context": _ST_CONTEXT, "span": _ST_SPAN, "column": _ST_COLUMN,
+              "beam": _ST_BEAM}
+_ST_PARAMS = {"intent": {"$input": "intent"}, "context": {"$input": "context"}, "span": {"$input": "span"},
+              "column": {"$input": "column"}, "beam": {"$input": "beam"}}
+_ST_ZONE = {"type": "string", "enum": ["forbidden", "allowed", "auto"], "default": "forbidden",
+            "title": ("Zona", "Zone"),
+            "labels": {"forbidden": ("Fechar a pilares soltos", "Close to free columns"),
+                       "allowed": ("Abrir a pilares soltos", "Open to free columns"),
+                       "auto": ("Voltar à regra da função", "Back to the use's rule")}}
+_ST_ABOUT = (" É uma proposta conceptual: nada é dimensionado nem verificado, e não substitui o projeto de "
+             "estruturas do engenheiro.",
+             " It is a conceptual proposal: nothing is sized or verified, and it does not replace the engineer's "
+             "structural design.")
+
 
 def _by_where(step_id, command, params):
     """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
@@ -294,6 +341,104 @@ _FLOWS = (
      "finishing", {},
      [("destrancar_acabamentos", "doc.finish.lock", {"elements": {"$context": "selection"}, "locked": False,
                                                      "selected": True})]),
+    ("estrategia_estrutural", ("Configurar a estratégia estrutural", "Set the structural strategy"),
+     ("Guarda no projeto o que se quer da estrutura: o objetivo (define o vão máximo entre apoios e quanto pesa um "
+      "pilar solto dentro de um compartimento), o contexto de construção (com controlo de qualidade limitado o "
+      "traçado fica mais simples e regular, com vãos mais curtos, e os ensaios em falta são ditos — nenhum "
+      "coeficiente de segurança é alterado), o vão máximo à mão e os tipos de pilar e de viga com que o traçado é "
+      "desenhado. O que ficar vazio mantém-se. Não gera nada." + _ST_ABOUT[0],
+      "Keeps in the project what is wanted of the structure: the intent (it sets the span between supports and how "
+      "much a column standing free in a room counts), the building context (under limited control of quality the "
+      "layout is simpler and more regular, with shorter spans, and the missing tests are said — no safety factor "
+      "is changed), the span by hand and the column and beam types the layout is drawn with. What is left empty "
+      "stays. It generates nothing." + _ST_ABOUT[1]),
+     "structure", dict(_ST_INPUTS),
+     [("estrategia", "doc.structure.strategy", dict(_ST_PARAMS))]),
+    ("analisar_arquitetura", ("Analisar a arquitetura", "Analyse the architecture"),
+     ("Lê todos os pisos de uma vez e diz o que o gerador vê: paredes exteriores, interiores e soltas; os "
+      "encontros de paredes (onde os pilares são preferidos); portas e janelas, passagens, escadas e garagens "
+      "(onde não podem ficar); os pilares que já lá estão; as linhas de apoio e os painéis de laje com o seu vão; "
+      "e os dados em falta para que alguma coisa possa ser dada como verificada. Não altera nada.",
+      "Reads every storey at once and says what the generator sees: external, inner and loose walls; the wall "
+      "junctions (where columns are preferred); doors and windows, ways through, stairs and garages (where they "
+      "may not stand); the columns that are there; the support lines and the bays of slab with their span; and "
+      "the data missing before anything can be called verified. It changes nothing."),
+     "structure", {},
+     [("analisar", "doc.structure.analyse", {})]),
+    ("zonas_estruturais", ("Definir zonas estruturais", "Set structural zones"),
+     ("Fecha os ambientes selecionados a pilares soltos (nenhum pilar do piso de cima desce para dentro deles), "
+      "abre-os (por exemplo um átrio onde um pilar é aceite) ou devolve-os à regra da sua função: circulações, "
+      "entradas, escadas e garagens ficam livres; nos outros, um pilar solto é avisado. Os pilares dentro das "
+      "paredes à volta do ambiente não dependem da zona. Gere a estrutura outra vez depois.",
+      "Closes the selected rooms to free columns (no column of the storey above comes down into them), opens them "
+      "(a hall where a column is accepted, for instance) or gives them back to their use's rule: ways through, "
+      "entrances, stairs and garages are kept clear; in the others a free column is told. Columns inside the "
+      "walls round the room are not a matter of its zone. Generate the structure again after."),
+     "structure", {"kind": _ST_ZONE},
+     [("zonas", "doc.structure.zone", {"rooms": {"$context": "selection"}, "selected": True,
+                                       "kind": {"$input": "kind"}})]),
+    ("gerar_estrutura", ("Gerar a estrutura automática", "Generate the structure"),
+     ("Propõe os pilares e as vigas de uma estrutura reticulada para todos os pisos em conjunto, a partir das "
+      "paredes: as exteriores e as interiores necessárias para que nenhum painel de laje passe o vão máximo são "
+      "as linhas de apoio; um pilar em cada extremo de linha e os menos possíveis entre eles, primeiro nos "
+      "encontros de paredes e nunca numa porta ou janela; cada pilar desce por todos os pisos de baixo — onde "
+      "ficaria solto num compartimento é avisado, onde não pode ficar (uma passagem, um ambiente fechado) pára e é "
+      "dito como erro; uma viga entre pilares vizinhos de cada linha. Não altera paredes, portas, janelas nem "
+      "compartimentos. Correr outra vez regenera sem duplicar: o que colocou, moveu, mudou de secção ou trancou "
+      "fica e o traçado contorna-o." + _ST_ABOUT[0],
+      "Proposes the columns and beams of a framed structure for every storey together, from the walls: the "
+      "external ones and the inner ones needed to keep every bay of slab under the span are the support lines; a "
+      "column at each end of a line and as few as possible between, at the wall junctions first and never in a "
+      "door or a window; each column goes down through every storey under it — where it would stand free in a "
+      "room that is told, where it may not stand (a way through, a closed room) it stops and that is said as an "
+      "error; a beam between neighbouring columns of each line. No wall, door, window or room is changed. Run "
+      "again it is made again without doubling: what you placed, moved, gave another section or locked stays and "
+      "the layout goes round it." + _ST_ABOUT[1]),
+     "structure", dict(_ST_INPUTS),
+     [("gerar", "doc.structure.generate", dict(_ST_PARAMS))]),
+    ("verificar_estrutura", ("Verificar conflitos da estrutura", "Check the structure's conflicts"),
+     ("Compara a estrutura gerada com a arquitetura como está agora: em dia ou desatualizada (uma parede mudou, "
+      "pôs uma porta, acrescentou um piso), e o que não encaixa — pilares que não podem descer, soltos num "
+      "compartimento ou dentro de um vão, vigas e painéis de laje acima do vão máximo, pilares muito juntos ou "
+      "mais largos do que a parede. Só geometria: nenhum elemento é dimensionado. Não altera nada.",
+      "Sets the generated structure against the architecture as it is now: up to date or not (a wall changed, a "
+      "door placed, a storey added), and what does not fit — columns that cannot go down, standing free in a room "
+      "or in an opening, beams and bays of slab over the span, columns too near each other or wider than their "
+      "wall. Geometry only: no member is sized. It changes nothing."),
+     "structure", {},
+     [("verificar_estrutura", "doc.structure.check", {})]),
+    ("continuidade_vertical", ("Verificar a continuidade vertical", "Check vertical continuity"),
+     ("Olha para todos os pilares do projeto, feitos pela automação ou por si: cada um que não nasça no nível mais "
+      "baixo tem de ter por baixo um pilar no mesmo sítio ou uma parede marcada como resistente. Diz os que estão "
+      "desalinhados (e quanto) e os que não têm nada por baixo. Não altera nada e não dimensiona.",
+      "Looks at every column of the project, made by the automation or by you: each one that does not start at "
+      "the lowest level must have under it a column in the same place or a wall marked load-bearing. It says "
+      "those out of place (and how far) and those with nothing under. It changes nothing and sizes nothing."),
+     "structure", {},
+     [("continuidade", "doc.structure.continuity", {})]),
+    ("trancar_estrutura", ("Trancar os pilares e vigas selecionados", "Lock the selected columns and beams"),
+     ("Tranca os pilares e as vigas automáticos selecionados: ao gerar outra vez ficam como estão e o traçado "
+      "contorna-os; «Tirar a estrutura automática» também os deixa. Os que colocou ou moveu à mão não precisam de "
+      "cadeado: ficam sempre.",
+      "Locks the selected automatic columns and beams: generating again they stay as they are and the layout "
+      "goes round them; «Remove the automatic structure» leaves them too. Those you placed or moved need no lock: "
+      "they always stay."),
+     "structure", {},
+     [("trancar_estrutura", "doc.structure.lock", {"elements": {"$context": "selection"}, "locked": True,
+                                                   "selected": True})]),
+    ("destrancar_estrutura", ("Destrancar os pilares e vigas selecionados", "Unlock the selected columns and beams"),
+     ("Tira o cadeado aos pilares e às vigas selecionados: a automação volta a poder refazê-los ou tirá-los.",
+      "Takes the lock off the selected columns and beams: the automation can make them again or take them away."),
+     "structure", {},
+     [("destrancar_estrutura", "doc.structure.lock", {"elements": {"$context": "selection"}, "locked": False,
+                                                      "selected": True})]),
+    ("tirar_estrutura", ("Tirar a estrutura automática", "Remove the automatic structure"),
+     ("Tira os pilares e as vigas que a automação fez. Os que alterou à mão ou trancou ficam; os seus nunca são "
+      "tocados.",
+      "Takes away the columns and beams the automation made. Those you changed by hand or locked stay; yours are "
+      "never touched."),
+     "structure", {},
+     [("tirar_estrutura", "doc.structure.clear", {})]),
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

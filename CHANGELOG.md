@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.691.0 — 2026-12-10
+
+- **AutoStructure: concepção estrutural automática (primeiro passo).** Na aba Automação há um grupo novo,
+  **AutoStructure**. **Gerar a estrutura automática** propõe os pilares e as vigas de uma estrutura reticulada
+  para **todos os pisos em conjunto**, a partir das paredes: as exteriores e as interiores precisas para que
+  nenhum painel de laje passe o vão máximo são as linhas de apoio; um pilar em cada extremo e os menos possíveis
+  entre eles, nos encontros de paredes e nunca numa porta ou janela; cada pilar desce por todos os pisos de baixo.
+- **Estratégia estrutural** guardada no projeto: o **objetivo** (robustez, menor custo, custo-benefício, grandes
+  vãos, desempenho, flexibilidade, sustentabilidade) e o **contexto de construção** definem o vão máximo; pode
+  escrever o vão à mão e escolher o tipo de pilar e de viga. Com controlo de qualidade limitado o traçado fica mais
+  simples e os ensaios em falta são ditos — nenhum coeficiente de segurança é alterado.
+- **Analisar a arquitetura**, **Definir zonas estruturais** (fechar ou abrir ambientes a pilares soltos),
+  **Verificar conflitos** e **Verificar a continuidade vertical** (todos os pilares do projeto).
+- Não altera paredes, portas, janelas nem compartimentos. Correr outra vez **regenera sem duplicar**; o que
+  colocou, moveu, mudou de secção ou **trancou** fica e o traçado contorna-o. Um Ctrl+Z desfaz tudo.
+- O resultado é uma **proposta conceptual**: nada é dimensionado nem verificado, e isso é dito em cada resultado
+  com os dados em falta (geotecnia, regulamentação aplicável, ações). Especificação e fases em
+  `docs/ARQSYNTH_AUTOSTRUCTURE.md`.
+
 ## 0.690.0 — 2026-12-10
 
 - **AutoFinishing: plantas de acabamentos.** Na aba Automação, **AutoFinishing ▸ Plantas de acabamentos** faz,

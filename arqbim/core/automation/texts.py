@@ -93,6 +93,187 @@ STRINGS = {
     "info.dims_lost": ("{n} ajuste(s) feito(s) à mão ficou(aram) sem lugar: a cota deixou de existir.",
                        "{n} adjustment(s) made by hand had no place: the dimension is gone."),
     # (0.677) AutoFurnishing (docs/ARQSYNTH_AUTOFURNISHING.md)
+    # (0.691) AutoStructure (docs/ARQSYNTH_AUTOSTRUCTURE.md)
+    "auto.group.structure": ("AutoStructure", "AutoStructure"),
+    "struct.cmd_strategy": ("Estratégia estrutural", "Structural strategy"),
+    "struct.cmd_generate": ("Gerar a estrutura", "Generate the structure"),
+    "struct.cmd_clear": ("Tirar a estrutura automática", "Remove the automatic structure"),
+    "struct.cmd_lock": ("Trancar a estrutura", "Lock structure"),
+    "struct.cmd_unlock": ("Destrancar a estrutura", "Unlock structure"),
+    "struct.cmd_zone": ("Zonas estruturais", "Structural zones"),
+    "struct.no_walls": ("Não há paredes retas para ler: desenhe primeiro as paredes do edifício.",
+                        "There are no straight walls to read: draw the building's walls first."),
+    "struct.need_room": ("Selecione primeiro o ambiente (ou os ambientes) a fechar ou abrir a pilares.",
+                         "Select the room (or rooms) to close or open to columns first."),
+    "struct.bad_span": ("O vão máximo tem de estar entre {least} e {most} m (0: o do objetivo).",
+                        "The span must be between {least} and {most} m (0: the intent's)."),
+    "struct.bad_type": ("«{type}» não é um tipo de pilar ou de viga do catálogo nem do projeto.",
+                        "«{type}» is not a column or beam type of the catalogue or of the project."),
+    "struct.lock.need": ("Selecione primeiro os pilares ou as vigas a trancar.",
+                         "Select the columns or beams to lock first."),
+    "struct.lock.need_unlock": ("Selecione primeiro os pilares ou as vigas a destrancar.",
+                                "Select the columns or beams to unlock first."),
+    "struct.check_failed": ("A estrutura tem {n} erro(s) por resolver.", "The structure has {n} error(s) to solve."),
+    "struct.check_stale": ("A estrutura não está em dia com a arquitetura: gere-a outra vez.",
+                           "The structure is not up to date with the architecture: generate it again."),
+    "struct.state.none": ("Sem estrutura gerada", "No structure generated"),
+    "struct.state.conceptual": ("Proposta conceptual", "Conceptual proposal"),
+    "struct.state.presized": ("Pré-dimensionada", "Pre-sized"),
+    "struct.state.analysed": ("Analisada", "Analysed"),
+    "struct.state.pending": ("Verificações pendentes", "Verifications pending"),
+    "struct.state.verified": ("Verificada pelo motor regulamentar implementado",
+                              "Verified by the regulation engine implemented"),
+    "struct.state.reviewed": ("Revista pelo engenheiro responsável", "Reviewed by the engineer in charge"),
+    "struct.state.approved": ("Aprovada pelo responsável técnico", "Approved by the technical lead"),
+    "struct.note.phase": (
+        "Nesta fase o objetivo só define o vão máximo entre apoios e o peso dado a um pilar solto num "
+        "compartimento: não há ainda pré-dimensionamento, custos nem comparação de alternativas.",
+        "At this stage the intent only sets the span between supports and how much a column standing free in a "
+        "room counts: there is no pre-sizing, no costs and no comparison of alternatives yet."),
+    "struct.note.capped_by_context": (
+        "O vão do objetivo ({intent_span} m) foi reduzido para {span} m pelo contexto de construção — um traçado "
+        "mais simples e regular, não um coeficiente de segurança.",
+        "The intent's span ({intent_span} m) was shortened to {span} m by the building context — a simpler, more "
+        "regular layout, not a safety factor."),
+    "struct.note.over_context": (
+        "O vão indicado à mão ({span} m) está acima do que este contexto de construção recomenda ({cap} m).",
+        "The span set by hand ({span} m) is over what this building context recommends ({cap} m)."),
+    "struct.note.span_by_hand": ("Vão máximo indicado à mão: {span} m.", "Span set by hand: {span} m."),
+    "struct.note.long_spans": (
+        "Vãos longos pedem secções maiores, que só o pré-dimensionamento e a análise podem confirmar.",
+        "Long spans ask for larger sections, which only pre-sizing and analysis can confirm."),
+    "struct.note.cost_later": (
+        "O custo ainda não é calculado: a base de custos locais e a comparação económica são de uma fase seguinte.",
+        "Cost is not worked out yet: the local cost base and the economic comparison belong to a later phase."),
+    "struct.note.carbon_later": (
+        "O carbono incorporado ainda não é calculado: é de uma fase seguinte.",
+        "Embodied carbon is not worked out yet: it belongs to a later phase."),
+    "struct.need.soil": (
+        "Sem dados geotécnicos: as fundações só podem ser um estudo preliminar condicionado.",
+        "No geotechnical data: foundations can only be a conditioned preliminary study."),
+    "struct.need.regulation": (
+        "Regulamentação aplicável (país e versão) por confirmar: não se assume a regulamentação portuguesa.",
+        "Applicable regulation (country and version) to be confirmed: the Portuguese one is not assumed."),
+    "struct.need.loads": (
+        "Ações (sobrecargas de utilização, vento, sismo) por confirmar nas definições da estrutura.",
+        "Actions (imposed loads, wind, earthquake) to be confirmed in the structure's settings."),
+    "struct.need.concrete_tests": (
+        "Ensaios do betão (resistência à compressão) por garantir: a classe admitida no cálculo tem de ser "
+        "confirmada em obra.",
+        "Concrete tests (compressive strength) to be secured: the class taken in the design must be confirmed on "
+        "site."),
+    "struct.need.steel_certificate": ("Certificados do aço das armaduras por garantir.",
+                                      "Certificates of the reinforcing steel to be secured."),
+    "struct.need.supervision": ("Fiscalização da execução por garantir.", "Supervision of the works to be secured."),
+    "struct.need.curing": ("Controlo da cura do betão por garantir.", "Control of the concrete's curing to be secured."),
+    "struct.issue.planted_clear": (
+        "{storey}: o pilar em ({x}; {y}) não pode descer — por baixo, em {under}, fica «{what}», que tem de ficar "
+        "livre. Nasce na laje: precisa de uma viga de transição ou de mudar a arquitetura.",
+        "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is «{what}», to be kept clear. It "
+        "starts on the slab: it needs a transfer beam, or the architecture changed."),
+    "struct.issue.planted_opening": (
+        "{storey}: o pilar em ({x}; {y}) não pode descer — por baixo, em {under}, fica uma porta ou uma janela. "
+        "Nasce na laje: precisa de uma viga de transição ou de mudar a arquitetura.",
+        "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is a door or a window. It starts "
+        "on the slab: it needs a transfer beam, or the architecture changed."),
+    "struct.issue.planted_zone": (
+        "{storey}: o pilar em ({x}; {y}) não pode descer — por baixo, em {under}, fica uma zona fechada a pilares. "
+        "Nasce na laje: precisa de uma viga de transição ou de mudar a arquitetura.",
+        "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is a zone closed to columns. It "
+        "starts on the slab: it needs a transfer beam, or the architecture changed."),
+    "struct.issue.free_standing": (
+        "{storey}: o pilar em ({x}; {y}) vem do piso de cima e fica solto dentro do compartimento «{what}». "
+        "Confirme se é aceitável, ou alinhe as paredes dos dois pisos.",
+        "{storey}: the column at ({x}; {y}) comes from the storey above and stands free in the room «{what}». "
+        "Confirm it is acceptable, or line up the walls of the two storeys."),
+    "struct.issue.outside": (
+        "{storey}: o pilar em ({x}; {y}) vem do piso de cima e fica fora do contorno das paredes deste piso.",
+        "{storey}: the column at ({x}; {y}) comes from the storey above and stands outside this storey's walls."),
+    "struct.issue.bay_over": (
+        "{storey}: painel de laje com {span} m no vão menor, acima dos {limit} m, sem parede por baixo que receba "
+        "uma viga — pede uma viga à vista, um pilar interior ou outro tipo de laje.",
+        "{storey}: a bay of slab {span} m across, over the {limit} m, with no wall under it to take a beam — it "
+        "asks for a beam in sight, an inner column or another kind of slab."),
+    "struct.issue.span_over": (
+        "{storey}: viga com {span} m entre pilares, acima dos {limit} m — a porta, a janela ou a zona fechada não "
+        "deixa pôr um pilar a meio.",
+        "{storey}: a beam {span} m between columns, over the {limit} m — the door, the window or the closed zone "
+        "leaves no place for a column in between."),
+    "struct.issue.in_opening": (
+        "{storey}: o pilar em ({x}; {y}) entra no vão de uma porta ou de uma janela.",
+        "{storey}: the column at ({x}; {y}) stands in a door's or a window's opening."),
+    "struct.issue.wider_than_wall": (
+        "{storey}: o pilar em ({x}; {y}) tem {column} cm e a parede {thickness} cm: fica saliente.",
+        "{storey}: the column at ({x}; {y}) is {column} cm and the wall {thickness} cm: it stands out."),
+    "struct.issue.close": (
+        "{storey}: dois pilares a {distance} m um do outro, em ({x}; {y}).",
+        "{storey}: two columns {distance} m from each other, at ({x}; {y})."),
+    "struct.issue.no_contour": (
+        "{storey}: as paredes não fecham nenhum contorno — todas foram tomadas como linhas de apoio e os vãos das "
+        "lajes não foram medidos.",
+        "{storey}: the walls close no contour — all were taken as support lines and the slabs' spans were not "
+        "measured."),
+    "struct.continuity.planted": (
+        "{name}: sem pilar nem parede resistente por baixo — precisa de uma viga de transição ou de um pilar "
+        "por baixo.",
+        "{name}: no column nor load-bearing wall under it — it needs a transfer beam, or a column under it."),
+    "struct.continuity.offset": ("{name}: o pilar de baixo está desalinhado {cm} cm.",
+                                 "{name}: the column under it is {cm} cm out of place."),
+    "auto.data.struct": ("{columns} pilar(es) e {beams} viga(s) em {storeys} piso(s)",
+                         "{columns} column(s) and {beams} beam(s) on {storeys} storey(s)"),
+    "auto.data.struct_same": (" — já lá estavam, nada mudou", " — already there, nothing changed"),
+    "auto.data.struct_changed": (" — {made} feito(s), {taken} retirado(s), {kept} mantido(s)",
+                                 " — {made} made, {taken} taken away, {kept} kept"),
+    "auto.data.struct_would": (" — a fazer {made}, a retirar {taken}, a manter {kept}",
+                               " — {made} to make, {taken} to take away, {kept} to keep"),
+    "auto.data.struct_issues": ("; {e} erro(s), {w} aviso(s)", "; {e} error(s), {w} warning(s)"),
+    "auto.data.struct_state": ("Estado: {state}. Nada foi dimensionado nem verificado.",
+                               "State: {state}. Nothing was sized or verified."),
+    "auto.data.struct_strategy": (
+        "Objetivo: {intent}. Contexto: {context}. Vão máximo entre apoios: {span} m. Pilar: {column}. Viga: {beam}.",
+        "Intent: {intent}. Context: {context}. Span between supports: {span} m. Column: {column}. Beam: {beam}."),
+    "auto.data.struct_storey": (
+        "{name}: {columns} pilar(es), {beams} viga(s), {lines} linha(s) de apoio ({inner} interior(es)); maior "
+        "painel de laje {widest} m",
+        "{name}: {columns} column(s), {beams} beam(s), {lines} support line(s) ({inner} inner); widest bay of slab "
+        "{widest} m"),
+    "auto.data.struct_stacks": ("{continuous} de {stacks} prumadas de pilares descem até ao piso mais baixo",
+                                "{continuous} of {stacks} lines of columns go down to the lowest storey"),
+    "auto.data.struct_standing": (
+        "Ficam como estão: {existing} pilar(es) seu(s), {locked} trancado(s), {by_hand} alterado(s) à mão",
+        "Left as they are: {existing} column(s) of yours, {locked} locked, {by_hand} changed by hand"),
+    "auto.data.struct_more": ("… e mais {n}", "… and {n} more"),
+    "auto.data.struct_missing": ("Em falta: {what}", "Missing: {what}"),
+    "auto.data.struct_read": (
+        "{name} (cota {level} m, altura {height} m): {walls} parede(s) — {external} exterior(es), {inner} "
+        "interior(es), {loose} solta(s); {places} encontro(s) de paredes; {openings} porta(s)/janela(s)",
+        "{name} (level {level} m, height {height} m): {walls} wall(s) — {external} external, {inner} inner, {loose} "
+        "loose; {places} wall junction(s); {openings} door(s)/window(s)"),
+    "auto.data.struct_read_clear": ("    livres de pilares: {what}", "    kept clear of columns: {what}"),
+    "auto.data.struct_read_bays": (
+        "    {lines} linha(s) de apoio, {bays} painel(éis) de laje, o maior com {widest} m ({over} acima do vão)",
+        "    {lines} support line(s), {bays} bay(s) of slab, the widest {widest} m ({over} over the span)"),
+    "auto.data.struct_unread": ("{n} parede(s) curva(s) ou baixa(s) não lida(s)", "{n} curved or low wall(s) not read"),
+    "auto.data.struct_analysed": ("{storeys} piso(s), {walls} parede(s) lida(s)", "{storeys} storey(s), {walls} wall(s) read"),
+    "auto.data.struct_check_none": ("ainda não há estrutura gerada", "no structure generated yet"),
+    "auto.data.struct_check_current": ("em dia com a arquitetura", "up to date with the architecture"),
+    "auto.data.struct_check_stale": ("desatualizada: a fazer {made}, a retirar {taken}",
+                                     "out of date: {made} to make, {taken} to take away"),
+    "auto.data.struct_continuity": ("{columns} pilar(es): {planted} sem apoio por baixo, {offset} desalinhado(s)",
+                                    "{columns} column(s): {planted} with nothing under, {offset} out of place"),
+    "auto.data.struct_zone.forbidden": ("{n} ambiente(s) fechado(s) a pilares soltos: {names}",
+                                        "{n} room(s) closed to free columns: {names}"),
+    "auto.data.struct_zone.allowed": ("{n} ambiente(s) aberto(s) a pilares soltos: {names}",
+                                      "{n} room(s) opened to free columns: {names}"),
+    "auto.data.struct_zone.auto": ("{n} ambiente(s) de volta à regra da sua função: {names}",
+                                   "{n} room(s) back to their use's rule: {names}"),
+    "auto.data.struct_zone_same": ("já estavam assim", "they were so already"),
+    "auto.data.struct_locked": ("{n} trancado(s)", "{n} locked"),
+    "auto.data.struct_unlocked": ("{n} destrancado(s)", "{n} unlocked"),
+    "auto.data.struct_lock_by_hand": ("; {n} são seus (não precisam de cadeado)", "; {n} are yours (they need no lock)"),
+    "auto.data.struct_cleared": ("{n} pilar(es) e viga(s) retirado(s)", "{n} column(s) and beam(s) taken away"),
+    "auto.data.struct_cleared_kept": ("; ficaram {locked} trancado(s) e {changed} alterado(s) à mão",
+                                      "; {locked} locked and {changed} changed by hand stayed"),
     # (0.684) AutoFinishing
     "auto.group.finishing": ("AutoFinishing", "AutoFinishing"),
     "finish.cmd": ("Aplicar acabamentos", "Apply finishes"),

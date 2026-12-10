@@ -63,6 +63,9 @@ def step_words(step_run):
         return t("auto.data.summary", **{k: d.get(k, 0) for k in ("storeys", "walls", "doors", "windows", "rooms")})
     if command == "doc.openings.renumber":
         return t("auto.data.renumber", n=d.get("numbered", 0))
+    if command.startswith("doc.structure."):            # (0.691: automation — AutoStructure)
+        words = structure_words(step_run)
+        return ": " + words if words else ""
     if command == "doc.furnish.rooms":                  # (0.677: automation — AutoFurnishing)
         if not d.get("rooms"):
             words = t("auto.data.furnish_none")
@@ -183,6 +186,112 @@ def furnish_lines(step_run):
                 lines.append(t("auto.data.study_room_unfit", room=room["name"], programme=room["programme_name"],
                                what=", ".join(room["unfit"])))
                 lines += ["    " + text for text in room["missing"][:3]]
+    return lines
+
+
+def structure_words(step_run):
+    """(0.691, automation) What an AutoStructure step says of itself in a few words."""
+    d, command = step_run.data or {}, step_run.command
+    if command == "doc.structure.generate":
+        words = t("auto.data.struct", columns=d.get("columns", 0), beams=d.get("beams", 0),
+                  storeys=len(d.get("storeys") or ()))
+        made, taken = d.get("made_columns", 0) + d.get("made_beams", 0), d.get("taken", 0)
+        if "would_change" in d:
+            words += t("auto.data.struct_would", made=made, taken=taken, kept=d.get("kept", 0)) \
+                if d["would_change"] else t("auto.data.struct_same")
+        elif not made and not taken:
+            words += t("auto.data.struct_same")
+        else:
+            words += t("auto.data.struct_changed", made=made, taken=taken, kept=d.get("kept", 0))
+        if d.get("errors") or d.get("warnings"):
+            words += t("auto.data.struct_issues", e=d.get("errors", 0), w=d.get("warnings", 0))
+        return words
+    if command == "doc.structure.analyse":
+        return t("auto.data.struct_analysed", storeys=len(d.get("storeys") or ()),
+                 walls=sum(s["walls"] for s in d.get("storeys") or ()))
+    if command == "doc.structure.strategy":
+        return t("auto.data.struct_strategy", intent=d.get("intent_name", ""), context=d.get("context_name", ""),
+                 span=_number(d.get("span", 0.0), 2), column=d.get("column_name", ""), beam=d.get("beam_name", ""))
+    if command == "doc.structure.check":
+        state = d.get("state_of_model", "none")
+        words = t("auto.data.struct_check_" + state, made=d.get("made_columns", 0) + d.get("made_beams", 0),
+                  taken=d.get("taken", 0))
+        if d.get("errors") or d.get("warnings"):
+            words += t("auto.data.struct_issues", e=d.get("errors", 0), w=d.get("warnings", 0))
+        return words
+    if command == "doc.structure.continuity":
+        return t("auto.data.struct_continuity", columns=d.get("columns", 0), planted=d.get("planted", 0),
+                 offset=d.get("offset", 0))
+    if command == "doc.structure.zone":
+        if not step_run.changed:
+            return t("auto.data.struct_zone_same")
+        return t("auto.data.struct_zone." + d.get("kind", "forbidden"), n=len(step_run.changed),
+                 names=", ".join(d.get("names") or ()))
+    if command == "doc.structure.lock":
+        words = t("auto.data.struct_locked" if d.get("locked") else "auto.data.struct_unlocked",
+                  n=len(step_run.changed))
+        if d.get("by_hand"):
+            words += t("auto.data.struct_lock_by_hand", n=d["by_hand"])
+        return words
+    if command == "doc.structure.clear":
+        words = t("auto.data.struct_cleared", n=d.get("objects", 0))
+        if d.get("kept_locked") or d.get("kept_changed"):
+            words += t("auto.data.struct_cleared_kept", locked=d.get("kept_locked", 0),
+                       changed=d.get("kept_changed", 0))
+        return words
+    return ""
+
+
+STRUCTURE_ISSUES = 14           # the things found a step shows (the rest counted)
+
+
+def structure_lines(step_run):
+    """(0.691, automation) What AutoStructure did or found, line by line: the strategy, each storey, what does not
+    fit (errors first), the state of validation and the data that is missing."""
+    d, command, lines = step_run.data or {}, step_run.command, []
+    strategy = d.get("strategy") if isinstance(d.get("strategy"), dict) else (
+        d if command == "doc.structure.strategy" else None)
+    if command in ("doc.structure.generate", "doc.structure.check"):
+        lines.append(t("auto.data.struct_strategy", intent=strategy["intent_name"], context=strategy["context_name"],
+                       span=_number(strategy["span"], 2), column=strategy["column_name"],
+                       beam=strategy["beam_name"]))
+        for storey in d.get("storeys") or ():
+            lines.append(t("auto.data.struct_storey", name=storey["name"], columns=storey["columns"],
+                           beams=storey["beams"], lines=storey["lines"], inner=storey["inner_lines"],
+                           widest=_number(storey["widest"], 2)))
+        if d.get("stacks"):
+            lines.append(t("auto.data.struct_stacks", continuous=d["continuous"], stacks=d["stacks"]))
+        standing = d.get("standing") or {}
+        if any(standing.values()):
+            lines.append(t("auto.data.struct_standing", **standing))
+        if d.get("unread"):
+            lines.append(t("auto.data.struct_unread", n=d["unread"]))
+        issues = d.get("issues") or ()
+        lines += [i["text"] for i in issues[:STRUCTURE_ISSUES]]
+        if len(issues) + d.get("more", 0) > STRUCTURE_ISSUES:
+            lines.append(t("auto.data.struct_more", n=len(issues) + d.get("more", 0) - STRUCTURE_ISSUES))
+    elif command == "doc.structure.analyse":
+        for storey in d.get("storeys") or ():
+            lines.append(t("auto.data.struct_read", name=storey["name"], level=_number(storey["level"], 2),
+                           height=_number(storey["height"], 2), walls=storey["walls"], external=storey["external"],
+                           inner=storey["inner"], loose=storey["loose"], places=storey["places"],
+                           openings=storey["openings"]))
+            if storey["clear"]:
+                lines.append(t("auto.data.struct_read_clear", what=", ".join(storey["clear"])))
+            lines.append(t("auto.data.struct_read_bays", lines=storey["lines"], bays=storey["bays"],
+                           widest=_number(storey["widest"], 2), over=storey["over"]))
+        standing = d.get("standing") or {}
+        if any(standing.values()):
+            lines.append(t("auto.data.struct_standing", **standing))
+        if d.get("unread"):
+            lines.append(t("auto.data.struct_unread", n=d["unread"]))
+    elif command == "doc.structure.continuity":
+        lines += [i["text"] for i in (d.get("issues") or ())[:STRUCTURE_ISSUES]]
+    if strategy is not None:
+        lines += strategy.get("notes") or []
+        if command != "doc.structure.strategy":
+            lines.append(t("auto.data.struct_state", state=strategy["state_name"]))
+        lines += [t("auto.data.struct_missing", what=need) for need in strategy.get("needs") or ()]
     return lines
 
 
@@ -357,7 +466,7 @@ def run_words(run, flow):
                 lines.append("    · " + text)
     if run.state in ("done", "trial"):                  # (0.677: automation — the furniture, room by room)
         for s in run.steps:
-            lines += ["    · " + text for text in furnish_lines(s) + finish_lines(s)]
+            lines += ["    · " + text for text in furnish_lines(s) + finish_lines(s) + structure_lines(s)]
     return "\n".join(lines)
 
 
