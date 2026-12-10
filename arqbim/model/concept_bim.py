@@ -88,8 +88,15 @@ def slabs_of(concept, topo=None):
 
 def floors_of(concept, topo=None):
     """(0.663) ([core.concept.floors.Floor], [Issue]) of the Concept as it is now: each room's floor finish, between
-    the faces of its walls."""
-    return floors_core.floors(concept, topo if topo is not None else _topo_of(concept), thickness_of)
+    the faces of its walls. (0.700) A room given finishes whose profile lays a floor has none of these: its floor is
+    the profile's, laid by AutoFinishing (model/concept_finish) — never two floors over each other."""
+    floors, issues = floors_core.floors(concept, topo if topo is not None else _topo_of(concept), thickness_of)
+    if any(s.finish for s in concept.spaces.values()):
+        from . import concept_finish
+        known = concept_finish.profiles()
+        own = {uid for uid, s in concept.spaces.items() if concept_finish.floor_has_profile(concept, s, known)}
+        floors = [f for f in floors if f.room not in own]
+    return floors, issues
 
 
 def _pack_w(concept, outline, holes=()):
@@ -307,6 +314,12 @@ def check(doc, concept=None, topo=None, known=None):
         try:
             issues += concept_furnish.issues(concept, topo)
         except Exception:                               # noqa: BLE001 (a study that cannot be read: not said)
+            pass
+    if any(s.finish for s in concept.spaces.values()):   # (0.700) the finishes chosen: a profile gone, another use's
+        from . import concept_finish
+        try:
+            issues += concept_finish.issues(concept, topo)
+        except Exception:                               # noqa: BLE001 (finishes that cannot be read: not said)
             pass
     return validate.ordered(issues + link_issues(doc, concept, known))
 

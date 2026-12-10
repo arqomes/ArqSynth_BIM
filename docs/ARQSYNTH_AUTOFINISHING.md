@@ -494,6 +494,10 @@ pisos) e comando `doc.finish.elevations`.
 | `doc.finish.rooms` | Aplica a cada compartimento o perfil da sua função (hoje: instalações sanitárias e cozinhas). Um passo de desfazer; pedido duas vezes, nada muda. `update`: só os compartimentos já acabados, com o perfil e as opções que cada um guardou. Com `preview`: diz as zonas e as áreas sem criar nada. (0.697) `false_ceiling` (`teto_gesso`, `teto_hidrofugo`, `teto_modular_60`, `none`) e `ceiling_height` (m): o teto falso (§4.10) | **Testada (0.684.0; teto falso 0.697.0)** |
 | `doc.finish.elevations` | Os alçados interiores dos compartimentos acabados (estes, os destes pisos, ou todos), numa folha de cada compartimento com a tabela dos seus acabamentos; as marcas na planta de acabamentos (§4.12). Uma vez só desfaz; já em dia: nada | **Testada (0.699.0)** |
 | `doc.finish.tiling` | Só leitura: para o pavimento de cada compartimento, onde começar as peças por cada prioridade e o que dá cada uma (§4.11). (0.698) `doc.finish.rooms` aceita `layout` (`continuidade`, `desperdicio`, `cortes`, `simetrica`, `porta`, `equipamento`, `visual`) | **Testada (0.698.0)** |
+| `concept.finish` | (0.700) Dá aos compartimentos regularizados do estudo prévio o perfil (`profile`: um, `use` o da função, vazio o que têm ou o da função), o pavimento próprio (`floor`, `profile`) e a parede de destaque (`accent`, `accent_side`). Um passo de desfazer; outra vez, nada muda. Responde com a estimativa (§8) | **Testada (0.700.0)** |
+| `concept.finish.survey` | (0.700) Só leitura: a estimativa dos acabamentos do estudo, compartimento a compartimento e no total | **Testada (0.700.0)** |
+| `concept.finish.to_bim` | (0.700) Acaba no BIM os ambientes gerados com o que cada compartimento do estudo guardou; áreas do modelo ao lado das estimadas | **Testada (0.700.0)** |
+| `concept.finish.clear` | (0.700) Tira os acabamentos escolhidos do estudo (o modelo não é tocado) | **Testada (0.700.0)** |
 | `doc.finish.check` | Só leitura: de cada compartimento, se os acabamentos estão em dia, o que mudou, zonas sobrepostas, revestimentos cuja parede desapareceu | **Testada (0.684.0)** |
 | `doc.finish.quantities` | Só leitura: por compartimento e por acabamento — área líquida, área bruta, área a comprar, peças inteiras e cortadas, juntas, cola, betume, comprimento de rodapé; (0.695) consumo pelo rendimento e custo estimado pelo preço da ficha técnica, onde a ficha os diz | **Testada (0.684.0; ficha 0.695.0)** |
 | `doc.finish.clear` | Tira os acabamentos que o programa fez (ficam os trancados e os alterados à mão) | **Testada (0.684.0)** |
@@ -534,14 +538,52 @@ Destrancar os acabamentos selecionados. Só aparecem categorias com comandos rea
 | 5 Expansão construtiva | Fachadas, pavimentos exteriores, escadas, rampas, carpintarias, serralharias | Planeada |
 | 6 Quantificação | Mapas, consumos por rendimento, fornecimento, custos, sobras | Quantidades geométricas (0.684); **consumo por rendimento e custo estimado pela ficha técnica: testados (0.695.0)**. Quebras, embalagens, sobras, mapa de quantidades em folha: planeados |
 | 7 Documentação | Plantas de acabamentos, alçados interiores, cotagem, anotação, folhas | **Plantas e mapa de acabamentos: testados (0.690.0)** (folha por piso, códigos P/Rd/R/T, legenda, mapa). **Alçados interiores: testados (0.699.0)** (um por parede, A, B, C… a partir da sul, códigos e alturas, folha do compartimento com a tabela, marcas na planta). Cotagem em planta das zonas, alçados de bancadas e móveis: planeados |
-| 8 Integração avançada | AutoFluxos, adaptador CAD, exportação BIM verificada, IA opcional, atualização ao vivo | Planeada |
+| 8 Integração avançada | AutoFluxos, adaptador CAD, exportação BIM verificada, IA opcional, atualização ao vivo | **Modo conceptual (perfis, pavimento e parede de destaque no estudo prévio, quadro, estimativa, passagem para o BIM): testado (0.700.0)**. O resto: planeado |
 
 ---
 
 ## 8. Modo conceptual (pedido §23)
 
-Planeado, depois das fases 1–3: atribuir o perfil ao compartimento na aba Concepção (o perfil viaja com o
-compartimento para o BIM, como o estudo de mobiliário da 0.683) e ver pavimentos e áreas estimadas no quadro.
+**Feito na 0.700.** Na aba **Concepção**, antes de gerar o BIM, cada compartimento regularizado pode ter os seus
+acabamentos (`Space.finish`, guardado com o projeto):
+
+- **Acabamentos** (Propriedades do compartimento, ou vários compartimentos de uma vez): o perfil — o do
+  programa, um do arquiteto, ou «o da função do compartimento». «Mais ▸ Acabamentos do estudo» dá a todos os
+  regularizados o da sua função; os que já têm um guardam-no.
+- **Pavimento**: o do perfil ou outro do catálogo (com a cor de cada um na lista).
+- **Parede de destaque**: um lado do compartimento, dito pelo vento para onde olha (Norte, Nascente…, a partir
+  do norte do terreno), e o seu acabamento (papel de parede se só se escolheu o lado). Nessa parede o
+  acabamento principal do perfil dá lugar ao do destaque: o de cima do rodapé ou do azulejo, ou o da parede
+  toda onde o perfil reveste do chão ao teto. Contam as paredes cuja face olha até 30° desse lado.
+
+**O quadro** mostra o pavimento de cada compartimento na cor do material do seu acabamento, com as juntas das
+peças quando são grandes o bastante no ecrã (desencontradas nas réguas e no aparelho corrido, a 45° no
+diagonal), e a parede de destaque como uma faixa da sua cor junto à face. «Mais ▸ Mostrar os acabamentos do
+estudo» liga e desliga.
+
+**A estimativa** (Propriedades do compartimento; «Mais ▸ Estimativa dos acabamentos», comando
+`concept.finish.survey`) usa o mesmo motor de zonas que o BIM, no compartimento como a geração o vai fazer:
+entre as faces das paredes, com as portas e as janelas onde vão ficar, o equipamento do estudo de mobiliário
+quando há um em dia (sem ele, as zonas do duche ou da bancada ficam por estimar, e diz-se). Os lados abertos
+(sem parede) não levam acabamento de parede, como no BIM. Dá o pavimento, as paredes por acabamento sem os
+vãos, o rodapé em metros, o teto, o material dominante (o de maior área) e a parede de destaque; e o total do
+estudo por acabamento.
+
+**Para o BIM**: o pavimento do estudo (0.663) não é feito num compartimento cujo perfil põe pavimento — o do
+perfil é que é assente, nunca dois pavimentos um sobre o outro. Depois de «Gerar BIM», «Mais ▸ Acabar no BIM os
+compartimentos gerados» (`concept.finish.to_bim`) corre `doc.finish.rooms` nos ambientes gerados com o que cada
+compartimento guardou — perfil, pavimento, parede de destaque (a direção passada para a planta do projeto) —,
+sem nada para escolher outra vez, sobre as paredes, portas e janelas reais. O perfil fica guardado no
+revestimento como escolhido pelo arquiteto (`options.profile`): as execuções seguintes mantêm-no. A resposta
+põe ao lado de cada compartimento a área do modelo e a estimada (pavimento e paredes); onde se afastam mais de
+10 % diz-se — vale o modelo. Se o BIM foi gerado antes de se escolherem os acabamentos, o pavimento do estudo
+ainda lá está: o compartimento fica por acabar e pede-se «Gerar BIM» outra vez (que o retira).
+
+**Validação** (com as outras da Concepção): perfil que já não existe (aviso); perfil de outra função e parede de
+destaque num lado sem parede (informação).
+
+`doc.finish.rooms` aceita também `accent` (acabamento, ou `none`) com `accent_side` (`N`, `E`, `S`, `W` da
+planta) ou `accent_dir` (graus), para a parede de destaque diretamente no BIM.
 
 ---
 
@@ -578,6 +620,22 @@ Em `tests/test_finish_core.py` (geometria, com resultados calculados à mão) e 
 | Pré-visualização | Ensaiar na aba Automação e `preview` no comando: zonas e áreas sem alterar o projeto | Testado |
 | Edição manual | um acabamento mudado à mão fica enquanto a sua zona existir; trancar / destrancar; «Tirar» deixa os dois | Testado |
 | Desfazer e refazer | cada execução é um passo; correr duas vezes não cria nada nem gasta um passo | Testado |
+
+**0.700.0 — modo conceptual: Testado.** `tests/test_concept_finish.py` (12), contas feitas à parte do motor: um
+quarto do estudo com o perfil geral — pavimento = área entre as faces das paredes, rodapé = perímetro menos a
+porta, pintura = perímetro × (do rodapé ao teto acabado) menos a porta e a janela, teto = pavimento; outra vez
+nada e sem passo de desfazer; a parede de destaque no lado poente: uma parede, na face poente, a área da
+pintura menos exatamente a do papel, a área contada à mão; o lado aberto para o corredor sem rodapé nem
+pintura; os ventos dos lados com o norte noutro sítio; o pavimento próprio e o pavimento do estudo que dá
+lugar ao do perfil (e volta quando se tiram os acabamentos); recusado o que não existe; validação (perfil de
+outra função, perfil que já não existe); guardado no ficheiro e desfeito. No BIM: gerado e acabado sem
+escolher nada outra vez — pavimento do modelo a menos de 2 % do estimado, paredes a menos de 5 %, perfil,
+pavimento e destaque guardados no revestimento, o papel só na parede poente, um só pavimento; outra vez nada;
+com o pavimento do estudo ainda no modelo, recusado até gerar outra vez. Janela real (T3 do exemplo): perfil e
+parede de destaque escolhidos nas Propriedades, pavimento de soalho, o quadro e o texto; «Acabamentos do
+estudo» nos 9 compartimentos; a estimativa numa janela; «Acabar no BIM» recusado e depois feito, sem nenhum
+compartimento longe da estimativa (`700_concepcao_acabamentos.png`, `700_concepcao_acabamentos_todos.png`,
+`700_estimativa_acabamentos.png`, `700_acabamentos_no_bim.png`).
 
 **0.699.0 — alçados interiores: Testado.** `tests/test_finish_elevations.py` (7): as paredes da casa de banho com
 letras a partir da sul (sul, nascente, norte, poente; a sul vista da ponta nascente), comprimentos 3,00 e 2,40;
@@ -727,7 +785,11 @@ Na 0.684.0:
   parâmetros e se refazem a partir deles (painéis perfurados, módulos 3D) só o tomam quando forem refeitos — os
   revestimentos são refeitos logo. Os nomes dos conjuntos de camadas antigos (por exemplo «Bloco 15 mm») não são
   renomeados.
-- **Modo conceptual** (perfil atribuído na aba Concepção): planeado (§8).
+- **Modo conceptual** (0.700): as áreas do estudo são uma **estimativa** — o BIM mede outra vez com as paredes
+  reais. Só compartimentos retangulares regularizados; as zonas do equipamento só com um estudo de mobiliário
+  em dia. Uma parede de destaque por compartimento, num lado do retângulo; o quadro desenha as juntas como
+  esquema (sem a origem nem a paginação do BIM). Não há «estilos» de acabamento à parte dos perfis: a
+  «paleta» é o perfil com o seu pavimento e a sua parede de destaque.
 - **Plantas de acabamentos** (0.690): só nas folhas (papel, PDF, imagem) — na vista de planta do ecrã não há o
   modo «acabamentos». A cor é a do pavimento; as paredes e o teto vão por código. Os
   acabamentos não são escritos nas propriedades do compartimento no IFC (`Pset_SpaceCoveringRequirements`): estão

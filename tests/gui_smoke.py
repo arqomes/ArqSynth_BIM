@@ -30955,6 +30955,98 @@ def automation_concept_part():
           and "8 ambiente" in said and "Atenção" not in said and win.size() == size,
           "reposto={} no_menu={} peças={}→{} janela={}→{} mensagem={!r}".format(back, listed, before, made, size,
                                                                                 win.size(), said))
+    # (0.700) the finishes of the study: a bedroom given its use's profile and an accent wall in its properties,
+    # drawn on the board; all the rooms at once from «Mais ▸»; the estimate; on to the BIM — refused while the
+    # study's floors are still there, then «Gerar BIM» again and the rooms finished with nothing chosen again
+    from arqbim.model import concept_finish as cfin_700
+    from arqbim.model import finish as fin_700
+    from arqbim.model import commands as commands_700
+    from arqbim.ui.concept_mode import FinishSurveyDialog
+    if not mode.active:
+        QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
+        pump(500)
+    board.select(["quarto1"])
+    pump(300)
+
+    def choose_700(box, value):
+        index = box.findData(value)
+        box.setCurrentIndex(index)
+        box.activated.emit(index)
+        pump(400)
+    choose_700(side.room_finish, "use")
+    given_700 = dict(doc.concept.spaces["quarto1"].finish)
+    accent_700 = None
+    for side_700 in ("N", "E", "S", "W"):
+        choose_700(side.room_accent, side_700)
+        drawn_700 = board.finish_of("quarto1") or {}
+        if (drawn_700.get("accent") or {}).get("walls"):
+            accent_700 = side_700
+            break
+    choose_700(side.room_finish_floor, "soalho_carvalho")
+    drawn_700 = board.finish_of("quarto1") or {}
+    words_700 = side.room_info.text()
+    bx_700 = doc.concept.spaces["quarto1"].box()
+    board.fit((bx_700[0] - 1.0, bx_700[1] - 1.0, bx_700[2] + 1.0, bx_700[3] + 1.0))
+    pump(400)
+    shot("700_concepcao_acabamentos.png")
+    check("automacao_estudo_acabamentos_no_quadro",
+          given_700 == {"profile": "geral"} and accent_700 is not None
+          and (drawn_700.get("floor") or {}).get("finish") == "soalho_carvalho"
+          and "Acabamentos: Compartimento corrente" in words_700 and "Parede de destaque:" in words_700
+          and "Estimativa do estudo prévio" in words_700 and side.room_accent_finish.isVisible()
+          and not side.room_floor.isVisible() and abs(side.width() - right) <= 2 and win.size() == size,
+          "perfil={} destaque={} chão={} largura={} texto={!r}".format(
+              given_700, accent_700, (drawn_700.get("floor") or {}).get("finish"), side.width(), words_700[-260:]))
+    # all the rooms at once, from «Mais ▸», and the estimate
+    board.select()
+    pump(200)
+    mode._fill_more()
+    listed_700 = all(a in mode.more_menu.actions() for a in (mode.act_finish, mode.act_finish_survey,
+                                                             mode.act_finish_bim, mode.act_finishes))
+    mode.act_finish.trigger()
+    pump(900)
+    said_700 = win.last_message or ""
+    kept_700 = {uid: dict(s.finish) for uid, s in doc.concept.spaces.items() if s.finish}
+    survey_700 = commands_700.run(doc, "concept.finish.survey", {})
+    board.fit()
+    pump(300)
+    shot("700_concepcao_acabamentos_todos.png")
+    dialog_700 = FinishSurveyDialog(survey_700.data, win)
+    dialog_700.show()
+    pump(400)
+    rows_700 = dialog_700.findChild(QtWidgets.QTableWidget, "concept_finish_survey_table").rowCount()
+    dialog_700.grab().save(os.path.join(OUT, "700_estimativa_acabamentos.png"))
+    dialog_700.close()
+    check("automacao_estudo_acabamentos_todos",
+          listed_700 and len(kept_700) >= 8 and kept_700["quarto1"].get("accent_side") == accent_700
+          and kept_700["quarto1"].get("floor") == "soalho_carvalho" and "Acabamentos do estudo:" in said_700
+          and survey_700.ok and rows_700 > 20 and win.size() == size,
+          "no_menu={} compartimentos={} linhas={} mensagem={!r}".format(listed_700, len(kept_700), rows_700, said_700))
+    # on to the BIM: refused over the study's floors; generated again (they give way), then finished
+    mode.act_finish_bim.trigger()
+    pump(600)
+    refused_700 = win.last_message or ""
+    mode.act_generate.trigger()
+    pump(1200)
+    mode.act_finish_bim.trigger()
+    pump(2000)
+    done_700 = win.last_message or ""
+    made_700 = cfin_700.generated_floors(doc, doc.concept, set(kept_700))
+    guid_700 = concept_furnish.generated(doc)["quarto1"]
+    stamp_700 = fin_700.room_stamp(doc, guid_700) or {}
+    papers_700 = [m for m in fin_700.existing(doc).get(guid_700, []) if m.finish == "papel_parede"]
+    mode.act_3d.trigger()
+    pump(900)
+    vp.zoom_extents()
+    pump(600)
+    shot("700_acabamentos_no_bim.png")
+    check("automacao_estudo_acabamentos_no_bim",
+          "Gere o BIM outra vez" in refused_700 and "Acabamentos no BIM:" in done_700 and not made_700
+          and "afastam" not in done_700
+          and (stamp_700.get("options") or {}).get("accent") == "papel_parede" and papers_700
+          and (stamp_700.get("options") or {}).get("floor") == "soalho_carvalho" and win.size() == size,
+          "recusa={!r} feito={!r} chao_do_estudo={} opcoes={} papel={}".format(
+              refused_700, done_700, made_700, stamp_700.get("options"), len(papers_700)))
     QtTest.QTest.mouseClick(icon, Qt.MouseButton.LeftButton)
     pump(400)
     if mode.active:

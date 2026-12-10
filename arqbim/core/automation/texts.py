@@ -609,6 +609,13 @@ STRINGS = {
     "auto.data.finish_layout_fallback": ("    Não há nada desse tipo para alinhar o pavimento: ficou simétrico.",
                                          "    There is nothing of that kind to align the floor with: it is laid "
                                          "symmetric."),
+    # (0.700) the accent wall
+    "finish.err.accent_side": ("A parede de destaque precisa de um lado (N, E, S, W) ou de uma direção",
+                               "The accent wall needs a side (N, E, S, W) or a direction"),
+    "auto.data.finish_accent": ("    Parede de destaque: {name} em {n} troço(s) de parede, {area} m²",
+                                "    Accent wall: {name} on {n} stretch(es) of wall, {area} m²"),
+    "auto.data.finish_accent_none": ("    Parede de destaque: nenhuma parede do compartimento olha para esse lado.",
+                                     "    Accent wall: no wall of the room faces that way."),
     "auto.data.tiling_aligned_porta": ("; alinhada com {n} porta(s)", "; aligned with {n} door(s)"),
     "auto.data.tiling_aligned_equipamento": ("; alinhada com {n} peça(s) de equipamento",
                                              "; aligned with {n} piece(s) of equipment"),
@@ -948,4 +955,144 @@ STRINGS = {
                                   "{room} ({programme}): it fits — {n} piece(s), narrowest way {throat} m"),
     "auto.data.study_room_unfit": ("{room} ({programme}): NÃO cabe — sem lugar: {what}",
                                    "{room} ({programme}): it does NOT fit — no place for: {what}"),
+    # (0.700) AutoFinishing's conceptual mode: the «Concepção» tab's own words for it
+    "concept.act.finish": ("Acabamentos do estudo", "Finishes of the study"),
+    "concept.act_tip.finish": (
+        "Dá a cada compartimento regularizado (ou só aos escolhidos) o perfil de acabamentos da sua função — os que "
+        "já têm um guardam-no — e mostra no quadro o pavimento, a parede de destaque e as áreas estimadas. O modelo "
+        "BIM não é tocado.",
+        "Gives each regular room (or only those chosen) the finish profile of its use — those that have one keep "
+        "it — and shows on the board the floor, the accent wall and the areas estimated. The BIM model is not "
+        "touched."),
+    "concept.act.finish_survey": ("Estimativa dos acabamentos", "Estimate of the finishes"),
+    "concept.act_tip.finish_survey": (
+        "As áreas dos acabamentos do estudo, compartimento a compartimento e no total — uma estimativa: o BIM volta "
+        "a medir com as paredes reais.",
+        "The areas of the study's finishes, room by room and in total — an estimate: the BIM measures them again "
+        "from the real walls."),
+    "concept.act.finish_bim": ("Acabar no BIM os compartimentos gerados", "Finish the generated rooms in BIM"),
+    "concept.act_tip.finish_bim": (
+        "Depois de «Gerar BIM»: aplica nos ambientes gerados os acabamentos escolhidos no estudo (perfil, pavimento, "
+        "parede de destaque), sobre as paredes, portas e janelas reais, sem nada para escolher outra vez; compara as "
+        "áreas do modelo com as estimadas.",
+        "After «Generate BIM»: lays in the rooms generated the finishes chosen in the study (profile, floor, accent "
+        "wall), on the real walls, doors and windows, with nothing to choose again; sets the model's areas beside "
+        "the estimate."),
+    "concept.act.finish_clear": ("Tirar os acabamentos do estudo", "Remove the study's finishes"),
+    "concept.act_tip.finish_clear": (
+        "Tira do estudo prévio os acabamentos escolhidos (dos compartimentos escolhidos, ou de todos). O modelo BIM "
+        "não é tocado.",
+        "Takes the finishes chosen out of the concept (of the rooms chosen, or all). The BIM model is not touched."),
+    "concept.act.show_finishes": ("Mostrar os acabamentos do estudo", "Show the study's finishes"),
+    "concept.act_tip.show_finishes": ("Mostra ou esconde no quadro a cor e a esquadria dos pavimentos e as paredes "
+                                      "de destaque.",
+                                      "Shows or hides on the board the floors' colour and joints and the accent "
+                                      "walls."),
+    "concept.finish.err.no_bim": (
+        "Nenhum compartimento com acabamentos escolhidos foi ainda gerado no BIM: escolha-os e use «Gerar BIM» "
+        "primeiro.",
+        "No room with finishes chosen has been generated in BIM yet: choose them and use «Generate BIM» first."),
+    "concept.finish.err.regenerate": (
+        "Gere o BIM outra vez primeiro: em {rooms} ainda está o pavimento do estudo, que dá lugar ao do perfil de "
+        "acabamentos (nunca dois pavimentos um sobre o outro).",
+        "Generate the BIM again first: in {rooms} the study's floor is still there, which gives way to the finish "
+        "profile's (never two floors over each other)."),
+    "concept.issue.finish_profile_gone": (
+        "{rooms}: o perfil de acabamentos escolhido ({note}) já não existe — escolha outro.",
+        "{rooms}: the finish profile chosen ({note}) is not there any more — choose another."),
+    "concept.issue.finish_other_use": (
+        "{rooms}: o perfil de acabamentos ({note}) é de outra função — confirme que é o que quer.",
+        "{rooms}: the finish profile ({note}) is another use's — make sure it is the one you want."),
+    "concept.issue.finish_accent_none": (
+        "{rooms}: a parede de destaque está num lado sem parede.",
+        "{rooms}: the accent wall is on a side with no wall."),
+    "concept.msg.finished": (
+        "Acabamentos do estudo: {n} compartimento(s), {floor} m² de pavimento e {walls} m² de paredes (estimativa)",
+        "Study's finishes: {n} room(s), {floor} m² of floor and {walls} m² of walls (estimate)"),
+    "concept.msg.finished_without": ("; {n} de função sem perfil de acabamentos", "; {n} whose use has no finish profile"),
+    "concept.msg.finished_none": (
+        "Nada para acabar: não há compartimentos interiores regularizados com um perfil de acabamentos.",
+        "Nothing to finish: there are no indoor regular rooms with a finish profile."),
+    "concept.msg.finish_cleared": ("Acabamentos do estudo tirados de {n} compartimento(s).",
+                                   "Study's finishes removed from {n} room(s)."),
+    "concept.msg.finish_cleared_none": ("O estudo não tem acabamentos para tirar.",
+                                        "The study has no finishes to remove."),
+    "concept.msg.finish_bim": ("Acabamentos no BIM: {n} ambiente(s) acabados, {made} revestimento(s) feitos.",
+                               "Finishes in BIM: {n} room(s) finished, {made} covering(s) made."),
+    "concept.msg.finish_bim_differs": (" As áreas do modelo afastam-se da estimativa em {rooms} — vale o modelo.",
+                                       " The model's areas are far from the estimate in {rooms} — the model is what "
+                                       "counts."),
+    "concept.msg.finish_bim_waiting": (" Por acabar até gerar o BIM outra vez: {rooms}.",
+                                       " Left until the BIM is generated again: {rooms}."),
+    "concept.ui.room.finish": ("Acabamentos", "Finishes"),
+    "concept.ui.room.finish_tip": (
+        "O perfil de acabamentos do compartimento (pavimento, paredes, rodapé, teto), o do programa ou um seu. "
+        "Passa para o BIM com o compartimento: não é preciso escolhê-lo outra vez.",
+        "The room's finish profile (floor, walls, skirting, ceiling), the program's or one of yours. It goes on to "
+        "the BIM with the room: no need to choose it again."),
+    "concept.ui.room.finish_none": ("— sem acabamentos —", "— no finishes —"),
+    "concept.ui.room.finish_use": ("o da função do compartimento", "the room's use's"),
+    "concept.ui.room.finish_gone": ("Perfil «{key}» (já não existe)", "Profile «{key}» (not there any more)"),
+    "concept.ui.room.finish_floor": ("Pavimento", "Floor"),
+    "concept.ui.room.finish_floor_tip": ("O pavimento do compartimento: o do perfil, ou outro.",
+                                         "The room's floor: the profile's, or another."),
+    "concept.ui.room.finish_floor_profile": ("o do perfil ({name})", "the profile's ({name})"),
+    "concept.ui.room.accent": ("Parede de destaque", "Accent wall"),
+    "concept.ui.room.accent_tip": (
+        "Uma parede com outro acabamento: o do perfil dá lugar a este nessa parede (por cima do rodapé ou do "
+        "azulejo, ou do chão ao teto onde o perfil reveste a parede toda).",
+        "A wall with another finish: the profile's gives way to it on that wall (over the skirting or the tiles, or "
+        "from floor to ceiling where the profile covers the whole wall)."),
+    "concept.ui.room.accent_none": ("nenhuma", "none"),
+    "concept.ui.room.accent_side": ("a que olha a {side}", "the one facing {side}"),
+    "concept.ui.room.accent_finish": ("Acabamento da parede de destaque", "Accent wall's finish"),
+    "concept.ui.room.finish_not_regular": ("Acabamentos: por estimar até o compartimento estar regularizado.",
+                                           "Finishes: to be estimated once the room is regular."),
+    "concept.ui.room.finish_now": ("Acabamentos: {name}.", "Finishes: {name}."),
+    "concept.ui.room.finish_floor_now": ("Pavimento: {name}, {area} m².", "Floor: {name}, {area} m²."),
+    "concept.ui.room.finish_walls_now": ("Paredes: {area} m² ({what}).", "Walls: {area} m² ({what})."),
+    "concept.ui.room.finish_skirting_now": ("Rodapé: {name}, {length} m.", "Skirting: {name}, {length} m."),
+    "concept.ui.room.finish_ceiling_now": ("Teto: {name}, {area} m².", "Ceiling: {name}, {area} m²."),
+    "concept.ui.room.finish_dominant": ("Material dominante: {name}.", "Dominant material: {name}."),
+    "concept.ui.room.finish_accent_now": ("Parede de destaque: {name}, a que olha a {side}, {area} m².",
+                                          "Accent wall: {name}, the one facing {side}, {area} m²."),
+    "concept.ui.room.finish_note_accent_none": ("A parede de destaque está num lado sem parede.",
+                                                "The accent wall is on a side with no wall."),
+    "concept.ui.room.finish_note_no_study": (
+        "As zonas do equipamento (duche, bancada…) ficam por estimar: use «Mobilar o estudo».",
+        "The equipment's zones (shower, bench…) are not estimated: use «Furnish the study»."),
+    "concept.ui.room.finish_note_other_use": ("O perfil é de outra função.", "The profile is another use's."),
+    "concept.ui.room.finish_note_open_sides": ("Os lados abertos (sem parede) não levam acabamento de parede.",
+                                               "The open sides (no wall) have no wall finish."),
+    "concept.ui.room.finish_estimate": (
+        "Estimativa do estudo prévio: o BIM volta a medir com as paredes reais.",
+        "An estimate of the concept: the BIM measures again from the real walls."),
+    "concept.survey.title": ("Estimativa dos acabamentos do estudo", "Estimate of the study's finishes"),
+    "concept.survey.note": (
+        "Áreas estimadas nos compartimentos como a geração os vai fazer (entre as faces das paredes, sem as portas "
+        "e as janelas). Não são medições: depois de «Gerar BIM» e «Acabar no BIM» contam as do modelo.",
+        "Areas estimated on the rooms as the generation will make them (between the walls' faces, less the doors "
+        "and windows). They are not measurements: after «Generate BIM» and «Finish in BIM» the model's count."),
+    "concept.survey.total": ("Total do estudo", "Study's total"),
+    "concept.survey.role.floor": ("Pavimento", "Floor"),
+    "concept.survey.role.walls": ("Paredes", "Walls"),
+    "concept.survey.role.above": ("Paredes (por cima)", "Walls (over)"),
+    "concept.survey.role.skirting": ("Rodapé", "Skirting"),
+    "concept.survey.role.zone": ("Zona de equipamento", "Equipment zone"),
+    "concept.survey.role.ceiling": ("Teto", "Ceiling"),
+    "concept.survey.col.room": ("Compartimento", "Room"),
+    "concept.survey.col.role": ("Onde", "Where"),
+    "concept.survey.col.finish": ("Acabamento", "Finish"),
+    "concept.survey.col.qty": ("Quantidade", "Quantity"),
+    "auto.data.concept_finish": ("{n} compartimento(s) com acabamentos: {floor} m² de pavimento, {walls} m² de "
+                                 "paredes (estimativa)",
+                                 "{n} room(s) with finishes: {floor} m² of floor, {walls} m² of walls (estimate)"),
+    "auto.data.concept_finish_room": ("{room} ({profile}): pavimento {floor} m², paredes {walls} m²",
+                                      "{room} ({profile}): floor {floor} m², walls {walls} m²"),
+    "auto.data.concept_finish_bim": ("{room}: pavimento {floor_model} m² no modelo ({floor_estimate} m² estimados), "
+                                     "paredes {walls_model} m² ({walls_estimate} m² estimados){far}",
+                                     "{room}: floor {floor_model} m² in the model ({floor_estimate} m² estimated), "
+                                     "walls {walls_model} m² ({walls_estimate} m² estimated){far}"),
+    "auto.data.concept_finish_far": (" — longe da estimativa: vale o modelo", " — far from the estimate: the model "
+                                     "counts"),
 }

@@ -127,6 +127,91 @@ def furnish_words(concept, space, drawn):
     return lines
 
 
+def finish_words(space, said):
+    """(0.700) What a room's finishes come to, for its properties: its profile, its floor, its walls and ceiling,
+    the dominant material, its accent wall — estimated on the room as the generation will make it. [] none."""
+    if not (space.finish or {}).get("profile"):
+        return []
+    if said is None:
+        return [t("concept.ui.room.finish_not_regular")]
+    if said.get("gone"):
+        return [t("concept.ui.room.finish_gone", key=said.get("profile") or "")]
+    lines = [t("concept.ui.room.finish_now", name=said["profile_name"])]
+    if said.get("floor"):
+        lines.append(t("concept.ui.room.finish_floor_now", name=said["floor"]["name"],
+                       area=number(said["floor"]["area"])))
+    walls = [r for r in said["areas"] if r["role"] not in ("floor", "ceiling", "skirting")]
+    if walls:
+        lines.append(t("concept.ui.room.finish_walls_now", area=number(said["walls"]),
+                       what="; ".join("{} {} m²".format(r["finish_name"], number(r["net"])) for r in walls)))
+    for row in said["areas"]:
+        if row["role"] == "skirting":
+            lines.append(t("concept.ui.room.finish_skirting_now", name=row["finish_name"],
+                           length=number(row["length"])))
+        elif row["role"] == "ceiling":
+            lines.append(t("concept.ui.room.finish_ceiling_now", name=row["finish_name"], area=number(row["net"])))
+    if said.get("dominant"):
+        lines.append(t("concept.ui.room.finish_dominant", name=said["dominant"]["name"]))
+    accent = said.get("accent")
+    if accent and accent["walls"]:
+        lines.append(t("concept.ui.room.finish_accent_now", name=accent["name"],
+                       side=t("concept.compass." + accent["wind"]) if accent["wind"] else "?",
+                       area=number(accent["area"])))
+    for note in said.get("notes") or ():
+        lines.append(t("concept.ui.room.finish_note_" + note))
+    lines.append(t("concept.ui.room.finish_estimate"))
+    return lines
+
+
+class FinishSurveyDialog(QtWidgets.QDialog):
+    """(0.700) The estimate of the study's finishes: room by room, then the totals finish by finish."""
+
+    def __init__(self, data, parent=None):
+        super().__init__(parent)
+        self.setObjectName("concept_finish_survey")
+        self.setWindowTitle(t("concept.survey.title"))
+        layout = QtWidgets.QVBoxLayout(self)
+        note = QtWidgets.QLabel(t("concept.survey.note"))
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        rows = []
+        for room in data.get("rooms") or ():
+            if room.get("gone"):
+                rows.append((room["name"], t("concept.ui.room.finish_gone", key=room.get("profile") or ""), "", ""))
+                continue
+            for row in room["areas"]:
+                rows.append((room["name"], t("concept.survey.role." + row["role"]), row["finish_name"],
+                             number(row["length"]) + " m" if row["role"] == "skirting" else number(row["net"]) + " m²"))
+        for row in data.get("totals") or ():
+            rows.append((t("concept.survey.total"), t("concept.survey.role." + row["role"]), row["finish_name"],
+                         number(row["length"]) + " m" if row["role"] == "skirting" else number(row["net"]) + " m²"))
+        table = QtWidgets.QTableWidget(len(rows), 4)
+        table.setObjectName("concept_finish_survey_table")
+        table.setHorizontalHeaderLabels([t("concept.survey.col." + c) for c in ("room", "role", "finish", "qty")])
+        table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.verticalHeader().setVisible(False)
+        for r, values in enumerate(rows):
+            for c, value in enumerate(values):
+                item = QtWidgets.QTableWidgetItem(value)
+                if c == 3:
+                    item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+                if values[0] == t("concept.survey.total"):
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                table.setItem(r, c, item)
+        header = table.horizontalHeader()
+        fit = QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+        for column in (0, 1, 3):                        # (the finish's name takes what is left: the quantity seen)
+            header.setSectionResizeMode(column, fit)
+        header.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(table)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.resize(720, 460)
+
+
 def link_rooms(link):
     """The rooms a generated element stands for (a door's: the two it joins)."""
     if link.kind == "axis":
@@ -665,7 +750,26 @@ class ConceptSide(QtWidgets.QDockWidget):
         # (0.663) its floor finish
         self.room_floor = self._combo("room_floor", lambda value: self._rooms_set({"floor": value or ""}))
         self.room_floor.setToolTip(t("concept.ui.room.floor_tip"))
-        form.addRow(t("concept.ui.room.floor") + ":", self.room_floor)
+        self.room_floor_label = QtWidgets.QLabel(t("concept.ui.room.floor") + ":")
+        form.addRow(self.room_floor_label, self.room_floor)
+        # (0.700) its finishes: AutoFinishing's profile, a floor of its own, an accent wall
+        self.room_finish = self._combo("room_finish", self._room_finish)
+        self.room_finish.setToolTip(t("concept.ui.room.finish_tip"))
+        self.room_finish_label = QtWidgets.QLabel(t("concept.ui.room.finish") + ":")
+        form.addRow(self.room_finish_label, self.room_finish)
+        self.room_finish_floor = self._combo("room_finish_floor",
+                                             lambda value: self._finish_set({"floor": value or "profile"}))
+        self.room_finish_floor.setToolTip(t("concept.ui.room.finish_floor_tip"))
+        self.room_finish_floor_label = QtWidgets.QLabel(t("concept.ui.room.finish_floor") + ":")
+        form.addRow(self.room_finish_floor_label, self.room_finish_floor)
+        self.room_accent = self._combo("room_accent", self._room_accent)
+        self.room_accent.setToolTip(t("concept.ui.room.accent_tip"))
+        self.room_accent_label = QtWidgets.QLabel(t("concept.ui.room.accent") + ":")
+        form.addRow(self.room_accent_label, self.room_accent)
+        self.room_accent_finish = self._combo("room_accent_finish",
+                                              lambda value: self._finish_set({"accent": value}) if value else None)
+        self.room_accent_finish_label = QtWidgets.QLabel(t("concept.ui.room.accent_finish") + ":")
+        form.addRow(self.room_accent_finish_label, self.room_accent_finish)
         self.room_info = QtWidgets.QLabel("")
         self.room_info.setWordWrap(True)
         form.addRow(self.room_info)
@@ -681,6 +785,9 @@ class ConceptSide(QtWidgets.QDockWidget):
         self.rooms_locked = self._check("rooms_locked", t("concept.ui.room.locked"),
                                         lambda on: self._rooms_set({"locked": on}), t("concept.ui.room.locked_tip"))
         form.addRow(self.rooms_locked)
+        self.rooms_finish = self._combo("rooms_finish", self._room_finish)     # (0.700) their finishes, at once
+        self.rooms_finish.setToolTip(t("concept.ui.room.finish_tip"))
+        form.addRow(t("concept.ui.room.finish") + ":", self.rooms_finish)
         form.addRow(_button(t("concept.ui.regularise_these"), t("concept.ui.regularise_these_tip"),
                             lambda: self.mode.regularise(only=True)))
         form.addRow(_button(t("concept.ui.delete"), t("concept.ui.delete_tip"), self.mode.delete))
@@ -928,7 +1035,9 @@ class ConceptSide(QtWidgets.QDockWidget):
             if floor is not None:
                 lines.append(t("concept.ui.room.floor_now", finish=finish_name(floor.finish),
                                area=number(floor.area)))
+            self._finishes_shown(space)                 # (0.700) its finishes: chosen, and what they come to
             lines += furnish_words(concept, space, canvas.furniture_of(space.uid))     # (0.683) its furniture study
+            lines += finish_words(space, canvas.finish_of(space.uid))
             self.room_info.setText("\n".join(lines))
         elif len(rooms) > 1:
             self.box.setTitle(t("concept.ui.selection"))
@@ -938,6 +1047,8 @@ class ConceptSide(QtWidgets.QDockWidget):
             zones = {s.zone for s in rooms}
             self._zones_into(self.rooms_zone, zones.pop() if len(zones) == 1 else None)
             self.rooms_locked.setChecked(all(s.locked for s in rooms))
+            kinds = {(s.finish or {}).get("profile", "") for s in rooms}      # (0.700) their profile, if one
+            self._profiles_into(self.rooms_finish, kinds.pop() if len(kinds) == 1 else None)
         elif rel is not None:
             self.box.setTitle(t("concept.ui.relation"))
             self.pages.setCurrentIndex(self.page_of["relation"])
@@ -1120,6 +1231,91 @@ class ConceptSide(QtWidgets.QDockWidget):
         rooms = list(self.mode.canvas.rooms)
         if rooms:
             self.mode.run("concept.space.update", dict(values, uids=rooms))
+
+    # (0.700) the rooms' finishes -------------------------------------------------
+
+    def _finish_set(self, values):
+        rooms = list(self.mode.canvas.rooms)
+        if rooms:
+            self.mode.run("concept.finish", dict(values, uids=rooms))
+
+    def _room_finish(self, value):
+        """A profile chosen for the rooms chosen («use»: each its use's; "": no finishes)."""
+        rooms = list(self.mode.canvas.rooms)
+        if not rooms:
+            return
+        if not value:
+            self.mode.run("concept.finish.clear", {"uids": rooms})
+        else:
+            self.mode.run("concept.finish", {"uids": rooms, "profile": value})
+
+    def _room_accent(self, value):
+        """An accent wall on a side of the room (its finish kept, else the usual one), or none."""
+        space = self._room()
+        if space is None:
+            return
+        if not value:
+            self._finish_set({"accent": "none"})
+            return
+        from ..model import concept_finish
+        self._finish_set({"accent_side": value,
+                          "accent": (space.finish or {}).get("accent") or concept_finish.ACCENT_USUAL})
+
+    def _profiles_into(self, box, value):
+        """The finish profiles in a list: none, each room its use's, the program's and the architect's."""
+        from ..model import concept_finish
+        box.clear()
+        box.addItem(t("concept.ui.room.finish_none"), "")
+        box.addItem(t("concept.ui.room.finish_use"), "use")
+        for key, profile in concept_finish.profiles().items():
+            box.addItem(concept_finish._name(profile.names), key)
+        if value and box.findData(value) < 0:           # (a profile no longer there: still said)
+            box.addItem(t("concept.ui.room.finish_gone", key=value), value)
+        box.setCurrentIndex(box.findData(value) if value is not None else -1)
+
+    def _finishes_shown(self, space):
+        """The finish fields of one room: its profile; its floor and its accent wall once it has one (the
+        Concept's own floor then none: the profile's floor is laid instead)."""
+        from ..model import concept_finish
+        kept = space.finish or {}
+        indoor = not space.exterior
+        has = bool(indoor and kept.get("profile"))
+        self._profiles_into(self.room_finish, kept.get("profile", ""))
+        for w in (self.room_finish, self.room_finish_label):
+            w.setVisible(indoor)
+        for w in (self.room_finish_floor, self.room_finish_floor_label, self.room_accent, self.room_accent_label):
+            w.setVisible(has)
+        accent = bool(has and kept.get("accent"))
+        for w in (self.room_accent_finish, self.room_accent_finish_label):
+            w.setVisible(accent)
+        own_floor = has and concept_finish.floor_has_profile(self.mode.concept, space)
+        for w in (self.room_floor, self.room_floor_label):
+            w.setVisible(not own_floor)
+        if not has:
+            return
+        profile, _base = concept_finish.profile_for(self.mode.concept, dict(kept, floor=""))
+        box = self.room_finish_floor
+        box.clear()
+        box.addItem(t("concept.ui.room.finish_floor_profile",
+                      name=concept_finish.finish_name(profile.floor) if profile is not None and profile.floor
+                      else t("concept.ui.room.floor_none")), "")
+        for key in concept_finish.floor_finishes():
+            box.addItem(_swatch(concept_finish.colour(key)), concept_finish.finish_name(key), key)
+        if kept.get("floor") and box.findData(kept["floor"]) < 0:
+            box.addItem(kept["floor"], kept["floor"])
+        box.setCurrentIndex(max(0, box.findData(kept.get("floor") or "")))
+        box = self.room_accent
+        box.clear()
+        box.addItem(t("concept.ui.room.accent_none"), "")
+        for side in ("N", "E", "S", "W"):
+            box.addItem(t("concept.ui.room.accent_side", side=t("concept.compass." + concept_finish.side_wind(
+                self.mode.concept, side))), side)
+        box.setCurrentIndex(max(0, box.findData(kept.get("accent_side") or "") if accent else 0))
+        box = self.room_accent_finish
+        box.clear()
+        for key in concept_finish.wall_finishes():
+            box.addItem(_swatch(concept_finish.colour(key)), concept_finish.finish_name(key), key)
+        box.setCurrentIndex(max(0, box.findData(kept.get("accent") or "")))
 
     def _room(self):
         concept, rooms = self.mode.concept, self.mode.canvas.rooms
@@ -1376,7 +1572,15 @@ class ConceptMode(QtCore.QObject):
         self.act_furniture = self._act("show_furniture", self._toggle_furniture)
         self.act_furniture.setCheckable(True)
         self.act_furniture.setChecked(True)
-        self.act_sample = self._act("sample", lambda: self.run("concept.sample.load", {"sketch": True}))
+        # (0.700) AutoFinishing's conceptual mode: the rooms' finishes chosen in the study, looked at, on to the BIM
+        self.act_finish = self._act("finish", self.finish)
+        self.act_finish_survey = self._act("finish_survey", self.finish_survey)
+        self.act_finish_bim = self._act("finish_bim", self.finish_bim)
+        self.act_finish_clear = self._act("finish_clear", self.finish_clear)
+        self.act_finishes = self._act("show_finishes", self._toggle_finishes)
+        self.act_finishes.setCheckable(True)
+        self.act_finishes.setChecked(True)
+        self.act_sample =self._act("sample", lambda: self.run("concept.sample.load", {"sketch": True}))
         self.act_clear = self._act("clear", self.clear)
         self.act_variant = self._act("variant_save", lambda: self.run("concept.variant.save", {}))
         self.act_fit = self._act("fit", self.canvas.fit)
@@ -1587,6 +1791,11 @@ class ConceptMode(QtCore.QObject):
         studied = any(s.furnish for s in concept.spaces.values())
         self.act_furnish_clear.setEnabled(studied)
         self.act_furnish_bim.setEnabled(studied and any(k.kind == "space" for k in concept.links))
+        self.act_finish.setEnabled(any(s.rect and not s.exterior for s in concept.spaces.values()))   # (0.700)
+        finished = any(s.finish for s in concept.spaces.values())
+        self.act_finish_survey.setEnabled(finished)
+        self.act_finish_clear.setEnabled(finished)
+        self.act_finish_bim.setEnabled(finished and any(k.kind == "space" for k in concept.links))
         self.act_adopt.setEnabled(bool(concept.links))
         self.act_sample.setEnabled(not rooms)
         self.act_clear.setEnabled(not concept.empty())
@@ -1626,6 +1835,12 @@ class ConceptMode(QtCore.QObject):
         menu.addAction(self.act_furniture)
         menu.addAction(self.act_furnish_clear)
         menu.addSeparator()
+        menu.addAction(self.act_finish)                 # (0.700) the finishes of the study: given, estimated, on to
+        menu.addAction(self.act_finish_survey)          # the BIM, shown, removed
+        menu.addAction(self.act_finish_bim)
+        menu.addAction(self.act_finishes)
+        menu.addAction(self.act_finish_clear)
+        menu.addSeparator()
         menu.addAction(self.act_variant)
         variants = menu.addMenu(t("concept.act.variant_restore"))
         variants.setEnabled(bool(self.concept.variants))
@@ -1653,6 +1868,10 @@ class ConceptMode(QtCore.QObject):
 
     def _toggle_furniture(self):
         self.canvas.show_furniture = self.act_furniture.isChecked()
+        self.canvas.update()
+
+    def _toggle_finishes(self):
+        self.canvas.show_finishes = self.act_finishes.isChecked()
         self.canvas.update()
 
     # ------------------------------------------------------------ the tools
@@ -1812,6 +2031,61 @@ class ConceptMode(QtCore.QObject):
             if result.data.get("differs"):
                 text += t("concept.msg.furnish_bim_differs", rooms=", ".join(result.data["differs"][:4]))
             self.win.message(text, warning=bool(result.data.get("differs")), action=self.act_3d)
+        return result
+
+    def finish(self):
+        """(0.700) The rooms (those chosen, or all regular ones) given the finishes of their use's profile — the
+        ones that have a profile keep it —, shown on the board with their estimate; nothing of the model touched."""
+        params = {"uids": list(self.canvas.rooms)} if self.canvas.rooms else {}
+        result = self._busy("concept.finish", params)
+        if not result.ok:
+            return result
+        data = result.data
+        if not data.get("given"):
+            self.win.message(t("concept.msg.finished_none"), warning=True)
+            return result
+        if not self.act_finishes.isChecked():           # (asked for: shown)
+            self.act_finishes.setChecked(True)
+            self._toggle_finishes()
+        floor = sum(r["net"] for r in data.get("totals") or () if r["role"] == "floor")
+        walls = sum(r["net"] for r in data.get("totals") or () if r["role"] not in ("floor", "ceiling"))
+        text = t("concept.msg.finished", n=data["given"], floor=number(floor, 1), walls=number(walls, 1))
+        if data.get("without_profile"):
+            text += t("concept.msg.finished_without", n=len(data["without_profile"]))
+        self.win.message(text, action=self.act_finish_survey)
+        return result
+
+    def finish_clear(self):
+        params = {"uids": list(self.canvas.rooms)} if self.canvas.rooms else {}
+        result = self.run("concept.finish.clear", params)
+        if result.ok:
+            self.win.message(t("concept.msg.finish_cleared", n=len(result.changed)) if result.changed
+                             else t("concept.msg.finish_cleared_none"))
+        return result
+
+    def finish_survey(self):
+        """(0.700) The estimate of the study's finishes, room by room and in total, in a window of its own."""
+        result = commands.run(self.doc, "concept.finish.survey", {}, origin="manual")
+        if not result.ok:
+            self.win.message(result.message or result.error, warning=True)
+            return result
+        if self.confirm is None:                        # (the tests read the answer: no window)
+            FinishSurveyDialog(result.data, self.win).exec()
+        return result
+
+    def finish_bim(self):
+        """(0.700) The finishes chosen taken on to the model: the rooms generated from them finished there by
+        AutoFinishing, with the areas of the model beside the estimate."""
+        params = {"uids": list(self.canvas.rooms)} if self.canvas.rooms else {}
+        result = self._busy("concept.finish.to_bim", params)
+        if result.ok:
+            data = result.data
+            text = t("concept.msg.finish_bim", n=len(data["rooms"]), made=len(result.created))
+            if data.get("differs"):
+                text += t("concept.msg.finish_bim_differs", rooms=", ".join(data["differs"][:4]))
+            if data.get("waiting"):
+                text += t("concept.msg.finish_bim_waiting", rooms=", ".join(w["name"] for w in data["waiting"][:4]))
+            self.win.message(text, warning=bool(data.get("differs") or data.get("waiting")), action=self.act_3d)
         return result
 
     def adopt(self):

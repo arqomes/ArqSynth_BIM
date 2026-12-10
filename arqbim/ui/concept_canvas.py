@@ -29,6 +29,7 @@ FLIP_PX = 9.0           # (0.665) the radius of each of the two arrows beside th
 FLIP_NEAR_PX, FLIP_FAR_PX = 16.0, 38.0      # …and how far from its wall's face they are (hinges; side)
 FURNITURE_HIGH = 1.20   # m: (0.683) a schematic piece whose underside is this high hangs over another: in dashes
 FURNITURE_NAMES = 70.0  # px a metre: (0.683) from this near, each schematic piece has its name written in it
+FINISH_JOINTS = 5.0     # px: (0.700) a floor's pieces at least this big on the screen have their joints drawn
 ZOOM_MIN, ZOOM_MAX = 4.0, 400.0     # pixels a metre
 USUAL_SIZE = (3.873, 3.098)         # m: a room clicked with no template — 12 m², 1,25 : 1 (as concept.space.create's)
 MIME = "application/x-arqsynth-concept-room"    # a room of the library dragged from its list: its template's key
@@ -80,6 +81,8 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._net = {}                          # room uid -> its clear area (between its walls), when regular
         self._furniture = {}                    # (0.683) room uid -> its furniture study as drawn (concept_furnish.shown)
         self.show_furniture = True
+        self._finishes = {}                     # (0.700) room uid -> its finishes as drawn (concept_finish.shown)
+        self.show_finishes = True
         self._fitted = False
         self._press = None                      # what the mouse went down on
         self._drag = None                       # what is being dragged: dict(kind=…)
@@ -123,6 +126,7 @@ class ConceptCanvas(QtWidgets.QWidget):
         self._floors = None                     # (0.663) worked out when first asked for (floor_of)
         self._net = self._clear_areas(boxes)
         self._furniture = self._planned_furniture()
+        self._finishes = self._planned_finishes()
         self._preview = None
         self.boundaries = [u for u in self.boundaries if self._topo is not None
                            and self._topo.segment(u) is not None]
@@ -236,6 +240,21 @@ class ConceptCanvas(QtWidgets.QWidget):
             return concept_furnish.shown(self.concept)
         except Exception:                               # noqa: BLE001 (not drawn rather than the board not shown)
             return {}
+
+    def _planned_finishes(self):
+        """(0.700) The finishes the rooms were given (model/concept_finish.shown): each room's floor, its colour and
+        pattern, its accent wall — {} when none was."""
+        if not any(s.finish for s in self.concept.spaces.values()):
+            return {}
+        from ..model import concept_finish
+        try:
+            return concept_finish.shown(self.concept, self._topo)
+        except Exception:                               # noqa: BLE001 (finishes that cannot be read: not drawn)
+            return {}
+
+    def finish_of(self, uid):
+        """(0.700) A room's finishes as drawn (concept_finish.survey), or None."""
+        return self._finishes.get(uid)
 
     def furniture_of(self, uid):
         """(0.683) What is drawn of a room's furniture study, or None when it keeps none."""
@@ -1196,6 +1215,8 @@ class ConceptCanvas(QtWidgets.QWidget):
             p.setOpacity(0.25)
             p.drawRect(rect)
             p.setOpacity(1.0)
+        if self.show_finishes and not ghost and space.uid in self._finishes:
+            self._paint_finishes(p, space.uid)          # (0.700) its floor and its accent wall, under the furniture
         if self.show_furniture and not ghost and space.uid in self._furniture:
             self._paint_furniture(p, space.uid)         # (0.683) its furniture study, under its name
         if rect.width() < 26 or rect.height() < 16:
@@ -1310,6 +1331,80 @@ class ConceptCanvas(QtWidgets.QWidget):
             p.setOpacity(1.0)
         if measured is not None:
             self._paint_clearances(p, *measured)
+
+    def _paint_finishes(self, p, uid):
+        """(0.700) A room's finishes, schematic: its floor between its walls in the colour of its finish's material,
+        the pieces' joints drawn when they are big enough on the screen (staggered, or turned 45°, as the pattern
+        lays them); its accent wall a thick line of its finish's colour along the wall's face."""
+        said = self._finishes[uid]
+        floor = said.get("floor")
+        p.save()
+        if floor and len(said.get("outline") or ()) >= 3:
+            shape = QtGui.QPolygonF([self.to_screen(x, y) for x, y in said["outline"]])
+            tint = QtGui.QColor(floor["colour"])
+            tint.setAlpha(150)
+            p.setPen(QtCore.Qt.PenStyle.NoPen)
+            p.setBrush(tint)
+            p.drawPolygon(shape)
+            w, h = float(floor.get("w") or 0.0), float(floor.get("h") or 0.0)
+            if floor.get("pattern") != "continuo" and min(w, h) * self.scale >= FINISH_JOINTS:
+                path = QtGui.QPainterPath()
+                path.addPolygon(shape)
+                p.setClipPath(path)
+                joint = QtGui.QColor(tint).darker(150)
+                joint.setAlpha(110)
+                p.setPen(QtGui.QPen(joint, 0.7))
+                self._paint_joints(p, said["outline"], floor["pattern"], w, h)
+        accent = said.get("accent")
+        if accent and accent.get("lines"):
+            p.setClipping(False)
+            width = 5.0
+            colour = QtGui.QColor(accent["colour"])
+            edge = QtGui.QPen(colour.darker(220), width + 2.0, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.FlatCap)          # (a dark edge: seen on any floor's colour)
+            body = QtGui.QPen(colour, width, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.FlatCap)
+            inside = (width / 2.0 + 2.0) / self.scale  # (in from the face: the wall is drawn over the line)
+            for a, b in accent["lines"]:
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                length = math.hypot(dx, dy) or 1.0
+                nx, ny = -dy / length * inside, dx / length * inside      # (the room on the left)
+                ends = (self.to_screen(a[0] + nx, a[1] + ny), self.to_screen(b[0] + nx, b[1] + ny))
+                for pen in (edge, body):
+                    p.setPen(pen)
+                    p.drawLine(*ends)
+        p.restore()
+
+    def _paint_joints(self, p, outline, pattern, w, h):
+        """The joints of a floor's pieces (w along x, h across), over its outline's box: rows, the joints of each row
+        staggered by half a piece where the pattern is (boards, running bond), everything turned 45° on a diagonal."""
+        xs, ys = [q[0] for q in outline], [q[1] for q in outline]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        turn = pattern == "diagonal"
+        if turn:                                        # (turned about the middle: a square box round it)
+            cx, cy, r = (x0 + x1) / 2.0, (y0 + y1) / 2.0, math.hypot(x1 - x0, y1 - y0) / 2.0
+            x0, y0, x1, y1 = cx - r, cy - r, cx + r, cy + r
+            c = s = math.sqrt(0.5)
+
+            def at(x, y):
+                return self.to_screen(cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c)
+        else:
+            at = self.to_screen
+        stagger = pattern in ("desencontrado", "reguas", "espinha", "opus", "flamengo")
+        rows = int(math.ceil((y1 - y0) / h)) + 1
+        if rows > 400:
+            return
+        for k in range(rows + 1):
+            y = y0 + k * h
+            p.drawLine(at(x0, y), at(x1, y))
+            if k == rows:
+                break
+            shift = (w / 2.0) if stagger and k % 2 else 0.0
+            x = x0 - shift
+            n = 0
+            while x <= x1 and n < 600:
+                p.drawLine(at(x, y), at(x, min(y + h, y1)))
+                x += w
+                n += 1
 
     def _paint_furniture(self, p, uid):
         """(0.683) A room's furniture study, schematic, under the room's name: each piece its outline (what hangs

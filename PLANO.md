@@ -2180,7 +2180,9 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    conflitos com vigas, condutas, luminárias e vãos ditos, nunca resolvidos sozinhos; sancas e alçapões à mão),
    outros compartimentos (com perfis só quando a função é conhecida), sistemas
    multicamada especificados, ~~alçados interiores~~ (0.699.0: um por parede vista de dentro, A, B, C…, códigos,
-   alturas, folha do compartimento com a tabela, marcas na planta de acabamentos), modo conceptual. Não se dá
+   alturas, folha do compartimento com a tabela, marcas na planta de acabamentos), ~~modo conceptual~~ (0.700.0:
+   perfil, pavimento e parede de destaque nos compartimentos do estudo prévio, o quadro com a cor e as juntas, a
+   estimativa das áreas, «Acabar no BIM» sem escolher nada outra vez e com as áreas do modelo ao lado). Não se dá
    por concluído só por mudar a cor ou a textura de uma superfície.
 
 6. **Módulo AutoStructure — concepção estrutural automática** (em curso; especificação e fases próprias em

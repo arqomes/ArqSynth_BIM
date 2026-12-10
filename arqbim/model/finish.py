@@ -446,8 +446,9 @@ def plan(found, profile, floor_datum=None):
     ceiling = None
     if profile.ceiling:                                 # (0.687: the walls stop under the ceiling's finish as laid)
         ceiling = _on_coat(profile, zn.Zone(pf.CEILING, zn.ROOM, profile.ceiling), found.ceiling_coat).finish
-    zones = zn.room_zones(profile, found.stretches, found.things, ceiling)
-    joints = zn.corners(zones, found.stretches, Polygon(info["outline"]).exterior.is_ccw is not False,
+    ccw = Polygon(info["outline"]).exterior.is_ccw is not False
+    zones = zn.room_zones(profile, found.stretches, found.things, ceiling, ccw=ccw)
+    joints = zn.corners(zones, found.stretches, ccw,
                         lambda z: zn.thickness(_on_coat(profile, z, found.coats.get(z.stretch)).finish)   # (as laid,
                         + sum(t for _m, t in pf.layers_for(profile, z)))                               # 0.689 its layers)
     by_index = {s.index: s for s in found.stretches}

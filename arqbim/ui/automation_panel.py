@@ -115,7 +115,12 @@ def step_words(step_run):
         if d.get("without_programme"):
             words += t("auto.data.furnish_without", n=len(d["without_programme"]))
         return words
-    if command == "doc.finish.rooms":                   # (0.684, automation — AutoFinishing)
+    if command in ("concept.finish", "concept.finish.survey"):     # (0.700, automation) the Concept's finishes
+        totals = d.get("totals") or ()
+        return t("auto.data.concept_finish", n=len(d.get("rooms") or ()),
+                 floor=_number(sum(r["net"] for r in totals if r["role"] == "floor"), 1),
+                 walls=_number(sum(r["net"] for r in totals if r["role"] not in ("floor", "ceiling")), 1))
+    if command == "doc.finish.rooms":                 # (0.684, automation — AutoFinishing)
         if not d.get("rooms"):
             return t("auto.data.finish_none")
         words = t("auto.data.finish", n=d.get("coverings", 0), k=d.get("finished", 0), a=_number(d.get("area", 0.0)))
@@ -201,6 +206,18 @@ def furnish_lines(step_run):
                 lines.append(t("auto.data.study_room_unfit", room=room["name"], programme=room["programme_name"],
                                what=", ".join(room["unfit"])))
                 lines += ["    " + text for text in room["missing"][:3]]
+    elif step_run.command in ("concept.finish", "concept.finish.survey"):     # (0.700) room by room
+        for room in d.get("rooms") or ():
+            if not room.get("gone"):
+                lines.append(t("auto.data.concept_finish_room", room=room["name"], profile=room["profile_name"],
+                               floor=_number((room.get("floor") or {}).get("area", 0.0), 2),
+                               walls=_number(room["walls"], 2)))
+    elif step_run.command == "concept.finish.to_bim":
+        for room in d.get("rooms") or ():
+            lines.append(t("auto.data.concept_finish_bim", room=room["name"],
+                           floor_model=_number(room["floor_model"], 2), floor_estimate=_number(room["floor_estimate"], 2),
+                           walls_model=_number(room["walls_model"], 2), walls_estimate=_number(room["walls_estimate"], 2),
+                           far=t("auto.data.concept_finish_far") if room["differs"] else ""))
     return lines
 
 
@@ -381,6 +398,12 @@ def finish_lines(step_run):
                     lines.append(t("auto.data.finish_tiling_not_met", n=tiling["not_met"]))
                 if "layout_fallback" in room.get("notes", ()):
                     lines.append(t("auto.data.finish_layout_fallback"))
+            accent = room.get("accent")                 # (0.700) its accent wall
+            if accent and accent.get("walls"):
+                lines.append(t("auto.data.finish_accent", name=accent["finish_name"], n=accent["walls"],
+                               area=_number(accent["area"], 2)))
+            elif accent:
+                lines.append(t("auto.data.finish_accent_none"))
     elif step_run.command == "doc.finish.elevations":       # (0.699) each room's walls
         for name, letters in sorted((d.get("rooms") or {}).items()):
             lines.append(t("auto.data.finish_elevations_room", room=name, letters=", ".join(letters)))

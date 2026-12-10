@@ -392,6 +392,28 @@ _FLOWS = (
       "that «Tile layout»."),
      "finishing", {"where": _WHERE},
      _by_where("comparar_paginacoes", "doc.finish.tiling", {})),
+    ("acabar_estudo", ("Acabamentos do estudo prévio (Concepção)", "Finishes of the concept"),
+     ("Antes de gerar o BIM: dá a cada compartimento regularizado da aba «Concepção» o perfil de acabamentos da sua "
+      "função (os que já têm um guardam-no, com o pavimento e a parede de destaque escolhidos) e estima as áreas — "
+      "pavimento, paredes sem as portas e as janelas, rodapé, teto. O quadro mostra a cor e a esquadria dos "
+      "pavimentos e as paredes de destaque. É uma estimativa: o BIM volta a medir com as paredes reais. Não cria "
+      "nada no modelo.",
+      "Before the BIM is generated: gives each regular room of the «Concept» tab the finish profile of its use "
+      "(those that have one keep it, with the floor and the accent wall chosen) and estimates the areas — floor, "
+      "walls less the doors and windows, skirting, ceiling. The board shows the floors' colour and joints and the "
+      "accent walls. It is an estimate: the BIM measures again from the real walls. It makes nothing in the "
+      "model."),
+     "finishing", {},
+     [("acabar_estudo", "concept.finish", {})]),
+    ("acabar_bim_do_estudo", ("Acabar no BIM o estudo prévio", "Finish the concept in BIM"),
+     ("Depois de «Gerar BIM» na aba «Concepção»: aplica nos ambientes gerados os acabamentos escolhidos no estudo — "
+      "perfil, pavimento, parede de destaque —, sobre as paredes, portas e janelas reais, sem nada para escolher "
+      "outra vez, e compara as áreas do modelo com as estimadas (vale o modelo). Correr outra vez não duplica.",
+      "After «Generate BIM» in the «Concept» tab: lays in the rooms generated the finishes chosen in the study — "
+      "profile, floor, accent wall —, on the real walls, doors and windows, with nothing to choose again, and sets "
+      "the model's areas beside the estimate (the model counts). Run again, it makes nothing twice."),
+     "finishing", {},
+     [("acabar_bim_do_estudo", "concept.finish.to_bim", {})]),
     ("substituir_materiais", ("Substituir materiais", "Replace materials"),
      ("Substitui um material por outro — por exemplo o genérico do estudo prévio pelo produto escolhido: em todo o "
       "projeto (camadas dos tipos e dos elementos, revestimentos, cores) e no que se fizer depois, só nos "

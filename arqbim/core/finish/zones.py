@@ -260,10 +260,30 @@ def floor_top(profile):
     return thickness(profile.floor) + sum(t for _m, t in under)
 
 
-def room_zones(profile, stretches, things, ceiling=None, joints=True):
+ACCENT_SPREAD = 30.0        # degrees: (0.700) a wall whose face looks this near the accent's way is the accent wall
+
+
+def looks(stretch, ccw=True):
+    """(0.700) Degrees (from the plan's +x, anticlockwise) where a stretch's face looks into the room from — the way
+    out of the room through it: the room on its left when its outline runs anticlockwise."""
+    dx, dy = stretch.b[0] - stretch.a[0], stretch.b[1] - stretch.a[1]
+    out = (dy, -dx) if ccw else (-dy, dx)
+    return math.degrees(math.atan2(out[1], out[0])) % 360.0
+
+
+def is_accent(profile, stretch, ccw=True):
+    """(0.700) Whether a stretch is on the profile's accent wall."""
+    if not profile.accent or profile.accent_dir < 0 or stretch.length < 1e-9:
+        return False
+    turn = abs((looks(stretch, ccw) - profile.accent_dir + 180.0) % 360.0 - 180.0)
+    return turn <= ACCENT_SPREAD + 1e-9
+
+
+def room_zones(profile, stretches, things, ceiling=None, joints=True, ccw=True):
     """Every zone of a room: its floor, its walls' (stretch by stretch) — standing on the floor's finish and under
     the ceiling's (`ceiling`: the finish laid there, if not the profile's; joints False: from the floor to the
-    ceiling, as the rules alone ask) —, its ceiling."""
+    ceiling, as the rules alone ask) —, its ceiling. (0.700) The walls on the accent's side (`ccw`: how the
+    stretches run round the room) have its finish as their main one (profiles.accented)."""
     zones = []
     if profile.floor:
         zones.append(Zone(pf.FLOOR, ROOM, profile.floor))
@@ -271,8 +291,9 @@ def room_zones(profile, stretches, things, ceiling=None, joints=True):
     laid = profile.ceiling if ceiling is None else ceiling
     under = pf.layers_for(profile, Zone(pf.CEILING, ROOM, laid)) if laid else ()
     down = thickness(laid) + sum(t for _m, t in under) if joints else 0.0
+    accent = pf.accented(profile)
     for stretch in stretches:
-        zones += stretch_zones(stretch, things, profile, up, down)
+        zones += stretch_zones(stretch, things, accent if is_accent(profile, stretch, ccw) else profile, up, down)
     if profile.ceiling:
         zones.append(Zone(pf.CEILING, ROOM, profile.ceiling))
     return zones

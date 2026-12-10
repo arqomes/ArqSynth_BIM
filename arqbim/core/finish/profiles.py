@@ -22,6 +22,8 @@ WATERPROOFING = 0.002                       # m: (0.689) a bathroom's waterproof
 #                                             walls — a membrane's usual thickness, the profile's (VALORES §18)
 FALSE_CEILING_HEIGHT = 2.50                 # m: (0.697) a false ceiling's finished height over the floor, where the
 #                                             profile names a system and no height — the project's default (VALORES §18)
+SIDES = {"N": 90.0, "E": 0.0, "S": 270.0, "W": 180.0}     # (0.700) a wall's side: where its face looks, in degrees
+#                                             from the plan's +x, anticlockwise (N: +y — the plan's, not the compass's)
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,8 @@ class Profile:
     ceiling_height: float = 0.0  # m: its underside over the floor (0: FALSE_CEILING_HEIGHT)
     layout: str = ""            # (0.698) where the tiles start (core/finish/tile_layout.PRIORITIES): "" continuity —
     #                             one grid a wall, one a storey's floors (0.688) — or a priority room by room
+    accent: str = ""            # (0.700) an accent wall's finish ("": none) — the main finish of the walls whose
+    accent_dir: float = -1.0    # face looks this way (degrees from the plan's +x, anticlockwise; < 0: none)
 
     @property
     def false_height(self):
@@ -182,7 +186,20 @@ def with_options(profile, options):
     from .tile_layout import CONTINUITY, PRIORITIES      # (0.698) the tiles' start: continuity, or a priority
     if options.get("layout") in PRIORITIES:
         changes["layout"] = "" if options["layout"] == CONTINUITY else options["layout"]
+    if options.get("accent") and options.get("accent_dir") is not None:     # (0.700) an accent wall
+        changes["accent"] = "" if options["accent"] == NONE else str(options["accent"])
+        changes["accent_dir"] = float(options["accent_dir"]) % 360.0 if changes["accent"] else -1.0
     return replace(profile, **changes) if changes else profile
+
+
+def accented(profile):
+    """(0.700) The profile on an accent wall: its main finish the accent's — the walls' where they go to the
+    ceiling, else what is over the walls' finish (the paint over a skirting or over the tiles)."""
+    if not profile.accent:
+        return profile
+    if profile.walls and profile.mode == TO_CEILING:
+        return replace(profile, walls=profile.accent)
+    return replace(profile, above=profile.accent)
 
 
 def layers_for(profile, zone):
@@ -198,6 +215,6 @@ def layers_for(profile, zone):
 def finishes_of(profile):
     """Every finish key a profile may lay."""
     keys = {profile.floor, profile.walls, profile.above, profile.ceiling, profile.skirting, profile.splash,
-            profile.render}
+            profile.render, profile.accent}
     keys |= {rule.finish for rule in profile.zones if rule.finish not in ("", "splash")}
     return sorted(k for k in keys if k)

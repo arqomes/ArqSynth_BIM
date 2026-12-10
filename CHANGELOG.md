@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.700.0 — 2026-12-10
+
+- **AutoFinishing: modo conceptual — acabamentos no estudo prévio.** Na aba **Concepção**, cada compartimento
+  pode ter os seus acabamentos antes de gerar o BIM. Nas Propriedades do compartimento há três campos novos:
+  - **Acabamentos**: o perfil — o da função do compartimento, outro do programa, ou um seu.
+  - **Pavimento**: o do perfil ou outro, com a cor de cada um na lista.
+  - **Parede de destaque**: a parede que olha a Norte, Nascente, Sul ou Poente, e o seu acabamento.
+- No quadro, o pavimento de cada compartimento aparece na cor do seu material, com as juntas das peças, e a
+  parede de destaque numa faixa da sua cor. O texto das Propriedades diz o pavimento, as paredes, o rodapé, o
+  teto, o material dominante e a parede de destaque, com as áreas estimadas.
+- Novas entradas no menu **Mais**:
+  - **Acabamentos do estudo**: dá a todos os compartimentos o perfil da sua função.
+  - **Estimativa dos acabamentos**: as áreas compartimento a compartimento e o total, numa janela.
+  - **Acabar no BIM os compartimentos gerados**: depois de «Gerar BIM», aplica tudo sobre as paredes reais,
+    sem escolher nada outra vez, e compara as áreas do modelo com as estimadas.
+  - **Mostrar os acabamentos do estudo** e **Tirar os acabamentos do estudo**.
+- Num compartimento com acabamentos, o pavimento do estudo dá lugar ao do perfil: nunca dois pavimentos.
+- Duas automações novas no grupo Acabamentos: «Acabamentos do estudo prévio» e «Acabar no BIM o estudo
+  prévio».
+- «Aplicar acabamentos» aceita a parede de destaque também diretamente no BIM.
 ## 0.699.0 — 2026-12-10
 
 - **AutoFinishing: alçados interiores.** Automação nova **«Alçados interiores»**: para cada compartimento acabado

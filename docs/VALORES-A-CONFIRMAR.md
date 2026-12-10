@@ -584,6 +584,7 @@ guardadas no compartimento. O programa nunca as apresenta como exigência legal 
 | Impermeabilização da instalação sanitária (0.689) | debaixo do pavimento e das paredes da zona de duche / banheira; as outras paredes revestidas sem ela; especificação, não garantia (decisão A19) | tela impermeabilizante 2 mm |
 | Teto falso (0.697) | altura do teto acabado quando o perfil pede um sistema e não diz a altura; espessuras dos sistemas (as do «Teto» do programa); nenhum perfil do programa tem teto falso de origem | 2,50 m; gesso cartonado 12,5 mm, placa modular 15 mm (60 × 60, junta 6 mm) |
 | Otimização da paginação (0.698) | prioridade de origem; tolerância de alinhamento; «tira» na composição visual; equipamento «encostado» a uma parede | continuidade (como antes); 1 mm; menos de um terço da peça; a menos de 0,80 m da face |
+| Modo conceptual (0.700) | acabamento da parede de destaque quando só se escolhe o lado; quanto uma parede pode rodar e ainda ser «a que olha a» esse lado; quando as áreas do modelo se dizem longe da estimativa (regra de apresentação, não tolerância de nenhuma norma) | papel de parede; 30°; mais de 10 % no pavimento ou nas paredes |
 
 ## 19. AutoStructure — estratégia e traçado (`arqbim/core/autostructure/strategy.py`, `layout.py`, `building.py`)
 

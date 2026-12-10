@@ -122,6 +122,10 @@ class Space:
     # spaces they are used from, as schematic outlines in metres from its corner, what has no place, and what the
     # study was made for (`sign`) — a room resized since has it out of date. {} none
     furnish: dict = field(default_factory=dict)
+    # (0.700) its finishes as the architect chose them before the BIM (model/concept_finish): {"profile": the
+    # AutoFinishing profile's key, "floor": a finish of its own over the profile's ("" the profile's), "accent": an
+    # accent wall's finish, "accent_side": the side of its rectangle (SIDES) that wall is on}. {} none
+    finish: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
 
     # the sketch -------------------------------------------------------------

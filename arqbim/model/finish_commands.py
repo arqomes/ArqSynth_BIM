@@ -7,6 +7,8 @@ and `doc.finish.lock`. The rules are core/finish; the project's side model/finis
 None asks anything, opens a window or writes a file. Run again, `doc.finish.rooms` makes nothing twice: a zone that
 is there as asked stays the element it is; what the architect locked, or gave another finish, stays his."""
 
+from shapely.geometry import Polygon
+
 from ..core import covering_finishes as cf
 from ..core.finish import library as fl
 from ..core.finish import material_sheet as ms
@@ -27,7 +29,9 @@ _OPTIONS = {"mode": {"type": "string", "enum": ["profile"] + list(pf.WALL_MODES)
             "profile": {"type": "string", "maxLength": 60}, "layers": {"type": "boolean"},
             "false_ceiling": {"type": "string", "maxLength": 40},
             "ceiling_height": {"type": "number", "minimum": 0.0, "maximum": 6.0},
-            "layout": {"type": "string", "maxLength": 40}}
+            "layout": {"type": "string", "maxLength": 40},
+            "accent": _FINISH, "accent_side": {"type": "string", "enum": list(pf.SIDES)},
+            "accent_dir": {"type": "number", "minimum": 0.0, "maximum": 360.0}}
 ISSUES_MOST = 40
 SHARED_MOST = 0.01              # m²: two zones sharing more than this are over each other
 
@@ -92,6 +96,17 @@ def _options(p, profiles=None):
         if value not in tlay.PRIORITIES:
             raise CommandError("invalid_params", t("finish.err.layout", name=value))
         out["layout"] = value
+    value = str(p.get("accent") or "")                  # (0.700) an accent wall: its finish, the way its face looks
+    if value:
+        if value != pf.NONE and value not in cf.FINISHES:
+            raise CommandError("invalid_params", t("finish.err.finish", name=value))
+        side = p.get("accent_dir")
+        if side is None and p.get("accent_side") in pf.SIDES:
+            side = pf.SIDES[p["accent_side"]]
+        if side is None and value != pf.NONE:
+            raise CommandError("invalid_params", t("finish.err.accent_side"))
+        out["accent"] = value
+        out["accent_dir"] = round(float(side or 0.0) % 360.0, 3)
     return out
 
 
@@ -238,7 +253,17 @@ def _told(doc, found, base, profile, change, zones):
                   "not_met": sum(1 for c in [floor] + list(walls.values()) if c and not c["restriction_met"])}
         if floor is not None and floor["used"] != floor["priority"]:
             notes.append("layout_fallback")
-    return {"room": room.key, "false_ceiling": false, "meets": meets, "tiling": tiling, "name": room.name, "use": room.use, "profile": base.key,
+    accent = None                                       # (0.700) its accent wall: where, how much
+    if profile.accent:
+        ccw = Polygon(found.info["outline"]).exterior.is_ccw is not False
+        walls = {s.index for s in found.stretches if zn.is_accent(profile, s, ccw)}
+        on = [job for job in change.jobs if job.zone.stretch in walls and job.zone.finish == profile.accent]
+        accent = {"finish": profile.accent, "finish_name": finish.finish_name(profile.accent),
+                  "dir": profile.accent_dir, "walls": len(walls), "area": sum(job.net for job in on)}
+        if not walls:
+            notes.append("accent_none")
+    return {"room": room.key, "false_ceiling": false, "meets": meets, "tiling": tiling, "accent": accent,
+            "name": room.name, "use": room.use, "profile": base.key,
             "profile_name": _name(base.names), "profile_source": fl.source(base.key), "mode": zn.wall_mode(profile), "wall_height": profile.wall_height,
             "options": dict(change.options), "zones": rows,
             "areas": sorted(sums.values(), key=lambda s: (pf.ROLES.index(s["role"]), s["finish"])),
