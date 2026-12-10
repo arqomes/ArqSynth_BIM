@@ -87,7 +87,7 @@ Um vão escrito à mão acima do que o contexto recomenda é aceite e dito.
 | Preferenciais | Encontros de paredes (cantos, T, cruzamentos) — sobretudo os que coincidem em vários pisos | **Testada** |
 | Permitidas | Ao longo das paredes das linhas de apoio, fora dos vãos | **Testada** |
 | Condicionadas | Um pilar solto dentro de um compartimento do piso de baixo, ou fora do contorno desse piso: aceite, avisado | **Testada** |
-| Proibidas | Portas e janelas (com 10 cm de folga); circulações, entradas, escadas e garagens; os ambientes que o arquiteto fechou | **Testada** |
+| Proibidas | Portas e janelas (com 10 cm de folga); circulações, entradas, escadas e garagens; os ambientes que o arquiteto fechou. Um pilar do piso de cima que caia numa delas **nasce numa viga de transição** (0.692, §5) | **Testada** |
 | Bloqueados pelo utilizador | Pilares do arquiteto, pilares automáticos movidos, mudados de secção ou trancados: ficam, e o traçado contorna-os | **Testada** |
 | Zonas desenhadas (polígonos livres) | O núcleo aceita-as (`building.Zone`); falta a ferramenta de desenhar | Planeada |
 
@@ -110,7 +110,7 @@ Sempre da mesma maneira para o mesmo edifício (a ordem das paredes não muda o 
    os menos possíveis entre eles para manter os vãos — primeiro nos encontros, fora das portas e janelas,
    repartidos por igual. Um sítio vale menos se, nos pisos de baixo, o pilar ficasse solto num compartimento; não
    é escolhido se ficasse numa porta, numa passagem ou num ambiente fechado. **Cada pilar desce por todos os pisos
-   de baixo**; onde não pode, pára e é dito como erro (viga de transição ou mudar a arquitetura).
+   de baixo**; onde não pode, pára e **nasce numa viga de transição** do piso de baixo (0.692, a seguir).
 4. **Vigas.** Entre pilares vizinhos de cada linha, pelo eixo da parede, de face a face, com o topo no topo dos
    pilares (o nível do piso de cima).
 5. **Encaixe.** O pilar tem o lado maior ao longo da parede; no extremo de uma linha fica **dentro da parede**, com
@@ -119,11 +119,37 @@ Sempre da mesma maneira para o mesmo edifício (a ordem das paredes não muda o 
 
 Se as paredes não fecham nenhum contorno, todas são linhas de apoio (como a proposta da 0.98) e isso é dito.
 
+### 5.1 Pilar que nasce em viga de transição (0.692)
+
+Só acontece quando não há outro sítio: os sítios por cima de uma porta, de uma passagem ou de um ambiente fechado
+continuam a ser evitados na escolha (custam mais do que qualquer outro); sobram os pilares obrigatórios — os
+extremos das linhas do piso de cima, um canto de um piso recuado.
+
+| O que fica por baixo | A viga de transição | Pilares novos |
+|---|---|---|
+| Porta ou janela de uma **linha de apoio** (uma fachada) | A viga da própria linha, entre os pilares que a linha já tem de um lado e do outro do vão | Nenhum |
+| Porta de uma parede que **não é linha de apoio** | Viga curta por cima da porta | Um de cada lado, a 10 cm da ombreira |
+| Passagem, entrada, escada, garagem, ambiente fechado ou zona fechada (sem parede por baixo) | Viga de parede a parede, pelo sítio do pilar: ao longo da parede em que o pilar está ou atravessada — a que der a solução mais curta, contando 1 m por cada pilar novo | Um em cada ponta, dentro da parede, se lá não houver já um; descem como os outros |
+
+- O pilar de cima fica com o pé no nível desse piso, chama-se **«Pilar sobre viga N»** e a viga **«Viga de
+  transição N»** (no nome, nas Propriedades, nas tabelas); ambos levam a marca no elemento.
+- É dito como **aviso**, não como erro: «solução possível, mas a viga recebe uma carga concentrada e tem de ser
+  calculada pelo engenheiro». Se a viga passar o vão máximo da estratégia, há um segundo aviso com o comprimento.
+- **Continua a ser erro** quando não há onde a pôr: nenhuma parede de um dos lados, a ponta cai numa porta ou
+  numa zona fechada, o pilar da ponta não pode descer, ou a viga teria mais de 12 m.
+- As vigas das paredes param nos pilares das pontas da viga de transição (nenhuma viga passa por um pilar).
+- Regenerar: se a arquitetura mudar e o pilar já puder descer, a viga de transição e os seus pilares saem e o
+  pilar passa a descer.
+
 ## 6. Continuidade vertical (`core/autostructure/continuity.py`)
 
 «Verificar a continuidade vertical» olha para **todos** os pilares do projeto, feitos por quem for: cada um que
 não nasça no nível mais baixo tem de ter por baixo um pilar no mesmo sítio (5 cm) ou uma parede marcada como
 resistente. Desalinhado até 60 cm: aviso com a distância. Sem nada: erro. Só geometria.
+
+(0.692) Um pilar que assenta numa **viga** — o seu centro sobre a viga ou a menos de 10 cm da face dela, o pé no
+topo da viga — é dito como «nasce em cima de «Viga …» (viga com x m) — uma viga de transição, a calcular pelo
+engenheiro»: aviso, não erro, para a viga de quem for (da automação ou desenhada à mão).
 
 ## 7. Comandos e automações
 
@@ -151,7 +177,8 @@ sem nada para mudar, nenhum passo.
 
 ## 8. O que cada elemento guarda
 
-- Pilar e viga gerados: `ArqSynth_Parametros.AutoEstrutura` (JSON: identidade, sítio, secção, **estado**),
+- Pilar e viga gerados: `ArqSynth_Parametros.AutoEstrutura` (JSON: identidade, sítio, secção, **estado**;
+  0.692: `born: "beam"` no pilar que nasce em viga, `transfer: n` na viga que leva n pilares),
   `AutoEstruturaTrancado`.
 - Edifício: estratégia (objetivo, contexto, vão, tipos), **estado de validação** e **histórico** das gerações
   (as últimas 20: objetivo, contexto, vão, pilares, vigas, erros, estado).
@@ -169,7 +196,7 @@ pessoa. Nenhum estado significa «pronta para construir».
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; faltam: lajes geradas, zonas desenhadas, vigas sem parede por baixo, núcleos e paredes resistentes, fundações preliminares |
+| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; pilar que nasce em viga de transição **Testado (0.692.0)**; faltam: lajes geradas, zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes resistentes, fundações preliminares |
 | 2 Análise conceptual e pré-dimensionamento | Ligar às ações, à análise e à verificação que já existem; secções propostas; estado «Pré-dimensionada» | Planeada |
 | 3 Optimização económica | Base de custos local com incerteza, três alternativas (execução simplificada, custo-benefício, liberdade espacial), frente de Pareto com a segurança como restrição | Planeada |
 | 4 Análise e interoperabilidade | Modelo analítico e relatório no grupo; formatos de troca só os testados | Planeada |
@@ -189,6 +216,13 @@ pessoa. Nenhum estado significa «pronta para construir».
 - Tipos metálicos do catálogo são aceites como tipo de pilar ou viga, mas não foram testados neste módulo.
 - O objetivo ainda não altera custos, carbono nem desempenho: só o vão e o peso do pilar solto (dito no
   resultado).
+- **Viga de transição (0.692):** é só o traçado — a viga tem a secção das outras (20×50 de origem) e não é
+  dimensionada para a carga concentrada; o modelo analítico lê a viga e o pilar, mas a ligação do pilar a meio
+  da viga não foi verificada na análise. Numa viga atravessada, um pilar de canto pode ficar até 15 cm fora do
+  eixo da viga (fica dentro da parede de cima). Uma porta encostada ao fim da parede (sem espaço para o pilar)
+  continua a dar erro. Os pilares das pontas podem ficar perto de outros da mesma parede (dito como nota).
+- Um pilar que desce de um canto do piso de cima mantém a orientação desse canto: no piso de baixo pode ficar
+  atravessado numa parede (30 cm para dentro do compartimento). Por melhorar.
 - Projetos de aceitação do pedido cobertos por testes: moradia com pisos desalinhados, piso recuado, passagem a
   manter livre, pilar do arquiteto. Por cobrir: cave de estacionamento, escola, comércio de grandes vãos,
   armazém, geometria irregular com curvas, piscina na cobertura, terreno inclinado.
@@ -202,3 +236,4 @@ pessoa. Nenhum estado significa «pronta para construir».
 | A22 | Linhas de apoio = paredes exteriores + as interiores precisas para os painéis de laje; não todas as paredes | Menos pilares do que um em cada encontro; a «Propor estrutura» antiga continua para quem a quiser |
 | A23 | Pilar com o lado maior ao longo da parede e, no canto, dentro da parede à face exterior; viga 20×50 e pilar 20×50 de origem | Não sair da parede; valores de desenho, por confirmar |
 | A24 | O AutoStructure não baixa as paredes até à viga (a proposta antiga baixava) | O pedido proíbe alterar paredes sem autorização; o recorte da 0.531 já resolve o desenho |
+| A25 | (0.692) Um pilar que não pode descer nasce numa viga de transição, dita como **aviso** e não como erro; por cima de um vão de fachada usa-se a viga da fachada sem pilares novos; noutros casos a viga mais curta de parede a parede (1 m por pilar novo), até 12 m | Pedido do dono a 2026-12-10 (desenho do pilar deslocado sobre a viga); a segurança fica com o engenheiro |

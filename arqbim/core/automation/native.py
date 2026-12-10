@@ -382,27 +382,35 @@ _FLOWS = (
       "paredes: as exteriores e as interiores necessárias para que nenhum painel de laje passe o vão máximo são "
       "as linhas de apoio; um pilar em cada extremo de linha e os menos possíveis entre eles, primeiro nos "
       "encontros de paredes e nunca numa porta ou janela; cada pilar desce por todos os pisos de baixo — onde "
-      "ficaria solto num compartimento é avisado, onde não pode ficar (uma passagem, um ambiente fechado) pára e é "
-      "dito como erro; uma viga entre pilares vizinhos de cada linha. Não altera paredes, portas, janelas nem "
+      "ficaria solto num compartimento é avisado; onde não pode ficar (uma porta ou janela, uma passagem, um "
+      "ambiente fechado) pára e nasce numa viga de transição do piso de baixo — a viga da própria linha por cima "
+      "da porta, ou uma viga de parede a parede com um pilar em cada ponta —, dita como aviso: a viga de transição "
+      "tem de ser calculada pelo engenheiro (se não houver onde a pôr, é dito como erro); uma viga entre pilares "
+      "vizinhos de cada linha. Não altera paredes, portas, janelas nem "
       "compartimentos. Correr outra vez regenera sem duplicar: o que colocou, moveu, mudou de secção ou trancou "
       "fica e o traçado contorna-o." + _ST_ABOUT[0],
       "Proposes the columns and beams of a framed structure for every storey together, from the walls: the "
       "external ones and the inner ones needed to keep every bay of slab under the span are the support lines; a "
       "column at each end of a line and as few as possible between, at the wall junctions first and never in a "
       "door or a window; each column goes down through every storey under it — where it would stand free in a "
-      "room that is told, where it may not stand (a way through, a closed room) it stops and that is said as an "
-      "error; a beam between neighbouring columns of each line. No wall, door, window or room is changed. Run "
+      "room that is told; where it may not stand (a door or a window, a way through, a closed room) it stops and "
+      "starts on a transfer beam of the storey under it — the line's own beam over the door, or a beam from wall "
+      "to wall with a column at each end —, said as a warning: a transfer beam is the engineer's to design (nowhere "
+      "to put one: said as an error); a beam between neighbouring columns of each line. No wall, door, window or "
+      "room is changed. Run "
       "again it is made again without doubling: what you placed, moved, gave another section or locked stays and "
       "the layout goes round it." + _ST_ABOUT[1]),
      "structure", dict(_ST_INPUTS),
      [("gerar", "doc.structure.generate", dict(_ST_PARAMS))]),
     ("verificar_estrutura", ("Verificar conflitos da estrutura", "Check the structure's conflicts"),
      ("Compara a estrutura gerada com a arquitetura como está agora: em dia ou desatualizada (uma parede mudou, "
-      "pôs uma porta, acrescentou um piso), e o que não encaixa — pilares que não podem descer, soltos num "
+      "pôs uma porta, acrescentou um piso), e o que não encaixa — pilares que nascem em viga de transição ou "
+      "que não podem descer, soltos num "
       "compartimento ou dentro de um vão, vigas e painéis de laje acima do vão máximo, pilares muito juntos ou "
       "mais largos do que a parede. Só geometria: nenhum elemento é dimensionado. Não altera nada.",
       "Sets the generated structure against the architecture as it is now: up to date or not (a wall changed, a "
-      "door placed, a storey added), and what does not fit — columns that cannot go down, standing free in a room "
+      "door placed, a storey added), and what does not fit — columns that start on a transfer beam or cannot go "
+      "down, standing free in a room "
       "or in an opening, beams and bays of slab over the span, columns too near each other or wider than their "
       "wall. Geometry only: no member is sized. It changes nothing."),
      "structure", {},
@@ -410,10 +418,12 @@ _FLOWS = (
     ("continuidade_vertical", ("Verificar a continuidade vertical", "Check vertical continuity"),
      ("Olha para todos os pilares do projeto, feitos pela automação ou por si: cada um que não nasça no nível mais "
       "baixo tem de ter por baixo um pilar no mesmo sítio ou uma parede marcada como resistente. Diz os que estão "
-      "desalinhados (e quanto) e os que não têm nada por baixo. Não altera nada e não dimensiona.",
+      "desalinhados (e quanto), os que nascem em cima de uma viga (viga de transição: qual e com que vão) e os que "
+      "não têm nada por baixo. Não altera nada e não dimensiona.",
       "Looks at every column of the project, made by the automation or by you: each one that does not start at "
       "the lowest level must have under it a column in the same place or a wall marked load-bearing. It says "
-      "those out of place (and how far) and those with nothing under. It changes nothing and sizes nothing."),
+      "those out of place (and how far), those that start on a beam (a transfer beam: which, and its span) and "
+      "those with nothing under. It changes nothing and sizes nothing."),
      "structure", {},
      [("continuidade", "doc.structure.continuity", {})]),
     ("trancar_estrutura", ("Trancar os pilares e vigas selecionados", "Lock the selected columns and beams"),

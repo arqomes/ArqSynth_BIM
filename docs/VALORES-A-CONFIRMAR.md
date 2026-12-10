@@ -600,3 +600,5 @@ Valores de partida do programa para **propor** um traçado; nenhum é de regulam
 | Paredes não lidas | abaixo desta altura (muretes, guardas) | 1,50 m |
 | Pilares «muito juntos» | dito como nota | menos de 80 cm entre centros |
 | Continuidade vertical | alinhado / desalinhado / sem apoio | até 5 cm; até 60 cm; mais |
+| Viga de transição (0.692) | comprimento máximo proposto; o que conta um pilar novo na escolha do caminho | 12 m; 1 m por pilar |
+| Pilar em cima de uma viga (0.692) | do centro do pilar à face da viga, para se dizer que assenta nela | até 10 cm |

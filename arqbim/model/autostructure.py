@@ -238,7 +238,8 @@ class Plan:
 
 def _column_ident(storey, column, spec, base, height):
     return "c|{}|{:.3f}|{:.3f}|{}|{:.3f},{:.3f}|{:.3f}|{:.3f}".format(
-        storey, column.at[0], column.at[1], spec.key, column.x_dir[0], column.x_dir[1], base, height)
+        storey, column.at[0], column.at[1], spec.key, column.x_dir[0], column.x_dir[1], base, height) \
+        + ("|t" if column.on_beam else "")              # (0.692: it starts on a transfer beam — told in its mark)
 
 
 def _leaves(box, point, way):
@@ -273,9 +274,10 @@ def beam_ends(ifc, a, b, p0, p1):
     return np.array((start[0], start[1], top)), np.array((end[0], end[1], top)), top
 
 
-def _beam_ident(storey, a, b, spec):
+def _beam_ident(storey, a, b, spec, transfer=False):
     first, second = sorted((a, b))
-    return "b|{}|{:.3f},{:.3f}|{:.3f},{:.3f}|{}".format(storey, first[0], first[1], second[0], second[1], spec.key)
+    return "b|{}|{:.3f},{:.3f}|{:.3f},{:.3f}|{}".format(storey, first[0], first[1], second[0], second[1], spec.key) \
+        + ("|t" if transfer else "")                    # (0.692: a transfer beam)
 
 
 def plan(doc, found=None):
@@ -301,6 +303,8 @@ def plan(doc, found=None):
             stamp = {"id": ident, "x": column.at[0], "y": column.at[1], "base": round(storey.level, 4),
                      "w": float(column_spec.profile[0]), "d": float(column_spec.profile[1]),
                      "state": STATES[0], "why": column.why}
+            if column.on_beam:
+                stamp["born"] = "beam"
             out.columns.append((ident, column, stamp))
     out.remove += [m.guid for ident, m in sorted(own.items()) if ident not in wanted]
     standing = {s.key: s.xy for s in there.standing}
@@ -311,7 +315,7 @@ def plan(doc, found=None):
                 for ref in (beam.a, beam.b)]
         if None in ends:
             continue
-        ident = _beam_ident(there.storeys[beam.storey].key, ends[0], ends[1], beam_spec)
+        ident = _beam_ident(there.storeys[beam.storey].key, ends[0], ends[1], beam_spec, bool(beam.carries))
         wanted.add(ident)
         made_new = any(ref[0] == "new" and (ref[1], beam.storey) not in out.kept for ref in (beam.a, beam.b))
         if ident in own_beams and not made_new:
@@ -354,7 +358,8 @@ def apply(doc, found, values, label):
         columns, beams = [], []
         for ident, column, stamp in found.columns:
             storey = storeys[column.storey]
-            name = "{} {}".format(t("elem.column"), ifc.count("IfcColumn") + 1)
+            name = "{} {}".format(t("struct.column_on_beam" if column.on_beam else "elem.column"),
+                                  ifc.count("IfcColumn") + 1)
             dx, dy = column.x_dir
             e = ifc.add_column(found.column_spec, np.array((column.at[0], column.at[1], storey.level)),
                                storey.height, name, language, storey=storey.key,
@@ -369,11 +374,15 @@ def apply(doc, found, values, label):
             ends = beam_ends(ifc, a, b, beam.p0, beam.p1)
             if ends is None:
                 continue
-            name = "{} {}".format(t("elem.beam"), ifc.count("IfcBeam") + 1)
+            name = "{} {}".format(t("struct.transfer_beam" if beam.carries else "elem.beam"),
+                                  ifc.count("IfcBeam") + 1)
             e = ifc.add_beam(found.beam_spec, ends[0], ends[1], ends[2], name, language,
                              storey=storeys[beam.storey].key)
             ifc.tie_beam(e.GlobalId, a, b)
-            ifc._set_params(e, {STAMP: json.dumps({"id": ident, "state": STATES[0]}, sort_keys=True)})
+            stamp = {"id": ident, "state": STATES[0]}
+            if beam.carries:
+                stamp["transfer"] = len(beam.carries)
+            ifc._set_params(e, {STAMP: json.dumps(stamp, sort_keys=True)})
             beams.append(e.GlobalId)
         if after != now:
             _write_settings(ifc, after)
@@ -449,8 +458,8 @@ def set_zone(doc, rooms, kind, label):
 
 def continuity(doc):
     """[ct.Found] of every column of the project — whoever made it — with nothing, or nothing in place, under it:
-    a column, or a wall marked load-bearing."""
-    columns, walls = [], []
+    a column, or a wall marked load-bearing; (0.692) one that starts on a beam is told as that."""
+    columns, walls, beams = [], [], []
     guids = []
     for obj in doc.objects.values():
         if not obj.is_bim:
@@ -463,6 +472,13 @@ def continuity(doc):
             columns.append(ct.Standing(obj.id, (float(centre[0]), float(centre[1])), float(base), float(top)))
         elif obj.ifc_class in ("IfcWall", "IfcWallStandardCase") and doc.ifc.kind_of(obj.id) == "wall":
             guids.append(obj.id)
+        elif obj.ifc_class == "IfcBeam":
+            try:
+                start, end, top, width, _height = doc.ifc.beam_params(obj.id)
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                continue
+            beams.append(ct.Bar(obj.id, (float(start[0]), float(start[1])), (float(end[0]), float(end[1])),
+                                float(width), float(top)))
     bearing = doc.ifc.property_values(sorted(guids), ("pset", "Pset_WallCommon", "LoadBearing")) if guids else {}
     for guid in sorted(guids):
         if bearing.get(guid) is not True:
@@ -471,4 +487,4 @@ def continuity(doc):
         _length, height, _t = doc.ifc.wall_params(guid)
         walls.append(ct.Under((float(a[0]), float(a[1])), (float(b[0]), float(b[1])), float(thickness),
                               float(a[2]), float(a[2]) + float(height), True))
-    return ct.check(columns, walls), len(columns)
+    return ct.check(columns, walls, beams), len(columns)

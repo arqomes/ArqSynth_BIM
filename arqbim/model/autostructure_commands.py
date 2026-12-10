@@ -69,20 +69,29 @@ def _strategy_data(found):
             "state": state, "state_name": t("struct.state." + (state or "none"))}
 
 
+def _n(value, digits=2):
+    """A number as it is written in the language (0.692: 6,00 m, not 6.0 m)."""
+    text = "{:.{}f}".format(float(value), digits)
+    return text.replace(".", ",") if lang() == "pt" else text
+
+
 def _issue(read, conflict):
     storey = read.storeys[conflict.storey].name if conflict.storey < len(read.storeys) else "?"
     x, y = conflict.xy or (0.0, 0.0)
     code = conflict.code
-    if code == "planted":
-        code = "planted_" + conflict.data.get("under", lay.CLEAR)
+    if code in ("planted", "transfer"):
+        code = code + "_" + conflict.data.get("under", lay.CLEAR)
     data = dict(conflict.data)
     for key in ("column", "thickness"):
         if key in data:
-            data[key] = round(float(data[key]) * 100.0, 1)
+            data[key] = _n(float(data[key]) * 100.0, 1)
+    for key in ("span", "limit", "distance"):
+        if key in data:
+            data[key] = _n(data[key])
     under = read.storeys[data["storey_under"]].name if "storey_under" in data else ""
     return {"code": conflict.code, "level": conflict.level, "storey": read.keys[conflict.storey],
             "storey_name": storey, "x": round(float(x), 3), "y": round(float(y), 3), "data": conflict.data,
-            "text": t("struct.issue." + code, storey=storey, x="{:.2f}".format(x), y="{:.2f}".format(y),
+            "text": t("struct.issue." + code, storey=storey, x=_n(x), y=_n(y),
                       under=under, **{k: v for k, v in data.items() if k not in ("under", "storey_under")})}
 
 
@@ -105,7 +114,8 @@ def _summary(found, made=((), (), ())):
             "columns": len(layout.columns), "beams": len(layout.beams),
             "made_columns": len(found.columns), "made_beams": len(found.beams), "taken": len(found.remove),
             "kept": len(found.kept) + found.kept_beams, "standing": standing,
-            "stacks": layout.stacks, "continuous": layout.continuous, "storeys": storeys,
+            "stacks": layout.stacks, "continuous": layout.continuous, "transfers": layout.transfers,
+            "storeys": storeys,
             "issues": issues[:ISSUES_MOST], "more": max(0, len(issues) - ISSUES_MOST),
             "errors": counts["error"], "warnings": counts["warning"], "notes": counts["note"],
             "unread": read.unread}
@@ -201,8 +211,11 @@ def _generate(doc, p, context):
     walls and the inner walls needed to keep the slabs' bays under the span are the support lines; a column at
     each end of a line and as few more as keep the beams under the span, at the walls' junctions first, never in a
     door or a window; a column chosen on a storey goes down through every storey under it — where it would stand
-    free in a room that is said, where it may not stand (a way through, a closed room) it stops and that is an
-    error said; a beam between the columns next to each other along each line. Columns and beams are the
+    free in a room that is said; where it may not stand (a door or a window, a way through, a closed room) it
+    stops and starts on a transfer beam of the storey under it — the line's own beam over the door, or a beam
+    from wall to wall with a column at each end —, said as a warning: a transfer beam is the engineer's to design
+    (no beam can be proposed: an error); a beam between the columns next to each other along each line. Columns
+    and beams are the
     project's own (IFC, tied, in the drawings, read by the analysis). No wall, door, window or room is changed.
 
     intent, context, span, column, beam: over the project's strategy, and kept in it. One undo step. Run again
@@ -221,8 +234,10 @@ def _continuity_rows(doc):
     rows = []
     for f in found:
         name = getattr(doc.get(f.key), "name", "") or "?"
+        beam = getattr(doc.get(f.data.get("beam")), "name", "") or "?" if f.data.get("beam") else ""
         rows.append({"element": f.key, "name": name, "code": f.code, "level": f.level,
-                     "text": t("struct.continuity." + f.code, name=name,
+                     "text": t("struct.continuity." + f.code, name=name, beam=beam,
+                               span=_n(f.data.get("span", 0.0)),
                                cm="{:.0f}".format(f.data.get("distance", 0.0) * 100.0))})
     return rows, count
 
@@ -262,14 +277,16 @@ def _check(doc, p, context):
 def _continuity(doc, p, context):
     """Every column of the project — whoever made it — that does not start at the lowest level: what is under it.
     A column in place under it, or a wall marked load-bearing: nothing to say; a column under it out of place:
-    how far (a warning); nothing: an error — it needs a transfer beam, or a column under it. It changes nothing
-    and sizes nothing. fail_on "error": the command fails when a column has nothing under it."""
+    how far (a warning); a beam: it starts on a transfer beam (a warning: the engineer's to design); nothing: an
+    error — it needs a transfer beam, or a column under it. It changes nothing and sizes nothing. fail_on
+    "error": the command fails when a column has nothing under it."""
     rows, count = _continuity_rows(doc)
     planted = sum(1 for r in rows if r["code"] == "planted")
     if p["fail_on"] == "error" and planted:
         raise CommandError("check_failed", t("struct.check_failed", n=planted))
     return {"columns": count, "issues": rows[:ISSUES_MOST], "planted": planted,
-            "offset": sum(1 for r in rows if r["code"] == "offset")}
+            "offset": sum(1 for r in rows if r["code"] == "offset"),
+            "on_beam": sum(1 for r in rows if r["code"] == "on_beam")}
 
 
 # ---------------------------------------------------------------- lock, clear

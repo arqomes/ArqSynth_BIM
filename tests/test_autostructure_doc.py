@@ -187,21 +187,71 @@ class Storeys(unittest.TestCase):
         upper(doc, ((0, 0), (5, 0), (5, 3), (0, 3)))
         run(doc, "doc.structure.zone", {"rooms": [room], "kind": "forbidden"})
         data = run(doc, "doc.structure.generate").data
-        planted = [i for i in data["issues"] if i["code"] == "planted"]
-        self.assertEqual([(i["x"], i["y"], i["level"]) for i in planted], [(5.0, 3.0, "error")])
-        self.assertIn("Corredor", planted[0]["text"])
-        self.assertNotIn((4.85, 3.0), places(doc, doc.storeys()[0][0]))
+        ground = doc.storeys()[0][0]
+        # (0.692) it starts on a transfer beam of the ground floor: a warning, with the beam's span
+        self.assertEqual((data["errors"], data["transfers"]), (0, 1))
+        found = [i for i in data["issues"] if i["code"] == "transfer"]
+        self.assertEqual([(i["x"], i["y"], i["level"]) for i in found], [(5.0, 3.0, "warning")])
+        self.assertIn("Corredor", found[0]["text"])
+        self.assertIn("viga de transição de 6,00 m", found[0]["text"])
+        self.assertIn("transfer_long", [i["code"] for i in data["issues"]])        # (6 m, over the project's 5)
+        self.assertNotIn((4.85, 3.0), places(doc, ground))
+        self.assertIn((4.85, 0.0), places(doc, ground))            # (a column at each end of the beam: the upper
+        #                                                            storey's corner one, that comes down, and a new one)
+        self.assertIn((5.0, 6.0), places(doc, ground))
+        transfer = [g for g in beams(doc) if doc.get(g).name.startswith("Viga de transição")]
+        self.assertEqual(len(transfer), 1)
+        start, end, top, _width, _height = doc.ifc.beam_params(transfer[0])
+        self.assertAlmostEqual(float(start[0]), 5.0, places=3)     # (along x = 5, from wall to wall, under the slab)
+        self.assertAlmostEqual(float(end[0]), 5.0, places=3)
+        self.assertAlmostEqual(abs(float(end[1]) - float(start[1])), 6.0 - 0.2, places=2)
+        self.assertAlmostEqual(float(top), 2.8, places=3)
+        self.assertEqual(au.stamp_of(doc.ifc, doc.ifc.by_guid(transfer[0]))["transfer"], 1)
+        born = [g for g in columns(doc) if doc.get(g).name.startswith("Pilar sobre viga")]
+        self.assertEqual(len(born), 1)
+        self.assertEqual(au.stamp_of(doc.ifc, doc.ifc.by_guid(born[0]))["born"], "beam")
+        self.assertAlmostEqual(float(doc.ifc.column_box(born[0])[3]), 2.8, places=3)
+        self.assertEqual(len(doc.ifc.beams_of(columns(doc))), len(beams(doc)))     # (tied, as every beam)
+        # the continuity of the structure as it is: on a beam — told, not an error
         found, _count = au.continuity(doc)
-        self.assertEqual([f.code for f in found], ["planted"])
+        self.assertEqual([(f.code, f.key, f.data["beam"]) for f in found], [("on_beam", born[0], transfer[0])])
         rows = run(doc, "doc.structure.continuity").data
-        self.assertEqual((rows["planted"], rows["offset"]), (1, 0))
-        self.assertFalse(commands.run(doc, "doc.structure.continuity", {"fail_on": "error"}).ok)
-        # the room opened: the column comes down, told as standing free in it
+        self.assertEqual((rows["planted"], rows["on_beam"], rows["offset"]), (0, 1, 0))
+        self.assertIn("Viga de transição", rows["issues"][0]["text"])
+        self.assertTrue(commands.run(doc, "doc.structure.continuity", {"fail_on": "error"}).ok)
+        # run again: nothing is doubled
+        before, steps = (columns(doc), beams(doc)), doc.undo_mark()
+        again = run(doc, "doc.structure.generate")
+        self.assertEqual(((columns(doc), beams(doc)), doc.undo_mark()), (before, steps))
+        self.assertEqual(again.data["transfers"], 1)
+        bim.analytical_model(doc)                                  # (read as it is)
+        # the room opened: the column comes down, told as standing free in it — the transfer beam goes
         run(doc, "doc.structure.zone", {"rooms": [room], "kind": "allowed"})
         data = run(doc, "doc.structure.generate").data
-        self.assertEqual(data["errors"], 0)
+        self.assertEqual((data["errors"], data["transfers"]), (0, 0))
         self.assertIn("free_standing", [i["code"] for i in data["issues"]])
-        self.assertIn((4.85, 3.0), places(doc, doc.storeys()[0][0]))
+        self.assertIn((4.85, 3.0), places(doc, ground))
+        self.assertFalse([g for g in beams(doc) if doc.get(g).name.startswith("Viga de transição")])
+        self.assertFalse([g for g in columns(doc) if doc.get(g).name.startswith("Pilar sobre viga")])
+        self.assertEqual(au.continuity(doc)[0], [])
+
+    def test_a_column_over_a_window_starts_on_the_facades_beam(self):
+        """The upper storey's corner over a window of the ground floor: no column in the window and none added —
+        the façade's own beam over the window is the transfer beam."""
+        doc, outer, _inner = house(10.0, 6.0, inner=False)
+        frame = bim.wall_frame(doc, outer[0])
+        bim.add_opening(doc, outer[0], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 4.5, 1.0)   # (4,40 to 5,60 m)
+        upper(doc, ((0, 0), (5, 0), (5, 3), (0, 3)))
+        data = run(doc, "doc.structure.generate").data
+        ground = doc.storeys()[0][0]
+        self.assertEqual((data["errors"], data["transfers"]), (0, 1))
+        south = [x for x, y in places(doc, ground) if y == 0.0]
+        self.assertFalse(any(4.4 - 0.3 < x < 5.6 + 0.3 for x in south), south)
+        transfer = [g for g in beams(doc) if doc.get(g).name.startswith("Viga de transição")]
+        self.assertEqual(len(transfer), 1)
+        start, end, _top, _width, _height = doc.ifc.beam_params(transfer[0])
+        self.assertTrue(min(start[0], end[0]) < 4.4 and max(start[0], end[0]) > 5.6)
+        self.assertEqual([f.code for f in au.continuity(doc)[0]], ["on_beam"])
 
 
 class Kept(unittest.TestCase):

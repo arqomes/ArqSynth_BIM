@@ -221,7 +221,7 @@ def structure_words(step_run):
         return words
     if command == "doc.structure.continuity":
         return t("auto.data.struct_continuity", columns=d.get("columns", 0), planted=d.get("planted", 0),
-                 offset=d.get("offset", 0))
+                 offset=d.get("offset", 0), on_beam=d.get("on_beam", 0))
     if command == "doc.structure.zone":
         if not step_run.changed:
             return t("auto.data.struct_zone_same")
@@ -261,6 +261,8 @@ def structure_lines(step_run):
                            widest=_number(storey["widest"], 2)))
         if d.get("stacks"):
             lines.append(t("auto.data.struct_stacks", continuous=d["continuous"], stacks=d["stacks"]))
+        if d.get("transfers"):                              # (0.692)
+            lines.append(t("auto.data.struct_transfers", n=d["transfers"]))
         standing = d.get("standing") or {}
         if any(standing.values()):
             lines.append(t("auto.data.struct_standing", **standing))

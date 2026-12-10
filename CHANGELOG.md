@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.692.0 — 2026-12-10
+
+- **AutoStructure: pilar que nasce em viga de transição.** Quando um pilar do piso de cima não pode descer — por
+  baixo fica uma porta ou janela, uma passagem ou um ambiente que fechou a pilares —, **Gerar a estrutura
+  automática** deixa de dar erro: o pilar pára nesse piso e **nasce em cima de uma viga** do piso de baixo.
+  - Por cima de uma porta ou janela de fachada: a própria viga da fachada, entre os pilares de um lado e do outro
+    do vão — sem pilares novos.
+  - Por cima de uma passagem ou de um ambiente fechado: uma viga de parede a parede, pelo caminho mais curto, com
+    um pilar em cada ponta dentro das paredes.
+- A viga chama-se **«Viga de transição»** e o pilar **«Pilar sobre viga»** (nas Propriedades e nas tabelas). É
+  dito como **aviso**: a viga recebe uma carga concentrada e **tem de ser calculada pelo engenheiro**; se passar o
+  vão máximo, isso também é dito. Onde não há como pôr a viga, continua a ser erro.
+- **Verificar a continuidade vertical** passa a reconhecer um pilar assente numa viga (da automação ou desenhada
+  à mão) e diz qual é a viga e o seu vão.
+- Os números das mensagens da estrutura passam a ter vírgula decimal («6,00 m»).
+
 ## 0.691.0 — 2026-12-10
 
 - **AutoStructure: concepção estrutural automática (primeiro passo).** Na aba Automação há um grupo novo,

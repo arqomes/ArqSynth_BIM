@@ -15,8 +15,11 @@ How it goes, always the same way for the same building:
    few more as keep the spans under the limit — at the junctions first, away from the doors and windows; a place
    is worth less when, on the storeys under it, the column would stand free in a room, and is not taken when it
    would stand in a doorway, a way through or a zone the architect closed. A column chosen on a storey goes down
-   through every storey under it; where it cannot, it stops and that is said (it needs a transfer beam, or the
-   architecture changed).
+   through every storey under it; where it cannot (0.692) it stops and starts on a transfer beam of the storey
+   under it: over a door or a window of a support line, the line's own beam between the columns on either side;
+   over a way through or a closed room, a beam from wall to wall (the shorter way, along the wall it stands on or
+   across it), a column at each end of it. Said as a warning — a transfer beam takes a concentrated load and is
+   the engineer's to design; no beam found: an error, as before.
 4. Beams: between the columns next to each other along each support line.
 
 Nothing here knows of IFC: storeys are core/autostructure/building.Storey, results plain data."""
@@ -44,6 +47,7 @@ CLOSE = 0.80            # m: two columns nearer than this are told
 FORBIDDEN = 1000.0      # what a place costs where a column may not stand
 NODE, FREE = 1.0, 1.3   # what a new column costs at a junction, along a wall (an existing one: nothing)
 EVEN = 0.01             # × span²: what uneven spans cost (never as much as a column)
+TRANSFER_MOST = 12.0    # m: a transfer beam longer than this is not proposed
 
 WALL, ROOM, OUTSIDE = "wall", "room", "outside"             # how a column stands on a storey
 OPENING, CLEAR, ZONE = "opening", "clear", "zone"           # …and where it may not
@@ -61,6 +65,8 @@ class Column:
     at: tuple = None            # its middle: its place, or — at the end of a line — far enough along the wall for
     #                             it to stand inside it, its end at the corner's outer face
 
+    on_beam: bool = False       # (0.692) it starts here on a transfer beam: it could not go down
+
     def __post_init__(self):
         if self.at is None:
             self.at = self.xy
@@ -75,6 +81,7 @@ class Beam:
     over: bool = False
     p0: tuple = None            # the two places, on the wall's axis: the beam runs along it
     p1: tuple = None
+    carries: tuple = ()         # (0.692) the stacks of columns that start on it: a transfer beam
 
 
 @dataclass
@@ -105,6 +112,7 @@ class Layout:
     facts: list = field(default_factory=list)       # per storey: what was read (counts)
     stacks: int = 0
     continuous: int = 0         # the stacks that go down to the lowest storey
+    transfers: int = 0          # (0.692) the columns that start on a transfer beam
 
 
 # ---------------------------------------------------------------- a storey's walls as a graph
@@ -369,6 +377,69 @@ def _choose(candidates, span, least):
     return out[::-1]
 
 
+# ---------------------------------------------------------------- (0.692) what holds up a column that cannot go down
+
+def _rounded(point):
+    return tuple(round(float(v), 4) + 0.0 for v in point)
+
+
+def _way(d):
+    """A wall's direction, always the same way along."""
+    d = np.asarray(d, dtype=float)
+    if d[0] < -1e-9 or (abs(d[0]) <= 1e-9 and d[1] < 0):
+        d = -d
+    return (round(float(d[0]), 6) + 0.0, round(float(d[1]), 6) + 0.0)
+
+
+def _reach(plan, xy, way):
+    """Where a line from `xy` along `way` first meets a wall's axis on this storey: ((x, y), the wall's way), or
+    None."""
+    p, w = np.asarray(xy, dtype=float), np.asarray(way, dtype=float)
+    best = None
+    for wall in plan.walls:
+        d, length = _unit(wall.a, wall.b)
+        cross = float(w[0] * d[1] - w[1] * d[0])
+        if abs(cross) < 0.05:                           # (along it: never met)
+            continue
+        q = np.asarray(wall.a, dtype=float) - p
+        s = float(q[0] * d[1] - q[1] * d[0]) / cross    # along the line
+        u = float(q[0] * w[1] - q[1] * w[0]) / cross    # along the wall
+        if s <= SNAP or not (-TOL <= u <= length + TOL):
+            continue
+        if best is None or s < best[0] - 1e-9:
+            best = (s, p + w * s, d)
+    return (_rounded(best[1]), _way(best[2])) if best is not None else None
+
+
+def _beside(wall, xy, clearance):
+    """The nearest places along a wall on either side of `xy`, clear of its doors and windows: two ((x, y), the
+    wall's way), or None (no room on a side)."""
+    d, length = _unit(wall.a, wall.b)
+    u = float(np.dot(np.asarray(xy, dtype=float) - np.asarray(wall.a, dtype=float), d))
+    gaps = [(s0 - clearance, s1 + clearance) for s0, s1 in wall.openings]
+    lo = hi = u
+    for _again in range(len(gaps) + 1):
+        for a, b in gaps:
+            if a < lo < b:
+                lo = a - 0.001
+            if a < hi < b:
+                hi = b + 0.001
+    if lo < 0.0 or hi > length or hi - lo < 1e-6:
+        return None
+    way = _way(d)
+    return [(_rounded(np.asarray(wall.a) + d * lo), way), (_rounded(np.asarray(wall.a) + d * hi), way)]
+
+
+def _over(beam, xy):
+    """Whether a place is over a beam, between its ends."""
+    if beam.p0 is None or beam.p1 is None:
+        return False
+    d, length = _unit(beam.p0, beam.p1)
+    p = np.asarray(xy, dtype=float) - np.asarray(beam.p0, dtype=float)
+    along, across = float(np.dot(p, d)), abs(float(d[0] * p[1] - d[1] * p[0]))
+    return SNAP < along < length - SNAP and across <= 0.20
+
+
 # ---------------------------------------------------------------- the generator
 
 def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=()):
@@ -419,22 +490,106 @@ def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=()):
                 total -= 0.05
         return total
 
+    def stand(index, point):
+        """The column that is at `point` on a storey — one that comes from above, or one that is there and stays:
+        how a beam names it, or None."""
+        near = next((s for s in present[index] if math.dist(stacks[s]["xy"], point) <= SNAP), None)
+        if near is not None:
+            return ("new", near)
+        column = next((c for c in there[index] if math.dist(c.xy, point) <= SNAP), None)
+        return ("there", column.key) if column is not None else None
+
+    def carry(index, k, state, what):
+        """(0.692) A beam on storey `index` to hold up the stack k, which cannot stand on it: from wall to wall
+        through its place — beside the door or the window it is over, or the shorter way across the room to be kept
+        clear —, a column at each end (one that is there, or a new one that goes on down). Returns the beam's span,
+        or None: no beam can be proposed."""
+        plan, xy = plans[index], stacks[k]["xy"]
+        options = []
+        if state == OPENING:
+            wall = next((w for w in plan.walls if w.key == what), None)
+            ends = _beside(wall, xy, MARGIN + half) if wall is not None else None
+            if ends is not None:
+                options.append(ends)
+        else:
+            d = np.asarray(stacks[k]["dir"], dtype=float)
+            for way in (d, np.array((-d[1], d[0]))):
+                ends = [_reach(plan, xy, way * sense) for sense in (-1.0, 1.0)]
+                if None not in ends:
+                    options.append(ends)
+        best = None
+        for ends in options:
+            span = math.dist(ends[0][0], ends[1][0])
+            if not 2 * SNAP < span <= TRANSFER_MOST:
+                continue
+            score = span
+            for point, _along in ends:
+                if stand(index, point) is not None:
+                    continue
+                if state_at(plan, point, MARGIN + half)[0] != WALL:
+                    score = math.inf
+                    break
+                score += NODE + below(point, index)
+            if score < FORBIDDEN / 2 and (best is None or score < best[0] - 1e-9):
+                best = (score, ends, span)
+        if best is None:
+            return None
+        _score, ends, span = best
+        refs = []
+        for point, along in ends:
+            ref = stand(index, point)
+            if ref is None:
+                stacks.append({"xy": point, "at": point, "dir": along, "top": index, "base": 0, "why": "transfer"})
+                ref = ("new", len(stacks) - 1)
+                present[index].append(ref[1])
+                states[(ref[1], index)] = WALL
+            refs.append(ref)
+        if refs[0] == refs[1]:
+            return None
+        same = next((b for b in out.beams if b.storey == index and {b.a, b.b} == set(refs)), None)
+        if same is not None:
+            same.carries += (k,)
+        else:
+            over = span > strategy.span + 0.01
+            out.beams.append(Beam(index, refs[0], refs[1], round(span, 3), over, ends[0][0], ends[1][0], (k,)))
+            if over:
+                out.conflicts.append(Conflict("transfer_long", "warning", index, xy,
+                                              {"span": round(span, 2), "limit": strategy.span}))
+        return span
+
+    def held(index, k, state, what, span):
+        """What is said of the stack k, which stops over storey `index`: on a transfer beam (span), or on nothing."""
+        data = {"under": state, "what": what, "storey_under": index}
+        if span is None:
+            out.conflicts.append(Conflict("planted", "error", index + 1, stacks[k]["xy"], data))
+            return
+        stacks[k]["on_beam"] = True
+        out.transfers += 1
+        out.conflicts.append(Conflict("transfer", "warning", index + 1, stacks[k]["xy"],
+                                      dict(data, span=round(span, 2))))
+
     for index in range(len(plans) - 1, -1, -1):
         plan = plans[index]
+        stopped, waiting = [], []
         if index + 1 < len(plans):                      # the columns of the storey above come down
             for k in present[index + 1]:
                 stack = stacks[k]
                 state, what = state_at(plan, stack["xy"], MARGIN + short / 2)
                 if state in NO_GO:
                     stack["base"] = index + 1
-                    out.conflicts.append(Conflict("planted", "error", index + 1, stack["xy"],
-                                                  {"under": state, "what": what, "storey_under": index}))
+                    stopped.append((k, state, what))
                     continue
                 present[index].append(k)
                 states[(k, index)] = state
                 if state != WALL:
                     out.conflicts.append(Conflict("free_standing" if state == ROOM else "outside", "warning",
                                                   index, stack["xy"], {"what": what}))
+        for k, state, what in stopped:                  # (0.692) …and those that cannot start on a beam
+            line = state == OPENING and any(plan.walls[i].key == what for i in plan.structural)
+            if line:                                    # (over a support line's door: the line's own beam, below)
+                waiting.append((k, state, what))
+            else:
+                held(index, k, state, what, carry(index, k, state, what))
         junctions = {}
         for i in plan.structural:
             for n in plan.along[i]:
@@ -510,13 +665,19 @@ def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=()):
                     middle = tuple(round(float(v), 3) for v in chain.origin + chain.d * (t0 + t1) / 2)
                     out.conflicts.append(Conflict("span_over", "warning", index, middle,
                                                   {"span": round(gap, 2), "limit": strategy.span}))
+        for k, state, what in waiting:
+            beam = next((b for b in out.beams if b.storey == index and _over(b, stacks[k]["xy"])), None)
+            if beam is not None:
+                beam.carries += (k,)
+            held(index, k, state, what, beam.span if beam is not None else None)
 
     for k, stack in enumerate(stacks):
         for index in range(stack["base"], stack["top"] + 1):
             if k in present[index]:
                 out.columns.append(Column(index, stack["xy"], stack["dir"], k,
                                           stack["why"] if index == stack["top"] else "through",
-                                          states.get((k, index), WALL), stack["at"]))
+                                          states.get((k, index), WALL), stack["at"],
+                                          bool(stack.get("on_beam")) and index == stack["base"]))
     out.columns.sort(key=lambda c: (c.storey, c.xy))
     out.beams.sort(key=lambda b: (b.storey, b.a, b.b))
     out.stacks = len(stacks)

@@ -181,6 +181,32 @@ STRINGS = {
         "Nasce na laje: precisa de uma viga de transição ou de mudar a arquitetura.",
         "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is a zone closed to columns. It "
         "starts on the slab: it needs a transfer beam, or the architecture changed."),
+    "struct.issue.transfer_clear": (
+        "{storey}: o pilar em ({x}; {y}) não pode descer — por baixo, em {under}, fica «{what}», que tem de ficar "
+        "livre. Nasce numa viga de transição de {span} m: solução possível, mas a viga recebe uma carga "
+        "concentrada e tem de ser calculada pelo engenheiro.",
+        "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is «{what}», to be kept clear. It "
+        "starts on a transfer beam of {span} m: a possible solution, but the beam takes a concentrated load and is "
+        "the engineer's to design."),
+    "struct.issue.transfer_opening": (
+        "{storey}: o pilar em ({x}; {y}) não pode descer — por baixo, em {under}, fica uma porta ou uma janela. "
+        "Nasce numa viga de transição de {span} m: solução possível, mas a viga recebe uma carga concentrada e tem "
+        "de ser calculada pelo engenheiro.",
+        "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is a door or a window. It starts "
+        "on a transfer beam of {span} m: a possible solution, but the beam takes a concentrated load and is the "
+        "engineer's to design."),
+    "struct.issue.transfer_zone": (
+        "{storey}: o pilar em ({x}; {y}) não pode descer — por baixo, em {under}, fica uma zona fechada a pilares. "
+        "Nasce numa viga de transição de {span} m: solução possível, mas a viga recebe uma carga concentrada e tem "
+        "de ser calculada pelo engenheiro.",
+        "{storey}: the column at ({x}; {y}) cannot go down — under it, on {under}, is a zone closed to columns. It "
+        "starts on a transfer beam of {span} m: a possible solution, but the beam takes a concentrated load and is "
+        "the engineer's to design."),
+    "struct.issue.transfer_long": (
+        "{storey}: a viga de transição que passa em ({x}; {y}) tem {span} m, acima dos {limit} m do vão máximo.",
+        "{storey}: the transfer beam through ({x}; {y}) is {span} m long, over the {limit} m of the span."),
+    "struct.transfer_beam": ("Viga de transição", "Transfer beam"),
+    "struct.column_on_beam": ("Pilar sobre viga", "Column on beam"),
     "struct.issue.free_standing": (
         "{storey}: o pilar em ({x}; {y}) vem do piso de cima e fica solto dentro do compartimento «{what}». "
         "Confirme se é aceitável, ou alinhe as paredes dos dois pisos.",
@@ -217,6 +243,9 @@ STRINGS = {
         "{name}: sem pilar nem parede resistente por baixo — precisa de uma viga de transição ou de um pilar "
         "por baixo.",
         "{name}: no column nor load-bearing wall under it — it needs a transfer beam, or a column under it."),
+    "struct.continuity.on_beam": (
+        "{name}: nasce em cima de «{beam}» (viga com {span} m) — uma viga de transição, a calcular pelo engenheiro.",
+        "{name}: it starts on «{beam}» (a beam {span} m long) — a transfer beam, the engineer's to design."),
     "struct.continuity.offset": ("{name}: o pilar de baixo está desalinhado {cm} cm.",
                                  "{name}: the column under it is {cm} cm out of place."),
     "auto.data.struct": ("{columns} pilar(es) e {beams} viga(s) em {storeys} piso(s)",
@@ -259,8 +288,11 @@ STRINGS = {
     "auto.data.struct_check_current": ("em dia com a arquitetura", "up to date with the architecture"),
     "auto.data.struct_check_stale": ("desatualizada: a fazer {made}, a retirar {taken}",
                                      "out of date: {made} to make, {taken} to take away"),
-    "auto.data.struct_continuity": ("{columns} pilar(es): {planted} sem apoio por baixo, {offset} desalinhado(s)",
-                                    "{columns} column(s): {planted} with nothing under, {offset} out of place"),
+    "auto.data.struct_continuity": (
+        "{columns} pilar(es): {planted} sem apoio por baixo, {on_beam} a nascer em viga, {offset} desalinhado(s)",
+        "{columns} column(s): {planted} with nothing under, {on_beam} starting on a beam, {offset} out of place"),
+    "auto.data.struct_transfers": ("{n} pilar(es) nasce(m) em viga de transição — a calcular pelo engenheiro",
+                                   "{n} column(s) start on a transfer beam — the engineer's to design"),
     "auto.data.struct_zone.forbidden": ("{n} ambiente(s) fechado(s) a pilares soltos: {names}",
                                         "{n} room(s) closed to free columns: {names}"),
     "auto.data.struct_zone.allowed": ("{n} ambiente(s) aberto(s) a pilares soltos: {names}",

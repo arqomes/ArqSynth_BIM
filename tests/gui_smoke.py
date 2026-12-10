@@ -30226,7 +30226,15 @@ def automation_structure_part(panel):
     changes; «Verificar conflitos»: up to date; «Verificar a continuidade vertical»: none without support; Ctrl+Z
     takes it all away. Captured: 691_estrutura_analise.png, 691_estrutura_resultado.png (the panel),
     691_estrutura_3d.png (the walls hidden: the frame alone), 691_estrutura_com_paredes.png,
-    691_estrutura_planta.png."""
+    691_estrutura_planta.png.
+
+    0.692 — a column that cannot go down: a house 8 × 5 m with a window in its façade, the upper storey's corner
+    over the window; «Gerar a estrutura automática» puts no column in the window and adds none — the corner's column
+    starts on the façade's beam, named «Viga de transição», the column «Pilar sobre viga», said as a warning (no
+    error) with the beam's span; «Verificar a continuidade vertical» says it starts on that beam; run again,
+    nothing changes. Captured: 692_transicao_resultado.png, 692_transicao_3d.png (the frame alone),
+    692_transicao_com_paredes.png, 692_transicao_viga.png (the beam chosen: its name in the properties),
+    692_transicao_continuidade.png."""
     from arqbim.ifc import catalog
     from arqbim.model import autostructure as structure_model
     from arqbim.model import bim as bim_actions
@@ -30331,7 +30339,8 @@ def automation_structure_part(panel):
     stood = panel.result.toPlainText()
     check("automacao_estrutura_repete_e_verifica",
           same and "nada mudou" in again and "em dia com a arquitetura" in checked
-          and "15 pilar(es): 0 sem apoio por baixo, 0 desalinhado(s)" in stood and doc.undo_mark() == mark + 1
+          and "15 pilar(es): 0 sem apoio por baixo, 0 a nascer em viga, 0 desalinhado(s)" in stood
+          and doc.undo_mark() == mark + 1
           and win.size() == size,
           "igual={} outra_vez={!r} verificação={!r} continuidade={!r}".format(
               same, again[:160], checked[:200], stood[:200]))
@@ -30342,6 +30351,76 @@ def automation_structure_part(panel):
           and structure_model.settings(doc)["state"] == "" and len(upper) == 4 and win.size() == size,
           "pilares={} vigas={} objetos={}→{} janela={}→{}".format(
               len(pieces("IfcColumn")), len(pieces("IfcBeam")), before, len(doc.objects), size, win.size()))
+    # (0.692) a column that cannot go down starts on a transfer beam
+    key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    pump(400)
+    outer = bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 0.0), (8.0, 0.0, 0.0), (8.0, 5.0, 0.0),
+                                                                   (0.0, 5.0, 0.0))], spec)
+    frame = bim_actions.wall_frame(doc, outer[0])
+    window = bim_actions.add_opening(doc, outer[0], catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 3.5, 1.0)
+    ground = doc.active_storey
+    above = bim_actions.add_storey(doc, "Piso 1", 2.8)
+    bim_actions.add_wall_loop(doc, [np.array(p) for p in ((0.0, 0.0, 2.8), (4.0, 0.0, 2.8), (4.0, 5.0, 2.8),
+                                                           (0.0, 5.0, 2.8))], spec, storey=above)
+    walls_692 = {o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcWall"}
+    win.open_view("3d", None)
+    pump(500)
+    mark = doc.undo_mark()
+    panel.choose("native:gerar_estrutura")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    ran, said = panel.last_run, panel.result.toPlainText()
+    shot("692_transicao_resultado.png")
+    transfer = [g for g in pieces("IfcBeam") if doc.get(g).name.startswith("Viga de transição")]
+    born = [g for g in pieces("IfcColumn") if doc.get(g).name.startswith("Pilar sobre viga")]
+    south = sorted(x for x, y in where(ground) if abs(y) < 0.05)
+    glass = doc.get(window).mesh.bounds()                # (the window: 3,40 to 4,60 m along the façade)
+    free = not any(glass[0][0] - 0.3 < x < glass[1][0] + 0.3 for x in south)
+    over = None
+    if transfer:
+        start, end, top, _width, _height = doc.ifc.beam_params(transfer[0])
+        over = (round(float(min(start[0], end[0])), 2), round(float(max(start[0], end[0])), 2), round(float(top), 2))
+    foot = round(float(doc.ifc.column_box(born[0])[3]), 2) if born else None
+    from arqbim.model import commands as registry_692
+    data_692 = registry_692.run(doc, "doc.structure.check", {}).data or {}
+    vp.set_hidden_elements(set(walls_692) | {window})
+    vp.view_along(np.array((0.35, 0.85, -0.35)), center=(4.0, 2.0, 2.6), radius=6.0)
+    pump(1200)
+    shot("692_transicao_3d.png")
+    vp.set_hidden_elements(set())
+    pump(900)
+    shot("692_transicao_com_paredes.png")
+    if transfer:
+        vp.set_hidden_elements(set(walls_692) | {window})
+        vp.set_selection({transfer[0]})
+        pump(900)
+        shot("692_transicao_viga.png")
+        vp.set_selection(set())
+        vp.set_hidden_elements(set())
+        pump(300)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2000)
+    again = panel.result.toPlainText()
+    panel.choose("native:continuidade_vertical")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1200)
+    stood = panel.result.toPlainText()
+    shot("692_transicao_continuidade.png")
+    check("automacao_estrutura_viga_de_transicao",
+          ran is not None and ran.state == "done" and len(transfer) == 1 and len(born) == 1 and free
+          and over is not None and over[0] < glass[0][0] and over[1] > glass[1][0] and over[2] == 2.8 and foot == 2.8
+          and data_692.get("errors") == 0 and data_692.get("transfers") == 1
+          and "nasce(m) em viga de transição" in said and "calculada pelo engenheiro" in said
+          and "nada mudou" in again and doc.undo_mark() == mark + 1
+          and "0 sem apoio por baixo, 1 a nascer em viga" in stood and "Viga de transição" in stood
+          and win.size() == size,
+          "estado={} vigas_transição={} pilares_sobre_viga={} fachada={} janela_livre={} viga(x0,x1,topo)={} pé={} "
+          "erros={} transições={} passos={} outra_vez={!r} continuidade={!r} dito={!r}".format(
+              getattr(ran, "state", None), len(transfer), len(born), south, free, over, foot,
+              data_692.get("errors"), data_692.get("transfers"), doc.undo_mark() - mark, again[:120], stood[:260],
+              said[:700]))
     win.set_module("project")
     pump(300)
 

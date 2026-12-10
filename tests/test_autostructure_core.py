@@ -226,19 +226,100 @@ class Storeys(unittest.TestCase):
         self.assertEqual([c.state for c in out.columns if c.storey == 0 and c.xy == (5.0, 3.0)], [lay.ROOM])
 
     def test_no_column_comes_down_into_a_way_through(self):
-        """Under the upper storey's corner there is a corridor: the column stops on the slab — an error said,
-        with where — and is not put in the corridor."""
+        """Under the upper storey's corner there is a corridor: the column is not put in the corridor — (0.692) it
+        starts on a transfer beam of the ground floor, from wall to wall the shorter way, a column at each end of
+        it; said as a warning, with where and the beam's span."""
         ground = box(10.0, 6.0)
         hall = bd.Room("h", "Corredor", "circulacao", ((0.1, 0.1), (9.9, 0.1), (9.9, 5.9), (0.1, 5.9)))
         upper = box(5.0, 3.0, prefix="u")
         out = lay.generate([storey(ground, 0, [hall]), storey(upper, 1)], st.strategy("grandes_vaos", "fiscalizado"))
-        planted = [c for c in out.conflicts if c.code == "planted"]
-        self.assertEqual([(c.storey, c.xy, c.data["under"], c.data["what"]) for c in planted],
-                         [(1, (5.0, 3.0), lay.CLEAR, "Corredor")])
-        self.assertEqual(planted[0].level, "error")
+        self.assertNotIn("planted", codes(out))
+        found = [c for c in out.conflicts if c.code == "transfer"]
+        self.assertEqual([(c.storey, c.xy, c.data["under"], c.data["what"], c.data["span"], c.level) for c in found],
+                         [(1, (5.0, 3.0), lay.CLEAR, "Corredor", 6.0, "warning")])
         self.assertNotIn((5.0, 3.0), places(out, 0))
         self.assertIn((5.0, 3.0), places(out, 1))
         self.assertEqual(out.stacks - out.continuous, 1)
+        self.assertEqual(out.transfers, 1)
+        born = [c for c in out.columns if c.on_beam]
+        self.assertEqual([(c.storey, c.xy) for c in born], [(1, (5.0, 3.0))])
+        carrying = [b for b in out.beams if b.carries]
+        self.assertEqual([(b.storey, sorted((b.p0, b.p1)), b.span, b.carries) for b in carrying],
+                         [(0, [(5.0, 0.0), (5.0, 6.0)], 6.0, (born[0].stack,))])
+        self.assertIn((5.0, 0.0), places(out, 0))              # (a column at each end of it, in the walls)
+        self.assertIn((5.0, 6.0), places(out, 0))
+        self.assertNotIn("transfer_long", codes(out))          # (6 m, under this strategy's 7)
+        # …the beams of the walls stop at those columns: none goes past one
+        south = sorted(b.span for b in out.beams if b.storey == 0 and b.p0[1] == 0.0 and b.p1[1] == 0.0)
+        self.assertEqual(south, [5.0, 5.0])
+
+    def test_a_transfer_beam_over_the_span_is_said(self):
+        ground = box(10.0, 6.0)
+        hall = bd.Room("h", "Corredor", "circulacao", ((0.1, 0.1), (9.9, 0.1), (9.9, 5.9), (0.1, 5.9)))
+        out = lay.generate([storey(ground, 0, [hall]), storey(box(5.0, 3.0, prefix="u"), 1)],
+                           st.strategy("equilibrio", "fiscalizado"))
+        long_ = [c for c in out.conflicts if c.code == "transfer_long"]
+        self.assertEqual([(c.storey, c.level, c.data["span"], c.data["limit"]) for c in long_],
+                         [(0, "warning", 6.0, 5.0)])
+        self.assertEqual(out.transfers, 1)
+
+    def test_over_a_window_of_a_support_line_the_lines_own_beam_holds_it(self):
+        """The upper storey's corner is over a window of the ground floor's façade: no column in the window, none
+        added — the façade's beam between the columns on either side of it is the transfer beam."""
+        ground = [bd.Wall("S", (0, 0), (10, 0), 0.20, False, ((4.2, 5.8),))] + box(10.0, 6.0)[1:]
+        plain = lay.generate([storey(box(10.0, 6.0), 0)], st.strategy("grandes_vaos", "fiscalizado"))
+        out = lay.generate([storey(ground, 0), storey(box(5.0, 3.0, prefix="u"), 1)],
+                           st.strategy("grandes_vaos", "fiscalizado"))
+        self.assertEqual(codes(out, "error"), [])
+        found = [c for c in out.conflicts if c.code == "transfer"]
+        self.assertEqual([(c.storey, c.xy, c.data["under"]) for c in found], [(1, (5.0, 0.0), lay.OPENING)])
+        south = sorted(x for x, y in places(out, 0) if y == 0.0)
+        self.assertFalse(any(4.2 - 0.35 < x < 5.8 + 0.35 for x in south), south)
+        carrying = [b for b in out.beams if b.carries]
+        self.assertEqual(len(carrying), 1)
+        self.assertEqual((carrying[0].storey, carrying[0].p0[1], carrying[0].p1[1]), (0, 0.0, 0.0))
+        self.assertTrue(carrying[0].p0[0] < 5.0 < carrying[0].p1[0])
+        self.assertAlmostEqual(found[0].data["span"], carrying[0].span)
+        self.assertEqual(len(south), len([x for x, y in places(plain, 0) if y == 0.0]) + 0)   # (no column added)
+
+    def test_over_a_door_of_a_partition_a_short_beam_beside_the_door(self):
+        """The corner is over the door of an inner wall that holds nothing: a column on either side of the door,
+        clear of it, and a short beam over it."""
+        inner = bd.Wall("I", (5, 0), (5, 6), 0.20, False, ((2.6, 3.4),))
+        out = lay.generate([storey(box(10.0, 6.0) + [inner], 0), storey(box(5.0, 3.0, prefix="u"), 1)],
+                           st.strategy("grandes_vaos", "fiscalizado"))
+        self.assertEqual(codes(out, "error"), [])
+        self.assertNotIn("in_opening", codes(out))
+        found = [c for c in out.conflicts if c.code == "transfer"]
+        self.assertEqual([(c.xy, c.data["under"], c.data["span"]) for c in found], [((5.0, 3.0), lay.OPENING, 1.5)])
+        beside = sorted(y for x, y in places(out, 0) if x == 5.0 and 0.0 < y < 6.0)
+        self.assertEqual(len(beside), 2)
+        self.assertAlmostEqual(beside[0], 2.6 - 0.10 - 0.25, places=2)      # (10 cm clear of the door's edge)
+        self.assertAlmostEqual(beside[1], 3.4 + 0.10 + 0.25, places=2)
+        self.assertEqual({c.x_dir for c in out.columns if c.storey == 0 and c.why == "transfer"}, {(0.0, 1.0)})
+
+    def test_nowhere_to_put_a_transfer_beam_is_still_an_error(self):
+        """The whole ground floor closed by a zone drawn by the architect — its walls too: no column may hold a
+        beam up. The column stops on the slab, an error said."""
+        zone = bd.Zone("forbidden", ((-1, -1), (11, -1), (11, 7), (-1, 7)), 0)
+        out = lay.generate([storey(box(10.0, 6.0), 0), storey(box(5.0, 3.0, prefix="u"), 1)],
+                           st.strategy("grandes_vaos", "fiscalizado"), zones=[zone])
+        self.assertIn("planted", codes(out, "error"))
+        self.assertEqual(out.transfers, 0)
+        self.assertFalse(any(b.carries for b in out.beams))
+
+    def test_the_same_transfer_whatever_the_order_of_the_walls(self):
+        hall = bd.Room("h", "Corredor", "circulacao", ((0.1, 0.1), (9.9, 0.1), (9.9, 5.9), (0.1, 5.9)))
+        first = None
+        for seed in range(4):
+            ground, upper = box(10.0, 6.0), box(5.0, 3.0, prefix="u")
+            random.Random(seed).shuffle(ground)
+            random.Random(seed + 9).shuffle(upper)
+            out = lay.generate([storey(ground, 0, [hall]), storey(upper, 1)], st.strategy("equilibrio", "fiscalizado"))
+            now = (places(out, 0), places(out, 1), sorted((b.storey, sorted((b.p0, b.p1)), bool(b.carries))
+                                                         for b in out.beams))
+            first = first or now
+            self.assertEqual(now, first)
 
     def test_the_architect_may_open_or_close_a_room(self):
         ground = box(10.0, 6.0)
@@ -247,10 +328,12 @@ class Storeys(unittest.TestCase):
         plan = st.strategy("grandes_vaos", "fiscalizado")
         opened = lay.generate([storey(ground, 0, [bd.Room("h", "Átrio", "circulacao", outline, zone="allowed")]),
                                storey(upper, 1)], plan)
-        self.assertNotIn("planted", codes(opened))
+        self.assertNotIn("transfer", codes(opened))
+        self.assertIn("free_standing", codes(opened))
         closed = lay.generate([storey(ground, 0, [bd.Room("r", "Sala", "estar", outline, zone="forbidden")]),
                                storey(upper, 1)], plan)
-        self.assertIn("planted", codes(closed))
+        self.assertIn("transfer", codes(closed))               # (0.692: on a transfer beam, not in the room)
+        self.assertNotIn("free_standing", codes(closed))
 
     def test_a_place_over_a_room_is_left_for_one_over_a_wall(self):
         """Along the upper storey's wall, the middle column goes where a wall is under it — not at the even
@@ -270,8 +353,9 @@ class Storeys(unittest.TestCase):
         zone = bd.Zone("forbidden", ((4, 2), (6, 2), (6, 4), (4, 4)), 0)
         out = lay.generate([storey(ground, 0), storey(upper, 1)], st.strategy("grandes_vaos", "fiscalizado"),
                            zones=[zone])
-        planted = [c for c in out.conflicts if c.code == "planted"]
-        self.assertEqual([(c.xy, c.data["under"]) for c in planted], [((5.0, 3.0), lay.ZONE)])
+        found = [c for c in out.conflicts if c.code == "transfer"]
+        self.assertEqual([(c.xy, c.data["under"]) for c in found], [((5.0, 3.0), lay.ZONE)])
+        self.assertNotIn((5.0, 3.0), places(out, 0))
 
 
 class Continuity(unittest.TestCase):
@@ -291,6 +375,16 @@ class Continuity(unittest.TestCase):
         self.assertEqual(ct.check(columns, walls), [])
         partition = [ct.Under((0.0, 0.0), (4.0, 0.0), 0.20, 0.0, 3.0, False)]
         self.assertEqual([f.code for f in ct.check(columns, partition)], ["planted"])
+
+    def test_a_column_that_starts_on_a_beam_is_told_as_that(self):
+        """(0.692) Not an error, not «out of place»: a transfer beam — which one, how long."""
+        columns = [ct.Standing("a0", (0.0, 0.0), 0.0, 3.0), ct.Standing("b0", (6.0, 0.0), 0.0, 3.0),
+                   ct.Standing("c1", (2.0, 0.15), 3.0, 6.0), ct.Standing("d1", (2.0, 0.6), 3.0, 6.0)]
+        beams = [ct.Bar("v", (0.1, 0.0), (5.9, 0.0), 0.20, 3.0), ct.Bar("low", (0.0, 0.0), (6.0, 0.0), 0.20, 0.0)]
+        found = {f.key: f for f in ct.check(columns, (), beams)}
+        self.assertEqual((found["c1"].code, found["c1"].level), ("on_beam", "warning"))
+        self.assertEqual((found["c1"].data["beam"], found["c1"].data["span"]), ("v", 5.8))
+        self.assertEqual(found["d1"].code, "planted")              # (beside the beam, not on it)
 
     def test_nothing_to_say_of_the_lowest_ones(self):
         self.assertEqual(ct.check([ct.Standing("a", (0.0, 0.0), -3.0, 0.0), ct.Standing("b", (4.0, 0.0), 0.0, 3.0),

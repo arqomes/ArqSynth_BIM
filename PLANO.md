@@ -2178,8 +2178,10 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
 6. **Módulo AutoStructure — concepção estrutural automática** (em curso; especificação e fases próprias em
    **docs/ARQSYNTH_AUTOSTRUCTURE.md**): ~~fase 1, primeiro caso completo~~ (0.691.0: estratégia no projeto, leitura
    de todos os pisos, linhas de apoio, pilares que descem por todos os pisos, vigas, zonas por ambiente, conflitos,
-   continuidade vertical, regenerar, cadeado); falta da fase 1: lajes geradas, zonas desenhadas, vigas sem parede
-   por baixo, núcleos e paredes resistentes, fundações preliminares; depois fase 2 (pré-dimensionamento com a
+   continuidade vertical, regenerar, cadeado), ~~pilar que nasce em viga de transição~~ (0.692.0: a viga da
+   fachada por cima de um vão, ou uma viga de parede a parede; aviso, a calcular pelo engenheiro); falta da fase
+   1: lajes geradas, zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes
+   resistentes, fundações preliminares; depois fase 2 (pré-dimensionamento com a
    análise que já existe), 3 (custos e alternativas), 4 (modelo analítico e relatório no grupo), 5 (biblioteca de
    regulamentos). Nunca dar uma proposta conceptual como verificada.
 
