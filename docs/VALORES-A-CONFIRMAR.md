@@ -602,3 +602,6 @@ Valores de partida do programa para **propor** um traçado; nenhum é de regulam
 | Continuidade vertical | alinhado / desalinhado / sem apoio | até 5 cm; até 60 cm; mais |
 | Viga de transição (0.692) | comprimento máximo proposto; o que conta um pilar novo na escolha do caminho | 12 m; 1 m por pilar |
 | Pilar em cima de uma viga (0.692) | do centro do pilar à face da viga, para se dizer que assenta nela | até 10 cm |
+| Laje gerada (0.693) | tipo de origem; até onde vai | laje de 15 cm (a espessura do tipo, não dimensionada); face de fora das vigas das fachadas |
+| Laje do arquiteto que conta como a do piso (0.693) | diferença de nível; parte da área coberta | o nível do piso dentro do corpo da laje, ±10 cm; mais de metade |
+| Balanço avisado (0.693) | área do piso de cima fora da laje de baixo | mais de 0,5 m² |

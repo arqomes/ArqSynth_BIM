@@ -110,9 +110,9 @@ class Generate(unittest.TestCase):
         again = run(doc, "doc.structure.generate")
         self.assertEqual((columns(doc), beams(doc)), before)
         self.assertEqual(again.created + again.removed, [])
-        self.assertEqual(again.data["kept"], 19)
+        self.assertEqual(again.data["kept"], 20)                   # (9 columns, 10 beams and — 0.693 — the slab)
         self.assertEqual(doc.undo_mark(), steps)
-        self.assertEqual(len(first.created), 19)
+        self.assertEqual(len(first.created), 20)
 
     def test_one_undo_step(self):
         doc, _outer, _inner = house()
@@ -161,6 +161,124 @@ class Generate(unittest.TestCase):
         result = commands.run(doc, "doc.structure.generate", {})
         self.assertFalse(result.ok)
         self.assertEqual(result.error, "precondition")
+
+
+def slabs(doc):
+    return sorted(o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcSlab")
+
+
+class Slabs(unittest.TestCase):
+    """(0.693) The slab over each storey: the program's own slab, marked, made again without doubling; the
+    architect's own stands."""
+
+    def test_the_slab_over_a_house(self):
+        doc, _outer, _inner = house()
+        data = run(doc, "doc.structure.generate").data
+        self.assertEqual((data["slabs"], data["made_slabs"], data["slab_area"]), (1, 1, 83.64))
+        self.assertEqual((data["storeys"][0]["slabs"], data["storeys"][0]["slab_area"]), (1, 83.64))
+        self.assertEqual((data["strategy"]["slab"], data["strategy"]["slabs"]), ("laje_15", "all"))
+        made = slabs(doc)
+        self.assertEqual(len(made), 1)
+        info = doc.ifc.slab_outline(made[0])
+        self.assertEqual(info["function"], "estrutural")
+        self.assertAlmostEqual(info["top"], bim.WALL_HEIGHT, places=3)     # (its top at the beams' top)
+        self.assertAlmostEqual(info["thickness"], 0.15, places=3)
+        self.assertAlmostEqual(info["area"], 10.2 * 8.2, places=2)
+        corners = sorted((round(x, 2), round(y, 2)) for x, y in info["outline"])
+        self.assertEqual(corners, [(-0.1, -0.1), (-0.1, 8.1), (10.1, -0.1), (10.1, 8.1)])
+        self.assertEqual(au.stamp_of(doc.ifc, doc.ifc.by_guid(made[0]))["state"], "conceptual")
+        self.assertTrue(any("espessura do tipo" in note for note in data["strategy"]["notes"]))
+        doc.undo()
+        self.assertEqual(slabs(doc), [])
+
+    def test_the_floor_of_the_upper_storey_and_the_roof(self):
+        doc, _outer, _inner = house(10.0, 6.0)
+        storey, _walls = upper(doc, ((0, 0), (5, 0), (5, 6), (0, 6)))
+        data = run(doc, "doc.structure.generate").data
+        self.assertEqual((data["slabs"], [s["slabs"] for s in data["storeys"]]), (2, [1, 1]))
+        found = sorted((round(doc.ifc.slab_outline(g)["top"], 3), round(doc.ifc.slab_outline(g)["area"], 2),
+                        doc.get(g).storey == storey) for g in slabs(doc))
+        # (the floor of the upper storey — over all the ground floor, in the upper storey —, and the roof)
+        self.assertEqual(found, [(2.8, round(10.2 * 6.2, 2), True), (5.6, round(5.2 * 6.2, 2), True)])
+        before, steps = slabs(doc), doc.undo_mark()
+        again = run(doc, "doc.structure.generate")
+        self.assertEqual((slabs(doc), doc.undo_mark(), again.created), (before, steps, []))
+
+    def test_which_slabs_and_of_which_type(self):
+        doc, _outer, _inner = house(10.0, 6.0)
+        upper(doc, ((0, 0), (5, 0), (5, 6), (0, 6)))
+        run(doc, "doc.structure.generate", {"slabs": "floors", "slab": "laje_12"})
+        self.assertEqual([round(doc.ifc.slab_outline(g)["top"], 3) for g in slabs(doc)], [2.8])
+        self.assertAlmostEqual(doc.ifc.slab_outline(slabs(doc)[0])["thickness"], 0.12, places=3)
+        self.assertEqual((au.settings(doc)["slabs"], au.settings(doc)["slab"]), ("floors", "laje_12"))
+        data = run(doc, "doc.structure.generate", {"slabs": "none"}).data      # (taken away: none is wanted)
+        self.assertEqual((slabs(doc), data["slabs"]), ([], 0))
+        self.assertEqual(len(columns(doc)), data["columns"])
+        self.assertFalse(any("espessura do tipo" in note for note in data["strategy"]["notes"]))
+        data = run(doc, "doc.structure.generate", {"slabs": "all"}).data       # (…and the project's type is kept)
+        self.assertEqual(len(slabs(doc)), 2)
+        self.assertAlmostEqual(doc.ifc.slab_outline(slabs(doc)[0])["thickness"], 0.12, places=3)
+        bad = commands.run(doc, "doc.structure.generate", {"slab": "pilar_30"})
+        self.assertEqual((bad.ok, bad.error), (False, "invalid_params"))
+
+    def test_the_architects_own_slab_stands(self):
+        doc, _outer, _inner = house()
+        mine = bim.add_slab_outline(doc, [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)], bim.WALL_HEIGHT,
+                                    catalog.BY_KEY["laje_12"])
+        data = run(doc, "doc.structure.generate").data
+        self.assertEqual(slabs(doc), [mine])
+        self.assertEqual((data["slabs"], data["slabs_standing"]), (0, 1))
+        self.assertIsNone(au.stamp_of(doc.ifc, doc.ifc.by_guid(mine)))
+        run(doc, "doc.structure.clear")
+        self.assertEqual(slabs(doc), [mine])                       # (never taken away)
+
+    def test_the_rest_is_made_beside_a_slab_of_the_architects(self):
+        doc, _outer, _inner = house()
+        mine = bim.add_slab_outline(doc, [(-0.1, -0.1), (2.0, -0.1), (2.0, 8.1), (-0.1, 8.1)], bim.WALL_HEIGHT,
+                                    catalog.BY_KEY["laje_15"])
+        data = run(doc, "doc.structure.generate").data
+        made = [g for g in slabs(doc) if g != mine]
+        self.assertEqual((len(made), data["slabs"]), (1, 1))
+        self.assertAlmostEqual(doc.ifc.slab_outline(made[0])["area"], 8.1 * 8.2, places=2)
+        self.assertAlmostEqual(min(x for x, y in doc.ifc.slab_outline(made[0])["outline"]), 2.0, places=3)
+
+    def test_a_slab_changed_by_hand_stays_as_it_was_left(self):
+        """An opening for the stair cut in the generated slab, by hand: generating again leaves it — it is not
+        filled, and no second slab is made over it."""
+        doc, _outer, _inner = house()
+        run(doc, "doc.structure.generate")
+        slab = slabs(doc)[0]
+        info = doc.ifc.slab_outline(slab)
+        doc.ifc.set_slab_outline(slab, info["outline"], holes=[[(1.0, 1.0), (3.5, 1.0), (3.5, 2.2), (1.0, 2.2)]])
+        self.assertAlmostEqual(doc.ifc.slab_outline(slab)["area"], 83.64 - 3.0, places=2)
+        steps = doc.undo_mark()
+        data = run(doc, "doc.structure.generate").data
+        self.assertEqual((slabs(doc), doc.undo_mark()), ([slab], steps))
+        self.assertEqual((data["slabs"], data["slabs_standing"]), (0, 1))
+        self.assertAlmostEqual(doc.ifc.slab_outline(slab)["area"], 83.64 - 3.0, places=2)
+        check = run(doc, "doc.structure.check").data
+        self.assertEqual((check["state_of_model"], check["made"]["slabs"]), ("current", 1))
+
+    def test_locked_and_cleared_as_the_rest(self):
+        doc, _outer, _inner = house()
+        run(doc, "doc.structure.generate")
+        slab = slabs(doc)[0]
+        run(doc, "doc.structure.lock", {"elements": [slab], "locked": True})
+        run(doc, "doc.structure.generate", {"slab": "laje_12"})
+        self.assertEqual(slabs(doc), [slab])                       # (locked: it keeps its type)
+        self.assertAlmostEqual(doc.ifc.slab_outline(slab)["thickness"], 0.15, places=3)
+        run(doc, "doc.structure.clear")
+        self.assertEqual(slabs(doc), [slab])
+        run(doc, "doc.structure.clear", {"everything": True})
+        self.assertEqual(slabs(doc), [])
+
+    def test_a_storey_past_the_slab_under_it(self):
+        doc, _outer, _inner = house(6.0, 5.0, inner=False)
+        upper(doc, ((0, 0), (9, 0), (9, 5), (0, 5)))
+        data = run(doc, "doc.structure.generate").data
+        found = [i for i in data["issues"] if i["code"] == "overhang"]
+        self.assertEqual([i["level"] for i in found], ["warning"])
+        self.assertIn("balanço", found[0]["text"])
 
 
 class Storeys(unittest.TestCase):

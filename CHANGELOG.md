@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.693.0 — 2026-12-10
+
+- **AutoStructure: lajes.** **Gerar a estrutura automática** passa a fazer, além dos pilares e das vigas, **uma
+  laje por cima de cada piso** — o chão do piso de cima e a cobertura —, até à face de fora das vigas das
+  fachadas, com o topo no nível do piso de cima. Onde o piso de cima é mais pequeno, a laje cobre o piso de baixo
+  todo (um terraço).
+  - Dois campos novos na automação e em «Configurar a estratégia estrutural»: **Laje (tipo)** — de origem a laje
+    de 15 cm; a espessura é a do tipo, **não é um dimensionamento** — e **Lajes a fazer** — todas, só as de piso,
+    ou nenhuma.
+  - Onde já tem uma **laje sua** a esse nível, fica a sua e nenhuma é feita por cima. Uma laje gerada que mude à
+    mão (por exemplo, a abertura da escada) ou tranque fica como a deixou.
+  - Não se fazem aberturas de escadas nem a laje do piso térreo; um piso de cima em balanço é dito como aviso.
+  - Correr outra vez não duplica nada; «Tirar a estrutura automática» tira também as lajes; Ctrl+Z desfaz tudo
+    de uma vez.
+- Aba Automação: quando uma automação tem muitos campos e a janela é baixa, os campos passam a ter barra de
+  deslocamento em vez de fazerem a janela crescer.
+
 ## 0.692.0 — 2026-12-10
 
 - **AutoStructure: pilar que nasce em viga de transição.** Quando um pilar do piso de cima não pode descer — por

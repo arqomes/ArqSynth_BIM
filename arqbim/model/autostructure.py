@@ -1,4 +1,4 @@
-"""(0.691) AutoStructure on a project (docs/ARQSYNTH_AUTOSTRUCTURE.md): the building read as the generator sees it —
+"""(0.691; 0.693: the slabs too) AutoStructure on a project (docs/ARQSYNTH_AUTOSTRUCTURE.md): the building read as the generator sees it —
 every storey's straight walls with their doors and windows, its rooms with their use, the columns that are there —,
 the layout made into columns and beams of the project (the same ones `bim.add_column` / `bim.add_beam` make: IFC,
 tied, in the drawings, read by the analytical model and by the analysis that was already there), and made again
@@ -9,11 +9,14 @@ another section or locked is not touched and the layout goes round it. The proje
 structure's validation are kept in its building. Nothing here sizes or verifies: the state is "conceptual" until
 the analysis and the verifications are run."""
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass, field
 
 import numpy as np
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 
 from ..core.autostructure import building as bd
 from ..core.autostructure import continuity as ct
@@ -27,6 +30,9 @@ LOCK = "AutoEstruturaTrancado"  # a column / beam the architect locked
 ZONE = "AutoEstruturaZona"      # a room's: "forbidden" | "allowed" (over what its use says)
 LOW = 1.50                      # m: a wall lower than this is not read (a parapet, a garden wall)
 MOVED = 0.01                    # m: a column this far from where it was made was moved by hand
+SAME_LEVEL = 0.10               # m: a slab with a level this near its body (its top at it, or resting on it) is
+#                                 that level's
+COVERS = 0.5                    # a slab of the architect's over this much of a slab wanted stands for all of it
 # the states of validation (docs §9): only the first is the generator's; none is "ready to build"
 STATES = ("conceptual", "presized", "analysed", "pending", "verified", "reviewed", "approved")
 HISTORY = 20                    # the runs kept
@@ -40,9 +46,10 @@ def _building(ifc):
 
 
 def settings(doc):
-    """{"intent", "context", "span" (0: the intent's), "column", "beam", "state" ("" none), "history" [...]}."""
+    """{"intent", "context", "span" (0: the intent's), "column", "beam", "slab", "slabs" ("all" | "floors" |
+    "none"), "state" ("" none), "history" [...]}."""
     out = {"intent": st.DEFAULT_INTENT, "context": st.DEFAULT_CONTEXT, "span": 0.0, "column": st.COLUMN,
-           "beam": st.BEAM, "state": "", "history": []}
+           "beam": st.BEAM, "slab": st.SLAB, "slabs": st.SLABS[0], "state": "", "history": []}
     building = _building(doc.ifc)
     raw = doc.ifc._params(building).get(STAMP) if building is not None else None
     if raw:
@@ -59,6 +66,14 @@ def spec_of(key, kind):
     """The type `key` of the catalogue or of the project, if it is of this kind (else None)."""
     for spec in catalog.types():
         if spec.key == key and spec.kind == kind and spec.profile:
+            return spec
+    return None
+
+
+def slab_spec_of(key):
+    """(0.693) The slab type `key` of the catalogue or of the project (else None)."""
+    for spec in catalog.types():
+        if spec.key == key and spec.kind == "slab" and getattr(spec, "thickness", 0.0):
             return spec
     return None
 
@@ -89,9 +104,9 @@ def set_settings(doc, values, label):
 
 @dataclass
 class Made:
-    """A column or a beam AutoStructure made, as it is now."""
+    """A column, a beam or a slab AutoStructure made, as it is now."""
     guid: str
-    kind: str                   # "column" | "beam"
+    kind: str                   # "column" | "beam" | "slab"
     ident: str
     locked: bool = False
     by_hand: bool = False
@@ -105,6 +120,8 @@ class Read:
     made: list = field(default_factory=list)            # [Made]
     boxes: dict = field(default_factory=dict)           # column GlobalId -> (xy, base, top)
     unread: int = 0
+    slabs: list = field(default_factory=list)           # (0.693) [(GlobalId, bottom, top, its plan filled)]: the
+    #                                                     architect's
 
 
 def stamp_of(ifc, element):
@@ -164,6 +181,34 @@ def _rooms(doc):
     return out
 
 
+def _read_slab(doc, obj, out):
+    """(0.693) A slab of the project: one AutoStructure made (as it is now), or one that is the architect's — his
+    own, or one of AutoStructure's he changed or locked — and stays: its plan with its openings filled (an opening
+    he made is wanted)."""
+    info = doc.ifc.slab_outline(obj.id)
+    if info is None or info.get("function") != "estrutural" or len(info.get("outline") or ()) < 3:
+        return
+    element = doc.ifc.by_guid(obj.id)
+    stamp = stamp_of(doc.ifc, element)
+    locked = bool(doc.ifc._params(element).get(LOCK))
+    by_hand = False
+    if stamp is not None:
+        corner = (min(p[0] for p in info["outline"]), min(p[1] for p in info["outline"]))
+        by_hand = abs(info["area"] - stamp.get("area", 0.0)) > 0.01 \
+            or abs(info["thickness"] - stamp.get("t", 0.0)) > 1e-3 \
+            or abs(info["top"] - stamp.get("top", info["top"])) > MOVED \
+            or math.dist(corner, (stamp.get("x", 0.0), stamp.get("y", 0.0))) > MOVED
+        out.made.append(Made(obj.id, "slab", stamp["id"], locked, by_hand))
+    if stamp is None or locked or by_hand:
+        try:
+            filled = Polygon(info["outline"])
+            filled = filled if filled.is_valid else filled.buffer(0)
+        except (ValueError, TypeError):
+            return
+        if not filled.is_empty:
+            out.slabs.append((obj.id, float(info["bottom"]), float(info["top"]), filled))
+
+
 def read(doc):
     """The building as the generator reads it, and the structure that is there."""
     out = Read()
@@ -183,6 +228,9 @@ def read(doc):
             out.unread += unread
     index = {guid: k for k, guid in enumerate(out.keys)}
     for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+        if obj.is_bim and obj.ifc_class == "IfcSlab":
+            _read_slab(doc, obj, out)
+            continue
         if not obj.is_bim or obj.ifc_class not in ("IfcColumn", "IfcBeam"):
             continue
         element = doc.ifc.by_guid(obj.id)
@@ -230,10 +278,15 @@ class Plan:
     remove: list = field(default_factory=list)          # GlobalIds
     column_spec: object = None
     beam_spec: object = None
+    slab_spec: object = None
+    slabs: list = field(default_factory=list)           # (0.693) [(ident, level, outline, holes, stamp)] to make
+    kept_slabs: int = 0
+    slab_areas: list = field(default_factory=list)      # [(storey index, area)] of every slab wanted
+    slabs_standing: int = 0     # the slabs wanted that the architect's own stand for
 
     @property
     def idle(self):
-        return not (self.columns or self.beams or self.remove)
+        return not (self.columns or self.beams or self.slabs or self.remove)
 
 
 def _column_ident(storey, column, spec, base, height):
@@ -280,15 +333,52 @@ def _beam_ident(storey, a, b, spec, transfer=False):
         + ("|t" if transfer else "")                    # (0.692: a transfer beam)
 
 
+def _slab_ident(storey, level, spec, outline, holes):
+    shape = hashlib.md5(repr((outline, holes)).encode("ascii")).hexdigest()[:12]
+    return "s|{}|{:.3f}|{}|{}".format(storey, level, spec.key, shape)
+
+
+def _plan_slabs(out, there, layout):
+    """(0.693) The slabs to make, to keep, to take away: where a slab of the architect's is at that level over
+    most of the slab wanted, his stands and none is made; where his covers a part (a balcony), the rest is made."""
+    own = {m.ident: m for m in there.made if m.kind == "slab" and not m.locked and not m.by_hand}
+    wanted = set()
+    for slab in layout.slabs:
+        storey = there.storeys[slab.storey]
+        whole = Polygon(slab.outline, slab.holes)
+        near = [filled for _g, bottom, top, filled in there.slabs
+                if bottom - SAME_LEVEL <= slab.level <= top + SAME_LEVEL and filled.intersects(whole)]
+        if any(filled.intersection(whole).area > COVERS * whole.area for filled in near):
+            out.slabs_standing += 1
+            continue
+        pieces = lay.slab_outlines(whole.difference(unary_union(near))) if near \
+            else [(slab.outline, slab.holes, slab.area)]
+        for outline, holes, area in pieces:
+            ident = _slab_ident(storey.key, slab.level, out.slab_spec, outline, holes)
+            wanted.add(ident)
+            out.slab_areas.append((slab.storey, round(float(area), 2)))
+            if ident in own:
+                out.kept_slabs += 1
+                continue
+            stamp = {"id": ident, "state": STATES[0], "area": round(float(Polygon(outline, holes).area), 3),
+                     "t": float(out.slab_spec.thickness), "top": slab.level,
+                     "x": min(p[0] for p in outline), "y": min(p[1] for p in outline), "roof": slab.roof}
+            out.slabs.append((ident, slab.level, outline, holes, stamp))
+    out.remove += [m.guid for ident, m in sorted(own.items()) if ident not in wanted]
+
+
 def plan(doc, found=None):
     """What generating the structure would do now, with the project's strategy (or `found`: settings)."""
     found = found or settings(doc)
     column_spec = spec_of(found.get("column"), "column") or spec_of(st.COLUMN, "column")
     beam_spec = spec_of(found.get("beam"), "beam") or spec_of(st.BEAM, "beam")
     strategy = st.with_sections(strategy_of(found), column_spec.key, beam_spec.key)
+    slab_spec = slab_spec_of(found.get("slab")) or slab_spec_of(st.SLAB)
+    mode = found.get("slabs") if found.get("slabs") in st.SLABS else st.SLABS[0]
     there = read(doc)
-    layout = lay.generate(there.storeys, strategy, tuple(float(v) for v in column_spec.profile), there.standing)
-    out = Plan(strategy, layout, there, column_spec=column_spec, beam_spec=beam_spec)
+    layout = lay.generate(there.storeys, strategy, tuple(float(v) for v in column_spec.profile), there.standing,
+                          edge=float(min(beam_spec.profile)) / 2, slabs=mode if slab_spec is not None else "none")
+    out = Plan(strategy, layout, there, column_spec=column_spec, beam_spec=beam_spec, slab_spec=slab_spec)
     own = {m.ident: m for m in there.made if m.kind == "column" and not m.locked and not m.by_hand}
     place = {}                                          # (stack, storey) -> its middle
     wanted = set()
@@ -329,12 +419,13 @@ def plan(doc, found=None):
             out.beams.append((ident, beam))
     out.remove += [m.guid for ident, m in sorted(own_beams.items())
                    if ident not in wanted and not m.locked and m.guid not in out.remove]
+    _plan_slabs(out, there, layout)
     return out
 
 
 def apply(doc, found, values, label):
     """A plan made in the project, in one undo step (none when there is nothing to do and the strategy is the
-    project's already): (columns made, beams made, removed). values: the settings to keep with it."""
+    project's already): (columns made, beams made, removed, slabs made). values: the settings to keep with it."""
     from .document import IfcCommand
     now = settings(doc)
     after = dict(now, **values)
@@ -342,10 +433,11 @@ def apply(doc, found, values, label):
         after["state"] = STATES[0]
         run = {"intent": found.strategy.intent, "context": found.strategy.context, "span": found.strategy.span,
                "columns": len(found.layout.columns), "beams": len(found.layout.beams),
+               "slabs": len(found.slab_areas),
                "errors": sum(1 for c in found.layout.conflicts if c.level == "error"), "state": STATES[0]}
         after["history"] = (list(now.get("history") or []) + [run])[-HISTORY:]
     if found.idle and after == now:
-        return [], [], []
+        return [], [], [], []
     language = lang()
     storeys = found.read.storeys
     remove = list(dict.fromkeys(found.remove))
@@ -384,12 +476,20 @@ def apply(doc, found, values, label):
                 stamp["transfer"] = len(beam.carries)
             ifc._set_params(e, {STAMP: json.dumps(stamp, sort_keys=True)})
             beams.append(e.GlobalId)
+        slabs = []
+        for ident, level, outline, holes, stamp in found.slabs:      # (0.693: the floor of the storey at `level`)
+            name = "{} {}".format(t("elem.slab"), ifc.count("IfcSlab") + 1)
+            e = ifc.add_slab_outline(found.slab_spec, [tuple(p) for p in outline],
+                                     level - float(found.slab_spec.thickness), name, language,
+                                     holes=[[tuple(p) for p in h] for h in holes])
+            ifc._set_params(e, {STAMP: json.dumps(stamp, sort_keys=True)})
+            slabs.append(e.GlobalId)
         if after != now:
             _write_settings(ifc, after)
-        return columns, beams
+        return columns, beams, slabs
 
-    columns, beams = doc.execute(IfcCommand(label, action)).result or ([], [])
-    return list(columns), list(beams), remove
+    columns, beams, slabs = doc.execute(IfcCommand(label, action)).result or ([], [], [])
+    return list(columns), list(beams), remove, list(slabs)
 
 
 def clear(doc, label, everything=False):

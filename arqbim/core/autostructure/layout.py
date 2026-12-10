@@ -21,6 +21,10 @@ How it goes, always the same way for the same building:
    across it), a column at each end of it. Said as a warning — a transfer beam takes a concentrated load and is
    the engineer's to design; no beam found: an error, as before.
 4. Beams: between the columns next to each other along each support line.
+5. Slabs (0.693): over each storey, one slab on its footprint out to the outer face of the façades' beams — the
+   floor of the storey above, or the roof. Its bays were measured in 2. No stair opening is made in it, and the
+   ground floor's own slab is not made (it is the foundations'). A storey above that reaches past the slab under
+   it is said (an overhang: the slab is not made longer).
 
 Nothing here knows of IFC: storeys are core/autostructure/building.Storey, results plain data."""
 
@@ -30,6 +34,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import shapely
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
+from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
 
 from ..structure import proposal_nodes
@@ -94,6 +99,17 @@ class Bay:
 
 
 @dataclass
+class Slab:
+    """(0.693) The slab over a storey."""
+    storey: int                 # the storey whose columns and beams hold it up
+    level: float                # m: its top — the level of the storey above, or the top of the highest one
+    outline: tuple              # ((x, y)…) anticlockwise, from its lowest left corner
+    holes: tuple = ()
+    area: float = 0.0
+    roof: bool = False          # over the highest storey
+
+
+@dataclass
 class Conflict:
     code: str
     level: str                  # "error" | "warning" | "note"
@@ -113,6 +129,7 @@ class Layout:
     stacks: int = 0
     continuous: int = 0         # the stacks that go down to the lowest storey
     transfers: int = 0          # (0.692) the columns that start on a transfer beam
+    slabs: list = field(default_factory=list)       # (0.693) [Slab]
 
 
 # ---------------------------------------------------------------- a storey's walls as a graph
@@ -440,12 +457,41 @@ def _over(beam, xy):
     return SNAP < along < length - SNAP and across <= 0.20
 
 
+# ---------------------------------------------------------------- (0.693) the slabs
+
+def _ring(coords):
+    pts = [(round(float(x), 4) + 0.0, round(float(y), 4) + 0.0) for x, y in list(coords)[:-1]]
+    k = pts.index(min(pts))
+    return tuple(pts[k:] + pts[:k])
+
+
+def slab_outlines(region, edge=0.0):
+    """[(outline, holes, area)] of the slabs over a region of plan (a shapely polygon or several) grown by `edge`
+    (m, square corners): always written the same way — anticlockwise, from the lowest left corner, the straight
+    runs with no point in their middle."""
+    if region is None or region.is_empty:
+        return []
+    if edge > 0:
+        region = region.buffer(edge, join_style="mitre", mitre_limit=5.0)
+    out = []
+    for part in getattr(region, "geoms", [region]):
+        if part.geom_type != "Polygon" or part.area < MIN_BAY:
+            continue
+        part = orient(part.simplify(0.001), 1.0)
+        if part.is_empty or part.geom_type != "Polygon":
+            continue
+        holes = tuple(sorted(_ring(r.coords) for r in part.interiors if Polygon(r).area >= 0.05))
+        out.append((_ring(part.exterior.coords), holes, float(part.area)))
+    return sorted(out)
+
+
 # ---------------------------------------------------------------- the generator
 
-def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=()):
+def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=(), edge=0.10, slabs="all"):
     """The structural layout of a building — storeys: [building.Storey] from the lowest; size: the column's
     section (its shorter and its longer side, m), the longer one along the wall; standing: the columns that are
-    there and stay; zones: [building.Zone]. Returns a Layout."""
+    there and stay; zones: [building.Zone]; (0.693) edge: from the façades' axes out to the slabs' edge (half the
+    beams' width); slabs: "all" | "floors" (not the roof's) | "none". Returns a Layout."""
     short, long_ = sorted(float(v) for v in size)
     half = long_ / 2
     out = Layout()
@@ -471,6 +517,24 @@ def generate(storeys, strategy, size=(0.20, 0.50), standing=(), zones=()):
             "unread": int(getattr(storey, "unread", 0) or 0)})
         if plan.walls and plan.footprint is None:
             out.conflicts.append(Conflict("no_contour", "note", plan.index))
+
+    for plan in plans if slabs != "none" else ():       # (0.693) the slab over each storey
+        if plan.footprint is None:
+            continue
+        roof = plan.index == len(plans) - 1
+        storey = storeys[plan.index]
+        if not (roof and slabs == "floors"):
+            for outline, holes, area in slab_outlines(plan.footprint, edge):
+                out.slabs.append(Slab(plan.index, round(storey.level + storey.height, 4), outline, holes,
+                                      round(area, 2), roof))
+        above = plans[plan.index + 1].footprint if not roof else None
+        if above is not None:
+            past = above.difference(plan.footprint.buffer(edge + 0.01, join_style="mitre", mitre_limit=5.0))
+            if past.area > 0.5:
+                middle = past.representative_point()
+                out.conflicts.append(Conflict("overhang", "warning", plan.index + 1,
+                                              (round(middle.x, 3), round(middle.y, 3)),
+                                              {"area": round(float(past.area), 2)}))
 
     stacks = []                 # [{"xy", "dir", "top", "base", "why"}]
     present = {k: [] for k in range(len(plans))}        # storey -> the stacks standing on it

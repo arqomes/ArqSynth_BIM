@@ -20,7 +20,8 @@ _KEY = {"type": "string", "maxLength": 60}
 _STRATEGY = {"intent": {"type": "string", "enum": [""] + list(st.INTENTS)},
              "context": {"type": "string", "enum": [""] + list(st.CONTEXTS)},
              "span": {"type": "number", "minimum": 0.0, "maximum": st.SPAN_MOST},
-             "column": _KEY, "beam": _KEY}
+             "column": _KEY, "beam": _KEY, "slab": _KEY,
+             "slabs": {"type": "string", "enum": [""] + list(st.SLABS)}}
 ISSUES_MOST = 60
 ALWAYS = ("soil", "regulation", "loads")        # what no project has said to AutoStructure yet (docs §8)
 
@@ -51,6 +52,12 @@ def _asked(doc, p):
             if au.spec_of(p[key], kind) is None:
                 raise CommandError("invalid_params", t("struct.bad_type", type=p[key]))
             values[key] = p[key]
+    if p.get("slab"):                                   # (0.693)
+        if au.slab_spec_of(p["slab"]) is None:
+            raise CommandError("invalid_params", t("struct.bad_type", type=p["slab"]))
+        values["slab"] = p["slab"]
+    if p.get("slabs"):
+        values["slabs"] = p["slabs"]
     return dict(found, **values), values
 
 
@@ -60,11 +67,17 @@ def _strategy_data(found):
     beam = au.spec_of(strategy.beam, "beam") or au.spec_of(st.BEAM, "beam")
     intent, context = st.INTENTS[strategy.intent], st.CONTEXTS[strategy.context]
     state = found.get("state") or ""
+    slab = au.slab_spec_of(found.get("slab")) or au.slab_spec_of(st.SLAB)
+    mode = found.get("slabs") if found.get("slabs") in st.SLABS else st.SLABS[0]
+    slab_name = _spec_name(slab) if slab is not None else ""
     return {"intent": strategy.intent, "intent_name": _name(intent.names), "context": strategy.context,
             "context_name": _name(context.names), "span": strategy.span,
             "column": column.key, "column_name": _spec_name(column), "beam": beam.key, "beam_name": _spec_name(beam),
+            "slab": slab.key if slab is not None else "", "slab_name": slab_name, "slabs": mode,
+            "slabs_name": t("struct.slabs." + mode),
             "notes": [t("struct.note." + code, span=strategy.span, intent_span=intent.span,
-                        cap=context.cap or 0.0) for code in ("phase",) + strategy.notes],
+                        cap=context.cap or 0.0, slab=slab_name)
+                      for code in ("phase",) + (("slabs",) if mode != "none" else ()) + strategy.notes],
             "needs": [t("struct.need." + code) for code in ALWAYS + strategy.needs],
             "state": state, "state_name": t("struct.state." + (state or "none"))}
 
@@ -85,7 +98,7 @@ def _issue(read, conflict):
     for key in ("column", "thickness"):
         if key in data:
             data[key] = _n(float(data[key]) * 100.0, 1)
-    for key in ("span", "limit", "distance"):
+    for key in ("span", "limit", "distance", "area"):
         if key in data:
             data[key] = _n(data[key])
     under = read.storeys[data["storey_under"]].name if "storey_under" in data else ""
@@ -95,7 +108,7 @@ def _issue(read, conflict):
                       under=under, **{k: v for k, v in data.items() if k not in ("under", "storey_under")})}
 
 
-def _summary(found, made=((), (), ())):
+def _summary(found, made=((), (), (), ())):
     layout, read = found.layout, found.read
     issues = [_issue(read, c) for c in layout.conflicts]
     counts = {level: sum(1 for i in issues if i["level"] == level) for level in ("error", "warning", "note")}
@@ -105,15 +118,20 @@ def _summary(found, made=((), (), ())):
         storeys.append({"storey": storey.key, "name": storey.name,
                         "columns": sum(1 for c in layout.columns if c.storey == k),
                         "beams": sum(1 for b in layout.beams if b.storey == k),
+                        "slabs": sum(1 for s, _a in found.slab_areas if s == k),
+                        "slab_area": round(sum(a for s, a in found.slab_areas if s == k), 2),
                         "lines": len(layout.lines.get(k, ())),
                         "inner_lines": sum(1 for _w, why in layout.lines.get(k, ()) if why == "bay"),
                         "bays": len(bays), "widest": max((b.span for b in bays), default=0.0)})
     standing = {why: sum(1 for s in read.standing if s.why == why) for why in ("existing", "locked", "by_hand")}
-    columns, beams, removed = made
-    return {"created": list(columns) + list(beams), "removed": list(removed),
+    columns, beams, removed, slabs = made
+    return {"created": list(columns) + list(beams) + list(slabs), "removed": list(removed),
             "columns": len(layout.columns), "beams": len(layout.beams),
-            "made_columns": len(found.columns), "made_beams": len(found.beams), "taken": len(found.remove),
-            "kept": len(found.kept) + found.kept_beams, "standing": standing,
+            "slabs": len(found.slab_areas), "slab_area": round(sum(a for _s, a in found.slab_areas), 2),
+            "slabs_standing": found.slabs_standing,
+            "made_columns": len(found.columns), "made_beams": len(found.beams), "made_slabs": len(found.slabs),
+            "taken": len(found.remove),
+            "kept": len(found.kept) + found.kept_beams + found.kept_slabs, "standing": standing,
             "stacks": layout.stacks, "continuous": layout.continuous, "transfers": layout.transfers,
             "storeys": storeys,
             "issues": issues[:ISSUES_MOST], "more": max(0, len(issues) - ISSUES_MOST),
@@ -138,8 +156,9 @@ def _strategy(doc, p, context):
     between supports and how much a column standing free in a room counts against a place), context (where it is
     built: under limited control of quality the span is kept shorter and the missing tests are said — no safety
     factor is changed), span (m, by hand over both; 0: the intent's), column and beam (types of the catalogue or of
-    the project the layout is drawn with: not a design). What is not given stays. One undo step; nothing changes:
-    none. Nothing is generated."""
+    the project the layout is drawn with: not a design), slab (0.693: the slabs' type — its thickness is the
+    type's) and slabs (which are made: "all", "floors" — not the roof's —, "none"). What is not given stays. One
+    undo step; nothing changes: none. Nothing is generated."""
     found, values = _asked(doc, p)
     changed = au.set_settings(doc, values, t("struct.cmd_strategy")) if values else False
     return dict(_strategy_data(au.settings(doc)), changed_strategy=changed)
@@ -169,7 +188,8 @@ def _analyse(doc, p, context):
                         "rooms": fact["rooms"], "clear": fact["clear"], "contour": fact["contour"],
                         "lines": fact["lines"], "bays": len(bays),
                         "widest": max((b.span for b in bays), default=0.0),
-                        "over": sum(1 for b in bays if b.over)})
+                        "over": sum(1 for b in bays if b.over),
+                        "slab_area": round(sum(s.area for s in layout.slabs if s.storey == k), 2)})
     return {"storeys": storeys, "strategy": _strategy_data(found),
             "standing": {why: sum(1 for s in read.standing if s.why == why)
                          for why in ("existing", "locked", "by_hand")},
@@ -214,8 +234,11 @@ def _generate(doc, p, context):
     free in a room that is said; where it may not stand (a door or a window, a way through, a closed room) it
     stops and starts on a transfer beam of the storey under it — the line's own beam over the door, or a beam
     from wall to wall with a column at each end —, said as a warning: a transfer beam is the engineer's to design
-    (no beam can be proposed: an error); a beam between the columns next to each other along each line. Columns
-    and beams are the
+    (no beam can be proposed: an error); a beam between the columns next to each other along each line; (0.693)
+    a slab over each storey, on its footprint out to the outer face of the façades' beams, its top at the level
+    of the storey above (the roof's at the top of the highest one), of the type asked — where a slab of the
+    architect's is there already, his stands; no stair opening is made, nor the ground floor's own slab. Columns,
+    beams and slabs are the
     project's own (IFC, tied, in the drawings, read by the analysis). No wall, door, window or room is changed.
 
     intent, context, span, column, beam: over the project's strategy, and kept in it. One undo step. Run again
@@ -261,6 +284,7 @@ def _check(doc, p, context):
     out = dict(_summary(planned), state_of_model=state, strategy=_strategy_data(found),
                made={"columns": sum(1 for m in made if m.kind == "column"),
                      "beams": sum(1 for m in made if m.kind == "beam"),
+                     "slabs": sum(1 for m in made if m.kind == "slab"),
                      "locked": sum(1 for m in made if m.locked),
                      "by_hand": sum(1 for m in made if m.by_hand)})
     out.pop("created"), out.pop("removed")
@@ -295,14 +319,14 @@ def _continuity(doc, p, context):
          params={"elements": _GUIDS, "locked": {"type": "boolean", "default": True},
                  "selected": {"type": "boolean"}})
 def _lock(doc, p, context):
-    """Columns and beams AutoStructure made locked as they are (locked false: unlocked): generating again leaves
-    them and goes round them, `doc.structure.clear` leaves them. One the architect placed or moved needs no lock:
-    it is never touched — said, not changed. One undo step; nothing to change: none."""
+    """Columns, beams and (0.693) slabs AutoStructure made locked as they are (locked false: unlocked): generating
+    again leaves them and goes round them, `doc.structure.clear` leaves them. One the architect placed or moved
+    needs no lock: it is never touched — said, not changed. One undo step; nothing to change: none."""
     on = bool(p["locked"])
     ours, by_hand, other = [], 0, 0
     for guid in dict.fromkeys(p.get("elements") or ()):
         e = doc.ifc.by_guid(guid)
-        if e is None or not (e.is_a("IfcColumn") or e.is_a("IfcBeam")):
+        if e is None or not (e.is_a("IfcColumn") or e.is_a("IfcBeam") or e.is_a("IfcSlab")):
             other += 1
         elif au.stamp_of(doc.ifc, e) is None:
             by_hand += 1
@@ -318,7 +342,7 @@ def _lock(doc, p, context):
 @command("doc.structure.clear", ("Tirar a estrutura automática", "Remove the automatic structure"), "structure",
          params={"everything": {"type": "boolean", "default": False}})
 def _clear(doc, p, context):
-    """The columns and beams AutoStructure made, taken away. Those the architect locked or changed by hand stay
+    """The columns, beams and slabs AutoStructure made, taken away. Those the architect locked or changed by hand stay
     (everything true: those too). The architect's own are never touched. One undo step; nothing to take: none."""
     removed, locked, by_hand = au.clear(doc, t("struct.cmd_clear"), bool(p["everything"]))
     return {"removed": removed, "objects": len(removed), "kept_locked": locked, "kept_changed": by_hand}

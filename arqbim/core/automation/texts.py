@@ -207,6 +207,19 @@ STRINGS = {
         "{storey}: the transfer beam through ({x}; {y}) is {span} m long, over the {limit} m of the span."),
     "struct.transfer_beam": ("Viga de transição", "Transfer beam"),
     "struct.column_on_beam": ("Pilar sobre viga", "Column on beam"),
+    "struct.issue.overhang": (
+        "{storey}: {area} m² do piso ficam para fora da laje de baixo (um balanço) — a laje não foi prolongada: "
+        "desenhe-a à mão ou mude a arquitetura.",
+        "{storey}: {area} m² of the storey reach past the slab under it (an overhang) — the slab was not made "
+        "longer: draw it by hand, or change the architecture."),
+    "struct.slabs.all": ("todas (pisos e cobertura)", "all (floors and roof)"),
+    "struct.slabs.floors": ("só as de piso", "the floors' only"),
+    "struct.slabs.none": ("nenhuma", "none"),
+    "struct.note.slabs": (
+        "As lajes têm a espessura do tipo escolhido ({slab}): não é um dimensionamento. Não se fazem aberturas "
+        "de escadas nem a laje do piso térreo.",
+        "The slabs are as thick as the type chosen ({slab}): not a design. No stair opening is made, nor the "
+        "ground floor's own slab."),
     "struct.issue.free_standing": (
         "{storey}: o pilar em ({x}; {y}) vem do piso de cima e fica solto dentro do compartimento «{what}». "
         "Confirme se é aceitável, ou alinhe as paredes dos dois pisos.",
@@ -248,8 +261,11 @@ STRINGS = {
         "{name}: it starts on «{beam}» (a beam {span} m long) — a transfer beam, the engineer's to design."),
     "struct.continuity.offset": ("{name}: o pilar de baixo está desalinhado {cm} cm.",
                                  "{name}: the column under it is {cm} cm out of place."),
-    "auto.data.struct": ("{columns} pilar(es) e {beams} viga(s) em {storeys} piso(s)",
-                         "{columns} column(s) and {beams} beam(s) on {storeys} storey(s)"),
+    "auto.data.struct": ("{columns} pilar(es), {beams} viga(s) e {slabs} laje(s) em {storeys} piso(s)",
+                         "{columns} column(s), {beams} beam(s) and {slabs} slab(s) on {storeys} storey(s)"),
+    "auto.data.struct_slabs_standing": (
+        "Onde já havia uma laje sua, fica a sua: {n} laje(s) não foi(ram) feita(s)",
+        "Where a slab of yours was there, yours stays: {n} slab(s) not made"),
     "auto.data.struct_same": (" — já lá estavam, nada mudou", " — already there, nothing changed"),
     "auto.data.struct_changed": (" — {made} feito(s), {taken} retirado(s), {kept} mantido(s)",
                                  " — {made} made, {taken} taken away, {kept} kept"),
@@ -259,13 +275,15 @@ STRINGS = {
     "auto.data.struct_state": ("Estado: {state}. Nada foi dimensionado nem verificado.",
                                "State: {state}. Nothing was sized or verified."),
     "auto.data.struct_strategy": (
-        "Objetivo: {intent}. Contexto: {context}. Vão máximo entre apoios: {span} m. Pilar: {column}. Viga: {beam}.",
-        "Intent: {intent}. Context: {context}. Span between supports: {span} m. Column: {column}. Beam: {beam}."),
+        "Objetivo: {intent}. Contexto: {context}. Vão máximo entre apoios: {span} m. Pilar: {column}. Viga: {beam}. "
+        "Laje: {slab}; lajes a fazer: {slabs}.",
+        "Intent: {intent}. Context: {context}. Span between supports: {span} m. Column: {column}. Beam: {beam}. "
+        "Slab: {slab}; slabs to make: {slabs}."),
     "auto.data.struct_storey": (
-        "{name}: {columns} pilar(es), {beams} viga(s), {lines} linha(s) de apoio ({inner} interior(es)); maior "
-        "painel de laje {widest} m",
-        "{name}: {columns} column(s), {beams} beam(s), {lines} support line(s) ({inner} inner); widest bay of slab "
-        "{widest} m"),
+        "{name}: {columns} pilar(es), {beams} viga(s), {slabs} laje(s) por cima ({area} m²), {lines} linha(s) de "
+        "apoio ({inner} interior(es)); maior painel de laje {widest} m",
+        "{name}: {columns} column(s), {beams} beam(s), {slabs} slab(s) over it ({area} m²), {lines} support line(s) "
+        "({inner} inner); widest bay of slab {widest} m"),
     "auto.data.struct_stacks": ("{continuous} de {stacks} prumadas de pilares descem até ao piso mais baixo",
                                 "{continuous} of {stacks} lines of columns go down to the lowest storey"),
     "auto.data.struct_standing": (

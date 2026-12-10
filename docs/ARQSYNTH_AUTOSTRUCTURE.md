@@ -34,7 +34,7 @@ automático) · **Testada** (testes automáticos e janela real). Nada é dado po
 
 | O quê | Onde | Como o AutoStructure o usa |
 |---|---|---|
-| Pilares, vigas, sapatas e lajes como elementos IFC paramétricos, com tipos do catálogo e do projeto | `model/bim.py` (`add_column`, `add_beam`, `add_footing`), `ifc/model.py` | Os pilares e as vigas gerados **são esses mesmos elementos** — nos desenhos, nas tabelas, no IFC |
+| Pilares, vigas, sapatas e lajes como elementos IFC paramétricos, com tipos do catálogo e do projeto | `model/bim.py` (`add_column`, `add_beam`, `add_footing`), `ifc/model.py` | Os pilares, as vigas e (0.693) as lajes gerados **são esses mesmos elementos** — nos desenhos, nas tabelas, no IFC |
 | Vigas presas aos seus dois pilares (seguem-nos) | `ifc/edit.py` `tie_beam`, `beams_of` | Cada viga gerada fica presa |
 | A parede recortada onde passa a estrutura (0.531) | `ifc/structure_cuts.py` | Automático: por isso **não é preciso baixar nem alterar paredes** |
 | Nós de um conjunto de paredes (cantos, T, cruzamentos, extremos) | `core/structure.py` `proposal_nodes` (0.98) | O grafo de cada piso |
@@ -79,6 +79,10 @@ Sempre ditos em falta, em qualquer projeto: **dados geotécnicos** (fundações 
 
 Os valores são **predefinições editáveis** (`docs/VALORES-A-CONFIRMAR.md` §19), não regulamento nem cálculo.
 Um vão escrito à mão acima do que o contexto recomenda é aceite e dito.
+
+(0.693) A estratégia guarda também o **tipo de laje** (de origem «laje de 15 cm» do catálogo — a espessura é a do
+tipo, não é um dimensionamento) e **que lajes se fazem**: todas (pisos e cobertura, de origem), só as de piso, ou
+nenhuma.
 
 ## 4. Zonas estruturais
 
@@ -141,6 +145,29 @@ extremos das linhas do piso de cima, um canto de um piso recuado.
 - Regenerar: se a arquitetura mudar e o pilar já puder descer, a viga de transição e os seus pilares saem e o
   pilar passa a descer.
 
+### 5.2 Lajes (0.693)
+
+Por cima de cada piso lido, **uma laje** — o chão do piso de cima, ou a cobertura por cima do último:
+
+| | Regra |
+|---|---|
+| Contorno | O contorno exterior do piso (o mesmo que separa paredes exteriores de interiores), levado até à **face de fora das vigas das fachadas** (metade da largura da viga para fora do eixo da parede). Um piso em L dá uma laje em L; dois corpos separados, duas lajes |
+| Nível | O topo da laje no nível do piso de cima (o topo dos pilares e das vigas que a seguram); a de cobertura, no topo do último piso. A laje fica no piso cujo chão é, como as lajes desenhadas à mão |
+| Espessura | A do tipo de laje da estratégia. **Não é dimensionada** |
+| Onde o piso de cima é mais pequeno | A laje cobre o piso de baixo todo: a parte sem piso por cima é um terraço |
+| Onde o piso de cima é maior (balanço) | A laje **não é prolongada**; é dito como aviso, com a área que fica de fora |
+| Laje do arquiteto | Onde já há uma laje estrutural sua a esse nível (o nível dentro do corpo da laje, ±10 cm) sobre mais de metade da área, **fica a sua** e nenhuma é feita; se cobrir só uma parte, faz-se o resto ao lado |
+| O que não faz | A laje do piso mais baixo (é das fundações), aberturas de escadas ou de courettes, lajes inclinadas, rebaixos |
+
+- É a laje do programa (tipo do catálogo ou do projeto, função «estrutural»), com a marca `AutoEstrutura` e o
+  estado «Proposta conceptual». Entra no mesmo passo de desfazer dos pilares e das vigas.
+- **Regenerar**: a que está igual fica; se o contorno, o nível ou o tipo mudarem, é refeita. Uma laje gerada que
+  o arquiteto **mudou à mão** (uma abertura para a escada, outro contorno, outro tipo) ou **trancou** fica como a
+  deixou e conta como laje sua.
+- «Tirar a estrutura automática» tira-as com o resto; as mudadas à mão e as trancadas ficam.
+- Os painéis de laje continuam a ser medidos pelas linhas de apoio (§5, ponto 2): a laje gerada é uma só por piso,
+  não uma por painel.
+
 ## 6. Continuidade vertical (`core/autostructure/continuity.py`)
 
 «Verificar a continuidade vertical» olha para **todos** os pilares do projeto, feitos por quem for: cada um que
@@ -158,13 +185,13 @@ Grupo **AutoStructure** da aba Automação (`core/automation/native.py`), sobre 
 
 | Automação | Comando | Estado |
 |---|---|---|
-| Configurar a estratégia estrutural | `doc.structure.strategy` | **Testada (0.691.0)** |
+| Configurar a estratégia estrutural (0.693: tipo de laje e que lajes se fazem) | `doc.structure.strategy` | **Testada (0.691.0, 0.693.0)** |
 | Analisar a arquitetura | `doc.structure.analyse` (só leitura) | **Testada (0.691.0)** |
 | Definir zonas estruturais (ambientes) | `doc.structure.zone` | **Testada (0.691.0)** |
-| Gerar a estrutura automática (e regenerar: correr outra vez) | `doc.structure.generate` (com ensaio) | **Testada (0.691.0)** |
+| Gerar a estrutura automática (e regenerar: correr outra vez) — pilares, vigas e (0.693) lajes | `doc.structure.generate` (com ensaio) | **Testada (0.691.0–0.693.0)** |
 | Verificar conflitos da estrutura | `doc.structure.check` (só leitura) | **Testada (0.691.0)** |
 | Verificar a continuidade vertical | `doc.structure.continuity` (só leitura) | **Testada (0.691.0)** |
-| Trancar / Destrancar os pilares e vigas selecionados | `doc.structure.lock` | **Testada (0.691.0)** |
+| Trancar / Destrancar os pilares, vigas e (0.693) lajes selecionados | `doc.structure.lock` | **Testada (0.691.0, 0.693.0)** |
 | Tirar a estrutura automática | `doc.structure.clear` | **Testada (0.691.0)** |
 | Gerar alternativas · Comparar alternativas | — | Planeadas (fase 3) |
 | Pré-dimensionar | — | Planeada (fase 2) |
@@ -180,8 +207,11 @@ sem nada para mudar, nenhum passo.
 - Pilar e viga gerados: `ArqSynth_Parametros.AutoEstrutura` (JSON: identidade, sítio, secção, **estado**;
   0.692: `born: "beam"` no pilar que nasce em viga, `transfer: n` na viga que leva n pilares),
   `AutoEstruturaTrancado`.
-- Edifício: estratégia (objetivo, contexto, vão, tipos), **estado de validação** e **histórico** das gerações
-  (as últimas 20: objetivo, contexto, vão, pilares, vigas, erros, estado).
+- (0.693) Laje gerada: a mesma marca (identidade — piso, nível, tipo e contorno —, área, espessura, nível e canto
+  de quando foi feita: é por aí que se sabe se foi mudada à mão; `roof` na de cobertura), `AutoEstruturaTrancado`.
+- Edifício: estratégia (objetivo, contexto, vão, tipos; 0.693: tipo de laje e que lajes se fazem), **estado de
+  validação** e **histórico** das gerações (as últimas 20: objetivo, contexto, vão, pilares, vigas, lajes, erros,
+  estado).
 - Compartimento: `AutoEstruturaZona` («forbidden», «allowed» ou vazio).
 
 ## 9. Estados de validação
@@ -196,17 +226,22 @@ pessoa. Nenhum estado significa «pronta para construir».
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; pilar que nasce em viga de transição **Testado (0.692.0)**; faltam: lajes geradas, zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes resistentes, fundações preliminares |
+| 1 Concepção geométrica | Leitura de todos os pisos, zonas, linhas de apoio, pilares e vigas, continuidade, conflitos, edição à mão e cadeado, regeneração | **Em desenvolvimento** — primeiro caso completo **Testado (0.691.0)**; pilar que nasce em viga de transição **Testado (0.692.0)**; lajes geradas **Testado (0.693.0)**; faltam: zonas desenhadas, vigas sem parede por baixo para os painéis de laje, núcleos e paredes resistentes, fundações preliminares |
 | 2 Análise conceptual e pré-dimensionamento | Ligar às ações, à análise e à verificação que já existem; secções propostas; estado «Pré-dimensionada» | Planeada |
 | 3 Optimização económica | Base de custos local com incerteza, três alternativas (execução simplificada, custo-benefício, liberdade espacial), frente de Pareto com a segurança como restrição | Planeada |
 | 4 Análise e interoperabilidade | Modelo analítico e relatório no grupo; formatos de troca só os testados | Planeada |
 | 5 Verificação regulamentar avançada | Biblioteca de regulamentos por país e versão (cada regra com fonte, versão, âmbito, unidades, validade) | Planeada |
 
-## 11. Limitações conhecidas (0.691.0)
+## 11. Limitações conhecidas (0.693.0)
 
 - **Não dimensiona nem verifica.** As secções (20×50 de origem) são as do desenho, não de cálculo.
-- Só estrutura reticulada de pilares e vigas sobre as paredes. Não gera lajes, fundações, núcleos, paredes
-  resistentes nem contraventamentos; não propõe vigas onde não há parede (avisa).
+- Só estrutura reticulada de pilares e vigas sobre as paredes, com uma laje por cima de cada piso (0.693). Não
+  gera fundações, núcleos, paredes resistentes nem contraventamentos; não propõe vigas onde não há parede (avisa).
+- **Lajes (0.693):** a espessura é a do tipo, igual em todos os pisos — não depende do vão. Não se abrem as
+  escadas nem as courettes (abre-se à mão: a laje fica como a deixar). Não se faz a laje do piso mais baixo. Um
+  balanço não é desenhado (aviso). A laje, a viga e a parede de fachada têm as faces de fora no mesmo plano e a
+  laje ocupa os 15 cm de cima das paredes de baixo: o corpo das paredes não é recortado pela laje (só pelos
+  pilares e vigas). A laje de cobertura é plana, sem platibanda nem pendentes.
 - Não lê paredes curvas nem com menos de 1,50 m de altura.
 - Uma linha de apoio não salta um intervalo sem parede entre duas paredes em fila.
 - Um pilar de canto junto a uma porta (a menos de 50 cm do canto dos eixos, com pilar de 50 cm) é dito como
@@ -236,4 +271,5 @@ pessoa. Nenhum estado significa «pronta para construir».
 | A22 | Linhas de apoio = paredes exteriores + as interiores precisas para os painéis de laje; não todas as paredes | Menos pilares do que um em cada encontro; a «Propor estrutura» antiga continua para quem a quiser |
 | A23 | Pilar com o lado maior ao longo da parede e, no canto, dentro da parede à face exterior; viga 20×50 e pilar 20×50 de origem | Não sair da parede; valores de desenho, por confirmar |
 | A24 | O AutoStructure não baixa as paredes até à viga (a proposta antiga baixava) | O pedido proíbe alterar paredes sem autorização; o recorte da 0.531 já resolve o desenho |
+| A26 | (0.693) Uma laje por cima de cada piso, cobertura incluída, até à face de fora das vigas das fachadas, com a espessura do tipo (15 cm de origem — não é dimensionamento); onde o arquiteto já tem laje estrutural a esse nível, fica a dele; sem laje no piso mais baixo e sem aberturas de escadas; um balanço é só avisado | Pedido do dono a 2026-12-10 («Sim, faça a 0.693»); o resto são escolhas minhas, a confirmar |
 | A25 | (0.692) Um pilar que não pode descer nasce numa viga de transição, dita como **aviso** e não como erro; por cima de um vão de fachada usa-se a viga da fachada sem pilares novos; noutros casos a viga mais curta de parede a parede (1 m por pilar novo), até 12 m | Pedido do dono a 2026-12-10 (desenho do pilar deslocado sobre a viga); a segurança fica com o engenheiro |

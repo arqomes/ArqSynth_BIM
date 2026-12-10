@@ -51,6 +51,8 @@ CONTEXTS = {c.key: c for c in (
 DEFAULT_CONTEXT = "convencional"
 
 COLUMN, BEAM = "pilar_20x50", "viga_20x50"  # the sections a layout starts with (catalogue keys): not a design
+SLAB = "laje_15"                            # (0.693) …and the slab's type: its thickness is the type's, not a design
+SLABS = ("all", "floors", "none")           # (0.693) which slabs are made: the roof's too, the floors' only, none
 
 
 @dataclass(frozen=True)

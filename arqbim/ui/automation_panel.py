@@ -194,8 +194,9 @@ def structure_words(step_run):
     d, command = step_run.data or {}, step_run.command
     if command == "doc.structure.generate":
         words = t("auto.data.struct", columns=d.get("columns", 0), beams=d.get("beams", 0),
-                  storeys=len(d.get("storeys") or ()))
-        made, taken = d.get("made_columns", 0) + d.get("made_beams", 0), d.get("taken", 0)
+                  slabs=d.get("slabs", 0), storeys=len(d.get("storeys") or ()))
+        made = d.get("made_columns", 0) + d.get("made_beams", 0) + d.get("made_slabs", 0)
+        taken = d.get("taken", 0)
         if "would_change" in d:
             words += t("auto.data.struct_would", made=made, taken=taken, kept=d.get("kept", 0)) \
                 if d["would_change"] else t("auto.data.struct_same")
@@ -211,10 +212,12 @@ def structure_words(step_run):
                  walls=sum(s["walls"] for s in d.get("storeys") or ()))
     if command == "doc.structure.strategy":
         return t("auto.data.struct_strategy", intent=d.get("intent_name", ""), context=d.get("context_name", ""),
-                 span=_number(d.get("span", 0.0), 2), column=d.get("column_name", ""), beam=d.get("beam_name", ""))
+                 span=_number(d.get("span", 0.0), 2), column=d.get("column_name", ""), beam=d.get("beam_name", ""),
+                 slab=d.get("slab_name", ""), slabs=d.get("slabs_name", ""))
     if command == "doc.structure.check":
         state = d.get("state_of_model", "none")
-        words = t("auto.data.struct_check_" + state, made=d.get("made_columns", 0) + d.get("made_beams", 0),
+        words = t("auto.data.struct_check_" + state,
+                  made=d.get("made_columns", 0) + d.get("made_beams", 0) + d.get("made_slabs", 0),
                   taken=d.get("taken", 0))
         if d.get("errors") or d.get("warnings"):
             words += t("auto.data.struct_issues", e=d.get("errors", 0), w=d.get("warnings", 0))
@@ -254,11 +257,15 @@ def structure_lines(step_run):
     if command in ("doc.structure.generate", "doc.structure.check"):
         lines.append(t("auto.data.struct_strategy", intent=strategy["intent_name"], context=strategy["context_name"],
                        span=_number(strategy["span"], 2), column=strategy["column_name"],
-                       beam=strategy["beam_name"]))
+                       beam=strategy["beam_name"], slab=strategy.get("slab_name", ""),
+                       slabs=strategy.get("slabs_name", "")))
         for storey in d.get("storeys") or ():
             lines.append(t("auto.data.struct_storey", name=storey["name"], columns=storey["columns"],
                            beams=storey["beams"], lines=storey["lines"], inner=storey["inner_lines"],
-                           widest=_number(storey["widest"], 2)))
+                           widest=_number(storey["widest"], 2), slabs=storey.get("slabs", 0),
+                           area=_number(storey.get("slab_area", 0.0), 2)))
+        if d.get("slabs_standing"):                         # (0.693)
+            lines.append(t("auto.data.struct_slabs_standing", n=d["slabs_standing"]))
         if d.get("stacks"):
             lines.append(t("auto.data.struct_stacks", continuous=d["continuous"], stacks=d["stacks"]))
         if d.get("transfers"):                              # (0.692)
@@ -503,6 +510,52 @@ class _Described(QtWidgets.QScrollArea):
             self.updateGeometry()                       # (another width: the text wraps into another height)
 
 
+FIELDS_SHOWN = 5                # (0.693) the fields a short column shows at least: the rest are scrolled
+
+
+class _Fields(QtWidgets.QScrollArea):
+    """(0.693) The fields of an automation: all of them where the column has the room; in a short one the first
+    FIELDS_SHOWN, the rest scrolled — the seven of «Gerar a estrutura automática» made a 740 px window grow."""
+
+    def __init__(self, host):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Maximum)
+        self.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        self.viewport().setAutoFillBackground(False)
+        host.setAutoFillBackground(False)
+        self.setWidget(host)
+
+    def _whole(self):
+        form = self.widget().layout()
+        width = self.viewport().width() if self.viewport().width() > 40 else 250
+        tall = form.heightForWidth(width) if form.hasHeightForWidth() else -1
+        return max(tall if tall > 0 else form.sizeHint().height(), 0)
+
+    def sizeHint(self):
+        return QtCore.QSize(120, self._whole())
+
+    def minimumSizeHint(self):
+        # (what the fields asked for before they were scrolled — their rows not wrapped —, so that no panel
+        # asks for more room than it did; wrapped in a narrow column, they are scrolled)
+        form = self.widget().layout()
+        least, rows = max(form.minimumSize().height(), 0), form.rowCount()
+        return QtCore.QSize(40, least if rows <= FIELDS_SHOWN else least * FIELDS_SHOWN // rows)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.updateGeometry()                       # (another width: long rows wrap into another height)
+
+    def eventFilter(self, watched, event):
+        # (its fields laid out again — others, or shown at last: the column is told, which a scroll area does not do)
+        if watched is self.widget() and event.type() == QtCore.QEvent.Type.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(watched, event)
+
+
 class AutomationPanel(QtWidgets.QDockWidget):
     def __init__(self, parent):
         super().__init__(t("auto.title"), parent)
@@ -568,7 +621,9 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.inputs = QtWidgets.QFormLayout(self.inputs_host)
         self.inputs.setContentsMargins(0, 0, 0, 0)
         self.inputs.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)
-        column.addWidget(self.inputs_host)
+        self.inputs_area = _Fields(self.inputs_host)        # (0.693: scrolled when they are many, in a short column)
+        self.inputs_area.setObjectName("automation_fields")
+        column.addWidget(self.inputs_area)
         self.where = QtWidgets.QLabel()
         self.where.setWordWrap(True)
         column.addWidget(self.where)
@@ -768,7 +823,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         while self.inputs.rowCount():
             self.inputs.removeRow(0)
         one = flow is not None
-        for w in (self.about_area, self.steps_label, self.inputs_host, self.where):
+        for w in (self.about_area, self.steps_label, self.inputs_area, self.where):
             w.setVisible(one)
         if self._alt is not None and self._alt[0] != key:   # (0.681: the arrows are of the automation that ran)
             self._show_alt_row(False)
@@ -800,7 +855,9 @@ class AutomationPanel(QtWidgets.QDockWidget):
             if prop.get("help"):                        # (0.686: a short title, what it takes in its tip)
                 widget.setToolTip(str(prop["help"]))
             self.inputs.addRow(str(title) + ":", widget)
-        self.inputs_host.setVisible(bool(self._editors))
+        self.inputs_area.setVisible(bool(self._editors))
+        self.inputs_area.verticalScrollBar().setValue(0)
+        self.inputs_area.updateGeometry()
         self._show_where()
         if wrong:
             self.result.setPlainText(t("auto.cannot", why="\n".join(wrong)))

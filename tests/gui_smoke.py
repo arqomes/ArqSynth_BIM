@@ -30234,7 +30234,14 @@ def automation_structure_part(panel):
     error) with the beam's span; «Verificar a continuidade vertical» says it starts on that beam; run again,
     nothing changes. Captured: 692_transicao_resultado.png, 692_transicao_3d.png (the frame alone),
     692_transicao_com_paredes.png, 692_transicao_viga.png (the beam chosen: its name in the properties),
-    692_transicao_continuidade.png."""
+    692_transicao_continuidade.png.
+
+    0.693 — the slabs: the same house has the floor of the upper storey — over all of the ground floor, its top at
+    the upper storey's level, a terrace where no storey is over it — and the roof's, each the program's own slab
+    15 cm thick, marked, out to the outer face of the façades' beams; «Lajes a fazer: Só as de piso» takes the
+    roof's away in one undo step and says so; back to «Todas», it is made again; the check: up to date. Captured:
+    693_lajes_3d.png (the frame and its slabs, the walls hidden), 693_lajes_por_baixo.png (from below: the slab on
+    its beams), 693_lajes_com_paredes.png, 693_lajes_planta_piso1.png, 693_lajes_so_de_piso.png."""
     from arqbim.ifc import catalog
     from arqbim.model import autostructure as structure_model
     from arqbim.model import bim as bim_actions
@@ -30301,6 +30308,7 @@ def automation_structure_part(panel):
     check("automacao_estrutura_gera",
           listed and trial_ok and ran is not None and ran.state == "done" and doc.undo_mark() == mark + 1
           and len(where(above)) == 6 and len(where(ground)) == 9 and down and marked and clear and len(beams) == 16
+          and len(pieces("IfcSlab")) == 2
           and "Proposta conceptual" in said and "Em falta:" in said and "Térreo: 9 pilar(es)" in said
           and structure_model.settings(doc)["state"] == "conceptual" and win.size() == size,
           "listada={} campos={} ensaio={} estado={} um_passo={} térreo={} piso1={} descem={} marcados={} "
@@ -30310,7 +30318,7 @@ def automation_structure_part(panel):
     # in 3D: the frame alone (the walls hidden), then with the walls
     win.open_view("3d", None)
     pump(500)
-    vp.set_hidden_elements(set(walls_691) | {door})
+    vp.set_hidden_elements(set(walls_691) | {door} | set(pieces("IfcSlab")))      # (the frame alone)
     vp.view_along(np.array((0.55, 0.75, -0.45)), center=(5.0, 3.0, 2.6), radius=9.5)
     pump(1200)
     shot("691_estrutura_3d.png")
@@ -30384,7 +30392,7 @@ def automation_structure_part(panel):
     foot = round(float(doc.ifc.column_box(born[0])[3]), 2) if born else None
     from arqbim.model import commands as registry_692
     data_692 = registry_692.run(doc, "doc.structure.check", {}).data or {}
-    vp.set_hidden_elements(set(walls_692) | {window})
+    vp.set_hidden_elements(set(walls_692) | {window} | set(pieces("IfcSlab")))
     vp.view_along(np.array((0.35, 0.85, -0.35)), center=(4.0, 2.0, 2.6), radius=6.0)
     pump(1200)
     shot("692_transicao_3d.png")
@@ -30392,7 +30400,7 @@ def automation_structure_part(panel):
     pump(900)
     shot("692_transicao_com_paredes.png")
     if transfer:
-        vp.set_hidden_elements(set(walls_692) | {window})
+        vp.set_hidden_elements(set(walls_692) | {window} | set(pieces("IfcSlab")))
         vp.set_selection({transfer[0]})
         pump(900)
         shot("692_transicao_viga.png")
@@ -30421,6 +30429,69 @@ def automation_structure_part(panel):
               getattr(ran, "state", None), len(transfer), len(born), south, free, over, foot,
               data_692.get("errors"), data_692.get("transfers"), doc.undo_mark() - mark, again[:120], stood[:260],
               said[:700]))
+    # (0.693) the slabs: the floor of the upper storey (over all of the ground floor) and the roof
+    def slabs_693():
+        found = [doc.ifc.slab_outline(g) for g in pieces("IfcSlab")]
+        return sorted((round(float(i["top"]), 2), round(float(i["area"]), 2), round(float(i["thickness"]), 2))
+                      for i in found)
+
+    first_slabs = slabs_693()
+    stamped = all(structure_model.stamp_of(doc.ifc, doc.ifc.by_guid(g)) is not None for g in pieces("IfcSlab"))
+    in_storey = [doc.get(g).storey == above for g in pieces("IfcSlab")]
+    hidden_693 = set(walls_692) | {window}
+    win.open_view("3d", None)
+    pump(500)
+    vp.set_hidden_elements(hidden_693)
+    vp.view_along(np.array((0.35, 0.85, -0.35)), center=(4.0, 2.0, 2.6), radius=6.0)
+    pump(1200)
+    shot("693_lajes_3d.png")
+    vp.view_along(np.array((0.35, 0.85, 0.32)), center=(4.0, 2.0, 2.2), radius=6.0)
+    pump(1200)
+    shot("693_lajes_por_baixo.png")
+    vp.set_hidden_elements(set())
+    vp.view_along(np.array((0.35, 0.85, -0.35)), center=(4.0, 2.0, 2.6), radius=6.0)
+    pump(1200)
+    shot("693_lajes_com_paredes.png")
+    win.open_view("plan", above)
+    pump(700)
+    vp.zoom_extents()
+    pump(500)
+    shot("693_lajes_planta_piso1.png")
+    win.open_view("3d", None)
+    pump(500)
+    panel.choose("native:gerar_estrutura")
+    pump(200)
+    editor = getattr(panel._editors.get("slabs"), "__self__", None)     # (the field «Lajes a fazer»: its list)
+    if editor is not None:
+        editor.setCurrentIndex(editor.findData("floors"))
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    said_floors, floors, steps_floors = panel.result.toPlainText(), slabs_693(), doc.undo_mark() - mark
+    shot("693_lajes_so_de_piso.png")
+    panel.choose("native:gerar_estrutura")
+    pump(200)
+    editor = getattr(panel._editors.get("slabs"), "__self__", None)
+    if editor is not None:
+        editor.setCurrentIndex(editor.findData("all"))
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(2500)
+    back = slabs_693()
+    panel.choose("native:verificar_estrutura")
+    pump(200)
+    QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+    pump(1500)
+    checked = panel.result.toPlainText()
+    check("automacao_estrutura_lajes",
+          first_slabs == [(2.8, 42.64, 0.15), (5.6, 21.84, 0.15)] and stamped and in_storey == [True, True]
+          and "e 2 laje(s) em 2 piso(s)" in said and "espessura do tipo" in said
+          and floors == [(2.8, 42.64, 0.15)] and steps_floors == 2 and "e 1 laje(s) em 2 piso(s)" in said_floors
+          and "lajes a fazer: só as de piso" in said_floors
+          and back == first_slabs and doc.undo_mark() == mark + 3 and "em dia com a arquitetura" in checked
+          and structure_model.settings(doc)["slabs"] == "all" and win.size() == size,
+          "lajes(topo,área,espessura)={} marcadas={} no_piso_1={} só_de_piso={} passos={} de_volta={} "
+          "passos_fim={} campo={} verificação={!r} dito={!r} dito_só_de_piso={!r}".format(
+              first_slabs, stamped, in_storey, floors, steps_floors, back, doc.undo_mark() - mark,
+              editor is not None, checked[:160], said[:500], said_floors[:500]))
     win.set_module("project")
     pump(300)
 

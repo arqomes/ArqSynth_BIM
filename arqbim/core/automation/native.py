@@ -120,10 +120,22 @@ _ST_BEAM = {"type": "string", "default": "", "maxLength": 60, "title": ("Viga (t
                      "projeto (de início, 20×50).",
                      "Key of a beam type of the catalogue or of the project (for instance «viga_20x40»). Empty: the "
                      "project's (20×50 to start with).")}
+_ST_SLAB = {"type": "string", "default": "", "maxLength": 60, "title": ("Laje (tipo)", "Slab (type)"),
+            "help": ("Chave de um tipo de laje do catálogo ou do projeto (por exemplo «laje_12»). Vazio: o do "
+                     "projeto (de início, 15 cm). A espessura é a do tipo: não é um dimensionamento.",
+                     "Key of a slab type of the catalogue or of the project (for instance «laje_12»). Empty: the "
+                     "project's (15 cm to start with). Its thickness is the type's: not a design.")}
+_ST_SLABS = {"type": "string", "enum": ["", "all", "floors", "none"], "default": "",
+             "title": ("Lajes a fazer", "Slabs to make"),
+             "labels": {"": ("As do projeto", "The project's"),
+                        "all": ("Todas (pisos e cobertura)", "All (floors and roof)"),
+                        "floors": ("Só as de piso", "The floors' only"),
+                        "none": ("Nenhuma", "None")}}
 _ST_INPUTS = {"intent": _ST_INTENT, "context": _ST_CONTEXT, "span": _ST_SPAN, "column": _ST_COLUMN,
-              "beam": _ST_BEAM}
+              "beam": _ST_BEAM, "slab": _ST_SLAB, "slabs": _ST_SLABS}
 _ST_PARAMS = {"intent": {"$input": "intent"}, "context": {"$input": "context"}, "span": {"$input": "span"},
-              "column": {"$input": "column"}, "beam": {"$input": "beam"}}
+              "column": {"$input": "column"}, "beam": {"$input": "beam"}, "slab": {"$input": "slab"},
+              "slabs": {"$input": "slabs"}}
 _ST_ZONE = {"type": "string", "enum": ["forbidden", "allowed", "auto"], "default": "forbidden",
             "title": ("Zona", "Zone"),
             "labels": {"forbidden": ("Fechar a pilares soltos", "Close to free columns"),
@@ -386,7 +398,9 @@ _FLOWS = (
       "ambiente fechado) pára e nasce numa viga de transição do piso de baixo — a viga da própria linha por cima "
       "da porta, ou uma viga de parede a parede com um pilar em cada ponta —, dita como aviso: a viga de transição "
       "tem de ser calculada pelo engenheiro (se não houver onde a pôr, é dito como erro); uma viga entre pilares "
-      "vizinhos de cada linha. Não altera paredes, portas, janelas nem "
+      "vizinhos de cada linha; e uma laje por cima de cada piso, até à face das vigas das fachadas, com a "
+      "espessura do tipo escolhido (onde já há uma laje sua, fica a sua; não se fazem aberturas de escadas nem a "
+      "laje do piso térreo). Não altera paredes, portas, janelas nem "
       "compartimentos. Correr outra vez regenera sem duplicar: o que colocou, moveu, mudou de secção ou trancou "
       "fica e o traçado contorna-o." + _ST_ABOUT[0],
       "Proposes the columns and beams of a framed structure for every storey together, from the walls: the "
@@ -396,8 +410,10 @@ _FLOWS = (
       "room that is told; where it may not stand (a door or a window, a way through, a closed room) it stops and "
       "starts on a transfer beam of the storey under it — the line's own beam over the door, or a beam from wall "
       "to wall with a column at each end —, said as a warning: a transfer beam is the engineer's to design (nowhere "
-      "to put one: said as an error); a beam between neighbouring columns of each line. No wall, door, window or "
-      "room is changed. Run "
+      "to put one: said as an error); a beam between neighbouring columns of each line; and a slab over each "
+      "storey, out to the face of the façades' beams, as thick as the type chosen (where a slab of yours is there, "
+      "yours stays; no stair opening is made, nor the ground floor's own slab). No wall, door, window or room is "
+      "changed. Run "
       "again it is made again without doubling: what you placed, moved, gave another section or locked stays and "
       "the layout goes round it." + _ST_ABOUT[1]),
      "structure", dict(_ST_INPUTS),

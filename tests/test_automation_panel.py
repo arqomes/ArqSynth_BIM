@@ -272,6 +272,22 @@ class Panel(unittest.TestCase):
         self.assertEqual(box.itemText(box.findData(key)), "Atelier (seu)")
 
     # ---- the panel's own manners
+    def test_many_fields_are_scrolled_in_a_short_column(self):
+        # (0.693) the seven fields of «Gerar a estrutura automática» ask for the room of five — the rest is scrolled:
+        # with all seven asked for, a 740 px window grew
+        panel = self.panel
+        panel.choose("native:gerar_estrutura")
+        APP.processEvents()
+        self.assertEqual(sorted(panel._editors), ["beam", "column", "context", "intent", "slab", "slabs", "span"])
+        area, form = panel.inputs_area, panel.inputs
+        whole = form.minimumSize().height()
+        self.assertGreater(whole, 0)
+        self.assertEqual(area.minimumSizeHint().height(), whole * 5 // 7)
+        self.assertGreaterEqual(area.sizeHint().height(), whole)               # (…and all of them where there is room)
+        panel.choose("native:mobilar")
+        APP.processEvents()
+        self.assertEqual(area.minimumSizeHint().height(), form.minimumSize().height())     # (five: all shown)
+
     def test_the_other_arrangements_of_a_room(self):
         # (0.681) a bedroom furnished: under the buttons, its room between two arrows; ▶ the next arrangement
         from arqbim.model import furnish

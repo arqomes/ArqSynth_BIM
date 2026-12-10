@@ -358,6 +358,66 @@ class Storeys(unittest.TestCase):
         self.assertNotIn((5.0, 3.0), places(out, 0))
 
 
+class Slabs(unittest.TestCase):
+    """(0.693) The slab over each storey."""
+
+    def test_one_slab_over_a_storey_out_to_the_beams_face(self):
+        out = lay.generate([storey(box(10.0, 8.0) + [bd.Wall("I", (5, 0), (5, 8), 0.20)])],
+                           st.strategy("equilibrio", "fiscalizado"))
+        self.assertEqual(len(out.slabs), 1)
+        slab = out.slabs[0]
+        self.assertEqual((slab.storey, slab.level, slab.roof, slab.holes), (0, 3.0, True, ()))
+        self.assertEqual(slab.outline, ((-0.1, -0.1), (10.1, -0.1), (10.1, 8.1), (-0.1, 8.1)))
+        self.assertAlmostEqual(slab.area, 10.2 * 8.2, places=2)
+        wider = lay.generate([storey(box(10.0, 8.0))], st.strategy("equilibrio", "fiscalizado"), edge=0.15)
+        self.assertEqual(wider.slabs[0].outline[0], (-0.15, -0.15))
+
+    def test_the_floor_of_each_storey_and_the_roof(self):
+        """The slab over the ground floor covers all of it — the part with no storey over it is a terrace —, its
+        top at the upper storey's level; the roof's covers the upper storey."""
+        ground, upper = box(10.0, 6.0) + [bd.Wall("I", (5, 0), (5, 6), 0.20)], box(5.0, 6.0, prefix="u")
+        both = [storey(ground, 0), storey(upper, 1)]
+        out = lay.generate(both, st.strategy("equilibrio", "fiscalizado"))
+        self.assertEqual([(s.storey, s.level, s.roof, s.outline[2]) for s in out.slabs],
+                         [(0, 3.0, False, (10.1, 6.1)), (1, 6.0, True, (5.1, 6.1))])
+        floors = lay.generate(both, st.strategy("equilibrio", "fiscalizado"), slabs="floors")
+        self.assertEqual([(s.storey, s.roof) for s in floors.slabs], [(0, False)])
+        none = lay.generate(both, st.strategy("equilibrio", "fiscalizado"), slabs="none")
+        self.assertEqual(none.slabs, [])
+        self.assertEqual(len(none.columns), len(out.columns))      # (the columns and beams are the same)
+
+    def test_an_l_shaped_storey_has_one_slab_with_six_corners(self):
+        walls = [bd.Wall("a", (0, 0), (8, 0), 0.20), bd.Wall("b", (8, 0), (8, 4), 0.20),
+                 bd.Wall("c", (8, 4), (4, 4), 0.20), bd.Wall("d", (4, 4), (4, 8), 0.20),
+                 bd.Wall("e", (4, 8), (0, 8), 0.20), bd.Wall("f", (0, 8), (0, 0), 0.20),
+                 bd.Wall("g", (4, 0), (4, 4), 0.20), bd.Wall("h", (0, 4), (4, 4), 0.20)]
+        first = None
+        for seed in range(4):
+            mixed = list(walls)
+            random.Random(seed).shuffle(mixed)
+            out = lay.generate([storey(mixed)], st.strategy("equilibrio", "fiscalizado"))
+            self.assertEqual(len(out.slabs), 1)
+            first = first or out.slabs[0].outline
+            self.assertEqual(out.slabs[0].outline, first)          # (the same, whatever the order of the walls)
+        self.assertEqual(first, ((-0.1, -0.1), (8.1, -0.1), (8.1, 4.1), (4.1, 4.1), (4.1, 8.1), (-0.1, 8.1)))
+
+    def test_a_storey_that_reaches_past_the_slab_under_it_is_said(self):
+        out = lay.generate([storey(box(6.0, 5.0), 0), storey(box(9.0, 5.0, prefix="u"), 1)],
+                           st.strategy("equilibrio", "fiscalizado"))
+        found = [c for c in out.conflicts if c.code == "overhang"]
+        self.assertEqual([(c.storey, c.level) for c in found], [(1, "warning")])
+        self.assertAlmostEqual(found[0].data["area"], (3.0 - 0.11) * 5.0, places=1)
+        self.assertEqual(out.slabs[0].outline[1], (6.1, -0.1))     # (the slab is not made longer)
+        plain = lay.generate([storey(box(6.0, 5.0), 0), storey(box(6.0, 5.0, prefix="u"), 1)],
+                             st.strategy("equilibrio", "fiscalizado"))
+        self.assertNotIn("overhang", codes(plain))
+
+    def test_no_slab_where_the_walls_close_nothing(self):
+        walls = [bd.Wall("a", (0, 0), (6, 0), 0.20), bd.Wall("b", (6, 0), (6, 4), 0.20)]
+        out = lay.generate([storey(walls)], st.strategy("equilibrio", "fiscalizado"))
+        self.assertEqual(out.slabs, [])
+
+
 class Continuity(unittest.TestCase):
     def test_columns_one_over_the_other(self):
         columns = [ct.Standing("a0", (0.0, 0.0), 0.0, 3.0), ct.Standing("a1", (0.0, 0.0), 3.0, 6.0),
