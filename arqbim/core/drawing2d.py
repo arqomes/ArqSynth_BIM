@@ -213,6 +213,9 @@ def clip_ring_to_rect(ring, rect):
         if len(out) < 3:
             return None
         pts = np.array(out)
+    area = float(np.dot(pts[:, 0], np.roll(pts[:, 1], -1)) - np.dot(pts[:, 1], np.roll(pts[:, 0], -1)))
+    if abs(area) < 1e-12:                   # (0.708: one past the rectangle that only touches its side — a line on it)
+        return None
     return pts
 
 

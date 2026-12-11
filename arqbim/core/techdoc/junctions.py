@@ -39,6 +39,9 @@ KINDS = {
     "floor_finish": ("pavimentos", 3),         # (0.705) a room's floor finish, at its wall
     "wall_finish": ("revestimentos", 3),       # (0.705) a wall covering that is not a paint, at its top edge
     "false_ceiling": ("tetos_falsos", 2),      # (0.705) a room's false ceiling, at its wall
+    "stair_flight": ("escadas", 2),            # (0.708) a stair's foot and first steps, cut along its first flight
+    "railing": ("guardas", 1),                 # (0.708) a guard: its height and its fixing (falls: critical)
+    "ramp": ("rampas", 2),                     # (0.708) a ramp's foot and slope, cut along it
 }
 COATING = 0.002                 # m: a wall finish this thin or thinner is a paint (no detail of its own)
 EXPOSURES = ("exterior", "interior", "humida", "terreno")
@@ -167,6 +170,66 @@ class Finish:
 
 
 @dataclass
+class Stair:
+    """(0.708) A stair: its foot (the middle of its first riser, at the floor), its first flight's way (plan), its
+    steps as the model has them."""
+    guid: str
+    name: str
+    storey: str
+    foot: tuple                 # (x, y, z)
+    direction: tuple            # (x, y), unit: up its first flight
+    risers: int
+    riser: float                # m
+    going: float                # m
+    waist: float                # m (0: none — a steel stair's treads on stringers)
+    width: float
+    form: str = "straight"
+    material: str = ""          # its material's key in the catalogue ("" not known)
+    steel: bool = False         # a steel stair (treads on stringers, no slab)
+    status: str = ""
+
+
+@dataclass
+class Ramp:
+    """(0.708) A straight ramp: its foot (the middle of its start, on the walking surface), its way, its sizes."""
+    guid: str
+    name: str
+    storey: str
+    start: tuple                # (x, y, z)
+    direction: tuple            # (x, y), unit: up the ramp
+    length: float
+    width: float
+    rise: float
+    thickness: float
+    material: str = ""
+    status: str = ""
+
+    @property
+    def slope(self):
+        return self.rise / self.length if self.length > 1e-9 else 0.0
+
+
+@dataclass
+class Railing:
+    """(0.708) A guard along a path (level, or sloping with a stair or a ramp), of a type."""
+    guid: str
+    name: str
+    storey: str
+    path: tuple                 # ((x, y, z), …) its foot, world
+    height: float
+    type_key: str = ""
+    type_name: str = ""
+    infill: str = ""            # core/railing_types.INFILLS
+    hand: bool = False          # it has a handrail beside it
+    materials: tuple = ()       # its parts' materials' keys
+    status: str = ""
+
+    @property
+    def length(self):
+        return sum(math.dist(a[:2], b[:2]) for a, b in zip(self.path, self.path[1:]))
+
+
+@dataclass
 class Model:
     walls: list = field(default_factory=list)
     openings: list = field(default_factory=list)
@@ -175,6 +238,9 @@ class Model:
     rooms: list = field(default_factory=list)
     lowest: float = 0.0         # the lowest storey's level
     finishes: list = field(default_factory=list)     # (0.705) [Finish]
+    stairs: list = field(default_factory=list)       # (0.708) [Stair]
+    ramps: list = field(default_factory=list)        # (0.708) [Ramp]
+    railings: list = field(default_factory=list)     # (0.708) [Railing]
 
 
 @dataclass
@@ -204,24 +270,14 @@ def mark_exterior(model):
     """Which walls are outside, by the geometry: per storey, the walls' bands (with the rooms) filled into the
     building's plan; a wall with a face looking out of it is outside. Where a storey's walls close nothing (a lone
     wall, a garden wall), the wall's own IsExternal stays. Changes the walls in place; returns how many changed."""
-    from shapely.ops import unary_union
     changed = 0
     by_storey = {}
     for w in model.walls:
         by_storey.setdefault(w.storey, []).append(w)
-    rooms = {}
-    for r in model.rooms:
-        if len(r.outline) >= 3:
-            p = Polygon(r.outline)
-            rooms.setdefault(r.storey, []).append(p if p.is_valid else p.buffer(0))
+    plans = building_plans(model)
     for storey, walls in by_storey.items():
-        bands = [w.band() for w in walls if w.length > 1e-6]
-        if not bands:
-            continue
-        joined = unary_union(bands + rooms.get(storey, []))
-        parts = getattr(joined, "geoms", [joined])
-        filled = unary_union([Polygon(p.exterior) for p in parts if hasattr(p, "exterior")])
-        if filled.area < 1.2 * sum(b.area for b in bands):     # (nothing enclosed: the walls' own flag stays)
+        filled = plans.get(storey)
+        if filled is None:                              # (nothing enclosed: the walls' own flag stays)
             continue
         for w in walls:
             n = _normal(w)
@@ -237,6 +293,36 @@ def mark_exterior(model):
                 w.external = outside
                 changed += 1
     return changed
+
+
+def building_plans(model):
+    """{storey: the building's plan on it} — its walls' bands with its rooms, filled; None for a storey whose walls
+    close nothing (a lone wall, a garden wall)."""
+    from shapely.ops import unary_union
+    walls, rooms = {}, {}
+    for w in model.walls:
+        if w.length > 1e-6:
+            walls.setdefault(w.storey, []).append(w.band())
+    for r in model.rooms:
+        if len(r.outline) >= 3:
+            p = Polygon(r.outline)
+            rooms.setdefault(r.storey, []).append(p if p.is_valid else p.buffer(0))
+    out = {}
+    for storey, bands in walls.items():
+        joined = unary_union(bands + rooms.get(storey, []))
+        parts = getattr(joined, "geoms", [joined])
+        filled = unary_union([Polygon(p.exterior) for p in parts if hasattr(p, "exterior")])
+        out[storey] = filled if filled.area >= 1.2 * sum(b.area for b in bands) else None
+    return out
+
+
+def exposure_at(plans, storey, point):
+    """(0.708) "exterior" where a point (plan) is out of its storey's building (plans: building_plans), else
+    "interior" (and where the storey's walls close nothing: not known, read as inside)."""
+    plan = plans.get(storey)
+    if plan is None:
+        return "interior"
+    return "interior" if plan.buffer(0.01).contains(Point(point[0], point[1])) else "exterior"
 
 
 # ---------------------------------------------------------------- signature (§28)
@@ -536,10 +622,109 @@ def _finishes(model):
     return out
 
 
+def _slab_under(model, point, z, near=0.12):
+    """The floor slab whose top is at z (within `near`) under a point (plan); None if none."""
+    p = Point(point[0], point[1])
+    found = [s for s in model.slabs if not s.roof and abs(s.top - z) <= near and s.plan().buffer(0.05).contains(p)]
+    return min(found, key=lambda s: abs(s.top - z)) if found else None
+
+
+def _stairs(model, plans):
+    """(0.708) A stair's foot and first steps: cut along its first flight, through its middle; the slab it starts on
+    with it. Two stairs of the same steps (riser, going, waist, material) are one detail."""
+    out = []
+    for s in model.stairs:
+        d = s.direction
+        mid = (s.foot[0] + d[0] * s.going * s.risers / 2.0, s.foot[1] + d[1] * s.going * s.risers / 2.0)
+        slab = _slab_under(model, s.foot[:2], s.foot[2]) or _slab_under(model, (s.foot[0] - d[0] * 0.3,
+                                                                                 s.foot[1] - d[1] * 0.3), s.foot[2])
+        data = {"stair": "steel" if s.steel else "slab", "material": s.material,
+                "riser": round(s.riser * 1000.0), "going": round(s.going * 1000.0),
+                "waist": round(s.waist * 1000.0), "form": s.form, "width": round(s.width * 100.0),
+                "length": s.risers}             # (how many risers: not in the signature)
+        layers = (Layer(s.material, s.material, s.waist, "structure"),)
+        out.append(_make("stair_flight", (s.guid,) + ((slab.guid,) if slab is not None else ()), s.storey, s.foot,
+                         (-d[0], -d[1]), exposure_at(plans, s.storey, mid), data, layers))
+    return out
+
+
+def _ramps(model, plans):
+    """(0.708) A ramp's foot and slope: cut along it, through its middle; the slab it starts on with it. Ramps of
+    the same slope (to 0,1 %), thickness and material are one detail."""
+    out = []
+    for r in model.ramps:
+        d = r.direction
+        mid = (r.start[0] + d[0] * r.length / 2.0, r.start[1] + d[1] * r.length / 2.0)
+        slab = _slab_under(model, (r.start[0] - d[0] * 0.3, r.start[1] - d[1] * 0.3), r.start[2])
+        data = {"slope": round(r.slope * 1000.0) / 10.0, "thickness": round(r.thickness * 1000.0),
+                "material": r.material, "width": round(r.width * 100.0), "length": round(r.length * 100.0)}
+        layers = (Layer(r.material, r.material, r.thickness, "structure"),)
+        out.append(_make("ramp", (r.guid,) + ((slab.guid,) if slab is not None else ()), r.storey, r.start,
+                         (-d[0], -d[1]), exposure_at(plans, r.storey, mid), data, layers))
+    return out
+
+
+def _on_ramp(model, point, z):
+    for r in model.ramps:
+        d = r.direction
+        rx, ry = point[0] - r.start[0], point[1] - r.start[1]
+        s, q = rx * d[0] + ry * d[1], -rx * d[1] + ry * d[0]
+        if -0.05 <= s <= r.length + 0.05 and abs(q) <= r.width / 2.0 + 0.3 \
+                and abs(z - (r.start[2] + r.slope * min(max(s, 0.0), r.length))) < 0.3:
+            return r
+    return None
+
+
+def _on_stair(model, point, z):
+    for s in model.stairs:
+        d = s.direction
+        rx, ry = point[0] - s.foot[0], point[1] - s.foot[1]
+        along, q = rx * d[0] + ry * d[1], -rx * d[1] + ry * d[0]
+        run = s.going * s.risers
+        if -0.4 <= along <= run + 0.4 and abs(q) <= s.width / 2.0 + 0.3 \
+                and s.foot[2] - 0.3 <= z <= s.foot[2] + s.riser * s.risers + 0.3:
+            return s
+    return None
+
+
+def _railings(model, plans):
+    """(0.708) A guard, cut across its longest stretch, at its middle: what it stands on (a slab, a stair, a ramp —
+    its support with it), its height and its type. Guards of the same type, height and support are one detail."""
+    out = []
+    for g in model.railings:
+        if len(g.path) < 2:
+            continue
+        a, b = max(zip(g.path, g.path[1:]), key=lambda ab: math.dist(ab[0][:2], ab[1][:2]))
+        size = math.dist(a[:2], b[:2])
+        if size < 1e-3:
+            continue
+        d = ((b[0] - a[0]) / size, (b[1] - a[1]) / size)
+        mid = tuple((a[k] + b[k]) / 2.0 for k in range(3))
+        support, on = None, "laje"
+        ramp = _on_ramp(model, mid[:2], mid[2])
+        stair = _on_stair(model, mid[:2], mid[2]) if ramp is None else None
+        if ramp is not None:
+            support, on = ramp.guid, "rampa"
+        elif stair is not None and abs(b[2] - a[2]) > 0.05:
+            support, on = stair.guid, "escada"
+        else:
+            slab = _slab_under(model, mid[:2], mid[2], 0.2)
+            support = slab.guid if slab is not None else None
+        data = {"railing_type": g.type_key, "infill": g.infill, "height": round(g.height * 100.0), "on": on,
+                "hand": bool(g.hand), "length": round(g.length * 100.0)}
+        layers = tuple(Layer(m, m, 0.0) for m in g.materials)
+        out.append(_make("railing", (g.guid,) + ((support,) if support else ()), g.storey, mid, (-d[1], d[0]),
+                         exposure_at(plans, g.storey, mid), data, layers))
+    return out
+
+
 def find(model):
     """Every junction of the model, in a fixed order (kind, then place)."""
     out = (_wall_types(model) + _wall_wall(model) + _wall_columns(model) + _wall_slabs(model) + _wall_ground(model)
            + _openings(model) + _wet(model) + _finishes(model))
+    if model.stairs or model.ramps or model.railings:   # (0.708)
+        plans = building_plans(model)
+        out += _stairs(model, plans) + _ramps(model, plans) + _railings(model, plans)
     order = list(KINDS)
     out.sort(key=lambda j: (order.index(j.kind), j.storey, j.where, j.elements))
     return out

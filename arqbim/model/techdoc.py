@@ -267,6 +267,109 @@ def _laid_finishes(doc, rooms):
     return out
 
 
+def _plan_frame(doc, element):
+    """(origin (x, y, z), x axis in plan (unit)) of an element's placement; None if not read."""
+    import numpy as np
+    try:
+        m = doc.ifc._placement_si(element)
+    except Exception:                                   # noqa: BLE001
+        return None
+    x = np.array((float(m[0, 0]), float(m[1, 0])))
+    size = float(np.linalg.norm(x))
+    if size < 1e-9:
+        return None
+    return m, tuple(float(c) for c in m[:3, 3]), tuple(float(c) for c in x / size)
+
+
+def _stairs(doc):
+    """(0.708) [junctions.Stair] — the stairs the program made (of a slab, or steel ones on stringers): each one's
+    foot and first flight's way from its placement and its own layout."""
+    import numpy as np
+    from ..core import stairs as core_stairs
+    out = []
+    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+        if not obj.is_bim or obj.ifc_class != "IfcStair":
+            continue
+        kind = doc.ifc.kind_of(obj.id)
+        element = doc.ifc.by_guid(obj.id)
+        frame = _plan_frame(doc, element) if element is not None else None
+        if kind not in ("stair", "steel_stair") or frame is None:
+            continue
+        m, foot, d = frame
+        try:
+            if kind == "stair":
+                p = doc.ifc.stair_params(obj.id)
+                rise, width, going, waist, form = p["rise"], p["width"], p["going"], p["waist"], p["form"]
+                spec = p.get("spec")
+                material = spec.layers[0][0] if spec is not None and spec.layers else ""
+            else:
+                p = doc.ifc._params(element)
+                rise, width, going = float(p["Desnivel"]), float(p["Largura"]), float(p["Cobertor"])
+                waist, form = 0.0, "straight"
+                names = doc.ifc.material_names(obj.id)
+                material = _material(names[0])[0] if names else ""
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        n, h = core_stairs.risers(rise)
+        if kind == "stair" and form != "spiral":        # (its first flight, in its own frame)
+            first = next((pc for pc in core_stairs.layout(form, rise, width, going, p["turn"]) if pc[0] == "flight"),
+                         None)
+            if first is not None:
+                _k, (ox, oy), (dx, dy), n, h, z0 = first
+                world = m @ np.array((ox, oy, z0, 1.0))
+                foot = tuple(float(c) for c in world[:3])
+                way = m[:3, :3] @ np.array((dx, dy, 0.0))
+                size = float(np.linalg.norm(way[:2])) or 1.0
+                d = (float(way[0] / size), float(way[1] / size))
+        out.append(jn.Stair(obj.id, obj.name or "", obj.storey or "", foot, d, int(n), float(h), float(going),
+                            float(waist), float(width), form, material, kind == "steel_stair", _status(doc, obj.id)))
+    return out
+
+
+def _ramps(doc):
+    """(0.708) [junctions.Ramp] — the ramps the program made."""
+    out = []
+    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+        if not obj.is_bim or obj.ifc_class != "IfcRamp" or doc.ifc.kind_of(obj.id) != "ramp":
+            continue
+        try:
+            start, end, width, rise, thickness = doc.ifc.ramp_params(obj.id)
+            spec = doc.ifc.ramp_spec(obj.id)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        dx, dy = float(end[0] - start[0]), float(end[1] - start[1])
+        length = (dx * dx + dy * dy) ** 0.5
+        if length < 1e-6:
+            continue
+        material = spec.layers[0][0] if spec is not None and spec.layers else ""
+        out.append(jn.Ramp(obj.id, obj.name or "", obj.storey or "", tuple(float(c) for c in start),
+                           (dx / length, dy / length), length, float(width), float(rise), float(thickness), material,
+                           _status(doc, obj.id)))
+    return out
+
+
+def _railings(doc):
+    """(0.708) [junctions.Railing] — the guards the program made, each with its type."""
+    out = []
+    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+        if not obj.is_bim or obj.ifc_class != "IfcRailing" or doc.ifc.kind_of(obj.id) != "railing":
+            continue
+        try:
+            p = doc.ifc.railing_params(obj.id)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        rt = p["rtype"]
+        path = [tuple(float(c) for c in q) for q in p["path"]]
+        if p["closed"] and path:
+            path.append(path[0])
+        materials = [rt.top_mat if rt.top != "none" else "", rt.post_mat if rt.has_posts else "",
+                     rt.infill_mat if rt.infill != "none" else "", rt.hand_mat if rt.hand else ""]
+        out.append(jn.Railing(obj.id, obj.name or "", obj.storey or "", tuple(path), float(p["height"]), p["type"],
+                              rt.label(), rt.infill, bool(rt.hand), tuple(dict.fromkeys(m for m in materials if m)),
+                              _status(doc, obj.id)))
+    return out
+
+
 class Reading:
     """The model as AutoDetails and AutoSpecification read it, at one revision."""
 
@@ -278,8 +381,10 @@ class Reading:
         self.columns = _columns(doc)
         self.rooms, self.facts = _rooms(doc)
         self.finishes = _laid_finishes(doc, self.rooms)
+        self.stairs, self.ramps, self.railings = _stairs(doc), _ramps(doc), _railings(doc)     # (0.708)
         self.model = jn.Model(self.walls, self.openings, self.slabs, self.columns, self.rooms,
-                              self.storeys[0][2] if self.storeys else 0.0, self.finishes)
+                              self.storeys[0][2] if self.storeys else 0.0, self.finishes, self.stairs, self.ramps,
+                              self.railings)
         jn.mark_exterior(self.model)
         self.junctions = jn.find(self.model)
         self.groups = jn.group(self.junctions)
@@ -590,6 +695,15 @@ def compose(doc, key, lang="pt", lib=None, reading=None):
 # ---------------------------------------------------------------- (0.706) the specification book's articles
 
 CADERNO = "caderno_encargos"
+NO_MAPS = ("betao_armado", "lsf", "wood_frame", "escadas", "guardas", "rampas")   # (works no map of the project lists)
+
+
+def _material_name(key, lang="pt"):
+    """A catalogue material's name ("" none known)."""
+    spec = catalog.MATERIALS.get(key) if key else None
+    if spec is None:
+        return ""
+    return spec.name_pt if lang == "pt" else getattr(spec, "name_en", "") or spec.name_pt
 
 
 def _wall_area(w):
@@ -685,6 +799,18 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
         if r.use in jn.WET_USES:
             put("impermeabilizacao_zona_humida", _area([r.outline]), "wet_floor",
                 (r.name or vuses.label(r.use, lang),), guid=r.guid)
+    for s in getattr(reading, "stairs", ()):           # (0.708) stairs, guards, ramps
+        if s.status != "DEMOLISH":
+            put("escadas", 1.0, "count", (s.name or t("techdoc.spec.stairs"),), (_material_name(s.material, lang),),
+                s.guid)
+    for g in getattr(reading, "railings", ()):
+        if g.status != "DEMOLISH":
+            put("guardas", g.length, "railing_length", (g.name or t("techdoc.spec.railings"),), (g.type_name,),
+                g.guid)
+    for r in getattr(reading, "ramps", ()):
+        if r.status != "DEMOLISH":
+            put("rampas", r.length * r.width, "ramp_plan", (r.name or t("techdoc.spec.ramps"),),
+                (_material_name(r.material, lang),), r.guid)
     entries = _register_of_specs(doc, lib, reading)
 
     def draws(spec, a, entry):
@@ -705,8 +831,7 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
             "where": where[:MOST_PLACES] + (["…"] if len(where) > MOST_PLACES else []),
             "products": a["products"][:MOST_PLACES],
             "details": [d for d in entries if draws(spec, a, d)],
-            "maps": [m for m in maps.get(spec.chapter, ()) if m] if key not in ("betao_armado", "lsf", "wood_frame")
-            else []})
+            "maps": [m for m in maps.get(spec.chapter, ()) if m] if key not in NO_MAPS else []})
     articles.sort(key=lambda a: (a["chapter"], a["code"]))
     return {"_articles": [dict(a, details=[d[:2] for d in a["details"]]) for a in articles],
             # (what the book was made from, for its fingerprint: a quantity, a place or a detail changed — out of date)

@@ -35,6 +35,9 @@ DRAWABLE = {                    # junction kind -> the components it knows where
     "floor_finish": ("junta_periferica",),               # (0.705)
     "wall_finish": ("remate_superior",),
     "false_ceiling": ("suspensao", "perfil_perimetral"),
+    "stair_flight": ("revestimento_degraus", "ligacao_laje"),             # (0.708)
+    "railing": ("fixacao_guarda",),
+    "ramp": ("revestimento_rampa", "remate_arranque"),
 }
 
 
@@ -49,9 +52,11 @@ class Cut:
     side; `rect` what is kept of the cut."""
 
     def __init__(self, kind, rect, wall=None, layers=(), frame=None, slab=None, roof=None, others=(), out=None,
-                 room=None, half=0.15, finish=None):
+                 room=None, half=0.15, finish=None, main=None, data=None):
         empty = Polygon()
         self.finish = finish if finish is not None else empty  # (0.705) the floor's, wall's or ceiling's finish cut
+        self.main = main if main is not None else empty         # (0.708) the stair's, ramp's or guard's own cut
+        self.data = dict(data or {})                            #  and its junction's facts (risers, slope…)
         self.kind, self.rect = kind, rect
         self.wall = wall if wall is not None else empty
         self.layers = list(layers)
@@ -218,7 +223,12 @@ def _slab_edge(cut):
 def _tie(cut):
     if cut.wall.is_empty or not cut.others:
         return None
-    touch = cut.wall.buffer(0.004).intersection(unary_union(cut.others).buffer(0.004))
+    return _tie_between(cut.wall, unary_union(cut.others))
+
+
+def _tie_between(a_region, b_region):
+    """A zigzag along where two regions meet; None where they do not."""
+    touch = a_region.buffer(0.004).intersection(b_region.buffer(0.004))
     if touch.is_empty or touch.area < 1e-7:
         return None
     ring = np.array(touch.minimum_rotated_rectangle.exterior.coords)[:4]
@@ -395,6 +405,84 @@ def _ceiling_parts(cut, wanted):
     return out
 
 
+def _near(points, g, most=0.05):
+    """Whether a scheme drawn from the junction's facts lies on what the model cut (else it is not drawn)."""
+    return not g.is_empty and LineString([tuple(p) for p in points]).distance(g) <= most
+
+
+def _treads_finish(cut):
+    """(0.708) The steps' finish: a line just over the treads and in front of the risers, from the facts of the
+    stair (its foot at (0, 0), up to the right) — only on a stair whose steps are a slab's (not a steel one's)."""
+    if cut.main.is_empty or cut.data.get("stair") != "slab":
+        return None
+    h = float(cut.data.get("riser") or 0) / 1000.0
+    g = float(cut.data.get("going") or 0) / 1000.0
+    if h <= 0 or g <= 0:
+        return None
+    e = 0.015
+    end = cut.rect[2]
+    points = [(-e, 0.0)]
+    k = 0
+    while k * g - e < end and k < 40:
+        points += [(k * g - e, (k + 1) * h + e), ((k + 1) * g - e, (k + 1) * h + e)]
+        k += 1
+    if not _near(points[:4], cut.main):
+        return None
+    return [_line(points, 0.5)], _piece(points)
+
+
+def _stair_foot(cut):
+    """(0.708) The stair's foot on the slab: a zigzag where the two meet."""
+    if cut.main.is_empty or cut.slab.is_empty:
+        return None
+    return _tie_between(cut.main, cut.slab)
+
+
+def _guard_fixing(cut):
+    """(0.708) A guard's fixing: a base plate under its lowest part and two anchors into what it stands on (dashed,
+    never sized)."""
+    if cut.main.is_empty:
+        return None
+    support = unary_union([g for g in [cut.slab] + cut.others if not g.is_empty])
+    x0, y0, x1, _y1 = cut.main.bounds
+    c = (x0 + x1) / 2.0
+    if support.is_empty:
+        return None
+    # (its top under the guard: where the guard's foot is — on a stair's step it is not at the path's level)
+    under = support.intersection(box(c - 0.03, y0 - 0.25, c + 0.03, y0 + 0.15))
+    if under.is_empty:
+        return None
+    top = under.bounds[3]
+    lines = [_line(((c - 0.05, top + 0.003), (c + 0.05, top + 0.003)), HEAVY)]
+    pieces = [_piece(((c - 0.05, top + 0.003), (c + 0.05, top + 0.003)), 0.004)]
+    for dx in (-0.025, 0.025):
+        points = ((c + dx, top), (c + dx, top - 0.10))
+        lines.append(_line(points, 0.35, "hidden"))
+        pieces.append(_piece(points, 0.004))
+    return lines, unary_union(pieces)
+
+
+def _ramp_finish(cut):
+    """(0.708) The ramp's non-slip finish: a heavy dashed line just over its surface, at its slope."""
+    if cut.main.is_empty:
+        return None
+    slope = float(cut.data.get("slope") or 0.0) / 100.0
+    e = 0.012
+    end = cut.rect[2]
+    points = ((0.0, e), (end, end * slope + e))
+    if not _near(points, cut.main):
+        return None
+    return [_line(points, HEAVY, "dashed")], _piece(points)
+
+
+def _ramp_start(cut):
+    """(0.708) The trim at the ramp's foot: a short mark where it meets the floor."""
+    if cut.main.is_empty or not _near(((0.0, -0.01), (0.0, 0.01)), cut.main, 0.03):
+        return None
+    strip = box(-0.005, -0.03, 0.005, 0.012)
+    return _region(strip, "solid"), strip.buffer(0.002)
+
+
 def draw(cut, keys):
     """{key: (annotations, piece)} of the components `keys` that can be placed in this cut."""
     wanted = [k for k in keys if drawable(cut.kind, k)]
@@ -408,7 +496,9 @@ def draw(cut, keys):
     else:
         one = {"selagem": _seal, "fixacao": _fixing, "verga": _lintel, "peitoril": _sill, "soleira": _threshold,
                "ponte_termica": _slab_edge, "ligacao": _tie, "caleira": _gutter, "corte_capilaridade": _damp_course,
-               "junta_periferica": _joint, "remate_superior": _top_trim}
+               "junta_periferica": _joint, "remate_superior": _top_trim,
+               "revestimento_degraus": _treads_finish, "ligacao_laje": _stair_foot,      # (0.708)
+               "fixacao_guarda": _guard_fixing, "revestimento_rampa": _ramp_finish, "remate_arranque": _ramp_start}
         for key in wanted:
             fn = one.get(key)
             made = fn(cut) if fn is not None else None

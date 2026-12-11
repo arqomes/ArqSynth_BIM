@@ -407,6 +407,54 @@ TEMPLATES = {d.key: d for d in (
                                   "Só se houver instalações no plenum a visitar.")), (5, 10),
                    ("Sistema de teto falso (do fabricante).", "Altura do plenum e o que passa nele.",
                     "Alçapões de visita, se precisos."), (), ("10",)),
+    # (0.708) stairs, guards and ramps — their steps, slope and height as the model has them; what the program does
+    #  not choose (finishes, nosings, fixings) a scheme, «por definir»
+    DetailTemplate("escada", "DET-ARQ-ESC", "Escada — arranque e degraus", "Stair — foot and steps", "escadas",
+                   "Corte vertical pelo eixo do primeiro lanço: o arranque na laje e os primeiros degraus, com o "
+                   "espelho, o cobertor e a laje da escada tal como estão no modelo.",
+                   ("stair_flight",), "vertical", None, (
+                       Param("riser", "number", "model", "Altura do espelho"),
+                       Param("going", "number", "model", "Cobertor"),
+                       Param("waist", "number", "model", "Espessura da laje da escada"),
+                       Param("material", "material", "model", "Material da escada"),
+                       Param("tread_finish", "material", "user", "Revestimento dos degraus")),
+                   (RuleComponent("revestimento_degraus", "Revestimento dos degraus (cobertor e espelho)",
+                                  "Tread and riser finish", "Material, espessura e focinho por definir."),
+                    RuleComponent("ligacao_laje", "Arranque da escada na laje", "Stair foot on the slab",
+                                  "Solução segundo o projeto de estruturas."),
+                    RuleComponent("focinho", "Focinho antiderrapante", "Non-slip nosing",
+                                  "Só se exigido pelo revestimento escolhido ou pelas regras aplicáveis ao projeto.")),
+                   (20, 10),
+                   ("Revestimento do cobertor e do espelho, e o focinho.",
+                    "Arranque e chegada da escada (projeto de estruturas).",
+                    "Guardas e corrimãos: ver o pormenor da guarda."), ("escadas",), ("05",)),
+    DetailTemplate("guarda", "DET-ARQ-GUA", "Guarda — altura e fixação ao suporte", "Guard — height and fixing",
+                   "guardas", "Corte vertical transversal à guarda: os seus elementos tal como estão no modelo, a sua "
+                   "altura e a fixação ao suporte (laje, escada ou rampa).", ("railing",), "vertical", None, (
+                       Param("height", "number", "model", "Altura da guarda"),
+                       Param("railing_type", "element", "model", "Tipo de guarda"),
+                       Param("fixing", "material", "user", "Fixação ao suporte")),
+                   (RuleComponent("fixacao_guarda", "Fixação da guarda ao suporte", "Guard fixing",
+                                  "Tipo, número e afastamento segundo o fabricante e o cálculo da guarda."),
+                    RuleComponent("remate_base", "Remate da base no revestimento", "Base trim at the finish",
+                                  "Segundo o revestimento escolhido.")), (10, 5),
+                   ("Altura e aberturas segundo as regras aplicáveis ao projeto.",
+                    "Resistência da guarda e da fixação (cálculo ou ensaio).",
+                    "Material e acabamento dos seus elementos."), ("guardas",), ("12",)),
+    DetailTemplate("rampa", "DET-ARQ-RAM", "Rampa — arranque e revestimento", "Ramp — foot and finish", "rampas",
+                   "Corte vertical pelo eixo da rampa: o arranque no pavimento, a inclinação e a laje da rampa tal "
+                   "como estão no modelo.", ("ramp",), "vertical", None, (
+                       Param("slope", "number", "model", "Inclinação"),
+                       Param("thickness", "number", "model", "Espessura da laje da rampa"),
+                       Param("ramp_finish", "material", "user", "Revestimento da rampa")),
+                   (RuleComponent("revestimento_rampa", "Revestimento antiderrapante da rampa", "Non-slip ramp finish",
+                                  "Material e espessura por definir."),
+                    RuleComponent("remate_arranque", "Remate no arranque da rampa", "Trim at the ramp's foot",
+                                  "Junta com o pavimento por definir."),
+                    RuleComponent("drenagem", "Drenagem no pé da rampa", "Drainage at the ramp's foot",
+                                  "Só numa rampa exterior, se prevista no projeto.")), (20, 10),
+                   ("Inclinação, patamares e largura segundo as regras aplicáveis ao projeto.",
+                    "Revestimento antiderrapante.", "Guardas e corrimãos, se exigidos."), ("rampas",), ("05",)),
 )}
 
 
@@ -580,6 +628,24 @@ SPECS = {s.key: s for s in (
     _spec("rodape", "ESP-PAV-005", "Rodapés", "pavimentos", "14", "m",
           work="Rodapés nos compartimentos indicados no mapa de acabamentos.",
           materials="Conforme as fichas técnicas dos produtos escolhidos.", measurement=_MEASURE_LENGTH),
+    # (0.708) stairs, guards and ramps
+    _spec("escadas", "ESP-ESC-001", "Escadas", "escadas", "05", "un",
+          work="Execução das escadas indicadas nas peças desenhadas, com os degraus (espelho e cobertor) do modelo.",
+          materials="Estrutura segundo o projeto de estruturas ou o sistema escolhido (escadas metálicas ou de "
+                    "madeira); revestimento dos degraus conforme as fichas técnicas dos produtos escolhidos.",
+          method="Segundo o projeto de estruturas e o pormenor respetivo.", measurement=_MEASURE_UNIT),
+    _spec("guardas", "ESP-GUA-001", "Guardas e corrimãos", "guardas", "12", "m",
+          work="Fornecimento e montagem das guardas e corrimãos indicados nas peças desenhadas, com a altura do "
+               "modelo.",
+          materials="Perfis, enchimento, fixações e acabamentos conforme o tipo de guarda e as fichas técnicas dos "
+                    "produtos escolhidos.",
+          method="Fixação ao suporte segundo o pormenor respetivo e as instruções do fabricante.",
+          measurement=_MEASURE_LENGTH),
+    _spec("rampas", "ESP-RAM-001", "Rampas", "rampas", "05", "m2",
+          work="Execução das rampas indicadas nas peças desenhadas, com a inclinação do modelo.",
+          materials="Laje da rampa segundo o projeto de estruturas; revestimento antiderrapante conforme as fichas "
+                    "técnicas dos produtos escolhidos.",
+          method="Segundo o projeto de estruturas e o pormenor respetivo.", measurement=_MEASURE_AREA),
 )}
 # (0.706) the article of a finish AutoFinishing laid: (role, its family) → SPECS' key; a finish's own key first
 FINISH_SPECS = {"pintura_branca": "pintura", "reboco_pintado": "reboco", "etics": "etics",

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.708.0 — 2026-12-11
+
+- **Escadas, guardas e rampas na lista de pormenores.** Cada escada dá o pormenor do arranque e dos primeiros
+  degraus; cada guarda, o da sua altura e da fixação ao suporte (laje, escada ou rampa); cada rampa, o do
+  arranque e do revestimento. As que são iguais ficam num só pormenor. As guardas contam como encontros
+  críticos (quedas): aparecem logo no licenciamento.
+- O desenho mostra as medidas que o modelo tem (espelho, cobertor, altura da guarda, inclinação da rampa). O que
+  o programa não escolhe (revestimento dos degraus, fixação, revestimento antiderrapante) fica em esquema, sem
+  medidas, por especificar.
+- O caderno de encargos ganha os artigos «Escadas», «Guardas e corrimãos» e «Rampas», medidos no modelo e
+  ligados aos seus pormenores.
+- Corrigido: em alguns pormenores aparecia uma linha solta na borda do desenho.
+
 ## 0.707.0 — 2026-12-11
 
 - **Pormenores e caderno de encargos ligados nos dois sentidos.** Cada pormenor diz, nas notas, que artigos do

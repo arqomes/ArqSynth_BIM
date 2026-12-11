@@ -41,7 +41,8 @@ PAD = 10.0                      # mm round the cut: the string of thicknesses
 NEAR = 2.0                      # m: what is farther than this from the place is not drawn
 STATES_DRAWN = ("conceptual", "gerado", "incompleto", "em_revisao", "revisto", "aprovado", "emitido")
 NAMED = ("IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcColumn", "IfcBeam", "IfcCovering",
-         "IfcDoor", "IfcWindow", "IfcPlate", "IfcMember", "IfcFooting", "IfcStair", "IfcRailing")   # (labelled when cut)
+         "IfcDoor", "IfcWindow", "IfcPlate", "IfcMember", "IfcFooting", "IfcStair", "IfcRailing",
+         "IfcRamp")             # (labelled when cut)
 
 
 def _paper(mm, scale):
@@ -180,6 +181,16 @@ def rect_of(reading, junction, section):
     if kind == "false_ceiling":                         # (…the ceiling at the wall, up to what is over it)
         plenum = float(junction.data.get("plenum") or 30) / 100.0
         return (-(t2 + 0.6), -0.2, t2 + 0.6, min(0.8, max(0.25, plenum + 0.15)))
+    if kind == "stair_flight":                          # (0.708: the foot, the first four steps)
+        going = float(junction.data.get("going") or 280) / 1000.0
+        riser = float(junction.data.get("riser") or 175) / 1000.0
+        return (-0.5, -0.4, min(1.4, 4.0 * going) + 0.1, min(1.1, 5.0 * riser) + 0.1)
+    if kind == "ramp":                                  # (…its foot and the first 1,6 m)
+        slope = float(junction.data.get("slope") or 8.0) / 100.0
+        return (-0.6, -0.4, 1.6, max(0.35, 1.6 * slope + 0.25))
+    if kind == "railing":                               # (…across it, from its support to over its top)
+        high = float(junction.data.get("height") or 100) / 100.0
+        return (-0.35, -0.35, 0.35, min(1.6, high + 0.12))
     return (-(t2 + 0.1), -0.3, t2 + 0.1, 0.3)           # (a window's head and sill, a door's threshold)
 
 
@@ -413,6 +424,34 @@ def _place_chain(drawing, chain, rect, scale):
         drawing.dims.append((p1, p2, l1, l2, _cm(size), None, {"chain": "layers"}))
 
 
+def _place_facts(drawing, cut, scale):
+    """(0.708) The model's own sizes of a stair, a guard, a ramp on its detail (cm, as the layers'): the first step's
+    riser and going, the guard's height over its foot, the ramp's slope — read from the model, never chosen here."""
+    data, off = cut.data, _paper(6.0, scale)
+    if cut.main.is_empty:
+        return
+    if cut.kind == "stair_flight" and data.get("stair") == "slab":
+        h, g = float(data.get("riser") or 0) / 1000.0, float(data.get("going") or 0) / 1000.0
+        if h > 0 and g > 0:
+            drawing.dims.append((np.array((0.0, 0.0)), np.array((0.0, h)), np.array((-off, 0.0)),
+                                 np.array((-off, h)), _cm(h), None, {"chain": "model-riser"}))
+            drawing.dims.append((np.array((0.0, h)), np.array((g, h)), np.array((0.0, h + off)),
+                                 np.array((g, h + off)), _cm(g), None, {"chain": "model-going"}))
+    elif cut.kind == "railing":
+        high = float(data.get("height") or 0) / 100.0
+        x = cut.main.bounds[2]
+        if high > 0 and x + off * 1.5 < cut.rect[2]:
+            drawing.dims.append((np.array((x, 0.0)), np.array((x, high)), np.array((x + off, 0.0)),
+                                 np.array((x + off, high)), _cm(high), None, {"chain": "model-height"}))
+    elif cut.kind == "ramp" and data.get("slope") is not None:
+        slope = float(data["slope"])
+        at = min(0.5, cut.rect[2] * 0.4)
+        text = t("techdoc.draw.slope", v="{:.1f}".format(slope).replace(".", decimal_sep()))
+        drawing.annotations.append(("text", [], None, text,
+                                    np.array((at, at * slope / 100.0 + _paper(5.0, scale))), TEXT, "continuous",
+                                    None))
+
+
 def _place_notes(drawing, notes, rect, scale):
     x0, y0, _x1, _y1 = rect
     pad = _paper(PAD, scale)
@@ -502,11 +541,13 @@ def _cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section
         r = 1.0 if towards >= 0 else -1.0
         room = (r, 0.0) if section == "vertical" else (0.0, r)
     finish = regions.get(junction.elements[0]) if junction.kind in ON_WALL[1:] else None
+    own = regions.get(junction.elements[0]) if junction.kind in ("stair_flight", "ramp", "railing") else None
     return parts_model.Cut(junction.kind, rect, wall=main, layers=layers,
                            frame=unary_union(frame) if frame else None, slab=unary_union(floor) if floor else None,
                            roof=unary_union(roof) if roof else None, others=others, out=out, room=room,
                            half=(wall.thickness / 2.0) if wall is not None else 0.15,
-                           finish=finish if finish is not None and not finish.is_empty else None)
+                           finish=finish if finish is not None and not finish.is_empty else None,
+                           main=own if own is not None and not own.is_empty else None, data=junction.data)
 
 
 def _room_point(reading, junction):
@@ -676,11 +717,12 @@ def drawing(doc, key, title):
     drawings.crop(out, rect)
     labels, chain = _labels(doc, reading, junction, objects, n, offset, origin, u, v, rect)
     template = template_of(group, library)
-    made = parts_model.draw(_cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section),
-                            [c.key for c in template.components] if template is not None else [])
+    cut = _cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section)
+    made = parts_model.draw(cut, [c.key for c in template.components] if template is not None else [])
     labels += _place_parts(out, made, template)
     _place_labels(out, labels, rect, scale)
     _place_chain(out, chain, rect, scale)
+    _place_facts(out, cut, scale)
     entry = td.state(doc)["details"].get(key) or {}
     articles = articles_note(doc, entry)
     notes = notes_of(junction, group, entry, library, drawn=set(made), articles=articles)

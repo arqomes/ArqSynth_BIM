@@ -219,6 +219,10 @@ MEASURES = {
     "finish": ("{q} m² — área dos revestimentos colocados no modelo", "{q} m² — area of the finishes laid"),
     "wet_floor": ("{q} m² — área dos pavimentos dos compartimentos húmidos (as paredes não estão medidas)",
                   "{q} m² — floor area of the wet rooms (the walls are not measured)"),
+    "railing_length": ("{q} m — comprimento das guardas no modelo, medido em planta pelo seu traçado",
+                       "{q} m — the guards' length in the model, measured in plan along them"),
+    "ramp_plan": ("{q} m² — área das rampas em planta (comprimento × largura)",
+                  "{q} m² — the ramps' area in plan (length × width)"),
 }
 ROWS = {"where": ("Localização no modelo", "Where in the model"),
         "products": ("Sistemas e acabamentos do modelo", "Systems and finishes of the model"),

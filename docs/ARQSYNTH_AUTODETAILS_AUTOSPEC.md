@@ -357,6 +357,32 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
   códigos antes do caderno; «—» quando nenhum); no comando, `articles` com número, código e nome.
 - O outro sentido já estava no caderno (0.706): cada artigo lista os pormenores, com a folha.
 
+### 6D. Escadas, guardas e rampas como pormenores (0.708)
+
+- **Lidas do modelo** (`model/techdoc._stairs / _ramps / _railings`): as escadas que o programa faz (de laje e
+  metálicas sobre vigas), com o pé e o sentido do primeiro lanço tirados da colocação e do traçado da própria
+  escada, o espelho, o cobertor, a espessura e o material; as rampas (inclinação, largura, espessura, material);
+  as guardas (traçado, altura, tipo, enchimento, materiais das partes).
+- **Três encontros novos** (`core/techdoc/junctions`): `stair_flight` (importante) — corte vertical pelo eixo do
+  primeiro lanço, com a laje onde arranca; `railing` (crítico: quedas) — corte transversal ao troço mais comprido
+  da guarda, com o suporte («laje», «escada» ou «rampa» — uma guarda inclinada sobre uma escada é da escada);
+  `ramp` (importante) — corte pelo eixo, com a laje onde arranca. Exterior quando fora da planta do edifício
+  desse piso (`exposure_at`, a mesma planta que marca as paredes exteriores). Iguais (o mesmo espelho, cobertor,
+  espessura e material; o mesmo tipo, altura e suporte; a mesma inclinação) são um só pormenor.
+- **Pormenores-modelo** `escada` (DET-ARQ-ESC, 1:20), `guarda` (DET-ARQ-GUA, 1:10) e `rampa` (DET-ARQ-RAM,
+  1:20). Em esquema: o revestimento dos degraus por cima dos cobertores e à frente dos espelhos, o arranque na
+  laje (ziguezague onde se tocam), a fixação da guarda (chapa sobre o suporte, por baixo da guarda, e dois
+  chumbadores a tracejado), o revestimento antiderrapante e o remate no arranque da rampa. Só escritos: o
+  focinho, o remate da base da guarda, a drenagem no pé da rampa (só exterior e se prevista).
+- **As medidas do modelo no desenho** (`detail_drawings._place_facts`): espelho e cobertor do primeiro degrau,
+  altura da guarda sobre o seu traçado, «Inclinação 6,0 % (do modelo)» na rampa — lidas, nunca escolhidas; os
+  esquemas continuam sem medidas.
+- **No caderno de encargos**: «Escadas» (ESP-ESC-001, cap. 05, contadas), «Guardas e corrimãos» (ESP-GUA-001,
+  cap. 12, comprimento em planta pelo traçado) e «Rampas» (ESP-RAM-001, cap. 05, comprimento × largura), cada um
+  com os seus pormenores; sem mapas (nenhum mapa do projeto os lista).
+- Corrigido no recorte de todos os desenhos (`drawing2d.clip_ring_to_rect`): uma peça fora do retângulo que só
+  lhe tocava a borda deixava uma linha nessa borda.
+
 ---
 
 ## 7. Estado por fase do pedido
@@ -364,7 +390,7 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 | Fase do pedido | Feito (0.701–0.702) | Por fazer |
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
-| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705) | escadas, guardas, rampas e caixilharia interior como pormenores; base de duche e drenagem do caixilho em esquema |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705); escadas, guardas e rampas (0.708) | caixilharia interior como pormenor; patamares, chegada da escada e escadas em L/U/caracol além do primeiro lanço; base de duche e drenagem do caixilho em esquema |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF; caderno de encargos com especificações por artigo, medições do modelo, pormenores e mapas ligados (0.706) | quantidades que o modelo ainda não dá (reboco, betão, rodapés); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta (chamadas, 0.703–0.704) e pormenor ↔ caderno de encargos (0.707) feitas; pormenor ↔ memória descritiva; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
@@ -383,6 +409,9 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - (0.706) As áreas das paredes do caderno são brutas (eixo × altura, vãos não descontados) e dizem-no; o reboco,
   o betão armado e os rodapés ficam «por medir». Um parágrafo do projetista não substitui um artigo (só se
   acrescenta ao capítulo). O mapa de vãos é a tabela do programa; não se verifica se foi posta numa folha.
+- (0.708) Só as escadas, rampas e guardas feitas pelo programa são lidas (as de outros programas não têm os
+  parâmetros). A escada é cortada pelo primeiro lanço; a guarda pelo seu troço mais comprido, entre prumos se
+  calhar (a fixação é um esquema). Os pormenores verticais destas não têm chamada nas plantas nem nos cortes.
 
 ---
 
@@ -411,6 +440,10 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - `tests/test_techdoc_book.py` (+2, 0.707): a nota do pormenor e a coluna do índice antes do caderno (códigos) e
   depois (artigos), «—» e nenhuma nota quando nenhum artigo lista o pormenor, `doc.details.index` com os artigos;
   os números são os mesmos do caderno.
+- `tests/test_techdoc_stairs.py` (7, 0.708): encontros de escadas (iguais agrupadas, com a laje), rampa exterior
+  com a inclinação, guarda na laje e na escada; recorte sem linha na borda; biblioteca; na casa com escada,
+  rampa e duas guardas: lidas do modelo, na lista com os seus modelos e escalas, desenhadas com espelho 17,5 e
+  cobertor 28, altura 100 e inclinação 6,0 %, esquemas e notas; no caderno com as medições e os pormenores.
 - `tests/test_detail_drawings.py` (+5, 0.705): suspensão até à laje e perfil perimetral do lado do compartimento,
   remate por cima do revestimento (corte à mão); na casa acabada: pavimentos por compartimento (húmido e
   interior, com e sem rodapé), só o azulejo como revestimento, dois tetos falsos, nada disto no licenciamento;
