@@ -30,10 +30,13 @@ from . import techdoc as td
 KIND = "construction_detail"    # a sheet view (a detail view's parent): ref = the register's key
 KIND_INDEX = "detail_index"     # (0.704) a sheet view: the register as a table — ref ""
 HORIZONTAL = ("wall_type", "wall_wall", "new_existing", "window_jamb", "wall_column")   # when the template says nothing
+ON_WALL = ("wet_room", "floor_finish", "wall_finish", "false_ceiling")    # (a room's: cut at its wall, the room aside)
+FREE_ON_WALL = ("floor_finish", "wall_finish", "false_ceiling")    # (…cut where nothing else meets that stretch)
 TEXT = 2.5                      # mm on paper: a label's and a note's text
 ROW = 5.5                       # mm between two labels
 NOTE_ROW = 4.5                  # mm between two lines of the notes
-LABELS_W = 58.0                 # mm: the labels' column, right of the cut
+LABELS_W = 58.0                 # mm: the labels' column, right of the cut (at least)
+CHAR_MM = 1.2                   # mm a character of a label takes, about (its text 2,5 mm high)
 PAD = 10.0                      # mm round the cut: the string of thicknesses
 NEAR = 2.0                      # m: what is farther than this from the place is not drawn
 STATES_DRAWN = ("conceptual", "gerado", "incompleto", "em_revisao", "revisto", "aprovado", "emitido")
@@ -71,21 +74,45 @@ def section_of(junction, library=None):
     return "horizontal" if junction.kind in HORIZONTAL else "vertical"
 
 
-def _free_point(reading, wall):
+def _free_point(reading, wall, lo=None, hi=None):
     """The place along a wall farthest from the other walls that meet it and from its openings: where its build-up
-    is drawn alone."""
+    is drawn alone. (0.705) lo, hi: only between these (along the wall from its start) — a room's stretch of it."""
     from shapely.geometry import Point
     others = [w.band() for w in reading.walls if w.guid != wall.guid and w.storey == wall.storey
               and w.length > 1e-6]
     spans = [(o.s0, o.s1) for o in reading.openings if o.wall == wall.guid]
-    best, best_score = wall.at(wall.length / 2.0), -1.0
+    lo = 0.0 if lo is None else max(0.0, lo)
+    hi = wall.length if hi is None else min(wall.length, hi)
+    if hi - lo < 1e-3:
+        lo, hi = 0.0, wall.length
+    best, best_score = wall.at((lo + hi) / 2.0), -1.0
     for k in range(3, 18):
-        s = wall.length * k / 20.0
+        s = lo + (hi - lo) * k / 20.0
         p = wall.at(s)
         score = min([b.distance(Point(p)) for b in others] + [max(a - s, s - b, 0.0) for a, b in spans] + [9.0])
         if score > best_score + 1e-6:
             best, best_score = p, score
     return best
+
+
+def _stretch(reading, junction, wall):
+    """(0.705) (lo, hi) along `wall` of what the detail is about: a wall finish's own extent, else its room's
+    outline; None when not known."""
+    a = np.array(wall.a, dtype=float)
+    d = np.array(wall.direction(), dtype=float)
+    points = None
+    if junction.kind == "wall_finish":
+        f = next((f for f in getattr(reading, "finishes", ()) if f.guid == junction.elements[0]), None)
+        if f is not None:
+            points = [(f.low[0], f.low[1]), (f.high[0], f.high[1])]
+    else:
+        room = next((r for r in reading.rooms if r.guid == junction.room), None)
+        if room is not None and len(room.outline) >= 3:
+            points = room.outline
+    if not points:
+        return None
+    s = [float((np.array(p, dtype=float) - a) @ d) for p in points]
+    return min(s), max(s)
 
 
 def plane(reading, junction, section):
@@ -98,7 +125,12 @@ def plane(reading, junction, section):
     if junction.kind == "wall_type" and wall is not None:      # (its build-up where nothing meets it)
         free = _free_point(reading, wall)
         at = np.array((free[0], free[1], at[2]))
-    if junction.kind == "wet_room" and wall is not None:        # (the room's middle onto its wall: the wall's foot)
+    if junction.kind in FREE_ON_WALL and wall is not None:     # (0.705: the room's stretch of its wall, its free place)
+        stretch = _stretch(reading, junction, wall)
+        if stretch is not None:
+            free = _free_point(reading, wall, *stretch)
+            at = np.array((free[0], free[1], at[2]))
+    elif junction.kind in ON_WALL and wall is not None:         # (the room's middle onto its wall: the wall's foot)
         a = np.array(wall.a, dtype=float)
         s = float((at[:2] - a) @ d)
         s = min(max(s, 0.0), wall.length)
@@ -141,6 +173,13 @@ def rect_of(reading, junction, section):
         return (-(t2 + 0.4), -0.3, t2 + 0.4, 0.35)
     if kind == "shower_drain":
         return (-0.6, -0.35, 0.6, 0.25)
+    if kind == "floor_finish":                          # (0.705: the floor's layers, the slab, the skirting)
+        return (-(t2 + 0.35), -0.3, t2 + 0.35, 0.25)
+    if kind == "wall_finish":                           # (…a covering's top edge)
+        return (-(t2 + 0.3), -0.25, t2 + 0.3, 0.2)
+    if kind == "false_ceiling":                         # (…the ceiling at the wall, up to what is over it)
+        plenum = float(junction.data.get("plenum") or 30) / 100.0
+        return (-(t2 + 0.6), -0.2, t2 + 0.6, min(0.8, max(0.25, plenum + 0.15)))
     return (-(t2 + 0.1), -0.3, t2 + 0.1, 0.3)           # (a window's head and sill, a door's threshold)
 
 
@@ -176,12 +215,17 @@ def notes_of(junction, group, entry, library, drawn=None):
     return rows
 
 
-def frame_of(rect, scale, notes=5):
-    """The detail's whole frame: the cut, the string of thicknesses round it, the labels right of it, the notes
-    under it."""
+def frame_of(rect, scale, notes=5, labels=LABELS_W):
+    """The detail's whole frame: the cut, the string of thicknesses round it, the labels right of it (labels: their
+    column's width, mm), the notes under it."""
     x0, y0, x1, y1 = rect
     pad = _paper(PAD, scale)
-    return (x0 - pad, y0 - pad - _paper(NOTE_ROW * (notes + 0.5), scale), x1 + _paper(LABELS_W, scale), y1 + pad)
+    return (x0 - pad, y0 - pad - _paper(NOTE_ROW * (notes + 0.5), scale), x1 + _paper(labels, scale), y1 + pad)
+
+
+def labels_width(texts):
+    """(0.705) The labels' column, mm: wide enough for the longest of them (never narrower than LABELS_W)."""
+    return max([LABELS_W] + [12.0 + CHAR_MM * len(x) for x in texts])
 
 
 # ---------------------------------------------------------------- labels and thicknesses
@@ -265,7 +309,12 @@ def _labels(doc, reading, junction, objects, n, offset, origin, u, v, rect):
             if main is not None and guid == main.guid and chain is not None:
                 chain = (chain[0], chain[1], sorted(set(round(b, 5) for b in boundaries)), region.bounds)
             continue
-        names = [name for name, _th in (doc.ifc.material_layers([guid]).get(guid) or ()) if name]
+        rows = doc.ifc.material_layers([guid]).get(guid) or ()
+        if by_id[guid].ifc_class == "IfcCovering" and any(th for _n, th in rows):     # (0.705: a finish's layers)
+            out.append((region, " + ".join("{} {}".format(name, _mm(th)) if th and th >= 0.001 else name
+                                           for name, th in rows if name)))     # (a paint: its name only)
+            continue
+        names = [name for name, _th in rows if name]
         if names:
             out.append((region, ", ".join(dict.fromkeys(names))))
     return out, chain
@@ -426,14 +475,26 @@ def _cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section
         sign = 1.0 if float(outside @ axis[:2]) >= 0 else -1.0
     out = (sign, 0.0) if section == "vertical" else (0.0, sign)
     room = None
-    if junction.kind == "wet_room":
-        towards = float((np.array(junction.where[:2], dtype=float) - origin[:2]) @ axis[:2])
+    if junction.kind in ON_WALL:
+        towards = float((_room_point(reading, junction) - origin[:2]) @ axis[:2])
         r = 1.0 if towards >= 0 else -1.0
         room = (r, 0.0) if section == "vertical" else (0.0, r)
+    finish = regions.get(junction.elements[0]) if junction.kind in ON_WALL[1:] else None
     return parts_model.Cut(junction.kind, rect, wall=main, layers=layers,
                            frame=unary_union(frame) if frame else None, slab=unary_union(floor) if floor else None,
                            roof=unary_union(roof) if roof else None, others=others, out=out, room=room,
-                           half=(wall.thickness / 2.0) if wall is not None else 0.15)
+                           half=(wall.thickness / 2.0) if wall is not None else 0.15,
+                           finish=finish if finish is not None and not finish.is_empty else None)
+
+
+def _room_point(reading, junction):
+    """A point inside the junction's room (plan), else the junction's own place."""
+    room = next((r for r in reading.rooms if r.guid == junction.room), None)
+    if room is not None and len(room.outline) >= 3:
+        plan = Polygon(room.outline)
+        plan = plan if plan.is_valid else plan.buffer(0)
+        return np.array(plan.representative_point().coords[0], dtype=float)
+    return np.array(junction.where[:2], dtype=float)
 
 
 def _place_parts(drawing, made, template):
@@ -605,7 +666,7 @@ def drawing(doc, key, title):
     _place_notes(out, notes, rect, scale)
     out.detail_parts = sorted(made)
     out.levels, out.marks, out.callouts = [], [], []
-    out.frame = frame_of(rect, scale, len(notes))
+    out.frame = frame_of(rect, scale, len(notes), labels_width(text for _p, text in labels))
     out.dim_style = drawings.dims_model.clean_style(getattr(doc, "dim_style", None))
     out.graphic_style = drawings.styles_model.clean(getattr(doc, "graphic_style", None))
     out.detail_labels = [a[3] for a in out.annotations if a[0] == "text" and a[1]]
@@ -685,7 +746,9 @@ def make(doc, paper="A3", template="full"):
         junction = group.first
         section = section_of(junction, library)
         scale = int(entry.get("scale") or 10)
-        rect = frame_of(rect_of(reading, junction, section), scale, len(notes_of(junction, group, entry, library)))
+        drawn = drawing(doc, key, "")                   # (0.705: its frame as drawn, the labels' column as wide as they)
+        rect = drawn.frame if drawn is not None else \
+            frame_of(rect_of(reading, junction, section), scale, len(notes_of(junction, group, entry, library)))
         wanted.append((key, detail_name(entry, library), tuple(round(c, 4) for c in rect), scale))
     out = {"details": [], "updated": [], "sheets": [], "placed": 0, "skipped": skipped, "index": None}
     if not wanted:

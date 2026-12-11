@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.705.0 — 2026-12-11
+
+- **Pavimentos, revestimentos e tetos falsos como pormenores.** O que o AutoFinishing pôs no modelo entra na
+  lista de pormenores do projeto de execução: o pavimento de cada compartimento junto à parede (com o rodapé e
+  a laje), cada revestimento de parede que não é pintura no seu remate superior (azulejo, pedra, madeira) e o
+  teto falso no encontro com a parede. Compartimentos iguais dão um só pormenor; uma zona húmida tem o seu.
+- Os desenhos mostram as camadas do revestimento com a espessura de cada uma, e em esquema, sem medidas, a
+  junta periférica do pavimento, o remate superior do revestimento, a suspensão do teto falso até à laje e o
+  perfil perimetral. O isolamento a sons de percussão e o alçapão de visita ficam só escritos nas notas.
+- O corte faz-se no troço da parede do compartimento longe de janelas e portas.
+- As etiquetas compridas já não saem do quadro do pormenor: a coluna das etiquetas tem a largura da maior.
+
 ## 0.704.0 — 2026-12-11
 
 - **Índice dos pormenores numa folha.** «Desenhar pormenores» põe agora também uma folha «Índice de pormenores

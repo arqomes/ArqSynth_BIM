@@ -118,6 +118,9 @@ biblioteca atual para o arquiteto partir dela.
 | Beirado (`roof_eaves`) / bordo (`roof_edge`) | parede debaixo da cobertura (menos de 60 cm entre o topo da parede e a face de baixo), inclinada / plana | 1 |
 | Zona húmida (`wet_room`) / base de duche (`shower_drain`) | compartimento de função húmida (`WET_USES`); com duche ou banheira nos conteúdos | 1 |
 | Novo–existente (`new_existing`) | um encontro de paredes entre uma nova e uma existente | 1 |
+| Pavimento (`floor_finish`, 0.705) | o pavimento que o AutoFinishing pôs num compartimento, na parede mais comprida dele (com o rodapé e a laje por baixo) | 3 |
+| Revestimento de parede (`wall_finish`, 0.705) | um revestimento de parede que não é pintura (mais de 2 mm), no seu remate superior; o mesmo acabamento uma vez por compartimento | 3 |
+| Teto falso (`false_ceiling`, 0.705) | o teto falso que o AutoFinishing pôs, na parede mais comprida do compartimento (o plenum fica fora da assinatura) | 2 |
 
 ### 3.2 O exterior pela geometria
 
@@ -297,6 +300,18 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   locais, pisos e estado (os desatualizados também, com o estado escrito; arquivados e substituídos não). A
   tabela lê o registo cada vez que a folha se desenha: fica sempre em dia. Nota no fim: o estado é o do
   registo e um pormenor só é aprovado pelo projetista.
+- **Pavimentos, revestimentos e tetos falsos** (0.705): o que o AutoFinishing deixou no modelo (revestimentos e
+  tetos falsos com o seu carimbo) é lido como `junctions.Finish` e dá três encontros novos (tabela §3.1) com
+  três pormenores-modelo: «Pavimento — camadas e remate na parede» (junta periférica em esquema; isolamento a
+  sons de percussão só escrito), «Revestimento de parede — remate superior» (remate em esquema; juntas e cantos
+  escritos), «Teto falso — encontro com a parede» (suspensão até à laje e perfil perimetral em esquema; alçapão
+  só escrito). O corte faz-se no troço livre da parede dentro do compartimento (longe de vãos e de outras
+  paredes), o lado do compartimento à parte. A etiqueta de um revestimento dá as suas camadas com espessura
+  («Tela impermeabilizante 2 mm + Cola cimentícia 5 mm + Porcelânico 60×30 10 mm»); uma pintura, só o nome.
+  Pede-os o projeto de execução (criticidade 3 e 2), não o licenciamento. Numa zona húmida a exposição é
+  «húmida»: o mesmo teto falso numa instalação sanitária e numa sala são dois pormenores.
+- (0.705) A coluna das etiquetas de cada pormenor tem a largura da etiqueta mais comprida (antes 58 mm fixos: as
+  dos esquemas saíam do quadro); o quadro que se guarda na vista é o do desenho.
 
 ---
 
@@ -305,7 +320,7 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 | Fase do pedido | Feito (0.701–0.702) | Por fazer |
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
-| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704) | pavimentos, revestimentos e tetos falsos como pormenores; base de duche e drenagem do caixilho em esquema |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705) | escadas, guardas, rampas e caixilharia interior como pormenores; base de duche e drenagem do caixilho em esquema |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF | caderno de encargos e especificações por artigo; mapas de acabamentos e de vãos ligados (já existem no AutoFinishing e nas Tabelas — por ligar); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta ↔ memória; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
@@ -340,6 +355,11 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   folha); cada tipo cortado com camadas e etiquetas; o peitoril com o XPS, o caixilho «perfil por definir», a cadeia
   1,5/11/4/15/2 e as notas; repetir sem passo de desfazer, anular e refazer; sem lista, dito; construção que saiu do
   modelo sem desenho; nomes e chaves da janela verdadeira; como automação.
+- `tests/test_detail_drawings.py` (+5, 0.705): suspensão até à laje e perfil perimetral do lado do compartimento,
+  remate por cima do revestimento (corte à mão); na casa acabada: pavimentos por compartimento (húmido e
+  interior, com e sem rodapé), só o azulejo como revestimento, dois tetos falsos, nada disto no licenciamento;
+  esquemas e camadas nas etiquetas, nenhuma «0 mm»; o corte da instalação sanitária fora da janela; nenhuma
+  etiqueta fora do quadro.
 - `tests/test_detail_drawings.py` (+2, 0.704): chamadas no alçado Sul (verga e peitoril na mesma vertical, base
   da parede uma só vez, nada horizontal) e nenhuma da janela no Norte; o índice numa folha só, antes da
   «Pormenores construtivos 01», uma linha por pormenor com a sua folha.
@@ -357,6 +377,8 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   que está modelada; um caixilho é a sua forma simplificada do catálogo.
 - O desenho é sempre refeito do modelo: ainda não há desenho à mão por cima que acompanhe as mudanças do modelo.
 - As etiquetas de uma camada sem altura livre levam linha de chamada inclinada.
+- (0.705) O AutoFinishing assenta o revestimento dentro da espessura do reboco da parede (é a geometria do
+  modelo): no pormenor o azulejo aparece sobre a face da parede, não por fora dela.
 - (0.703) Os esquemas têm espessuras de desenho fixas (selagem 12 mm, peitoril 3 cm, isolamento 8 cm…): servem
   para mostrar a posição, não são medidas; o caixilho da casa de teste tem a aba para o lado de dentro (é a
   geometria do catálogo), por isso o peitoril em esquema fica à parte dela.

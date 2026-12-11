@@ -263,6 +263,100 @@ class Schemes(unittest.TestCase):
         self.assertEqual(parts.draw(cut, ["selagem", "verga"]), {})
         self.assertFalse(parts.drawable("wall_ground", "drenagem"))            # (only if planned: written)
 
+    def test_a_false_ceiling_hung_from_the_slab(self):
+        """(0.705) The hangers go up to the slab's underside, the perimeter angle is at the wall's face, the room's
+        side; a wall covering's trim over its top, from its back to its face."""
+        from shapely.geometry import box
+        from arqbim.model import detail_parts as parts
+        cut = parts.Cut("false_ceiling", (-0.8, -0.2, 0.2, 0.7), wall=box(-0.1, -0.2, 0.1, 0.55),
+                        slab=box(-0.8, 0.55, 0.2, 0.7), finish=box(-0.8, 0.0, -0.1, 0.0125), room=(-1.0, 0.0))
+        made = parts.draw(cut, ["suspensao", "perfil_perimetral", "alcapao"])
+        self.assertEqual(set(made), {"suspensao", "perfil_perimetral"})      # (the hatch: only if needed)
+        hangers = [a for a in made["suspensao"][0] if abs(a[1][0][0][0][0] - a[1][0][0][-1][0]) < 1e-9]
+        self.assertTrue(hangers)
+        self.assertTrue(all(abs(float(a[1][0][0][-1][1]) - 0.55) < 1e-6 for a in hangers))
+        self.assertTrue(all(float(a[1][0][0][0][0]) < -0.1 for a in hangers))
+        self.assertLess(made["perfil_perimetral"][1].bounds[0], -0.1)
+        wall = parts.Cut("wall_finish", (-0.4, -0.25, 0.4, 0.2), wall=box(-0.17, -0.25, 0.17, 0.2),
+                         finish=box(-0.17, -0.25, -0.155, 0.0), room=(-1.0, 0.0))
+        trim = parts.draw(wall, ["remate_superior", "juntas"])
+        self.assertEqual(set(trim), {"remate_superior"})
+        x0, _y0, x1, y1 = trim["remate_superior"][1].bounds
+        self.assertLess(x0, -0.17)
+        self.assertGreater(y1, 0.0)
+
+
+class FinishDetails(unittest.TestCase):
+    """(0.705) The finishes AutoFinishing laid — floors, wall coverings that are not paints, false ceilings — as
+    details of their own: found, numbered, drawn at a free stretch of the room's wall, their schemes and layers."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc, _outer, _inner, cls.window = house()
+        run(cls.doc, "doc.finish.rooms", {"false_ceiling": "teto_gesso", "ceiling_height": 2.4})
+        run(cls.doc, "doc.techdoc.configure", {"phase": "execucao"})
+        run(cls.doc, "doc.details.register")
+        cls.data = run(cls.doc, "doc.details.draw").data
+        cls.reading = techdoc.read(cls.doc)
+        cls.register = techdoc.state(cls.doc)["details"]
+
+    def kinds(self, kind):
+        return [j for j in self.reading.junctions if j.kind == kind]
+
+    def drawn(self, kind):
+        out = []
+        for view in ours(self.doc):
+            key = tuple(view.parent)[1]
+            if self.register[key]["kind"] == kind:
+                out.append((key, drawings.of_view(self.doc, dd.KIND, key, view.name)))
+        return out
+
+    def test_found_a_room_at_a_time(self):
+        floors = self.kinds("floor_finish")
+        self.assertEqual(sorted(j.exposure for j in floors), ["humida", "interior"])
+        self.assertEqual({j.data["skirting"] for j in floors}, {"", "rodape_ceramico"})
+        walls = self.kinds("wall_finish")                        # (the tiles; never a paint)
+        self.assertEqual([(j.data["wall_finish"], j.data["top"]) for j in walls], [("azulejo_30x60", "parcial")])
+        self.assertEqual(len(self.kinds("false_ceiling")), 2)
+        self.assertTrue(all(j.data["plenum"] > 0 for j in self.kinds("false_ceiling")))
+        kinds = {e["kind"] for e in self.register.values()}
+        self.assertTrue({"floor_finish", "wall_finish", "false_ceiling"} <= kinds)
+        licensing = techdoc.needs(self.doc, st=dict(techdoc.state(self.doc), phase="licenciamento"))
+        self.assertFalse({n.kind for n in licensing} & {"floor_finish", "wall_finish", "false_ceiling"})
+
+    def test_drawn_with_their_schemes_and_layers(self):
+        expect = {"floor_finish": {"junta_periferica"}, "wall_finish": {"remate_superior"},
+                  "false_ceiling": {"suspensao", "perfil_perimetral"}}
+        for kind, parts in expect.items():
+            got = self.drawn(kind)
+            self.assertTrue(got, kind)
+            for _key, out in got:
+                self.assertEqual(set(out.detail_parts), parts, kind)
+        labels = [x for _k, out in self.drawn("floor_finish") for x in out.detail_labels]
+        self.assertTrue(any(x.startswith("Tela impermeabilizante 2 mm + Cola cimentícia 5 mm") for x in labels))
+        every = [x for kind in expect for _k, out in self.drawn(kind) for x in out.detail_labels]
+        self.assertFalse([x for x in every if " 0 mm" in x])     # (a paint: its name only)
+
+    def test_cut_away_from_the_window(self):
+        """The bathroom's floor is cut on its longest wall, the south one, where the window is not."""
+        floor = next(j for j in self.kinds("floor_finish") if j.exposure == "humida")
+        _n, _o, at, _u, _v = dd.plane(self.reading, floor, "vertical")
+        opening = next(o for o in self.reading.openings if o.guid == self.window)
+        wall = dd.main_wall(self.reading, floor)
+        s = float((at[:2] - np.array(wall.a)) @ np.array(wall.direction()))
+        self.assertFalse(opening.s0 - 0.1 <= s <= opening.s1 + 0.1, (s, opening.s0, opening.s1))
+        self.assertLess(s, 4.0)                                  # (in the bathroom's stretch)
+
+    def test_every_label_inside_its_frame(self):
+        """The labels' column as wide as its longest label: none runs past the detail's frame."""
+        for view in ours(self.doc):
+            out = drawings.of_view(self.doc, dd.KIND, tuple(view.parent)[1], view.name)
+            for a in out.annotations:
+                if a[0] == "text" and a[1]:
+                    end = float(a[4][0]) + dd.CHAR_MM * len(a[3]) * view.scale / 1000.0
+                    self.assertLessEqual(end, out.frame[2] + 1e-6, (view.name, a[3]))
+            self.assertEqual(tuple(round(c, 4) for c in out.frame), tuple(view.rect))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -36,7 +36,11 @@ KINDS = {
     "wet_room": ("impermeabilizacoes", 1),
     "shower_drain": ("impermeabilizacoes", 1),
     "new_existing": ("reabilitacao", 1),       # a new element meeting an existing one
+    "floor_finish": ("pavimentos", 3),         # (0.705) a room's floor finish, at its wall
+    "wall_finish": ("revestimentos", 3),       # (0.705) a wall covering that is not a paint, at its top edge
+    "false_ceiling": ("tetos_falsos", 2),      # (0.705) a room's false ceiling, at its wall
 }
+COATING = 0.002                 # m: a wall finish this thin or thinner is a paint (no detail of its own)
 EXPOSURES = ("exterior", "interior", "humida", "terreno")
 NEAR = 0.02                     # m: levels this near are the same
 MEET = 0.05                     # m: an end this near (over half the other's thickness) is on the other wall
@@ -144,6 +148,25 @@ class Room:
 
 
 @dataclass
+class Finish:
+    """(0.705) A finish laid in a room (AutoFinishing's coverings and false ceilings): its role, its finish, its
+    layers, where it is (its box)."""
+    guid: str
+    room: str
+    storey: str
+    role: str                   # "floor" | "walls" | "above" | "zone" | "skirting" | "ceiling" | "false_ceiling"
+    finish: str                 # its finish's key (a false ceiling: its system's)
+    name: str
+    thickness: float            # m (0: not known)
+    low: tuple                  # its box's lower corner (x, y, z)
+    high: tuple
+    layers: tuple = ()          # (Layer, …)
+
+    def centre(self):
+        return tuple((a + b) / 2.0 for a, b in zip(self.low, self.high))
+
+
+@dataclass
 class Model:
     walls: list = field(default_factory=list)
     openings: list = field(default_factory=list)
@@ -151,6 +174,7 @@ class Model:
     columns: list = field(default_factory=list)
     rooms: list = field(default_factory=list)
     lowest: float = 0.0         # the lowest storey's level
+    finishes: list = field(default_factory=list)     # (0.705) [Finish]
 
 
 @dataclass
@@ -225,7 +249,8 @@ def signature(kind, exposure, data):
     """What makes two junctions the same construction: the kind, the exposure and the facts of `data` that are not
     places nor sizes along (a window's width is not in a sill's signature; its wall's build-up is). Two that look
     alike but differ in a layer or a material are not the same."""
-    keep = {k: v for k, v in data.items() if k not in ("length", "width", "room_name", "level", "storey_name")}
+    keep = {k: v for k, v in data.items() if k not in ("length", "width", "room_name", "level", "storey_name",
+                                                      "plenum")}
     text = json.dumps([kind, exposure, keep], sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
 
@@ -432,10 +457,89 @@ def _wet(model):
     return out
 
 
+def _room_wall(walls, plan):
+    """The longest of the walls round a room's outline (None: none)."""
+    near = [w for w in walls if w.length > 1e-6 and w.band().distance(plan.exterior) < 0.05]
+    return max(near, key=lambda w: w.length) if near else None
+
+
+def _host(walls, f):
+    """The wall a wall finish is laid on: the one whose band its middle is nearest (within 10 cm)."""
+    c = Point(f.centre()[:2])
+    best = min(((w.band().distance(c), w) for w in walls if w.length > 1e-6), key=lambda dw: dw[0], default=None)
+    return best[1] if best is not None and best[0] < 0.10 else None
+
+
+def _finishes(model):
+    """(0.705) The finishes' junctions, a room at a time: its floor at its longest wall (with its skirting and the
+    slab under it), each wall covering that is not a paint at its top edge (on the wall it is laid on; the same
+    finish once a room), its false ceiling at its longest wall."""
+    out = []
+    if not model.finishes:
+        return out
+    walls_by_storey, by_room = {}, {}
+    for w in model.walls:
+        walls_by_storey.setdefault(w.storey, []).append(w)
+    for f in model.finishes:
+        by_room.setdefault(f.room, []).append(f)
+    for r in model.rooms:
+        laid = by_room.get(r.guid)
+        if not laid or len(r.outline) < 3:
+            continue
+        plan = Polygon(r.outline)
+        plan = plan if plan.is_valid else plan.buffer(0)
+        walls = walls_by_storey.get(r.storey, [])
+        wall = _room_wall(walls, plan)
+        c = plan.representative_point()
+        exposure = "humida" if r.use in WET_USES else "interior"
+        floors = [f for f in laid if f.role == "floor"]
+        if floors and wall is not None:
+            floor = max(floors, key=lambda f: (f.high[0] - f.low[0]) * (f.high[1] - f.low[1]))
+            skirting = next((f for f in laid if f.role == "skirting"), None)
+            slab = next((s for s in model.slabs if not s.roof and s.plan().contains(c)
+                         and abs(s.top - floor.low[2]) < 0.1), None)
+            data = dict(_wall_data(wall), floor_finish=floor.finish, floor_layers=_layers_key(floor.layers),
+                        skirting=skirting.finish if skirting is not None else "",
+                        slab_layers=_layers_key(slab.layers) if slab is not None else [], use=r.use)
+            elements = (floor.guid, wall.guid) + ((skirting.guid,) if skirting is not None else ()) \
+                + ((slab.guid,) if slab is not None else ())
+            out.append(_make("floor_finish", elements, r.storey, (c.x, c.y, floor.low[2]), _normal(wall), exposure,
+                             data, floor.layers + (slab.layers if slab is not None else ()), room=r.guid))
+        ceiling_z = min([f.low[2] for f in laid if f.role in ("ceiling", "false_ceiling")], default=None)
+        done = set()
+        for f in sorted((f for f in laid if f.role in ("walls", "above", "zone") and f.thickness > COATING),
+                        key=lambda f: -max(f.high[0] - f.low[0], f.high[1] - f.low[1])):
+            host = _host(walls, f)
+            if host is None or f.finish in done:
+                continue
+            done.add(f.finish)
+            full = ceiling_z is not None and f.high[2] >= ceiling_z - 0.02
+            d = host.direction()
+            mid = f.centre()
+            s = (mid[0] - host.a[0]) * d[0] + (mid[1] - host.a[1]) * d[1]
+            p = host.at(min(max(s, 0.0), host.length))
+            data = dict(_wall_data(host), wall_finish=f.finish, finish_layers=_layers_key(f.layers),
+                        top="teto" if full else "parcial", use=r.use)
+            out.append(_make("wall_finish", (f.guid, host.guid), r.storey, (p[0], p[1], f.high[2]), _normal(host),
+                             exposure, data, f.layers + host.layers, room=r.guid))
+        ceilings = [f for f in laid if f.role == "false_ceiling"]
+        if ceilings and wall is not None:
+            ceiling = ceilings[0]
+            slab_over = next((s for s in model.slabs if s.plan().contains(c) and s.bottom > ceiling.high[2]), None)
+            data = {"system": ceiling.finish, "ceiling_layers": _layers_key(ceiling.layers),
+                    "wall_system": wall.system,
+                    "plenum": round(((slab_over.bottom if slab_over is not None else ceiling.high[2])
+                                     - ceiling.high[2]) * 100.0)}
+            elements = (ceiling.guid, wall.guid) + ((slab_over.guid,) if slab_over is not None else ())
+            out.append(_make("false_ceiling", elements, r.storey, (c.x, c.y, ceiling.low[2]), _normal(wall),
+                             exposure, data, ceiling.layers, room=r.guid))
+    return out
+
+
 def find(model):
     """Every junction of the model, in a fixed order (kind, then place)."""
     out = (_wall_types(model) + _wall_wall(model) + _wall_columns(model) + _wall_slabs(model) + _wall_ground(model)
-           + _openings(model) + _wet(model))
+           + _openings(model) + _wet(model) + _finishes(model))
     order = list(KINDS)
     out.sort(key=lambda j: (order.index(j.kind), j.storey, j.where, j.elements))
     return out

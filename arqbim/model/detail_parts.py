@@ -32,6 +32,9 @@ DRAWABLE = {                    # junction kind -> the components it knows where
     "roof_eaves": ("caleira",),
     "wall_ground": ("corte_capilaridade",),
     "wet_room": ("impermeabilizacao", "banda"),
+    "floor_finish": ("junta_periferica",),               # (0.705)
+    "wall_finish": ("remate_superior",),
+    "false_ceiling": ("suspensao", "perfil_perimetral"),
 }
 
 
@@ -46,8 +49,9 @@ class Cut:
     side; `rect` what is kept of the cut."""
 
     def __init__(self, kind, rect, wall=None, layers=(), frame=None, slab=None, roof=None, others=(), out=None,
-                 room=None, half=0.15):
+                 room=None, half=0.15, finish=None):
         empty = Polygon()
+        self.finish = finish if finish is not None else empty  # (0.705) the floor's, wall's or ceiling's finish cut
         self.kind, self.rect = kind, rect
         self.wall = wall if wall is not None else empty
         self.layers = list(layers)
@@ -321,6 +325,76 @@ def _wet(cut, wanted):
     return out
 
 
+def _room_side(cut):
+    """(face across, r): the main wall's face on the room's side and the sign toward the room."""
+    r = float(cut.room[cut.ax])
+    return cut.across(cut.wall, toward=cut.room), r
+
+
+def _joint(cut):
+    """(0.705) The floor's perimeter joint: a narrow strip where the floor finish meets the wall's face."""
+    if cut.wall.is_empty or cut.finish.is_empty:
+        return None
+    face, r = _room_side(cut)
+    lo, hi = cut.along_range(cut.finish)
+    strip = Polygon([cut.pt(face, lo), cut.pt(face + r * 0.006, lo), cut.pt(face + r * 0.006, hi), cut.pt(face, hi)])
+    if strip.intersection(cut.finish.buffer(0.004)).area < 0.3 * strip.area:
+        return None                                     # (the floor does not reach this wall)
+    return _region(strip, "solid"), strip.buffer(0.002)
+
+
+def _top_trim(cut):
+    """(0.705) A wall covering's top edge trim: a small angle over the covering's top, from the wall's face."""
+    if cut.wall.is_empty or cut.finish.is_empty:
+        return None
+    r = float(cut.room[cut.ax])
+    out_face = cut.across(cut.finish, toward=cut.room)                  # (its face, and its back on the wall)
+    back = cut.across(cut.finish, toward=-cut.room)
+    if out_face is None or back is None or (out_face - back) * r < 0.001:
+        return None
+    top = cut.along_range(cut.finish)[1]
+    points = (cut.pt(back, top + 0.004), cut.pt(out_face + r * 0.004, top + 0.004),
+              cut.pt(out_face + r * 0.004, top - 0.025))
+    return [_line(points, 0.5)], _piece(points, 0.004)
+
+
+def _ceiling_parts(cut, wanted):
+    """(0.705) A false ceiling's hangers (dashed, up to what is over it) and its perimeter angle at the wall."""
+    if cut.wall.is_empty or cut.finish.is_empty:
+        return {}
+    face, r = _room_side(cut)
+    lo, hi = cut.along_range(cut.finish)
+    out = {}
+    if "suspensao" in wanted:
+        over = unary_union([g for g in (cut.slab, cut.roof) if not g.is_empty])
+        x0, _y0, x1, _y1 = cut.rect
+        end = x1 if r > 0 else x0
+        lines, pieces = [], []
+        for gap in (0.10, 0.40):
+            x = face + r * gap
+            if (end - x) * r < 0.02:
+                continue
+            top = cut.rect[3]
+            if not over.is_empty:
+                cross = over.intersection(LineString([tuple(cut.pt(x, hi)), tuple(cut.pt(x, top + 5.0))]))
+                if not cross.is_empty:
+                    top = min(cut.along_range(cross)[0], top)
+            if top - hi < 0.02:
+                continue
+            points = (cut.pt(x, hi + 0.03), cut.pt(x, top))
+            lines.append(_line(points, FINE, "dashed"))
+            pieces.append(_piece(points, 0.004))
+        if lines:
+            points = (cut.pt(face + r * 0.03, hi + 0.03), cut.pt(end, hi + 0.03))     # (the grid's carrier)
+            lines.append(_line(points, FINE, "dashed"))
+            out["suspensao"] = (lines, unary_union(pieces))
+    if "perfil_perimetral" in wanted:
+        points = (cut.pt(face + r * 0.002, hi + 0.025), cut.pt(face + r * 0.002, lo - 0.002),
+                  cut.pt(face + r * 0.03, lo - 0.002))
+        out["perfil_perimetral"] = ([_line(points, 0.5)], _piece(points, 0.004))
+    return out
+
+
 def draw(cut, keys):
     """{key: (annotations, piece)} of the components `keys` that can be placed in this cut."""
     wanted = [k for k in keys if drawable(cut.kind, k)]
@@ -329,9 +403,12 @@ def draw(cut, keys):
         out.update(_roof_parts(cut, wanted))
     elif cut.kind == "wet_room":
         out.update(_wet(cut, wanted))
+    elif cut.kind == "false_ceiling":
+        out.update(_ceiling_parts(cut, wanted))
     else:
         one = {"selagem": _seal, "fixacao": _fixing, "verga": _lintel, "peitoril": _sill, "soleira": _threshold,
-               "ponte_termica": _slab_edge, "ligacao": _tie, "caleira": _gutter, "corte_capilaridade": _damp_course}
+               "ponte_termica": _slab_edge, "ligacao": _tie, "caleira": _gutter, "corte_capilaridade": _damp_course,
+               "junta_periferica": _joint, "remate_superior": _top_trim}
         for key in wanted:
             fn = one.get(key)
             made = fn(cut) if fn is not None else None

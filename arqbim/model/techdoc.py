@@ -235,6 +235,37 @@ def _rooms(doc):
     return out, facts
 
 
+def _laid_finishes(doc, rooms):
+    """(0.705) [junctions.Finish] — AutoFinishing's coverings and false ceilings still in the model, each with its
+    room, role, finish, layers and box."""
+    from . import finish as finish_model
+    storeys = {r.guid: r.storey for r in rooms}
+    found = []
+    try:
+        for source in (finish_model.existing(doc), finish_model.existing_ceilings(doc)):
+            for room, made in source.items():
+                for m in made:
+                    found.append((room, m))
+    except Exception:                                   # noqa: BLE001 — (nothing finished, or not readable)
+        return []
+    if not found:
+        return []
+    layers = _layers(doc, [m.guid for _room, m in found])
+    out = []
+    for room, m in found:
+        obj = doc.get(m.guid)
+        bounds = obj.mesh.bounds() if obj is not None and getattr(obj, "mesh", None) is not None else None
+        if bounds is None or room not in storeys:
+            continue
+        own = layers.get(m.guid) or ()
+        thickness = sum(l.thickness for l in own)
+        out.append(jn.Finish(m.guid, room, storeys[room], str(m.stamp.get("role") or ""), m.finish,
+                             finish_model.finish_name(m.finish) if m.finish else "", float(thickness),
+                             tuple(float(x) for x in bounds[0]), tuple(float(x) for x in bounds[1]), own))
+    out.sort(key=lambda f: (f.room, f.role, f.guid))
+    return out
+
+
 class Reading:
     """The model as AutoDetails and AutoSpecification read it, at one revision."""
 
@@ -245,8 +276,9 @@ class Reading:
         self.slabs = _slabs(doc)
         self.columns = _columns(doc)
         self.rooms, self.facts = _rooms(doc)
+        self.finishes = _laid_finishes(doc, self.rooms)
         self.model = jn.Model(self.walls, self.openings, self.slabs, self.columns, self.rooms,
-                              self.storeys[0][2] if self.storeys else 0.0)
+                              self.storeys[0][2] if self.storeys else 0.0, self.finishes)
         jn.mark_exterior(self.model)
         self.junctions = jn.find(self.model)
         self.groups = jn.group(self.junctions)
