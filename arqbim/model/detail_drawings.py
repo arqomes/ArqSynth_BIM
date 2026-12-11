@@ -191,10 +191,30 @@ def _part_name(c):
     return c.name_pt if lang() == "pt" else c.name_en
 
 
-def notes_of(junction, group, entry, library, drawn=None):
+MOST_ARTICLES = 3
+
+
+def articles_note(doc, entry):
+    """(0.707) The note of a detail's cross reference to the specification book: the articles that specify what it
+    draws — «Caderno de encargos: art. 13.01 Caixilharia exterior» once the book is made, else the specifications'
+    codes and «caderno de encargos por gerar»; "" when no article lists it."""
+    found = td.articles_of_details(doc, lang())
+    found = found.get(entry.get("number"), []) if entry else []
+    if not found:
+        return ""
+    more = " …" if len(found) > MOST_ARTICLES else ""
+    if td.book_made(doc):
+        return t("techdoc.draw.articles", what="; ".join("{} {}".format(n, name) for n, _c, name in
+                                                          found[:MOST_ARTICLES]) + more)
+    return t("techdoc.draw.specs", what="; ".join("{} {}".format(c, name) for _n, c, name in
+                                                   found[:MOST_ARTICLES]) + more)
+
+
+def notes_of(junction, group, entry, library, drawn=None, articles=""):
     """The notes under the detail: what is drawn as a scheme and still to be specified, what is only written, where
     it stands, what it is. drawn: the components drawn (None: those the kind knows where to draw — as many rows as
-    the drawing will have, or more)."""
+    the drawing will have, or more). (0.707) articles: the cross reference to the specification book
+    (articles_note)."""
     template = template_of(group, library)
     rows = []
     if template is not None and template.components:
@@ -208,6 +228,8 @@ def notes_of(junction, group, entry, library, drawn=None):
             rows.append(t("techdoc.draw.components", what="; ".join(written)))
     if template is not None and template.requirements:
         rows.append(t("techdoc.draw.requirements", what=" ".join(template.requirements[:2])))
+    if articles:
+        rows.append(articles)
     if group is not None:
         rows.append(t("techdoc.draw.places", n=group.count))
     rows.append(t("techdoc.draw.generated"))
@@ -660,8 +682,9 @@ def drawing(doc, key, title):
     _place_labels(out, labels, rect, scale)
     _place_chain(out, chain, rect, scale)
     entry = td.state(doc)["details"].get(key) or {}
-    notes = notes_of(junction, group, entry, library, drawn=set(made))
-    if len(notes) > len(notes_of(junction, group, entry, library)):   # (one it could not place: no row more)
+    articles = articles_note(doc, entry)
+    notes = notes_of(junction, group, entry, library, drawn=set(made), articles=articles)
+    if len(notes) > len(notes_of(junction, group, entry, library, articles=articles)):   # (one it could not place)
         notes[0:2] = [notes[0] + " " + notes[1]]
     _place_notes(out, notes, rect, scale)
     out.detail_parts = sorted(made)
@@ -706,7 +729,8 @@ def sheets_of_details(doc):
 
 def index_table(doc, title=None):
     """(0.704) The register of details as a table for a sheet (drawings.TableDrawing): number, designation, scale,
-    the sheet it is drawn on, how many places, which storeys, its state — out of date ones too, flagged; archived and
+    the sheet it is drawn on, (0.707) the articles of the specification book that specify it, how many places,
+    which storeys, its state — out of date ones too, flagged; archived and
     replaced ones left out. None when the register is empty."""
     from .drawings import TableDrawing
     st = td.state(doc)
@@ -716,16 +740,22 @@ def index_table(doc, title=None):
         return None
     sheets = sheets_of_details(doc)
     storeys = {g: n for g, n, _z in doc.storeys()}
+    articles = td.articles_of_details(doc, lang())      # (0.707) the articles of the specification book
+    made = td.book_made(doc)                            #  (its numbers once made; the codes before)
     rows = []
     for key, entry in sorted(entries, key=lambda kv: kv[1]["number"]):
         state = t("techdoc.state." + entry["state"])
         if entry.get("review"):
             state += " — " + t("techdoc.review")
+        mine = articles.get(entry["number"], ())
         rows.append([entry["number"], detail_name(entry, library).split(" — ", 1)[-1],
                      "1:{}".format(int(entry.get("scale") or 10)),
-                     sheets.get(key, "—"), str(entry.get("count", 0)),
+                     sheets.get(key, "—"), (("art. " if made else "") + ", ".join(a[0 if made else 1] for a in mine))
+                     if mine else "—",
+                     str(entry.get("count", 0)),
                      ", ".join(storeys.get(g, "?") for g in entry.get("storeys") or ()) or "—", state])
-    header = [t("techdoc.index.col." + c) for c in ("number", "name", "scale", "sheet", "places", "storeys", "state")]
+    header = [t("techdoc.index.col." + c) for c in ("number", "name", "scale", "sheet", "articles", "places",
+                                                     "storeys", "state")]
     return TableDrawing(title or t("techdoc.index_title"), header, rows, totals=t("techdoc.index_note"))
 
 

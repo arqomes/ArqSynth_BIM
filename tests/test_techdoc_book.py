@@ -19,6 +19,7 @@ from arqbim.core.techdoc import documents as dm  # noqa: E402
 from arqbim.core.techdoc import knowledge as kn  # noqa: E402
 from arqbim.ifc import catalog  # noqa: E402
 from arqbim.model import automation, bim, commands, techdoc  # noqa: E402
+from arqbim.model import detail_drawings as dd  # noqa: E402
 from arqbim.core.automation import native  # noqa: E402
 from test_techdoc_doc import house, run  # noqa: E402
 
@@ -145,6 +146,54 @@ class Book(unittest.TestCase):
                 page = f.read()
             self.assertIn("<h3>06.01 Alvenaria de blocos", page)
             self.assertIn('<span class="pending">[por definir]</span>', page)
+
+
+class CrossReferences(unittest.TestCase):
+    """(0.707) Each detail says which articles of the specification book specify what it draws — in its notes and
+    in the index (on its sheet and from doc.details.index): the codes before the book is made, its article numbers
+    after."""
+
+    def notes(self, doc, template):
+        st = techdoc.state(doc)["details"]
+        key = next(k for k, e in st.items() if e["template"] == template)
+        drawing = dd.drawing(doc, key, "")
+        return [a[3] for a in drawing.annotations if a[0] == "text"]
+
+    def test_before_and_after_the_book(self):
+        doc, _outer, _inner, _window = house()
+        run(doc, "doc.techdoc.configure", {"phase": "execucao"})
+        run(doc, "doc.details.register")
+        self.assertIn("Especificação: ESP-CAI-001 Caixilharia exterior (caderno de encargos por gerar).",
+                      self.notes(doc, "janela_peitoril"))
+        rows = {r[0]: r for r in dd.index_table(doc).rows}
+        header = dd.index_table(doc).header
+        self.assertEqual(header[4], "Caderno")
+        number = next(e["number"] for e in techdoc.state(doc)["details"].values() if e["template"] == "porta_soleira")
+        self.assertEqual(rows[number][4], "ESP-CAR-001, ESP-CAI-001")
+
+        run(doc, "doc.spec.generate", {"document": BOOK})
+        self.assertIn("Caderno de encargos: art. 11.01 Portas de madeira; 13.01 Caixilharia exterior.",
+                      self.notes(doc, "porta_soleira"))
+        rows = {r[0]: r for r in dd.index_table(doc).rows}
+        self.assertEqual(rows[number][4], "art. 11.01, 13.01")
+        ground = next(e["number"] for e in techdoc.state(doc)["details"].values() if e["template"] == "parede_terreno")
+        self.assertEqual(rows[ground][4], "—")                 # (no article lists it: none claimed)
+        self.assertFalse([x for x in self.notes(doc, "parede_terreno") if "aderno" in x or "Especifica" in x])
+        index = {r["number"]: r for r in run(doc, "doc.details.index").data["rows"]}
+        self.assertEqual([a["number"] for a in index[number]["articles"]], ["11.01", "13.01"])
+        self.assertEqual(index[ground]["articles"], [])
+
+    def test_the_same_numbers_as_the_book(self):
+        doc, _outer, _inner, _window = house()
+        run(doc, "doc.techdoc.configure", {"phase": "execucao"})
+        run(doc, "doc.details.register")
+        run(doc, "doc.spec.generate", {"document": BOOK})
+        book = techdoc.state(doc)["documents"][BOOK]["current"]
+        titles = {b["clause"]: b["text"].split(" ", 1)[0] for b in book["blocks"] if b["kind"] == "subheading"}
+        for number, found in techdoc.articles_of_details(doc).items():
+            for article, code, _name in found:
+                spec = next(k for k, s in kn.SPECS.items() if s.code == code)
+                self.assertEqual(titles[spec], article, (number, code))
 
 
 class Changes(unittest.TestCase):

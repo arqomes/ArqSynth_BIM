@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.707.0 — 2026-12-11
+
+- **Pormenores e caderno de encargos ligados nos dois sentidos.** Cada pormenor diz, nas notas, que artigos do
+  caderno de encargos especificam o que desenha («Caderno de encargos: art. 13.01 Caixilharia exterior.»).
+  Antes de o caderno ser gerado, dá os códigos das especificações e diz que o caderno está por gerar.
+- O índice dos pormenores ganha a coluna «Caderno» com os artigos de cada pormenor.
+- Um pormenor que nenhum artigo especifica não traz referência nenhuma: nada é inventado.
+
 ## 0.706.0 — 2026-12-11
 
 - **Caderno de encargos.** Novo documento na Documentação Técnica (Automação ▸ «Gerar caderno de encargos»),

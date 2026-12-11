@@ -715,6 +715,28 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
 
 
 MOST_PLACES = 24
+SPECIFIED = Kept()
+
+
+def articles_of_details(doc, lang="pt"):
+    """(0.707) The cross references of the details to the specification book: {detail number: [(article number,
+    specification code, name)]} — the articles that list the detail, numbered as the book numbers them (by chapter,
+    in order). Kept until the model changes."""
+    found = SPECIFIED.get(doc, lang)
+    if found is not Kept.MISS:
+        return found
+    out, count = {}, {}
+    for a in caderno_facts(doc, None, lang)["_articles"]:
+        count[a["chapter"]] = count.get(a["chapter"], 0) + 1
+        number = "{}.{:02d}".format(a["chapter"], count[a["chapter"]])
+        for d in a["details"]:
+            out.setdefault(d[0], []).append((number, a["code"], a["name"]))
+    return SPECIFIED.put(doc, out, lang)
+
+
+def book_made(doc):
+    """(0.707) Whether the specification book has been made (a version of it is kept)."""
+    return bool((state(doc)["documents"].get(CADERNO) or {}).get("current"))
 
 
 def _register_of_specs(doc, lib, reading):

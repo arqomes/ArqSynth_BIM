@@ -168,9 +168,11 @@ def _choose(doc, p, context):
 @command("doc.details.index", ("Gerar índice de pormenores", "Index of details"), "details", read_only=True)
 def _index(doc, p, context):
     """The register of details as a table: number, designation, kind, places, storeys, scale, state, the library's
-    source — what goes on the index sheet. It changes nothing."""
+    source, (0.707) the articles of the specification book that specify it — what goes on the index sheet. It
+    changes nothing."""
     st = td.state(doc)
     lib = td.library()
+    articles = td.articles_of_details(doc, lang())      # (0.707) the specification book's articles of each
     rows = []
     for key, entry in sorted(st["details"].items(), key=lambda kv: kv[1]["number"]):
         template = lib.templates.get(entry.get("template"))
@@ -178,7 +180,9 @@ def _index(doc, p, context):
                      _kind_name(entry["kind"]), "kind": entry["kind"], "count": entry.get("count", 0),
                      "storeys": _storeys(doc, entry.get("storeys") or ()), "scale": entry.get("scale", 10),
                      "state": entry["state"], "source": template.source if template else "",
-                     "review": bool(entry.get("review"))})
+                     "review": bool(entry.get("review")),
+                     "articles": [{"number": n, "code": c, "name": name} for n, c, name in
+                                  articles.get(entry["number"], ())]})
     lines = ["{number} — {name} — 1:{scale} — {storeys} — {state}".format(
         **dict(r, state=t("techdoc.state." + r["state"]))) + (" — " + t("techdoc.review") if r["review"] else "")
         for r in rows]
