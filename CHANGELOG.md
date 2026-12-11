@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.706.0 — 2026-12-11
+
+- **Caderno de encargos.** Novo documento na Documentação Técnica (Automação ▸ «Gerar caderno de encargos»),
+  por capítulos (01 a 21), só com os capítulos que o modelo tem. Um artigo por cada trabalho: alvenarias,
+  isolamentos, coberturas, impermeabilizações, betão armado, caixilharia, portas, pavimentos, rodapés,
+  revestimentos e tetos falsos colocados pelo AutoFinishing.
+- Cada artigo tem a sua tabela: descrição, materiais, preparação, método e regras de medição da biblioteca; o
+  que só um produto, um fabricante ou o projetista podem dizer fica «por definir». Diz onde está no modelo, a
+  quantidade medida no modelo e como foi medida («por medir» quando o modelo não a tem), os pormenores da lista
+  que o desenham (com a folha) e os mapas (mapa de vãos, mapa de acabamentos).
+- As disposições gerais ficam para o projetista escrever; os parágrafos que escrever num capítulo ficam em todas
+  as versões. Verificar a consistência diz quando o caderno ficou desatualizado.
+- Mais ▸ «Exportar o caderno de encargos…» escreve .docx, .odt e .pdf, com os artigos como títulos navegáveis.
+
 ## 0.705.0 — 2026-12-11
 
 - **Pavimentos, revestimentos e tetos falsos como pormenores.** O que o AutoFinishing pôs no modelo entra na

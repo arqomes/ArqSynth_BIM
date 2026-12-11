@@ -226,7 +226,12 @@ def _doc_name(key):
 def _blocks_words(entry, composed):
     missing = composed.missing
     lines = []
-    if missing:
+    if composed.key == dm.CADERNO:                     # (0.706) one line for the book, not every field
+        articles = [b for b in composed.blocks if b.kind == "subheading"]
+        chapters = {b.section for b in articles}
+        lines.append(t("techdoc.spec.articles", n=len(articles), c=len(chapters),
+                       k=sum(1 for b in composed.blocks if b.kind == "table" and b.missing)))
+    elif missing:
         lines.append(t("techdoc.missing_fields", what=", ".join(dm.FIELD_NAMES.get(m, m) for m in missing)))
     prompts = [b.section for b in composed.prompts]
     if prompts:
@@ -245,12 +250,17 @@ def _generate(doc, p, context):
     without a lift), its fields filled from the model and the project's data — those not known left marked «por
     definir» —, the storeys described from their rooms; the sections only the designer can write (aims,
     architectural argument, environmental strategy) left to him, never written in his name; his paragraphs kept,
-    the locked ones never replaced. A new version only when its text changes; an issued one stays as issued. One
-    undo step; the same text: none."""
+    the locked ones never replaced. (0.706) The specification book: an article each work of the model (its walls'
+    systems, roofs, structure, windows and doors, the finishes and false ceilings laid, the wet rooms), by chapter,
+    with the library's fields — «por definir» where only a product, a maker or the designer can say —, where it is,
+    the quantity measured in the model and how, the details of the list that draw it and the maps. A new version
+    only when its text changes; an issued one stays as issued. One undo step; the same text: none."""
     key = p["document"]
     entry, composed, changed = td.generate(doc, key, t("techdoc.cmd_generate", what=_doc_name(key)), lang())
-    words = t("techdoc.generated" if changed else "techdoc.generated_same", what=_doc_name(key),
-              version=entry["version"], n=sum(1 for b in composed.blocks if b.kind == "paragraph"))
+    book = key == dm.CADERNO
+    n = sum(1 for b in composed.blocks if b.kind == ("subheading" if book else "paragraph"))
+    words = t(("techdoc.generated_book" if book else "techdoc.generated") if changed else "techdoc.generated_same",
+              what=_doc_name(key), version=entry["version"], n=n)
     return {"document": key, "version": entry["version"], "state": entry["state"], "changed_text": changed,
             "missing": composed.missing, "words": words, "lines": _blocks_words(entry, composed)}
 
@@ -265,7 +275,8 @@ def _paragraph(doc, p, context):
     locked or unlocked, or removed. Given the id of a generated paragraph («c:<clause>») and locked, his text stands
     in its place through every regeneration. One undo step."""
     key = p["document"]
-    sections = {s[0] for s in kn.MEMORIA_SECTIONS} | {s[0] for s in dm.JUSTIFICATION_SECTIONS}
+    sections = {s[0] for s in kn.MEMORIA_SECTIONS} | {s[0] for s in dm.JUSTIFICATION_SECTIONS} | \
+        {s[0] for s in dm.CADERNO_SECTIONS}
     if p["section"] not in sections:
         raise CommandError("invalid_params", t("techdoc.bad_section", name=p["section"]))
     if not p.get("remove") and not p.get("id") and not (p.get("text") or "").strip():
@@ -297,7 +308,8 @@ def _check(doc, p, context):
         current = entry.get("current")
         if not current:
             continue
-        for f in dm.audit(current, facts, thick):
+        mine = dict(facts, **td.caderno_facts(doc, None, lang_now, reading)) if key == dm.CADERNO else facts
+        for f in dm.audit(current, mine, thick):
             findings.append({"document": key, "code": f.code, "severity": f.severity, "text":
                              "{}: {}".format(_doc_name(key), f.text), "block": f.block})
     for key, entry in sorted(st["details"].items(), key=lambda kv: kv[1]["number"]):

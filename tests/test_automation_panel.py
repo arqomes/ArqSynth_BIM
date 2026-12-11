@@ -419,6 +419,19 @@ class Panel(unittest.TestCase):
         self.assertEqual(made, ["Memória descritiva v1.docx", "Memória descritiva v1.odt", "Memória descritiva v1.pdf"])
         self.assertIn("3 ficheiro(s)", self.panel.result.toPlainText())
 
+    def test_the_specification_book_exported_from_the_menu(self):
+        """(0.706) Mais ▸ Exportar o caderno de encargos…: before it is made, said; after, the current version as
+        .docx, .odt and .pdf."""
+        self.assertIn(self.panel.act_book_export, self.panel.more_button.menu().actions())
+        self.panel.export_techdoc(folder=self._home.name, key="caderno_encargos")
+        self.assertIn("Gerar caderno de encargos", self.panel.result.toPlainText())
+        automation.run(self.doc, native.get("caderno_encargos"), {})
+        self.panel.export_techdoc(folder=self._home.name, key="caderno_encargos")
+        made = sorted(f for f in os.listdir(self._home.name) if f.startswith("Caderno de encargos"))
+        self.assertEqual(made, ["Caderno de encargos v1.docx", "Caderno de encargos v1.odt",
+                                "Caderno de encargos v1.pdf"])
+        self.assertIn("Exportar o caderno de encargos", self.panel.result.toPlainText())
+
     def test_the_details_drawn_from_the_panel(self):
         """(0.702) Desenhar pormenores: before the list, said; after it, the details drawn on sheets of their own,
         each named in the result; one undo step."""

@@ -24,7 +24,9 @@ from . import knowledge as kn
 DOCUMENTS = (
     ("memoria_descritiva", "Memória descritiva", "Descriptive report"),
     ("memoria_justificativa", "Memória justificativa", "Justification report"),
+    ("caderno_encargos", "Caderno de encargos", "Specification book"),          # (0.706)
 )
+CADERNO = "caderno_encargos"
 DOCUMENT_NAMES = {k: (pt, en) for k, pt, en in DOCUMENTS}
 LEVELS = ("resumida", "convencional", "detalhada")      # how the storeys are described (§33)
 # the states of a document (§54)
@@ -140,13 +142,24 @@ def compose(key, facts, library, manual=None, level="convencional", lang="pt"):
     manual = manual or {}
     title = DOCUMENT_NAMES.get(key, (key, key))[0 if lang == "pt" else 1]
     doc = Document(key, title, fingerprint=fingerprint(facts))
-    sections = kn.MEMORIA_SECTIONS if key == "memoria_descritiva" else JUSTIFICATION_SECTIONS
+    sections = kn.MEMORIA_SECTIONS if key == "memoria_descritiva" else CADERNO_SECTIONS if key == CADERNO else \
+        JUSTIFICATION_SECTIONS
     for number, (section, name_pt, name_en, designer) in enumerate(sections, 1):
-        doc.blocks.append(Block("h:" + section, "heading", "{}. {}".format(number, name_pt if lang == "pt"
-                                                                             else name_en), section=section))
         own = {m["id"]: m for m in manual.get(section) or () if m.get("text")}
+        found = _articles_blocks(section, facts, lang) if key == CADERNO and section != "geral" else []
+        if key == CADERNO and section != "geral" and not found and not own:
+            continue                                    # a chapter with no work of the model: not in the book
+        name = name_pt if lang == "pt" else name_en
+        heading = "{}. {}".format(number, name) if key != CADERNO else \
+            "{}. {}".format(section[3:], name) if section != "geral" else name
+        doc.blocks.append(Block("h:" + section, "heading", heading, section=section))
         made = 0
-        if key == "memoria_descritiva":
+        if key == CADERNO:
+            if section == "geral":
+                found = [Block("g:origem", "paragraph", CADERNO_ORIGIN[0 if lang == "pt" else 1], section=section)]
+            doc.blocks += found
+            made += len(found)
+        elif key == "memoria_descritiva":
             for c in clauses_for(library, key, section, facts):
                 mine = own.pop("c:" + c.key, None)
                 if mine is not None and mine.get("locked"):
@@ -179,6 +192,82 @@ def compose(key, facts, library, manual=None, level="convencional", lang="pt"):
                                     if lang == "pt" else "[No information in the model for this section.]",
                                     "prompt", section))
     return doc
+
+
+# ---------------------------------------------------------------- (0.706) the specification book (§34, §35)
+
+# its sections: the general provisions (the designer's: the contract's conditions are not the program's to write),
+# then the chapters 01–21 — only those with a work of the model, or a paragraph of the designer's
+CADERNO_SECTIONS = (("geral", "Disposições gerais", "General provisions", True),) + tuple(
+    ("cap" + code, pt, en, False) for code, pt, en in kn.CHAPTERS)
+CADERNO_ORIGIN = (
+    "Os artigos seguintes foram gerados a partir do modelo e da biblioteca construtiva genérica do programa, por "
+    "rever pelo projetista. Cada artigo diz onde o trabalho está no modelo, a quantidade medida no modelo com o "
+    "critério usado e os pormenores que o desenham; os campos que só um produto, um fabricante ou o projetista podem "
+    "dar ficam «por definir». As quantidades não substituem o mapa de quantidades.",
+    "The articles below were made from the model and the program's generic construction library, to be reviewed by "
+    "the designer. Each says where the work is in the model, the quantity measured in the model with how, and the "
+    "details that draw it; the fields only a product, a maker or the designer can give are «to be defined». The "
+    "quantities do not stand for the bill of quantities.")
+UNIT_NAMES = {"m2": "m²", "m": "m", "un": "un", "m3": "m³", "kg": "kg"}
+# how a quantity was measured in the model (model/techdoc.caderno_facts)
+MEASURES = {
+    "walls": ("{q} m² — área das paredes (comprimento no eixo × altura), sem descontar os vãos",
+              "{q} m² — walls' area (length on the axis × height), openings not deducted"),
+    "roof_plan": ("{q} m² — área da cobertura em planta", "{q} m² — the roof's area in plan"),
+    "count": ("{q} un — contados no modelo", "{q} no. — counted in the model"),
+    "finish": ("{q} m² — área dos revestimentos colocados no modelo", "{q} m² — area of the finishes laid"),
+    "wet_floor": ("{q} m² — área dos pavimentos dos compartimentos húmidos (as paredes não estão medidas)",
+                  "{q} m² — floor area of the wet rooms (the walls are not measured)"),
+}
+ROWS = {"where": ("Localização no modelo", "Where in the model"),
+        "products": ("Sistemas e acabamentos do modelo", "Systems and finishes of the model"),
+        "unit": ("Unidade de medição", "Unit"), "quantity": ("Medição no modelo", "Measured in the model"),
+        "details": ("Pormenores", "Details"), "maps": ("Mapas", "Schedules"),
+        "field": ("Campo", "Field"), "spec": ("Especificação", "Specification")}
+
+
+def _articles_blocks(section, facts, lang):
+    """The articles of a chapter: each a sub-heading «06.01 Name — code» and a table of its fields — the library's
+    text, «por definir» where it gives none (always so for what only a product, a maker or the designer can say) —
+    with where it is in the model, its unit and quantity measured, its details and maps."""
+    pt = lang == "pt"
+    chapter = section[3:]
+    out = []
+    mine = [a for a in facts.get("_articles") or () if a.get("chapter") == chapter]
+    for k, a in enumerate(mine, 1):
+        number = "{}.{:02d}".format(chapter, k)
+        out.append(Block("a:" + a["spec"], "subheading", "{} {} — {}".format(number, a["name"], a["code"]),
+                         section=section, clause=a["spec"]))
+        rows = [[ROWS["field"][0 if pt else 1], ROWS["spec"][0 if pt else 1]]]
+        undefined = []
+        for key, name in kn.SPEC_FIELDS:
+            value = (a.get("values") or {}).get(key)
+            if not value:
+                undefined.append(name.lower())
+                value = "[por definir]" if pt else "[to be defined]"
+            rows.append([name, value])
+
+        def row(what, value):
+            rows.append([ROWS[what][0 if pt else 1], value])
+        row("where", cond.words(a["where"], lang) if a.get("where") else "—")
+        if a.get("products"):
+            row("products", cond.words(a["products"], lang))
+        row("unit", UNIT_NAMES.get(a.get("unit"), a.get("unit") or "—"))
+        measured = [MEASURES[m][0 if pt else 1].format(q=cond.words(q, lang)) for m, q in a.get("quantities") or ()
+                    if m in MEASURES]
+        if a.get("unmeasured"):
+            measured.append("{} elemento(s) sem medição lida".format(a["unmeasured"]) if pt else
+                            "{} element(s) not measured".format(a["unmeasured"]))
+        row("quantity", "; ".join(measured) if measured else ("[por medir]" if pt else "[to be measured]"))
+        details = ["{} {}".format(n, name) for n, name in a.get("details") or ()]
+        row("details", "; ".join(details) if details else
+            ("Sem pormenor na lista de pormenores." if pt else "No detail on the list of details."))
+        if a.get("maps"):
+            row("maps", "; ".join(a["maps"]))
+        missing = ["{} {}: {}".format(a["code"], a["name"], ", ".join(undefined))] if undefined else []
+        out.append(Block("t:" + a["spec"], "table", section=section, rows=rows, missing=missing, clause=a["spec"]))
+    return out
 
 
 # the justification report (§32: «distinguish the objective description from the justification»): the sections
@@ -241,11 +330,11 @@ def audit(doc_dict, facts, wall_thicknesses_cm, issued_fingerprint=""):
     out = []
     thick = sorted({round(t, 1) for t in wall_thicknesses_cm})
     for b in doc_dict.get("blocks") or ():
-        if b.get("kind") != "paragraph":
+        if b.get("kind") not in ("paragraph", "table"):
             continue
         text = b.get("text") or ""
         where = b.get("id", "")
-        if b.get("origin") == "manual":
+        if b.get("origin") == "manual" and b.get("kind") == "paragraph":
             for sentence in re.split(r"(?<=[.;])\s+", text):
                 low = sentence.lower()
                 if not any(w in low for w in _WALL_WORDS):
@@ -275,7 +364,8 @@ def audit(doc_dict, facts, wall_thicknesses_cm, issued_fingerprint=""):
 # ---------------------------------------------------------------- writing it out
 
 _CSS = ("body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#111}"
-        "h1{font-size:16pt;margin:0 0 6pt}h2{font-size:12pt;margin:14pt 0 4pt}"
+        "h1{font-size:16pt;margin:0 0 6pt}h2{font-size:12pt;margin:14pt 0 4pt}h3{font-size:10.5pt;margin:10pt 0 3pt}"
+        "td:first-child{width:28%;vertical-align:top}"
         "p{margin:3pt 0}table{border-collapse:collapse;margin:4pt 0}"
         "td,th{border:1px solid #888;padding:2pt 5pt;font-size:9.5pt}th{background:#eee}"
         ".manual{color:#0b3d91}.prompt{color:#a33;font-style:italic}.pending{background:#fff1c2}"
@@ -289,7 +379,8 @@ def _esc(text):
 def _marked(text):
     """A paragraph's text with its gaps marked (to see them in the page)."""
     out = _esc(text)
-    return re.sub(r"\[(por definir|to be defined): ([^\]]*)\]", r'<span class="pending">[\1: \2]</span>', out)
+    return re.sub(r"\[(por definir|to be defined|por medir|to be measured)(: [^\]]*)?\]",
+                  r'<span class="pending">[\1\2]</span>', out)
 
 
 def html(doc_dict, project="", version="", marks=True):
@@ -303,6 +394,8 @@ def html(doc_dict, project="", version="", marks=True):
         kind = b.get("kind")
         if kind == "heading":
             parts.append("<h2>{}</h2>".format(_esc(b.get("text"))))
+        elif kind == "subheading":                      # (0.706) an article of the specification book
+            parts.append("<h3>{}</h3>".format(_esc(b.get("text"))))
         elif kind == "paragraph":
             cls = b.get("origin") if marks and b.get("origin") in ("manual", "prompt") else ""
             parts.append("<p{}>{}</p>".format(" class='{}'".format(cls) if cls else "",
@@ -312,8 +405,10 @@ def html(doc_dict, project="", version="", marks=True):
         elif kind == "table":
             rows = b.get("rows") or ()
             if rows:
-                parts.append("<table><tr>" + "".join("<th>{}</th>".format(_esc(c)) for c in rows[0]) + "</tr>"
-                             + "".join("<tr>" + "".join("<td>{}</td>".format(_esc(c)) for c in r) + "</tr>"
+                cell = _marked if marks else _esc       # (0.706) the gaps of an article's table shown too
+                parts.append("<table{}><tr>".format(" width='100%'" if b.get("clause") else "")
+                             + "".join("<th>{}</th>".format(_esc(c)) for c in rows[0]) + "</tr>"
+                             + "".join("<tr>" + "".join("<td>{}</td>".format(cell(str(c))) for c in r) + "</tr>"
                                        for r in rows[1:]) + "</table>")
     foot = "Gerado pelo ArqSynth BIM a partir do modelo{}. Texto genérico de origem por rever pelo projetista; " \
            "os campos «por definir» e as secções a vermelho são do autor.".format(
@@ -328,6 +423,8 @@ def plain(doc_dict):
     for b in doc_dict.get("blocks") or ():
         if b.get("kind") == "heading":
             lines += ["", "## " + b.get("text", "")]
+        elif b.get("kind") == "subheading":
+            lines += ["", "### " + b.get("text", "")]
         elif b.get("kind") == "paragraph":
             lines.append(b.get("text", ""))
         elif b.get("kind") == "list":
@@ -338,7 +435,11 @@ def plain(doc_dict):
 
 
 def compare(old, new):
-    """What changed between two versions of a document (§55): (added, removed, changed) paragraphs by id."""
-    a = {b["id"]: b.get("text", "") for b in old.get("blocks") or () if b.get("kind") == "paragraph"}
-    b = {x["id"]: x.get("text", "") for x in new.get("blocks") or () if x.get("kind") == "paragraph"}
+    """What changed between two versions of a document (§55): (added, removed, changed) paragraphs and tables (an
+    article of the specification book is one) by id."""
+    def texts(d):
+        return {x["id"]: x.get("text", "") if x.get("kind") == "paragraph" else
+                json.dumps(x.get("rows") or [], ensure_ascii=False)
+                for x in d.get("blocks") or () if x.get("kind") in ("paragraph", "table")}
+    a, b = texts(old), texts(new)
     return (sorted(set(b) - set(a)), sorted(set(a) - set(b)), sorted(k for k in set(a) & set(b) if a[k] != b[k]))

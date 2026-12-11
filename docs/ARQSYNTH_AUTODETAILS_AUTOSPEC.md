@@ -313,6 +313,38 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 - (0.705) A coluna das etiquetas de cada pormenor tem a largura da etiqueta mais comprida (antes 58 mm fixos: as
   dos esquemas saíam do quadro); o quadro que se guarda na vista é o do desenho.
 
+### 6B. Caderno de encargos (0.706)
+
+Terceiro documento escrito (`documents.DOCUMENTS`, chave `caderno_encargos`), gerado, guardado, verificado,
+emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.generate`, `doc.spec.paragraph`,
+`doc.spec.check`, `doc.spec.issue`, `doc.spec.export`) e pela automação «Gerar caderno de encargos».
+
+- **Secções**: «Disposições gerais» (um parágrafo sobre a origem dos artigos e o lugar do projetista — as
+  condições do contrato são dele) e os capítulos 01–21 (`knowledge.CHAPTERS`). Só entra um capítulo com um
+  trabalho do modelo ou um parágrafo do projetista (secções `cap01`…`cap21`).
+- **Artigos** (`model/techdoc.caderno_facts`): um por especificação da biblioteca que um trabalho do modelo pede —
+  as especificações do sistema de cada parede (`SYSTEMS[...].specs`), das coberturas (plana ou inclinada), das
+  lajes e pilares (betão armado), de cada janela e porta pelo seu sistema, de cada acabamento que o AutoFinishing
+  pôs (`knowledge.finish_spec`: papel, chave e família do acabamento → artigo) e das zonas húmidas. Elementos a
+  demolir não entram. Oito especificações novas: pavimento cerâmico, de pedra, de madeira e semelhantes, outros;
+  rodapés; revestimento de pedra e de paredes (outros); teto falso.
+- **Cada artigo**: subtítulo «06.01 Alvenaria de blocos — ESP-ALV-001» e uma tabela com os 15 campos da
+  especificação (o texto da biblioteca; «[por definir]» onde ela não dá nada — sempre os campos de produto),
+  a localização no modelo (paredes exteriores/interiores, coberturas, compartimentos, marcas dos vãos), os
+  sistemas e acabamentos do modelo, a unidade, a **medição no modelo com o critério** («área das paredes
+  (comprimento no eixo × altura), sem descontar os vãos», «área da cobertura em planta», «contados no modelo»,
+  «área dos revestimentos colocados», «área dos pavimentos dos compartimentos húmidos») — «[por medir]» quando o
+  modelo não a tem (reboco, betão armado, rodapés) —, os **pormenores** da lista que o desenham, com a folha, e os
+  **mapas** (mapa de vãos nas Tabelas; mapa de acabamentos nas folhas do AutoFinishing, ou «por gerar»).
+- **Ligação aos pormenores** (`knowledge.details_of_spec` + elementos): o pormenor-modelo nomeia a especificação,
+  ou não nomeia nenhuma e é da mesma categoria e capítulo, ou é do capítulo do artigo e cortado por um elemento do
+  próprio artigo (a soleira de uma porta de madeira entra nas carpintarias).
+- **Desatualizado**: a impressão digital do caderno junta as medições, os locais, os pormenores e os mapas de cada
+  artigo — uma janela a menos torna-o desatualizado na verificação.
+- **Ficheiros**: os artigos são títulos de nível 2 no .docx e no .odt (navegáveis); no HTML e no PDF, `<h3>` e
+  os «por definir» e «por medir» realçados também nas tabelas. Mais ▸ «Exportar o caderno de encargos…» no
+  painel da Automação.
+
 ---
 
 ## 7. Estado por fase do pedido
@@ -321,7 +353,7 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
 | **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705) | escadas, guardas, rampas e caixilharia interior como pormenores; base de duche e drenagem do caixilho em esquema |
-| **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF | caderno de encargos e especificações por artigo; mapas de acabamentos e de vãos ligados (já existem no AutoFinishing e nas Tabelas — por ligar); editor de documentos na janela |
+| **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF; caderno de encargos com especificações por artigo, medições do modelo, pormenores e mapas ligados (0.706) | quantidades que o modelo ainda não dá (reboco, betão, rodapés); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta ↔ memória; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
 | **6 Gestão avançada** | — | planos de qualidade, manuais de manutenção, documentação de obra, bibliotecas comerciais, alternativas, fluxos completos, IA opcional |
@@ -336,6 +368,9 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 - A deteção de exterior precisa de um piso fechado (paredes ou compartimentos); um piso só com paredes soltas fica
   com a propriedade do IFC.
 - A memória justificativa só tem as regras dos pacotes ativos do Verificador; sem pacotes fica com a secção vazia.
+- (0.706) As áreas das paredes do caderno são brutas (eixo × altura, vãos não descontados) e dizem-no; o reboco,
+  o betão armado e os rodapés ficam «por medir». Um parágrafo do projetista não substitui um artigo (só se
+  acrescenta ao capítulo). O mapa de vãos é a tabela do programa; não se verifica se foi posta numa folha.
 
 ---
 
@@ -350,11 +385,17 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 - `tests/test_techdoc_doc.py` (9): uma casa real (parede dupla, parede de blocos, janela, porta, laje, cobertura
   plana, instalação sanitária e sala) — encontros, fase e perfil, registo com números que ficam e sem passo de
   desfazer na repetição, desatualizados ao mudar o tipo de uma parede, retirar e repor, memória gerada, parágrafo
-  trancado e contradição, emissão que fica, um passo de desfazer, exportação, as 13 automações validadas e corridas.
+  trancado e contradição, emissão que fica, um passo de desfazer, exportação, as 14 automações validadas e corridas (13 até 0.705).
 - `tests/test_detail_drawings.py` (7, 0.702): todos os pormenores da lista desenhados e postos em folhas (várias por
   folha); cada tipo cortado com camadas e etiquetas; o peitoril com o XPS, o caixilho «perfil por definir», a cadeia
   1,5/11/4/15/2 e as notas; repetir sem passo de desfazer, anular e refazer; sem lista, dito; construção que saiu do
   modelo sem desenho; nomes e chaves da janela verdadeira; como automação.
+- `tests/test_techdoc_book.py` (11, 0.706): artigo de cada acabamento; que pormenores desenham um trabalho; nada
+  de produto dado pela biblioteca; na casa acabada: capítulos só com trabalhos e por ordem, artigos numerados,
+  campos de produto «por definir», medições e critério (paredes, janelas, cobertura; reboco e betão «por
+  medir»), pormenores e mapas ligados (a soleira na porta de madeira), títulos de nível 2 nos ficheiros;
+  parágrafo do projetista num capítulo e nas disposições gerais, uma janela a menos — desatualizado e sem
+  artigo; como automação; comparação de versões vê um artigo mudado.
 - `tests/test_detail_drawings.py` (+5, 0.705): suspensão até à laje e perfil perimetral do lado do compartimento,
   remate por cima do revestimento (corte à mão); na casa acabada: pavimentos por compartimento (húmido e
   interior, com e sem rodapé), só o azulejo como revestimento, dois tetos falsos, nada disto no licenciamento;

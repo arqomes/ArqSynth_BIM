@@ -810,6 +810,8 @@ class AutomationPanel(QtWidgets.QDockWidget):
         more.addSeparator()                                 # (0.701) the written documents to files: not an
         self.act_techdoc_export = more.addAction(           # automation of origin (those never write files)
             t("techdoc.export_menu"), self.export_techdoc)
+        self.act_book_export = more.addAction(              # (0.706)
+            t("techdoc.export_book_menu"), lambda: self.export_techdoc(key="caderno_encargos"))
         more.addSeparator()
         self.act_history = more.addAction(t("auto.history"), self.show_history)
         self.more_button.setMenu(more)
@@ -1296,30 +1298,32 @@ class AutomationPanel(QtWidgets.QDockWidget):
             except OSError as exc:
                 self.result.setPlainText(t("finish.profiles.not_written", why=str(exc)))
 
-    def export_techdoc(self, folder=None):
-        """(0.701) The descriptive report — its issued version when there is one, else the current — written as
-        .docx, .odt and .pdf to a folder the architect picks (by default «Documentação técnica» beside the
-        project)."""
+    def export_techdoc(self, folder=None, key="memoria_descritiva"):
+        """(0.701) The descriptive report — (0.706) or the specification book — its issued version when there is
+        one, else the current, written as .docx, .odt and .pdf to a folder the architect picks (by default
+        «Documentação técnica» beside the project)."""
         from ..model import techdoc
         doc = self.doc()
         if doc is None:
             return
-        entry = techdoc.state(doc)["documents"].get("memoria_descritiva") or {}
+        book = key == "caderno_encargos"
+        menu = t("techdoc.export_book_menu" if book else "techdoc.export_menu")
+        entry = techdoc.state(doc)["documents"].get(key) or {}
         if not entry.get("current"):
-            self.result.setPlainText(t("techdoc.export_none"))
+            self.result.setPlainText(t("techdoc.export_book_none" if book else "techdoc.export_none"))
             return
         if folder is None:
             start = os.path.join(os.path.dirname(doc.path), t("techdoc.folder")) if getattr(doc, "path", "") else ""
-            folder = QtWidgets.QFileDialog.getExistingDirectory(self, t("techdoc.export_menu"), start)
+            folder = QtWidgets.QFileDialog.getExistingDirectory(self, menu, start)
         if not folder:
             return
-        params = {"document": "memoria_descritiva", "folder": folder}
+        params = {"document": key, "folder": folder}
         issued = [i["version"] for i in entry.get("issued") or ()]
         if issued:
             params["issued"] = issued[-1]
         result = commands.run(doc, "doc.spec.export", params)
         if result.ok:
-            self.result.setPlainText("\n".join([t("techdoc.export_menu").rstrip("…") + result.data["words"]]
+            self.result.setPlainText("\n".join([menu.rstrip("…") + result.data["words"]]
                                                + result.data["lines"]))
         else:
             self.result.setPlainText(result.message)

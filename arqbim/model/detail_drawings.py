@@ -697,6 +697,13 @@ SHOWN_IN_INDEX = ("conceptual", "gerado", "incompleto", "em_revisao", "revisto",
                   "desatualizado")
 
 
+def sheets_of_details(doc):
+    """(0.706) {register key: the name of the sheet its drawing is on} — the details drawn and placed."""
+    views = {tuple(d.parent)[1]: d for d in getattr(doc, "details", ()) if tuple(d.parent)[:1] == (KIND,)}
+    sheet_of = {p.ref: s.name for s in getattr(doc, "sheets", ()) or () for p in s.views if p.kind == "detail"}
+    return {key: sheet_of[view.uid] for key, view in views.items() if view.uid in sheet_of}
+
+
 def index_table(doc, title=None):
     """(0.704) The register of details as a table for a sheet (drawings.TableDrawing): number, designation, scale,
     the sheet it is drawn on, how many places, which storeys, its state — out of date ones too, flagged; archived and
@@ -707,18 +714,16 @@ def index_table(doc, title=None):
     entries = [(k, e) for k, e in st["details"].items() if e.get("state") in SHOWN_IN_INDEX]
     if not entries:
         return None
-    views = {tuple(d.parent)[1]: d for d in getattr(doc, "details", ()) if tuple(d.parent)[:1] == (KIND,)}
-    sheet_of = {p.ref: s.name for s in doc.sheets for p in s.views if p.kind == "detail"}
+    sheets = sheets_of_details(doc)
     storeys = {g: n for g, n, _z in doc.storeys()}
     rows = []
     for key, entry in sorted(entries, key=lambda kv: kv[1]["number"]):
-        view = views.get(key)
         state = t("techdoc.state." + entry["state"])
         if entry.get("review"):
             state += " — " + t("techdoc.review")
         rows.append([entry["number"], detail_name(entry, library).split(" — ", 1)[-1],
                      "1:{}".format(int(entry.get("scale") or 10)),
-                     sheet_of.get(view.uid, "—") if view is not None else "—", str(entry.get("count", 0)),
+                     sheets.get(key, "—"), str(entry.get("count", 0)),
                      ", ".join(storeys.get(g, "?") for g in entry.get("storeys") or ()) or "—", state])
     header = [t("techdoc.index.col." + c) for c in ("number", "name", "scale", "sheet", "places", "storeys", "state")]
     return TableDrawing(title or t("techdoc.index_title"), header, rows, totals=t("techdoc.index_note"))

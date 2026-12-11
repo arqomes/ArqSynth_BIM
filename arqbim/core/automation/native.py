@@ -726,6 +726,18 @@ _FLOWS = (
       "Verifier (with their article). The justification of the choices is the designer's."),
      "specification", {},
      [("justificativa", "doc.spec.generate", {"document": "memoria_justificativa"})]),
+    ("caderno_encargos", ("Gerar caderno de encargos", "Make the specification book"),
+     ("O caderno de encargos por capítulos (01 a 21): um artigo por cada trabalho que o modelo tem — sistemas das "
+      "paredes, coberturas, estrutura, caixilharia e portas, pavimentos, revestimentos e tetos falsos colocados, "
+      "zonas húmidas. Cada artigo traz os campos da especificação, onde está no modelo, a quantidade medida no "
+      "modelo e como foi medida, os pormenores da lista que o desenham e os mapas. O que só um produto, um "
+      "fabricante ou o projetista podem dizer fica «por definir»; as disposições gerais ficam para o projetista.",
+      "The specification book by chapter (01 to 21): an article each work the model has, with the specification's "
+      "fields, where it is, the quantity measured in the model and how, the details that draw it and the "
+      "schedules. What only a product, a maker or the designer can say stays «to be defined»; the general "
+      "provisions are the designer's."),
+     "specification", {},
+     [("caderno", "doc.spec.generate", {"document": "caderno_encargos"})]),
     ("texto_projetista", ("Acrescentar texto do projetista", "Add the designer's text"),
      ("Acrescenta um parágrafo seu a uma secção da memória descritiva (a chave da secção: objetivos, organizacao, "
       "ambiente, final, …). Trancado, fica sempre, mesmo quando a memória é gerada de novo.",

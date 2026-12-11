@@ -24,7 +24,8 @@ from arqbim.model.document import Document  # noqa: E402
 
 DETAIL_FLOWS = ["detetar_encontros", "analisar_pormenores", "lista_pormenores", "desenhar_pormenores",
                 "retirar_pormenor", "repor_pormenor", "indice_pormenores"]
-SPEC_FLOWS = ["configurar_documentacao", "memoria_descritiva", "memoria_justificativa", "texto_projetista",
+SPEC_FLOWS = ["configurar_documentacao", "memoria_descritiva", "memoria_justificativa", "caderno_encargos",
+              "texto_projetista",
               "verificar_documentacao", "emitir_memoria"]     # (the export writes files: a command, no automation)
 
 

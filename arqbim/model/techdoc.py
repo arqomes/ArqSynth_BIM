@@ -22,6 +22,7 @@ from ..core.techdoc import documents as dm
 from ..core.techdoc import junctions as jn
 from ..core.techdoc import knowledge as kn
 from ..core.techdoc import requirements as rq
+from ..i18n import t
 from ..ifc import catalog
 from .kept import Kept
 
@@ -580,8 +581,177 @@ def compose(doc, key, lang="pt", lib=None, reading=None):
     found = facts(doc, lang, reading)
     if key == "memoria_justificativa":
         found["_rules"] = _rule_rows(doc)
+    elif key == CADERNO:
+        found.update(caderno_facts(doc, lib, lang, reading))
     return dm.compose(key, found, lib or library(), entry.get("manual") or {}, st.get("level", "convencional"),
                       lang), found
+
+
+# ---------------------------------------------------------------- (0.706) the specification book's articles
+
+CADERNO = "caderno_encargos"
+
+
+def _wall_area(w):
+    return w.length * max(0.0, w.top - w.base)
+
+
+def _finish_area(doc, f):
+    """The area of a finish laid by AutoFinishing, as the model holds it (m²); None when it is not read."""
+    try:
+        if f.role == "false_ceiling":
+            from . import finish as finish_model
+            return float(finish_model.ceiling_quantities(doc, f.guid)["area"])
+        if doc.ifc.kind_of(f.guid) == "tiled_covering":
+            return float(doc.ifc.tiled_face(f.guid)[1].area)
+    except Exception:                                   # noqa: BLE001
+        return None
+    return None
+
+
+def caderno_facts(doc, lib=None, lang="pt", reading=None):
+    """The facts of the specification book: {"_articles": [article], "caderno.artigos": what they hold} — one
+    article each specification of the library a work of the model calls for (the systems of its walls, its roofs,
+    slabs and structure, its windows and doors, the finishes and false ceilings laid, the wet rooms). Each with its
+    fields as the library has them, where it is in the model, the quantity measured in the model with how it was
+    measured (none when the model does not hold it: «por medir»), the details of the register that draw it and the
+    maps it refers to. Nothing is estimated."""
+    from ..core import covering_finishes as cf
+    from ..verify import uses as vuses
+    reading = reading or read(doc)
+    lib = lib or library()
+    rooms = {r.guid: r for r in reading.rooms}
+    found = {}                  # spec key → {"quantities" {how: q}, "unmeasured", "where", "products", "guids"}
+
+    def put(spec, quantity=None, measure="", where=(), products=(), guid=""):
+        if spec not in lib.specs:
+            return
+        a = found.setdefault(spec, {"quantities": {}, "unmeasured": 0, "where": [], "products": [], "guids": set()})
+        if guid:
+            a["guids"].add(guid)
+        if quantity is not None and measure:
+            a["quantities"][measure] = a["quantities"].get(measure, 0.0) + quantity
+        elif measure == "unmeasured":
+            a["unmeasured"] += 1
+        for w in where:
+            if w and w not in a["where"]:
+                a["where"].append(w)
+        for p in products:
+            if p and p not in a["products"]:
+                a["products"].append(p)
+
+    measured_finish = {"reboco", "pintura"}             # a wall's own plaster: measured by its finishes, not by it
+    for w in reading.walls:
+        system = kn.SYSTEMS.get(w.system)
+        if system is None or w.status == "DEMOLISH":
+            continue
+        where = t("techdoc.spec.walls_ext") if w.external else t("techdoc.spec.walls_int")
+        for spec in system.specs:
+            unit = lib.specs[spec].unit if spec in lib.specs else ""
+            if unit == "m2" and spec not in measured_finish:
+                put(spec, _wall_area(w), "walls", (where,), (system.name(lang),), w.guid)
+            else:
+                put(spec, where=(where,), products=(system.name(lang),), guid=w.guid)
+    for s in reading.slabs:
+        if s.status == "DEMOLISH":
+            continue
+        if s.roof:
+            system = kn.SYSTEMS[kn.roof_system(s.pitched)]
+            for spec in system.specs:
+                unit = lib.specs[spec].unit if spec in lib.specs else ""
+                put(spec, _area([s.outline]) if unit == "m2" else None, "roof_plan",
+                    (t("techdoc.spec.roofs"),), (system.name(lang),), s.guid)
+        else:
+            put("betao_armado", where=(t("techdoc.spec.slabs"),), products=(kn.SYSTEMS["laje_betao"].name(lang),),
+                guid=s.guid)
+    for c in reading.columns:
+        put("betao_armado", where=(t("techdoc.spec.columns"),), guid=getattr(c, "guid", ""))
+    for o in reading.openings:
+        system = kn.SYSTEMS.get(o.system)
+        if system is None or o.status == "DEMOLISH":
+            continue
+        for spec in system.specs:
+            put(spec, 1.0, "count", (o.name or "",), (system.name(lang),), o.guid)
+    for f in reading.finishes:
+        group = cf.FINISHES[f.finish].group if f.finish in cf.FINISHES else ""
+        spec = kn.finish_spec(f.role, f.finish, group)
+        room = rooms.get(f.room)
+        name = (room.name or vuses.label(room.use, lang)) if room is not None else ""
+        area = _finish_area(doc, f) if lib.specs.get(spec) is not None and lib.specs[spec].unit == "m2" else None
+        measure = ("finish" if area is not None else "unmeasured") if lib.specs.get(spec) is not None and \
+            lib.specs[spec].unit == "m2" else ""
+        put(spec, area, measure, (name,), (f.name or f.finish,), f.guid)
+    for r in reading.rooms:
+        if r.use in jn.WET_USES:
+            put("impermeabilizacao_zona_humida", _area([r.outline]), "wet_floor",
+                (r.name or vuses.label(r.use, lang),), guid=r.guid)
+    entries = _register_of_specs(doc, lib, reading)
+
+    def draws(spec, a, entry):
+        """A detail draws an article: its template names the work (knowledge.details_of_spec), or it is of the
+        article's chapter and cut through one of the article's own elements (a threshold of a timber door)."""
+        template = lib.templates[entry[2]]
+        return kn.details_of_spec(spec, template) or (spec.chapter in template.articles and entry[3] & a["guids"])
+    maps = _maps(doc)
+    articles = []
+    for key, a in found.items():
+        spec = lib.specs[key]
+        quantities = [[m, int(round(q)) if m == "count" else round(q, 2)] for m, q in sorted(a["quantities"].items())]
+        where = [w for w in a["where"] if w]
+        articles.append({
+            "spec": key, "code": spec.code, "name": spec.name, "chapter": spec.chapter, "unit": spec.unit,
+            "values": {k: spec.value(k) for k, _n in kn.SPEC_FIELDS if spec.value(k)},
+            "quantities": quantities, "unmeasured": a["unmeasured"],
+            "where": where[:MOST_PLACES] + (["…"] if len(where) > MOST_PLACES else []),
+            "products": a["products"][:MOST_PLACES],
+            "details": [d for d in entries if draws(spec, a, d)],
+            "maps": [m for m in maps.get(spec.chapter, ()) if m] if key not in ("betao_armado", "lsf", "wood_frame")
+            else []})
+    articles.sort(key=lambda a: (a["chapter"], a["code"]))
+    return {"_articles": [dict(a, details=[d[:2] for d in a["details"]]) for a in articles],
+            # (what the book was made from, for its fingerprint: a quantity, a place or a detail changed — out of date)
+            "caderno.artigos": [[a["code"], a["quantities"], a["unmeasured"], a["where"], [d[0] for d in a["details"]],
+                                 a["maps"]] for a in articles]}
+
+
+MOST_PLACES = 24
+
+
+def _register_of_specs(doc, lib, reading):
+    """The details of the register a specification book can refer to: [(number, «name — sheet», template key, the
+    main elements it is cut through)] — those listed, drawn or not, with the sheet each is drawn on."""
+    from . import detail_drawings as dd
+    st = state(doc)
+    sheets = dd.sheets_of_details(doc)
+    out = []
+    for key, entry in sorted(st["details"].items(), key=lambda kv: kv[1]["number"]):
+        if entry.get("state") not in dd.SHOWN_IN_INDEX or entry.get("template") not in lib.templates:
+            continue
+        name = dd.detail_name(entry, lib).split(" — ", 1)[-1]
+        sheet = sheets.get(key)
+        group = dd.group_of(reading, key)
+        mains = {j.elements[0] for j in group.junctions if j.elements} if group is not None else set()
+        out.append((entry["number"], t("techdoc.spec.detail_on", name=name, sheet=sheet) if sheet else name,
+                    entry["template"], mains))
+    return out
+
+
+def _maps(doc):
+    """The maps a chapter's articles refer to, as the project has them: {chapter: [words]} — the schedule of
+    openings (the program's own table, always there when there are openings) and the finishes schedule's sheets
+    (AutoFinishing's: «por gerar» when there are finishes but no sheet)."""
+    out = {}
+    names = [s.name for s in getattr(doc, "sheets", ()) or ()]
+    finish_map = t("finish.plan.map")
+    on = [n for n in names if finish_map.lower() in (n or "").lower()]
+    words = t("techdoc.spec.map_on", name=finish_map, sheets=", ".join(on)) if on else \
+        t("techdoc.spec.map_missing", name=finish_map)
+    for chapter in ("10", "14"):
+        out[chapter] = [words]
+    openings = t("tree.openings")
+    for chapter in ("11", "12", "13"):
+        out[chapter] = [t("techdoc.spec.map_table", name=openings)]
+    return out
 
 
 def _rule_rows(doc):

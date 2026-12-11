@@ -532,7 +532,80 @@ SPECS = {s.key: s for s in (
           measurement=_MEASURE_UNIT),
     _spec("pintura", "ESP-REV-003", "Pintura", "revestimentos", "10", "m2",
           work="Pintura das superfícies indicadas no mapa de acabamentos.", measurement=_MEASURE_AREA),
+    # (0.706) the finishes AutoFinishing lays: one article each kind of work, the products named in the project's
+    #  own finishes (the article says which, and where)
+    _spec("revestimento_pedra", "ESP-REV-004", "Revestimento de pedra natural", "revestimentos", "10", "m2",
+          "pedra",
+          work="Revestimento de paredes em pedra natural nos compartimentos indicados no mapa de acabamentos.",
+          materials="Pedra, cola ou fixação e juntas conforme as fichas técnicas dos produtos escolhidos.",
+          preparation="Suporte regular, limpo e seco.", method="Assentamento segundo a paginação dos desenhos.",
+          measurement=_MEASURE_AREA),
+    _spec("revestimento_parede", "ESP-REV-005", "Revestimento de paredes (outros acabamentos)", "revestimentos",
+          "10", "m2",
+          work="Revestimento das paredes com os acabamentos indicados no mapa de acabamentos.",
+          materials="Conforme as fichas técnicas dos produtos escolhidos.",
+          preparation="Suporte preparado segundo as instruções do fabricante do acabamento.",
+          measurement=_MEASURE_AREA),
+    _spec("teto_falso", "ESP-TF-001", "Teto falso", "tetos_falsos", "10", "m2", "gesso",
+          work="Tetos falsos suspensos nos compartimentos indicados no mapa de acabamentos, com remate perimetral "
+               "nas paredes.",
+          materials="Placas, perfis, suspensões e acessórios do mesmo sistema.",
+          method="Montagem segundo as instruções do fabricante do sistema escolhido; alçapões de visita onde as "
+                 "instalações o pedirem.",
+          measurement=_MEASURE_AREA),
+    _spec("pavimento_ceramico", "ESP-PAV-001", "Pavimento cerâmico", "pavimentos", "14", "m2", "azulejo",
+          work="Pavimento cerâmico nos compartimentos indicados no mapa de acabamentos, com juntas periféricas "
+               "junto às paredes.",
+          materials="Peças cerâmicas, cola e argamassa de juntas conforme as fichas técnicas dos produtos "
+                    "escolhidos.",
+          preparation="Betonilha regularizada, limpa e seca.", method="Assentamento segundo a paginação dos "
+          "desenhos.", measurement=_MEASURE_AREA),
+    _spec("pavimento_pedra", "ESP-PAV-002", "Pavimento de pedra natural", "pavimentos", "14", "m2", "pedra",
+          work="Pavimento em pedra natural nos compartimentos indicados no mapa de acabamentos.",
+          materials="Pedra, argamassa ou cola e juntas conforme as fichas técnicas dos produtos escolhidos.",
+          preparation="Betonilha regularizada, limpa e seca.", method="Assentamento segundo a paginação dos "
+          "desenhos.", measurement=_MEASURE_AREA),
+    _spec("pavimento_madeira", "ESP-PAV-003", "Pavimento em réguas ou placas (madeira e semelhantes)",
+          "pavimentos", "14", "m2", "madeira",
+          work="Pavimento em réguas ou placas nos compartimentos indicados no mapa de acabamentos, com folga "
+               "periférica junto às paredes.",
+          materials="Réguas ou placas, base e fixação conforme as fichas técnicas dos produtos escolhidos.",
+          preparation="Base regularizada, limpa e seca.", method="Segundo as instruções do fabricante.",
+          measurement=_MEASURE_AREA),
+    _spec("pavimento", "ESP-PAV-004", "Pavimentos (outros acabamentos)", "pavimentos", "14", "m2",
+          work="Pavimentos com os acabamentos indicados no mapa de acabamentos.",
+          materials="Conforme as fichas técnicas dos produtos escolhidos.",
+          preparation="Base preparada segundo as instruções do fabricante do acabamento.",
+          measurement=_MEASURE_AREA),
+    _spec("rodape", "ESP-PAV-005", "Rodapés", "pavimentos", "14", "m",
+          work="Rodapés nos compartimentos indicados no mapa de acabamentos.",
+          materials="Conforme as fichas técnicas dos produtos escolhidos.", measurement=_MEASURE_LENGTH),
 )}
+# (0.706) the article of a finish AutoFinishing laid: (role, its family) → SPECS' key; a finish's own key first
+FINISH_SPECS = {"pintura_branca": "pintura", "reboco_pintado": "reboco", "etics": "etics",
+                "gesso_cartonado": "gesso_cartonado"}
+FINISH_GROUP_SPECS = {("floor", "ceramico"): "pavimento_ceramico", ("floor", "pedra"): "pavimento_pedra",
+                      ("floor", "madeira"): "pavimento_madeira", ("floor", ""): "pavimento",
+                      ("wall", "ceramico"): "revestimento_ceramico", ("wall", "pedra"): "revestimento_pedra",
+                      ("wall", ""): "revestimento_parede", ("skirting", ""): "rodape",
+                      ("false_ceiling", ""): "teto_falso"}
+
+
+def finish_spec(role, finish, group):
+    """(0.706) The specification of a finish of the model: by its role (floor, skirting, false_ceiling — the walls'
+    roles are one), its key, its family."""
+    role = role if role in ("floor", "skirting", "false_ceiling") else "wall"
+    if role == "wall" and finish in FINISH_SPECS:
+        return FINISH_SPECS[finish]
+    return FINISH_GROUP_SPECS.get((role, group)) or FINISH_GROUP_SPECS[(role, "")]
+
+
+def details_of_spec(spec, template):
+    """(0.706) Whether a detail of this template documents the work of this specification: it names it, or (naming
+    none) it is of the same category and chapter."""
+    if spec.key in template.specs:
+        return True
+    return not template.specs and spec.category == template.category and spec.chapter in template.articles
 
 
 # ---------------------------------------------------------------- clauses (§43) of the written documents

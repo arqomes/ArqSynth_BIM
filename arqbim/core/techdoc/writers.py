@@ -50,6 +50,7 @@ _STYLES = ("<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:styles xml
            + _style("Normal", "Normal", 21, based=None)
            + _style("Title", "Title", 32, True, outline=0)
            + _style("Heading1", "heading 1", 24, True, outline=0)
+           + _style("Heading2", "heading 2", 21, True, outline=1)
            + _style("Manual", "Texto do projetista", 21, color="0B3D91")
            + _style("Prompt", "Por escrever", 21, color="AA3333", italic=True)
            + _style("ListParagraph", "List Paragraph", 21)
@@ -93,6 +94,8 @@ def write_docx(path, doc_dict, project=""):
         kind = b.get("kind")
         if kind == "heading":
             body.append(_p(b.get("text"), "Heading1"))
+        elif kind == "subheading":                      # (0.706) an article of the specification book
+            body.append(_p(b.get("text"), "Heading2"))
         elif kind == "paragraph":
             style = {"manual": "Manual", "prompt": "Prompt"}.get(b.get("origin"))
             body.append(_p(b.get("text"), style))
@@ -136,6 +139,10 @@ _ODT_STYLES = ("<?xml version='1.0' encoding='UTF-8'?><office:document-styles {}
                "style:parent-style-name='Standard' style:default-outline-level='1'><style:paragraph-properties "
                "fo:margin-top='0.4cm' fo:margin-bottom='0.1cm'/><style:text-properties fo:font-size='12pt' "
                "fo:font-weight='bold'/></style:style>"
+               "<style:style style:name='Heading_20_2' style:display-name='Heading 2' style:family='paragraph' "
+               "style:parent-style-name='Standard' style:default-outline-level='2'><style:paragraph-properties "
+               "fo:margin-top='0.3cm' fo:margin-bottom='0.1cm'/><style:text-properties fo:font-size='10.5pt' "
+               "fo:font-weight='bold'/></style:style>"
                "<style:style style:name='Manual' style:display-name='Texto do projetista' style:family='paragraph' "
                "style:parent-style-name='Standard'><style:text-properties fo:color='#0b3d91'/></style:style>"
                "<style:style style:name='Prompt' style:display-name='Por escrever' style:family='paragraph' "
@@ -153,6 +160,9 @@ def write_odt(path, doc_dict, project=""):
         kind = b.get("kind")
         if kind == "heading":
             body.append("<text:h text:style-name='Heading_20_1' text:outline-level='1'>{}</text:h>".format(
+                escape(b.get("text") or "")))
+        elif kind == "subheading":
+            body.append("<text:h text:style-name='Heading_20_2' text:outline-level='2'>{}</text:h>".format(
                 escape(b.get("text") or "")))
         elif kind == "paragraph":
             style = {"manual": "Manual", "prompt": "Prompt"}.get(b.get("origin"), "Standard")
