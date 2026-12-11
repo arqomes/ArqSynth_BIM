@@ -232,6 +232,7 @@ do projeto; `issued` exporta uma versão emitida.
 | `doc.details.junctions` (só leitura) | Detetar encontros construtivos |
 | `doc.details.analyse` (só leitura) | Analisar necessidades de pormenorização |
 | `doc.details.register` | Gerar a lista de pormenores |
+| `doc.details.draw` (papel, carimbo) — 0.702 | Desenhar pormenores |
 | `doc.details.choose` (elementos, aceite) | Retirar da lista os pormenores da seleção · Repor na lista |
 | `doc.details.index` (só leitura) | Gerar índice de pormenores |
 | `doc.spec.generate` (memória descritiva / justificativa) | Gerar memória descritiva · Gerar memória justificativa |
@@ -245,12 +246,38 @@ Cada resultado traz `words` (uma frase) e `lines` (o detalhe), que o painel most
 
 ---
 
+## 6A. O desenho dos pormenores (0.702, `model/detail_drawings.py`)
+
+Cada pormenor da lista (estados conceptual, gerado, incompleto, em revisão, revisto, aprovado, emitido — não os
+desatualizados nem os arquivados) passa a ser uma **vista de pormenor** do projeto (`DetailView`, a mesma das
+vistas de pormenor feitas à mão), cuja origem é o próprio registo: `("construction_detail", <assinatura>)`. O
+desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_view`), por isso segue o modelo.
+
+- **O corte**: o plano vem do pormenor-modelo (`section` horizontal ou vertical) ou, sem ele, do tipo de encontro.
+  Horizontal = planta à altura do encontro (ombreira, encontro de paredes, composição da parede); vertical = corte
+  perpendicular à parede principal (peitoril, verga, soleira, terreno, laje, cobertura, zona húmida). A composição
+  da parede é cortada no troço da parede mais afastado de outras paredes e de vãos. Entram os elementos até 2 m do
+  encontro, desenhados com o motor das plantas e cortes (`_draw`, detalhe «fino»), recortados ao retângulo do tipo.
+- **As camadas**: cada camada cortada tracejada com a trama do seu material; etiqueta «Material — mm» à direita,
+  à altura do que nomeia, com linha de chamada horizontal (nenhuma se cruza). Um vão tem «<sistema> — perfil por
+  definir» (o perfil não se inventa); um elemento de um só material, o nome do material.
+- **As cotas**: a cadeia das espessuras da parede principal, em cm, do lado onde a parede chega à borda do desenho.
+- **As notas** (por baixo): «A especificar (só indicado, não desenhado)» com os componentes do pormenor-modelo que
+  o modelo não tem (selagens, pingadeiras, impermeabilizações…), «A decidir» com os dois primeiros requisitos,
+  quantos locais representa, «Gerado a partir do modelo — por rever pelo projetista. Não aprovado.» e as unidades.
+- **As folhas**: «Pormenores construtivos 01, 02…» (A3 por omissão), cada pormenor na primeira dessas folhas onde
+  cabe com os que já lá estão; os que já estão numa folha não se mexem. Um só passo de anular; correr outra vez sem
+  mudanças não faz nada. Um pormenor cuja construção saiu do modelo deixa de ter desenho (a vista fica, vazia, até o
+  projetista a apagar). Na casa de teste: 12 pormenores em 7 folhas A3, a 1:5 e 1:10.
+
+---
+
 ## 7. Estado por fase do pedido
 
-| Fase do pedido | Feito (0.701) | Por fazer |
+| Fase do pedido | Feito (0.701–0.702) | Por fazer |
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
-| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas | **o desenho dos pormenores** (vista de pormenor gerada, camadas com as tramas dos materiais, cotas, etiquetas e notas, folhas) — próxima versão; pavimentos, revestimentos e tetos falsos como pormenores; cortes de pormenor |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702) | componentes que o modelo não tem desenhados (selagens, pingadeiras, perfis — hoje só escritos nas notas); pavimentos, revestimentos e tetos falsos como pormenores; chamadas dos pormenores nas plantas e cortes; índice como folha |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF | caderno de encargos e especificações por artigo; mapas de acabamentos e de vãos ligados (já existem no AutoFinishing e nas Tabelas — por ligar); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta ↔ memória; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
@@ -280,5 +307,17 @@ Cada resultado traz `words` (uma frase) e `lines` (o detalhe), que o painel most
 - `tests/test_techdoc_doc.py` (9): uma casa real (parede dupla, parede de blocos, janela, porta, laje, cobertura
   plana, instalação sanitária e sala) — encontros, fase e perfil, registo com números que ficam e sem passo de
   desfazer na repetição, desatualizados ao mudar o tipo de uma parede, retirar e repor, memória gerada, parágrafo
-  trancado e contradição, emissão que fica, um passo de desfazer, exportação, as 12 automações validadas e corridas.
-- `tests/test_automation_panel.py` (+1): Mais ▸ Exportar a memória descritiva… escreve .docx, .odt e .pdf.
+  trancado e contradição, emissão que fica, um passo de desfazer, exportação, as 13 automações validadas e corridas.
+- `tests/test_detail_drawings.py` (7, 0.702): todos os pormenores da lista desenhados e postos em folhas (várias por
+  folha); cada tipo cortado com camadas e etiquetas; o peitoril com o XPS, o caixilho «perfil por definir», a cadeia
+  1,5/11/4/15/2 e as notas; repetir sem passo de desfazer, anular e refazer; sem lista, dito; construção que saiu do
+  modelo sem desenho; nomes e chaves da janela verdadeira; como automação.
+- `tests/test_automation_panel.py` (+2): Mais ▸ Exportar a memória descritiva… escreve .docx, .odt e .pdf; Desenhar
+  pormenores pelo painel (antes da lista, dito; depois, folhas e nomes DET-ARQ).
+
+### 8.1 Limitações do desenho (0.702)
+
+- Desenha o que o modelo tem: a soleira da casa de teste mostra a laje a acabar antes da fachada, porque é assim
+  que está modelada; um caixilho é a sua forma simplificada do catálogo.
+- O desenho é sempre refeito do modelo: ainda não há desenho à mão por cima que acompanhe as mudanças do modelo.
+- As etiquetas de uma camada sem altura livre levam linha de chamada inclinada.

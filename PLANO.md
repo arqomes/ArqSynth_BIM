@@ -2200,8 +2200,9 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    próprias em **docs/ARQSYNTH_AUTODETAILS_AUTOSPEC.md**): ~~primeira versão~~ (0.701.0: biblioteca de conhecimento
    construtivo, encontros construtivos lidos do modelo e agrupados em soluções típicas, pormenores pedidos por fase
    e perfil, registo com números estáveis e estados, memória descritiva e justificativa compostas do modelo,
-   parágrafos do projetista trancados, consistência, emissão, DOCX/ODT/HTML/PDF); a seguir o **desenho dos
-   pormenores** (vista de pormenor gerada com as camadas, tramas, cotas e notas, folhas), depois caderno de
+   parágrafos do projetista trancados, consistência, emissão, DOCX/ODT/HTML/PDF); ~~desenho dos pormenores~~
+   (0.702.0: cada pormenor cortado do modelo com camadas, tramas, etiquetas, espessuras e notas, em folhas
+   próprias); a seguir componentes desenhados (selagens, pingadeiras) e chamadas nas plantas, depois caderno de
    encargos e especificações por artigo, mapas ligados, referências cruzadas, pormenorização especializada e
    gestão avançada (fases 5 e 6 do pedido). Nunca escrever intenções em nome do autor nem dar um pormenor como
    aprovado.

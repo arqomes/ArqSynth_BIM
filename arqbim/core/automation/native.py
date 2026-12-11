@@ -657,13 +657,25 @@ _FLOWS = (
      ("Guarda a lista proposta como o registo de pormenores do projeto: cada um com o seu número (DET-ARQ-001…), "
       "os locais, os pisos e o estado — «conceptual» no estudo prévio e anteprojeto, «gerado automaticamente» "
       "depois; nenhum é dado como aprovado. Correr outra vez mantém os números; um pormenor cuja construção saiu do "
-      "modelo fica «desatualizado» (se estava aprovado, a rever). Os desenhos dos pormenores vêm na versão seguinte.",
+      "modelo fica «desatualizado» (se estava aprovado, a rever). Para os desenhar: «Desenhar pormenores».",
       "Keeps the proposed list as the project's register of details: each with its number (DET-ARQ-001…), places, "
       "storeys and state — «conceptual» in the early phases, «generated» after; none is given as approved. Run "
       "again, the numbers stay; a detail whose construction left the model is «out of date» (to review, if it was "
-      "approved). The details' drawings come in the next version."),
+      "approved). To draw them: «Draw the details»."),
      "details", {},
      [("lista", "doc.details.register", {})]),
+    ("desenhar_pormenores", ("Desenhar pormenores", "Draw the details"),
+     ("Desenha cada pormenor da lista a partir do próprio modelo: um corte no sítio do encontro, com as camadas "
+      "tracejadas e identificadas («Material — mm»), as espessuras em cm e, por baixo, o que falta especificar ou "
+      "decidir e a nota «gerado — por rever, não aprovado». Os desenhos ficam nas folhas «Pormenores construtivos "
+      "01, 02…», vários por folha. Correr outra vez põe-nos em dia sem mexer no que já está nas folhas. Um só "
+      "passo de anular.",
+      "Draws each detail of the list from the model itself: a section at the junction, the layers hatched and named "
+      "(«Material — mm»), the thicknesses in cm and, under it, what is still to specify or decide and the note "
+      "«generated — to review, not approved». The drawings go on the sheets «Construction details 01, 02…», several "
+      "to a sheet. Run again, it brings them up to date without moving what is on the sheets. One undo step."),
+     "details", {},
+     [("desenhar", "doc.details.draw", {})]),
     ("retirar_pormenor", ("Retirar da lista os pormenores da seleção", "Take the selection's details off the list"),
      ("Selecione um elemento de um encontro (uma janela, uma parede…): os pormenores que o têm saem da lista "
       "proposta. A escolha fica guardada e vale mais do que a proposta do programa.",

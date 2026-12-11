@@ -1479,6 +1479,9 @@ def of_view(doc, kind, ref, title):
     if kind == "finish_elevation":                                  # (0.699: a room's interior elevation)
         from .finish_elevations import elevation as interior    # (not `elevation`: that name is this module's own)
         return interior(doc, ref, title)
+    if kind == "construction_detail":                               # (0.702: a detail of AutoDetails' register)
+        from .detail_drawings import drawing as construction
+        return construction(doc, ref, title)
     if str(kind).startswith("finish_room:"):                        # (0.699: a room's finishes table)
         from .finish_elevations import room_table
         return room_table(doc, kind.split(":", 1)[1], title or None)

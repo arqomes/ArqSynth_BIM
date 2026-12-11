@@ -186,6 +186,34 @@ def _index(doc, p, context):
             "lines": lines[:LINES_MOST]}
 
 
+@command("doc.details.draw", ("Desenhar pormenores", "Draw the details"), "details",
+         params={"paper": {"type": "string", "default": "A3"}, "template": {"type": "string", "default": "full"}})
+def _draw(doc, p, context):
+    """The details of the list drawn: each a detail view cut from the model at its place (the layers hatched and
+    named «material — mm», their thicknesses in cm, what is to be specified or decided written under it, «generated,
+    not approved»), laid on the sheets «Pormenores construtivos 01, 02…» as many on each as fit. A detail already
+    drawn is brought up to date, one already on a sheet stays there. Out of date or archived details are not drawn.
+    Only views and sheets change: one undo step; nothing to do: none."""
+    from . import detail_drawings as dd
+    st = td.state(doc)
+    drawable = [e for e in st["details"].values() if e.get("state") in dd.STATES_DRAWN]
+    if not drawable:
+        return {"details": [], "updated": [], "sheets": [], "placed": 0, "skipped": [],
+                "words": t("techdoc.drawn_none"), "lines": []}
+    out = dd.make(doc, paper=p.get("paper") or "A3", template=p.get("template") or "full")
+    names = {d.uid: (d.name, d.scale) for d in doc.details}
+    lines = [t("techdoc.drawn_row", name=names[u][0], scale=names[u][1]) for u in out["details"] if u in names]
+    if out["updated"]:
+        lines.append(t("techdoc.drawn_updated", n=len(out["updated"])))
+    if out["skipped"]:
+        lines.append(t("techdoc.drawn_skipped", what=", ".join(out["skipped"])))
+    if out["details"] or out["updated"] or out["placed"]:
+        words = t("techdoc.drawn", n=len(out["details"]), k=len(out["sheets"]))
+    else:
+        words = t("techdoc.drawn_same")
+    return dict(out, words=words, lines=lines[:LINES_MOST])
+
+
 # ---------------------------------------------------------------- AutoSpecification
 
 def _doc_name(key):

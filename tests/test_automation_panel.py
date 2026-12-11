@@ -419,6 +419,22 @@ class Panel(unittest.TestCase):
         self.assertEqual(made, ["Memória descritiva v1.docx", "Memória descritiva v1.odt", "Memória descritiva v1.pdf"])
         self.assertIn("3 ficheiro(s)", self.panel.result.toPlainText())
 
+    def test_the_details_drawn_from_the_panel(self):
+        """(0.702) Desenhar pormenores: before the list, said; after it, the details drawn on sheets of their own,
+        each named in the result; one undo step."""
+        self.panel.choose("native:desenhar_pormenores")
+        self.panel.run_chosen()
+        self.assertIn("Gerar a lista de pormenores", self.panel.result.toPlainText())
+        automation.run(self.doc, native.get("configurar_documentacao"), {"phase": "execucao"})
+        automation.run(self.doc, native.get("lista_pormenores"), {})
+        self.panel.choose("native:desenhar_pormenores")
+        run = self.panel.run_chosen()
+        text = self.panel.result.toPlainText()
+        self.assertEqual((run.state, run.undo_steps), ("done", 1))
+        self.assertIn("pormenor(es) desenhado(s)", text)
+        self.assertIn("DET-ARQ-001", text)
+        self.assertTrue(any(s.name.startswith("Pormenores construtivos ") for s in self.doc.sheets))
+
 
 if __name__ == "__main__":
     unittest.main()

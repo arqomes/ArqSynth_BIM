@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.702.0 — 2026-12-11
+
+- **Desenhar pormenores** (aba **Automação** ▸ Documentação Técnica — AutoDetails): cada pormenor da lista passa
+  a ter o seu desenho, cortado do próprio modelo no sítio do encontro — o peitoril, a verga e a ombreira da janela,
+  a soleira da porta, a parede junto ao terreno, o bordo da cobertura, a zona húmida, o encontro de paredes, a
+  parede sobre a laje e a composição de cada parede.
+- Em cada desenho: as camadas tracejadas com a trama do seu material; à direita, cada uma identificada
+  «Material — mm» à altura do que nomeia (as linhas de chamada não se cruzam); a cadeia das espessuras em cm; o
+  caixilho como «Caixilharia de alumínio — perfil por definir» (o programa não inventa o perfil).
+- Por baixo de cada desenho: o que falta especificar (selagens, pingadeiras, impermeabilizações — escritas, não
+  desenhadas), o que falta decidir, quantos locais do modelo representa e «Gerado a partir do modelo — por rever
+  pelo projetista. Não aprovado.»
+- Os desenhos ficam nas folhas **Pormenores construtivos 01, 02…** (A3), vários por folha — na casa de teste, 12
+  pormenores em 7 folhas, a 1:5 e 1:10. Cada um é uma vista de pormenor normal do projeto, com o nome DET-ARQ-001 —
+  …; segue o modelo sozinho. Correr outra vez põe os desenhos em dia sem mexer no que já está nas folhas; um só
+  passo de anular. Um pormenor cuja construção saiu do modelo deixa de ser desenhado.
+
 ## 0.701.0 — 2026-12-11
 
 - **Documentação Técnica: AutoDetails e AutoSpecification (primeira versão).** Dois grupos novos na aba
