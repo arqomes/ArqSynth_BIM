@@ -7,8 +7,11 @@ their thicknesses, and the notes of its template: what is still to be specified 
 none, never dimensioned: the program does not invent a product), how many places it stands for, and that it is
 generated, to be reviewed — never approved.
 
-Nothing is drawn that the model does not have: what a template adds to the model (§11 «components») is written, not
-drawn. Like the interior elevations (0.699), each detail is a detail view of a kind of its own («construction_detail»,
+What a template adds to the model (§11 «components»: seals, a lintel, a sill, a membrane, a flashing…) is drawn as a
+scheme where the cut shows it goes, never dimensioned, labelled «esquema, por especificar» (0.703,
+model/detail_parts.py); one it cannot place stays written in the notes. Each detail's callout is in the plans (the
+details cut horizontally, at each place) and in the sections that cross its wall (the details cut vertically) —
+`callouts`, 0.703. Like the interior elevations (0.699), each detail is a detail view of a kind of its own («construction_detail»,
 ref: the register's key — the construction's signature), made again from the model each time it is drawn: nothing is
 written to the IFC. A detail whose construction left the model draws nothing (its view stays, empty, until the
 designer deals with it)."""
@@ -21,6 +24,7 @@ from ..core.techdoc import junctions as jn
 from ..core.techdoc import knowledge as kn
 from ..core.techdoc import requirements as rq
 from ..i18n import decimal_sep, lang, t
+from . import detail_parts as parts_model
 from . import techdoc as td
 
 KIND = "construction_detail"    # a sheet view (a detail view's parent): ref = the register's key
@@ -139,13 +143,29 @@ def rect_of(reading, junction, section):
     return (-(t2 + 0.1), -0.3, t2 + 0.1, 0.3)           # (a window's head and sill, a door's threshold)
 
 
-def notes_of(junction, group, entry, library):
-    """The notes under the detail: what is still to be specified, where it stands, what it is."""
-    template = library.templates.get(rq.match(group, library)) if group is not None else None
+def template_of(group, library):
+    return library.templates.get(rq.match(group, library)) if group is not None else None
+
+
+def _part_name(c):
+    return c.name_pt if lang() == "pt" else c.name_en
+
+
+def notes_of(junction, group, entry, library, drawn=None):
+    """The notes under the detail: what is drawn as a scheme and still to be specified, what is only written, where
+    it stands, what it is. drawn: the components drawn (None: those the kind knows where to draw — as many rows as
+    the drawing will have, or more)."""
+    template = template_of(group, library)
     rows = []
     if template is not None and template.components:
-        parts = "; ".join(c.name_pt if lang() == "pt" else c.name_en for c in template.components)
-        rows.append(t("techdoc.draw.components", what=parts))
+        if drawn is None:
+            drawn = {c.key for c in template.components if parts_model.drawable(junction.kind, c.key)}
+        shown = [_part_name(c) for c in template.components if c.key in drawn]
+        written = [_part_name(c) for c in template.components if c.key not in drawn]
+        if shown:
+            rows.append(t("techdoc.draw.schemes", what="; ".join(shown)))
+        if written:
+            rows.append(t("techdoc.draw.components", what="; ".join(written)))
     if template is not None and template.requirements:
         rows.append(t("techdoc.draw.requirements", what=" ".join(template.requirements[:2])))
     if group is not None:
@@ -330,6 +350,187 @@ def _place_notes(drawing, notes, rect, scale):
                                     "continuous", None))
 
 
+# ---------------------------------------------------------------- the components, drawn as schemes (0.703)
+
+def _filled(reading, storey):
+    """The storey's building in plan: its walls' bands and rooms, filled (as junctions.mark_exterior reads it);
+    None when its walls close nothing."""
+    from shapely.ops import unary_union
+    kept = reading.__dict__.setdefault("_dd_filled", {})
+    if storey in kept:
+        return kept[storey]
+    bands = [w.band() for w in reading.walls if w.storey == storey and w.length > 1e-6]
+    rooms = []
+    for r in reading.rooms:
+        if r.storey == storey and len(r.outline) >= 3:
+            p = Polygon(r.outline)
+            rooms.append(p if p.is_valid else p.buffer(0))
+    found = None
+    if bands:
+        joined = unary_union(bands + rooms)
+        found = unary_union([Polygon(p.exterior) for p in getattr(joined, "geoms", [joined])
+                             if hasattr(p, "exterior")])
+        if found.area < 1.2 * sum(b.area for b in bands):
+            found = None
+    kept[storey] = found
+    return found
+
+
+def outside_of(reading, wall, at):
+    """The plan's unit vector across `wall` toward the outside at the point `at`, None when both sides or neither
+    are outside (an inside wall, a lone one)."""
+    from shapely.geometry import Point
+    filled = _filled(reading, wall.storey)
+    if filled is None:
+        return None
+    d = np.array(wall.direction(), dtype=float)
+    n = np.array((-d[1], d[0]))
+    off = wall.thickness / 2.0 + 0.05
+    sides = [s for s in (1.0, -1.0) if not filled.contains(Point(at[0] + s * n[0] * off, at[1] + s * n[1] * off))]
+    return n * sides[0] if len(sides) == 1 else None
+
+
+def _cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section):
+    """The cut as the components' schemes need it (detail_parts.Cut)."""
+    from shapely.ops import unary_union
+    keep = box(*rect)
+    wall = main_wall(reading, junction)
+    slabs = {s.guid: s for s in reading.slabs}
+    openings = {o.guid for o in reading.openings}
+    regions = {}
+    for o in objects:
+        region = _region(o, n, offset, origin, u, v)
+        if not region.is_empty:
+            regions[o.id] = region.intersection(keep)
+    main = regions.get(wall.guid) if wall is not None else None
+    layers = []
+    if wall is not None and main is not None and not main.is_empty:
+        element = doc.ifc.by_guid(wall.guid)
+        for span in (doc.ifc._layer_spans(element) if element is not None else None) or ():
+            band, _gc = _strip(span, origin, u, v)
+            if band is not None:
+                piece = band.intersection(main)
+                if not piece.is_empty and piece.area > 1e-6:
+                    layers.append((piece, span[3] - span[2]))
+    frame = [regions[g] for g in junction.elements if g in openings and g in regions]
+    floor = [r for g, r in regions.items() if g in slabs and not slabs[g].roof]
+    roof = [r for g, r in regions.items() if (g in slabs and slabs[g].roof)
+            or any(o.id == g and o.ifc_class == "IfcRoof" for o in objects)]
+    others = [regions[g] for g in junction.elements[1:] if g in regions and g not in openings
+              and (wall is None or g != wall.guid)]
+    axis = u if section == "vertical" else v               # (across the wall in the drawing)
+    outside = outside_of(reading, wall, origin) if wall is not None else None
+    sign = 1.0
+    if outside is not None:
+        sign = 1.0 if float(outside @ axis[:2]) >= 0 else -1.0
+    out = (sign, 0.0) if section == "vertical" else (0.0, sign)
+    room = None
+    if junction.kind == "wet_room":
+        towards = float((np.array(junction.where[:2], dtype=float) - origin[:2]) @ axis[:2])
+        r = 1.0 if towards >= 0 else -1.0
+        room = (r, 0.0) if section == "vertical" else (0.0, r)
+    return parts_model.Cut(junction.kind, rect, wall=main, layers=layers,
+                           frame=unary_union(frame) if frame else None, slab=unary_union(floor) if floor else None,
+                           roof=unary_union(roof) if roof else None, others=others, out=out, room=room,
+                           half=(wall.thickness / 2.0) if wall is not None else 0.15)
+
+
+def _place_parts(drawing, made, template):
+    """The schemes drawn, each labelled with its name — [(piece, label)] for the labels' column."""
+    labels = []
+    names = {c.key: _part_name(c) for c in (template.components if template is not None else ())}
+    for key, (annotations, piece) in made.items():
+        drawing.annotations.extend(annotations)
+        labels.append((piece, t("techdoc.draw.scheme", what=names.get(key, key))))
+    return labels
+
+
+# ---------------------------------------------------------------- where each detail is, in the plans and sections (0.703)
+
+SPREAD = 0.35                   # m: two callouts' heads nearer than this — the later one's rectangle grown by it
+
+
+def tag_of(view):
+    """A detail's callout text: the number of its register's (DET-ARQ-007 → «007»)."""
+    head = (view.name or "").split(" ", 1)[0]
+    digits = head.rsplit("-", 1)[-1]
+    return digits if digits.isdigit() else head[:3]
+
+
+def callouts(doc, view, origin, u, v):
+    """[(DetailView, (x0, y0, x1, y1))] — the drawn details that stand at places this view shows, each place's
+    rectangle in the view's drawing: in a storey's plan the details cut horizontally (a wall's build-up, its corners,
+    a window's jamb) at each of their places on that storey; in a named section looking along a wall the details cut
+    vertically across that wall, where the section crosses it (a window's sill and head: where it crosses the
+    window)."""
+    ours = [d for d in getattr(doc, "details", ()) if tuple(d.parent)[:1] == (KIND,)]
+    if not ours or view is None or view[0] not in ("plan", "section"):
+        return []
+    section = None
+    if view[0] == "section":
+        section = next((s for s in doc.sections if s.name == view[1]), None)
+        if section is None:
+            return []
+    reading = td.read(doc)
+    library = td.library()
+    groups = {g.signature: g for g in reading.groups}
+    origin, u, v = (np.asarray(x, dtype=float) for x in (origin, u, v))
+    out, seen = [], set()
+    for detail in ours:
+        group = groups.get(tuple(detail.parent)[1])
+        if group is None:
+            continue
+        cut = section_of(group.first, library)
+        if (cut == "horizontal") != (view[0] == "plan"):
+            continue
+        places = group.junctions if group.kind != "wall_type" else group.junctions[:1]
+        for junction in places:
+            if view[0] == "plan" and junction.storey != view[1]:
+                continue
+            n, _offset, at, pu, pv = plane(reading, junction, cut)
+            x0, y0, x1, y1 = rect_of(reading, junction, cut)
+            if cut == "horizontal":
+                corners = [at + pu * x + pv * y for x in (x0, x1) for y in (y0, y1)]
+            else:                                       # (where the section crosses the detail's wall — its opening's)
+                normal = np.asarray(section.normal, dtype=float)
+                normal = normal / (np.linalg.norm(normal) or 1.0)
+                wall = main_wall(reading, junction)
+                if wall is None or abs(float(normal @ n)) < 0.95:
+                    continue
+                a, d = np.array(wall.a, dtype=float), np.array(wall.direction(), dtype=float)
+                point = np.asarray(section.point, dtype=float)
+                s = float((point[:2] - a) @ d)
+                lo, hi = 0.0, wall.length
+                opening = next((o for o in reading.openings if o.guid in junction.elements), None)
+                if opening is not None:
+                    lo, hi = opening.s0, opening.s1
+                if not lo - 1e-6 <= s <= hi + 1e-6:
+                    continue
+                at = np.array((a[0] + d[0] * s, a[1] + d[1] * s, at[2]))
+                corners = [at + pu * x + pv * y for x in (x0, x1) for y in (y0, y1)]
+            flat = [((c - origin) @ u, (c - origin) @ v) for c in corners]
+            xs, ys = [p[0] for p in flat], [p[1] for p in flat]
+            rect = (float(min(xs)), float(min(ys)), float(max(xs)), float(max(ys)))
+            if (detail.uid, tuple(round(c, 3) for c in rect)) not in seen:      # (two places on one wall: once)
+                seen.add((detail.uid, tuple(round(c, 3) for c in rect)))
+                out.append((detail, rect))
+    placed = []                                         # (two at one place: the later one's head moved out)
+    for k, (detail, (x0, y0, x1, y1)) in enumerate(out):
+        grow = 0.0
+        while any(abs(x1 + grow - a) < SPREAD and abs(y1 + grow - b) < SPREAD for a, b in placed):
+            grow += SPREAD
+        placed.append((x1 + grow, y1 + grow))
+        out[k] = (detail, (x0 - grow, y0 - grow, x1 + grow, y1 + grow))
+    return out
+
+
+def marks_key(doc):
+    """What the drawn details' callouts in a view depend on, for a view's kept marks: None when there are none."""
+    if not any(tuple(d.parent)[:1] == (KIND,) for d in getattr(doc, "details", ())):
+        return None
+    return getattr(doc, "revision", 0)
+
+
 # ---------------------------------------------------------------- the drawing
 
 def scale_of(doc, key, default=10):
@@ -368,11 +569,18 @@ def drawing(doc, key, title):
                          look=drawings.drawn_look(doc, settings), elements=settings.elements)
     drawings.crop(out, rect)
     labels, chain = _labels(doc, reading, junction, objects, n, offset, origin, u, v, rect)
+    template = template_of(group, library)
+    made = parts_model.draw(_cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section),
+                            [c.key for c in template.components] if template is not None else [])
+    labels += _place_parts(out, made, template)
     _place_labels(out, labels, rect, scale)
     _place_chain(out, chain, rect, scale)
     entry = td.state(doc)["details"].get(key) or {}
-    notes = notes_of(junction, group, entry, library)
+    notes = notes_of(junction, group, entry, library, drawn=set(made))
+    if len(notes) > len(notes_of(junction, group, entry, library)):   # (one it could not place: no row more)
+        notes[0:2] = [notes[0] + " " + notes[1]]
     _place_notes(out, notes, rect, scale)
+    out.detail_parts = sorted(made)
     out.levels, out.marks, out.callouts = [], [], []
     out.frame = frame_of(rect, scale, len(notes))
     out.dim_style = drawings.dims_model.clean_style(getattr(doc, "dim_style", None))

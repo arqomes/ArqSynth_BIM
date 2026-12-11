@@ -269,6 +269,24 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   cabe com os que já lá estão; os que já estão numa folha não se mexem. Um só passo de anular; correr outra vez sem
   mudanças não faz nada. Um pormenor cuja construção saiu do modelo deixa de ter desenho (a vista fica, vazia, até o
   projetista a apagar). Na casa de teste: 12 pormenores em 7 folhas A3, a 1:5 e 1:10.
+- **Os componentes em esquema** (0.703, `model/detail_parts.py`): o que o pormenor-modelo acrescenta ao modelo é
+  desenhado onde o corte mostra que vai — cordões de selagem nas duas pontas do contacto caixilho–parede, a
+  fixação do aro (tracejado), a verga (retângulo tracejado na camada mais grossa, 20 cm), o peitoril exterior
+  com pendente (do caixilho para fora, 3 cm além da face), a soleira, o isolamento do topo da laje, a ligação
+  parede–pilar ou novo–existente (ziguezague), na cobertura plana o isolamento, a camada de forma, a
+  impermeabilização (dobrada na platibanda ou no bordo), o capeamento e o rufo com pingadeira, a caleira do
+  beirado, o corte de capilaridade na base da parede, a impermeabilização da zona húmida subida na parede e o
+  reforço do canto. Cada um com a etiqueta «… — esquema, por especificar», sem cotas, com espessuras de
+  esquema (nunca dadas como medida). O lado de fora vem da planta do edifício (como a deteção de paredes
+  exteriores). O que não se consegue pôr (o caixilho do modelo já faz o peitoril, não há caixilho no corte)
+  fica escrito nas notas; o que depende do projeto («drenagem periférica, só se prevista») nunca se desenha.
+  Notas: «Em esquema, sem medidas (por especificar): …» e «A especificar (só indicado, não desenhado): …».
+- **As chamadas** (0.703, `detail_drawings.callouts`): na planta de cada piso, os pormenores cortados na
+  horizontal (composição da parede, encontros de paredes, ombreira) em cada um dos seus locais; num corte
+  que olha ao longo de uma parede, os pormenores verticais dessa parede onde o corte a atravessa (peitoril e
+  verga só quando passa pela janela). Retângulo tracejado e o número do pormenor (007), como as vistas de
+  pormenor feitas à mão — na folha e na vista viva; clicar na cabeça abre o pormenor; ocultam-se como elas.
+  Duas chamadas no mesmo sítio: a segunda afasta-se.
 
 ---
 
@@ -277,7 +295,7 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 | Fase do pedido | Feito (0.701–0.702) | Por fazer |
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
-| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702) | componentes que o modelo não tem desenhados (selagens, pingadeiras, perfis — hoje só escritos nas notas); pavimentos, revestimentos e tetos falsos como pormenores; chamadas dos pormenores nas plantas e cortes; índice como folha |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703) | pavimentos, revestimentos e tetos falsos como pormenores; chamadas nos alçados; índice como folha; base de duche e drenagem do caixilho em esquema |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF | caderno de encargos e especificações por artigo; mapas de acabamentos e de vãos ligados (já existem no AutoFinishing e nas Tabelas — por ligar); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta ↔ memória; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
@@ -312,6 +330,11 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   folha); cada tipo cortado com camadas e etiquetas; o peitoril com o XPS, o caixilho «perfil por definir», a cadeia
   1,5/11/4/15/2 e as notas; repetir sem passo de desfazer, anular e refazer; sem lista, dito; construção que saiu do
   modelo sem desenho; nomes e chaves da janela verdadeira; como automação.
+- `tests/test_detail_drawings.py` (+5, 0.703): componentes em esquema por tipo, etiquetas «esquema», nenhuma cota
+  dada a um esquema, notas «Em esquema» / «A especificar», o peitoril do lado de fora, a selagem da porta escrita
+  na mesma linha; chamadas na planta (cantos, ombreira, composição — nenhum vertical) e num corte pela janela
+  (peitoril, verga, terreno, bordo da cobertura; cabeças sem sobreposição); `detail_parts` num corte feito à
+  mão (peitoril de cada lado, platibanda empilhada, nada fora do recorte, nada a pôr).
 - `tests/test_automation_panel.py` (+2): Mais ▸ Exportar a memória descritiva… escreve .docx, .odt e .pdf; Desenhar
   pormenores pelo painel (antes da lista, dito; depois, folhas e nomes DET-ARQ).
 
@@ -321,3 +344,6 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   que está modelada; um caixilho é a sua forma simplificada do catálogo.
 - O desenho é sempre refeito do modelo: ainda não há desenho à mão por cima que acompanhe as mudanças do modelo.
 - As etiquetas de uma camada sem altura livre levam linha de chamada inclinada.
+- (0.703) Os esquemas têm espessuras de desenho fixas (selagem 12 mm, peitoril 3 cm, isolamento 8 cm…): servem
+  para mostrar a posição, não são medidas; o caixilho da casa de teste tem a aba para o lado de dentro (é a
+  geometria do catálogo), por isso o peitoril em esquema fica à parte dela.

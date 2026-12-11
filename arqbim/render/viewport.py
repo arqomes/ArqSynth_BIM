@@ -358,6 +358,15 @@ def _state_of(*parts):
         return None
 
 
+def _detail_marks_key(doc):
+    """(0.703) What AutoDetails' callouts in a view depend on (None: there are none)."""
+    try:
+        from ..model.detail_drawings import marks_key
+        return marks_key(doc)
+    except Exception:                                      # noqa: BLE001
+        return None
+
+
 def _spread_colour(colour, n):
     """(0.486) A piece's colour for its n vertices (one colour, or its own by vertex), as its batch has it."""
     c = np.asarray(colour, dtype=np.float32)
@@ -4206,7 +4215,8 @@ class Viewport:
                 doc.active_storey, plain(doc.sections), plain(getattr(doc, "details", ())),
                 getattr(doc, "graphic_style", None), sorted(k for k in self.view_hide if k.startswith("mark:")),
                 self.reveal_hidden, self.crop_frame, self.crop, self.clipping_planes() if self.plan else None,
-                views_canvas.DARK, t("cube.letters"), decimal_sep(), getattr(doc, "uid", None), getattr(doc, "grid_settings", None))
+                views_canvas.DARK, t("cube.letters"), decimal_sep(), getattr(doc, "uid", None), getattr(doc, "grid_settings", None),
+                _detail_marks_key(doc))
             if state is not None and state == self.__dict__.get("_marks_state") and \
                     all(w.parent is not None for w in self.__dict__.get("_mark_objects") or ()):
                 return
@@ -4312,6 +4322,14 @@ class Viewport:
                 self._level_geom = ("line", [(z, to3((x0, z)), to3((x1, z))) for z, _name in marks],
                                     [[to3(q) for q in self._level_head(p)] for p in parts])
         details = [d for d in getattr(self.doc, "details", ()) if tuple(d.parent) == tuple(view)]
+        try:                                            # (0.703: AutoDetails' details, at their places)
+            from types import SimpleNamespace
+            from ..model import detail_drawings
+            details += [SimpleNamespace(uid=d.uid, rect=rect, name="· " + detail_drawings.tag_of(d))
+                        for d, rect in detail_drawings.callouts(self.doc, tuple(view) if view else None,
+                                                                origin, u, v)]
+        except Exception:                               # (a mark is never worth a broken view)
+            pass
         for hidden_pass, colour in ((False, MARK_COLOR), (True, REVEAL_COLOR)):
             if hidden_pass and not self.reveal_hidden:
                 break

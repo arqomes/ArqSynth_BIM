@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.703.0 — 2026-12-11
+
+- **Componentes dos pormenores em esquema.** O que cada pormenor acrescenta ao modelo passa a ser desenhado no
+  sítio onde vai, como esquema: os cordões de selagem do caixilho, a fixação do aro, a verga, o peitoril exterior
+  com pendente, a soleira, o isolamento do topo da laje, a ligação parede–pilar, na cobertura plana o isolamento,
+  a camada de forma, a impermeabilização dobrada na platibanda ou no bordo, o capeamento e o rufo com pingadeira,
+  a caleira do beirado, o corte de capilaridade na base da parede e a impermeabilização da zona húmida subida na
+  parede. Cada um com a etiqueta «… — esquema, por especificar», sem cotas: o programa mostra a posição, não
+  escolhe o produto nem a medida.
+- O lado de fora de cada pormenor vem da planta do edifício: o peitoril, o rufo e a pingadeira ficam do lado certo.
+- O que o programa não consegue pôr (ou que só existe se o projeto o previr, como a drenagem periférica) fica
+  escrito nas notas: «Em esquema, sem medidas (por especificar): …» e «A especificar (só indicado, não desenhado): …».
+- **Chamadas dos pormenores nas plantas e nos cortes.** Na planta de cada piso aparecem as chamadas dos pormenores
+  cortados na horizontal — composição de cada parede, encontros de paredes, ombreira da janela — em cada local;
+  num corte, as dos pormenores verticais onde o corte atravessa a parede (peitoril e verga quando passa pela
+  janela, base da parede, bordo da cobertura, zona húmida). Retângulo tracejado e o número do pormenor, nas folhas
+  e na vista no ecrã; clicar no número abre o pormenor.
+
 ## 0.702.0 — 2026-12-11
 
 - **Desenhar pormenores** (aba **Automação** ▸ Documentação Técnica — AutoDetails): cada pormenor da lista passa

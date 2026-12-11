@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("ARQBIM_CACHE_DIR", os.path.join(os.environ.get("TEMP", "."), "arqbim_test_cache"))
 os.environ.setdefault("ARQSYNTH_HOME", os.path.join(tempfile.gettempdir(), "arqsynth_test_home"))
@@ -73,6 +75,59 @@ class Drawings(unittest.TestCase):
         wall = self.drawn["wall_type"]                           # (the build-up away from junctions: its own layers)
         self.assertLessEqual(len(wall.detail_labels), 5)
 
+    def test_the_components_drawn_as_schemes(self):
+        """(0.703) What the template adds to the model drawn where the cut shows it goes, labelled «esquema, por
+        especificar», never dimensioned; what it cannot place, written."""
+        expect = {"window_sill": {"selagem", "peitoril"}, "window_head": {"selagem", "verga"},
+                  "window_jamb": {"selagem", "fixacao"}, "roof_edge": {"impermeabilizacao", "rufo", "isolamento"},
+                  "wall_ground": {"corte_capilaridade"}, "wet_room": {"impermeabilizacao", "banda"},
+                  "door_threshold": {"soleira"}}
+        for kind, parts in expect.items():
+            self.assertEqual(set(self.drawn[kind].detail_parts), parts, kind)
+        sill = self.drawn["window_sill"]
+        schemes = [x for x in sill.detail_labels if x.endswith("— esquema, por especificar")]
+        self.assertEqual(len(schemes), 2)
+        chain = [d for d in sill.dims if (d[6] or {}).get("chain") == "layers"]
+        self.assertEqual(len(chain), len(sill.dims))             # (no size given to a scheme)
+        texts = [a[3] for a in sill.annotations if a[0] == "text" and not a[1]]
+        self.assertTrue(any(x.startswith("Em esquema, sem medidas") and "Peitoril" in x for x in texts))
+        self.assertTrue(any(x.startswith("A especificar") and "Drenagem do caixilho" in x for x in texts))
+        # (the outside of the south wall is to the drawing's right: the sill board there)
+        leader = next(a for a in sill.annotations if a[0] == "text" and a[3].startswith("Peitoril"))
+        self.assertGreater(float(leader[1][0][0][0][0]), 0.0)
+        # (the door: the frame's seal could not be placed — written, in the same row: no row more than planned)
+        door = [a[3] for a in self.drawn["door_threshold"].annotations if a[0] == "text" and not a[1]]
+        self.assertTrue(any("Soleira" in x and "Selagem perimetral do caixilho" in x for x in door))
+        self.assertEqual(self.drawn["wall_type"].detail_parts, [])
+
+    def test_the_callouts_in_plan_and_section(self):
+        """(0.703) Each detail's callout: in the storey's plan the details cut horizontally at their places; in a
+        section along the south wall through the window, its sill and head, the ground, the roof's edge."""
+        import numpy as np
+        storey = sorted(self.doc.storeys(), key=lambda s: s[2])[0][0]
+        plan = drawings.of_view(self.doc, "plan", storey, "Planta")
+        tags = sorted(tag for _r, tag in plan.callouts)
+        names = {dd.tag_of(v): techdoc.state(self.doc)["details"][tuple(v.parent)[1]]["kind"] for v in ours(self.doc)}
+        kinds = {names[t] for t in tags}
+        self.assertTrue({"wall_wall", "window_jamb", "wall_type"} <= kinds, kinds)
+        self.assertFalse(kinds & {"window_sill", "window_head", "wall_ground"})
+        self.assertEqual(sum(1 for t in tags if names[t] == "wall_wall" and t == min(
+            x for x in tags if names[x] == "wall_wall")), 4)       # (the four corners)
+        doc = self.doc
+        index = doc.add_section(np.array((2.6, 0.0, 1.0)), np.array((1.0, 0.0, 0.0)))
+        try:
+            name = doc.sections[index].name
+            section = drawings.of_view(doc, "section", name, name)
+            kinds = {names[tag] for _r, tag in section.callouts}
+            self.assertTrue({"window_sill", "window_head", "wall_ground", "roof_edge"} <= kinds, kinds)
+            self.assertNotIn("window_jamb", kinds)
+            heads = [(r[2], r[3]) for r, _t in section.callouts]
+            for k, a in enumerate(heads):                        # (no two heads on one another)
+                for b in heads[k + 1:]:
+                    self.assertFalse(abs(a[0] - b[0]) < 0.3 and abs(a[1] - b[1]) < 0.3, (a, b))
+        finally:
+            doc.undo()
+
     def test_again_nothing_to_do_and_one_undo_step(self):
         doc, _outer, _inner, _window = drawn_house()
         steps = doc.undo_mark()
@@ -134,6 +189,47 @@ class Drawings(unittest.TestCase):
         self.assertEqual(ran.state, "done")
         self.assertTrue(ours(doc))
         self.assertFalse(commands.get("doc.details.draw").external)
+
+
+class Schemes(unittest.TestCase):
+    """detail_parts on a cut made by hand: where each scheme goes."""
+
+    def test_a_sill_on_the_outside(self):
+        from shapely.geometry import box
+        from arqbim.model import detail_parts as parts
+        cut = parts.Cut("window_sill", (-0.4, -0.3, 0.4, 0.3), wall=box(-0.17, -0.3, 0.17, 0.0),
+                        frame=box(-0.05, 0.0, 0.03, 0.3), out=(1.0, 0.0))
+        made = parts.draw(cut, ["selagem", "peitoril", "drenagem"])
+        self.assertEqual(set(made), {"selagem", "peitoril"})     # (the frame's drainage: never placed)
+        x0, y0, x1, _y1 = made["peitoril"][1].bounds
+        self.assertGreaterEqual(x0, 0.03 - 1e-6)                 # (from the frame outward, past the face)
+        self.assertGreater(x1, 0.17)
+        self.assertGreaterEqual(y0, -1e-6)
+        flipped = parts.draw(parts.Cut("window_sill", cut.rect, wall=cut.wall, frame=cut.frame, out=(-1.0, 0.0)),
+                             ["peitoril"])
+        self.assertLess(flipped["peitoril"][1].bounds[2], -0.04)
+
+    def test_a_parapet_and_nothing_past_the_cut(self):
+        from shapely.geometry import box
+        from arqbim.model import detail_parts as parts
+        cut = parts.Cut("roof_parapet", (-0.6, -0.4, 0.4, 1.1), wall=box(-0.1, -0.4, 0.1, 0.9),
+                        roof=box(-0.6, -0.2, -0.1, 0.0), out=(1.0, 0.0))
+        made = parts.draw(cut, ["impermeabilizacao", "formacao_pendentes", "isolamento", "capeamento"])
+        self.assertEqual(set(made), {"impermeabilizacao", "formacao_pendentes", "isolamento", "capeamento"})
+        membrane = made["impermeabilizacao"][0][0][1][0][0]
+        self.assertAlmostEqual(float(membrane[-1][0]), -0.106, places=3)   # (turned up the parapet's inner face)
+        self.assertAlmostEqual(float(membrane[-1][1]), 0.08 + 0.03 + 0.20, places=6)   # (over insulation, falls)
+        self.assertGreater(made["capeamento"][1].bounds[3], 0.9)  # (over the crest)
+        for anns, _piece in made.values():
+            for a in anns:
+                for pts, _c in a[1]:
+                    self.assertTrue(np.all(pts[:, 0] >= -0.6 - 1e-6) and np.all(pts[:, 1] <= 1.1 + 1e-6))
+
+    def test_what_it_cannot_place(self):
+        from arqbim.model import detail_parts as parts
+        cut = parts.Cut("window_head", (-0.3, -0.3, 0.3, 0.3), out=(1.0, 0.0))     # (nothing cut)
+        self.assertEqual(parts.draw(cut, ["selagem", "verga"]), {})
+        self.assertFalse(parts.drawable("wall_ground", "drenagem"))            # (only if planned: written)
 
 
 if __name__ == "__main__":

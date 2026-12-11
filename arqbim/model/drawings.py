@@ -797,6 +797,11 @@ def _add_dimensions(doc, drawing, view, origin, u, v):
     drawing.callouts = [(tuple(d.rect), marks_model.short_tag(d.name)) for d in getattr(doc, "details", ())
                         if view is not None and tuple(d.parent) == tuple(view)
                         and templates_model.mark_key("detail", d.uid) not in hide]             # (0.133)
+    if view is not None and view[0] in ("plan", "section"):        # (0.703: AutoDetails' details, where they stand)
+        from . import detail_drawings
+        drawing.callouts += [(rect, detail_drawings.tag_of(d))
+                             for d, rect in detail_drawings.callouts(doc, view, origin, u, v)
+                             if templates_model.mark_key("detail", d.uid) not in hide]
     drawing.graphic_style = styles_model.clean(getattr(doc, "graphic_style", None))     # (0.126)
     for dim in doc.dimensions_of(view):
         if dim.vertex is not None:                  # (an angular one, 0.122)
