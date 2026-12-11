@@ -287,6 +287,16 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   verga só quando passa pela janela). Retângulo tracejado e o número do pormenor (007), como as vistas de
   pormenor feitas à mão — na folha e na vista viva; clicar na cabeça abre o pormenor; ocultam-se como elas.
   Duas chamadas no mesmo sítio: a segunda afasta-se.
+- **As chamadas nos alçados** (0.704): em cada alçado, só nas fachadas que ele vê (o lado de fora da parede
+  virado para quem olha), a verga e o peitoril de cada janela e a soleira de cada porta no sítio do vão, e a
+  base da parede, o topo da laje e o bordo, platibanda ou beirado da cobertura uma vez por parede, a meio.
+  Os pormenores cortados na horizontal e a zona húmida não se chamam no alçado.
+- **O índice dos pormenores como folha** (0.704, `detail_drawings.index_table`, vista de folha
+  «detail_index»): «Desenhar pormenores» põe também uma folha «Índice de pormenores construtivos», à frente
+  das folhas dos pormenores, com uma tabela — N.º, designação, escala, folha onde está desenhado, número de
+  locais, pisos e estado (os desatualizados também, com o estado escrito; arquivados e substituídos não). A
+  tabela lê o registo cada vez que a folha se desenha: fica sempre em dia. Nota no fim: o estado é o do
+  registo e um pormenor só é aprovado pelo projetista.
 
 ---
 
@@ -295,7 +305,7 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
 | Fase do pedido | Feito (0.701–0.702) | Por fazer |
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
-| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703) | pavimentos, revestimentos e tetos falsos como pormenores; chamadas nos alçados; índice como folha; base de duche e drenagem do caixilho em esquema |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704) | pavimentos, revestimentos e tetos falsos como pormenores; base de duche e drenagem do caixilho em esquema |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF | caderno de encargos e especificações por artigo; mapas de acabamentos e de vãos ligados (já existem no AutoFinishing e nas Tabelas — por ligar); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta ↔ memória; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
@@ -330,6 +340,9 @@ desenho é refeito a partir do modelo sempre que a folha o pede (`drawings.of_vi
   folha); cada tipo cortado com camadas e etiquetas; o peitoril com o XPS, o caixilho «perfil por definir», a cadeia
   1,5/11/4/15/2 e as notas; repetir sem passo de desfazer, anular e refazer; sem lista, dito; construção que saiu do
   modelo sem desenho; nomes e chaves da janela verdadeira; como automação.
+- `tests/test_detail_drawings.py` (+2, 0.704): chamadas no alçado Sul (verga e peitoril na mesma vertical, base
+  da parede uma só vez, nada horizontal) e nenhuma da janela no Norte; o índice numa folha só, antes da
+  «Pormenores construtivos 01», uma linha por pormenor com a sua folha.
 - `tests/test_detail_drawings.py` (+5, 0.703): componentes em esquema por tipo, etiquetas «esquema», nenhuma cota
   dada a um esquema, notas «Em esquema» / «A especificar», o peitoril do lado de fora, a selagem da porta escrita
   na mesma linha; chamadas na planta (cantos, ombreira, composição — nenhum vertical) e num corte pela janela

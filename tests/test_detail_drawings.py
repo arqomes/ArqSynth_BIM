@@ -128,6 +128,38 @@ class Drawings(unittest.TestCase):
         finally:
             doc.undo()
 
+    def test_the_callouts_in_an_elevation(self):
+        """(0.704) The south elevation calls the window's head and sill at the window, the ground, slab and roof edge
+        details once on the wall; nothing cut horizontally; the north elevation not the south wall's window."""
+        names = {dd.tag_of(v): techdoc.state(self.doc)["details"][tuple(v.parent)[1]]["kind"] for v in ours(self.doc)}
+        south = drawings.of_view(self.doc, "elevation", "S", "Alçado Sul")
+        kinds = [names[tag] for _r, tag in south.callouts]
+        self.assertTrue({"window_sill", "window_head", "wall_ground", "roof_edge"} <= set(kinds), kinds)
+        self.assertEqual(kinds.count("wall_ground"), 1)
+        self.assertFalse(set(kinds) & {"wall_type", "wall_wall", "window_jamb", "wet_room"})
+        sill = next(r for r, tag in south.callouts if names[tag] == "window_sill")
+        head = next(r for r, tag in south.callouts if names[tag] == "window_head")
+        self.assertAlmostEqual((sill[0] + sill[2]) / 2, (head[0] + head[2]) / 2, places=3)   # (one above the other)
+        self.assertLess(sill[3], head[3])
+        north = drawings.of_view(self.doc, "elevation", "N", "Alçado Norte")
+        self.assertFalse({names[tag] for _r, tag in north.callouts} & {"window_sill", "window_head"})
+
+    def test_the_index_on_a_sheet_of_its_own(self):
+        """(0.704) The register as a table on its own sheet, before the details': a row a detail with its sheet."""
+        index = [s for s in self.doc.sheets if any(p.kind == dd.KIND_INDEX for p in s.views)]
+        self.assertEqual(len(index), 1)
+        names = [s.name for s in self.doc.sheets]
+        self.assertLess(names.index(index[0].name), names.index("Pormenores construtivos 01"))
+        table = drawings.of_view(self.doc, dd.KIND_INDEX, "", "")
+        register = techdoc.state(self.doc)["details"]
+        self.assertEqual(len(table.rows), len(register))
+        self.assertEqual(table.header[0], "N.º")
+        self.assertEqual([r[0] for r in table.rows], sorted(e["number"] for e in register.values()))
+        self.assertTrue(all(r[3].startswith("Pormenores construtivos ") for r in table.rows))
+        self.assertIn("aprovado pelo projetista", table.totals)
+        self.assertEqual(self.data["index"], index[0].name)
+        self.assertTrue(any("Índice" in x for x in self.data["lines"]))
+
     def test_again_nothing_to_do_and_one_undo_step(self):
         doc, _outer, _inner, _window = drawn_house()
         steps = doc.undo_mark()

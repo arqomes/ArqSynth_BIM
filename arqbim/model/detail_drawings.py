@@ -28,6 +28,7 @@ from . import detail_parts as parts_model
 from . import techdoc as td
 
 KIND = "construction_detail"    # a sheet view (a detail view's parent): ref = the register's key
+KIND_INDEX = "detail_index"     # (0.704) a sheet view: the register as a table — ref ""
 HORIZONTAL = ("wall_type", "wall_wall", "new_existing", "window_jamb", "wall_column")   # when the template says nothing
 TEXT = 2.5                      # mm on paper: a label's and a note's text
 ROW = 5.5                       # mm between two labels
@@ -448,6 +449,9 @@ def _place_parts(drawing, made, template):
 # ---------------------------------------------------------------- where each detail is, in the plans and sections (0.703)
 
 SPREAD = 0.35                   # m: two callouts' heads nearer than this — the later one's rectangle grown by it
+ALONG = 0.3                     # m: a callout on an elevation, along its wall each side of the place
+ON_FACADES = ("window_head", "window_sill", "door_threshold", "wall_ground", "wall_slab_edge", "roof_edge",
+              "roof_parapet", "roof_eaves")          # (the details an elevation calls: what is seen on a façade)
 
 
 def tag_of(view):
@@ -462,11 +466,13 @@ def callouts(doc, view, origin, u, v):
     rectangle in the view's drawing: in a storey's plan the details cut horizontally (a wall's build-up, its corners,
     a window's jamb) at each of their places on that storey; in a named section looking along a wall the details cut
     vertically across that wall, where the section crosses it (a window's sill and head: where it crosses the
-    window)."""
+    window); (0.704) in an elevation, on the façades it sees, a window's head and sill and a door's threshold at each
+    of them, the ground, slab edge and roof edge details once on each wall, at its middle."""
     ours = [d for d in getattr(doc, "details", ()) if tuple(d.parent)[:1] == (KIND,)]
-    if not ours or view is None or view[0] not in ("plan", "section"):
+    if not ours or view is None or view[0] not in ("plan", "section", "elevation"):
         return []
     section = None
+    look = np.cross(np.asarray(v, dtype=float), np.asarray(u, dtype=float))     # (an elevation's: up × right)
     if view[0] == "section":
         section = next((s for s in doc.sections if s.name == view[1]), None)
         if section is None:
@@ -483,7 +489,10 @@ def callouts(doc, view, origin, u, v):
         cut = section_of(group.first, library)
         if (cut == "horizontal") != (view[0] == "plan"):
             continue
+        if view[0] == "elevation" and group.kind not in ON_FACADES:
+            continue
         places = group.junctions if group.kind != "wall_type" else group.junctions[:1]
+        walls_done = set()
         for junction in places:
             if view[0] == "plan" and junction.storey != view[1]:
                 continue
@@ -491,6 +500,20 @@ def callouts(doc, view, origin, u, v):
             x0, y0, x1, y1 = rect_of(reading, junction, cut)
             if cut == "horizontal":
                 corners = [at + pu * x + pv * y for x in (x0, x1) for y in (y0, y1)]
+            elif view[0] == "elevation":                # (on the façade seen: the place, along its wall)
+                wall = main_wall(reading, junction)
+                outside = outside_of(reading, wall, junction.where) if wall is not None else None
+                if outside is None or float(outside @ look[:2]) > -0.9:
+                    continue
+                opening = next((o for o in reading.openings if o.guid in junction.elements), None)
+                if opening is None:                     # (one along a wall, once on it: at its middle)
+                    if wall.guid in walls_done:
+                        continue
+                    walls_done.add(wall.guid)
+                    mid = wall.at(wall.length / 2.0)
+                    at = np.array((mid[0], mid[1], at[2]))
+                d = np.array((n[0], n[1], 0.0))
+                corners = [at + d * s + pv * y for s in (-ALONG, ALONG) for y in (y0, y1)]
             else:                                       # (where the section crosses the detail's wall — its opening's)
                 normal = np.asarray(section.normal, dtype=float)
                 normal = normal / (np.linalg.norm(normal) or 1.0)
@@ -609,6 +632,37 @@ def sheet_name(k):
     return "{} {:02d}".format(t("techdoc.draw.sheet"), k)
 
 
+SHOWN_IN_INDEX = ("conceptual", "gerado", "incompleto", "em_revisao", "revisto", "aprovado", "emitido",
+                  "desatualizado")
+
+
+def index_table(doc, title=None):
+    """(0.704) The register of details as a table for a sheet (drawings.TableDrawing): number, designation, scale,
+    the sheet it is drawn on, how many places, which storeys, its state — out of date ones too, flagged; archived and
+    replaced ones left out. None when the register is empty."""
+    from .drawings import TableDrawing
+    st = td.state(doc)
+    library = td.library()
+    entries = [(k, e) for k, e in st["details"].items() if e.get("state") in SHOWN_IN_INDEX]
+    if not entries:
+        return None
+    views = {tuple(d.parent)[1]: d for d in getattr(doc, "details", ()) if tuple(d.parent)[:1] == (KIND,)}
+    sheet_of = {p.ref: s.name for s in doc.sheets for p in s.views if p.kind == "detail"}
+    storeys = {g: n for g, n, _z in doc.storeys()}
+    rows = []
+    for key, entry in sorted(entries, key=lambda kv: kv[1]["number"]):
+        view = views.get(key)
+        state = t("techdoc.state." + entry["state"])
+        if entry.get("review"):
+            state += " — " + t("techdoc.review")
+        rows.append([entry["number"], detail_name(entry, library).split(" — ", 1)[-1],
+                     "1:{}".format(int(entry.get("scale") or 10)),
+                     sheet_of.get(view.uid, "—") if view is not None else "—", str(entry.get("count", 0)),
+                     ", ".join(storeys.get(g, "?") for g in entry.get("storeys") or ()) or "—", state])
+    header = [t("techdoc.index.col." + c) for c in ("number", "name", "scale", "sheet", "places", "storeys", "state")]
+    return TableDrawing(title or t("techdoc.index_title"), header, rows, totals=t("techdoc.index_note"))
+
+
 def make(doc, paper="A3", template="full"):
     """The details of the register drawn — each a detail view of KIND (made, or its rectangle, name and scale
     brought up to date) — and laid on sheets «Pormenores construtivos 01, 02…», as many on each as fit; one undo
@@ -633,14 +687,15 @@ def make(doc, paper="A3", template="full"):
         scale = int(entry.get("scale") or 10)
         rect = frame_of(rect_of(reading, junction, section), scale, len(notes_of(junction, group, entry, library)))
         wanted.append((key, detail_name(entry, library), tuple(round(c, 4) for c in rect), scale))
-    out = {"details": [], "updated": [], "sheets": [], "placed": 0, "skipped": skipped}
+    out = {"details": [], "updated": [], "sheets": [], "placed": 0, "skipped": skipped, "index": None}
     if not wanted:
         return out
     have = {tuple(d.parent): d for d in doc.details if tuple(d.parent)[:1] == (KIND,)}
     on_sheets = {p.ref for s in doc.sheets for p in s.views if p.kind == "detail"}
-    todo = any((KIND, key) not in have or have[(KIND, key)].uid not in on_sheets
-               or tuple(have[(KIND, key)].rect) != rect or have[(KIND, key)].name != name
-               or have[(KIND, key)].scale != scale for key, name, rect, scale in wanted)
+    indexed = any(p.kind == KIND_INDEX for s in doc.sheets for p in s.views)
+    todo = not indexed or any((KIND, key) not in have or have[(KIND, key)].uid not in on_sheets
+                              or tuple(have[(KIND, key)].rect) != rect or have[(KIND, key)].name != name
+                              or have[(KIND, key)].scale != scale for key, name, rect, scale in wanted)
     if not todo:
         return out
     paper = paper if paper in sheets_model.PAPERS else "A3"
@@ -692,5 +747,10 @@ def make(doc, paper="A3", template="full"):
             ours.append(sheet)
             out["sheets"].append(sheet.name)
             out["placed"] += 1
+        if not any(p.kind == KIND_INDEX for s in d.sheets for p in s.views):      # (0.704: the index, first)
+            first = next((k for k, s in enumerate(d.sheets) if s in ours), len(d.sheets))
+            d.sheets.insert(first, Sheet(t("techdoc.draw.index_sheet"), paper, [Placed(KIND_INDEX, "")],
+                                         template=template))
+            out["index"] = t("techdoc.draw.index_sheet")
         return out
     return doc._views_command(t("techdoc.cmd_draw"), change)

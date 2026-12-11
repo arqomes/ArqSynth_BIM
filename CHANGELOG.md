@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.704.0 — 2026-12-11
+
+- **Índice dos pormenores numa folha.** «Desenhar pormenores» põe agora também uma folha «Índice de pormenores
+  construtivos», à frente das folhas dos pormenores: uma tabela com o número, a designação, a escala, a folha
+  onde cada pormenor está desenhado, os locais, os pisos e o estado. Lê o registo sempre que se abre, por isso
+  fica em dia sozinha; os pormenores desatualizados aparecem com o estado escrito.
+- **Chamadas dos pormenores nos alçados.** Em cada alçado, nas fachadas que ele vê: verga e peitoril de cada
+  janela e soleira de cada porta no sítio do vão; base da parede, topo da laje e bordo da cobertura uma vez por
+  parede, a meio. Nas folhas e na vista no ecrã, como nas plantas e cortes.
+
 ## 0.703.0 — 2026-12-11
 
 - **Componentes dos pormenores em esquema.** O que cada pormenor acrescenta ao modelo passa a ser desenhado no

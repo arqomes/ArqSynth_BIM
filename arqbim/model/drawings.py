@@ -797,7 +797,7 @@ def _add_dimensions(doc, drawing, view, origin, u, v):
     drawing.callouts = [(tuple(d.rect), marks_model.short_tag(d.name)) for d in getattr(doc, "details", ())
                         if view is not None and tuple(d.parent) == tuple(view)
                         and templates_model.mark_key("detail", d.uid) not in hide]             # (0.133)
-    if view is not None and view[0] in ("plan", "section"):        # (0.703: AutoDetails' details, where they stand)
+    if view is not None and view[0] in ("plan", "section", "elevation"):   # (0.703–0.704: AutoDetails' details)
         from . import detail_drawings
         drawing.callouts += [(rect, detail_drawings.tag_of(d))
                              for d, rect in detail_drawings.callouts(doc, view, origin, u, v)
@@ -1487,6 +1487,9 @@ def of_view(doc, kind, ref, title):
     if kind == "construction_detail":                               # (0.702: a detail of AutoDetails' register)
         from .detail_drawings import drawing as construction
         return construction(doc, ref, title)
+    if kind == "detail_index":                                      # (0.704: AutoDetails' register as a table)
+        from .detail_drawings import index_table
+        return index_table(doc, title or None)
     if str(kind).startswith("finish_room:"):                        # (0.699: a room's finishes table)
         from .finish_elevations import room_table
         return room_table(doc, kind.split(":", 1)[1], title or None)

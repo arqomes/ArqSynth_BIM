@@ -2202,7 +2202,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    e perfil, registo com números estáveis e estados, memória descritiva e justificativa compostas do modelo,
    parágrafos do projetista trancados, consistência, emissão, DOCX/ODT/HTML/PDF); ~~desenho dos pormenores~~
    (0.702.0: cada pormenor cortado do modelo com camadas, tramas, etiquetas, espessuras e notas, em folhas
-   próprias); ~~componentes em esquema e chamadas nas plantas e cortes~~ (0.703.0); depois caderno de
+   próprias); ~~componentes em esquema e chamadas nas plantas e cortes~~ (0.703.0); ~~chamadas nos alçados e índice como
+   folha~~ (0.704.0); depois caderno de
    encargos e especificações por artigo, mapas ligados, referências cruzadas, pormenorização especializada e
    gestão avançada (fases 5 e 6 do pedido). Nunca escrever intenções em nome do autor nem dar um pormenor como
    aprovado.
