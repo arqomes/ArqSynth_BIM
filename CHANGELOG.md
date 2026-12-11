@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.701.0 — 2026-12-11
+
+- **Documentação Técnica: AutoDetails e AutoSpecification (primeira versão).** Dois grupos novos na aba
+  **Automação**: «Documentação Técnica — AutoDetails» e «Documentação Técnica — AutoSpecification».
+- **Detetar encontros construtivos**: o programa lê o modelo e encontra onde as coisas se encontram — paredes em
+  L, T ou cruz, ombreira, verga e peitoril de cada janela exterior, soleira de cada porta exterior, parede sobre
+  laje, topo de laje na fachada, paredes junto ao terreno, bordo, platibanda ou beirado da cobertura, zonas
+  húmidas e bases de duche, novo com existente. Os que são construídos da mesma maneira contam como uma só
+  solução (vinte casas de banho iguais = um pormenor típico); a mesma parede com outro bloco é uma variante.
+- Uma parede é exterior pela geometria (de que lado está o fora), não por uma propriedade que pode estar errada.
+- **Configurar documentação**: a fase (estudo prévio, anteprojeto, licenciamento, execução, fabrico, manutenção),
+  o perfil (económica, convencional, elevada qualidade, mão-de-obra pouco especializada, industrializada,
+  reabilitação, concursos) e como se descrevem os pisos (resumida, convencional, detalhada).
+- **Analisar necessidades de pormenorização** e **Gerar a lista de pormenores**: os pormenores que a fase pede,
+  cada um com o pormenor-modelo da biblioteca, a escala e os locais; números DET-ARQ-001… que ficam de cada
+  pormenor; estados «conceptual» ou «gerado» — nunca «aprovado». Um pormenor cuja construção mudou fica
+  «desatualizado». **Retirar** e **Repor** pela seleção; **Gerar índice de pormenores**.
+- **Gerar memória descritiva**: 22 secções compostas a partir do modelo (pisos com os compartimentos e áreas,
+  paredes exteriores e interiores com a espessura, cobertura plana ou inclinada, vãos, estrutura, instalações).
+  O que o modelo não sabe fica «[por definir: …]»; os objetivos, a organização arquitetónica, as estratégias
+  ambientais e as considerações finais ficam «A escrever pelo projetista» — o programa não escreve intenções em
+  nome do autor. **Gerar memória justificativa**: parâmetros urbanísticos e regras do Verificador com o artigo.
+- **Acrescentar texto do projetista**: um parágrafo seu numa secção; trancado, fica sempre.
+- **Verificar consistência documental**: diz (sem corrigir) a memória desatualizada, um texto seu que o modelo
+  contradiz (uma espessura que nenhuma parede tem, um elevador que não existe), campos por definir e pormenores
+  desatualizados.
+- **Emitir memória descritiva** (a emitida nunca muda). Para a levar para o processador de texto: no painel,
+  **Mais ▸ Exportar a memória descritiva…** — Word (.docx), OpenDocument (.odt) e PDF na pasta escolhida (de
+  origem «Documentação técnica» ao lado do projeto).
+- Ainda não: o desenho dos pormenores (a seguir), caderno de encargos, mapas ligados.
+
 ## 0.700.0 — 2026-12-10
 
 - **AutoFinishing: modo conceptual — acabamentos no estudo prévio.** Na aba **Concepção**, cada compartimento

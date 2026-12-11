@@ -195,6 +195,47 @@ _ST_ABOUT = (" É uma proposta conceptual: nada é dimensionado nem verificado, 
              "structural design.")
 
 
+# (0.701) «Documentação Técnica»: the documentation's phase, profile and how the storeys are described
+_TD_PHASE = {"type": "string", "enum": ["estudo_previo", "anteprojeto", "licenciamento", "execucao", "fabrico",
+                                        "manutencao"], "default": "licenciamento", "title": ("Fase", "Phase"),
+             "labels": {"estudo_previo": ("Estudo prévio", "Preliminary study"),
+                        "anteprojeto": ("Anteprojeto", "Outline design"),
+                        "licenciamento": ("Licenciamento", "Planning application"),
+                        "execucao": ("Projeto de execução", "Construction design"),
+                        "fabrico": ("Fabrico e montagem", "Fabrication and assembly"),
+                        "manutencao": ("Construção e manutenção", "Construction and maintenance")}}
+_TD_PROFILE = {"type": "string", "enum": ["economica", "convencional", "elevada", "pouco_especializada",
+                                          "industrializada", "reabilitacao", "concurso", "personalizado"],
+               "default": "convencional", "title": ("Perfil", "Profile"),
+               "labels": {"economica": ("Económica e objetiva", "Economical"),
+                          "convencional": ("Convencional", "Conventional"),
+                          "elevada": ("Elevada qualidade técnica", "High technical quality"),
+                          "pouco_especializada": ("Mão-de-obra pouco especializada", "Less skilled labour"),
+                          "industrializada": ("Construção industrializada", "Industrialised"),
+                          "reabilitacao": ("Reabilitação", "Refurbishment"),
+                          "concurso": ("Concursos e contratação", "Tenders"),
+                          "personalizado": ("Personalizado", "Custom")}}
+_TD_LEVEL = {"type": "string", "enum": ["resumida", "convencional", "detalhada"], "default": "convencional",
+             "title": ("Descrição dos pisos", "Storeys described"),
+             "labels": {"resumida": ("Resumida", "Summary"), "convencional": ("Convencional", "Conventional"),
+                        "detalhada": ("Detalhada (quadro de áreas)", "Detailed (table of areas)")}}
+_TD_SECTION = {"type": "string", "enum": ["objetivos", "organizacao", "ambiente", "final", "programa", "pisos",
+                                          "sistemas", "paredes", "coberturas", "seguranca"], "default": "objetivos",
+               "title": ("Secção", "Section"),
+               "labels": {"objetivos": ("6. Objetivos da intervenção", "6. Aims"),
+                          "organizacao": ("8. Organização arquitetónica", "8. Architectural organisation"),
+                          "ambiente": ("20. Estratégias ambientais", "20. Environmental strategies"),
+                          "final": ("22. Considerações finais", "22. Final remarks"),
+                          "programa": ("7. Programa funcional", "7. Programme"),
+                          "pisos": ("9. Descrição dos pisos", "9. The storeys"),
+                          "sistemas": ("12. Sistemas construtivos", "12. Construction systems"),
+                          "paredes": ("13. Paredes", "13. Walls"),
+                          "coberturas": ("14. Coberturas", "14. Roofs"),
+                          "seguranca": ("21. Medidas de segurança", "21. Safety")}}
+_TD_TEXT = {"type": "string", "default": "", "title": ("Texto", "Text")}
+_TD_LOCKED = {"type": "boolean", "default": True, "title": ("Trancado", "Locked")}
+
+
 def _by_where(step_id, command, params):
     """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
     «Onde» input says."""
@@ -587,6 +628,117 @@ _FLOWS = (
       "never touched."),
      "structure", {},
      [("tirar_estrutura", "doc.structure.clear", {})]),
+    # (0.701) «Documentação Técnica» — AutoDetails
+    ("detetar_encontros", ("Detetar encontros construtivos", "Find the construction junctions"),
+     ("Lê o modelo e encontra os encontros construtivos: paredes que se encontram (em L, T ou cruz), ombreira, verga e "
+      "peitoril de cada janela exterior, soleira de cada porta exterior, parede sobre laje, topo de laje na fachada, "
+      "paredes junto ao terreno, bordo, platibanda ou beirado da cobertura, zonas húmidas e bases de duche, encontros "
+      "de elementos novos com existentes. Agrupa os que são construídos da mesma maneira (mesmas camadas, materiais e "
+      "exposição): vinte casas de banho iguais são uma solução. Não altera nada.",
+      "Reads the model and finds the construction junctions: walls meeting (L, T or cross), each outside window's "
+      "jamb, head and sill, each outside door's threshold, wall on slab, slab edge at the façade, walls at the "
+      "ground, the roof's edge, parapet or eaves, wet rooms and showers, new elements meeting existing ones. Groups "
+      "those built alike (same layers, materials and exposure): twenty bathrooms alike are one solution. It changes "
+      "nothing."),
+     "details", {},
+     [("encontros", "doc.details.junctions", {})]),
+    ("analisar_pormenores", ("Analisar necessidades de pormenorização", "Analyse the details needed"),
+     ("Propõe os pormenores de que o projeto precisa para a fase e o perfil da documentação (Configurar "
+      "documentação): um por solução construtiva encontrada, os críticos primeiro, cada um com o pormenor-modelo da "
+      "biblioteca que o documenta (ou «a criar»), a escala e os locais. É uma lista para aceitar, retirar ou "
+      "acrescentar — não desenha nem altera nada.",
+      "Proposes the details the project needs for the documentation's phase and profile (Set up the documentation): "
+      "one for each construction found, the critical ones first, each with the library's template that documents "
+      "it (or «to create»), its scale and places. A list to accept, take from or add to — it draws and changes "
+      "nothing."),
+     "details", {},
+     [("analisar", "doc.details.analyse", {})]),
+    ("lista_pormenores", ("Gerar a lista de pormenores", "Make the list of details"),
+     ("Guarda a lista proposta como o registo de pormenores do projeto: cada um com o seu número (DET-ARQ-001…), "
+      "os locais, os pisos e o estado — «conceptual» no estudo prévio e anteprojeto, «gerado automaticamente» "
+      "depois; nenhum é dado como aprovado. Correr outra vez mantém os números; um pormenor cuja construção saiu do "
+      "modelo fica «desatualizado» (se estava aprovado, a rever). Os desenhos dos pormenores vêm na versão seguinte.",
+      "Keeps the proposed list as the project's register of details: each with its number (DET-ARQ-001…), places, "
+      "storeys and state — «conceptual» in the early phases, «generated» after; none is given as approved. Run "
+      "again, the numbers stay; a detail whose construction left the model is «out of date» (to review, if it was "
+      "approved). The details' drawings come in the next version."),
+     "details", {},
+     [("lista", "doc.details.register", {})]),
+    ("retirar_pormenor", ("Retirar da lista os pormenores da seleção", "Take the selection's details off the list"),
+     ("Selecione um elemento de um encontro (uma janela, uma parede…): os pormenores que o têm saem da lista "
+      "proposta. A escolha fica guardada e vale mais do que a proposta do programa.",
+      "Select an element of a junction (a window, a wall…): the details that hold it leave the proposed list. The "
+      "choice is kept and counts over the program's proposal."),
+     "details", {},
+     [("retirar", "doc.details.choose", {"elements": {"$context": "selection"}, "accepted": False})]),
+    ("repor_pormenor", ("Repor na lista os pormenores da seleção", "Put the selection's details back on the list"),
+     ("Põe de volta na lista os pormenores dos elementos selecionados — também os que a fase não pedia.",
+      "Puts back on the list the details of the selected elements — those the phase did not ask for too."),
+     "details", {},
+     [("repor", "doc.details.choose", {"elements": {"$context": "selection"}, "accepted": True})]),
+    ("indice_pormenores", ("Gerar índice de pormenores", "Index of details"),
+     ("O registo de pormenores como índice: número, designação, locais, pisos, escala, estado. Não altera nada.",
+      "The register of details as an index: number, designation, places, storeys, scale, state. It changes "
+      "nothing."),
+     "details", {},
+     [("indice", "doc.details.index", {})]),
+    # (0.701) «Documentação Técnica» — AutoSpecification
+    ("configurar_documentacao", ("Configurar documentação", "Set up the documentation"),
+     ("A fase a que a documentação se destina (estudo prévio, anteprojeto, licenciamento, projeto de execução, "
+      "fabrico e montagem, construção e manutenção), o perfil (económica, convencional, elevada qualidade técnica, "
+      "mão-de-obra pouco especializada, industrializada, reabilitação, concursos) e como se descrevem os pisos. "
+      "Fica guardado no projeto e decide os pormenores pedidos.",
+      "The phase the documentation is for, the profile and how the storeys are described. Kept in the project; it "
+      "decides the details asked for."),
+     "specification", {"phase": _TD_PHASE, "profile": _TD_PROFILE, "level": _TD_LEVEL},
+     [("configurar", "doc.techdoc.configure", {"phase": {"$input": "phase"}, "profile": {"$input": "profile"},
+                                                "level": {"$input": "level"}})]),
+    ("memoria_descritiva", ("Gerar memória descritiva", "Make the descriptive report"),
+     ("Compõe a memória descritiva a partir do modelo, em 22 secções: identificação, localização, terreno, "
+      "enquadramento, programa, pisos com os compartimentos e áreas, estrutura, sistemas construtivos, paredes, "
+      "coberturas, pavimentos, revestimentos, vãos, instalações, exteriores, segurança. Só entram as cláusulas que "
+      "o projeto tem (cobertura plana ou inclinada, elevador só se houver); o que não se sabe fica «por definir»; os "
+      "objetivos, a organização arquitetónica e as estratégias ficam para o projetista escrever — o programa não "
+      "escreve intenções em nome do autor. O texto que escreveu fica; uma versão emitida não é alterada.",
+      "Composes the descriptive report from the model in 22 sections. Only the clauses the project has go in; what "
+      "is not known stays «to be defined»; the aims, the architectural organisation and the strategies are left to "
+      "the designer — the program writes no intention in the author's name. His text stays; an issued version is "
+      "not changed."),
+     "specification", {},
+     [("memoria", "doc.spec.generate", {"document": "memoria_descritiva"})]),
+    ("memoria_justificativa", ("Gerar memória justificativa", "Make the justification report"),
+     ("A memória justificativa: os parâmetros urbanísticos medidos no modelo e as regras verificadas no Verificador "
+      "(o que cumpre, o que não cumpre, o que não foi medido, com o artigo). A justificação das opções fica para o "
+      "projetista.",
+      "The justification report: the planning parameters measured in the model and the rules checked in the "
+      "Verifier (with their article). The justification of the choices is the designer's."),
+     "specification", {},
+     [("justificativa", "doc.spec.generate", {"document": "memoria_justificativa"})]),
+    ("texto_projetista", ("Acrescentar texto do projetista", "Add the designer's text"),
+     ("Acrescenta um parágrafo seu a uma secção da memória descritiva (a chave da secção: objetivos, organizacao, "
+      "ambiente, final, …). Trancado, fica sempre, mesmo quando a memória é gerada de novo.",
+      "Adds a paragraph of yours to a section of the descriptive report. Locked, it always stays, even when the "
+      "report is made again."),
+     "specification", {"section": _TD_SECTION, "text": _TD_TEXT, "locked": _TD_LOCKED},
+     [("texto", "doc.spec.paragraph", {"document": "memoria_descritiva", "section": {"$input": "section"},
+                                        "text": {"$input": "text"}, "locked": {"$input": "locked"}}),
+      ("memoria", "doc.spec.generate", {"document": "memoria_descritiva"})]),
+    ("verificar_documentacao", ("Verificar consistência documental", "Check the documents' consistency"),
+     ("Confronta a documentação escrita e o registo de pormenores com o modelo: documento desatualizado, texto do "
+      "projetista que o modelo contradiz (uma espessura de parede que nenhuma parede tem, um sistema que não existe), "
+      "campos por definir, secções por escrever, pormenores desatualizados ou aprovados a rever. Não corrige nada.",
+      "Sets the written documents and the register of details against the model. It corrects nothing."),
+     "specification", {},
+     [("verificar", "doc.spec.check", {})]),
+    ("emitir_memoria", ("Emitir memória descritiva", "Issue the descriptive report"),
+     ("Emite a versão atual da memória descritiva: fica guardada como está. Uma alteração do modelo depois disso "
+      "dá uma nova versão (revisão) — a emitida nunca é alterada.",
+      "Issues the current version of the descriptive report: it is kept as it is. A change of the model afterwards "
+      "gives a new version — the issued one is never changed."),
+     "specification", {},
+     [("emitir", "doc.spec.issue", {"document": "memoria_descritiva"})]),
+    # (doc.spec.export writes files: no automation of origin runs it — tests/test_automation_library; it is the
+    #  architect's to put in an automation of his own, and the MCP's)
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

@@ -2196,6 +2196,16 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    análise que já existe), 3 (custos e alternativas), 4 (modelo analítico e relatório no grupo), 5 (biblioteca de
    regulamentos). Nunca dar uma proposta conceptual como verificada.
 
+7. **Módulos AutoDetails e AutoSpecification — Documentação Técnica** (em curso; especificação, algoritmos e fases
+   próprias em **docs/ARQSYNTH_AUTODETAILS_AUTOSPEC.md**): ~~primeira versão~~ (0.701.0: biblioteca de conhecimento
+   construtivo, encontros construtivos lidos do modelo e agrupados em soluções típicas, pormenores pedidos por fase
+   e perfil, registo com números estáveis e estados, memória descritiva e justificativa compostas do modelo,
+   parágrafos do projetista trancados, consistência, emissão, DOCX/ODT/HTML/PDF); a seguir o **desenho dos
+   pormenores** (vista de pormenor gerada com as camadas, tramas, cotas e notas, folhas), depois caderno de
+   encargos e especificações por artigo, mapas ligados, referências cruzadas, pormenorização especializada e
+   gestão avançada (fases 5 e 6 do pedido). Nunca escrever intenções em nome do autor nem dar um pormenor como
+   aprovado.
+
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

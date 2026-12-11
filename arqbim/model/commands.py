@@ -139,6 +139,7 @@ def _load():
     from . import concept_finish_commands      # noqa: F401  (0.700: AutoFinishing's conceptual mode, on the Concept)
     from . import finish_commands    # noqa: F401  (0.684: AutoFinishing)
     from . import autostructure_commands  # noqa: F401  (0.691: AutoStructure)
+    from . import techdoc_commands   # noqa: F401  (0.701: AutoDetails and AutoSpecification)
 
 
 # ---------------------------------------------------------------- parameters

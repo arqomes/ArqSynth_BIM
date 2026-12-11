@@ -80,7 +80,8 @@ class Registry(unittest.TestCase):
                                        "dimension", "annotation", "sheets", "check",
                                        "furnishing",                        # (0.677) …and AutoFurnishing's
                                        "finishing",                         # (0.684) …and AutoFinishing's
-                                       "structure"))                        # (0.691) …and AutoStructure's
+                                       "structure",                         # (0.691) …and AutoStructure's
+                                       "details", "specification"))         # (0.701) …and the technical documents'
             self.assertGreaterEqual(s.version, 1)
             self.assertTrue(callable(s.run))
             for key in s.required:

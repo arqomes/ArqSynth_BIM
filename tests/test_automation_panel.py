@@ -406,6 +406,19 @@ class Panel(unittest.TestCase):
         automation.set_profile(self.doc, "native:execucao")
         self.assertTrue(any(c is not None and AUTOMATION_CHANGED in c for c in seen))
 
+    def test_the_descriptive_report_exported_from_the_menu(self):
+        """(0.701) Mais ▸ Exportar a memória descritiva…: the issued version as .docx, .odt and .pdf in the folder
+        picked — not an automation of origin, those never write files. Before the report exists: said."""
+        self.assertIn(self.panel.act_techdoc_export, self.panel.more_button.menu().actions())
+        self.panel.export_techdoc(folder=self._home.name)
+        self.assertIn("Gerar memória descritiva", self.panel.result.toPlainText())
+        automation.run(self.doc, native.get("memoria_descritiva"), {})
+        automation.run(self.doc, native.get("emitir_memoria"), {})
+        self.panel.export_techdoc(folder=self._home.name)
+        made = sorted(f for f in os.listdir(self._home.name) if f.startswith("Memória descritiva"))
+        self.assertEqual(made, ["Memória descritiva v1.docx", "Memória descritiva v1.odt", "Memória descritiva v1.pdf"])
+        self.assertIn("3 ficheiro(s)", self.panel.result.toPlainText())
+
 
 if __name__ == "__main__":
     unittest.main()

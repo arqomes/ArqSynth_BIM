@@ -1096,3 +1096,6 @@ STRINGS = {
     "auto.data.concept_finish_far": (" — longe da estimativa: vale o modelo", " — far from the estimate: the model "
                                      "counts"),
 }
+
+from ..techdoc.texts import STRINGS as _TECHDOC_STRINGS  # noqa: E402  (0.701: AutoDetails and AutoSpecification)
+STRINGS.update(_TECHDOC_STRINGS)

@@ -1,0 +1,284 @@
+# ArqSynth — AutoDetails e AutoSpecification
+
+Pedido «ARQSYNTH BIM & CAD — AutoDetails & AutoSpecification — Motor de geração automática de pormenores
+construtivos, documentação técnica e especificações de execução» (65 secções). Primeira versão: **0.701.0**
+(2026-12-11).
+
+Dois módulos da aba **Automação**, no conjunto «Documentação Técnica» (dois grupos do painel: «Documentação Técnica
+— AutoDetails» e «Documentação Técnica — AutoSpecification»). Como o AutoFurnishing, o AutoFinishing e o
+AutoStructure, **não têm motor próprio**: são comandos do registo (`model/techdoc_commands.py`) e automações de
+origem (`core/automation/native.py`) — um passo de desfazer, Ensaiar, perfis, MCP — sobre o que o programa já tinha.
+
+Regras do pedido que mandam no desenho:
+
+- determinístico e local — a IA é opcional e não está nesta versão;
+- **nada se inventa**: propriedades técnicas, referências normativas, dimensões, intenções e justificações do autor
+  nunca são escritas pelo programa; o que o modelo não diz fica «[por definir: …]» ou «[A escrever pelo
+  projetista …]»;
+- nada do programa é dado como aprovado ou validado: a biblioteca de origem está «por rever pelo projetista», os
+  pormenores ficam «conceptual» ou «gerado», nunca «aprovado»;
+- as regras portuguesas não são aplicadas a Cabo Verde (as regras verificadas vêm dos pacotes ativos do
+  Verificador, que já distinguem o país);
+- não há botões sem função; não se duplicam bibliotecas (materiais, tipos, regras e medições são os que já existem).
+
+---
+
+## 1. Arquitetura
+
+| Peça | Ficheiro | O que faz |
+|---|---|---|
+| Condições e campos | `core/techdoc/conditions.py` | condições JSON seguras e campos `{chave}` — nenhum código corre a partir de um ficheiro |
+| ConstructionKnowledgeLibrary | `core/techdoc/knowledge.py` | sistemas construtivos, pormenores-modelo, especificações, cláusulas da memória; ficheiro JSON do arquiteto |
+| ConstructionJunctionEngine | `core/techdoc/junctions.py` | encontros construtivos lidos de dados simples; agrupamento em soluções típicas e variantes |
+| DetailRequirementAnalyzer + DetailMatchingEngine | `core/techdoc/requirements.py` | o que cada fase e perfil pede; o pormenor-modelo de cada solução |
+| Documentos escritos | `core/techdoc/documents.py` | memória descritiva e justificativa compostas de factos; auditoria; comparação de versões; HTML |
+| Ficheiros editáveis | `core/techdoc/writers.py` | `.docx` e `.odt` escritos à mão (sem bibliotecas novas), com os estilos de título do processador |
+| Textos | `core/techdoc/texts.py` | juntos aos da Automação (`core/automation/texts.py`) |
+| Leitura do modelo e estado | `model/techdoc.py` | o modelo lido para o motor; factos dos documentos; registo de pormenores; versões; estado no projeto |
+| Comandos | `model/techdoc_commands.py` | `doc.techdoc.configure`, `doc.details.*`, `doc.spec.*` |
+
+O núcleo (`core/techdoc`) não importa nada do modelo nem do Qt: testa-se com dados simples
+(`tests/test_techdoc_core.py`). O lado do projeto testa-se numa casa real (`tests/test_techdoc_doc.py`).
+
+### 1.1 O que se reutiliza (não se fez de novo)
+
+- camadas e materiais das paredes: `doc.ifc.material_layers`, `layer_strengths` (estrutura, suporte, isolamento,
+  acabamentos), `catalog.material_by_name` (categoria do material);
+- eixos, alturas, espessuras: `wall_axis`, `wall_params`; exterior: `property_values(..., ("external",))` corrigido
+  pela geometria (§3.2); estruturas leves: `framing_settings` (Steel / Wood frame);
+- vãos: `HasOpenings → HasFillings`, `_local_aabb`; lajes: `slab_outline`; coberturas: `roof_params`; pilares:
+  `column_box`; existente / novo / a demolir: `doc.status_of`;
+- compartimentos, funções e conteúdos: `verify.reader.read`, `program_rules.room_uses`;
+- lote, PDM e parâmetros urbanísticos: `doc.ifc.lot()`, `verify.urban.implantation` / `floor_area`;
+- regras verificadas: `verify.check.check(doc)` (com o artigo e o pacote de cada regra);
+- carimbo: `doc.title_block`; PDF: `ui/report_pdf.html_to_pdf`; cache por revisão: `model/kept.py`;
+- estado guardado como os outros módulos: JSON no IfcBuilding (`_params` / `_set_params`) dentro de
+  `doc.execute(IfcCommand(...))` — um passo de desfazer, nada no ficheiro da suite.
+
+---
+
+## 2. Biblioteca de conhecimento construtivo (`knowledge.py`)
+
+### 2.1 Sistemas
+
+`SYSTEMS`: alvenaria de blocos, alvenaria de tijolo, parede dupla, ETICS, betão armado, gesso cartonado, LSF, Wood
+frame, parede genérica, laje de betão, cobertura plana, cobertura inclinada, caixilharias (alumínio, PVC, madeira,
+aço, genérica) e portas. O sistema de uma parede é **reconhecido pelas camadas**, não pelo nome do tipo
+(`wall_system`): estrutura de betão → betão armado; dois panos com isolamento entre eles → parede dupla; isolamento
+exterior com acabamento delgado → ETICS; placas de gesso com isolamento → gesso cartonado; uma estrutura leve
+(`framing_settings`) → LSF ou Wood frame; tijolo / bloco pela categoria do material; o resto → parede genérica.
+
+### 2.2 Pormenores-modelo
+
+`TEMPLATES` — 16 pormenores-modelo genéricos, cada um com: código, encontros que documenta, categoria (as 24 do §9
+do pedido), condição de aplicação, parâmetros (lidos do modelo ou do projetista), componentes (selagem, fixação,
+impermeabilização…), escalas, requisitos, especificações associadas, artigos do caderno de encargos, disciplina,
+origem, versão, estado «por_rever», fabricante (vazio). Composição de parede, ombreira, verga, peitoril, soleira,
+parede–pavimento, topo de laje na fachada, parede–pilar, canto de paredes, platibanda, beirado, bordo de cobertura
+plana, parede junto ao terreno, zona húmida, base de duche, novo–existente.
+
+**Nenhum tem cotas, espessuras de produtos ou desempenhos**: os parâmetros vêm do modelo (camadas, altura do
+peitoril, material do caixilho, secção do pilar…) ou ficam por definir.
+
+### 2.3 Especificações e cláusulas
+
+- `SPECS` — 17 especificações genéricas, cada uma com os 15 campos do §21 (trabalho, materiais, características,
+  desempenho, execução, tolerâncias, ensaios, aceitação, medição, referências…). Os campos de produto
+  (`PRODUCT_FIELDS`: características, desempenho, tolerâncias, ensaios, aceitação, referências) ficam **vazios** —
+  são do projetista ou do fabricante; o programa não os preenche.
+- `CLAUSES` — as cláusulas da memória descritiva: secção, texto com campos, condição (`quando`) e exceção. Os campos
+  são factos do modelo (§5).
+- `CHAPTERS` 01–21 — capítulos do caderno de encargos a que as especificações pertencem.
+
+### 2.4 O ficheiro do arquiteto
+
+`configuracao/conhecimento_construtivo.json` na pasta da suite (formato `arqsynth-knowledge`, versão 1, campos em
+português: `especificacoes`, `clausulas`, `chave`, `texto`, `quando`, `exceto`…). Lido com validação total — uma
+condição com um operador desconhecido, um campo que não é nome, uma secção que não existe e o ficheiro é recusado
+inteiro, com o erro dito. O que o arquiteto escreve vence o de origem com a mesma chave. `export_file` escreve a
+biblioteca atual para o arquiteto partir dela.
+
+---
+
+## 3. Encontros construtivos (`junctions.py`)
+
+### 3.1 O que se encontra
+
+| Encontro | Como | Criticidade |
+|---|---|---|
+| Composição de parede (`wall_type`) | um por parede (as camadas) | 2 |
+| Paredes que se encontram (`wall_wall`) | ponta de uma parede sobre o eixo infinito de outra, dentro do seu comprimento ± (meia espessura + 5 cm); L, T ou cruz | 3 |
+| Parede–pilar (`wall_column`) | o eixo da parede passa pelo retângulo do pilar ou uma ponta está a menos de meia espessura + 5 cm dele | 2 |
+| Parede–pavimento (`wall_floor`) | parede interior sobre a face de cima de uma laje (±2 cm) | 3 |
+| Topo de laje na fachada (`wall_slab_edge`) | parede exterior sobre uma laje que não é a mais baixa | 1 |
+| Parede junto ao terreno (`wall_ground`) | parede exterior do nível mais baixo | 1 |
+| Ombreira / verga / peitoril (`window_*`) | cada janela numa parede exterior | 1 |
+| Soleira (`door_threshold`) | cada porta numa parede exterior | 1 |
+| Platibanda (`roof_parapet`) | parede que sobe mais de 20 cm acima da face de cima de uma cobertura plana | 1 |
+| Beirado (`roof_eaves`) / bordo (`roof_edge`) | parede debaixo da cobertura (menos de 60 cm entre o topo da parede e a face de baixo), inclinada / plana | 1 |
+| Zona húmida (`wet_room`) / base de duche (`shower_drain`) | compartimento de função húmida (`WET_USES`); com duche ou banheira nos conteúdos | 1 |
+| Novo–existente (`new_existing`) | um encontro de paredes entre uma nova e uma existente | 1 |
+
+### 3.2 O exterior pela geometria
+
+A propriedade «IsExternal» do IFC não é de confiança (uma parede interior pode vir marcada como exterior). Por isso
+`mark_exterior`: em cada piso preenche-se a união das paredes e dos compartimentos; em cada face de cada parede
+tomam-se 5 pontos a meia espessura + 5 cm da face; se 3 ou mais estão fora de tudo o que está fechado, a parede é
+exterior. Um piso sem nada fechado (uma parede solta) fica como o IFC diz.
+
+### 3.3 Soluções típicas e variantes
+
+Cada encontro tem uma assinatura (`signature`): o tipo, a exposição e os dados de construção (camadas com material,
+espessura e função; material do caixilho; secção do pilar…) — **sem** comprimentos, larguras, nomes de
+compartimentos, níveis ou pisos. Encontros com a mesma assinatura são **uma** solução (vinte instalações sanitárias
+iguais = um pormenor típico; os cantos dos três pisos = um pormenor). Dentro do mesmo tipo e exposição, assinaturas
+diferentes são **variantes** numeradas (a mesma parede com o bloco de 20 cm em vez de 15 é a variante 2).
+Parecido não é igual: a mesma espessura com outro material é outra solução.
+
+---
+
+## 4. O que cada fase pede (`requirements.py`)
+
+| Fase | Profundidade | Pede |
+|---|---|---|
+| Estudo prévio | 0 | só as composições das paredes |
+| Anteprojeto, Licenciamento | 1 | e os encontros críticos (fachada, cobertura, vãos, terreno, zonas húmidas) |
+| Projeto de execução, Fabrico e montagem, Construção e manutenção | 3 | todos |
+
+Perfis: económica (−1 de profundidade, mínimo 1), convencional, elevada qualidade técnica (+ axonometria),
+mão-de-obra pouco especializada (+ sequência e ampliação), industrializada (+ montagem), reabilitação
+(+ encontros novo–existente em qualquer fase), concursos, personalizado.
+
+O pormenor-modelo de cada solução é o primeiro da biblioteca cujos encontros a aceitam e cuja condição se cumpre nos
+seus dados (`match`). A escala é a do modelo, a mais larga nas fases iniciais. **A escolha do projetista vence**:
+retirado da lista fica retirado; reposto entra mesmo que a fase não o peça.
+
+### 4.1 Registo de pormenores (`model/techdoc.register`)
+
+- Número por disciplina: DET-ARQ-001, … (o prefixo vem da disciplina do pormenor-modelo); **um número fica do seu
+  pormenor** — correr outra vez não renumera.
+- Estado: «conceptual» no estudo prévio e anteprojeto, «gerado» depois. Nunca «aprovado» (§54: esse é do
+  projetista).
+- Um pormenor cuja construção saiu do modelo fica «desatualizado» (nunca apagado: pode ter sido emitido); se estava
+  aprovado, emitido ou revisto, fica marcado «a rever». Volta a «gerado» se a construção voltar.
+- Retirado pelo projetista: «arquivado».
+
+---
+
+## 5. Documentos escritos (`documents.py`, `model/techdoc.facts`)
+
+### 5.1 Factos
+
+`facts(doc)` dá chaves planas: `projeto.*` (carimbo), `edificio.uso`, `lote.pdm`, `terreno.area`,
+`area.implantacao`, `area.construcao`, `building.*` (pisos e nomes), `rooms.*`, `walls.*` (sistemas, exteriores,
+interiores), `roof.*` (plana / inclinada e áreas), `windows.*`, `doors.*`, `structure.*`, escadas e elevadores,
+redes (águas, esgotos, eletricidade), acabamentos (`finish.existing`), os pisos com os compartimentos e as regras
+verificadas.
+
+### 5.2 Composição
+
+`compose` percorre as 22 secções da memória descritiva (§33) e põe as cláusulas cujas condições se cumprem, com os
+campos preenchidos (`conditions.fill` — vírgula decimal, listas com «e»). Regras:
+
+- um campo que o modelo não sabe → «[por definir: requerente]» (assinalado a amarelo no HTML) e contado nos campos
+  em falta;
+- as secções **só do projetista** (objetivos, organização arquitetónica, estratégias ambientais, considerações
+  finais) levam «[A escrever pelo projetista — o programa não escreve argumentos nem intenções em nome do autor.]»;
+- uma secção sem nada → «[Sem informação no modelo para esta secção.]»;
+- a estrutura sem nada no modelo → remete para o projeto de estruturas; as instalações → para os projetos de
+  especialidade;
+- os pisos descritos em três níveis: resumida (um parágrafo), convencional (lista), detalhada (tabela).
+
+**Parágrafos do projetista**: acrescentados numa secção («m:<secção>:<n>»), ou por cima de uma cláusula
+(«c:<cláusula>»). Trancado, fica sempre, mesmo quando a memória é gerada de novo; por cima de uma cláusula, fica no
+lugar dela.
+
+**Memória justificativa**: parâmetros urbanísticos medidos no modelo e as regras do Verificador agrupadas (cumpre /
+não cumpre / não medido, com o artigo e o pacote, e as exceções). A justificação das opções é do projetista.
+
+### 5.3 Versões e emissão
+
+Uma versão nova só quando o texto muda (gerar outra vez sem mudanças não cria passo de desfazer). Emitir guarda o
+texto como está; uma alteração do modelo depois disso dá uma nova versão — a emitida nunca é alterada e pode ser
+exportada tal como foi emitida. Histórico das últimas 20 versões (data e impressão digital dos factos).
+
+### 5.4 Consistência (`audit`, `doc.spec.check`)
+
+Diz, sem corrigir:
+
+- documento desatualizado (os factos do modelo mudaram desde que foi gerado);
+- **contradição** num parágrafo do projetista: uma espessura em cm numa frase sobre paredes / alvenaria / blocos /
+  tijolo / panos que nenhuma parede do modelo tem (nem inteira nem o núcleo estrutural; tolerância 0,5 cm); um
+  sistema que o modelo não tem (cobertura plana / inclinada, elevador, LSF, Wood frame, ETICS);
+- campos por definir, secções por escrever;
+- pormenores desatualizados, aprovados a rever, sem pormenor-modelo.
+
+`fail_on: "warning"` faz o comando falhar quando há avisos (para usar numa automação de publicação).
+
+### 5.5 Exportação (`writers.py`, `doc.spec.export`)
+
+`.docx` (OOXML mínimo com os estilos Title, Heading1, TableGrid e dois estilos próprios: Manual e Prompt) e `.odt`
+(ODF com o `mimetype` primeiro e sem compressão) escritos com `zipfile` — sem bibliotecas novas. HTML e PDF (o PDF
+pelo `report_pdf` que já existia, sem as marcas de cor). Pasta de origem «Documentação técnica» ao lado do ficheiro
+do projeto; `issued` exporta uma versão emitida.
+
+---
+
+## 6. Comandos e automações
+
+| Comando | Automação (aba Automação) |
+|---|---|
+| `doc.techdoc.configure` (fase, perfil, nível) | Configurar documentação |
+| `doc.details.junctions` (só leitura) | Detetar encontros construtivos |
+| `doc.details.analyse` (só leitura) | Analisar necessidades de pormenorização |
+| `doc.details.register` | Gerar a lista de pormenores |
+| `doc.details.choose` (elementos, aceite) | Retirar da lista os pormenores da seleção · Repor na lista |
+| `doc.details.index` (só leitura) | Gerar índice de pormenores |
+| `doc.spec.generate` (memória descritiva / justificativa) | Gerar memória descritiva · Gerar memória justificativa |
+| `doc.spec.paragraph` (secção, texto, id, trancado, retirar) | Acrescentar texto do projetista |
+| `doc.spec.check` (só leitura) | Verificar consistência documental |
+| `doc.spec.issue` | Emitir memória descritiva |
+| `doc.spec.export` (formatos, pasta, versão emitida) | — (escreve ficheiros: as automações de origem nunca o fazem, `tests/test_automation_library`). No painel: **Mais ▸ Exportar a memória descritiva…** (a versão emitida, ou a atual, em .docx, .odt e .pdf na pasta escolhida); também pelo MCP e nas automações do arquiteto |
+
+Cada resultado traz `words` (uma frase) e `lines` (o detalhe), que o painel mostra (`ui/automation_panel.py`:
+`techdoc_lines`).
+
+---
+
+## 7. Estado por fase do pedido
+
+| Fase do pedido | Feito (0.701) | Por fazer |
+|---|---|---|
+| **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas | **o desenho dos pormenores** (vista de pormenor gerada, camadas com as tramas dos materiais, cotas, etiquetas e notas, folhas) — próxima versão; pavimentos, revestimentos e tetos falsos como pormenores; cortes de pormenor |
+| **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF | caderno de encargos e especificações por artigo; mapas de acabamentos e de vãos ligados (já existem no AutoFinishing e nas Tabelas — por ligar); editor de documentos na janela |
+| **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta ↔ memória; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
+| **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
+| **6 Gestão avançada** | — | planos de qualidade, manuais de manutenção, documentação de obra, bibliotecas comerciais, alternativas, fluxos completos, IA opcional |
+
+### 7.1 Limitações conhecidas
+
+- O texto de origem das cláusulas e dos pormenores-modelo é genérico, por rever; os desempenhos e referências ficam
+  por preencher pelo projetista.
+- A contradição de espessura só lê frases com uma das palavras de parede e números seguidos de «cm».
+- Uma laje só é cobertura quando é IfcRoof ou IfcSlab do tipo ROOF; uma cobertura inclinada é a de forma diferente
+  de «flat».
+- A deteção de exterior precisa de um piso fechado (paredes ou compartimentos); um piso só com paredes soltas fica
+  com a propriedade do IFC.
+- A memória justificativa só tem as regras dos pacotes ativos do Verificador; sem pacotes fica com a secção vazia.
+
+---
+
+## 8. Testes
+
+- `tests/test_techdoc_core.py` (25): condições e campos sem código; sistemas reconhecidos pelas camadas; nada da
+  biblioteca dado como validado; cada encontro com o seu pormenor-modelo; ficheiro do arquiteto validado; encontros
+  de uma caixa de paredes (L, T, pavimento, terreno), janela, porta, pilar, platibanda, beirado, bordo, zona húmida,
+  duche, novo–existente; exterior pela geometria; soluções típicas por pisos e variantes; o que cada fase pede e a
+  escolha do projetista; memória composta por condições, parágrafo trancado, três níveis dos pisos, contradição de
+  espessura e de sistema, desatualizado, comparação de versões, `.docx` e `.odt` válidos.
+- `tests/test_techdoc_doc.py` (9): uma casa real (parede dupla, parede de blocos, janela, porta, laje, cobertura
+  plana, instalação sanitária e sala) — encontros, fase e perfil, registo com números que ficam e sem passo de
+  desfazer na repetição, desatualizados ao mudar o tipo de uma parede, retirar e repor, memória gerada, parágrafo
+  trancado e contradição, emissão que fica, um passo de desfazer, exportação, as 12 automações validadas e corridas.
+- `tests/test_automation_panel.py` (+1): Mais ▸ Exportar a memória descritiva… escreve .docx, .odt e .pdf.

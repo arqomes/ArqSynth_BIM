@@ -33,7 +33,7 @@ MAX_STEPS = 200                 # steps in one flow (more is refused: not a limi
 ON_ERROR = ("stop", "skip")     # a step that fails: everything undone and stopped | that step left out, the rest goes on
 # the groups of the «Automação» tab an automation is filed under (roadmap §3)
 CATEGORIES = ("concept", "model", "structure", "furnishing", "finishing", "dimension", "annotation", "views", "schedules", "sheets", "check",
-              "publish", "flows")
+              "details", "specification", "publish", "flows")      # (0.701: «Documentação Técnica»)
 CONTEXT_KEYS = ("view", "storey", "storeys", "selection")
 REFS = ("$input", "$step", "$profile", "$context")
 RESULT_LISTS = ("created", "changed", "removed")

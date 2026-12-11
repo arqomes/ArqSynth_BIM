@@ -611,3 +611,21 @@ Valores de partida do programa para **propor** um traçado; nenhum é de regulam
 | Laje que uma escada abre (0.694) | do topo da escada ao nível da laje; do pé da escada à laje | até 5 cm; pelo menos 50 cm |
 | Abertura da escada (0.694) | o que se abre; folga de cada lado de uma escada metálica; intervalo entre peças fechado numa só abertura | a planta dos lanços até ao último espelho (pé-direito não medido); 10 cm; até 16 cm |
 | Viga na abertura avisada (0.694) | comprimento de viga dentro da abertura (5 cm para dentro do bordo) | mais de 20 cm |
+
+## 20. AutoDetails e AutoSpecification — encontros e profundidade dos pormenores (`arqbim/core/techdoc/junctions.py`, `requirements.py`)
+
+Valores de partida do programa para **propor** a lista de pormenores; nenhum é de regulamento.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Ponta de parede sobre outra | distância ao eixo da outra para contar como encontro | meia espessura da outra + 5 cm |
+| Níveis iguais | uma parede assenta numa laje | ±2 cm |
+| Platibanda | quanto uma parede sobe acima da face de cima de uma cobertura plana | mais de 20 cm |
+| Beirado / bordo | do topo da parede à face de baixo da cobertura | menos de 60 cm |
+| Parede exterior | pontos em cada face, a meia espessura + 5 cm, fora do que está fechado no piso | 3 de 5 |
+| Funções húmidas | compartimentos que pedem pormenor de zona húmida | instalação sanitária, tratamento de roupa, cozinha, sala-cozinha |
+| Profundidade por fase | até que criticidade (1 críticos — 3 todos) | estudo prévio 0 (só composições); anteprojeto e licenciamento 1; execução, fabrico e manutenção 3 |
+| Perfil económico | menos um nível de profundidade | mínimo 1 |
+| Escala de um pormenor | a do pormenor-modelo | a mais larga da lista nas fases iniciais, a mais fina na execução |
+| Contradição de espessura | diferença aceite entre o texto e a parede | 0,5 cm |
+| Versões guardadas | histórico de cada documento | 20 |

@@ -63,6 +63,8 @@ def step_words(step_run):
         return t("auto.data.summary", **{k: d.get(k, 0) for k in ("storeys", "walls", "doors", "windows", "rooms")})
     if command == "doc.openings.renumber":
         return t("auto.data.renumber", n=d.get("numbered", 0))
+    if command.startswith(TECHDOC):                     # (0.701: AutoDetails, AutoSpecification — their own words)
+        return d.get("words") or ""
     if command.startswith("doc.structure."):            # (0.691: automation — AutoStructure)
         words = structure_words(step_run)
         return ": " + words if words else ""
@@ -171,6 +173,16 @@ def step_words(step_run):
         n = len(step_run.changed)
         return t("auto.data.finish_" + on, n=n) if n else t("auto.data.finish_lock_none")
     return ""
+
+
+TECHDOC = ("doc.details.", "doc.spec.", "doc.techdoc.")
+
+
+def techdoc_lines(step_run):
+    """(0.701) What an AutoDetails or AutoSpecification step found or made, line by line (its own lines)."""
+    if not step_run.command.startswith(TECHDOC):
+        return []
+    return list((step_run.data or {}).get("lines") or ())
 
 
 def furnish_lines(step_run):
@@ -614,7 +626,8 @@ def run_words(run, flow):
                 lines.append("    · " + text)
     if run.state in ("done", "trial"):                  # (0.677: automation — the furniture, room by room)
         for s in run.steps:
-            lines += ["    · " + text for text in furnish_lines(s) + finish_lines(s) + structure_lines(s)]
+            lines += ["    · " + text for text in furnish_lines(s) + finish_lines(s) + structure_lines(s)
+                      + techdoc_lines(s)]
     return "\n".join(lines)
 
 
@@ -794,6 +807,9 @@ class AutomationPanel(QtWidgets.QDockWidget):
         more.addSeparator()                                 # (0.686) the architect's finish profiles
         self.act_finish_form = more.addAction(t("finish.profiles.export"), self.export_finish_form)
         self.act_finish_reset = more.addAction(t("finish.profiles.reset"), self.reset_finish_profiles)
+        more.addSeparator()                                 # (0.701) the written documents to files: not an
+        self.act_techdoc_export = more.addAction(           # automation of origin (those never write files)
+            t("techdoc.export_menu"), self.export_techdoc)
         more.addSeparator()
         self.act_history = more.addAction(t("auto.history"), self.show_history)
         self.more_button.setMenu(more)
@@ -1279,6 +1295,34 @@ class AutomationPanel(QtWidgets.QDockWidget):
                 self.result.setPlainText(t("finish.profiles.exported", path=path))
             except OSError as exc:
                 self.result.setPlainText(t("finish.profiles.not_written", why=str(exc)))
+
+    def export_techdoc(self, folder=None):
+        """(0.701) The descriptive report — its issued version when there is one, else the current — written as
+        .docx, .odt and .pdf to a folder the architect picks (by default «Documentação técnica» beside the
+        project)."""
+        from ..model import techdoc
+        doc = self.doc()
+        if doc is None:
+            return
+        entry = techdoc.state(doc)["documents"].get("memoria_descritiva") or {}
+        if not entry.get("current"):
+            self.result.setPlainText(t("techdoc.export_none"))
+            return
+        if folder is None:
+            start = os.path.join(os.path.dirname(doc.path), t("techdoc.folder")) if getattr(doc, "path", "") else ""
+            folder = QtWidgets.QFileDialog.getExistingDirectory(self, t("techdoc.export_menu"), start)
+        if not folder:
+            return
+        params = {"document": "memoria_descritiva", "folder": folder}
+        issued = [i["version"] for i in entry.get("issued") or ()]
+        if issued:
+            params["issued"] = issued[-1]
+        result = commands.run(doc, "doc.spec.export", params)
+        if result.ok:
+            self.result.setPlainText("\n".join([t("techdoc.export_menu").rstrip("…") + result.data["words"]]
+                                               + result.data["lines"]))
+        else:
+            self.result.setPlainText(result.message)
 
     def reset_finish_profiles(self, ask=True):
         from ..core.finish import library as fl
