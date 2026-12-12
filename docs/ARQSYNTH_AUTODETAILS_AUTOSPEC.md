@@ -383,6 +383,20 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - Corrigido no recorte de todos os desenhos (`drawing2d.clip_ring_to_rect`): uma peça fora do retângulo que só
   lhe tocava a borda deixava uma linha nessa borda.
 
+### 6E. Mapa de vãos ligado (0.709)
+
+- **Numa folha própria**: «Desenhar pormenores» põe o mapa de vãos do programa (`model/openings_map.py`, a
+  1:50) numa folha «Mapa de vãos» a seguir às dos pormenores, uma vez, quando o projeto tem portas ou janelas e
+  nenhuma folha o mostra (`detail_drawings._openings_unmapped`; outro nome se já houver uma folha com esse).
+- **Ligado**: por baixo de cada tipo, «Pormenores: DET-ARQ-002, …» — os pormenores do registo cortados pelas
+  suas portas ou janelas (o vão é o primeiro elemento do encontro: ombreira, peitoril, verga, soleira; no
+  máximo quatro, depois «…») — e «Caderno: art. 13.01», os artigos que as especificam («Especificação:
+  ESP-CAI-001» antes de o caderno ser gerado). `techdoc.links_of_elements(doc)` dá {elemento: pormenores e
+  artigos}, guardado até o modelo mudar; vazio sem registo — o mapa fica como era.
+- **No caderno de encargos**: os artigos dos capítulos 11–13 passam a dizer «Mapa de vãos (folha «Mapa de
+  vãos»)»; antes de o mapa estar numa folha, «Mapa de vãos (Tabelas)» como até aqui. Pôr o mapa na folha
+  deixa o caderno desatualizado (a referência mudou).
+
 ---
 
 ## 7. Estado por fase do pedido
@@ -408,7 +422,8 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - A memória justificativa só tem as regras dos pacotes ativos do Verificador; sem pacotes fica com a secção vazia.
 - (0.706) As áreas das paredes do caderno são brutas (eixo × altura, vãos não descontados) e dizem-no; o reboco,
   o betão armado e os rodapés ficam «por medir». Um parágrafo do projetista não substitui um artigo (só se
-  acrescenta ao capítulo). O mapa de vãos é a tabela do programa; não se verifica se foi posta numa folha.
+  acrescenta ao capítulo). (0.709) O mapa de vãos vai para uma folha com «Desenhar pormenores»; sem pormenores
+  na lista não é posto.
 - (0.708) Só as escadas, rampas e guardas feitas pelo programa são lidas (as de outros programas não têm os
   parâmetros). A escada é cortada pelo primeiro lanço; a guarda pelo seu troço mais comprido, entre prumos se
   calhar (a fixação é um esquema). Os pormenores verticais destas não têm chamada nas plantas nem nos cortes.
@@ -440,6 +455,9 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - `tests/test_techdoc_book.py` (+2, 0.707): a nota do pormenor e a coluna do índice antes do caderno (códigos) e
   depois (artigos), «—» e nenhuma nota quando nenhum artigo lista o pormenor, `doc.details.index` com os artigos;
   os números são os mesmos do caderno.
+- `tests/test_techdoc_maps.py` (4, 0.709): sem registo o mapa não diz nada; a folha depois dos pormenores, a
+  1:50, uma só vez; por baixo da janela o peitoril e o código ESP-CAI-001, depois do caderno o número do
+  artigo; a porta com a soleira; os artigos da caixilharia com a folha; «(Tabelas)» antes; nome livre.
 - `tests/test_techdoc_stairs.py` (7, 0.708): encontros de escadas (iguais agrupadas, com a laje), rampa exterior
   com a inclinação, guarda na laje e na escada; recorte sem linha na borda; biblioteca; na casa com escada,
   rampa e duas guardas: lidas do modelo, na lista com os seus modelos e escalas, desenhadas com espelho 17,5 e

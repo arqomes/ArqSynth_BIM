@@ -197,7 +197,8 @@ def _draw(doc, p, context):
     named «material — mm», their thicknesses in cm, what is to be specified or decided written under it, «generated,
     not approved»), laid on the sheets «Pormenores construtivos 01, 02…» as many on each as fit. A detail already
     drawn is brought up to date, one already on a sheet stays there. Out of date or archived details are not drawn.
-    (0.704) The index of the details, a table on a sheet of its own before them, once.
+    (0.704) The index of the details, a table on a sheet of its own before them, once. (0.709) The schedule of
+    openings on a sheet of its own after them, once, each type with its details and articles.
     Only views and sheets change: one undo step; nothing to do: none."""
     from . import detail_drawings as dd
     st = td.state(doc)
@@ -214,8 +215,11 @@ def _draw(doc, p, context):
         lines.append(t("techdoc.drawn_skipped", what=", ".join(out["skipped"])))
     if out.get("index"):
         lines.append(t("techdoc.drawn_index", name=out["index"]))
-    if out["details"] or out["updated"] or out["placed"] or out.get("index"):
-        words = t("techdoc.drawn", n=len(out["details"]), k=len(out["sheets"]) + (1 if out.get("index") else 0))
+    if out.get("map"):                                  # (0.709) the schedule of openings, linked
+        lines.append(t("techdoc.drawn_map", name=out["map"]))
+    if out["details"] or out["updated"] or out["placed"] or out.get("index") or out.get("map"):
+        words = t("techdoc.drawn", n=len(out["details"]),
+                  k=len(out["sheets"]) + (1 if out.get("index") else 0) + (1 if out.get("map") else 0))
     else:
         words = t("techdoc.drawn_same")
     return dict(out, words=words, lines=lines[:LINES_MOST])

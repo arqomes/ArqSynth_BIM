@@ -159,6 +159,12 @@ STRINGS = {
     "techdoc.drawn_skipped": ("    Sem desenho (construção que já não está no modelo): {what}",
                               "    No drawing (a construction no longer in the model): {what}"),
     "techdoc.drawn_row": ("    {name} — 1:{scale}", "    {name} — 1:{scale}"),
+    # (0.709) the schedule of openings on a sheet, linked to the details and the specification book
+    "techdoc.drawn_map": ("    Mapa de vãos na folha «{name}» (com os pormenores e os artigos de cada tipo)",
+                          "    Door and window schedule on the sheet «{name}» (with each type's details and articles)"),
+    "techdoc.map.details": ("Pormenores: {numbers}", "Details: {numbers}"),
+    "techdoc.map.articles": ("Caderno: art. {numbers}", "Specification: art. {numbers}"),
+    "techdoc.map.specs": ("Especificação: {codes}", "Specification: {codes}"),
     # (0.706) the specification book
     "techdoc.spec.walls_ext": ("paredes exteriores", "outer walls"),
     "techdoc.spec.walls_int": ("paredes interiores", "inner walls"),

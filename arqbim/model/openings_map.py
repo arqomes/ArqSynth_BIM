@@ -18,6 +18,7 @@ GAP = 0.6                       # m between two types (room for the height's dim
 ROW_GAP = 0.5                   # m under a row's texts
 TEXT = 2.5                      # mm: its texts
 LINE = 0.18                     # m between two lines of text (at 1:50)
+MOST_LINKS = 4                  # (0.709) a type's details named at most (then «…»: the index has them all)
 OUTLINE_PEN, SIGN_PEN = 0.25, 0.18
 # (not the handles, nor a mesh's veil; (0.295) a portada's frame and its lâminas)
 DRAWN = ("frame", "leaf", "panel", "glass", "stone", "shutter", "grille", "portada", "louvre", "louvre_in",
@@ -32,8 +33,9 @@ def _len(value):
     return "{:.2f}".format(value).replace(".", decimal_sep())
 
 
-def _texts(item):
-    """The lines under a type: its name, its size, a window's sill, how it opens, how many and their marks."""
+def _texts(item, links=None, made=False):
+    """The lines under a type: its name, its size, a window's sill, how it opens, how many and their marks; (0.709)
+    its details and its articles in the specification book."""
     out = [item["name"], t("omap.size", w=_len(item["width"]), h=_len(item["height"]))]
     if item["kind"] == "window" and item["sill"] is not None:
         out.append(t("omap.sill", s=_len(item["sill"])))
@@ -44,6 +46,26 @@ def _texts(item):
     marks = item["marks"]
     shown = ", ".join(marks[:8]) + ("…" if len(marks) > 8 else "")
     out.append(t("omap.count", n=item["count"]) + (" ({})".format(shown) if marks else ""))
+    return out + _links(item, links or {}, made)
+
+
+def _links(item, links, made):
+    """(0.709) The details that draw a type's doors or windows and the articles of the specification book that specify
+    them (their codes while the book is not made): what the register and the book say — nothing when they say
+    nothing."""
+    details, articles = [], []
+    for guid in item.get("guids", ()):
+        mine = links.get(guid) or {}
+        details += [n for n in mine.get("details", ()) if n not in details]
+        articles += [a for a in mine.get("articles", ()) if a not in articles]
+    out = []
+    if details:
+        details = sorted(details)
+        out.append(t("techdoc.map.details", numbers=", ".join(details[:MOST_LINKS]) +
+                     (", …" if len(details) > MOST_LINKS else "")))
+    if articles:
+        out.append(t("techdoc.map.articles", numbers=", ".join(sorted(a[0] for a in articles))) if made else
+                   t("techdoc.map.specs", codes=", ".join(sorted(a[1] for a in articles))))
     return out
 
 
@@ -55,6 +77,10 @@ def openings_map(doc, title):
         return None
     if not found:
         return None
+    from . import techdoc
+    from ..i18n import lang
+    links = techdoc.links_of_elements(doc, lang())       # (0.709: the details and articles of each type)
+    made = techdoc.book_made(doc) if links else False
     from .drawings import Drawing
     drawing = Drawing(title)
     ann = []
@@ -82,7 +108,7 @@ def openings_map(doc, title):
                 ann.append(_poly([(x + px, base + pz) for px, pz in line], SIGN_PEN))
             _dim(drawing, (x, base), (x + w, base), -0.25)              # its width under it, its height on its left
             _dim(drawing, (x + left, base + h), (x + left, base), -0.25)
-            lines = _texts(item)
+            lines = _texts(item, links, made)
             for k, words in enumerate(lines):
                 ann.append(_text((x + left, base - 0.65 - k * LINE), words))
             texts = max(texts, len(lines))

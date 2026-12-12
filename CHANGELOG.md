@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.709.0 — 2026-12-12
+
+- **Mapa de vãos numa folha, ligado aos pormenores e ao caderno.** «Desenhar pormenores» põe o mapa de vãos
+  numa folha própria, a 1:50, a seguir às folhas dos pormenores (só uma vez).
+- Por baixo de cada tipo de porta ou janela aparecem os pormenores que a desenham («Pormenores: DET-ARQ-002,
+  …») e o artigo do caderno de encargos que a especifica («Caderno: art. 13.01»; antes de o caderno ser
+  gerado, o código da especificação).
+- No caderno de encargos, os artigos da caixilharia e das portas dizem em que folha está o mapa de vãos.
+
 ## 0.708.0 — 2026-12-11
 
 - **Escadas, guardas e rampas na lista de pormenores.** Cada escada dá o pormenor do arranque e dos primeiros

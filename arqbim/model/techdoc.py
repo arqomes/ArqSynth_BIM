@@ -833,6 +833,8 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
             "details": [d for d in entries if draws(spec, a, d)],
             "maps": [m for m in maps.get(spec.chapter, ()) if m] if key not in NO_MAPS else []})
     articles.sort(key=lambda a: (a["chapter"], a["code"]))
+    for a in articles:
+        a["guids"] = sorted(found[a["spec"]]["guids"])  # (0.709: the elements it specifies — the schedules' links)
     return {"_articles": [dict(a, details=[d[:2] for d in a["details"]]) for a in articles],
             # (what the book was made from, for its fingerprint: a quantity, a place or a detail changed — out of date)
             "caderno.artigos": [[a["code"], a["quantities"], a["unmeasured"], a["where"], [d[0] for d in a["details"]],
@@ -857,6 +859,32 @@ def articles_of_details(doc, lang="pt"):
         for d in a["details"]:
             out.setdefault(d[0], []).append((number, a["code"], a["name"]))
     return SPECIFIED.put(doc, out, lang)
+
+
+LINKED = Kept()
+
+
+def links_of_elements(doc, lang="pt"):
+    """(0.709) What the documents say of each element: {guid: {"details": [detail number], "articles": [(article
+    number, specification code)]}} — the details of the register cut through it (it is a junction's first element:
+    a window of its jamb, sill, head) and the articles of the specification book that specify it, numbered as the
+    book numbers them. Empty while the register is. Kept until the model changes."""
+    found = LINKED.get(doc, lang)
+    if found is not Kept.MISS:
+        return found
+    out = {}
+    if state(doc)["details"]:
+        reading = read(doc)
+        for number, _name, _template, mains in _register_of_specs(doc, library(), reading):
+            for guid in mains:
+                out.setdefault(guid, {"details": [], "articles": []})["details"].append(number)
+        count = {}
+        for a in caderno_facts(doc, None, lang, reading)["_articles"]:
+            count[a["chapter"]] = count.get(a["chapter"], 0) + 1
+            number = "{}.{:02d}".format(a["chapter"], count[a["chapter"]])
+            for guid in a.get("guids", ()):
+                out.setdefault(guid, {"details": [], "articles": []})["articles"].append((number, a["code"]))
+    return LINKED.put(doc, out, lang)
 
 
 def book_made(doc):
@@ -885,8 +913,8 @@ def _register_of_specs(doc, lib, reading):
 
 def _maps(doc):
     """The maps a chapter's articles refer to, as the project has them: {chapter: [words]} — the schedule of
-    openings (the program's own table, always there when there are openings) and the finishes schedule's sheets
-    (AutoFinishing's: «por gerar» when there are finishes but no sheet)."""
+    openings (its sheets — 0.709 —, or the program's own table, always there when there are openings) and the
+    finishes schedule's sheets (AutoFinishing's: «por gerar» when there are finishes but no sheet)."""
     out = {}
     names = [s.name for s in getattr(doc, "sheets", ()) or ()]
     finish_map = t("finish.plan.map")
@@ -896,8 +924,11 @@ def _maps(doc):
     for chapter in ("10", "14"):
         out[chapter] = [words]
     openings = t("tree.openings")
+    placed = [s.name for s in getattr(doc, "sheets", ()) or () if any(p.kind == "openings" for p in s.views)]
+    words = t("techdoc.spec.detail_on", name=openings, sheet="», «".join(placed)) if placed else \
+        t("techdoc.spec.map_table", name=openings)             # (0.709: on its sheet once put there)
     for chapter in ("11", "12", "13"):
-        out[chapter] = [t("techdoc.spec.map_table", name=openings)]
+        out[chapter] = [words]
     return out
 
 

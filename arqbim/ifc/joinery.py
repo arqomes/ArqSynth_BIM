@@ -80,7 +80,7 @@ class JoineryMixin:
     def opening_types_used(self):
         """(0.293) The door and window types the project's doors and windows are of — a right-hand door's and a
         mirrored window's counted with the type they come from —: [dict(name, kind, design, width, height, sill (a
-        window's; None if unknown), count, marks)], the doors first, each kind by name."""
+        window's; None if unknown), count, marks, (0.709) guids)], the doors first, each kind by name."""
         groups = {}
         for cls, kind in (("IfcDoorType", "door"), ("IfcWindowType", "window")):
             for type_ in self.file.by_type(cls):
@@ -103,7 +103,8 @@ class JoineryMixin:
                     (spec.sill if spec is not None else None)
             marks = sorted((e.Tag for e in group["elements"] if e.Tag), key=_natural)
             out.append({"name": name, "kind": kind, "design": self.opening_design(base), "width": width,
-                        "height": height, "sill": sill, "count": len(group["elements"]), "marks": marks})
+                        "height": height, "sill": sill, "count": len(group["elements"]), "marks": marks,
+                        "guids": sorted(e.GlobalId for e in group["elements"])})     # (0.709: its details, articles)
         return out
 
     def mirrored_window_type(self, type_, lang="pt"):

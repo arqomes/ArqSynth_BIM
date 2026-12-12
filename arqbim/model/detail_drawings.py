@@ -805,7 +805,9 @@ def make(doc, paper="A3", template="full"):
     """The details of the register drawn — each a detail view of KIND (made, or its rectangle, name and scale
     brought up to date) — and laid on sheets «Pormenores construtivos 01, 02…», as many on each as fit; one undo
     step. A detail already on a sheet stays where it is. Details out of date or archived are not drawn anew (their
-    views stay). Returns {"details": [uid], "updated": [uid], "sheets": [name], "placed": n, "skipped": [number]}."""
+    views stay). (0.709) The schedule of openings on a sheet of its own after them, when the project has doors or
+    windows and no sheet shows it. Returns {"details": [uid], "updated": [uid], "sheets": [name], "placed": n,
+    "skipped": [number], "index": its sheet or None, "map": its sheet or None}."""
     from . import sheets as sheets_model
     from .document import DetailView
     from .sheets import Placed, Sheet
@@ -827,13 +829,14 @@ def make(doc, paper="A3", template="full"):
         rect = drawn.frame if drawn is not None else \
             frame_of(rect_of(reading, junction, section), scale, len(notes_of(junction, group, entry, library)))
         wanted.append((key, detail_name(entry, library), tuple(round(c, 4) for c in rect), scale))
-    out = {"details": [], "updated": [], "sheets": [], "placed": 0, "skipped": skipped, "index": None}
+    out = {"details": [], "updated": [], "sheets": [], "placed": 0, "skipped": skipped, "index": None, "map": None}
     if not wanted:
         return out
     have = {tuple(d.parent): d for d in doc.details if tuple(d.parent)[:1] == (KIND,)}
     on_sheets = {p.ref for s in doc.sheets for p in s.views if p.kind == "detail"}
     indexed = any(p.kind == KIND_INDEX for s in doc.sheets for p in s.views)
-    todo = not indexed or any((KIND, key) not in have or have[(KIND, key)].uid not in on_sheets
+    unmapped = _openings_unmapped(doc)                  # (0.709) the schedule of openings, on no sheet yet
+    todo = not indexed or unmapped or any((KIND, key) not in have or have[(KIND, key)].uid not in on_sheets
                               or tuple(have[(KIND, key)].rect) != rect or have[(KIND, key)].name != name
                               or have[(KIND, key)].scale != scale for key, name, rect, scale in wanted)
     if not todo:
@@ -892,5 +895,34 @@ def make(doc, paper="A3", template="full"):
             d.sheets.insert(first, Sheet(t("techdoc.draw.index_sheet"), paper, [Placed(KIND_INDEX, "")],
                                          template=template))
             out["index"] = t("techdoc.draw.index_sheet")
+        if unmapped and not any(p.kind == MAP_KIND for s in d.sheets for p in s.views):
+            last = max((k for k, s in enumerate(d.sheets) if s in ours), default=len(d.sheets) - 1)
+            name = _free_name(d, t("tree.openings"))        # (0.709: after the details, at its own scale)
+            d.sheets.insert(last + 1, Sheet(name, paper, [Placed(MAP_KIND, "", MAP_SCALE)], template=template))
+            out["map"] = name
         return out
     return doc._views_command(t("techdoc.cmd_draw"), change)
+
+
+MAP_KIND, MAP_SCALE = "openings", 50     # (0.709) the project's schedule of openings (model/openings_map.py) on a sheet
+
+
+def _openings_unmapped(doc):
+    """(0.709) Whether the project has doors or windows and no sheet shows its schedule of openings."""
+    if any(p.kind == MAP_KIND for s in doc.sheets for p in s.views):
+        return False
+    try:
+        return bool(doc.ifc.opening_types_used())
+    except RuntimeError:                                # (its IFC still being read)
+        return False
+
+
+def _free_name(doc, name):
+    """A sheet's name no other sheet has: `name`, else «name (2)»…"""
+    names = {s.name for s in doc.sheets}
+    k = 1
+    out = name
+    while out in names:
+        k += 1
+        out = "{} ({})".format(name, k)
+    return out
