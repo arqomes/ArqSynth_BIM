@@ -135,6 +135,10 @@ def _storeys_blocks(facts, level, lang):
     return out
 
 
+DETAILS_INTRO = ("Pormenores construtivos (ver as folhas dos pormenores):",       # (0.710)
+                 "Construction details (see the details' sheets):")
+
+
 def compose(key, facts, library, manual=None, level="convencional", lang="pt"):
     """DocumentTemplateEngine: the document `key` composed for these facts, with the designer's own paragraphs
     (`manual` {section: [{"id", "text", "locked"}]}) in their sections — after the generated ones, or in place of
@@ -174,6 +178,12 @@ def compose(key, facts, library, manual=None, level="convencional", lang="pt"):
                 found = _storeys_blocks(facts, level, lang)
                 doc.blocks += found
                 made += len(found)
+            mine = (facts.get("_details") or {}).get(section)
+            if mine:                                    # (0.710) the details that draw what the section describes
+                doc.blocks.append(Block("d:" + section, "paragraph", DETAILS_INTRO[0 if lang == "pt" else 1],
+                                        section=section))
+                doc.blocks.append(Block("d:{}:lista".format(section), "list", section=section, rows=list(mine)))
+                made += 2
         else:
             for item in _justification(section, facts, lang):
                 doc.blocks.append(item)

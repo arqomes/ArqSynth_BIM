@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.710.0 — 2026-12-12
+
+- **Memória descritiva e pormenores ligados nos dois sentidos.** Cada secção da memória que descreve o que os
+  pormenores desenham (paredes, coberturas, pavimentos, revestimentos, portas e janelas, estrutura,
+  circulação) termina com a lista dos seus pormenores e a folha onde cada um está.
+- Cada pormenor diz, nas notas, a secção da memória que o descreve («Memória descritiva: secção 17. Portas e
+  janelas.»). Enquanto a memória não for gerada, diz «memória por gerar».
+- A memória fica desatualizada quando a lista de pormenores muda ou quando os pormenores vão para as folhas.
+
 ## 0.709.0 — 2026-12-12
 
 - **Mapa de vãos numa folha, ligado aos pormenores e ao caderno.** «Desenhar pormenores» põe o mapa de vãos

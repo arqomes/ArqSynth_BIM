@@ -158,6 +158,25 @@ DETAIL_CATEGORIES = (
     ("exteriores", "Espaços exteriores", "Outdoor spaces"), ("reabilitacao", "Reabilitação", "Refurbishment"),
     ("sistemas_industrializados", "Sistemas industrializados", "Industrialised systems"))
 CATEGORY_NAMES = {k: (pt, en) for k, pt, en in DETAIL_CATEGORIES}
+# (0.710) the section of the descriptive report (MEMORIA_SECTIONS) that describes what a category's details draw
+MEMORIA_OF_CATEGORY = {
+    "fundacoes": "estrutura", "estruturas": "estrutura", "alvenarias": "paredes", "divisorias": "paredes",
+    "fachadas": "paredes", "isolamentos": "paredes", "pavimentos": "pavimentos", "coberturas": "coberturas",
+    "impermeabilizacoes": "revestimentos", "tetos_falsos": "revestimentos", "revestimentos": "revestimentos",
+    "portas_janelas": "vaos", "carpintarias": "vaos", "serralharias": "vaos", "escadas": "circulacao",
+    "rampas": "circulacao", "guardas": "circulacao", "hidraulicas": "instalacoes", "eletricas": "instalacoes",
+    "climatizacao": "instalacoes", "piscinas": "exteriores", "exteriores": "exteriores",
+    "reabilitacao": "sistemas", "sistemas_industrializados": "sistemas"}
+
+
+def memoria_section(category):
+    """(0.710) (number, key, (name pt, name en)) of the descriptive report's section a category's details are
+    described in — numbered as the report numbers its sections —, or None."""
+    key = MEMORIA_OF_CATEGORY.get(category)
+    for k, (section, pt, en, _designer) in enumerate(MEMORIA_SECTIONS, 1):
+        if section == key:
+            return k, section, (pt, en)
+    return None
 
 CHAPTERS = (
     ("01", "Trabalhos preparatórios", "Preparatory works"), ("02", "Demolições", "Demolitions"),

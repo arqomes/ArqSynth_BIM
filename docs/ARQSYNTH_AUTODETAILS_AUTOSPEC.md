@@ -397,6 +397,21 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
   vãos»)»; antes de o mapa estar numa folha, «Mapa de vãos (Tabelas)» como até aqui. Pôr o mapa na folha
   deixa o caderno desatualizado (a referência mudou).
 
+### 6F. Referências cruzadas pormenor ↔ memória descritiva (0.710)
+
+- Cada categoria de pormenores tem a secção da memória que descreve o que eles desenham
+  (`knowledge.MEMORIA_OF_CATEGORY`, `memoria_section`): alvenarias, fachadas e isolamentos → «Paredes
+  exteriores e interiores»; coberturas → «Coberturas»; pavimentos → «Pavimentos»; revestimentos, tetos falsos e
+  impermeabilizações → «Revestimentos»; portas e janelas, carpintarias e serralharias → «Portas e janelas»;
+  estruturas e fundações → «Solução estrutural»; escadas, rampas e guardas → «Circulação e acessibilidade»;
+  instalações → «Instalações técnicas»; exteriores e piscinas → «Espaços exteriores».
+- **Na memória** (`techdoc.memoria_facts`, `documents.compose`): no fim das cláusulas de cada uma dessas
+  secções, «Pormenores construtivos (ver as folhas dos pormenores):» e a lista «DET-ARQ-004 Janela — corte pelo
+  peitoril (folha «Pormenores construtivos 04»)». Só com a lista de pormenores; a lista conta na impressão
+  digital — um pormenor a mais ou a menos, ou posto numa folha, deixa a memória desatualizada.
+- **Nas notas de cada pormenor** (`detail_drawings.memoria_note`, linha a seguir à do caderno): «Memória
+  descritiva: secção 17. Portas e janelas.», com «(memória por gerar)» enquanto não houver memória.
+
 ---
 
 ## 7. Estado por fase do pedido
@@ -406,7 +421,7 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
 | **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705); escadas, guardas e rampas (0.708) | caixilharia interior como pormenor; patamares, chegada da escada e escadas em L/U/caracol além do primeiro lanço; base de duche e drenagem do caixilho em esquema |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF; caderno de encargos com especificações por artigo, medições do modelo, pormenores e mapas ligados (0.706) | quantidades que o modelo ainda não dá (reboco, betão, rodapés); editor de documentos na janela |
-| **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta (chamadas, 0.703–0.704) e pormenor ↔ caderno de encargos (0.707) feitas; pormenor ↔ memória descritiva; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
+| **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta (chamadas, 0.703–0.704), pormenor ↔ caderno de encargos (0.707), mapa de vãos (0.709) e pormenor ↔ memória descritiva (0.710) feitas; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
 | **6 Gestão avançada** | — | planos de qualidade, manuais de manutenção, documentação de obra, bibliotecas comerciais, alternativas, fluxos completos, IA opcional |
 
@@ -455,6 +470,9 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - `tests/test_techdoc_book.py` (+2, 0.707): a nota do pormenor e a coluna do índice antes do caderno (códigos) e
   depois (artigos), «—» e nenhuma nota quando nenhum artigo lista o pormenor, `doc.details.index` com os artigos;
   os números são os mesmos do caderno.
+- `tests/test_techdoc_memoria.py` (4, 0.710): todas as categorias e modelos com secção; sem lista nada; nos
+  dois sentidos (a lista na secção 17 com a folha, as paredes na 13, a nota antes e depois da memória, sem
+  avisos, os quadros não mudam); desatualizada ao gerar a lista e ao desenhar.
 - `tests/test_techdoc_maps.py` (4, 0.709): sem registo o mapa não diz nada; a folha depois dos pormenores, a
   1:50, uma só vez; por baixo da janela o peitoril e o código ESP-CAI-001, depois do caderno o número do
   artigo; a porta com a soleira; os artigos da caixilharia com a folha; «(Tabelas)» antes; nome livre.

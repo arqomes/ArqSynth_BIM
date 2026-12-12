@@ -2204,7 +2204,7 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    (0.702.0: cada pormenor cortado do modelo com camadas, tramas, etiquetas, espessuras e notas, em folhas
    próprias); ~~componentes em esquema e chamadas nas plantas e cortes~~ (0.703.0); ~~chamadas nos alçados e índice como
    folha~~ (0.704.0); ~~pavimentos, revestimentos e tetos falsos como pormenores~~ (0.705.0); ~~caderno de
-   encargos e especificações por artigo~~ (0.706.0); ~~referências cruzadas pormenor ↔ caderno~~ (0.707.0); ~~escadas, guardas e rampas como pormenores~~ (0.708.0); ~~mapa de vãos ligado~~ (0.709.0); depois referências à memória, pormenorização especializada e
+   encargos e especificações por artigo~~ (0.706.0); ~~referências cruzadas pormenor ↔ caderno~~ (0.707.0); ~~escadas, guardas e rampas como pormenores~~ (0.708.0); ~~mapa de vãos ligado~~ (0.709.0); ~~referências pormenor ↔ memória~~ (0.710.0); depois pormenorização especializada e
    gestão avançada (fases 5 e 6 do pedido). Nunca escrever intenções em nome do autor nem dar um pormenor como
    aprovado.
 

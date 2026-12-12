@@ -221,6 +221,19 @@ def articles_note(doc, entry):
                                                    found[:MOST_ARTICLES]) + more)
 
 
+def memoria_note(doc, entry, library):
+    """(0.710) The note of a detail's cross reference to the descriptive report: the section that describes what it
+    draws (its category's, numbered as the report numbers them) — and «por gerar» while the report is not made; ""
+    when no section of the report describes its category."""
+    template = library.templates.get(entry.get("template")) if entry else None
+    found = kn.memoria_section(template.category) if template is not None else None
+    if found is None:
+        return ""
+    number, _key, names = found
+    what = "{}. {}".format(number, names[0] if lang() == "pt" else names[1])
+    return t("techdoc.draw.memoria" if td.memoria_made(doc) else "techdoc.draw.memoria_missing", what=what)
+
+
 def notes_of(junction, group, entry, library, drawn=None, articles=""):
     """The notes under the detail: what is drawn as a scheme and still to be specified, what is only written, where
     it stands, what it is. drawn: the components drawn (None: those the kind knows where to draw — as many rows as
@@ -239,8 +252,8 @@ def notes_of(junction, group, entry, library, drawn=None, articles=""):
             rows.append(t("techdoc.draw.components", what="; ".join(written)))
     if template is not None and template.requirements:
         rows.append(t("techdoc.draw.requirements", what=" ".join(template.requirements[:2])))
-    if articles:
-        rows.append(articles)
+    if articles:                                        # (0.710: and the descriptive report's, a row each)
+        rows += articles.split("\n")
     if group is not None:
         rows.append(t("techdoc.draw.places", n=group.count))
     rows.append(t("techdoc.draw.generated"))
@@ -724,7 +737,7 @@ def drawing(doc, key, title):
     _place_chain(out, chain, rect, scale)
     _place_facts(out, cut, scale)
     entry = td.state(doc)["details"].get(key) or {}
-    articles = articles_note(doc, entry)
+    articles = "\n".join(x for x in (articles_note(doc, entry), memoria_note(doc, entry, library)) if x)   # (0.710)
     notes = notes_of(junction, group, entry, library, drawn=set(made), articles=articles)
     if len(notes) > len(notes_of(junction, group, entry, library, articles=articles)):   # (one it could not place)
         notes[0:2] = [notes[0] + " " + notes[1]]

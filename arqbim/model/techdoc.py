@@ -686,6 +686,8 @@ def compose(doc, key, lang="pt", lib=None, reading=None):
     found = facts(doc, lang, reading)
     if key == "memoria_justificativa":
         found["_rules"] = _rule_rows(doc)
+    elif key == MEMORIA:
+        found.update(memoria_facts(doc, lib, lang, reading))
     elif key == CADERNO:
         found.update(caderno_facts(doc, lib, lang, reading))
     return dm.compose(key, found, lib or library(), entry.get("manual") or {}, st.get("level", "convencional"),
@@ -885,6 +887,31 @@ def links_of_elements(doc, lang="pt"):
             for guid in a.get("guids", ()):
                 out.setdefault(guid, {"details": [], "articles": []})["articles"].append((number, a["code"]))
     return LINKED.put(doc, out, lang)
+
+
+MEMORIA = "memoria_descritiva"
+
+
+def memoria_facts(doc, lib=None, lang="pt", reading=None):
+    """(0.710) The details of the register each section of the descriptive report refers to: {"_details": {section:
+    [«DET-ARQ-002 Janela — corte pelo peitoril (folha «…»)»]}, "memoria.pormenores": the same}} — by the section
+    of their category (knowledge.MEMORIA_OF_CATEGORY), in their order; {} while the register is empty. They count in
+    the report's fingerprint: a detail in or out of the list, or put on a sheet — out of date."""
+    reading = reading or read(doc)
+    lib = lib or library()
+    words = {}
+    if not state(doc)["details"]:
+        return {}
+    for number, name, template, _mains in _register_of_specs(doc, lib, reading):
+        where = kn.memoria_section(lib.templates[template].category)
+        if where is not None:
+            words.setdefault(where[1], []).append("{} {}".format(number, name))
+    return {"_details": words, "memoria.pormenores": words} if words else {}
+
+
+def memoria_made(doc):
+    """(0.710) Whether the descriptive report has been made (a version of it is kept)."""
+    return bool((state(doc)["documents"].get(MEMORIA) or {}).get("current"))
 
 
 def book_made(doc):

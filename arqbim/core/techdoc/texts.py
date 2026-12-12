@@ -130,6 +130,9 @@ STRINGS = {
     "techdoc.draw.articles": ("Caderno de encargos: art. {what}.", "Specification book: art. {what}."),
     "techdoc.draw.specs": ("Especificação: {what} (caderno de encargos por gerar).",
                            "Specification: {what} (specification book not made yet)."),
+    "techdoc.draw.memoria": ("Memória descritiva: secção {what}.", "Descriptive report: section {what}."),   # (0.710)
+    "techdoc.draw.memoria_missing": ("Memória descritiva: secção {what} (memória por gerar).",
+                                     "Descriptive report: section {what} (report not made yet)."),
     "techdoc.index.col.articles": ("Caderno", "Spec. book"),
     "techdoc.draw.frame": ("Caixilharia", "Frame"),
     "techdoc.draw.frame_of": ("{what} — perfil por definir", "{what} — profile to be defined"),

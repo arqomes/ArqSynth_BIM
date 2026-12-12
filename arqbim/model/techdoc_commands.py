@@ -316,7 +316,8 @@ def _check(doc, p, context):
         current = entry.get("current")
         if not current:
             continue
-        mine = dict(facts, **td.caderno_facts(doc, None, lang_now, reading)) if key == dm.CADERNO else facts
+        mine = dict(facts, **td.caderno_facts(doc, None, lang_now, reading)) if key == dm.CADERNO else \
+            dict(facts, **td.memoria_facts(doc, None, lang_now, reading)) if key == td.MEMORIA else facts   # (0.710)
         for f in dm.audit(current, mine, thick):
             findings.append({"document": key, "code": f.code, "severity": f.severity, "text":
                              "{}: {}".format(_doc_name(key), f.text), "block": f.block})
