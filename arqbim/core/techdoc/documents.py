@@ -233,6 +233,22 @@ MEASURES = {
                        "{q} m — the guards' length in the model, measured in plan along them"),
     "ramp_plan": ("{q} m² — área das rampas em planta (comprimento × largura)",
                   "{q} m² — the ramps' area in plan (length × width)"),
+    # (0.711) what the model measures of the plaster, the concrete and the skirtings
+    "plaster_walls": ("{q} m² — faces rebocadas das paredes (comprimento no eixo × altura, por face com reboco nas "
+                      "camadas da parede), sem descontar os vãos",
+                      "{q} m² — the walls' plastered faces (length on the axis × height, a face with plaster in the "
+                      "wall's layers), openings not deducted"),
+    "concrete_slabs": ("{q} m³ — lajes: área em planta pelo contorno × espessura do betão nas camadas, sem descontar "
+                       "aberturas",
+                       "{q} m³ — slabs: area in plan by their outline × the concrete's thickness in their layers, "
+                       "openings not deducted"),
+    "concrete_columns": ("{q} m³ — pilares: secção × altura", "{q} m³ — columns: section × height"),
+    "concrete_walls": ("{q} m³ — paredes de betão: comprimento no eixo × altura × espessura do betão, sem descontar "
+                       "os vãos",
+                       "{q} m³ — concrete walls: length on the axis × height × the concrete's thickness, openings "
+                       "not deducted"),
+    "skirting_length": ("{q} m — comprimento dos rodapés colocados no modelo (área da face ÷ altura do rodapé)",
+                        "{q} m — length of the skirtings laid in the model (face's area ÷ skirting's height)"),
 }
 ROWS = {"where": ("Localização no modelo", "Where in the model"),
         "products": ("Sistemas e acabamentos do modelo", "Systems and finishes of the model"),

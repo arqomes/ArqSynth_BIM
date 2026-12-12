@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.711.0 — 2026-12-12
+
+- **Caderno de encargos: reboco, betão e rodapés medidos no modelo.** Deixam de ficar «por medir».
+- Reboco: as faces das paredes com reboco nas camadas (comprimento × altura por face, sem descontar os vãos).
+- Betão armado em m³: lajes (área em planta × espessura do betão), pilares (a área da própria secção — redonda,
+  em L, em T — × altura) e paredes de betão. Um pilar de aço ou de madeira já não entra no betão armado.
+- Rodapés em metros: o comprimento dos rodapés que o AutoFinishing colocou.
+- Cada medição diz como foi medida; mudar uma quantidade deixa o caderno desatualizado.
+
 ## 0.710.0 — 2026-12-12
 
 - **Memória descritiva e pormenores ligados nos dois sentidos.** Cada secção da memória que descreve o que os

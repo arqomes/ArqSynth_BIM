@@ -712,6 +712,57 @@ def _wall_area(w):
     return w.length * max(0.0, w.top - w.base)
 
 
+def _concrete(layers, whole):
+    """(0.711) The concrete's thickness of an element by its layers (m): the layers of concrete together; the whole
+    thickness when it has no layers read; None when its layers are read and none is of concrete (not measured)."""
+    if not layers:
+        return whole if whole > 1e-6 else None
+    depth = sum(l.thickness for l in layers if l.category == "concrete")
+    return depth if depth > 1e-6 else None
+
+
+def _plastered_sides(w):
+    """(0.711) How many faces of a wall are plastered: its outer and inner layers of plaster (reboco, estuque)."""
+    if not w.layers:
+        return 0
+    faces = (w.layers[0], w.layers[-1]) if len(w.layers) > 1 else (w.layers[0],)
+    return sum(1 for l in faces if l.category == "plaster")
+
+
+def _slab_concrete(s):
+    """(0.711) A slab's concrete (m³): its area in plan × the thickness of its concrete; None not measured."""
+    depth = _concrete(s.layers, s.top - s.bottom)
+    return None if depth is None else _area([s.outline]) * depth
+
+
+def _column_concrete(doc, c):
+    """(0.711) A column's concrete (m³): its section's own area (a round one's, an L's, a T's — ifc.edit.profile_size)
+    × its height; None not read."""
+    try:
+        import ifcopenshell.util.element as ue
+        from ..ifc.edit import profile_size
+        e = doc.ifc.by_guid(c.guid)
+        profile = ue.get_material(e, should_skip_usage=True).MaterialProfiles[0].Profile
+        area = profile_size(profile)[2] * doc.ifc.unit_scale ** 2
+    except Exception:                                   # noqa: BLE001
+        return None
+    v = area * max(0.0, c.top - c.base)
+    return v if v > 1e-9 else None
+
+
+def _skirting_length(doc, f):
+    """(0.711) A skirting's length as laid by AutoFinishing (m): its face's area over its finish's height (as the
+    finishes' quantities measure it); None when it is not read."""
+    from ..core import covering_finishes as cf
+    try:
+        h = cf.finish(f.finish).h if f.finish in cf.FINISHES else 0.0
+        if h > 1e-6 and doc.ifc.kind_of(f.guid) == "tiled_covering":
+            return float(doc.ifc.tiled_face(f.guid)[1].area) / h
+    except Exception:                                   # noqa: BLE001
+        return None
+    return None
+
+
 def _finish_area(doc, f):
     """The area of a finish laid by AutoFinishing, as the model holds it (m²); None when it is not read."""
     try:
@@ -764,7 +815,17 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
         where = t("techdoc.spec.walls_ext") if w.external else t("techdoc.spec.walls_int")
         for spec in system.specs:
             unit = lib.specs[spec].unit if spec in lib.specs else ""
-            if unit == "m2" and spec not in measured_finish:
+            if spec == "reboco":                        # (0.711) its plastered faces, each length × height
+                sides = _plastered_sides(w)
+                if not sides and w.layers:              # (its faces are read and bare: no plaster of its own)
+                    continue
+                put(spec, _wall_area(w) * sides if sides else None, "plaster_walls" if sides else "unmeasured",
+                    (where,), (system.name(lang),), w.guid)
+            elif spec == "betao_armado":                # (0.711) length × height × its concrete
+                depth = _concrete(w.layers, w.thickness)
+                put(spec, _wall_area(w) * depth if depth else None,
+                    "concrete_walls" if depth else "unmeasured", (where,), (system.name(lang),), w.guid)
+            elif unit == "m2" and spec not in measured_finish:
                 put(spec, _wall_area(w), "walls", (where,), (system.name(lang),), w.guid)
             else:
                 put(spec, where=(where,), products=(system.name(lang),), guid=w.guid)
@@ -775,13 +836,26 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
             system = kn.SYSTEMS[kn.roof_system(s.pitched)]
             for spec in system.specs:
                 unit = lib.specs[spec].unit if spec in lib.specs else ""
+                if spec == "betao_armado":              # (0.711) the roof's slab: its concrete
+                    v = _slab_concrete(s)
+                    put(spec, v, "concrete_slabs" if v is not None else "unmeasured", (t("techdoc.spec.roofs"),),
+                        (system.name(lang),), s.guid)
+                    continue
                 put(spec, _area([s.outline]) if unit == "m2" else None, "roof_plan",
                     (t("techdoc.spec.roofs"),), (system.name(lang),), s.guid)
         else:
-            put("betao_armado", where=(t("techdoc.spec.slabs"),), products=(kn.SYSTEMS["laje_betao"].name(lang),),
-                guid=s.guid)
+            v = _slab_concrete(s)                       # (0.711) its concrete: area in plan × thickness
+            put("betao_armado", v, "concrete_slabs" if v is not None else "unmeasured", (t("techdoc.spec.slabs"),),
+                (kn.SYSTEMS["laje_betao"].name(lang),), s.guid)
     for c in reading.columns:
-        put("betao_armado", where=(t("techdoc.spec.columns"),), guid=getattr(c, "guid", ""))
+        if c.status == "DEMOLISH":
+            continue
+        known = catalog.MATERIALS.get(c.material) if c.material else None
+        if known is not None and known.category not in ("concrete", ""):
+            continue                                    # (0.711) a steel or timber column: no concrete of its own
+        v = _column_concrete(doc, c)
+        put("betao_armado", v, "concrete_columns" if v else "unmeasured",
+            (t("techdoc.spec.columns"),), guid=c.guid)
     for o in reading.openings:
         system = kn.SYSTEMS.get(o.system)
         if system is None or o.status == "DEMOLISH":
@@ -793,9 +867,15 @@ def caderno_facts(doc, lib=None, lang="pt", reading=None):
         spec = kn.finish_spec(f.role, f.finish, group)
         room = rooms.get(f.room)
         name = (room.name or vuses.label(room.use, lang)) if room is not None else ""
-        area = _finish_area(doc, f) if lib.specs.get(spec) is not None and lib.specs[spec].unit == "m2" else None
-        measure = ("finish" if area is not None else "unmeasured") if lib.specs.get(spec) is not None and \
-            lib.specs[spec].unit == "m2" else ""
+        unit = lib.specs[spec].unit if lib.specs.get(spec) is not None else ""
+        if unit == "m2":
+            area = _finish_area(doc, f)
+            measure = "finish" if area is not None else "unmeasured"
+        elif unit == "m" and f.role == "skirting":      # (0.711) a skirting's length
+            area = _skirting_length(doc, f)
+            measure = "skirting_length" if area is not None else "unmeasured"
+        else:
+            area, measure = None, ""
         put(spec, area, measure, (name,), (f.name or f.finish,), f.guid)
     for r in reading.rooms:
         if r.use in jn.WET_USES:

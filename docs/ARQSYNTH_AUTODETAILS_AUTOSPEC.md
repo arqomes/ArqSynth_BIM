@@ -333,8 +333,8 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
   a localização no modelo (paredes exteriores/interiores, coberturas, compartimentos, marcas dos vãos), os
   sistemas e acabamentos do modelo, a unidade, a **medição no modelo com o critério** («área das paredes
   (comprimento no eixo × altura), sem descontar os vãos», «área da cobertura em planta», «contados no modelo»,
-  «área dos revestimentos colocados», «área dos pavimentos dos compartimentos húmidos») — «[por medir]» quando o
-  modelo não a tem (reboco, betão armado, rodapés) —, os **pormenores** da lista que o desenham, com a folha, e os
+  «área dos revestimentos colocados», «área dos pavimentos dos compartimentos húmidos»; desde 0.711 também o
+  reboco, o betão armado e os rodapés, §6G) — «[por medir]» quando o modelo não a tem —, os **pormenores** da lista que o desenham, com a folha, e os
   **mapas** (mapa de vãos nas Tabelas; mapa de acabamentos nas folhas do AutoFinishing, ou «por gerar»).
 - **Ligação aos pormenores** (`knowledge.details_of_spec` + elementos): o pormenor-modelo nomeia a especificação,
   ou não nomeia nenhuma e é da mesma categoria e capítulo, ou é do capítulo do artigo e cortado por um elemento do
@@ -412,6 +412,22 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - **Nas notas de cada pormenor** (`detail_drawings.memoria_note`, linha a seguir à do caderno): «Memória
   descritiva: secção 17. Portas e janelas.», com «(memória por gerar)» enquanto não houver memória.
 
+### 6G. As quantidades que faltavam no caderno (0.711)
+
+- **Reboco** (`techdoc._plastered_sides`): cada face da parede cuja camada exterior ou interior é de reboco ou
+  estuque (categoria «plaster») conta comprimento no eixo × altura; sem descontar os vãos (dito). Uma parede
+  com as camadas lidas e as faces nuas não entra no artigo; uma sem camadas lidas fica «sem medição lida».
+- **Betão armado** (m³): lajes e lajes de cobertura — área em planta pelo contorno × espessura das camadas de
+  betão (`_concrete`: sem camadas lidas, a espessura toda; com camadas e nenhuma de betão, «sem medição
+  lida»), sem descontar aberturas; pilares — área da própria secção (redonda, em L, em T: `ifc.edit.profile_size`)
+  × altura; paredes de betão — comprimento × altura × espessura do betão. Um pilar de aço ou madeira deixou de
+  entrar no betão armado.
+- **Rodapés** (m, `_skirting_length`): o comprimento dos rodapés que o AutoFinishing colocou — área da face ÷
+  altura do rodapé, como as quantidades dos acabamentos o medem.
+- Cada medição diz o critério na linha «Medição no modelo»; mudar uma quantidade deixa o caderno desatualizado.
+  O reboco das camadas da parede e um «reboco pintado» colocado pelo AutoFinishing aparecem em linhas
+  separadas do mesmo artigo (o projetista decide se é o mesmo trabalho).
+
 ---
 
 ## 7. Estado por fase do pedido
@@ -420,7 +436,7 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
 | **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705); escadas, guardas e rampas (0.708) | caixilharia interior como pormenor; patamares, chegada da escada e escadas em L/U/caracol além do primeiro lanço; base de duche e drenagem do caixilho em esquema |
-| **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF; caderno de encargos com especificações por artigo, medições do modelo, pormenores e mapas ligados (0.706) | quantidades que o modelo ainda não dá (reboco, betão, rodapés); editor de documentos na janela |
+| **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF; caderno de encargos com especificações por artigo, medições do modelo, pormenores e mapas ligados (0.706); reboco, betão e rodapés medidos (0.711) | vigas e sapatas (o modelo não as lê ainda na documentação); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta (chamadas, 0.703–0.704), pormenor ↔ caderno de encargos (0.707), mapa de vãos (0.709) e pormenor ↔ memória descritiva (0.710) feitas; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
 | **6 Gestão avançada** | — | planos de qualidade, manuais de manutenção, documentação de obra, bibliotecas comerciais, alternativas, fluxos completos, IA opcional |
@@ -435,8 +451,8 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - A deteção de exterior precisa de um piso fechado (paredes ou compartimentos); um piso só com paredes soltas fica
   com a propriedade do IFC.
 - A memória justificativa só tem as regras dos pacotes ativos do Verificador; sem pacotes fica com a secção vazia.
-- (0.706) As áreas das paredes do caderno são brutas (eixo × altura, vãos não descontados) e dizem-no; o reboco,
-  o betão armado e os rodapés ficam «por medir». Um parágrafo do projetista não substitui um artigo (só se
+- (0.706) As áreas das paredes do caderno são brutas (eixo × altura, vãos não descontados) e dizem-no; (0.711) o reboco
+  (por face), o betão (lajes, pilares, paredes) e os rodapés também; as vigas e as sapatas não. Um parágrafo do projetista não substitui um artigo (só se
   acrescenta ao capítulo). (0.709) O mapa de vãos vai para uma folha com «Desenhar pormenores»; sem pormenores
   na lista não é posto.
 - (0.708) Só as escadas, rampas e guardas feitas pelo programa são lidas (as de outros programas não têm os
@@ -470,6 +486,10 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - `tests/test_techdoc_book.py` (+2, 0.707): a nota do pormenor e a coluna do índice antes do caderno (códigos) e
   depois (artigos), «—» e nenhuma nota quando nenhum artigo lista o pormenor, `doc.details.index` com os artigos;
   os números são os mesmos do caderno.
+- `tests/test_techdoc_quantities.py` (7, 0.711): o betão de um elemento pelas camadas; as faces rebocadas; o
+  betão das lajes, do pilar redondo (π r² × altura) e da parede de betão, sem o pilar de aço; o reboco das duas
+  faces e não na parede de betão; os rodapés pelo seu comprimento; nada «por medir» na casa; desatualizado com
+  um pilar a mais.
 - `tests/test_techdoc_memoria.py` (4, 0.710): todas as categorias e modelos com secção; sem lista nada; nos
   dois sentidos (a lista na secção 17 com a folha, as paredes na 13, a nota antes e depois da memória, sem
   avisos, os quadros não mudam); desatualizada ao gerar a lista e ao desenhar.
