@@ -196,6 +196,30 @@ def clip_between(ring, normal, d0, d1):
     return pts
 
 
+def _no_spikes(pts, eps=1e-9):
+    """(0.712) A clipped ring without the spikes Sutherland–Hodgman leaves on the rectangle's side where a concave
+    outline goes out and back in past a corner (a corner then back up the same side: a short line drawn past the
+    fill — seen under a stair's waist): each vertex whose two sides lie on one line, going back on itself, taken
+    out; repeated vertices too. None when fewer than three are left."""
+    pts = [p for p in pts]
+    changed = True
+    while changed and len(pts) >= 3:
+        changed = False
+        for i in range(len(pts)):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+            ab, bc = b - a, c - b
+            if float(ab @ ab) < eps * eps or float(bc @ bc) < eps * eps:
+                del pts[i]                              # (a vertex repeated)
+                changed = True
+                break
+            cross = ab[0] * bc[1] - ab[1] * bc[0]
+            if abs(cross) <= eps * max(1.0, float(np.sqrt(ab @ ab) * np.sqrt(bc @ bc))) and float(ab @ bc) < 0:
+                del pts[i]                              # (back on itself: a spike)
+                changed = True
+                break
+    return np.array(pts) if len(pts) >= 3 else None
+
+
 def clip_ring_to_rect(ring, rect):
     """The part of a 2D outline (N, 2) inside the rectangle (x0, y0, x1, y1), or None (a crop
     region, 0.65): Sutherland–Hodgman against its four sides."""
@@ -213,6 +237,9 @@ def clip_ring_to_rect(ring, rect):
         if len(out) < 3:
             return None
         pts = np.array(out)
+    pts = _no_spikes(pts)
+    if pts is None:
+        return None
     area = float(np.dot(pts[:, 0], np.roll(pts[:, 1], -1)) - np.dot(pts[:, 1], np.roll(pts[:, 0], -1)))
     if abs(area) < 1e-12:                   # (0.708: one past the rectangle that only touches its side — a line on it)
         return None

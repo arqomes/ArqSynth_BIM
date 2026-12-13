@@ -36,6 +36,8 @@ DRAWABLE = {                    # junction kind -> the components it knows where
     "wall_finish": ("remate_superior",),
     "false_ceiling": ("suspensao", "perfil_perimetral"),
     "stair_flight": ("revestimento_degraus", "ligacao_laje"),             # (0.708)
+    "stair_landing": ("revestimento_degraus",),                           # (0.712)
+    "stair_arrival": ("revestimento_degraus", "apoio_chegada"),
     "railing": ("fixacao_guarda",),
     "ramp": ("revestimento_rampa", "remate_arranque"),
 }
@@ -420,11 +422,30 @@ def _treads_finish(cut):
     if h <= 0 or g <= 0:
         return None
     e = 0.015
+    if cut.kind in ("stair_landing", "stair_arrival"):
+        return _treads_down(cut, h, g, e)
     end = cut.rect[2]
     points = [(-e, 0.0)]
     k = 0
     while k * g - e < end and k < 40:
         points += [(k * g - e, (k + 1) * h + e), ((k + 1) * g - e, (k + 1) * h + e)]
+        k += 1
+    if not _near(points[:4], cut.main):
+        return None
+    return [_line(points, 0.5)], _piece(points)
+
+
+def _treads_down(cut, h, g, e):
+    """(0.712) The steps' finish down from a flight's last riser (at (0, 0), the flight coming up from the left):
+    over the treads and in front of the risers; at a landing on along the landing, as deep as the model has it."""
+    points = []
+    if cut.kind == "stair_landing":
+        depth = float(cut.data.get("width") or 0) / 100.0
+        points.append((min(depth, cut.rect[2]), e))
+    points.append((-e, e))
+    k = 1
+    while -(k - 1) * g > cut.rect[0] and k < 40:
+        points += [(-(k - 1) * g - e, -k * h + e), (max(-k * g - e, cut.rect[0]), -k * h + e)]
         k += 1
     if not _near(points[:4], cut.main):
         return None
@@ -498,6 +519,7 @@ def draw(cut, keys):
                "ponte_termica": _slab_edge, "ligacao": _tie, "caleira": _gutter, "corte_capilaridade": _damp_course,
                "junta_periferica": _joint, "remate_superior": _top_trim,
                "revestimento_degraus": _treads_finish, "ligacao_laje": _stair_foot,      # (0.708)
+               "apoio_chegada": _stair_foot,                                              # (0.712)
                "fixacao_guarda": _guard_fixing, "revestimento_rampa": _ramp_finish, "remate_arranque": _ramp_start}
         for key in wanted:
             fn = one.get(key)

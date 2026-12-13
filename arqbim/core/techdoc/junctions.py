@@ -40,6 +40,8 @@ KINDS = {
     "wall_finish": ("revestimentos", 3),       # (0.705) a wall covering that is not a paint, at its top edge
     "false_ceiling": ("tetos_falsos", 2),      # (0.705) a room's false ceiling, at its wall
     "stair_flight": ("escadas", 2),            # (0.708) a stair's foot and first steps, cut along its first flight
+    "stair_landing": ("escadas", 2),           # (0.712) a flight arriving at its landing, cut along it
+    "stair_arrival": ("escadas", 2),           # (0.712) the last flight's top resting on the floor it reaches
     "railing": ("guardas", 1),                 # (0.708) a guard: its height and its fixing (falls: critical)
     "ramp": ("rampas", 2),                     # (0.708) a ramp's foot and slope, cut along it
 }
@@ -187,6 +189,10 @@ class Stair:
     material: str = ""          # its material's key in the catalogue ("" not known)
     steel: bool = False         # a steel stair (treads on stringers, no slab)
     status: str = ""
+    # (0.712) its flights, world: ((x, y, z) foot — the middle of the first riser —, (dx, dy) way, risers) …; its
+    #  landings, world: ((x, y) …) plan, z of its top
+    flights: tuple = ()
+    landings: tuple = ()
 
 
 @dataclass
@@ -648,6 +654,61 @@ def _stairs(model, plans):
     return out
 
 
+def _step_data(s):
+    return {"stair": "steel" if s.steel else "slab", "material": s.material, "riser": round(s.riser * 1000.0),
+            "going": round(s.going * 1000.0), "waist": round(s.waist * 1000.0), "form": s.form}
+
+
+def _flight_top(s, flight):
+    """(0.712) A flight's last riser, at its top ((x, y, z), world) and its way."""
+    (x, y, z), d, n = flight
+    run = s.going * (n - 1)
+    return (x + d[0] * run, y + d[1] * run, z + s.riser * n), d
+
+
+def _landings(model, plans):
+    """(0.712) A flight arriving at its landing: cut along the first flight through its last riser, the landing as
+    deep as the model has it. Stairs of the same steps and form are one detail (the landing's depth is a size)."""
+    out = []
+    for s in model.stairs:
+        if not s.landings or len(s.flights) < 2:
+            continue
+        top, d = _flight_top(s, s.flights[0])
+        ring, _z = s.landings[0]
+        depth = max((p[0] - top[0]) * d[0] + (p[1] - top[1]) * d[1] for p in ring)
+        if depth <= 0.05:
+            continue
+        data = dict(_step_data(s), width=round(depth * 100.0))
+        mid = (top[0] + d[0] * depth / 2.0, top[1] + d[1] * depth / 2.0)
+        layers = (Layer(s.material, s.material, s.waist, "structure"),)
+        out.append(_make("stair_landing", (s.guid,), s.storey, top, (-d[0], -d[1]),
+                         exposure_at(plans, s.storey, mid), data, layers))
+    return out
+
+
+def _arrivals(model, plans):
+    """(0.712) The last flight's top resting on the floor it reaches (its slab with it): cut along that flight
+    through its last riser. None where no floor slab is found at its top (a stair to nowhere is not detailed)."""
+    from ..stairs import BEARING
+    out = []
+    for s in model.stairs:
+        if not s.flights:
+            continue
+        top, d = _flight_top(s, s.flights[-1])
+        slab = None
+        for ahead in (BEARING + 0.05, BEARING + 0.3):
+            slab = _slab_under(model, (top[0] + d[0] * ahead, top[1] + d[1] * ahead), top[2])
+            if slab is not None:
+                break
+        if slab is None:
+            continue
+        data = dict(_step_data(s), slab=round((slab.top - slab.bottom) * 1000.0))
+        layers = (Layer(s.material, s.material, s.waist, "structure"),) + tuple(slab.layers)
+        out.append(_make("stair_arrival", (s.guid, slab.guid), s.storey, top, (-d[0], -d[1]),
+                         exposure_at(plans, s.storey, top[:2]), data, layers))
+    return out
+
+
 def _ramps(model, plans):
     """(0.708) A ramp's foot and slope: cut along it, through its middle; the slab it starts on with it. Ramps of
     the same slope (to 0,1 %), thickness and material are one detail."""
@@ -724,7 +785,8 @@ def find(model):
            + _openings(model) + _wet(model) + _finishes(model))
     if model.stairs or model.ramps or model.railings:   # (0.708)
         plans = building_plans(model)
-        out += _stairs(model, plans) + _ramps(model, plans) + _railings(model, plans)
+        out += _stairs(model, plans) + _landings(model, plans) + _arrivals(model, plans) + _ramps(model, plans) \
+            + _railings(model, plans)
     order = list(KINDS)
     out.sort(key=lambda j: (order.index(j.kind), j.storey, j.where, j.elements))
     return out

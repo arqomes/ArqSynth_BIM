@@ -185,6 +185,12 @@ def rect_of(reading, junction, section):
         going = float(junction.data.get("going") or 280) / 1000.0
         riser = float(junction.data.get("riser") or 175) / 1000.0
         return (-0.5, -0.4, min(1.4, 4.0 * going) + 0.1, min(1.1, 5.0 * riser) + 0.1)
+    if kind in ("stair_landing", "stair_arrival"):      # (0.712: the last three steps, the landing or the floor)
+        going = float(junction.data.get("going") or 280) / 1000.0
+        riser = float(junction.data.get("riser") or 175) / 1000.0
+        ahead = min(1.5, float(junction.data.get("width") or 120) / 100.0) + 0.15 \
+            if kind == "stair_landing" else 0.6
+        return (-min(1.0, 3.0 * going) - 0.1, -min(0.75, 3.0 * riser) - 0.45, ahead, 0.4)
     if kind == "ramp":                                  # (…its foot and the first 1,6 m)
         slope = float(junction.data.get("slope") or 8.0) / 100.0
         return (-0.6, -0.4, 1.6, max(0.35, 1.6 * slope + 0.25))
@@ -450,6 +456,19 @@ def _place_facts(drawing, cut, scale):
                                  np.array((-off, h)), _cm(h), None, {"chain": "model-riser"}))
             drawing.dims.append((np.array((0.0, h)), np.array((g, h)), np.array((0.0, h + off)),
                                  np.array((g, h + off)), _cm(g), None, {"chain": "model-going"}))
+    elif cut.kind in ("stair_landing", "stair_arrival") and data.get("stair") == "slab":
+        # (0.712) the last riser and tread under it (the air over that tread takes the riser's line), the landing's
+        #  depth along its top — the model's
+        h, g = float(data.get("riser") or 0) / 1000.0, float(data.get("going") or 0) / 1000.0
+        if h > 0 and g > 0:
+            drawing.dims.append((np.array((0.0, -h)), np.array((0.0, 0.0)), np.array((-off, -h)),
+                                 np.array((-off, 0.0)), _cm(h), None, {"chain": "model-riser"}))
+            drawing.dims.append((np.array((-g, -h)), np.array((0.0, -h)), np.array((-g, off)),
+                                 np.array((0.0, off)), _cm(g), None, {"chain": "model-going"}))
+        depth = float(data.get("width") or 0) / 100.0
+        if cut.kind == "stair_landing" and 0 < depth <= cut.rect[2]:
+            drawing.dims.append((np.array((0.0, 0.0)), np.array((depth, 0.0)), np.array((0.0, off)),
+                                 np.array((depth, off)), _cm(depth), None, {"chain": "model-landing"}))
     elif cut.kind == "railing":
         high = float(data.get("height") or 0) / 100.0
         x = cut.main.bounds[2]
@@ -554,7 +573,8 @@ def _cut(doc, reading, junction, objects, n, offset, origin, u, v, rect, section
         r = 1.0 if towards >= 0 else -1.0
         room = (r, 0.0) if section == "vertical" else (0.0, r)
     finish = regions.get(junction.elements[0]) if junction.kind in ON_WALL[1:] else None
-    own = regions.get(junction.elements[0]) if junction.kind in ("stair_flight", "ramp", "railing") else None
+    own = regions.get(junction.elements[0]) if junction.kind in ("stair_flight", "stair_landing", "stair_arrival",
+                                                                 "ramp", "railing") else None
     return parts_model.Cut(junction.kind, rect, wall=main, layers=layers,
                            frame=unary_union(frame) if frame else None, slab=unary_union(floor) if floor else None,
                            roof=unary_union(roof) if roof else None, others=others, out=out, room=room,

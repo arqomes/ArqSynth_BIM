@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.712.0 — 2026-12-13
+
+- **Pormenores do patamar e da chegada da escada.** Numa escada em L ou em U, «Escada — chegada ao patamar»: os
+  últimos degraus do primeiro lanço e o patamar, com a profundidade que tem no modelo.
+- Em qualquer escada que chega a uma laje, «Escada — chegada ao piso»: o último degrau e o apoio da escada na
+  laje do piso.
+- Espelho, cobertor e patamar medidos no modelo; revestimento dos degraus e apoio na laje em esquema, por
+  especificar; ligados ao artigo «Escadas» do caderno e à memória descritiva.
+- Os pormenores deixam de mostrar uma linha curta a mais por baixo da laje da escada, no canto do recorte.
+
 ## 0.711.0 — 2026-12-12
 
 - **Caderno de encargos: reboco, betão e rodapés medidos no modelo.** Deixam de ficar «por medir».

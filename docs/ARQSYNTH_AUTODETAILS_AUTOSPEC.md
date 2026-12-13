@@ -428,6 +428,24 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
   O reboco das camadas da parede e um «reboco pintado» colocado pelo AutoFinishing aparecem em linhas
   separadas do mesmo artigo (o projetista decide se é o mesmo trabalho).
 
+### 6H. Patamar e chegada da escada (0.712)
+
+- A leitura da escada guarda todos os lanços e patamares em coordenadas do mundo (`jn.Stair.flights`,
+  `landings`, de `core/stairs.layout`); uma escada metálica tem um lanço; a de caracol nenhum (sem pormenores
+  novos).
+- **Patamar** (`stair_landing`, escadas, criticidade 2): corte pelo eixo do primeiro lanço no seu último
+  espelho, o patamar com a profundidade do modelo (`width`, cm — uma medida, fora da assinatura). Pormenor-
+  -modelo «Escada — chegada ao patamar» (DET-ARQ-ESC-PT): os últimos degraus, o patamar e a laje (uma só,
+  como o programa a faz); revestimento dos degraus e do patamar em esquema; focinho só escrito.
+- **Chegada** (`stair_arrival`, escadas, 2): o último espelho do último lanço e a laje do piso cujo topo está
+  à cota de chegada, procurada 15 cm e 40 cm à frente (o apoio da escada é de 10 cm, `stairs.BEARING`); sem
+  laje, sem pormenor. «Escada — chegada ao piso» (DET-ARQ-ESC-CH): revestimento dos degraus e apoio na laje em
+  esquema; remate com o pavimento só escrito.
+- No desenho: espelho e cobertor do modelo (a cota do espelho no ar sobre o último cobertor), a profundidade
+  do patamar; ambos ligados ao artigo «Escadas» do caderno e à secção 10 da memória.
+- `drawing2d.clip_ring_to_rect` tira os picos que o recorte deixava num contorno côncavo que sai e volta a
+  entrar pelo canto (uma linha curta por baixo da laje da escada, a mais do preenchimento).
+
 ---
 
 ## 7. Estado por fase do pedido
@@ -435,7 +453,7 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 | Fase do pedido | Feito (0.701–0.702) | Por fazer |
 |---|---|---|
 | **1 Infraestrutura de conhecimento** | sistemas, regras de aplicação (condições), reconhecimento de encontros, pormenores-modelo paramétricos (dados), especificações associadas, ficheiro do arquiteto | biblioteca de materiais própria (usa-se o catálogo existente); editor visual da biblioteca |
-| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705); escadas, guardas e rampas (0.708) | caixilharia interior como pormenor; patamares, chegada da escada e escadas em L/U/caracol além do primeiro lanço; base de duche e drenagem do caixilho em esquema |
+| **2 Pormenorização arquitetónica** | lista, registo, índice e estados dos pormenores de paredes, janelas, portas, coberturas, zonas húmidas; **o desenho de cada pormenor** cortado do modelo (camadas com tramas, etiquetas, cadeia de espessuras, notas, folhas próprias — 0.702); componentes em esquema e chamadas nas plantas e cortes (0.703); chamadas nos alçados e índice como folha (0.704); pavimentos, revestimentos e tetos falsos (0.705); escadas, guardas e rampas (0.708); patamar e chegada da escada (0.712) | caixilharia interior como pormenor; escada de caracol; chamadas dos pormenores verticais de escadas, guardas e rampas; base de duche e drenagem do caixilho em esquema |
 | **3 Documentação escrita** | memória descritiva e justificativa, campos dinâmicos, parágrafos do projetista, versões, emissão, DOCX/ODT/HTML/PDF; caderno de encargos com especificações por artigo, medições do modelo, pormenores e mapas ligados (0.706); reboco, betão e rodapés medidos (0.711) | vigas e sapatas (o modelo não as lê ainda na documentação); editor de documentos na janela |
 | **4 Coordenação documental** | auditoria (desatualizado, contradições, em falta), atualização incremental das versões, controlo de versões, pormenores desatualizados | referências cruzadas pormenor ↔ planta (chamadas, 0.703–0.704), pormenor ↔ caderno de encargos (0.707), mapa de vãos (0.709) e pormenor ↔ memória descritiva (0.710) feitas; ligação ao AutoDimension / AutoAnnotation / AutoLayout |
 | **5 Pormenorização especializada** | — (encontros novo–existente e LSF / Wood frame reconhecidos) | estrutura, instalações, fachadas especiais, industrializados, piscinas, reabilitação, sequências |
@@ -486,6 +504,10 @@ emitido e exportado pelos mesmos comandos da memória descritiva (`doc.spec.gene
 - `tests/test_techdoc_book.py` (+2, 0.707): a nota do pormenor e a coluna do índice antes do caderno (códigos) e
   depois (artigos), «—» e nenhuma nota quando nenhum artigo lista o pormenor, `doc.details.index` com os artigos;
   os números são os mesmos do caderno.
+- `tests/test_techdoc_landings.py` (8, 0.712): patamar e chegada encontrados (onde, a direção, a profundidade,
+  dois iguais = um pormenor, a laje de chegada, nenhum na escada reta nem sem laje); a biblioteca (códigos
+  únicos); recorte sem picos; numa casa: lanços e patamar lidos, os modelos na lista, desenhados com 100 /
+  17,4 / 28 e os esquemas, no artigo «Escadas».
 - `tests/test_techdoc_quantities.py` (7, 0.711): o betão de um elemento pelas camadas; as faces rebocadas; o
   betão das lajes, do pilar redondo (π r² × altura) e da parede de betão, sem o pilar de aço; o reboco das duas
   faces e não na parede de betão; os rodapés pelo seu comprimento; nada «por medir» na casa; desatualizado com

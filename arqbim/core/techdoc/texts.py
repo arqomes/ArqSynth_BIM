@@ -24,6 +24,8 @@ STRINGS = {
     "techdoc.kind.wall_finish": ("Revestimento de parede", "Wall finish"),
     "techdoc.kind.false_ceiling": ("Teto falso", "False ceiling"),
     "techdoc.kind.stair_flight": ("Escada", "Stair"),
+    "techdoc.kind.stair_landing": ("Patamar de escada", "Stair landing"),
+    "techdoc.kind.stair_arrival": ("Chegada da escada", "Stair arrival"),
     "techdoc.kind.railing": ("Guarda", "Guard"),
     "techdoc.kind.ramp": ("Rampa", "Ramp"),
     "techdoc.level.resumida": ("descrição resumida", "summary description"),

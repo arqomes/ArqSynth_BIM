@@ -447,6 +447,42 @@ TEMPLATES = {d.key: d for d in (
                    ("Revestimento do cobertor e do espelho, e o focinho.",
                     "Arranque e chegada da escada (projeto de estruturas).",
                     "Guardas e corrimãos: ver o pormenor da guarda."), ("escadas",), ("05",)),
+    # (0.712) the landing and the arrival — the same stair, cut where its flights end
+    DetailTemplate("escada_patamar", "DET-ARQ-ESC-PT", "Escada — chegada ao patamar", "Stair — at its landing",
+                   "escadas", "Corte vertical pelo eixo do lanço que chega ao patamar: os últimos degraus, o patamar "
+                   "e a sua laje tal como estão no modelo (o patamar e os lanços são uma só laje).",
+                   ("stair_landing",), "vertical", None, (
+                       Param("riser", "number", "model", "Altura do espelho"),
+                       Param("going", "number", "model", "Cobertor"),
+                       Param("waist", "number", "model", "Espessura da laje da escada"),
+                       Param("width", "number", "model", "Profundidade do patamar"),
+                       Param("tread_finish", "material", "user", "Revestimento dos degraus e do patamar")),
+                   (RuleComponent("revestimento_degraus", "Revestimento dos degraus e do patamar",
+                                  "Tread, riser and landing finish", "Material, espessura e focinho por definir."),
+                    RuleComponent("focinho", "Focinho antiderrapante", "Non-slip nosing",
+                                  "Só se exigido pelo revestimento escolhido ou pelas regras aplicáveis ao projeto.")),
+                   (20, 10),
+                   ("Revestimento do cobertor, do espelho e do patamar, e o focinho.",
+                    "Laje do patamar e dos lanços segundo o projeto de estruturas.",
+                    "Profundidade do patamar segundo as regras aplicáveis ao projeto."), ("escadas",), ("05",)),
+    DetailTemplate("escada_chegada", "DET-ARQ-ESC-CH", "Escada — chegada ao piso", "Stair — arrival at the floor",
+                   "escadas", "Corte vertical pelo eixo do último lanço: os últimos degraus e o apoio da escada na "
+                   "laje do piso a que chega, tal como estão no modelo.", ("stair_arrival",), "vertical", None, (
+                       Param("riser", "number", "model", "Altura do espelho"),
+                       Param("going", "number", "model", "Cobertor"),
+                       Param("waist", "number", "model", "Espessura da laje da escada"),
+                       Param("slab", "number", "model", "Espessura da laje do piso"),
+                       Param("tread_finish", "material", "user", "Revestimento dos degraus")),
+                   (RuleComponent("revestimento_degraus", "Revestimento dos degraus (cobertor e espelho)",
+                                  "Tread and riser finish", "Material, espessura e focinho por definir."),
+                    RuleComponent("apoio_chegada", "Apoio da escada na laje do piso", "Stair top on the floor slab",
+                                  "Solução segundo o projeto de estruturas."),
+                    RuleComponent("remate_chegada", "Remate do último degrau com o pavimento do piso",
+                                  "Last step meeting the floor finish", "Junta e remate por definir.")),
+                   (20, 10),
+                   ("Revestimento do cobertor e do espelho, e o remate com o pavimento.",
+                    "Apoio e ligação à laje (projeto de estruturas).",
+                    "Guardas e corrimãos: ver o pormenor da guarda."), ("escadas",), ("05",)),
     DetailTemplate("guarda", "DET-ARQ-GUA", "Guarda — altura e fixação ao suporte", "Guard — height and fixing",
                    "guardas", "Corte vertical transversal à guarda: os seus elementos tal como estão no modelo, a sua "
                    "altura e a fixação ao suporte (laje, escada ou rampa).", ("railing",), "vertical", None, (

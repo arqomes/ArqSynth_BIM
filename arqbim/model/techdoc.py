@@ -311,18 +311,30 @@ def _stairs(doc):
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
         n, h = core_stairs.risers(rise)
-        if kind == "stair" and form != "spiral":        # (its first flight, in its own frame)
-            first = next((pc for pc in core_stairs.layout(form, rise, width, going, p["turn"]) if pc[0] == "flight"),
-                         None)
-            if first is not None:
-                _k, (ox, oy), (dx, dy), n, h, z0 = first
-                world = m @ np.array((ox, oy, z0, 1.0))
-                foot = tuple(float(c) for c in world[:3])
-                way = m[:3, :3] @ np.array((dx, dy, 0.0))
-                size = float(np.linalg.norm(way[:2])) or 1.0
-                d = (float(way[0] / size), float(way[1] / size))
+        flights, landings = (), ()
+
+        def world_point(x, y, z):
+            w = m @ np.array((x, y, z, 1.0))
+            return tuple(float(c) for c in w[:3])
+
+        def world_way(dx, dy):
+            way = m[:3, :3] @ np.array((dx, dy, 0.0))
+            size = float(np.linalg.norm(way[:2])) or 1.0
+            return (float(way[0] / size), float(way[1] / size))
+        if kind == "stair" and form != "spiral":        # (its flights and landings, from its own frame)
+            pieces = core_stairs.layout(form, rise, width, going, p["turn"])
+            flights = tuple((world_point(ox, oy, z0), world_way(dx, dy), int(k))
+                            for _k, (ox, oy), (dx, dy), k, _h, z0 in (pc for pc in pieces if pc[0] == "flight"))
+            landings = tuple((tuple(world_point(x, y, z)[:2] for x, y in ring), world_point(0.0, 0.0, z)[2])
+                             for _k, ring, z in (pc for pc in pieces if pc[0] == "landing"))
+            if flights:                                 # (its first flight: the stair's foot and way)
+                foot, d, n = flights[0]
+                h = next(pc[4] for pc in pieces if pc[0] == "flight")
+        elif kind == "steel_stair":
+            flights = ((tuple(float(c) for c in foot), tuple(float(c) for c in d), int(n)),)
         out.append(jn.Stair(obj.id, obj.name or "", obj.storey or "", foot, d, int(n), float(h), float(going),
-                            float(waist), float(width), form, material, kind == "steel_stair", _status(doc, obj.id)))
+                            float(waist), float(width), form, material, kind == "steel_stair", _status(doc, obj.id),
+                            flights, landings))
     return out
 
 
