@@ -289,11 +289,20 @@ _VIS_ORDER = {"type": "string", "enum": ["code", "storey", "room", "material", "
                          "type": ("Por descrição", "By description")}}
 
 
+def _vis_model():
+    """(0.720) The fichas' model (pedido §15): the twelve given — «» lays the ficha out as before."""
+    from ..visual import models as vm
+    return {"type": "string", "enum": [""] + list(vm.BUILTIN), "default": "", "title": ("Modelo da ficha", "Ficha model"),
+            "labels": dict({"": ("Como até agora (vistas e tabela)", "As before (views and table)")},
+                           **{k: tuple(m["name"]) for k, m in vm.BUILTIN.items()})}
+
+
 def _vis_map(key, names, about, purpose, inputs=None, composition="fichas"):
     params = {"category": {"$input": "category"}, "purpose": purpose, "paper": {"$input": "paper"},
-              "composition": {"$input": "composition"}, "order": {"$input": "order"}}
+              "composition": {"$input": "composition"}, "order": {"$input": "order"}, "model": {"$input": "model"}}
     return (key, names, about, "visual", dict({"category": _VIS_CATEGORY, "where": _VIS_WHERE, "paper": _VIS_PAPER,
-                                               "composition": _vis_composition(composition), "order": _VIS_ORDER},
+                                               "composition": _vis_composition(composition), "order": _VIS_ORDER,
+                                               "model": _vis_model()},
                                               **(inputs or {})),
             _vis_where(key, "doc.visual.map", params))
 

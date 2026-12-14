@@ -30,7 +30,9 @@ _MAP = dict(_QUERY, purpose={"type": "string", "enum": sorted(fl.PURPOSES), "def
             # (0.718) the collective part: the table and fichas, the table with pictures and fichas, a catalogue grid
             composition={"type": "string", "enum": ["fichas", "table_images", "grid"], "default": "fichas"},
             order={"type": "string", "enum": ["code", "category", "type", "material", "storey", "room"],
-                   "default": "code"})
+                   "default": "code"},
+            # (0.720) the fichas' model (§15): a given one's key (core/visual/models.BUILTIN) or the office's
+            model={"type": "string", "maxLength": 60, "default": ""})
 _KEY = {"type": "string", "maxLength": 80, "default": ""}
 
 
@@ -69,7 +71,7 @@ def _spec(p, elements=None):
             "level": p.get("level"), "query": query, "paper": p.get("paper"), "template": p.get("template"),
             "portrait": p.get("portrait"), "by_instance": p.get("by_instance"), "tolerance": p.get("tolerance"),
             "prefix_scope": p.get("prefix_scope"), "block": p.get("block"), "name": p.get("name"),
-            "composition": p.get("composition"), "order": p.get("order")}
+            "composition": p.get("composition"), "order": p.get("order"), "model": p.get("model") or ""}
 
 
 def _made_lines(doc, made):
@@ -99,6 +101,11 @@ def _map(doc, p, context):
     spec = _spec(p)
     if not vs.find(doc, spec["query"]):
         raise CommandError("precondition", t("vis.err.none"))
+    if spec["model"]:
+        clean = vs.clean_spec(spec)
+        kept = (vs.state(doc)["maps"].get(vs.map_key(clean["category"], clean["purpose"], clean["name"])) or {})
+        if vs.ficha_model(spec["model"], kept.get("model")) is None:
+            raise CommandError("invalid_params", t("vis.err.model", model=spec["model"]))
     made = vs.make(doc, spec)
     return dict(made, words=t("vis.data.map", title=made["title"], n=len(made["groups"]), k=len(made["sheets"])),
                 lines=_made_lines(doc, made))
@@ -257,7 +264,8 @@ def _set(doc, p, context):
         return {"words": t("vis.data.front"), "lines": []}
     if p.get("code") and p.get("values"):
         values = p["values"]
-        bad = [k for k in values if k not in fl.MANUAL or not isinstance(values[k], str) or len(values[k]) > 400]
+        bad = [k for k in values if (k not in fl.MANUAL and not vs.custom_key(k)) or not isinstance(values[k], str)
+               or len(values[k]) > 400]
         if bad:
             raise CommandError("invalid_params", "values: " + bad[0])
         vs.set_manuals(doc, p["code"], values)

@@ -6086,7 +6086,11 @@ class MainWindow(QtWidgets.QMainWindow):
                  if k in piece.values}
         typed = (st.get("manual") or {}).get(code) or {}
         title = vs.text_of("description", piece.values.get("description"))
-        dialog = CompleteCardDialog(self if isinstance(self, QtWidgets.QWidget) else None, code, title, given, typed)
+        from ..core.visual import models as vm        # (0.720) the fields of its maps' models' own
+        extra = list(dict.fromkeys(label for key, _c, _u in vs.where(self.doc, members[0]) if key
+                                   for label in vm.custom_fields(st["maps"].get(key, {}).get("model"))))
+        dialog = CompleteCardDialog(self if isinstance(self, QtWidgets.QWidget) else None, code, title, given, typed,
+                                    extra)
         if answer is not None:
             for key, text in answer.items():
                 dialog.set_value(key, text)
@@ -11446,7 +11450,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return t("sheet.plan", name=storey_name(ref))
         if kind == "elevation":
             return t("tree.elevation_title", side=t("tree.elevation." + ref))
-        if kind in ("visual_view", "visual_card", "visual_summary", "visual_gallery"):  # (0.713: AutoVisualSchedule)
+        if kind in ("visual_view", "visual_card", "visual_summary", "visual_gallery",  # (0.713: AutoVisualSchedule)
+                    "visual_model"):
             from ..model import visual_schedule
             return visual_schedule.label(doc, kind, ref)
         if kind == "detail":                                           # (a detail view, 0.133)

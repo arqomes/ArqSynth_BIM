@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.720.0 — 2026-12-14
+
+- **Modelos de ficha.** Ao gerar um mapa visual escolhe-se o «Modelo da ficha».
+  - Há doze, os que o pedido nomeia: catálogo comercial, apresentação ao cliente, consulta de preços, mapas de
+    carpintarias, de serralharias, de bancadas e de vãos, ficha técnica, ficha de fabrico, ficha de instalação, mapa
+    de manutenção e mapa personalizado.
+  - Cada modelo arruma a folha à sua maneira:
+    - um cabeçalho com o lugar do logótipo, o título e o código num hexágono;
+    - as vistas, cada uma na sua caixa e na maior escala que lá cabe;
+    - a tabela, no nível que o modelo pede;
+    - as observações, as revisões e as assinaturas (Desenhou, Verificou, Aprovou);
+    - na consulta de preços, as caixas «Preço unitário», «Prazo de entrega» e «Validade da proposta».
+- **Textos que se preenchem sozinhos.** Por exemplo «Ficha de fabrico — {code} {description}» fica «Ficha de fabrico —
+  BC-001 Bancada retangular», com os valores reais da peça.
+- **Campos próprios de um modelo** (por exemplo «Prazo de entrega»): preenchem-se à mão em «Completar ficha visual…» ou
+  ficam em branco para preencher no papel.
+- **Logótipo:** é a imagem do carimbo da empresa. Enquanto não houver nenhuma, a ficha mostra o seu lugar,
+  «[logótipo]».
+- **Modelos do gabinete:** ficam na pasta da suite e servem em todos os projetos. Cada mapa guarda uma cópia do seu
+  modelo, por isso a ficha não muda noutro computador.
+- **Corrigido:** dois mapas com a mesma finalidade e nomes diferentes já não partilham as mesmas fichas.
+
 ## 0.719.0 — 2026-12-14
 
 - **Janela «Completar ficha visual…».** Abre de duas maneiras:

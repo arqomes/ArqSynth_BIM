@@ -34,7 +34,8 @@ KIND_VIEW = "visual_view"           # a sheet view: ref «<map>|<code>|<view>»
 KIND_CARD = "visual_card"           # a sheet view: a ficha's table — ref «<map>|<code>»
 KIND_SUMMARY = "visual_summary"     # a sheet view: a map's collective table — ref «<map>|<page>»
 KIND_GALLERY = "visual_gallery"     # (0.718) a sheet view: the map's pieces with their pictures — «<map>|<page>|<mode>»
-KINDS = (KIND_VIEW, KIND_CARD, KIND_SUMMARY, KIND_GALLERY)
+KIND_MODEL = "visual_model"         # (0.720) a sheet view: what a ficha's model writes round its views — «<map>|<code>»
+KINDS = (KIND_VIEW, KIND_CARD, KIND_SUMMARY, KIND_GALLERY, KIND_MODEL)
 SEP = "|"
 # what is never a component of a map: the building's own fabric and the spatial structure
 SKIP = ("IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcSpace", "IfcOpeningElement", "IfcSite",
@@ -965,7 +966,9 @@ def clean_spec(spec):
            "name": spec.get("name") or "",
            # (0.718) how its collective part is laid out (§18) and in what order
            "composition": spec.get("composition") if spec.get("composition") in COMPOSITIONS else "fichas",
-           "order": spec.get("order") if spec.get("order") in ORDERS else "code"}
+           "order": spec.get("order") if spec.get("order") in ORDERS else "code",
+           # (0.720) its fichas' model (§15): a given one's key, one of the office's, «» as before
+           "model": str(spec.get("model") or "")}
     if out["query"].get("category") is None and out["category"]:
         out["query"]["category"] = out["category"]
     return out
@@ -1057,11 +1060,12 @@ def make(doc, spec, key=None):
         cols, rows = per_page(spec, mode)
         per = cols * rows
     pages = max(1, math.ceil(len(groups) / per))
+    model = ficha_model(spec["model"], old.get("model"))     # (0.720) its fichas' model, kept with the map
     new_map = dict(old, spec=spec, title=title, groups={g["code"]: {"members": g["members"],
                                                                      "signature": g["signature"],
                                                                      "fingerprint": g["fingerprint"],
                                                                      "facts": g["facts"]} for g in groups},
-                   pages=pages, made=datetime.date.today().isoformat())
+                   pages=pages, made=datetime.date.today().isoformat(), model=model)
     after["maps"][key] = new_map
     write_state(doc, after, t("vis.undo.map"))
     out = {"key": key, "title": title, "groups": [g["code"] for g in groups], "sheets": [], "updated": [],
@@ -1074,11 +1078,17 @@ def make(doc, spec, key=None):
             views = [Placed(KIND_GALLERY, ref(key, page, mode), GALLERY_SCALE)]
         wanted.append((summary_name(title, page, pages), views, ""))
     for g in (ordered(groups, spec["order"]) if composition != "grid" else ()):   # (a compact catalogue: no fichas)
-        views = [Placed(KIND_VIEW, ref(key, g["code"], v), location_scale(g) if v == "location" else None)
-                 for v in views_of(spec, g["components"][0].category, spec["level"])]
-        views.append(Placed(KIND_CARD, ref(key, g["code"])))
+        if model:
+            views = model_views(key, g, model)
+        else:
+            views = [Placed(KIND_VIEW, ref(key, g["code"], v), location_scale(g) if v == "location" else None)
+                     for v in views_of(spec, g["components"][0].category, spec["level"])]
+            views.append(Placed(KIND_CARD, ref(key, g["code"])))
         wanted.append((sheet_name(key, g["code"], g["values"], spec["purpose"]), views, g["code"]))
     mine_before = dict(old.get("sheets") or {})
+    # (0.720) another map's sheets are never taken as this one's for their name (two maps of one purpose: before, the
+    # second took the first's fichas over)
+    others_uids = {u for k, e in (st.get("maps") or {}).items() if k != key for u in (e.get("sheets") or {}).values()}
 
     def change(d):
         kept_uids = {}
@@ -1087,18 +1097,18 @@ def make(doc, spec, key=None):
             uid = mine_before.get(code) if code else mine_before.get(slot)
             sheet = next((s for s in d.sheets if s.uid == uid), None) if uid else None
             if sheet is None:
-                sheet = next((s for s in d.sheets if s.name == name), None)
+                sheet = next((s for s in d.sheets if s.name == name and s.uid not in others_uids), None)
             if sheet is None:
                 sheet = Sheet(name, spec["paper"], list(views), template=spec["template"],
                               portrait=spec["portrait"], sets=[title])
                 d.sheets.append(sheet)
                 out["sheets"].append(name)
             else:
-                if [(v.kind, v.ref) for v in sheet.views if v.kind in KINDS] != [(v.kind, v.ref) for v in views] or \
-                        sheet.name != name:
+                if [(v.kind, v.ref, v.box) for v in sheet.views if v.kind in KINDS] != \
+                        [(v.kind, v.ref, v.box) for v in views] or sheet.name != name:
                     others = [v for v in sheet.views if v.kind not in KINDS]
-                    placed = {(v.kind, v.ref): v for v in sheet.views}
-                    sheet.views = [placed.get((v.kind, v.ref), v) for v in views] + others
+                    placed = {(v.kind, v.ref, v.box): v for v in sheet.views}     # (0.720: another model: anew)
+                    sheet.views = [placed.get((v.kind, v.ref, v.box), v) for v in views] + others
                     sheet.name = name
                     out["updated"].append(name)
                 if title not in sheet.sets:
@@ -1671,8 +1681,16 @@ def card_drawing(doc, ref_text, title):
         return None
     spec = entry.get("spec") or {}
     level = int(spec.get("level") or 3)
+    table = next((b for b in (entry.get("model") or {}).get("blocks") or () if b.get("kind") == "table"), None)
+    if table is not None and table.get("level"):        # (0.720) the level its model's table shows
+        level = int(table["level"])
     rows, notes = card_rows(g, level, spec.get("purpose") or DEFAULT_PURPOSE, state(doc).get("notes") or (),
                             bool(entry.get("issued")))
+    if table is not None and table.get("fields"):       # (0.720) only the fields its model names
+        wanted = {t("vis.field." + k) for k in table["fields"]}
+        rows = [r for r in rows if r[0] in wanted]
+    if table is not None and any(b.get("kind") == "notes" for b in entry["model"]["blocks"]):
+        notes = []                                      # (0.720: written in the model's own box)
     header = [t("vis.col.field"), t("vis.col.value")] + ([t("vis.col.origin")] if level >= 2 else [])
     body = []
     for a, b, c in rows:                                # (0.717) a long value (a cut list) on several lines
@@ -1927,6 +1945,222 @@ def gallery_drawing(doc, ref_text, title):
     return drawing
 
 
+# ---------------------------------------------------------------- (0.720) the fichas' models (§15)
+
+def ficha_model(key, kept=None):
+    """The model a map's fichas take (core/visual/models: a given one or the office's), None for «»."""
+    from . import visual_models
+    return visual_models.get(key, kept)
+
+
+def _model_view(view, own):
+    """The view a model's box asks for, as the piece's category has it: a door's front from its design (0.715), a steel
+    piece's from its shop drawing (0.717), its side left out then; None — not one it has."""
+    if view == "front" and "joinery" in own:
+        return "joinery"
+    if view == "front" and "shop" in own:
+        return "shop"
+    if view == "side" and "shop" in own:
+        return None
+    if view == "iso" and "iso" not in own and "image" in own:
+        return "image"
+    return view if view in own or view == "side" else None
+
+
+def model_views(key, g, model):
+    """A ficha's sheet views as its model lays them out: each view in its box, the table in its, the model's texts
+    and frames over the whole sheet."""
+    from .sheets import Placed
+    own = cats.get(g["components"][0].category).views
+    out, seen = [], set()
+    for b in model["blocks"]:
+        if b["kind"] == "view":
+            v = _model_view(b.get("view"), own)
+            if v is None or v in seen:
+                continue
+            seen.add(v)
+            out.append(Placed(KIND_VIEW, ref(key, g["code"], v), location_scale(g) if v == "location" else None,
+                              box=tuple(b["box"])))
+        elif b["kind"] == "table" and not any(p.kind == KIND_CARD for p in out):
+            out.append(Placed(KIND_CARD, ref(key, g["code"]), box=tuple(b["box"])))
+    out.append(Placed(KIND_MODEL, ref(key, g["code"]), GALLERY_SCALE, box=(0.0, 0.0, 1.0, 1.0)))
+    return out
+
+
+def model_values(doc, entry, g):
+    """{name: text} a model's texts may name: the ficha's fields as the map shows them, its code, how many, the
+    project, the map, today, its level and purpose, the sheet's name — and (custom.<label>) the fields of its own."""
+    spec = entry.get("spec") or {}
+    out = {k: text_of(k, v) for k, v in g["values"].items() if v is not None and v.known and v.origin != "na"}
+    out.update(code=g["code"], quantity=str(len(g["members"])), map=entry.get("title") or "",
+               project=str(doc.title_block.get("project") or "") or (
+                   os.path.splitext(os.path.basename(doc.path))[0] if getattr(doc, "path", "") else ""),
+               date=datetime.date.today().strftime("%d/%m/%Y"),
+               level=t("vis.level.{}".format(int(spec.get("level") or 3))),
+               purpose=t("vis.purpose." + (spec.get("purpose") or DEFAULT_PURPOSE)))
+    for k, v in ((state(doc).get("manual") or {}).get(g["code"]) or {}).items():
+        if k.startswith("custom."):
+            out[k] = v
+    return out
+
+
+def _logo():
+    """The office's logo: the first picture of the company's title block (its folder), else None."""
+    try:
+        from . import company_title_block
+        company = company_title_block.load()
+    except Exception:                                   # (no suite folder: none)
+        return None
+    for item in (company or {}).get("items") or ():
+        if item.get("kind") == "image" and item.get("path") and os.path.isfile(item["path"]):
+            return item["path"]
+    return None
+
+
+def _picture_size(path):
+    from PySide6 import QtGui
+    reader = QtGui.QImageReader(path)
+    size = reader.size()
+    return (size.width(), size.height()) if size.isValid() and size.width() > 0 else None
+
+
+def model_drawing(doc, ref_text, title):
+    """(0.720) What a ficha's model writes round its views (KIND_MODEL «map|code»), in paper millimetres over the sheet's
+    drawing area: texts with their dynamic fields filled in, a field with its label, the logo, pictures, lines and
+    frames, the observations, the map's revisions, signatures, the origins' legend, the code's symbol, the fields of
+    its own."""
+    from .drawings import Drawing
+    from .rebar_drawings import _text
+    from . import sheets as sheets_model
+    from ..core.visual import models as vm
+    key, code = (parse(ref_text) + ["", ""])[:2]
+    entry = state(doc)["maps"].get(key)
+    model = (entry or {}).get("model")
+    g = _group(doc, key, code) if entry is not None else None
+    if not model or g is None:
+        return None
+    spec = entry.get("spec") or {}
+    uid = (entry.get("sheets") or {}).get(code)
+    sheet = next((s for s in doc.sheets if s.uid == uid), None)
+    if sheet is not None:
+        _l, _t, aw, ah = sheets_model.view_area(sheet, len(doc.title_block.get(sheets_model.EXTRA_KEY) or ()))
+    else:
+        _l, _t, aw, ah = sheets_model.drawing_area(spec.get("paper") or "A3", spec.get("template") or "full",
+                                                   bool(spec.get("portrait")))
+    values = model_values(doc, entry, g)
+    lines, ann, images = [], [], []
+
+    def m(x, y):                                        # (mm from the area's top left → the drawing's metres)
+        return (_m(x), -_m(y))
+
+    def frame(x0, y0, x1, y1):
+        a = [m(x0, y0), m(x1, y0), m(x1, y1), m(x0, y1)]
+        lines.extend([(a[k], a[(k + 1) % 4]) for k in range(4)])
+
+    def write(x, y, words, size, width=None, align="left"):
+        words = str(words)
+        if width is not None and align != "left":
+            free = max(0.0, width - len(words) * 0.55 * size)
+            x += free / 2 if align == "centre" else free
+        ann.append(_text(m(x, y), words, size))
+
+    def lines_of(words, width, size):
+        return _wrapped(words, max(6, int(width / (0.55 * size))))
+
+    def picture(path, x, y, w, h):
+        size = _picture_size(path)
+        if size is None:
+            return
+        iw, ih = _fit(w, h, size[0], size[1])
+        cx, cy = x + (w - iw) / 2, y + (h - ih) / 2
+        images.append((np.array((m(cx, cy + ih), m(cx + iw, cy + ih), m(cx + iw, cy), m(cx, cy))), path, 1.0))
+
+    for b in model["blocks"]:
+        x, y, w, h = b["box"][0] * aw, b["box"][1] * ah, b["box"][2] * aw, b["box"][3] * ah
+        kind = b["kind"]
+        size = float(b.get("size") or (3.5 if kind == "text" else 2.5))
+        if kind in ("view", "table"):
+            continue
+        if kind == "line":
+            lines.append((m(x, y), m(x + w, y + h)))
+        elif kind == "rect":
+            frame(x, y, x + w, y + h)
+        elif kind == "text":
+            for k, part in enumerate(lines_of(vm.filled(b.get("text"), values), w, size)):
+                if (k + 1) * size * 1.5 > h + size:
+                    break
+                write(x, y + size * (1.15 + 1.5 * k), part, size, w, b.get("align") or "left")
+        elif kind == "field":
+            write(x, y + 2.5, t("vis.field." + str(b.get("field", ""))), 2.2)
+            text = values.get(b.get("field"), t("vis.complete.undefined"))
+            for k, part in enumerate(lines_of(text, w, size)[:2]):
+                write(x, y + 3.0 + size * (1.2 + 1.4 * k), part, size)
+        elif kind == "logo":
+            path = b.get("path") or _logo()
+            if path:
+                picture(path, x, y, w, h)
+            else:                                       # (the office's logo still to be given: its place)
+                frame(x, y, x + w, y + h)
+                write(x + 1.5, y + h / 2 + 1.0, t("vis.model.logo"), 2.5)
+        elif kind == "image":
+            if b.get("path") and os.path.isfile(b["path"]):
+                picture(b["path"], x, y, w, h)
+        elif kind == "symbol":                          # (the code in a hexagon: its tag on the drawings)
+            r = min(w, h) / 2 * 0.9
+            cx, cy = x + w / 2, y + h / 2
+            pts = [(cx + r * math.cos(math.radians(30 + 60 * k)), cy + r * math.sin(math.radians(30 + 60 * k)))
+                   for k in range(6)]
+            lines.extend([(m(*pts[k]), m(*pts[(k + 1) % 6])) for k in range(6)])
+            s = min(4.5, r * 2 / max(3, len(code)) / 0.6)
+            write(cx - len(code) * 0.55 * s / 2, cy + s * 0.45, code, s)
+        elif kind == "notes":
+            frame(x, y, x + w, y + h)
+            write(x + 1.5, y + 4.0, t("vis.col.notes"), 2.5)
+            _rows, notes = card_rows(g, int(spec.get("level") or 3), spec.get("purpose") or DEFAULT_PURPOSE,
+                                     state(doc).get("notes") or (), bool(entry.get("issued")))
+            ready = t("vis.not_ready", fields="").split("{")[0][:12]
+            notes = [n for n in notes if n.startswith(ready)] + [n for n in notes if not n.startswith(ready)]
+            row = 0                                     # (what keeps it from fabrication first: the box may be full)
+            for note in notes:
+                for part in lines_of(note, w - 3.0, 2.3):
+                    if 8.0 + row * 3.4 > h - 1.0:
+                        break
+                    write(x + 1.5, y + 8.0 + row * 3.4, part, 2.3)
+                    row += 1
+        elif kind == "revisions":
+            frame(x, y, x + w, y + h)
+            write(x + 1.5, y + 4.0, t("vis.model.revisions"), 2.5)
+            for k, r in enumerate((entry.get("issued") or [])[-max(1, int((h - 6.0) // 3.6)):]):
+                write(x + 1.5, y + 8.0 + k * 3.6, "{}  {}  {}".format(r.get("rev", ""), r.get("date", ""),
+                                                                       r.get("text", "")), 2.3)
+        elif kind == "signatures":
+            roles = b.get("roles") or [t("vis.model.sign")]
+            cw = w / len(roles)
+            for k, role in enumerate(roles):
+                x0 = x + k * cw
+                frame(x0, y, x0 + cw, y + h)
+                write(x0 + 1.5, y + 4.0, role, 2.5)
+                lines.append((m(x0 + 3.0, y + h - 3.0), m(x0 + cw - 3.0, y + h - 3.0)))
+        elif kind == "legend":
+            write(x, y + 3.0, t("vis.model.legend"), 2.3)
+            for k, part in enumerate(lines_of(t("vis.model.legend_text"), w, 2.1)[:3]):
+                write(x, y + 6.5 + k * 3.0, part, 2.1)
+        elif kind == "custom":
+            label_text = str(b.get("label") or "")
+            frame(x, y, x + w, y + h)
+            write(x + 1.5, y + 3.5, label_text, 2.3)
+            own = values.get("custom." + label_text)
+            if own:
+                write(x + 1.5, y + h - 2.0, _clip(own, w - 3.0, 3.0), 3.0)
+    drawing = Drawing(title)
+    drawing.lines = np.array(lines, dtype=float).reshape(-1, 2, 2)
+    drawing.annotations = ann
+    drawing.images = images
+    drawing.frame = (0.0, -_m(ah), _m(aw), 0.0)
+    drawing.unscaled = True
+    return drawing
+
+
 def label(doc, kind, ref_text):
     """A view's name on its sheet."""
     parts = parse(ref_text)
@@ -1937,6 +2171,8 @@ def label(doc, kind, ref_text):
     if kind in (KIND_SUMMARY, KIND_GALLERY):
         entry = state(doc)["maps"].get(parts[0]) if parts else None
         return entry.get("title") if entry else ref_text
+    if kind == KIND_MODEL:                              # (0.720: no name under a model's texts)
+        return ""
     return ref_text
 
 
@@ -1949,6 +2185,8 @@ def of_view(doc, kind, ref_text, title):
         return summary_drawing(doc, ref_text, title)
     if kind == KIND_GALLERY:
         return gallery_drawing(doc, ref_text, title)
+    if kind == KIND_MODEL:
+        return model_drawing(doc, ref_text, title)
     return None
 
 
@@ -2037,10 +2275,15 @@ def set_manual(doc, code, field_key, text):
     return set_manuals(doc, code, {field_key: text})
 
 
+def custom_key(key):
+    """(0.720) A field of a ficha model's own («custom.<its label>»: «custom.Prazo de entrega»)."""
+    return isinstance(key, str) and key.startswith("custom.") and 0 < len(key) - 7 <= 60
+
+
 def set_manuals(doc, code, values):
     """(0.719) Values of a component entered by hand (§6), kept by its code — {field: text}, «» takes one away: the
     «Completar ficha» window's fields in one undo step."""
-    bad = [k for k in values if k not in fl.MANUAL]
+    bad = [k for k in values if k not in fl.MANUAL and not custom_key(k)]
     if bad:
         raise ValueError(bad[0])
     st = state(doc)

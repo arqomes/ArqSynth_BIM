@@ -1493,7 +1493,8 @@ def of_view(doc, kind, ref, title):
     if str(kind).startswith("finish_room:"):                        # (0.699: a room's finishes table)
         from .finish_elevations import room_table
         return room_table(doc, kind.split(":", 1)[1], title or None)
-    if kind in ("visual_view", "visual_card", "visual_summary", "visual_gallery"):   # (0.713: AutoVisualSchedule's)
+    if kind in ("visual_view", "visual_card", "visual_summary", "visual_gallery",    # (0.713: AutoVisualSchedule's)
+                "visual_model"):
         from . import visual_schedule
         return visual_schedule.of_view(doc, kind, ref, title)
     if kind == "openings":                                          # (the project's mapa de vãos, 0.293)

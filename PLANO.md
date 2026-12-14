@@ -2219,8 +2219,9 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    tipo); ~~mobiliário~~ (0.716.0: nome, dimensões nominais e partes por material de cada peça); ~~serralharias~~
    (0.717.0: guardas e corrimãos pelo tipo e caminho, com lista de corte; estrutura metálica pelas marcas do aço, com
    o desenho de fabrico da marca); ~~composições do mapa~~ (0.718.0: tabela com imagens, catálogo em grelha,
-   ordenação); ~~janela «Completar ficha»~~ (0.719.0: botão direito e folha da ficha, um passo de anular); depois o
-   editor de modelos, vistas explodidas, AutoFabrication. Nada inventado: o que o modelo não tem
+   ordenação); ~~janela «Completar ficha»~~ (0.719.0: botão direito e folha da ficha, um passo de anular);
+   ~~modelos de ficha~~ (0.720.0: 12 modelos, campos dinâmicos, modelos do gabinete); depois o editor gráfico dos
+   modelos e o código QR, vistas explodidas, AutoFabrication. Nada inventado: o que o modelo não tem
    fica «[por definir]»; uma ficha de dimensões gerais nunca é dada como desenho de fabrico.
 
 ## 5. Como se trabalha cada passo

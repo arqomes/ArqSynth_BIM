@@ -40,7 +40,8 @@ KINDS = ("plan", "section", "elevation", "schedule", "detail", "3d",       # (0.
          # from their sheets once the project was saved and opened
          "finish_map", "detail_index",
          "visual_view", "visual_card", "visual_summary",    # (0.713: AutoVisualSchedule's fichas and maps)
-         "visual_gallery")                                  # (0.718: its catalogue grid, its table with pictures)
+         "visual_gallery",                                  # (0.718: its catalogue grid, its table with pictures)
+         "visual_model")                                    # (0.720: a ficha model's texts, logo, signatures…)
 KIND_PREFIXES = ("finish_room:",)              # (0.713) kinds with their reference in them
 # (0.234) the scale a kind of view takes when it has none of its own and fits the sheet so: a member's reinforcement
 # at 1:50, its section at 1:20 (their labels and dimensions spaced for it) — (0.237) the typical details at 1:20 —
@@ -53,11 +54,13 @@ USUAL_SCALES = {"rebar": 50, "rebar_cut": 20, "rebar_details": 20, "openings": 5
 class Placed:
     """A view on a sheet. kind: "plan" (ref: the storey's GlobalId), "section" (ref: its name),
     "elevation" (ref: "N", "S", "E", "W"). scale: N of 1:N, None = chosen with the layout.
-    at: its centre on the sheet (mm), None = laid out with the others."""
+    at: its centre on the sheet (mm), None = laid out with the others. (0.720) box: (x, y, w, h) fractions of the
+    sheet's drawing area (from its top left) the view is fitted to — a ficha's model — None = laid out."""
     kind: str
     ref: str
     scale: int = None
     at: tuple = None
+    box: tuple = None
 
 
 IMPORT_KINDS = ("cad", "image", "svg")     # (0.472) what a sheet takes from outside: a DWG/DXF, a picture, an SVG
@@ -605,6 +608,59 @@ def _column_layout(sheet, extents, fixed, area, frames):
     return frames
 
 
+UNLABELLED_KINDS = ("visual_model",)   # (0.720) a ficha model's texts and frames: no name nor scale under them
+
+
+def view_area(sheet, extra_rows=0):
+    """(left, top, width, height) mm of a sheet where its views go: its drawing area, (0.127) less the rows over the
+    title block — the sheet's revisions and the project's `extra_rows` own fields."""
+    left, top, width, height = drawing_area(sheet.paper, sheet.template, getattr(sheet, "portrait", False))
+    if not block_beside(sheet.size(), sheet.template):   # (in a strip, the rows are in its column)
+        rows = (len(sheet.revisions) + 1 if sheet.revisions else 0) + int(extra_rows)
+        height -= rows * REVISION_ROW
+    return left, top, width, height
+
+
+def _box_layout(sheet, extents, fixed, area, frames):
+    """(0.720) A sheet laid out by a ficha's model: each view in its box (fractions of the drawing area) — a drawing at
+    the largest of FINE_SCALES at which it fits with its label (its own scale kept: a location plan, its model's
+    texts), in the box's middle; a table at its size, from the box's top; a view moved by hand (`at`) keeps its
+    place."""
+    left, top, width, height = area
+    for k, view in enumerate(sheet.views):
+        if extents[k] is None:
+            continue
+        if view.box is None:
+            if view.at is not None:
+                scale = fixed[k] or 50
+                w, h = _size_at(extents[k], scale)
+                frames[k] = Frame(scale, tuple(view.at), w, h)
+            continue
+        bx, by, bw, bh = (left + view.box[0] * width, top + view.box[1] * height, view.box[2] * width,
+                          view.box[3] * height)
+        label = 0.0 if view.kind in UNLABELLED_KINDS else LABEL_H
+        scale = fixed[k]
+        if scale is None and extents[k][0] != "mm":
+            scale = FINE_SCALES[-1]
+            for s in FINE_SCALES:
+                w, h = _size_at(extents[k], s)
+                if w <= bw and h <= bh:
+                    scale = s
+                    break
+        w, h = _size_at(extents[k], scale or 1)
+        h -= LABEL_H - label
+        if view.at is not None:                           # (moved by hand after)
+            centre = tuple(view.at)
+        elif view.kind in UNLABELLED_KINDS:
+            centre = (bx + bw / 2, by + bh / 2)
+        elif extents[k][0] == "mm":                       # (a table: from the box's top)
+            centre = (bx + bw / 2, by + (h - label) / 2)
+        else:                                             # (a drawing: in the box's middle, its label under it)
+            centre = (bx + bw / 2, by + max(0.0, bh - h) / 2 + (h - label) / 2)
+        frames[k] = Frame(scale or 1, centre, w, h)
+    return frames
+
+
 def layout(sheet, extents, defaults=None, extra_rows=0):
     """Frames for the sheet's views. extents: per view, the (w, h) in metres of its drawing, or
     None when there is nothing to draw (that view gets no frame: None). Views with a scale keep
@@ -612,10 +668,7 @@ def layout(sheet, extents, defaults=None, extra_rows=0):
     largest usual scale at which all the views laid out fit (all of them the same, as an
     architect would). Views with a place keep it. (0.127) The rows over the title block — the
     sheet's revisions and the project's `extra_rows` own fields — are kept clear."""
-    left, top, width, height = drawing_area(sheet.paper, sheet.template, getattr(sheet, "portrait", False))
-    if not block_beside(sheet.size(), sheet.template):   # (in a strip, the rows are in its column)
-        rows = (len(sheet.revisions) + 1 if sheet.revisions else 0) + int(extra_rows)
-        height -= rows * REVISION_ROW
+    left, top, width, height = view_area(sheet, extra_rows)
     fixed = [v.scale or (defaults[k] if defaults else None) for k, v in enumerate(sheet.views)]
     for k, v in enumerate(sheet.views):              # (0.234) its kind's usual scale, when it fits the sheet so
         usual = USUAL_SCALES.get(v.kind)
@@ -624,6 +677,8 @@ def layout(sheet, extents, defaults=None, extra_rows=0):
             if w <= width and h <= height:
                 fixed[k] = usual
     frames = [None] * len(sheet.views)
+    if any(v.box is not None for v in sheet.views):              # (0.720: a ficha laid out by its model)
+        return _box_layout(sheet, extents, fixed, (left, top, width, height), frames)
     if any(v.kind in COLUMN_KINDS for v in sheet.views):         # (0.713: a ficha — its table in a column)
         return _column_layout(sheet, extents, fixed, (left, top, width, height), frames)
     free = [k for k, v in enumerate(sheet.views) if extents[k] is not None and v.at is None]
@@ -691,8 +746,10 @@ def import_from_dict(data, base_dir=None):
 
 def to_dict(sheet, base_dir=None):
     data = {"name": sheet.name, "paper": sheet.paper, "uid": sheet.uid,
-            "views": [{"kind": v.kind, "ref": v.ref, "scale": v.scale,
-                       "at": [float(c) for c in v.at] if v.at is not None else None} for v in sheet.views]}
+            "views": [dict({"kind": v.kind, "ref": v.ref, "scale": v.scale,
+                            "at": [float(c) for c in v.at] if v.at is not None else None},
+                           **({"box": [float(c) for c in v.box]} if v.box is not None else {}))   # (0.720)
+                      for v in sheet.views]}
     if sheet.imports:                                 # (0.472)
         data["imports"] = [import_to_dict(i, base_dir) for i in sheet.imports]
     if sheet.number:
@@ -717,8 +774,10 @@ def from_dict(data, base_dir=None):
                 continue
             scale = v.get("scale")
             at = v.get("at")
+            box = v.get("box")
             views.append(Placed(str(v["kind"]), str(v["ref"]), int(scale) if scale else None,
-                                (float(at[0]), float(at[1])) if at else None))
+                                (float(at[0]), float(at[1])) if at else None,
+                                tuple(float(c) for c in box) if box and len(box) == 4 else None))
         paper = data.get("paper", "A3")
         number, uid = data.get("number"), data.get("uid")
         sheet = Sheet(str(data["name"]), paper if paper in PAPERS else "A3", views,

@@ -333,6 +333,33 @@ escolhida como frente, só o total).
 - `ui/visual_complete.py` (`CompleteCardDialog`), `MainWindow.visual_complete` / `visual_code_of`,
   `SheetWindow.visual_code`.
 
+### 4.15 Modelos de ficha (0.720, §15 — primeira parte)
+
+- Um **modelo** é uma lista de blocos, cada um numa caixa da área de desenho da folha em frações (x, y, largura,
+  altura, a partir do canto de cima à esquerda): o mesmo modelo serve numa A4 e numa A3 (`core/visual/models.py`).
+- **Blocos:** vista (imagem, perspetiva, planta, alçado, alçado lateral, localização — ajustada à caixa na maior escala
+  que cabe; numa porta o alçado é o do desenho do tipo, no aço o desenho de fabrico), tabela (o nível que o modelo
+  pede, ou só os campos que nomeia), texto com **campos dinâmicos** (`{code}`, `{description}`, `{material}`,
+  `{sizes}`… — os valores reais que o mapa lê; `{project}`, `{map}`, `{date}`, `{quantity}`, `{level}`, `{purpose}`),
+  campo com o seu nome, logótipo (a primeira imagem do carimbo da empresa; sem ela, o lugar marcado «[logótipo]»),
+  imagem, linha, retângulo, observações (o «não está pronto para fabrico» primeiro), revisões do mapa, assinaturas,
+  legenda da origem dos valores, símbolo do código (hexágono), **campos próprios** (rótulo + caixa; preenchidos à mão
+  em «Completar ficha» — `custom.<rótulo>` — ou em branco para preencher no papel).
+- **Os 12 modelos do pedido:** catálogo comercial, apresentação ao cliente, consulta de preços (preço unitário, prazo
+  de entrega, validade da proposta), mapas de carpintarias, serralharias, bancadas e vãos, ficha técnica, ficha de
+  fabrico (4 vistas, revisões, Desenhou/Verificou/Aprovou), ficha de instalação (Instalado por/Data), mapa de
+  manutenção (periodicidade, operações, responsável), mapa personalizado.
+- **Escolha:** parâmetro `model` do mapa e «Modelo da ficha» nas automações dos mapas visuais; «» = a ficha como até
+  agora. O mapa guarda uma cópia do modelo: num computador sem esse modelo a ficha fica igual.
+- **Modelos do gabinete:** JSON `arqsynth-modelo-ficha` na pasta da suite (`modelos_fichas/<chave>.json`,
+  `model/visual_models.py`), usados em todos os projetos.
+- Folha: `Placed.box` (guardado no ficheiro), `sheets._box_layout`; os textos do modelo são a vista
+  `visual_model` sem nome nem escala (`UNLABELLED_KINDS`); `sheets.view_area`.
+- Corrigido de passagem: dois mapas da mesma finalidade com nomes diferentes já não partilham as fichas (a segunda
+  ficava com as folhas da primeira pelo nome).
+- **Fica para a segunda parte (0.721):** o editor gráfico (arrastar e redimensionar as caixas na própria folha,
+  acrescentar e apagar blocos, guardar como modelo do gabinete) e o código QR.
+
 ---
 
 ## 5. Comandos
@@ -361,7 +388,7 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 |---|---|---|
 | 1 Motor de extração | seleção, classificação, propriedades, dimensões, identificação, localização | **Testada (0.713)** |
 | 2 Representação visual | isolamento, vista 3D (imagem e axonometria), vistas ortogonais, enquadramento à medida, cotagem automática | **Testada (0.713)** para bancadas; perfis de cotagem das outras categorias: só total e alturas |
-| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna; **(0.718)** grelha / catálogo compacto, tabela com imagens, ordenação. **Planeado**: editor visual de modelos (§15), «duas fichas por página», «álbum», QR |
+| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna; **(0.718)** grelha / catálogo compacto, tabela com imagens, ordenação; **(0.720)** modelos de ficha (12 dados + do gabinete). **Planeado**: editor gráfico dos modelos e QR (0.721), «duas fichas por página», «álbum» |
 | 4 Atualização e publicação | associação, atualização incremental, revisões, validação, exportação | **Testada (0.713)**. **Planeado**: SVG/DWG/DXF/HTML/GLB próprios do mapa, pasta por fornecedor, enviar só os elementos de um fornecedor (hoje: fazer um mapa com essa escolha) |
 | 5 Componentes compostos | assemblagens, vistas explodidas, listas de componentes | **Planeada** |
 | 6 Expansão para fabrico (AutoFabrication, §17) | listas de corte, mapas de peças, otimização, etiquetas | **Planeada** — a lista de corte dos móveis (0.169) e o NC1 do aço (0.505) já existem e serão a base |
@@ -381,7 +408,8 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
    de corte; a L espelhada separada); estrutura metálica pelas marcas do aço, com o desenho de fabrico da marca.
    Escadas metálicas e rampas: pelo motor geral (falta ler os degraus, as longarinas e os patamares).
 5. ~~Composições do mapa coletivo~~ (**0.718.0**, §4.13): tabela com imagens, catálogo em grelha, ordenação.
-6. ~~Janela «Completar ficha»~~ (**0.719.0**, §4.14); a seguir o editor de modelos (§15).
+6. ~~Janela «Completar ficha»~~ (**0.719.0**, §4.14); ~~modelos de ficha~~ (**0.720.0**, §4.15: dados, 12
+   modelos, campos dinâmicos, modelos do gabinete); a seguir o editor gráfico dos modelos e o código QR (0.721).
 7. Vistas explodidas dos componentes compostos (Fase 5) e AutoFabrication (Fase 6).
 
 ---
@@ -417,6 +445,11 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
   mapa de guardas (3 modelos: retas juntas, L rodada junta, L espelhada à parte e assinalada; prumos 1,00 × 3 + 3,04
   + altura 1,00; planta 2,00 / 1,50; colunas); aço (pilar HEB 200 S275 3,00 m 183,9 kg, marca calculada; P1, P2, V1,
   Ch1; um modelo de parafuso; desenho de fabrico da viga com 4760 mm; peso total).
+- `tests/test_visual_models.py` (0.720, 4): os 12 modelos bem feitos, campos dinâmicos, caixa fora da folha
+  recusada; ficha de fabrico pelo modelo (vistas nas caixas, textos, símbolo, assinaturas, «não está pronto», tabela
+  de nível 4, caixas guardadas no ficheiro, de volta sem modelo nas mesmas folhas); campos próprios preenchidos e dois
+  mapas da mesma finalidade com folhas próprias; modelo desconhecido dito; modelo do gabinete guardado, usado e a
+  cópia do mapa mantida.
 - `tests/test_visual_panel.py`, «Completar ficha» (0.719, 1): sem mapa, dito; textos a cinzento do modelo e «por
   definir»; três campos num passo de anular, no grupo com origem «introduzido»; nada mudado, nada feito; campo
   esvaziado devolve o modelo; anular repõe.

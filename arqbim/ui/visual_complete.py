@@ -17,7 +17,7 @@ class CompleteCardDialog(QtWidgets.QDialog):
     {field: text} entered before. `changes()` after OK: {field: text} of the fields changed («» = back to the
     model)."""
 
-    def __init__(self, parent, code, title, given, typed):
+    def __init__(self, parent, code, title, given, typed, extra=()):
         super().__init__(parent)
         self.setWindowTitle(t("vis.complete.title", code=code))
         self.setObjectName("visualComplete")
@@ -52,6 +52,12 @@ class CompleteCardDialog(QtWidgets.QDialog):
             edit.setObjectName("vis_" + key)
             self.edits[key] = edit
             form.addRow(t("vis.field." + key), edit)
+        for label in extra:                             # (0.720) the fields of its maps' models' own
+            edit = QtWidgets.QLineEdit(self.typed.get("custom." + label, ""))
+            edit.setPlaceholderText(t("vis.complete.undefined"))
+            edit.setClearButtonEnabled(True)
+            self.edits["custom." + label] = edit
+            form.addRow(label, edit)
         outer.addLayout(form)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok |
                                              QtWidgets.QDialogButtonBox.StandardButton.Cancel)

@@ -251,7 +251,19 @@ STRINGS = {
                              "tolerâncias, fixações): fica no código e vale para todas as peças iguais",
                              "Type what the model does not say about this piece (finish, colour, maker, price, edges, "
                              "tolerances, fixings): kept by its code, for every equal piece"),
-    "vis.complete.title": ("Completar ficha {code}", "Complete ficha {code}"),
+    # (0.720) the fichas' models (§15)
+    "vis.model.logo": ("[logótipo]", "[logo]"),
+    "vis.model.revisions": ("Revisões", "Revisions"),
+    "vis.model.sign": ("Assinatura", "Signature"),
+    "vis.model.legend": ("Origem dos valores", "Where the values come from"),
+    "vis.model.legend_text": ("modelo — lido do modelo BIM; calculado — medido ou contado pelo programa; introduzido "
+                              "— escrito à mão; documentação — do catálogo do fabricante; «por definir» — ainda "
+                              "sem valor", "model — read from the BIM model; computed — measured or counted by the "
+                              "program; entered — typed by hand; documentation — from the maker's catalogue; «to be "
+                              "defined» — no value yet"),
+    "vis.model.none": ("Como até agora (vistas e tabela)", "As before (views and table)"),
+    "vis.err.model": ("Modelo de ficha desconhecido: {model}", "Unknown ficha model: {model}"),
+    "vis.complete.title":("Completar ficha {code}", "Complete ficha {code}"),
     "vis.complete.about": ("O que escrever aqui fica no código da peça e passa para a ficha, o mapa e as peças "
                            "iguais. Deixe um campo vazio para ficar o valor do modelo (a cinzento).",
                            "What is typed here is kept by the piece's code and goes to its ficha, the map and the "
