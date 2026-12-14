@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.714.0 — 2026-12-14
+
+- **Mapas visuais de armários.** A ficha de um móvel feito no programa diz o que o próprio móvel tem: o módulo
+  (inferior, superior, coluna, roupeiro), as portas, as gavetas, as prateleiras e o puxador. Diz também os painéis
+  (laterais, base, costas, rodapé, frentes), as ferragens (dobradiças, corrediças, pés), o acabamento das frentes e
+  a espessura dos painéis. Tudo vem do modelo, nada é estimado.
+- No alçado frontal do armário, as larguras das portas e das gavetas e as suas alturas ficam cotadas em cadeia, com
+  o rodapé incluído.
+- Dois móveis do mesmo tamanho mas com frentes diferentes (portas ou gavetas) são dois modelos, com códigos
+  diferentes.
+
 ## 0.713.0 — 2026-12-14
 
 - **AutoVisualSchedule — mapas visuais de componentes.** Novo grupo na aba Automação. Primeiro caso completo:

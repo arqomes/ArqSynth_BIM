@@ -206,6 +206,24 @@ ficheiro (`BC-001_CASA_DE_BANHO.pdf` — o compartimento quando todas as peças 
 `…xlsx`, `…csv`. Prefixo pelo fim: MAPA, CONSULTA, CATALOGO, FABRICO, INSTALACAO, FORNECEDOR. PNG/SVG/DXF de uma
 folha: pela exportação de folhas que já existia.
 
+### 4.9 Armários (0.714)
+
+Um móvel feito pelo programa (`Elemento` «cabinet») é lido pelos seus parâmetros (`ifc.cabinet_params`), não
+adivinhado da geometria — origem **modelo**:
+
+- descrição = o módulo (Móvel inferior / superior / Coluna / Roupeiro) e a primeira parte da composição;
+- composição = portas, portas de correr, gavetas, gavetas interiores, prateleiras, divisórias, varões, puxador —
+  contados no próprio arranjo do móvel (`core/cabinets.layout`, o mesmo da lista de corte);
+- painéis = cada papel com quantos (lateral 2, base 1, travessa 2, costas 1, rodapé 1, frente de gaveta 3…);
+- ferragens = as do arranjo (dobradiças, pares de corrediças, puxadores, pés…);
+- acabamento = o das frentes («Frentes em Folheado de carvalho»); espessura = a dos painéis (18 mm);
+- assinatura com os parâmetros todos (`Piece.extra`): dois móveis do mesmo tamanho com frentes diferentes são dois
+  modelos.
+
+Alçado frontal: as larguras das portas e gavetas em cadeia por baixo, as alturas (rodapé incluído) em cadeia à
+direita, as juntas de 3 mm entre frentes contadas a meio. Só quando a frente é a do próprio móvel (com outra face
+escolhida como frente, só o total).
+
 ---
 
 ## 5. Comandos
@@ -242,8 +260,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 
 ### 6.1 A seguir (um passo por versão, pela ordem do §29)
 
-1. Armários: cotas das divisões, prateleiras, portas e gavetas a partir dos parâmetros do móvel (o modelo tem-nos:
-   `cabinet_params`) — origem «modelo»; vista explodida dos painéis reais (o corpo do móvel é feito de painéis).
+1. ~~Armários~~ (**0.714.0**, §4.9): a ficha lê os parâmetros do móvel (origem «modelo»); portas e gavetas
+   cotadas em cadeia no alçado. Fica para a Fase 5: a vista explodida dos painéis reais e as cotas das divisões e
+   prateleiras (interiores: precisam de um corte).
 2. Portas e janelas: reaproveitar o desenho do mapa de vãos (`core/joinery`) na vista frontal; marcas P1/J1 ao lado
    do código.
 3. Mobiliário e equipamentos sanitários.
@@ -269,6 +288,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
   ficha da seleção e outra frente; consulta de preços e exportação (5 páginas, nomes dos ficheiros, sem dono de
   obra); gravar e reabrir (mapas, códigos, vistas das folhas — e as do mapa de acabamentos e do índice de
   pormenores, que antes se perdiam).
+- `tests/test_visual_doc.py`, armários (0.714, 2): o que o modelo diz (módulo, composição, ferragens, espessura 18 mm,
+  frentes de carvalho, instalação a 1,45); frentes cotadas (0,15 + 3 × 0,24 = 0,87; 0,60 + 0,60 = 1,20) e o mesmo
+  tamanho com outras frentes = outro modelo.
 - `tests/test_visual_panel.py` (4): o grupo e as 13 automações no painel; «Mapa de bancadas das instalações
   sanitárias» pelo botão Executar (um passo de desfazer, códigos e espelhadas no resultado); Mais ▸ Exportar mapas
   visuais… (antes de haver mapas: dito); botão direito ▸ Gerar ficha visual com o método da janela (folha aberta,

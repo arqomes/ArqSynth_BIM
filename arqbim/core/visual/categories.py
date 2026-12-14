@@ -13,7 +13,8 @@ from dataclasses import dataclass
 # elevation, side elevation, location plan
 VIEWS = ("iso", "image", "plan", "front", "side", "location")
 # what a category's plan / elevation dimensions may be (§10)
-DIMS = ("overall", "chain", "cutouts", "thickness", "install_height", "height")
+DIMS = ("overall", "chain", "cutouts", "thickness", "install_height", "height",
+        "fronts")                   # (0.714) a cabinet's doors and drawers, in chains on its front elevation
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,7 @@ CATEGORIES = (
              dims=("overall", "chain", "cutouts", "thickness", "install_height")),
     Category("armario", "ARM", ("Armário", "Cabinet"), ("Armários", "Cabinets"),
              stamps=("cabinet",), words=r"arm[aá]rio|m[oó]vel (inferior|superior)|roupeiro|coluna|cabinet|wardrobe",
-             dims=("overall", "height", "install_height")),
+             dims=("overall", "height", "install_height", "fronts")),
     Category("porta", "P", ("Porta", "Door"), ("Portas", "Doors"), classes=("IfcDoor",),
              dims=("overall", "height"), views=("iso", "image", "front", "plan", "location")),
     Category("janela", "J", ("Janela", "Window"), ("Janelas", "Windows"), classes=("IfcWindow",),

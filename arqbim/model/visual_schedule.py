@@ -160,6 +160,9 @@ class Component:
     front_auto: int = 0             # the quarter the program chose
     own_frame: bool = False         # its frame from its own placement
     footprint: object = None        # its plan (shapely, world)
+    cabinet: object = None          # (0.714) a cabinet of the program's: core.cabinets.Cabinet
+    base_z: float = 0.0             # (0.714) its placement's height (a cabinet's panels are over it)
+    front_user: int = 0             # the architect's turn of its front
 
 
 def _type_name(e):
@@ -253,12 +256,62 @@ def read(doc, guid, front=None):
     measure = geo.measure(mesh.verts, mesh.tris, x_dir if x_dir is not None else axis, (auto + int(front)) % 4)
     materials = list(dict.fromkeys(doc.ifc.material_names(guid) or ()))
     c = Component(guid, obj.name or "", obj.ifc_class, category, type_name, storey, storey_name, float(level), room,
-                  room_info, room_use, measure, materials, front_auto=auto, own_frame=own_frame, footprint=plan)
+                  room_info, room_use, measure, materials, front_auto=auto, own_frame=own_frame, footprint=plan,
+                  front_user=int(front) % 4)
+    extra = ""
+    if stamp == "cabinet":                              # (0.714) a cabinet of the program's: its parameters
+        try:
+            c.cabinet = doc.ifc.cabinet_params(guid)
+            c.base_z = float(doc.ifc.placement(guid)[2, 3])
+        except Exception:                               # noqa: BLE001 (not readable: by its geometry only)
+            c.cabinet = None
+        if c.cabinet is not None:
+            import dataclasses
+            extra = repr(sorted((k, round(v, 4) if isinstance(v, float) else v)
+                                for k, v in dataclasses.asdict(c.cabinet).items()))
     c.values = _values(doc, c, e, own)
     L, D, H = measure.sizes
     c.piece = sg.Piece(guid, category, type_name, measure.outline, [k.ring for k in measure.cutouts], L, D, H,
-                       " + ".join(materials))
+                       " + ".join(materials), extra=extra)
     return c
+
+
+def _cabinet_values(doc, c, e, v):
+    """(0.714) What a cabinet of the program's says of itself (its parameters: origin «modelo»): its module, its
+    composition (doors, drawers, shelves, divisions, its handle), its panels and fittings (its own layout — the cut
+    list's), its fronts' finish."""
+    from ..core import cabinets as core_cab
+    from ..ifc import catalog
+    cab = c.cabinet
+    v["type"] = fl.known(t("elem.cabinet." + cab.kind), "model")
+    lay = core_cab.layout(cab)
+    roles = {}
+    for p in lay.panels:
+        roles[p.role] = roles.get(p.role, 0) + 1
+    words = []
+    for role, key in (("door", "doors"), ("sliding_door", "sliding"), ("drawer", "drawers"),
+                      ("inner_drawer", "inner_drawers"), ("shelf", "shelves"), ("division", "divisions"),
+                      ("hanger", "hangers")):
+        if roles.get(role):
+            words.append(t("vis.comp." + key, n=roles[role]))
+    if cab.fronts == "open":
+        words.append(t("vis.comp.open"))
+    if roles.get("handle"):
+        words.append(t("vis.comp.handle." + cab.handle))
+    v["composition"] = fl.known(", ".join(words), "model")
+    # its description: its module and its fronts (its plan's shape says nothing of it — a recessed plinth)
+    v["description"] = fl.known(", ".join([t("elem.cabinet." + cab.kind)] + words[:1]), "model")
+    v["shape"] = fl.known(t("vis.shape.rectangular") if not cab.arm else t("vis.shape.L"), "model")
+    v["thickness"] = fl.known(core_cab.BOARD, "model", "m")             # (its panels': the carcass's board)
+    parts = ["{} {}".format(t("cut.role." + role).lower(), n) for role, n in roles.items()
+             if role not in ("handle", "hanger", "track", "carousel")]
+    v["parts"] = fl.known(", ".join(parts), "model")
+    v["hardware"] = fl.known(", ".join("{} {}".format(t("cut.hw." + k), n) for k, n in sorted(lay.hardware.items())
+                                       if n), "model")
+    front = catalog.FRONT_MATERIALS.get(cab.finish) if cab.finish != "melamine" else "melamina"
+    spec = catalog.MATERIALS.get(front) if front else None
+    if spec is not None:
+        v["finish"] = fl.known(t("vis.fronts_of", what=spec.name_pt if lang() == "pt" else spec.name_en), "model")
 
 
 def _num(value, places=2):
@@ -306,8 +359,10 @@ def _values(doc, c, e, own):
     maker, ref = _manufacturer(e)
     v["manufacturer"] = fl.known(maker, "model")
     v["reference"] = fl.known(ref, "model")
-    for k in ("price", "edges", "tolerances", "fixings", "notes"):
+    for k in ("price", "edges", "tolerances", "fixings", "notes", "composition", "parts", "hardware"):
         v[k] = fl.Value(None, "missing")
+    if c.cabinet is not None:
+        _cabinet_values(doc, c, e, v)
     return v
 
 
@@ -720,15 +775,52 @@ def _dims_front(drawing, c, profile):
     m = c.measure
     L, H = m.frame.length, m.frame.height
     floor = c.level - m.frame.z0                        # (the drawing's y: over its foot)
+    xs, zs = _front_stops(c) if "fronts" in profile else ([], [])
+    base = min(0.0, floor) if "install_height" in profile else 0.0
     if "thickness" in profile or "height" in profile:
-        _dim(drawing, (L, 0.0), (L, H), -DIM_ROW)
+        _dim(drawing, (L, 0.0), (L, H), -DIM_ROW * (2 if len(zs) > 2 else 1))
+    if len(zs) > 2:                                     # (0.714) a cabinet's fronts: their heights in a chain
+        for a, b in zip(zs, zs[1:]):
+            _dim(drawing, (L, a), (L, b), -DIM_ROW)
     if "install_height" in profile and abs(floor) > 1e-6:
         drawing.annotations.append(_poly(((-0.15, floor), (L + 0.15, floor)), 0.35))
         top = H if c.category in INSTALL_TOP else 0.0
         _dim(drawing, (0.0, floor), (0.0, top), DIM_ROW * 1.5)
     if "overall" in profile:
-        _dim(drawing, (0.0, min(0.0, floor) if "install_height" in profile else 0.0),
-             (L, min(0.0, floor) if "install_height" in profile else 0.0), -DIM_ROW)
+        _dim(drawing, (0.0, base), (L, base), -DIM_ROW * (2 if len(xs) > 2 else 1))
+    if len(xs) > 2:                                     # (0.714) …and their widths
+        for a, b in zip(xs, xs[1:]):
+            _dim(drawing, (a, base), (b, base), -DIM_ROW)
+
+
+def _merged(stops, near=0.006):
+    """Stops closer than `near` (a joint between two fronts) taken as one, at their middle."""
+    out = []
+    for s in sorted(stops):
+        if out and s - out[-1][-1] < near:
+            out[-1].append(s)
+        else:
+            out.append([s])
+    return [round(sum(g) / len(g), 4) for g in out]
+
+
+def _front_stops(c):
+    """(0.714) Where a cabinet's doors and drawers begin and end on its front elevation: (x stops, height stops) in
+    the drawing's frame — the joints between fronts taken at their middle, from its sides and its foot. Empty when
+    it is not a cabinet of the program's seen from its own front (another face chosen: its fronts not there)."""
+    if c.cabinet is None or not c.own_frame or c.front_user:
+        return [], []
+    from ..core import cabinets as core_cab
+    boxes = [p.box for p in core_cab.layout(c.cabinet).panels if p.role in ("door", "drawer", "sliding_door")]
+    if not boxes:
+        return [], []
+    f = c.measure.frame
+    w = c.cabinet.width
+    xs = _merged([0.0, f.length] + [w - b[3] for b in boxes] + [w - b[0] for b in boxes])
+    xs[0], xs[-1] = 0.0, round(f.length, 4)
+    zs = _merged([0.0, f.height] + [c.base_z + b[2] - f.z0 for b in boxes] + [c.base_z + b[5] - f.z0 for b in boxes])
+    zs[0], zs[-1] = 0.0, round(f.height, 4)              # (from its foot — a plinth under the fronts — to its top)
+    return xs, zs
 
 
 def _dims_side(drawing, c, profile):
@@ -905,8 +997,8 @@ def card_rows(g, level, purpose, enabled=fl.DEFAULT_NOTES, issued=False):
         if key in ("notes",):
             continue
         value = g["values"].get(key)
-        if key in ("pieces",) and (value is None or not value.known):
-            continue
+        if key in ("pieces", "composition", "parts", "hardware") and (value is None or not value.known):
+            continue                                    # (what only some pieces have: not a line of «por definir»)
         rows.append((t("vis.field." + key), text_of(key, value),
                      t("vis.origin." + (value.origin if value is not None else "missing"))))
     notes = [t("vis.note." + k) for k in fl.notes_of(g["values"], level, purpose, enabled, issued)]

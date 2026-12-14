@@ -95,6 +95,53 @@ class Reading(Base):
         self.assertTrue(all(c.own_frame for c in cabinets))
 
 
+class Cabinets(unittest.TestCase):
+    """0.714 — a cabinet's ficha from its own parameters: its module, its composition, its panels and fittings, its
+    fronts' finish (origin «modelo»); its doors and drawers in chains on its front elevation; two cabinets of one
+    size but other fronts are two models."""
+
+    @classmethod
+    def setUpClass(cls):
+        import numpy as np
+        from visual_scene import STEP, D, base
+        from arqbim.core import cabinets as core_cab
+        cls.doc, cls.tops, cls.rooms = scene()
+        x = 5 * STEP + 0.1
+        cls.drawers = bim.add_cabinet(cls.doc, np.array((x, 1.0, 0.0)), 270.0,
+                                      core_cab.Cabinet.of("base", width=0.6, fronts="drawers", drawers=3))
+        cls.doors = base(cls.doc, (x, 1.8), 270.0, 0.6)                     # (the same size, a door)
+        cls.wall = bim.add_cabinet(cls.doc, np.array((5 * STEP + 1.6, D - 0.1, 0.0)), 180.0,
+                                   core_cab.Cabinet.of("wall", width=1.2, doors=2, finish="oak"))
+
+    def tearDown(self):
+        self.doc.modified = False
+
+    def test_what_the_model_says_of_it(self):
+        c = vs.read(self.doc, self.drawers)
+        self.assertEqual(c.category, "armario")
+        self.assertTrue(c.own_frame)
+        self.assertEqual(c.values["description"].value, "Móvel inferior, 3 gaveta(s)")
+        self.assertEqual(c.values["composition"].origin, "model")
+        self.assertIn("pares de corrediças 3", c.values["hardware"].value)
+        self.assertAlmostEqual(c.values["thickness"].value, 0.018, places=4)
+        w = vs.read(self.doc, self.wall)
+        self.assertEqual(w.values["finish"].value, "Frentes em Folheado de carvalho")
+        self.assertAlmostEqual(w.values["install_height"].value, 1.45, places=2)
+
+    def test_its_fronts_dimensioned(self):
+        doc = self.doc
+        run(doc, "doc.visual.map", {"category": "armario", "rooms": [self.rooms["kitchen"]]})
+        groups = vs._built(doc, "armario")
+        code = next(k for k, g in groups.items() if g["members"] == [self.drawers])
+        front = drawings.of_view(doc, vs.KIND_VIEW, vs.ref("armario", code, "front"), "")
+        self.assertEqual(sorted(d[4] for d in front.dims), ["0,15", "0,24", "0,24", "0,24", "0,60", "0,87"])
+        other = next(k for k, g in groups.items() if g["members"] == [self.doors])
+        self.assertNotEqual(code, other)                    # (one size, other fronts: two models)
+        wall = next(k for k, g in groups.items() if g["members"] == [self.wall])
+        texts = sorted(d[4] for d in drawings.of_view(doc, vs.KIND_VIEW, vs.ref("armario", wall, "front"), "").dims)
+        self.assertEqual(texts, ["0,60", "0,60", "0,72", "1,20", "1,45"])
+
+
 class Maps(Base):
 
     def test_the_case_of_the_sanitary_worktops(self):

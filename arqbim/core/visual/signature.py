@@ -73,11 +73,13 @@ class Piece:
     height: float
     material: str = ""
     parts: int = 1
+    extra: str = ""             # (0.714) its parametric identity, when its model has one (a cabinet's fronts, its
+    #                             shelves, its finish…): two pieces of one outline told apart by what is inside
 
 
 def signature(piece, tol=TOLERANCE, mirrored=False):
     """The piece's signature (a short hex text): equal for two pieces that are the same to `tol`, one turned."""
-    key = (piece.category, _q(piece.height, tol), piece.material or "", int(piece.parts),
+    key = (piece.category, _q(piece.height, tol), piece.material or "", int(piece.parts), piece.extra or "",
            plan_key(piece.outline, piece.cutouts, piece.length, piece.depth, tol, mirrored))
     return hashlib.sha1(repr(key).encode("utf-8")).hexdigest()[:16]
 

@@ -2214,7 +2214,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    próprio, compartimento e piso, agrupamento por assinatura — rodadas iguais, espelhadas não —, códigos BC-001
    mantidos, fichas com imagem, planta e alçado cotados, localização e tabela com a origem de cada valor, mapa
    coletivo, níveis 1–4, consulta de preços, atualizar, emitir, comparar, PDF/XLSX/CSV, «Gerar ficha visual» no
-   botão direito); depois armários, portas e janelas, mobiliário, serralharias, composições do mapa (tabela com
+   botão direito); ~~armários~~ (0.714.0: composição, painéis, ferragens e acabamento do próprio móvel, frentes
+   cotadas em cadeia); depois portas e janelas, mobiliário, serralharias, composições do mapa (tabela com
    imagens, grelha), editor de modelos, vistas explodidas, AutoFabrication. Nada inventado: o que o modelo não tem
    fica «[por definir]»; uma ficha de dimensões gerais nunca é dada como desenho de fabrico.
 
