@@ -11,7 +11,8 @@ from dataclasses import dataclass
 
 # what the views of a ficha may be (§8): perspective (axonometric, hidden lines), shaded picture, plan, front
 # elevation, side elevation, location plan
-VIEWS = ("iso", "image", "plan", "front", "side", "location")
+VIEWS = ("iso", "image", "plan", "front", "side", "location",
+         "joinery")                 # (0.715) a door's / window's elevation drawn from its design, seen from outside
 # what a category's plan / elevation dimensions may be (§10)
 DIMS = ("overall", "chain", "cutouts", "thickness", "install_height", "height",
         "fronts")                   # (0.714) a cabinet's doors and drawers, in chains on its front elevation
@@ -41,9 +42,9 @@ CATEGORIES = (
              stamps=("cabinet",), words=r"arm[aá]rio|m[oó]vel (inferior|superior)|roupeiro|coluna|cabinet|wardrobe",
              dims=("overall", "height", "install_height", "fronts")),
     Category("porta", "P", ("Porta", "Door"), ("Portas", "Doors"), classes=("IfcDoor",),
-             dims=("overall", "height"), views=("iso", "image", "front", "plan", "location")),
+             dims=("overall", "height"), views=("iso", "image", "joinery", "plan", "location")),
     Category("janela", "J", ("Janela", "Window"), ("Janelas", "Windows"), classes=("IfcWindow",),
-             dims=("overall", "height", "install_height"), views=("iso", "image", "front", "plan", "location")),
+             dims=("overall", "height", "install_height"), views=("iso", "image", "joinery", "plan", "location")),
     Category("sanitario", "SAN", ("Equipamento sanitário", "Sanitary fixture"),
              ("Equipamentos sanitários", "Sanitary fixtures"), classes=("IfcSanitaryTerminal",),
              dims=("overall", "height"), handed=False),

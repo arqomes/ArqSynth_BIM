@@ -43,6 +43,7 @@ SKIP = ("IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcSpace", "Ifc
         "IfcPipeFitting", "IfcDuctSegment", "IfcDuctFitting", "IfcCableSegment", "IfcCableCarrierSegment")
 INSTALL_TOP = ("bancada",)          # categories whose installation height is their top (a worktop at 0,90)
 IN_ROOM = 0.30                      # a piece is in the room holding this much of its plan (else: the one at its middle)
+WALL_REACH = 0.30                   # m: (0.715) a door's or window's room: the one most within this of it
 ALIGNED = math.cos(math.radians(1.0))
 ISO_EYE = (0.7, 1.0, 0.8)           # the perspective's eye: to its right, in front, above (the frame's x, −y, z)
 HIGHLIGHT = "#e8590c"               # its location plan: the piece filled
@@ -161,6 +162,8 @@ class Component:
     own_frame: bool = False         # its frame from its own placement
     footprint: object = None        # its plan (shapely, world)
     cabinet: object = None          # (0.714) a cabinet of the program's: core.cabinets.Cabinet
+    opening: dict = None            # (0.715) a door's / window's: {"kind", "type", "design", "width", "height",
+    #                                 "sill" (its type's parameter, None), "mark"}
     base_z: float = 0.0             # (0.714) its placement's height (a cabinet's panels are over it)
     front_user: int = 0             # the architect's turn of its front
 
@@ -181,7 +184,11 @@ def _manufacturer(e):
 
 
 def _density(materials):
+    """(density kg/m³, its catalogue entry) of a piece of ONE material — (0.715) a piece of several (a window: its
+    frame and its glass) has no one density: its weight is not known from its volume, (None, None)."""
     from ..ifc import catalog
+    if len(materials) != 1:
+        return None, None
     for name in materials:
         spec = catalog.material_by_name(name)
         if spec is not None and getattr(spec, "density", None):
@@ -247,6 +254,14 @@ def read(doc, guid, front=None):
                         if (not storey or not s or s == storey) and p.contains(centre)), None)
             if hit is not None:
                 room, room_info, room_use, walls = hit
+            elif obj.ifc_class in ("IfcDoor", "IfcWindow"):    # (0.715) in its wall: the room beside it
+                near, most = plan.buffer(WALL_REACH), 0.0
+                for rguid, rstorey, poly, info, use in _rooms(doc):
+                    if storey and rstorey and rstorey != storey:
+                        continue
+                    share = poly.intersection(near).area
+                    if share > most:
+                        most, room, room_info, room_use, walls = share, rguid, info, use, poly
             elif best <= 0.0:
                 room, room_info, room_use, walls = "", {}, "", None
     frame = geo.make_frame(mesh.verts, x_dir if x_dir is not None else axis)
@@ -269,11 +284,64 @@ def read(doc, guid, front=None):
             import dataclasses
             extra = repr(sorted((k, round(v, 4) if isinstance(v, float) else v)
                                 for k, v in dataclasses.asdict(c.cabinet).items()))
+    elif obj.ifc_class in ("IfcDoor", "IfcWindow"):     # (0.715) a door or a window: its type's design and size
+        c.opening = _opening_of(doc, e)
+        if c.opening is not None:
+            extra = repr((c.opening["type"], round(c.opening["width"], 3), round(c.opening["height"], 3),
+                          repr(c.opening["design"])))
     c.values = _values(doc, c, e, own)
     L, D, H = measure.sizes
     c.piece = sg.Piece(guid, category, type_name, measure.outline, [k.ring for k in measure.cutouts], L, D, H,
                        " + ".join(materials), extra=extra)
     return c
+
+
+def _opening_of(doc, e):
+    """(0.715) A door's or window's own design and size (as the mapa de vãos reads its type — its own type: a
+    right-hand door drawn right-handed), its mark, its type's sill; None when it cannot be read."""
+    import ifcopenshell.util.element
+    try:
+        type_ = ifcopenshell.util.element.get_type(e)
+        design = doc.ifc.opening_design(e)
+        s = doc.ifc.unit_scale
+        if e.OverallWidth and e.OverallHeight:
+            width, height = float(e.OverallWidth) * s, float(e.OverallHeight) * s
+        elif type_ is not None:
+            width, height = doc.ifc._opening_type_size(type_)
+        else:
+            return None
+        params = doc.ifc._type_params(type_) if type_ is not None else {}
+    except Exception:                                   # noqa: BLE001 (one not made as the program makes them)
+        return None
+    sill = params.get("Peitoril")
+    return {"kind": "door" if e.is_a("IfcDoor") else "window", "type": str(getattr(type_, "Name", "") or ""),
+            "design": design, "width": float(width), "height": float(height),
+            "sill": float(sill) if sill is not None else None, "mark": str(e.Tag or "")}
+
+
+def _opening_ways(design):
+    """«batente + basculante» — how its leaves open, as the mapa de vãos says it."""
+    from .openings_map import SHORT
+    ways = list(dict.fromkeys(SHORT.get(cell.operation, "fixed") for row in design.rows for cell in row.cells))
+    return " + ".join(t("omap.op." + w) for w in ways)
+
+
+def _opening_values(doc, c, e, v):
+    """(0.715) What a door or window says of itself — origin «modelo»: its mark (P1, J1), its type, its opening's
+    width and height, how it opens; a window's sill (its type's parameter, else where it stands)."""
+    o = c.opening
+    v["mark"] = fl.known(o["mark"], "model")
+    v["type"] = fl.known(o["type"], "model")
+    from ..ifc.joinery import base_name
+    v["description"] = fl.known(base_name(o["type"]) or cats.name(c.category, lang()), "model")
+    v["opening_size"] = fl.known((round(o["width"], 4), round(o["height"], 4)), "model", "m")
+    v["operation"] = fl.known(_opening_ways(o["design"]), "model")
+    if o["kind"] == "window":
+        sill = o["sill"] if o["sill"] is not None else None
+        v["sill"] = fl.known(round(sill, 4), "model", "m") if sill is not None else \
+            fl.known(round(c.measure.frame.z0 - c.level, 4), "computed", "m")
+        v["install_height"] = v["sill"]
+    v["shape"] = fl.known(t("vis.shape.rectangular"), "computed")
 
 
 def _cabinet_values(doc, c, e, v):
@@ -359,10 +427,13 @@ def _values(doc, c, e, own):
     maker, ref = _manufacturer(e)
     v["manufacturer"] = fl.known(maker, "model")
     v["reference"] = fl.known(ref, "model")
-    for k in ("price", "edges", "tolerances", "fixings", "notes", "composition", "parts", "hardware"):
+    for k in ("price", "edges", "tolerances", "fixings", "notes", "composition", "parts", "hardware", "mark",
+              "opening_size", "operation", "sill"):
         v[k] = fl.Value(None, "missing")
     if c.cabinet is not None:
         _cabinet_values(doc, c, e, v)
+    if c.opening is not None:
+        _opening_values(doc, c, e, v)
     return v
 
 
@@ -482,6 +553,10 @@ def build(doc, spec, st=None):
         values["quantity"] = fl.Value(len(members), "computed")
         places = [(c.storey_name, room_name(c.room_info) if c.room else "") for c in members]
         values["location"] = fl.known(_location_text(places), "computed")
+        marks = [c.opening["mark"] for c in members if c.opening is not None and c.opening["mark"]]
+        if marks:                                       # (0.715) a door / window group: all its marks
+            from ..ifc.joinery import _natural
+            values["mark"] = fl.known(", ".join(sorted(dict.fromkeys(marks), key=_natural)), "model")
         values = fl.with_manual(values, manual.get(code))
         facts = {"signature": g.signature, "members": sorted(g.members),
                  "sizes": values["sizes"].value, "material": values["material"].value,
@@ -541,7 +616,13 @@ def views_of(spec, category, level):
     """The views of a ficha (§8, §16): those its level shows that its category has (a side elevation for any piece
     at the fabrication level)."""
     own = cats.get(category).views
-    return [v for v in LEVEL_VIEWS.get(int(level), LEVEL_VIEWS[3]) if v in own or v == "side"]
+    out = []
+    for v in LEVEL_VIEWS.get(int(level), LEVEL_VIEWS[3]):
+        if v == "front" and "joinery" in own:            # (0.715) a door, a window: drawn from its design
+            v = "joinery"
+        if v in own or v == "side":
+            out.append(v)
+    return out
 
 
 def location_scale(g):
@@ -848,6 +929,8 @@ def view_drawing(doc, ref_text, title):
         return location_drawing(doc, g, title)
     if view == "image":
         return image_drawing(doc, c, title)
+    if view == "joinery":
+        return joinery_drawing(c, title)
     from .rebar_drawings import _room_for_texts
     drawing = _isolated(doc, c, view, title)
     profile = cats.get(c.category).dims
@@ -864,6 +947,47 @@ def view_drawing(doc, ref_text, title):
     x0, y0, x1, y1 = drawing.frame
     pad = 0.05
     drawing.frame = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    return drawing
+
+
+def joinery_drawing(c, title):
+    """(0.715) A door's or window's elevation as the mapa de vãos draws its type — seen from outside: the frame, the
+    leaves, the glass, a sill or a threshold, the signs of how each leaf opens — with its width and height; a window's
+    sill from the finished floor (drawn). None when it is not one the program can read."""
+    import dataclasses
+    from ..core import joinery as core_joinery
+    from .drawings import Drawing
+    from .openings_map import DRAWN, OUTLINE_PEN, SIGN_PEN
+    from .rebar_drawings import _dim, _poly, _room_for_texts
+    o = c.opening
+    if o is None:
+        return None
+    design, w, h = o["design"], o["width"], o["height"]
+    if design.louvres:                                  # (its portadas drawn open, beside it)
+        design = dataclasses.replace(design, louvres_open=True)
+    depth = design.depth if design.depth > 0 else 0.2
+    drawing = Drawing(title)
+    ann = []
+    for role, poly, _ya, _yb in core_joinery.pieces(design, w, h, 0.0, depth, (0.0, depth)):
+        if role in DRAWN:
+            ring = [(float(px), float(pz)) for px, pz in poly]
+            ann.append(_poly(ring + ring[:1], OUTLINE_PEN))
+    for line in core_joinery.elevation_signs(design, w, h):
+        ann.append(_poly([(float(px), float(pz)) for px, pz in line], SIGN_PEN))
+    drawing.annotations = ann
+    drawing.lines = np.zeros((0, 2, 2))
+    _dim(drawing, (0.0, 0.0), (w, 0.0), -DIM_ROW)
+    _dim(drawing, (0.0, h), (0.0, 0.0), -DIM_ROW)
+    sill = c.values.get("sill")
+    if o["kind"] == "window" and sill is not None and sill.known and float(sill.value) > 0.01:
+        s = float(sill.value)
+        ann.append(_poly(((-0.15, -s), (w + 0.15, -s)), 0.35))     # (the finished floor)
+        _dim(drawing, (w, -s), (w, 0.0), -DIM_ROW)
+    _room_for_texts(drawing, VIEW_SCALE)
+    if drawing.frame is None:
+        return None
+    x0, y0, x1, y1 = drawing.frame
+    drawing.frame = (x0 - 0.05, y0 - 0.05, x1 + 0.05, y1 + 0.05)
     return drawing
 
 
@@ -973,6 +1097,10 @@ def text_of(key, value):
     v = value.value
     if key == "sizes":
         return "{} × {} × {} m".format(*(_num(a) for a in v))
+    if key == "opening_size":
+        return "{} × {} m".format(*(_num(a) for a in v))
+    if key == "sill":
+        return "{} m".format(_num(v))
     if key == "cutouts":
         return "; ".join("{} × {} m".format(_num(a), _num(b)) for a, b in v) if v else t("vis.cutouts_none")
     if key == "pieces":
@@ -997,7 +1125,8 @@ def card_rows(g, level, purpose, enabled=fl.DEFAULT_NOTES, issued=False):
         if key in ("notes",):
             continue
         value = g["values"].get(key)
-        if key in ("pieces", "composition", "parts", "hardware") and (value is None or not value.known):
+        if key in ("pieces", "composition", "parts", "hardware", "mark", "opening_size", "operation", "sill") \
+                and (value is None or not value.known):
             continue                                    # (what only some pieces have: not a line of «por definir»)
         rows.append((t("vis.field." + key), text_of(key, value),
                      t("vis.origin." + (value.origin if value is not None else "missing"))))
@@ -1041,6 +1170,7 @@ SUMMARY_COLUMNS = {1: ("code", "description", "sizes", "material", "quantity"),
                    4: ("code", "description", "sizes", "thickness", "cutouts", "material", "finish", "quantity",
                        "location")}
 QUOTE_COLUMNS = ("code", "description", "sizes", "material", "finish", "quantity", "unit")
+OPENING_COLUMNS = ("code", "mark", "description", "opening_size", "operation", "sill", "quantity", "location")
 QUOTE_EMPTY = ("deadline", "notes", "unit_price", "total_price", "alternative")
 
 
@@ -1049,12 +1179,15 @@ def summary_rows(groups, spec):
     purpose = spec.get("purpose") or DEFAULT_PURPOSE
     level = int(spec.get("level") or 3)
     cols = QUOTE_COLUMNS if purpose == "quote" else SUMMARY_COLUMNS.get(level, SUMMARY_COLUMNS[3])
+    if spec.get("category") in ("porta", "janela"):     # (0.715) a mapa de vãos's own columns
+        cols = OPENING_COLUMNS[:7] + (("unit",) if purpose == "quote" else OPENING_COLUMNS[7:])
     header = [t("vis.field." + k) for k in cols]
     if purpose == "quote":
         header += [t("vis.quote." + k) for k in QUOTE_EMPTY]
     rows = []
     for g in groups:
-        row = [text_of(k, g["values"].get(k)) if k != "code" else g["code"] for k in cols]
+        row = [("—" if k == "sill" and spec.get("category") == "porta" else
+                text_of(k, g["values"].get(k))) if k != "code" else g["code"] for k in cols]
         if purpose == "quote":
             row += [""] * len(QUOTE_EMPTY)
         rows.append(row)

@@ -142,6 +142,53 @@ class Cabinets(unittest.TestCase):
         self.assertEqual(texts, ["0,60", "0,60", "0,72", "1,20", "1,45"])
 
 
+class Openings(unittest.TestCase):
+    """0.715 — doors and windows: their mark, their type, their opening, how they open, a window's sill (origin
+    «modelo» or «calculado»); their elevation drawn from their type's design, dimensioned; equal windows in two walls
+    one model with both marks; the mapa de vãos's own columns; no weight for a piece of several materials."""
+
+    @classmethod
+    def setUpClass(cls):
+        from test_finish_doc import WINDOW, room_of
+        cls.doc, cls.room, walls = room_of(3.2, 2.6, "Casa de banho")
+        frame = bim.wall_frame(cls.doc, walls[1])
+        bim.add_opening(cls.doc, walls[1], WINDOW, frame, frame.x0 + 1.0, -1)
+        cls.doors = [g for g, o in cls.doc.objects.items() if o.ifc_class == "IfcDoor"]
+        cls.windows = [g for g, o in cls.doc.objects.items() if o.ifc_class == "IfcWindow"]
+
+    def tearDown(self):
+        self.doc.modified = False
+
+    def test_what_they_say(self):
+        d = vs.read(self.doc, self.doors[0])
+        self.assertEqual((d.category, d.room), ("porta", self.room))       # (in its wall: the room beside it)
+        self.assertEqual(d.values["mark"].value, "P1")
+        self.assertEqual(d.values["opening_size"].value, (0.8, 2.1))
+        self.assertEqual(d.values["operation"].origin, "model")
+        w = vs.read(self.doc, self.windows[0])
+        self.assertAlmostEqual(w.values["sill"].value, 1.0, places=2)
+        self.assertEqual(len(w.materials), 2)
+        self.assertEqual(w.values["weight"].origin, "missing")            # (frame and glass: no one density)
+
+    def test_their_maps(self):
+        doc = self.doc
+        run(doc, "doc.visual.map", {"category": "janela"})
+        [g] = vs._built(doc, "janela").values()
+        self.assertEqual((g["code"], g["values"]["quantity"].value, g["values"]["mark"].value),
+                         ("J-001", 2, "J1, J2"))
+        view = drawings.of_view(doc, vs.KIND_VIEW, vs.ref("janela", "J-001", "joinery"), "")
+        self.assertEqual(sorted(d[4] for d in view.dims), ["1,00", "1,20", "1,20"])
+        self.assertGreater(len(view.annotations), 4)                         # (its frame, leaves, signs)
+        sheet = vs.sheets_of(doc, "janela", codes={"J-001"})[0]
+        self.assertIn(vs.ref("janela", "J-001", "joinery"), [v.ref for v in sheet.views])
+        table = drawings.of_view(doc, vs.KIND_SUMMARY, vs.ref("janela", 0), "")
+        self.assertEqual(table.header[:4], ["Código", "Marca", "Descrição", "Vão (L × A)"])
+        self.assertEqual(table.rows[0][1], "J1, J2")
+        run(doc, "doc.visual.map", {"category": "porta"})
+        rows = drawings.of_view(doc, vs.KIND_SUMMARY, vs.ref("porta", 0), "").rows
+        self.assertEqual((rows[0][3], rows[0][5]), ("0,80 × 2,10 m", "—"))
+
+
 class Maps(Base):
 
     def test_the_case_of_the_sanitary_worktops(self):

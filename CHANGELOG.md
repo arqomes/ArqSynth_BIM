@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.715.0 — 2026-12-14
+
+- **Mapas visuais de portas e janelas.** Cada ficha tem a marca (P1, J1), o tipo, o vão, o modo de abrir e, nas
+  janelas, o peitoril.
+- O alçado é desenhado como no mapa de vãos, visto do exterior: caixilho, folhas, vidro e sinais de abertura, com
+  a largura e a altura cotadas. Nas janelas aparecem também o pavimento acabado e o peitoril.
+- As janelas iguais juntam-se num modelo, mesmo em paredes diferentes, com todas as marcas (J1, J2).
+- O mapa coletivo de portas e janelas tem colunas próprias: código, marca, vão, abertura, peitoril, quantidade e
+  localização.
+- Corrigido: o peso de um elemento com vários materiais (caixilho e vidro) era calculado com a densidade de um só.
+  Agora fica «por definir».
+
 ## 0.714.0 — 2026-12-14
 
 - **Mapas visuais de armários.** A ficha de um móvel feito no programa diz o que o próprio móvel tem: o módulo

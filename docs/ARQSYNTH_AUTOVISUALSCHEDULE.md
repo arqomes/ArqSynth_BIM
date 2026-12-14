@@ -224,6 +224,24 @@ Alçado frontal: as larguras das portas e gavetas em cadeia por baixo, as altura
 direita, as juntas de 3 mm entre frentes contadas a meio. Só quando a frente é a do próprio móvel (com outra face
 escolhida como frente, só o total).
 
+### 4.10 Portas e janelas (0.715)
+
+- Lidas como o mapa de vãos as lê (`ifc.opening_design`, o tipo de cada uma — uma porta de mão direita com o seu
+  tipo espelhado): marca (P1, J1 — o `Tag` do IFC), tipo, vão (largura × altura do elemento, senão do tipo), modo de
+  abrir (batente, basculante, correr…), peitoril (o parâmetro do tipo — origem modelo —, senão onde a janela está —
+  calculado). Origem **modelo**.
+- Vista própria `joinery` em vez do alçado da malha: «Alçado (visto do exterior)» com caixilho, folhas, vidro,
+  soleira ou peitoril e os sinais de abertura (`core/joinery.pieces`, `elevation_signs` — o desenho do mapa de
+  vãos), largura e altura cotadas; numa janela, a linha do pavimento acabado e o peitoril.
+- Assinatura com o tipo, o vão e o desenho; mais a planta da peça — o aro segue a espessura da parede, por isso a
+  mesma porta em paredes de espessuras diferentes são dois modelos (o aro é outro).
+- O compartimento de uma porta ou janela, que está dentro da parede: o que tem mais área a 30 cm dela (numa porta
+  entre dois compartimentos, um deles).
+- Grupo com todas as marcas («J1, J2»). Mapa coletivo com as colunas Código, Marca, Descrição, Vão, Abertura,
+  Peitoril («—» nas portas), Quantidade, Localização.
+- **Peso**: só com um único material. Uma peça de vários (caixilho e vidro) não tem uma densidade — o peso fica
+  «[por definir]» (na 0.713 multiplicava o volume inteiro pela densidade do primeiro material: corrigido).
+
 ---
 
 ## 5. Comandos
@@ -263,8 +281,8 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 1. ~~Armários~~ (**0.714.0**, §4.9): a ficha lê os parâmetros do móvel (origem «modelo»); portas e gavetas
    cotadas em cadeia no alçado. Fica para a Fase 5: a vista explodida dos painéis reais e as cotas das divisões e
    prateleiras (interiores: precisam de um corte).
-2. Portas e janelas: reaproveitar o desenho do mapa de vãos (`core/joinery`) na vista frontal; marcas P1/J1 ao lado
-   do código.
+2. ~~Portas e janelas~~ (**0.715.0**, §4.10): o alçado desenhado pelo desenho do próprio tipo, marcas P1/J1 ao lado
+   do código, colunas do mapa de vãos no mapa coletivo.
 3. Mobiliário e equipamentos sanitários.
 4. Serralharias (guardas, corrimãos, estrutura metálica — marcas do aço).
 5. Composições do mapa coletivo (tabela com imagens, grelha, catálogo compacto) e o editor de modelos.
@@ -291,6 +309,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 - `tests/test_visual_doc.py`, armários (0.714, 2): o que o modelo diz (módulo, composição, ferragens, espessura 18 mm,
   frentes de carvalho, instalação a 1,45); frentes cotadas (0,15 + 3 × 0,24 = 0,87; 0,60 + 0,60 = 1,20) e o mesmo
   tamanho com outras frentes = outro modelo.
+- `tests/test_visual_doc.py`, portas e janelas (0.715, 2): marca, vão 0,80 × 2,10, abertura, peitoril 1,00, sem
+  peso com dois materiais, compartimento ao lado da parede; duas janelas em paredes diferentes = J-001 «J1, J2»;
+  alçado cotado (1,20 / 1,20 / 1,00) com o desenho; colunas do mapa; peitoril «—» nas portas.
 - `tests/test_visual_panel.py` (4): o grupo e as 13 automações no painel; «Mapa de bancadas das instalações
   sanitárias» pelo botão Executar (um passo de desfazer, códigos e espelhadas no resultado); Mais ▸ Exportar mapas
   visuais… (antes de haver mapas: dito); botão direito ▸ Gerar ficha visual com o método da janela (folha aberta,
