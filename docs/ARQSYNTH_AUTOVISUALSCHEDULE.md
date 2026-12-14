@@ -320,6 +320,19 @@ escolhida como frente, só o total).
   aparecem ou saem), nada duplicado; um mapa emitido guarda as fichas emitidas.
 - Fica por fazer: «duas fichas por página», «álbum» (uma imagem grande por página) e o QR.
 
+### 4.14 Janela «Completar ficha» (0.719, §6)
+
+- **Botão direito** numa peça que já está num mapa visual ▸ **«Completar ficha visual…»** (desativado enquanto a
+  peça não tem código); numa **folha de ficha aberta**, o mesmo comando na barra de parâmetros.
+- A janela mostra os campos que se escrevem à mão (`fields.MANUAL`): descrição, acabamento, cor, fabricante,
+  referência comercial, preço, acabamento dos bordos, tolerâncias, fixações e ligações, observações, material. Em
+  cada um, a cinzento, o que o modelo diz («do modelo: …») ou «por definir»; o que foi escrito antes aparece escrito.
+- OK guarda só os campos mudados, pelo código (`doc.visual.set` com `values`, `visual_schedule.set_manuals`): **um
+  passo de anular** para todos; a ficha, o mapa e as peças iguais passam a mostrá-los com a origem «introduzido».
+  Um campo esvaziado devolve o valor do modelo. Nada mudado: nada feito.
+- `ui/visual_complete.py` (`CompleteCardDialog`), `MainWindow.visual_complete` / `visual_code_of`,
+  `SheetWindow.visual_code`.
+
 ---
 
 ## 5. Comandos
@@ -368,8 +381,7 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
    de corte; a L espelhada separada); estrutura metálica pelas marcas do aço, com o desenho de fabrico da marca.
    Escadas metálicas e rampas: pelo motor geral (falta ler os degraus, as longarinas e os patamares).
 5. ~~Composições do mapa coletivo~~ (**0.718.0**, §4.13): tabela com imagens, catálogo em grelha, ordenação.
-6. Janela «Completar ficha» (campos à mão: acabamento, bordos, tolerâncias, fixações, fabricante, preço) e o editor
-   de modelos (§15).
+6. ~~Janela «Completar ficha»~~ (**0.719.0**, §4.14); a seguir o editor de modelos (§15).
 7. Vistas explodidas dos componentes compostos (Fase 5) e AutoFabrication (Fase 6).
 
 ---
@@ -405,6 +417,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
   mapa de guardas (3 modelos: retas juntas, L rodada junta, L espelhada à parte e assinalada; prumos 1,00 × 3 + 3,04
   + altura 1,00; planta 2,00 / 1,50; colunas); aço (pilar HEB 200 S275 3,00 m 183,9 kg, marca calculada; P1, P2, V1,
   Ch1; um modelo de parafuso; desenho de fabrico da viga com 4760 mm; peso total).
+- `tests/test_visual_panel.py`, «Completar ficha» (0.719, 1): sem mapa, dito; textos a cinzento do modelo e «por
+  definir»; três campos num passo de anular, no grupo com origem «introduzido»; nada mudado, nada feito; campo
+  esvaziado devolve o modelo; anular repõe.
 - `tests/test_visual_doc.py`, composições (0.718, 1): grelha com 3 imagens e «GD-001 ×2», sem fichas e sem escala;
   tabela com imagens com as colunas das guardas e o total, 3 fichas pela ordem pedida; de volta a tabela simples, as
   mesmas 4 folhas.

@@ -2034,15 +2034,23 @@ def issue(doc, key, text=""):
 
 def set_manual(doc, code, field_key, text):
     """A value of a component entered by hand (§6), kept by its code: «» takes it away."""
-    if field_key not in fl.MANUAL:
-        raise ValueError(field_key)
+    return set_manuals(doc, code, {field_key: text})
+
+
+def set_manuals(doc, code, values):
+    """(0.719) Values of a component entered by hand (§6), kept by its code — {field: text}, «» takes one away: the
+    «Completar ficha» window's fields in one undo step."""
+    bad = [k for k in values if k not in fl.MANUAL]
+    if bad:
+        raise ValueError(bad[0])
     st = state(doc)
     after = json.loads(json.dumps(st))
     own = dict(after["manual"].get(code) or {})
-    if str(text or "").strip():
-        own[field_key] = str(text).strip()
-    else:
-        own.pop(field_key, None)
+    for field_key, text in values.items():
+        if str(text or "").strip():
+            own[field_key] = str(text).strip()
+        else:
+            own.pop(field_key, None)
     if own:
         after["manual"][code] = own
     else:

@@ -97,6 +97,8 @@ class _Window:
     """What MainWindow.visual_card asks of the window (the real method, read with this object)."""
     from arqbim.ui.main_window import MainWindow as _Main
     visual_card = _Main.visual_card
+    visual_code_of = _Main.visual_code_of
+    visual_complete = _Main.visual_complete
     view_label = _Main.view_label
 
     def __init__(self, doc, selection):
@@ -127,6 +129,41 @@ class RightButton(unittest.TestCase):
         nothing = _Window(doc, [])
         self.assertFalse(nothing.visual_card().ok)
         self.assertTrue(nothing.said[-1][1])                   # (said, as a warning)
+        doc.modified = False
+
+    def test_complete_the_ficha(self):
+        """0.719 — §6: right button on a piece in a map, «Completar ficha visual…»: the fields the model lacks, each
+        beside the model's value (greyed); OK keeps those changed by the code in one undo step — on the ficha and for
+        the equal pieces; an empty field gives the model's back; nothing changed, nothing done."""
+        from arqbim.model import visual_schedule as vs
+        from arqbim.ui.visual_complete import CompleteCardDialog
+        doc, tops, _rooms = scene()
+        win = _Window(doc, [tops["is3"]])
+        self.assertIsNone(win.visual_complete())                # (not in a map yet: said)
+        self.assertTrue(win.said[-1][1])
+        win.visual_card()
+        code = win.visual_code_of([tops["is3"]])
+        self.assertTrue(code.startswith("BC-"))
+        piece = vs.read(doc, tops["is3"])
+        given = {k: (vs.text_of(k, piece.values[k]), piece.values[k].origin) for k in ("material", "finish")}
+        dialog = CompleteCardDialog(None, code, "Bancada", given, {})
+        self.assertTrue(dialog.edits["material"].placeholderText().startswith("do modelo: "))
+        self.assertEqual(dialog.edits["finish"].placeholderText(), "por definir")
+        dialog.deleteLater()
+        steps = len(doc._undo)
+        result = win.visual_complete(answer={"finish": "Polido", "manufacturer": "Pedreira X", "notes": "Rodapé 5 cm"})
+        self.assertTrue(result.ok, result.message)
+        manual = vs.state(doc)["manual"][code]
+        self.assertEqual(manual, {"finish": "Polido", "manufacturer": "Pedreira X", "notes": "Rodapé 5 cm"})
+        self.assertEqual(len(doc._undo), steps + 1)          # (one undo step for the three)
+        key = vs.where(doc, tops["is3"])[0][0]
+        _spec, group = vs.group_of(doc, key, code)
+        self.assertEqual((group["values"]["finish"].value, group["values"]["finish"].origin), ("Polido", "manual"))
+        self.assertIsNone(win.visual_complete(answer={}))      # (nothing changed: nothing done)
+        win.visual_complete(answer={"manufacturer": ""})        # (emptied: the model's again)
+        self.assertNotIn("manufacturer", vs.state(doc)["manual"][code])
+        doc.undo()
+        self.assertEqual(vs.state(doc)["manual"][code]["manufacturer"], "Pedreira X")
         doc.modified = False
 
 

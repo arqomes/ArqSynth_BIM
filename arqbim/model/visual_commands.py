@@ -243,15 +243,25 @@ def _issue(doc, p, context):
                  "field": {"type": "string", "enum": [""] + list(fl.MANUAL), "default": ""},
                  "value": {"type": "string", "maxLength": 400, "default": ""},
                  "element": {"type": "string", "maxLength": 64, "default": ""},
-                 "front": {"type": "integer", "minimum": 0, "maximum": 3}})
+                 "front": {"type": "integer", "minimum": 0, "maximum": 3},
+                 # (0.719) several fields at once — {field: text}, «» gives the model's back
+                 "values": {"type": "object", "default": {}}})
 def _set(doc, p, context):
     """A value of a component entered by hand (§6: what the model lacks — finish, maker, price, edges…), kept by its
-    code; or (element + front) another face of a piece taken as its front. One undo step."""
+    code — or several (values: {field: text}, the «Completar ficha» window's); or (element + front) another face of a
+    piece taken as its front. One undo step."""
     if p.get("element") and p.get("front") is not None:
         if doc.get(p["element"]) is None:
             raise CommandError("precondition", t("vis.err.no_element"))
         vs.set_front(doc, p["element"], p["front"])
         return {"words": t("vis.data.front"), "lines": []}
+    if p.get("code") and p.get("values"):
+        values = p["values"]
+        bad = [k for k in values if k not in fl.MANUAL or not isinstance(values[k], str) or len(values[k]) > 400]
+        if bad:
+            raise CommandError("invalid_params", "values: " + bad[0])
+        vs.set_manuals(doc, p["code"], values)
+        return {"words": t("vis.data.set_many", code=p["code"], n=len(values)), "lines": []}
     if not p.get("code") or not p.get("field"):
         raise CommandError("invalid_params", "code and field, or element and front")
     vs.set_manual(doc, p["code"], p["field"], p.get("value") or "")

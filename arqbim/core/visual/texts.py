@@ -245,6 +245,23 @@ STRINGS = {
     "vis.err.no_element": ("O elemento já não existe.", "The element is no longer there."),
     # the window
     "vis.ctx_card": ("Gerar ficha visual", "Make a visual ficha"),
+    # (0.719) «Completar ficha»: the fields the model lacks, typed by hand
+    "vis.ctx_complete": ("Completar ficha visual…", "Complete the visual ficha…"),
+    "vis.ctx_complete_tip": ("Escrever o que o modelo não diz desta peça (acabamento, cor, fabricante, preço, bordos, "
+                             "tolerâncias, fixações): fica no código e vale para todas as peças iguais",
+                             "Type what the model does not say about this piece (finish, colour, maker, price, edges, "
+                             "tolerances, fixings): kept by its code, for every equal piece"),
+    "vis.complete.title": ("Completar ficha {code}", "Complete ficha {code}"),
+    "vis.complete.about": ("O que escrever aqui fica no código da peça e passa para a ficha, o mapa e as peças "
+                           "iguais. Deixe um campo vazio para ficar o valor do modelo (a cinzento).",
+                           "What is typed here is kept by the piece's code and goes to its ficha, the map and the "
+                           "equal pieces. Leave a field empty to keep the model's value (greyed)."),
+    "vis.complete.from_model": ("do modelo: {value}", "from the model: {value}"),
+    "vis.complete.undefined": ("por definir", "to be defined"),
+    "vis.complete.none": ("Esta peça ainda não está num mapa visual: gere primeiro a ficha ou o mapa",
+                          "This piece is not in a visual map yet: make its ficha or the map first"),
+    "vis.complete.nothing": ("Ficha {code}: nada mudou", "Ficha {code}: nothing changed"),
+    "vis.data.set_many": (": {code} — {n} campo(s) guardado(s)", ": {code} — {n} field(s) kept"),
     "vis.export_menu": ("Exportar mapas visuais…", "Export the visual maps…"),
     "vis.export_none": ("Ainda não há mapas visuais para exportar.", "No visual maps to export yet."),
     "vis.folder": ("Mapas visuais", "Visual maps"),

@@ -325,6 +325,9 @@ class SheetWindow(QtWidgets.QWidget):
         self.act_import = self._act(t("sheet.import"), "sheet.import_tip", lambda: self.import_drawing())
         self.act_title_block = self._act(t("sheet.edit_title_block"), "sheet.edit_title_block_tip",
                                          lambda: self.host.edit_company_title_block())
+        # (0.719) a visual ficha's sheet: its fields the model lacks, typed by hand («Completar ficha visual…»)
+        self.act_complete = self._act(t("vis.ctx_complete"), "vis.ctx_complete_tip",
+                                      lambda: self.host.visual_complete(code=self.visual_code()))
         self.act_refresh = self._act(t("sheet.refresh"), None, lambda: self.refresh(again=True))
         self.act_export = self._act(t("sheet.export"), None, lambda: self.host.export_sheets([self.sheet]))
         self.hint = QtWidgets.QLabel(t("sheet.hint"))
@@ -365,10 +368,20 @@ class SheetWindow(QtWidgets.QWidget):
                                            int(round(item.width)), tuple((w, "{} mm".format(w)) for w in widths))))
         else:
             items.append(("hint", t("sheet.pick_hint")))
+        if self.visual_code():
+            items += [("action", self.act_complete), ("separator",)]
         items += [("action", self.act_tidy), ("separator",), ("action", self.act_import),
                   ("action", self.act_title_block), ("separator",), ("action", self.act_refresh),
                   ("action", self.act_export)]
         return items
+
+    def visual_code(self):
+        """(0.719) The code of the visual ficha this sheet is («» when it is none): its «visual_card» view's ref
+        «map|code»."""
+        for view in (self.sheet.views if self.sheet is not None else ()):
+            if view.kind == "visual_card" and "|" in view.ref:
+                return view.ref.split("|")[1]
+        return ""
 
     def option(self, key, value):
         """A setting of the parameters' bar changed (the sheet's)."""

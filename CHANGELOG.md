@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.719.0 — 2026-12-14
+
+- **Janela «Completar ficha visual…».** Abre de duas maneiras:
+  - com o botão direito numa peça que já está num mapa visual;
+  - na barra de parâmetros, quando uma ficha está aberta.
+- Mostra os campos que o modelo não sabe: descrição, acabamento, cor, fabricante, referência, preço, bordos,
+  tolerâncias, fixações, observações e material.
+- Em cada campo aparece, a cinzento, o valor do modelo ou «por definir».
+- Ao carregar em OK, o que mudou fica guardado no código da peça e passa para a ficha, o mapa e todas as peças iguais.
+  Todos os campos mudados desfazem-se de uma só vez com Anular.
+- Um campo deixado vazio volta ao valor do modelo.
+
 ## 0.718.0 — 2026-12-14
 
 - **Composições dos mapas visuais.** Ao gerar um mapa escolhe-se a «Composição»:

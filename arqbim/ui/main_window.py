@@ -6024,6 +6024,9 @@ class MainWindow(QtWidgets.QMainWindow):
             menu.addAction(t("act.demolish_selection"), lambda: self.demolish_selection())
             menu.addMenu(self.phase_menu)
             menu.addAction(t("vis.ctx_card"), lambda: self.visual_card())     # (0.713: AutoVisualSchedule)
+            act = menu.addAction(t("vis.ctx_complete"), lambda: self.visual_complete())   # (0.719)
+            act.setToolTip(t("vis.ctx_complete_tip"))
+            act.setEnabled(bool(self.visual_code_of(self.viewport.selection)))
         menu.addSeparator()
         menu.addAction(self.act_element_hatches)        # (0.331, as professional BIM programs' «Override graphics in view ▸ by element»)
         menu.addAction(self.act_reset_patterns)         # (0.332)
@@ -6054,6 +6057,51 @@ class MainWindow(QtWidgets.QMainWindow):
         index = next((k for k, s in enumerate(self.doc.sheets) if s.uid == uid), None)
         if index is not None:
             self.open_sheet(index)
+        return result
+
+    def visual_code_of(self, guids):
+        """(0.719) The visual map code of the first piece of `guids` that has one («» none)."""
+        from ..model import visual_schedule
+        codes = visual_schedule.state(self.doc).get("codes") or {}
+        return next((codes[g] for g in guids or () if codes.get(g)), "")
+
+    def visual_complete(self, guids=None, code=None, answer=None):
+        """(0.719, pedido AutoVisualSchedule §6) «Completar ficha visual…»: the window of the fields the model does not
+        say (finish, colour, maker, reference, price, edges, tolerances, fixings, notes) for the code of the piece
+        selected (or `code`, from a ficha's sheet), each beside the model's value; OK keeps what changed by the code
+        (doc.visual.set, one undo step). `answer` ({field: text}, tests): the window not shown, these typed. Returns
+        the command's result, or None (nothing to do, cancelled, nothing changed)."""
+        from ..model import commands as commands_model
+        from ..core.visual import fields as fl
+        from ..model import visual_schedule as vs
+        from .visual_complete import CompleteCardDialog
+        st = vs.state(self.doc)
+        code = code or self.visual_code_of(list(guids if guids is not None else self.viewport.selection))
+        members = [g for g, c in (st.get("codes") or {}).items() if c == code and self.doc.get(g) is not None]
+        piece = vs.read(self.doc, members[0]) if members else None
+        if not code or piece is None:
+            self.message(t("vis.complete.none"), warning=True)
+            return None
+        given = {k: (vs.text_of(k, piece.values.get(k)), piece.values[k].origin) for k in fl.MANUAL
+                 if k in piece.values}
+        typed = (st.get("manual") or {}).get(code) or {}
+        title = vs.text_of("description", piece.values.get("description"))
+        dialog = CompleteCardDialog(self if isinstance(self, QtWidgets.QWidget) else None, code, title, given, typed)
+        if answer is not None:
+            for key, text in answer.items():
+                dialog.set_value(key, text)
+        elif dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return None
+        changes = dialog.changes()
+        dialog.deleteLater()
+        if not changes:
+            self.message(t("vis.complete.nothing", code=code))
+            return None
+        result = commands_model.run(self.doc, "doc.visual.set", {"code": code, "values": changes})
+        if not result.ok:
+            self.message(result.message, warning=True)
+            return result
+        self.message(t("vis.undo.manual") + result.data.get("words", ""))
         return result
 
     def set_draw_look(self, name, remember=True):
