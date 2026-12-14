@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.717.0 — 2026-12-14
+
+- **Mapas visuais de serralharias: guardas e corrimãos.** A ficha diz o tipo, a altura, o desenvolvimento e a forma
+  (reta, em L, inclinada numa escada). Diz também de que é feita: corrimão, prumos e o seu espaçamento máximo,
+  enchimento com a folga, travessa inferior, chapas de base e grampos. Tem ainda a lista de corte, por exemplo
+  «prumos 40×40 mm aço galvanizado: 4 × 960 mm».
+- As guardas iguais juntam-se mesmo rodadas. Uma guarda em L para a esquerda e outra para a direita ficam separadas
+  e assinaladas como espelhadas.
+- No alçado, os prumos ficam cotados entre eixos, com a altura da guarda. Na planta, cada troço fica cotado.
+- O peso das guardas fica «por definir»: o tipo não diz se as barras são maciças ou tubos.
+- **Mapas visuais da estrutura metálica.** Usam as marcas do aço (P1, V1, Ch1): perfil, classe do aço, comprimento de
+  corte, peso, área de pintura e furos. Em vez do alçado, a ficha tem o desenho de fabrico da marca. Os parafusos de
+  um tamanho são um só modelo. O mapa coletivo termina com o peso total.
+- Os pilares e as vigas de perfil de aço passam para o mapa de estruturas metálicas.
+- Nas fichas, os textos longos ficam em várias linhas e o que não se aplica à peça (a espessura de uma guarda)
+  deixa de aparecer. Quando a tabela é mais alta do que o espaço acima do carimbo, vai para a esquerda da folha.
+
 ## 0.716.0 — 2026-12-14
 
 - **Mapas visuais de mobiliário.** Cada peça do programa diz o que é (cama, sofá, cadeira, mesa, estante…), as suas

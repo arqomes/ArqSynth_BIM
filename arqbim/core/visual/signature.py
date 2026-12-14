@@ -75,10 +75,18 @@ class Piece:
     parts: int = 1
     extra: str = ""             # (0.714) its parametric identity, when its model has one (a cabinet's fronts, its
     #                             shelves, its finish…): two pieces of one outline told apart by what is inside
+    identity: str = ""          # (0.717) what makes it itself, whatever its plan — a steel piece's (its mark's
+    #                             signature: a rafter sloping or level is the same piece), a railing's (its path's runs
+    #                             and turns): its signature is this alone
+    mirror_identity: str = ""   # (0.717) its mirror image's identity ("": the same — it has no left and right)
 
 
 def signature(piece, tol=TOLERANCE, mirrored=False):
     """The piece's signature (a short hex text): equal for two pieces that are the same to `tol`, one turned."""
+    if piece.identity:
+        own = piece.mirror_identity if (mirrored and piece.mirror_identity) else piece.identity
+        key = (piece.category, piece.material or "", int(piece.parts), "identity", own)
+        return hashlib.sha1(repr(key).encode("utf-8")).hexdigest()[:16]
     key = (piece.category, _q(piece.height, tol), piece.material or "", int(piece.parts), piece.extra or "",
            plan_key(piece.outline, piece.cutouts, piece.length, piece.depth, tol, mirrored))
     return hashlib.sha1(repr(key).encode("utf-8")).hexdigest()[:16]

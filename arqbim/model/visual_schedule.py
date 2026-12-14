@@ -167,6 +167,10 @@ class Component:
     #                                 "sill" (its type's parameter, None), "mark"}
     base_z: float = 0.0             # (0.714) its placement's height (a cabinet's panels are over it)
     front_user: int = 0             # the architect's turn of its front
+    railing: dict = None            # (0.717) a railing of the program's: {path (world), local, rtype, height, closed,
+    #                                 extend, parts (core.railing_types.parts, its own frame), length}
+    steel: dict = None              # (0.717) a steel piece: {"piece" (IfcModel.steel_pieces' dict), "mark"}
+    fastener: str = ""              # (0.717) a connection's bolt or anchor: its name without its number («Parafuso M20»)
 
 
 def _type_name(e):
@@ -220,6 +224,9 @@ def read(doc, guid, front=None):
     words = " ".join(str(w) for w in (obj.name, type_name, getattr(e, "ObjectType", None) or "") if w)
     category = cats.classify(obj.ifc_class, stamp if isinstance(stamp, str) else "",
                              getattr(e, "PredefinedType", None) or "", words)
+    steel_piece = _steel(doc).get(guid) if stamp in ("column", "beam", "steel_member", "steel_part") else None
+    if steel_piece is not None:                         # (0.717) a column or beam of a steel section: metalwork
+        category = "estrutura_metalica"
     mesh = obj.mesh
     plan = geo.footprint(mesh.verts, mesh.tris)
     main = geo._main_part(plan)
@@ -230,7 +237,9 @@ def read(doc, guid, front=None):
         px = np.asarray(m[:3, 0], dtype=float)
     except Exception:                                   # noqa: BLE001
         px = None
-    if px is not None and abs(px[2]) < 1e-6 and np.linalg.norm(px[:2]) > 1e-9 and stamp != "worktop":
+    own_placement = stamp not in ("worktop", "railing") and steel_piece is None     # (0.717: a railing's placement
+    #                                    is only where its path starts; a steel piece's turns with its section)
+    if px is not None and abs(px[2]) < 1e-6 and np.linalg.norm(px[:2]) > 1e-9 and own_placement:
         p2 = px[:2] / np.linalg.norm(px[:2])
         if axis is None or abs(float(p2 @ axis)) > ALIGNED or abs(float(p2[0] * axis[1] - p2[1] * axis[0])) > \
                 ALIGNED:
@@ -299,11 +308,106 @@ def read(doc, guid, front=None):
         if c.opening is not None:
             extra = repr((c.opening["type"], round(c.opening["width"], 3), round(c.opening["height"], 3),
                           repr(c.opening["design"])))
+    identity, mirror = "", ""
+    if stamp == "railing":                              # (0.717) a railing: its type, its height, its path
+        c.railing = _railing_of(doc, guid)
+        if c.railing is not None:
+            identity, mirror = _railing_identity(c.railing)
+    elif steel_piece is not None:                       # (0.717) a steel piece: what its mark is given by
+        c.steel = steel_piece
+        identity = repr((steel_piece["piece"]["prefix"], steel_piece["piece"]["signature"]))
+    elif obj.ifc_class == "IfcMechanicalFastener":      # (0.717) a bolt, an anchor: its name, its kind, its length
+        c.fastener = re.sub(r"\s+\d+$", "", str(obj.name or "")).strip()
+        identity = repr(("fastener", c.fastener, str(getattr(e, "PredefinedType", None) or ""),
+                         sorted(int(round(s / 0.005)) for s in measure.sizes)))
     c.values = _values(doc, c, e, own)
     L, D, H = measure.sizes
     c.piece = sg.Piece(guid, category, type_name, measure.outline, [k.ring for k in measure.cutouts], L, D, H,
-                       " + ".join(materials), extra=extra)
+                       " + ".join(materials), extra=extra, identity=identity, mirror_identity=mirror)
     return c
+
+
+STEEL = Kept()
+
+
+def _steel(doc):
+    """(0.717) {guid: {"piece", "mark"}} of the model's steel pieces (IfcModel.steel_pieces), with the mark each has —
+    or would get (core/steel_marks.assign: kept where it can be) —, read once a revision."""
+    found = STEEL.get(doc)
+    if found is Kept.MISS:
+        try:
+            marks, pieces = doc.ifc.steel_marks()
+        except Exception:                               # noqa: BLE001 (no steel the program can read)
+            marks, pieces = {}, []
+        found = STEEL.put(doc, {p["guid"]: {"piece": p, "mark": marks.get(p["guid"], "")} for p in pieces})
+    return found
+
+
+def _railing_of(doc, guid):
+    """(0.717) A railing's own parameters and its pieces (core.railing_types.parts — the ones its body is made of), or
+    None when it cannot be read."""
+    from ..core import railing_types as core_rail
+    try:
+        p = doc.ifc.railing_params(guid)
+    except Exception:                                   # noqa: BLE001
+        return None
+    if len(p["local"]) < 2:
+        return None
+    pts = [np.asarray(q, dtype=float) for q in p["local"]]
+    ring = pts + pts[:1] if p["closed"] else pts
+    length = sum(float(np.linalg.norm(b - a)) for a, b in zip(ring, ring[1:]))
+    parts = core_rail.parts(pts, p["rtype"], p["height"], p["closed"], p["extend"])
+    try:
+        matrix = np.asarray(doc.ifc._placement_si(doc.ifc.by_guid(guid)), dtype=float)
+    except Exception:                                   # noqa: BLE001
+        matrix = np.eye(4)
+        matrix[:3, 3] = np.asarray(p["path"][0], dtype=float) - pts[0]
+    return dict(p, parts=parts, length=length, matrix=matrix)
+
+
+def _railing_runs(points, closed):
+    """(runs, rises, turns) along a path: each stretch's run in plan and rise (m, 5 mm), each corner's turn (degrees,
+    left positive, to half a degree)."""
+    pts = [np.asarray(q, dtype=float) for q in points]
+    if closed:
+        pts = pts + pts[:1]
+    legs = [(a, b) for a, b in zip(pts, pts[1:]) if float(np.linalg.norm((b - a)[:2])) > 1e-6]
+    runs = [int(round(float(np.linalg.norm((b - a)[:2])) / 0.005)) for a, b in legs]
+    rises = [int(round(float(b[2] - a[2]) / 0.005)) for a, b in legs]
+    turns = []
+    corners = list(zip(legs, legs[1:])) + ([(legs[-1], legs[0])] if closed and len(legs) > 2 else [])
+    for (a, b), (c, d) in corners:
+        u, w = (b - a)[:2], (d - c)[:2]
+        ang = math.degrees(math.atan2(float(u[0] * w[1] - u[1] * w[0]), float(u @ w)))
+        turns.append(int(round(ang * 2)))
+    return runs, rises, turns
+
+
+def _railing_identity(r):
+    """(0.717) A railing's identity and its mirror image's: its type and height, its path's runs, rises and turns —
+    the same walked from either end (its handrail's side and its extensions going with it), round a closed one from
+    any corner; mirrored: its turns the other way, its handrail on the other side."""
+    rt = r["rtype"]
+    runs, rises, turns = _railing_runs(r["local"], r["closed"])
+    side = rt.hand_side if rt.hand else ""
+    other = {"left": "right", "right": "left"}
+    ext = tuple(int(round(e / 0.005)) for e in r["extend"])
+    head = (rt.key, int(round(r["height"] / 0.005)), bool(r["closed"]))
+
+    def ways(runs, rises, turns, side, ext):
+        out = [(runs, rises, turns, side, ext),
+               (runs[::-1], [-x for x in rises[::-1]], [-x for x in turns[::-1]], other.get(side, side), ext[::-1])]
+        if r["closed"]:                                 # (round from any corner)
+            more = []
+            for rn, rs, tn, sd, ex in out:
+                for k in range(len(rn)):
+                    more.append((rn[k:] + rn[:k], rs[k:] + rs[:k], tn[k:] + tn[:k], sd, ex))
+            out = more
+        return min(repr(head + tuple(map(tuple, w[:3])) + w[3:]) for w in out)
+
+    own = ways(runs, rises, turns, side, ext)
+    mirror = ways(runs, rises, [-x for x in turns], other.get(side, side), ext)
+    return own, (mirror if mirror != own else "")
 
 
 def _opening_of(doc, e):
@@ -438,15 +542,25 @@ def _values(doc, c, e, own):
     v["manufacturer"] = fl.known(maker, "model")
     v["reference"] = fl.known(ref, "model")
     for k in ("price", "edges", "tolerances", "fixings", "notes", "composition", "parts", "hardware", "mark",
-              "opening_size", "operation", "sill", "nominal"):
+              "opening_size", "operation", "sill", "nominal", "section", "grade", "cut_length", "run", "guard_height",
+              "cut_list", "paint"):
         v[k] = fl.Value(None, "missing")
+    if c.railing is not None:
+        _railing_values(doc, c, e, v)
+    if c.steel is not None:
+        _steel_values(doc, c, e, v)
+    if c.fastener:
+        v["description"] = fl.known(c.fastener, "model")
+        v["grade"] = fl.known(_grade(c.materials), "model")
+        for k in ("thickness", "install_height", "plan_area", "section", "cut_length", "cutouts", "mark", "paint"):
+            v[k] = fl.not_applicable()
     if c.cabinet is not None:
         _cabinet_values(doc, c, e, v)
     if c.opening is not None:
         _opening_values(doc, c, e, v)
     if c.loose is not None:
         _loose_values(doc, c, e, v)
-    elif c.category in ("mobiliario", "outro") and c.cabinet is None:
+    elif c.category in ("mobiliario", "outro") and c.cabinet is None and c.railing is None and c.steel is None:
         named = str(getattr(e, "ObjectType", None) or "") or c.type_name   # (a piece from elsewhere: its own name)
         if named:
             v["description"] = fl.known(named, "model")
@@ -473,6 +587,225 @@ def _loose_values(doc, c, e, v):
         label = (spec.name_pt if lang() == "pt" else spec.name_en) if spec is not None else key
         words.append(t("vis.comp.parts_in", n=n, what=label.lower()))
     v["composition"] = fl.known(", ".join(words), "model")
+
+
+RAIL_ROLES = ("top", "post", "infill", "bottom", "glass", "sheet", "clamp", "channel", "handrail", "bracket", "plate")
+
+
+def _mm(value):
+    return "{:.0f}".format(float(value) * 1000.0)
+
+
+def _section_text(shape, w, d):
+    """A bar's section as a workshop writes it: «Ø42», «40×40»."""
+    return "Ø" + _mm(w) if shape == "round" else "{}×{}".format(_mm(w), _mm(d))
+
+
+def _rail_role(part, rt):
+    """(0.717) What a railing's piece is (RAIL_ROLES), told by its section and its material as its type gives them."""
+    from ..core import railing_types as core_rail
+    kind = part[0]
+    if kind == "plate":
+        return "plate"
+    if kind == "pane":
+        return "glass" if part[-1] == "vidro" else "sheet"
+    _k, a, b, shape, w, d, _ref, mat = part
+    axis = np.asarray(b, dtype=float) - np.asarray(a, dtype=float)
+    upright = abs(float(axis[2])) > 0.99 * float(np.linalg.norm(axis))
+    near = lambda x, y: abs(float(x) - float(y)) < 1e-6         # noqa: E731
+    if rt.hand and near(w, rt.hand_w) and mat == rt.hand_mat and not upright:
+        return "handrail"
+    if near(w, core_rail.BRACKET):
+        return "bracket"
+    cz, cy, cx = core_rail.CLAMP                         # (a glass clamp: upright, its size its own)
+    if rt.infill == "glass" and upright and near(w, cx) and near(d, rt.sheet_t + 2 * cy) and \
+            near(float(np.linalg.norm(axis)), cz):
+        return "clamp"
+    if rt.infill == "glass_channel" and near(w, rt.shoe_w) and near(d, rt.shoe_h):
+        return "channel"
+    if upright and rt.has_posts and near(w, rt.post_w) and near(d, rt.post_d) and mat == rt.post_mat:
+        return "post"
+    if rt.top != "none" and not upright and near(w, rt.top_w) and mat == rt.top_mat and \
+            (rt.top == "round" or near(d, rt.top_h)):
+        return "top"
+    if not upright and rt.bottom and mat == rt.infill_mat and abs(float(a[2]) - float(b[2])) < 1e-6 and \
+            float(min(a[2], b[2])) <= rt.bottom_z + max(w, d) + 1e-6 and rt.infill != "rails":
+        return "bottom"
+    return "infill"
+
+
+def _rail_pieces(r):
+    """(0.717) A railing's pieces as its cut list: [(role, section text, material key, length m or (run, height) of a
+    pane, its volume m³)]."""
+    out = []
+    rt = r["rtype"]
+    for part in r["parts"]:
+        role = _rail_role(part, rt)
+        if part[0] == "bar":
+            _k, a, b, shape, w, d, _ref, mat = part
+            length = float(np.linalg.norm(np.asarray(b, dtype=float) - np.asarray(a, dtype=float)))
+            if length < 1e-6:
+                continue
+            area = math.pi * (w / 2.0) ** 2 if shape == "round" else w * d
+            out.append((role, _section_text(shape, w, d), mat, length, area * length))
+        elif part[0] == "pane":
+            _k, a, b, z0, z1, thick, mat = part
+            run = float(np.linalg.norm((np.asarray(b, dtype=float) - np.asarray(a, dtype=float))[:2]))
+            if z1 - z0 <= 1e-6 or run < 1e-6:
+                continue
+            out.append((role, _mm(thick), mat, (run, z1 - z0), run * (z1 - z0) * thick))
+        else:
+            _k, _centre, shape, w, thick, mat = part
+            area = math.pi * (w / 2.0) ** 2 if shape == "round" else w * w
+            out.append((role, ("Ø" + _mm(w) if shape == "round" else "{}×{}".format(_mm(w), _mm(w))) + "×" + _mm(thick),
+                        mat, None, area * thick))
+    return out
+
+
+def _material_label(key):
+    from ..ifc import catalog
+    spec = catalog.MATERIALS.get(key)
+    if spec is None:
+        return str(key)
+    return (spec.name_pt if lang() == "pt" else spec.name_en).lower()
+
+
+def _railing_composition(rt):
+    """(0.717) What its type says it is made of — its top rail, its posts (their most spacing, a base plate), what fills
+    it, a bottom rail, a handrail on brackets: one line."""
+    words = []
+    if rt.top != "none":
+        words.append(t("vis.rail.top", section=_section_text("round" if rt.top == "round" else "square", rt.top_w,
+                                                              rt.top_h), what=_material_label(rt.top_mat)))
+    if rt.has_posts:
+        words.append(t("vis.rail.posts", section=_section_text(rt.post, rt.post_w, rt.post_d),
+                       what=_material_label(rt.post_mat), most=_num(rt.spacing)))
+        if rt.plate != "none":
+            words.append(t("vis.rail.plate", section=("Ø" + _mm(rt.plate_w)) if rt.plate == "round" else
+                           "{0}×{0}".format(_mm(rt.plate_w)), t=_mm(rt.plate_t)))
+    if rt.infill in ("bars", "rails", "cables", "zigzag", "mesh"):
+        words.append(t("vis.rail.infill." + rt.infill, section=_section_text(rt.bar, rt.bar_w, rt.bar_d),
+                       what=_material_label(rt.infill_mat), gap=_mm(rt.gap)))
+    elif rt.infill in ("glass", "glass_channel", "panel"):
+        words.append(t("vis.rail.infill." + rt.infill, t=_mm(rt.sheet_t), what=_material_label(rt.infill_mat)))
+    if rt.bottom and rt.infill in ("bars", "zigzag", "mesh", "panel", "glass"):
+        words.append(t("vis.rail.bottom"))
+    if rt.hand:
+        words.append(t("vis.rail.hand", section=_section_text(rt.hand_shape, rt.hand_w, rt.hand_w),
+                       what=_material_label(rt.hand_mat), z=_num(rt.hand_z)))
+    return "; ".join(words)
+
+
+def _railing_values(doc, c, e, v):
+    """(0.717) What a railing of the program's says of itself: its type (origin «modelo»), its height over the floor
+    or the nosings, its length along its path, what it is made of; its pieces by what they are and its cut list (the
+    pieces its body is made of: «calculado»)."""
+    r = c.railing
+    rt = r["rtype"]
+    v["type"] = fl.known(rt.label(lang()), "model")
+    v["description"] = fl.known("{} — {}".format(cats.name(c.category, lang()), rt.label(lang())), "model")
+    v["guard_height"] = fl.known(round(float(r["height"]), 4), "model", "m")
+    v["run"] = fl.known(round(float(r["length"]), 4), "computed", "m")
+    v["composition"] = fl.known(_railing_composition(rt), "model")
+    runs, rises, _turns = _railing_runs(r["local"], r["closed"])
+    shape = "straight" if len(runs) == 1 else ("L" if len(runs) == 2 and not r["closed"] else
+                                               "closed" if r["closed"] else "polygonal")
+    words = t("vis.shape." + shape)
+    if any(rises):
+        words += t("vis.shape.sloping")
+    v["shape"] = fl.known(words, "computed")
+    for k in ("thickness", "install_height", "plan_area", "cutouts"):
+        v[k] = fl.not_applicable()
+    pieces = _rail_pieces(r)
+    by_role, cut = {}, {}
+    for role, section, mat, size, _vol in pieces:
+        n, total = by_role.get((role, section, mat), (0, 0.0))
+        by_role[(role, section, mat)] = (n + 1, total + (size if isinstance(size, float) else 0.0))
+        key = (role, section, mat, tuple(int(round(s * 1000)) for s in size) if isinstance(size, tuple) else
+               (int(round(size * 1000)),) if size is not None else ())
+        cut[key] = cut.get(key, 0) + 1
+    order = {k: i for i, k in enumerate(RAIL_ROLES)}
+    words = []
+    for (role, section, mat), (n, total) in sorted(by_role.items(), key=lambda kv: (order[kv[0][0]], kv[0][1])):
+        text = t("vis.rail.part", role=t("vis.rail.role." + role), n=n, section=section, what=_material_label(mat))
+        if total > 1e-6:
+            text += t("vis.rail.total", l=_num(total))
+        words.append(text)
+    v["parts"] = fl.known("; ".join(words), "computed")
+    lines = []
+    for (role, section, mat, size), n in sorted(cut.items(), key=lambda kv: (order[kv[0][0]], kv[0][1],
+                                                                            [-s for s in kv[0][3]])):
+        dims = " × ".join(str(s) for s in size)
+        lines.append("{} {} mm {}: {} × {} mm".format(t("vis.rail.role." + role), section, _material_label(mat), n,
+                                                      dims) if dims else
+                     "{} {} mm {}: {}".format(t("vis.rail.role." + role), section, _material_label(mat), n))
+    shown = lines[:14]
+    if len(lines) > len(shown):
+        shown.append(t("vis.rail.more", n=len(lines) - len(shown)))
+    v["cut_list"] = fl.known("; ".join(shown), "computed")
+    # its weight is not known: its type draws its bars and posts as solid sections — whether they are tubes, and of
+    # what wall, it does not say (never a weight guessed: «não disponível» until the supplier's or the architect's)
+    v["weight"] = fl.Value(None, "missing", "kg")
+
+
+STEEL_FUNCTIONS = ("P", "V", "CV", "M", "E", "Ch")
+
+
+def _grade(materials):
+    """(0.717) A steel grade written in a material's name («Aço estrutural S275» → S275), else ""."""
+    for name in materials:
+        found = re.search(r"\bS\d{3}\b", str(name or ""))
+        if found:
+            return found.group(0)
+    return ""
+
+
+def _steel_values(doc, c, e, v):
+    """(0.717) What a steel piece says of itself — reusing the steel structure's own reading (IfcModel.steel_pieces, the
+    marks of core/steel_marks): its mark (origin «modelo» when written on it, «calculado» when it is the one it would
+    get), what it is and its section, its grade, its cut length, its weight and its paint's area (from its section's
+    mass and perimeter), its holes; a plate's sizes and thickness, from its own parameters."""
+    import json as _json
+    p, mark = c.steel["piece"], c.steel["mark"]
+    prefix = p["prefix"]
+    v["mark"] = fl.known(mark, "model" if (e.Tag or "") == mark and mark else "computed")
+    what = t("vis.steel." + (prefix if prefix in STEEL_FUNCTIONS else "E"))
+    v["grade"] = fl.known(p["grade"] or _grade(c.materials), "model")
+    if prefix == "Ch":                                  # (a plate: its own name says what it is and its sizes)
+        v["description"] = fl.known(str(e.Name or "") or what, "model")
+        v["section"] = fl.not_applicable()
+    else:
+        v["description"] = fl.known("{} {}".format(what, p["section"]).strip(), "model")
+        v["section"] = fl.known(p["section"], "model")
+        v["shape"] = fl.not_applicable()                # (its section says it: its plan's outline is its section's)
+    v["weight"] = fl.known(round(float(p["weight"]), 1) if p["weight"] else None, "computed", "kg")
+    v["paint"] = fl.known(round(float(p["paint"]), 2) if p["paint"] else None, "computed", "m²")
+    for k in ("install_height", "plan_area", "cutouts"):
+        v[k] = fl.not_applicable()
+    if prefix == "Ch":
+        v["cut_length"] = fl.not_applicable("m")
+        plate = _json.loads(doc.ifc._params(e).get("Chapa") or "{}")
+        if plate:
+            v["thickness"] = fl.known(round(float(plate["t"]) / 1000.0, 4), "model", "m")
+            holes = plate.get("furos") or []
+            if holes:
+                v["parts"] = fl.known(t("vis.steel.holes", n=len(holes), d=_mm(float(holes[0][2]) / 1000.0)),
+                                      "model")
+            v["cut_list"] = fl.known("{} × {} × {} mm".format(_num(plate["L"], 0), _num(plate["W"], 0),
+                                                              _num(plate["t"], 0)), "model")
+        else:
+            v["thickness"] = fl.Value(None, "missing", "m")
+        return
+    v["thickness"] = fl.not_applicable("m")
+    v["cut_length"] = fl.known(round(float(p["length"]), 4), "computed", "m")
+    try:
+        holes = doc.ifc.member_holes(c.guid)
+    except Exception:                                   # noqa: BLE001
+        holes = []
+    if holes:
+        v["parts"] = fl.known(t("vis.steel.holes", n=len(holes), d=_mm(float(holes[0][3]) / 1000.0)), "model")
+    v["cut_list"] = fl.known("{} {}: 1 × {} mm".format(p["section"], p["grade"], _mm(p["length"])).replace("  ", " "),
+                             "computed")
 
 
 # ---------------------------------------------------------------- choosing the pieces (§5)
@@ -591,10 +924,13 @@ def build(doc, spec, st=None):
         values["quantity"] = fl.Value(len(members), "computed")
         places = [(c.storey_name, room_name(c.room_info) if c.room else "") for c in members]
         values["location"] = fl.known(_location_text(places), "computed")
-        marks = [c.opening["mark"] for c in members if c.opening is not None and c.opening["mark"]]
-        if marks:                                       # (0.715) a door / window group: all its marks
+        marks = [c.opening["mark"] for c in members if c.opening is not None and c.opening["mark"]] + \
+            [c.steel["mark"] for c in members if c.steel is not None and c.steel["mark"]]
+        if marks:                                       # (0.715) a door / window group: all its marks (0.717: a
+            #                                             steel group's — one, the pieces of one mark being equal)
             from ..ifc.joinery import _natural
-            values["mark"] = fl.known(", ".join(sorted(dict.fromkeys(marks), key=_natural)), "model")
+            values["mark"] = fl.known(", ".join(sorted(dict.fromkeys(marks), key=_natural)),
+                                      first.values["mark"].origin if first.values["mark"].known else "model")
         values = fl.with_manual(values, manual.get(code))
         facts = {"signature": g.signature, "members": sorted(g.members),
                  "sizes": values["sizes"].value, "material": values["material"].value,
@@ -658,6 +994,10 @@ def views_of(spec, category, level):
     for v in LEVEL_VIEWS.get(int(level), LEVEL_VIEWS[3]):
         if v == "front" and "joinery" in own:            # (0.715) a door, a window: drawn from its design
             v = "joinery"
+        if v == "front" and "shop" in own:               # (0.717) a steel piece: as cut, its mark's drawing
+            v = "shop"
+        if v == "side" and "shop" in own:                # (its shop drawing is its side)
+            continue
         if v in own or v == "side":
             out.append(v)
     return out
@@ -912,6 +1252,85 @@ def _dims_front(drawing, c, profile):
             _dim(drawing, (a, base), (b, base), -DIM_ROW)
 
 
+def _dims_path(drawing, c):
+    """(0.717) A railing's plan dimensioned: each run of its path, on the side away from the rest of it."""
+    from .rebar_drawings import _dim
+    r = c.railing
+    pts = c.measure.frame.local(np.asarray(r["path"], dtype=float))[:, :2]
+    if r["closed"]:
+        pts = np.vstack((pts, pts[:1]))
+    middle = pts.mean(axis=0)
+    for a, b in zip(pts, pts[1:]):
+        d = b - a
+        run = float(np.linalg.norm(d))
+        if run < 0.005:
+            continue
+        left = np.array((-d[1], d[0])) / run
+        side = 1.0 if float(((a + b) / 2.0 - middle) @ left) > 1e-6 else -1.0
+        _dim(drawing, a, b, side * DIM_ROW * 1.5)
+
+
+def _dims_posts(drawing, c):
+    """(0.717) A railing's elevation dimensioned: its posts between their axes in a chain and its length under it, its
+    height over its foot (the floor, a stair's nosings) at its start."""
+    from .rebar_drawings import _dim
+    r = c.railing
+    f = c.measure.frame
+    m = r["matrix"]
+    rt = r["rtype"]
+
+    def world(q):
+        return (m @ np.append(np.asarray(q, dtype=float), 1.0))[:3]
+
+    feet = [world(part[1]) for part in r["parts"] if part[0] == "bar" and _rail_role(part, rt) == "post"]
+    L = f.length
+    xs = _merged([float(f.local(q)[0, 0]) for q in feet], near=0.02)
+    if len(xs) > 1:
+        for a, b in zip(xs, xs[1:]):
+            _dim(drawing, (a, 0.0), (b, 0.0), -DIM_ROW)
+    _dim(drawing, (0.0, 0.0), (L, 0.0), -DIM_ROW * (2 if len(xs) > 1 else 1))
+    start = f.local(world(r["local"][0]))[0]
+    x, foot = float(start[0]), float(start[2])
+    h = float(r["height"])
+    if x <= L / 2.0:
+        _dim(drawing, (x, foot), (x, foot + h), DIM_ROW * 1.5)
+    else:
+        _dim(drawing, (x, foot + h), (x, foot), DIM_ROW * 1.5)
+
+
+def shop_drawing(doc, g, title):
+    """(0.717) A steel piece's mark as cut — the steel structure's own shop drawing of it (model/steel_drawings: its
+    outline side on, its ends' cuts and copes, its holes, its length and depth in whole millimetres, its line of text;
+    a plate seen flat and enlarged with its holes and their positions). None when it is not a steel piece."""
+    from . import steel_drawings as sd
+    from .drawings import Drawing
+    from .rebar_drawings import _room_for_texts
+    mine = [x for x in g["components"] if x.steel is not None]
+    if not mine:
+        return None
+    members = [x.steel["piece"] for x in mine]
+    mark = mine[0].steel["mark"] or g.get("code", "")
+    drawing = Drawing(title)
+    lines, ann = [], []
+    try:
+        if members[0]["prefix"] == "Ch":
+            sd._plate_at_zero(doc, drawing, lines, ann, mark, members, 0.0)
+        else:
+            sd._profile(doc, drawing, lines, ann, mark, members, 0.0)
+    except Exception:                                   # noqa: BLE001 (a piece its drawing cannot read)
+        return None
+    if not lines:
+        return None
+    drawing.lines = np.concatenate(lines)
+    drawing.annotations = ann
+    _room_for_texts(drawing, VIEW_SCALE)
+    if drawing.frame is None:
+        return None
+    x0, y0, x1, y1 = drawing.frame
+    drawing.frame = (x0 - 0.05, y0 - 0.05, x1 + 0.05, y1 + 0.05)
+    return drawing
+
+
 def _merged(stops, near=0.006):
     """Stops closer than `near` (a joint between two fronts) taken as one, at their middle."""
     out = []
@@ -969,10 +1388,16 @@ def view_drawing(doc, ref_text, title):
         return image_drawing(doc, c, title)
     if view == "joinery":
         return joinery_drawing(c, title)
+    if view == "shop":
+        return shop_drawing(doc, g, title)
     from .rebar_drawings import _room_for_texts
     drawing = _isolated(doc, c, view, title)
     profile = cats.get(c.category).dims
-    if view == "plan":
+    if view == "plan" and "path" in profile and c.railing is not None:
+        _dims_path(drawing, c)
+    elif view == "front" and "posts" in profile and c.railing is not None:
+        _dims_posts(drawing, c)
+    elif view == "plan":
         _dims_plan(drawing, c, profile)
     elif view == "front":
         _dims_front(drawing, c, profile)
@@ -1131,8 +1556,16 @@ def text_of(key, value):
     if value is None or not value.known:
         if key == "cutouts" and value is not None and value.origin == "computed":
             return t("vis.cutouts_none")
+        if value is not None and value.origin == "na":
+            return "—"
         return t("vis.missing")
     v = value.value
+    if key == "cut_length":
+        return "{} mm".format(_mm(v))
+    if key in ("run", "guard_height"):
+        return "{} m".format(_num(v))
+    if key == "paint":
+        return "{} m²".format(_num(v))
     if key in ("sizes", "nominal"):
         return "{} × {} × {} m".format(*(_num(a) for a in v))
     if key == "opening_size":
@@ -1163,10 +1596,10 @@ def card_rows(g, level, purpose, enabled=fl.DEFAULT_NOTES, issued=False):
         if key in ("notes",):
             continue
         value = g["values"].get(key)
-        if key in ("pieces", "composition", "parts", "hardware", "mark", "opening_size", "operation", "sill",
-                   "nominal") \
-                and (value is None or not value.known):
+        if key in fl.OPTIONAL and (value is None or not value.known):
             continue                                    # (what only some pieces have: not a line of «por definir»)
+        if value is not None and value.origin == "na":
+            continue                                    # (0.717: what does not apply to it — a railing's thickness)
         rows.append((t("vis.field." + key), text_of(key, value),
                      t("vis.origin." + (value.origin if value is not None else "missing"))))
     notes = [t("vis.note." + k) for k in fl.notes_of(g["values"], level, purpose, enabled, issued)]
@@ -1182,6 +1615,37 @@ def card_rows(g, level, purpose, enabled=fl.DEFAULT_NOTES, issued=False):
     return rows, notes
 
 
+CARD_WIDTH = 90                    # characters: a ficha's value is cut into lines of about this many
+
+
+def _wrapped(text, width=CARD_WIDTH):
+    """(0.717) A value's text in lines of about `width` characters, cut after «; » (its items), else after «, » or a
+    space — a cut list kept to the ficha's column."""
+    text = str(text)
+    if len(text) <= width:
+        return [text]
+    lines, now = [], ""
+    for sep in ("; ", ", ", " "):
+        if sep in text:
+            items = text.split(sep)
+            break
+    else:
+        return [text]
+    for k, item in enumerate(items):
+        piece = item + (sep.rstrip() if k < len(items) - 1 else "")
+        if now and len(now) + 1 + len(piece) > width:
+            lines.append(now)
+            now = piece
+        else:
+            now = (now + " " + piece) if now else piece
+    if now:
+        lines.append(now)
+    out = []
+    for line in lines:                                  # (an item still too long: cut again)
+        out += _wrapped(line, width) if len(line) > width and sep != " " else [line]
+    return out
+
+
 def card_drawing(doc, ref_text, title):
     """A ficha's table (KIND_CARD «map|code»): its fields, their values, where each came from; its observations."""
     from .drawings import TableDrawing
@@ -1195,9 +1659,16 @@ def card_drawing(doc, ref_text, title):
     rows, notes = card_rows(g, level, spec.get("purpose") or DEFAULT_PURPOSE, state(doc).get("notes") or (),
                             bool(entry.get("issued")))
     header = [t("vis.col.field"), t("vis.col.value")] + ([t("vis.col.origin")] if level >= 2 else [])
-    body = [[a, b, c] if level >= 2 else [a, b] for a, b, c in rows]
-    for k, note in enumerate(notes):
-        body.append([t("vis.col.notes") if k == 0 else "", note] + ([""] if level >= 2 else []))
+    body = []
+    for a, b, c in rows:                                # (0.717) a long value (a cut list) on several lines
+        for k, line in enumerate(_wrapped(b)):
+            row = [a if k == 0 else "", line] + ([c if k == 0 else ""] if level >= 2 else [])
+            body.append(row)
+    first = True
+    for note in notes:
+        for line in _wrapped(note):
+            body.append([t("vis.col.notes") if first else "", line] + ([""] if level >= 2 else []))
+            first = False
     return TableDrawing(title or t("vis.card_title", code=code), header, body,
                         totals=t("vis.card_level", level=t("vis.level.{}".format(level))))
 
@@ -1210,6 +1681,9 @@ SUMMARY_COLUMNS = {1: ("code", "description", "sizes", "material", "quantity"),
                        "location")}
 QUOTE_COLUMNS = ("code", "description", "sizes", "material", "finish", "quantity", "unit")
 OPENING_COLUMNS = ("code", "mark", "description", "opening_size", "operation", "sill", "quantity", "location")
+# (0.717) a railings' map and a steel structure's: their own columns
+RAILING_COLUMNS = ("code", "description", "guard_height", "run", "material", "quantity", "location")
+STEEL_COLUMNS = ("code", "mark", "description", "section", "grade", "cut_length", "quantity", "weight", "paint")
 QUOTE_EMPTY = ("deadline", "notes", "unit_price", "total_price", "alternative")
 
 
@@ -1220,6 +1694,10 @@ def summary_rows(groups, spec):
     cols = QUOTE_COLUMNS if purpose == "quote" else SUMMARY_COLUMNS.get(level, SUMMARY_COLUMNS[3])
     if spec.get("category") in ("porta", "janela"):     # (0.715) a mapa de vãos's own columns
         cols = OPENING_COLUMNS[:7] + (("unit",) if purpose == "quote" else OPENING_COLUMNS[7:])
+    elif spec.get("category") in ("guarda", "corrimao"):
+        cols = RAILING_COLUMNS[:6] + (("unit",) if purpose == "quote" else RAILING_COLUMNS[6:])
+    elif spec.get("category") == "estrutura_metalica":
+        cols = STEEL_COLUMNS[:7] + (("unit",) if purpose == "quote" else STEEL_COLUMNS[7:])
     header = [t("vis.field." + k) for k in cols]
     if purpose == "quote":
         header += [t("vis.quote." + k) for k in QUOTE_EMPTY]
@@ -1246,8 +1724,14 @@ def summary_drawing(doc, ref_text, title):
     spec = entry.get("spec") or {}
     header, rows = summary_rows(chunk, spec)
     total = sum(int(g["values"]["quantity"].value) for g in groups)
-    return TableDrawing(title or entry.get("title") or "", header, rows,
-                        totals=t("vis.summary_total", groups=len(groups), n=total))
+    words = t("vis.summary_total", groups=len(groups), n=total)
+    if spec.get("category") == "estrutura_metalica":    # (0.717) the steel's weight, as the steel report weighs it
+        weights = [float(g["values"]["weight"].value) * int(g["values"]["quantity"].value) for g in groups
+                   if g["values"]["weight"].known]
+        if weights:
+            words += t("vis.steel.total", kg=_num(sum(weights), 0),
+                       left=sum(1 for g in groups if not g["values"]["weight"].known))
+    return TableDrawing(title or entry.get("title") or "", header, rows, totals=words)
 
 
 def label(doc, kind, ref_text):

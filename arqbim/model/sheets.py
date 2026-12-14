@@ -567,11 +567,17 @@ def _column_layout(sheet, extents, fixed, area, frames):
               and v.at is None]
     col_sizes = [(k, _size_at(extents[k], 1)) for k in column]
     col_w = max((w for _k, (w, _h) in col_sizes), default=0.0)
+    # (0.717) a column taller than the room over the title block (a fabrication ficha's long table): on the left, down
+    # to the border — the title block is on the right — the views on its right
+    col_h = sum(h for _k, (_w, h) in col_sizes) + GAP * max(len(col_sizes) - 1, 0)
+    on_left = col_h > height and not block_beside(sheet.size(), sheet.template)
     y = top
     for k, (w, h) in col_sizes:
-        frames[k] = Frame(1, (left + width - col_w + w / 2, y + (h - LABEL_H) / 2), w, h)
+        x = left + w / 2 if on_left else left + width - col_w + w / 2
+        frames[k] = Frame(1, (x, y + (h - LABEL_H) / 2), w, h)
         y += h + GAP
     rest_w = max(width - col_w - (GAP if column else 0.0), 10.0)
+    rest_x = left + (col_w + GAP if on_left else 0.0)
     others = [k for k, v in enumerate(sheet.views) if extents[k] is not None and v.kind not in COLUMN_KINDS]
     chosen = FINE_SCALES[-1]
     for scale in FINE_SCALES:
@@ -585,7 +591,7 @@ def _column_layout(sheet, extents, fixed, area, frames):
     for row in rows:
         row_w = sum(w for _k, w, _h in row) + GAP * (len(row) - 1)
         row_h = max(h for _k, _w, h in row)
-        x = left + max(0.0, (rest_w - row_w) / 2)
+        x = rest_x + max(0.0, (rest_w - row_w) / 2)
         for k, w, h in row:
             frames[k] = Frame(fixed[k] or chosen, (x + w / 2, y + (row_h - LABEL_H) / 2), w, h)
             x += w + GAP

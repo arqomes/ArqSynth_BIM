@@ -196,6 +196,19 @@ class Signatures(unittest.TestCase):
         groups = sg.group([piece("a", RECT), piece("b", RECT)], by_instance=True)
         self.assertEqual([g.members for g in groups], [["a"], ["b"]])
 
+    def test_an_identity_of_its_own(self):
+        """(0.717) A piece with an identity (a steel mark's signature, a railing's path) is told by it alone — a rafter
+        sloping or level the same piece —, its mirror by its mirror's identity."""
+        a = sg.Piece("a", "guarda", "", RECT, [], 1.2, 0.6, 1.0, identity="L 2,0 1,5 left", mirror_identity="L right")
+        b = sg.Piece("b", "guarda", "", [(0, 0), (3, 0), (3, 1), (0, 1)], [], 3.0, 1.0, 0.4, identity="L 2,0 1,5 left",
+                     mirror_identity="L right")
+        c = sg.Piece("c", "guarda", "", RECT, [], 1.2, 0.6, 1.0, identity="L right", mirror_identity="L 2,0 1,5 left")
+        groups = sg.group([a, b, c])
+        self.assertEqual([g.members for g in groups], [["a", "b"], ["c"]])
+        self.assertEqual(groups[0].mirror_of, groups[1].signature)
+        bolt = sg.Piece("d", "estrutura_metalica", "", RECT, [], 1.2, 0.6, 1.0, identity="M20")
+        self.assertFalse(sg.handed(bolt))
+
 
 class Codes(unittest.TestCase):
 
@@ -235,6 +248,9 @@ class Categories(unittest.TestCase):
         self.assertEqual(cats.classify("IfcWindow", "", "", "Janela de vidro"), "janela")
         self.assertEqual(cats.classify("IfcSanitaryTerminal"), "sanitario")
         self.assertEqual(cats.classify("IfcRailing", "", "HANDRAIL"), "corrimao")
+        self.assertEqual(cats.classify("IfcRailing", "railing", "GUARDRAIL"), "guarda")
+        self.assertEqual(cats.classify("IfcRailing", "railing", "HANDRAIL"), "corrimao")       # (0.717)
+        self.assertEqual(cats.classify("IfcMechanicalFastener", "steel_part"), "estrutura_metalica")
         self.assertEqual(cats.classify("IfcFurniture", "", "", "Espelho"), "espelho")
         self.assertEqual(cats.classify("IfcBuildingElementProxy"), "outro")
         self.assertEqual(cats.get("bancada").prefix, "BC")
@@ -274,6 +290,8 @@ class Fields(unittest.TestCase):
         found = fl.check([{"code": "BC-001", "values": values, "rooms": ["r"]}], 4)
         self.assertEqual(found[0].severity, "error")
         self.assertEqual(found[0].what, "not_fabrication_ready")
+        values["thickness"] = fl.not_applicable("m")             # (0.717: a railing's — never asked for)
+        self.assertEqual(fl.fabrication_missing(values), ["finish", "edges", "tolerances", "fixings"])
 
     def test_checks(self):
         groups = [{"code": "", "values": {}, "rooms": [], "sizes_ok": False}]

@@ -229,6 +229,97 @@ class Furniture(unittest.TestCase):
         self.assertEqual(chairs["code"], "MOB-001")
 
 
+class Metalwork(unittest.TestCase):
+    """0.717 — serralharias: railings of the program's (their type, height, length along their path, what they are
+    made of, their pieces and cut list — no weight guessed: whether their bars are tubes their type does not say); an
+    L railing turned is the same model, mirrored is not; their posts dimensioned between axes. The steel structure's
+    pieces with the steel's own marks, sections, grades, cut lengths, weights and paint; a column of a steel section
+    in the steel map; its shop drawing reused; bolts of a size one model; the map's total weight."""
+
+    @classmethod
+    def setUpClass(cls):
+        import numpy as np
+        from test_finish_doc import room_of
+        from arqbim.ifc import catalog
+        cls.doc, cls.room, _walls = room_of(6.0, 5.0, "Terraço")
+        doc = cls.doc
+        cls.straight = [bim.add_railing(doc, [(0.5, 0.5, 0.0), (3.5, 0.5, 0.0)]),
+                        bim.add_railing(doc, [(4.0, 1.0, 0.0), (4.0, 4.0, 0.0)])]
+        cls.L = bim.add_railing(doc, [(0.5, 1.5, 0.0), (2.5, 1.5, 0.0), (2.5, 3.0, 0.0)], style="vidro_grampos")
+        cls.mirrored = bim.add_railing(doc, [(0.5, 4.5, 0.0), (2.5, 4.5, 0.0), (2.5, 3.0, 0.0)], style="vidro_grampos")
+        cls.turned = bim.add_railing(doc, [(5.5, 0.5, 0.0), (5.5, 2.5, 0.0), (4.0, 2.5, 0.0)], style="vidro_grampos")
+        cls.handrail = bim.add_railing(doc, [(0.3, 0.2, 0.0), (2.3, 0.2, 0.0)], style="corrimao")
+        cls.columns = [bim.add_column(doc, np.array((x, 8.0, 0.0)), catalog.BY_KEY["pilar_heb200"], 3.0)
+                       for x in (0.0, 5.0, 10.0)]
+        cls.beams = [bim.add_beam(doc, np.array((x, 8.0, 3.0)), np.array((x + 5.0, 8.0, 3.0)),
+                                  catalog.BY_KEY["viga_ipe300"], 3.0) for x in (0.0, 5.0)]
+        bim.add_beam_connections(doc, "end_plate", cls.beams)
+
+    def tearDown(self):
+        self.doc.modified = False
+
+    def test_what_a_railing_says(self):
+        c = vs.read(self.doc, self.straight[0])
+        self.assertEqual(c.category, "guarda")
+        v = c.values
+        self.assertEqual(v["description"].value, "Guarda — Barras verticais")
+        self.assertEqual((v["guard_height"].value, v["guard_height"].origin), (1.0, "model"))
+        self.assertEqual((v["run"].value, v["shape"].value), (3.0, "Reta"))
+        self.assertIn("prumos 40×40 mm em aço galvanizado, no máximo a 1,20 m", v["composition"].value)
+        self.assertIn("prumos: 4 × 40×40 mm", v["parts"].value)
+        self.assertIn("prumos 40×40 mm aço galvanizado: 4 × 960 mm", v["cut_list"].value)
+        self.assertEqual(v["weight"].origin, "missing")                     # (solid or tube: not said)
+        self.assertEqual(v["thickness"].origin, "na")
+        glass = vs.read(self.doc, self.L).values
+        self.assertIn("grampos: 16 ×", glass["parts"].value)
+        self.assertEqual(glass["shape"].value, "Em L")
+        self.assertEqual(vs.read(self.doc, self.handrail).category, "corrimao")
+
+    def test_the_railings_map(self):
+        doc = self.doc
+        run(doc, "doc.visual.map", {"category": "guarda"})
+        groups = vs._built(doc, "guarda")
+        by_member = {m: g for g in groups.values() for m in g["members"]}
+        self.assertEqual(len(groups), 3)
+        self.assertIs(by_member[self.straight[0]], by_member[self.straight[1]])
+        self.assertIs(by_member[self.L], by_member[self.turned])          # (turned: the same railing)
+        mirrored = by_member[self.mirrored]
+        self.assertIsNot(by_member[self.L], mirrored)                      # (mirrored: not)
+        self.assertEqual(mirrored["mirror_of"], by_member[self.L]["code"])
+        code = by_member[self.straight[0]]["code"]
+        front = drawings.of_view(doc, vs.KIND_VIEW, vs.ref("guarda", code, "front"), "")
+        self.assertEqual(sorted(d[4] for d in front.dims), ["1,00", "1,00", "1,00", "1,00", "3,04"])
+        plan = drawings.of_view(doc, vs.KIND_VIEW, vs.ref("guarda", by_member[self.L]["code"], "plan"), "")
+        self.assertEqual(sorted(d[4] for d in plan.dims), ["1,50", "2,00"])
+        table = drawings.of_view(doc, vs.KIND_SUMMARY, vs.ref("guarda", 0), "")
+        self.assertEqual(table.header[2:4], ["Altura", "Desenvolvimento"])
+
+    def test_the_steel(self):
+        doc = self.doc
+        column = vs.read(doc, self.columns[1])
+        self.assertEqual(column.category, "estrutura_metalica")            # (a column of a steel section)
+        v = column.values
+        self.assertEqual((v["section"].value, v["grade"].value, v["cut_length"].value), ("HEB 200", "S275", 3.0))
+        self.assertEqual(v["description"].value, "Pilar HEB 200")
+        self.assertAlmostEqual(v["weight"].value, 183.9, delta=0.2)
+        self.assertEqual(v["mark"].origin, "computed")                     # (the mark it would get: not written yet)
+        run(doc, "doc.visual.map", {"category": "estrutura_metalica"})
+        groups = list(vs._built(doc, "estrutura_metalica").values())
+        marks = {g["values"]["mark"].value for g in groups if g["values"]["mark"].known}
+        self.assertTrue({"P1", "P2", "V1", "Ch1"} <= marks)
+        bolts = [g for g in groups if g["values"]["description"].value == "Parafuso M20"]
+        self.assertEqual(len(bolts), 1)                                     # (one size of bolt: one model)
+        beam = next(g for g in groups if g["values"]["mark"].value == "V1")
+        self.assertEqual(beam["values"]["quantity"].value, 2)
+        shop = drawings.of_view(doc, vs.KIND_VIEW, vs.ref("estrutura_metalica", beam["code"], "shop"), "")
+        self.assertIn("4760", [d[4] for d in shop.dims])                    # (its shop drawing, in mm)
+        sheet = vs.sheets_of(doc, "estrutura_metalica", codes={beam["code"]})[0]
+        self.assertIn(vs.ref("estrutura_metalica", beam["code"], "shop"), [x.ref for x in sheet.views])
+        table = drawings.of_view(doc, vs.KIND_SUMMARY, vs.ref("estrutura_metalica", 0), "")
+        self.assertEqual(table.header[:4], ["Código", "Marca", "Descrição", "Perfil"])
+        self.assertIn("peso total", table.totals)
+
+
 class Maps(Base):
 
     def test_the_case_of_the_sanitary_worktops(self):

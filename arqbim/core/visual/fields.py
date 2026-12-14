@@ -7,7 +7,8 @@ Pure Python: the values are given; nothing here reads a model."""
 
 from dataclasses import dataclass, field
 
-ORIGINS = ("model", "computed", "manual", "documentation", "missing")
+ORIGINS = ("model", "computed", "manual", "documentation", "missing",
+           "na")                    # (0.717) not applicable to this piece (a railing has no thickness): not shown
 LEVELS = (1, 2, 3, 4)               # 1 visual (client), 2 informative (supplier), 3 technical (contractor), 4 fabrication
 PURPOSES = {                         # what a map is for → its level and its columns (§3, §16, §19)
     "client": 1, "catalogue": 1, "supplier": 2, "quote": 2, "installation": 3, "technical": 3, "fabrication": 4}
@@ -18,17 +19,26 @@ DEFAULT_NOTES = ("confirm_on_site", "material_approval", "preliminary", "details
                  "not_for_fabrication")
 # the fields a ficha shows, in order, and from which level (§16)
 FIELDS = (("code", 1), ("mark", 1), ("description", 1), ("category", 2), ("type", 2), ("opening_size", 1),
-          ("operation", 2), ("sill", 2), ("nominal", 1), ("sizes", 1), ("shape", 3),
+          ("operation", 2), ("sill", 2), ("nominal", 1),
+          ("section", 1), ("grade", 2), ("cut_length", 1), ("run", 1), ("guard_height", 1),     # (0.717) metalwork
+          ("sizes", 1), ("shape", 3),
           ("thickness", 2), ("cutouts", 3), ("pieces", 3), ("composition", 2), ("parts", 3), ("hardware", 3),
+          ("cut_list", 4),
           ("material", 1), ("finish", 2), ("colour", 2),
           ("quantity", 1),
           ("unit", 2), ("location", 2), ("install_height", 3), ("plan_area", 3), ("volume", 3), ("weight", 3),
+          ("paint", 3),
           ("manufacturer", 2), ("reference", 2), ("price", 2), ("edges", 4), ("tolerances", 4), ("fixings", 4),
           ("notes", 1))
 MANUAL = ("description", "finish", "colour", "manufacturer", "reference", "price", "edges", "tolerances", "fixings",
           "notes", "material")
 # what a fabrication ficha needs defined (§16 level 4): without them it is not «pronto para fabrico»
 FABRICATION_NEEDS = ("sizes", "thickness", "material", "finish", "edges", "tolerances", "fixings")
+
+
+OPTIONAL = ("pieces", "composition", "parts", "hardware", "mark", "opening_size", "operation", "sill", "nominal",
+            "section", "grade", "cut_length", "run", "guard_height", "cut_list", "paint")
+# (what only some pieces have: a ficha has no line of «por definir» for it when its piece has none)
 
 
 @dataclass
@@ -66,7 +76,12 @@ def shown(level):
 
 def fabrication_missing(values):
     """What a fabrication ficha still lacks (§16): [field] — empty: ready to be checked by the fabricator (never more)."""
-    return [k for k in FABRICATION_NEEDS if not (values.get(k) and values[k].known)]
+    return [k for k in FABRICATION_NEEDS if not (values.get(k) and (values[k].known or values[k].origin == "na"))]
+
+
+def not_applicable(unit=""):
+    """(0.717) A field that does not apply to the piece (a railing's thickness): not shown, never asked for."""
+    return Value(None, "na", unit)
 
 
 @dataclass

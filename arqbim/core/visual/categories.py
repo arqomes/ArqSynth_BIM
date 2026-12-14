@@ -12,10 +12,13 @@ from dataclasses import dataclass
 # what the views of a ficha may be (§8): perspective (axonometric, hidden lines), shaded picture, plan, front
 # elevation, side elevation, location plan
 VIEWS = ("iso", "image", "plan", "front", "side", "location",
-         "joinery")                 # (0.715) a door's / window's elevation drawn from its design, seen from outside
+         "joinery",                 # (0.715) a door's / window's elevation drawn from its design, seen from outside
+         "shop")                    # (0.717) a steel piece as cut — the shop drawing of its mark (steel_drawings)
 # what a category's plan / elevation dimensions may be (§10)
 DIMS = ("overall", "chain", "cutouts", "thickness", "install_height", "height",
-        "fronts")                   # (0.714) a cabinet's doors and drawers, in chains on its front elevation
+        "fronts",                   # (0.714) a cabinet's doors and drawers, in chains on its front elevation
+        "path",                     # (0.717) a railing's runs along its path, in plan
+        "posts")                    # (0.717) a railing's posts in a chain on its elevation, its height over its foot
 
 
 @dataclass(frozen=True)
@@ -60,9 +63,9 @@ CATEGORIES = (
              dims=("overall", "thickness"), handed=False),
     Category("guarda", "GD", ("Guarda", "Guardrail"), ("Guardas", "Guardrails"),
              predefined=(("IfcRailing", "GUARDRAIL"), ("IfcRailing", "BALUSTRADE")), stamps=("railing",),
-             dims=("overall", "height")),
+             dims=("path", "posts")),
     Category("corrimao", "CR", ("Corrimão", "Handrail"), ("Corrimãos", "Handrails"),
-             predefined=(("IfcRailing", "HANDRAIL"),), words=r"corrim[aã]o|handrail", dims=("overall", "height")),
+             predefined=(("IfcRailing", "HANDRAIL"),), words=r"corrim[aã]o|handrail", dims=("path", "posts")),
     Category("escada", "ESC", ("Escada", "Stair"), ("Escadas", "Stairs"), classes=("IfcStair",),
              stamps=("stair", "steel_stair"), dims=("overall", "height")),
     Category("rampa", "RMP", ("Rampa", "Ramp"), ("Rampas", "Ramps"), classes=("IfcRamp",), stamps=("ramp",),
@@ -73,7 +76,8 @@ CATEGORIES = (
              handed=False),
     Category("estrutura_metalica", "EST", ("Elemento estrutural metálico", "Steel member"),
              ("Estruturas metálicas", "Steel structures"), classes=("IfcMember", "IfcPlate"),
-             dims=("overall", "height"), handed=False),
+             stamps=("steel_member", "steel_part"),      # (0.717; a steel column or beam: taken by its section)
+             dims=("overall", "height"), handed=False, views=("iso", "image", "shop", "plan", "location")),
     Category("revestimento", "RV", ("Revestimento", "Covering"), ("Revestimentos", "Coverings"),
              classes=("IfcCovering",), dims=("overall", "thickness"), handed=False),
     Category("painel", "PN", ("Painel", "Panel"), ("Painéis", "Panels"), words=r"painel|panel|perfurad",

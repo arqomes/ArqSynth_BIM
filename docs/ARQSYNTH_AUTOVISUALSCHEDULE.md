@@ -255,6 +255,53 @@ escolhida como frente, só o total).
 - Mobiliário de outra origem (Biblioteca, IFC importado): descrição = o seu ObjectType ou o nome do seu tipo.
 - Peso: só as peças de um material (uma cadeira de madeira); um sofá (tecido e madeira) fica «[por definir]».
 
+### 4.12 Serralharias (0.717)
+
+**Guardas e corrimãos** (`Elemento` «railing», `ifc.railing_params` + `core/railing_types`):
+
+- Descrição «Guarda — Barras verticais» / «Corrimão — Corrimão de parede» (o corrimão pelo tipo HANDRAIL), tipo,
+  **altura** (o parâmetro da guarda, origem modelo), **desenvolvimento** (o comprimento ao longo do caminho), forma
+  (reta, em L, poligonal, fechada; «inclinada» numa escada).
+- **Composição** pelo tipo: corrimão, prumos (secção, material, espaçamento máximo), chapa de base, enchimento (barras,
+  travessas, cabos, vidro com grampos, vidro em perfil, chapa, malha, ziguezague, com folga ou passo), travessa
+  inferior, corrimão de apoio.
+- **Componentes** e **lista de corte** pelas mesmas peças com que o corpo da guarda é feito (`core/railing_types.parts`):
+  cada peça reconhecida pela secção e material do tipo (corrimão, prumos, enchimento, travessa inferior, vidros,
+  chapas, grampos, perfil de base, corrimão de apoio, suportes, chapas de base); «prumos 40×40 mm aço galvanizado:
+  4 × 960 mm», «vidros 10 mm vidro: 2 × 918 × 878 mm». Origem **calculado**.
+- **Peso: não disponível**. O tipo desenha barras e prumos como secções cheias; se são tubos, e de que parede, não
+  diz — não se adivinha.
+- **Igualdade** pelo próprio caminho (`Piece.identity`): tipo, altura, cada troço (em planta e a subir) e cada
+  viragem (esquerda/direita), igual percorrida de qualquer ponta (o lado do corrimão de apoio e os prolongamentos
+  acompanham) e, fechada, a partir de qualquer canto. Uma guarda em L rodada é o mesmo modelo; a espelhada não (fica
+  assinalada).
+- Cotas: em **planta** cada troço do caminho, do lado de fora; no **alçado** os prumos entre eixos em cadeia, o
+  comprimento total e a altura sobre o pé (pavimento ou focinhos) na ponta onde começa.
+- Mapa coletivo próprio: Código, Descrição, Altura, Desenvolvimento, Material, Quantidade, Localização.
+
+**Estrutura metálica** (pilares e vigas de perfil de aço, peças de aço, chapas e parafusos das ligações):
+
+- Reaproveita a leitura do aço (`IfcModel.steel_pieces`) e as **marcas** (`core/steel_marks`): o mesmo grupo = a mesma
+  marca (perfil, classe, comprimento de corte ao milímetro, cortes e recortes das pontas, furos). Uma asna inclinada
+  ou deitada é a mesma peça. Marca com origem **modelo** quando já está escrita na peça, **calculado** quando é a que
+  receberia.
+- Um pilar ou uma viga de perfil de aço passa da categoria Pilar/Viga para **Estrutura metálica**.
+- Ficha: marca, «Pilar HEB 200», perfil, classe do aço, comprimento de corte (mm), peso e área de pintura (pela massa
+  e perímetro do perfil, calculados), furos; chapa: o seu nome, espessura e medidas dos parâmetros, furos.
+- Vista **«Desenho de fabrico»** no lugar do alçado: o desenho de fabrico da marca, o mesmo da folha «Peças de aço»
+  (contorno de lado com cortes e recortes, furos, cotas em mm, linha de texto; a chapa vista de frente, ampliada).
+- Parafusos e chumbadouros: um modelo por nome e tamanho («Parafuso M20» × 32).
+- Mapa coletivo próprio: Código, Marca, Descrição, Perfil, Classe do aço, Comprimento de corte, Quantidade, Peso
+  (unitário), Área de pintura; no fim o **peso total**.
+
+**Geral (0.717)**:
+
+- Campo «não se aplica» (`fields.not_applicable`): espessura de uma guarda, altura de instalação e recortes de uma
+  peça de aço — não aparece na ficha («—» na tabela) e não conta como falta para fabrico.
+- Valores longos (lista de corte, composição, observações) partidos em várias linhas na ficha.
+- Folha com tabela mais alta do que o espaço acima do carimbo: a tabela vai para a esquerda e desce até à margem,
+  as vistas ficam à direita (`sheets._column_layout`).
+
 ---
 
 ## 5. Comandos
@@ -299,7 +346,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 3. ~~Mobiliário~~ (**0.716.0**, §4.11): as peças soltas do programa pelo seu catálogo; as de outra origem pelo seu
    nome. Equipamentos sanitários: já documentados pelo motor geral (louças com a sua geometria e localização);
    falta ler as ligações (esgoto, água) para a ficha de instalação.
-4. Serralharias (guardas, corrimãos, estrutura metálica — marcas do aço).
+4. ~~Serralharias~~ (**0.717.0**, §4.12): guardas e corrimãos pelo tipo e caminho (composição, componentes, lista
+   de corte; a L espelhada separada); estrutura metálica pelas marcas do aço, com o desenho de fabrico da marca.
+   Escadas metálicas e rampas: pelo motor geral (falta ler os degraus, as longarinas e os patamares).
 5. Composições do mapa coletivo (tabela com imagens, grelha, catálogo compacto) e o editor de modelos.
 
 ---
@@ -330,6 +379,13 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 - `tests/test_visual_doc.py`, mobiliário (0.716, 2): sala mobilada pelo AutoFurnishing — sofá com descrição,
   dimensões nominais 2,20 × 0,90 × 0,85, composição, sem peso, costas no +y da colocação; cadeira com peso; as
   cadeiras todas num modelo (MOB-001).
+- `tests/test_visual_doc.py`, serralharias (0.717, 3): guarda reta (altura 1,00 modelo, desenvolvimento 3,00,
+  composição, 4 prumos de 960 mm, sem peso, espessura «não se aplica»), vidro com 16 grampos em L, corrimão de parede;
+  mapa de guardas (3 modelos: retas juntas, L rodada junta, L espelhada à parte e assinalada; prumos 1,00 × 3 + 3,04
+  + altura 1,00; planta 2,00 / 1,50; colunas); aço (pilar HEB 200 S275 3,00 m 183,9 kg, marca calculada; P1, P2, V1,
+  Ch1; um modelo de parafuso; desenho de fabrico da viga com 4760 mm; peso total).
+- `tests/test_visual_core.py` (0.717, +1 e casos novos): identidade própria (iguais por ela, espelho pelo espelho,
+  sem mão), classificação de guarda/corrimão/parafuso, «não se aplica» não falta para fabrico.
 - `tests/test_visual_panel.py` (4): o grupo e as 13 automações no painel; «Mapa de bancadas das instalações
   sanitárias» pelo botão Executar (um passo de desfazer, códigos e espelhadas no resultado); Mais ▸ Exportar mapas
   visuais… (antes de haver mapas: dito); botão direito ▸ Gerar ficha visual com o método da janela (folha aberta,
@@ -353,6 +409,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 - Os campos à mão ainda não têm janela própria: escrevem-se pelo comando `doc.visual.set` (IA/MCP ou automação
   própria). A janela vem com o editor de modelos (Fase 3).
 - Exportação só por comando e pelo menu Mais: não há automação de origem que escreva ficheiros (regra do motor).
+- (0.717) Guardas: sem peso (secções cheias ou tubos: o tipo não diz). O alçado de uma guarda em L mostra um troço de
+  frente e o outro de topo (não é desdobrado); a planta cota cada troço.
+- (0.717) Um pilar de aço deixa de aparecer num mapa de «Pilares»: está no de «Estruturas metálicas».
 
 ## 9. Por confirmar com o dono (A32–A36)
 
