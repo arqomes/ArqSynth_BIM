@@ -34,7 +34,13 @@ KINDS = ("plan", "section", "elevation", "schedule", "detail", "3d",       # (0.
          "steel_parts",                        # (0.502: the steel pieces' fabrication drawing)
          "steel_erection",                     # (0.510: the steel's erection plan)
          "steel_assemblies",                   # (0.515: the steel assemblies with their welds)
-         "unifilar")                           # (0.629: the boards' single-line diagram)
+         "unifilar",                           # (0.629: the boards' single-line diagram)
+         # (0.713) kept when the project is read again — before, these were left out: a finishes schedule (0.690),
+         # AutoDetails' index (0.704) and a room's finishes table («finish_room:<guid>», 0.699, below) vanished
+         # from their sheets once the project was saved and opened
+         "finish_map", "detail_index",
+         "visual_view", "visual_card", "visual_summary")    # (0.713: AutoVisualSchedule's fichas and maps)
+KIND_PREFIXES = ("finish_room:",)              # (0.713) kinds with their reference in them
 # (0.234) the scale a kind of view takes when it has none of its own and fits the sheet so: a member's reinforcement
 # at 1:50, its section at 1:20 (their labels and dimensions spaced for it) — (0.237) the typical details at 1:20 —
 # (0.293) the mapa de vãos at 1:50
@@ -548,6 +554,50 @@ def _shelves(sizes, width):
     return rows, (total_w, total_h)
 
 
+COLUMN_KINDS = ("visual_card",)    # (0.713) views laid in a column on the right (a ficha's table)
+FINE_SCALES = (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)   # (0.713) a piece's views: as large as they fit
+
+
+def _column_layout(sheet, extents, fixed, area, frames):
+    """(0.713) A ficha's sheet: its tables (COLUMN_KINDS) one under the other on the right, at the top; the other views
+    in rows on the left, at the largest of FINE_SCALES at which they all fit (those with a scale of their own keep
+    it — a location plan); views with a place keep it."""
+    left, top, width, height = area
+    column = [k for k, v in enumerate(sheet.views) if v.kind in COLUMN_KINDS and extents[k] is not None
+              and v.at is None]
+    col_sizes = [(k, _size_at(extents[k], 1)) for k in column]
+    col_w = max((w for _k, (w, _h) in col_sizes), default=0.0)
+    y = top
+    for k, (w, h) in col_sizes:
+        frames[k] = Frame(1, (left + width - col_w + w / 2, y + (h - LABEL_H) / 2), w, h)
+        y += h + GAP
+    rest_w = max(width - col_w - (GAP if column else 0.0), 10.0)
+    others = [k for k, v in enumerate(sheet.views) if extents[k] is not None and v.kind not in COLUMN_KINDS]
+    chosen = FINE_SCALES[-1]
+    for scale in FINE_SCALES:
+        _rows, (w, h) = _shelves([(k, _size_at(extents[k], fixed[k] or scale)) for k in others], rest_w)
+        if w <= rest_w and h <= height:
+            chosen = scale
+            break
+    free = [k for k in others if sheet.views[k].at is None]
+    rows, (_w, total_h) = _shelves([(k, _size_at(extents[k], fixed[k] or chosen)) for k in free], rest_w)
+    y = top + max(0.0, (height - total_h) / 2)
+    for row in rows:
+        row_w = sum(w for _k, w, _h in row) + GAP * (len(row) - 1)
+        row_h = max(h for _k, _w, h in row)
+        x = left + max(0.0, (rest_w - row_w) / 2)
+        for k, w, h in row:
+            frames[k] = Frame(fixed[k] or chosen, (x + w / 2, y + (row_h - LABEL_H) / 2), w, h)
+            x += w + GAP
+        y += row_h + GAP
+    for k, view in enumerate(sheet.views):
+        if extents[k] is not None and view.at is not None:
+            scale = fixed[k] or (1 if view.kind in COLUMN_KINDS else chosen)
+            w, h = _size_at(extents[k], scale)
+            frames[k] = Frame(scale, tuple(view.at), w, h)
+    return frames
+
+
 def layout(sheet, extents, defaults=None, extra_rows=0):
     """Frames for the sheet's views. extents: per view, the (w, h) in metres of its drawing, or
     None when there is nothing to draw (that view gets no frame: None). Views with a scale keep
@@ -567,6 +617,8 @@ def layout(sheet, extents, defaults=None, extra_rows=0):
             if w <= width and h <= height:
                 fixed[k] = usual
     frames = [None] * len(sheet.views)
+    if any(v.kind in COLUMN_KINDS for v in sheet.views):         # (0.713: a ficha — its table in a column)
+        return _column_layout(sheet, extents, fixed, (left, top, width, height), frames)
     free = [k for k, v in enumerate(sheet.views) if extents[k] is not None and v.at is None]
     # (0.588) the automatic scale is chosen with every view drawn, the ones moved by hand too: moving a view only
     # changes its place (before, a sheet whose views were all moved had no free view and got 1:20 — too big)
@@ -654,7 +706,7 @@ def from_dict(data, base_dir=None):
     try:
         views = []
         for v in data.get("views", ()):
-            if v.get("kind") not in KINDS:
+            if v.get("kind") not in KINDS and not str(v.get("kind") or "").startswith(KIND_PREFIXES):
                 continue
             scale = v.get("scale")
             at = v.get("at")

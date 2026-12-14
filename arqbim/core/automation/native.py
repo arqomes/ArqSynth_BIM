@@ -236,6 +236,49 @@ _TD_TEXT = {"type": "string", "default": "", "title": ("Texto", "Text")}
 _TD_LOCKED = {"type": "boolean", "default": True, "title": ("Trancado", "Locked")}
 
 
+# (0.713) AutoVisualSchedule: what a map takes, what it is for, its paper
+_VIS_WHERE = {"type": "string", "enum": ["all", "storey", "selection"], "default": "all",
+              "title": ("Onde", "Where"),
+              "labels": {"all": ("Todo o edifício", "The whole building"),
+                         "storey": ("O piso ativo", "The active storey"),
+                         "selection": ("Os elementos selecionados", "The selected elements")}}
+_VIS_CATEGORY = {"type": "string", "default": "bancada", "title": ("Componentes", "Components"),
+                 "enum": ["bancada", "armario", "mobiliario", "porta", "janela", "sanitario", "equipamento",
+                          "luminaria", "espelho", "vidro", "guarda", "corrimao", "escada", "rampa", "pilar", "viga",
+                          "estrutura_metalica", "revestimento", "painel", "vegetacao", "outro"],
+                 "labels": {"bancada": ("Bancadas", "Worktops"), "armario": ("Armários", "Cabinets"),
+                            "mobiliario": ("Mobiliário", "Furniture"), "porta": ("Portas", "Doors"),
+                            "janela": ("Janelas", "Windows"),
+                            "sanitario": ("Equipamentos sanitários", "Sanitary fixtures"),
+                            "equipamento": ("Equipamentos", "Equipment"),
+                            "luminaria": ("Luminárias", "Light fixtures"), "espelho": ("Espelhos", "Mirrors"),
+                            "vidro": ("Vidros", "Glass"), "guarda": ("Guardas", "Guardrails"),
+                            "corrimao": ("Corrimãos", "Handrails"), "escada": ("Escadas", "Stairs"),
+                            "rampa": ("Rampas", "Ramps"), "pilar": ("Pilares", "Columns"),
+                            "viga": ("Vigas", "Beams"),
+                            "estrutura_metalica": ("Estruturas metálicas", "Steel structures"),
+                            "revestimento": ("Revestimentos", "Coverings"), "painel": ("Painéis", "Panels"),
+                            "vegetacao": ("Vegetação", "Planting"), "outro": ("Outros componentes", "Other components")}}
+_VIS_PAPER = {"type": "string", "enum": ["A3", "A4", "A2"], "default": "A3", "title": ("Papel", "Paper"),
+              "labels": {"A3": ("A3 horizontal", "A3 landscape"), "A4": ("A4 horizontal", "A4 landscape"),
+                         "A2": ("A2 horizontal", "A2 landscape")}}
+def _vis_where(step_id, command, params):
+    """(0.713) Three steps for one map: the whole building, the active storey or the elements selected — whichever
+    the «Onde» input says."""
+    def when(value):
+        return {"when": {"input": "where", "op": "eq", "value": value}}
+    return [(step_id, command, dict(params), when("all")),
+            (step_id + "_piso", command, dict(params, storeys=_ACTIVE), when("storey")),
+            (step_id + "_selecao", command, dict(params, elements={"$context": "selection"}), when("selection"))]
+
+
+def _vis_map(key, names, about, purpose, inputs=None):
+    params = {"category": {"$input": "category"}, "purpose": purpose, "paper": {"$input": "paper"}}
+    return (key, names, about, "visual", dict({"category": _VIS_CATEGORY, "where": _VIS_WHERE, "paper": _VIS_PAPER},
+                                             **(inputs or {})),
+            _vis_where(key, "doc.visual.map", params))
+
+
 def _by_where(step_id, command, params):
     """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
     «Onde» input says."""
@@ -763,6 +806,104 @@ _FLOWS = (
      [("emitir", "doc.spec.issue", {"document": "memoria_descritiva"})]),
     # (doc.spec.export writes files: no automation of origin runs it — tests/test_automation_library; it is the
     #  architect's to put in an automation of his own, and the MCP's)
+    # (0.713) AutoVisualSchedule — docs/ARQSYNTH_AUTOVISUALSCHEDULE.md
+    ("mapa_bancadas_is", ("Mapa de bancadas das instalações sanitárias", "Worktops of the sanitary rooms"),
+     ("Encontra as bancadas das instalações sanitárias (as das cozinhas ficam de fora), mede cada uma no seu próprio "
+      "referencial — comprimento, profundidade, espessura, recortes, altura de instalação —, junta as iguais (uma "
+      "rodada é a mesma; uma espelhada não), dá-lhes códigos (BC-001…) e faz uma ficha de cada modelo: imagem "
+      "sombreada, planta e alçado cotados, planta de localização e a tabela com a origem de cada valor; e o mapa "
+      "com todas. Nada é inventado: o que o modelo não diz fica «por definir». Correr outra vez põe as fichas em dia "
+      "sem duplicar e mantém os códigos.",
+      "Finds the worktops of the sanitary rooms (the kitchens' are left out), measures each one in its own frame — "
+      "length, depth, thickness, cut-outs, installation height —, joins the equal ones (one turned is the same; one "
+      "mirrored is not), codes them (BC-001…) and makes a ficha of each model: a shaded picture, the plan and front "
+      "elevation dimensioned, a location plan and the table with where each value came from; and the map of them "
+      "all. Nothing is invented: what the model does not say stays «to be defined». Run again, the fichas are "
+      "brought up to date, not doubled, their codes kept."),
+     "visual", {"where": _VIS_WHERE, "paper": _VIS_PAPER},
+     _vis_where("mapa_bancadas_is", "doc.visual.map",
+                {"category": "bancada", "uses": ["sanitario"], "exclude_uses": ["cozinha"], "purpose": "technical",
+                 "paper": {"$input": "paper"}})),
+    _vis_map("mapa_visual", ("Gerar mapa visual", "Make a visual map"),
+             ("Um mapa visual dos componentes escolhidos (bancadas, armários, portas, janelas, equipamentos…): os "
+              "iguais juntos e codificados, uma ficha técnica de cada modelo com as vistas cotadas, a localização e "
+              "as propriedades (com a origem de cada valor), e o mapa coletivo. Correr outra vez não duplica.",
+              "A visual map of the components chosen (worktops, cabinets, doors, windows, equipment…): the equal ones "
+              "joined and coded, a technical ficha of each model with its dimensioned views, its location and its "
+              "properties (with where each value came from), and the collective map. Run again, nothing is doubled."),
+             "technical"),
+    ("ficha_individual", ("Gerar ficha individual", "Make a ficha"),
+     ("Uma ficha visual de cada elemento selecionado: as suas vistas cotadas no seu próprio referencial, a "
+      "localização e as propriedades. Também no menu do botão direito de um elemento («Gerar ficha visual»).",
+      "A visual ficha of each selected element: its views dimensioned in its own frame, its location and its "
+      "properties. Also in an element's right-button menu («Make a visual ficha»)."),
+     "visual", {}, [("ficha", "doc.visual.card", {"elements": {"$context": "selection"}})]),
+    _vis_map("catalogo_componentes", ("Gerar catálogo de componentes", "Make a components catalogue"),
+             ("Nível 1 — visual, para o cliente: a imagem de cada modelo, o código, a descrição, os materiais e as "
+              "dimensões principais.",
+              "Level 1 — visual, for the client: each model's picture, its code, its description, its materials and "
+              "its main sizes."), "client"),
+    _vis_map("mapa_fornecedor", ("Gerar mapa para fornecedor", "Make a supplier's map"),
+             ("Nível 2 — informativo, para fornecedores: vistas, dimensões gerais, quantidades, materiais, "
+              "acabamentos e referências. Sem o nome do cliente nem o local da obra no carimbo.",
+              "Level 2 — informative, for suppliers: views, overall sizes, quantities, materials, finishes and "
+              "references. Without the client's name nor the site in the title block."), "supplier"),
+    _vis_map("consulta_precos", ("Gerar consulta de preços", "Make a request for prices"),
+             ("Nível 2, para consulta de preços: o mapa com o código, a descrição, as dimensões, o material, o "
+              "acabamento, a quantidade e a unidade, e colunas em branco para o prazo, as observações, o preço "
+              "unitário, o preço total e a proposta alternativa. Exporta-se em PDF e em Excel (Mais ▸ Exportar "
+              "mapas visuais…). Sem dados do cliente.",
+              "Level 2, to ask for prices: the map with the code, description, sizes, material, finish, quantity and "
+              "unit, and blank columns for the lead time, notes, unit price, total price and an alternative. "
+              "Exported as PDF and Excel (More ▸ Export the visual maps…). No client's data."), "quote"),
+    _vis_map("mapa_instalacao", ("Gerar mapa de instalação", "Make an installation map"),
+             ("Nível 3 — técnico, para empreiteiros e instaladores: vistas cotadas, localização, espessuras, alturas "
+              "de instalação e as especificações que o modelo tem.",
+              "Level 3 — technical, for contractors and installers: dimensioned views, location, thicknesses, "
+              "installation heights and the specifications the model has."), "installation"),
+    _vis_map("mapa_fabrico", ("Gerar mapa de fabrico", "Make a fabrication map"),
+             ("Nível 4 — fabrico: perspetiva, planta e alçados cotados, recortes, materiais. Uma ficha só é dada "
+              "como pronta para fabrico quando o acabamento, os bordos, as tolerâncias e as fixações estão "
+              "definidos (Completar ficha); até lá diz o que falta. Não substitui o desenho do fabricante.",
+              "Level 4 — fabrication: perspective, plan and elevations dimensioned, cut-outs, materials. A ficha is "
+              "only said ready for fabrication when the finish, the edges, the tolerances and the fixings are "
+              "defined (Complete a ficha); until then it says what is missing. It does not replace the maker's "
+              "drawing."), "fabrication"),
+    ("agrupar_componentes", ("Agrupar componentes semelhantes", "Group similar components"),
+     ("Diz quais os componentes iguais (com tolerância de 5 mm), os espelhados, os do mesmo tipo com outras medidas "
+      "e os iguais noutro material — sem fazer folhas nem mudar nada.",
+      "Tells which components are equal (to 5 mm), the mirrored ones, those of one type with other sizes and the "
+      "equal ones in another material — making no sheets, changing nothing."),
+     "visual", {"category": _VIS_CATEGORY},
+     [("agrupar", "doc.visual.group", {"category": {"$input": "category"}})]),
+    ("comparar_componentes", ("Comparar componentes", "Compare components"),
+     ("O que mudou em cada componente desde a última emissão dos mapas (ou desde que foram feitos): dimensões, "
+      "recortes, material, quantidade, localização — e quais precisam de nova consulta de preços ou de revisão de "
+      "fabrico. Não muda nada.",
+      "What changed in each component since the maps were last issued (or made): sizes, cut-outs, material, "
+      "quantity, location — and which need a new request for prices or their fabrication checked again. It "
+      "changes nothing."),
+     "visual", {}, [("comparar", "doc.visual.compare", {})]),
+    ("atualizar_mapas", ("Atualizar mapas", "Update the maps"),
+     ("Refaz os mapas visuais a partir do modelo: mantém os códigos e o que escreveu à mão, não duplica fichas. Uma "
+      "ficha já emitida nunca muda em silêncio: fica dita desatualizada até nova emissão.",
+      "Makes the visual maps again from the model: the codes and what you wrote by hand are kept, no ficha is "
+      "doubled. An issued ficha never changes silently: it is said outdated until issued again."),
+     "visual", {}, [("atualizar", "doc.visual.update", {})]),
+    ("verificar_mapas", ("Verificar mapas visuais", "Check the visual maps"),
+     ("Antes de publicar: componentes sem código, dimensões inválidas, materiais desconhecidos, sem localização, "
+      "propriedades em falta, códigos duplicados, fichas desatualizadas, informação insuficiente para fabrico — "
+      "como erros, avisos, recomendações e informações.",
+      "Before publishing: components without a code, invalid sizes, unknown materials, no location, missing "
+      "properties, duplicate codes, outdated fichas, not enough for fabrication — as errors, warnings, "
+      "recommendations and information."),
+     "visual", {}, [("verificar", "doc.visual.check", {})]),
+    ("emitir_mapas", ("Emitir mapas visuais", "Issue the visual maps"),
+     ("Guarda os mapas como estão numa revisão (01, 02…) que nunca muda e escreve-a nas folhas. Uma alteração do "
+      "modelo depois disso aparece em «Comparar componentes» e pede nova emissão.",
+      "Keeps the maps as they are in a revision (01, 02…) that never changes, written on their sheets. A change of "
+      "the model afterwards shows in «Compare components» and asks for a new issue."),
+     "visual", {}, [("emitir", "doc.visual.issue", {})]),
     ("cotar_exterior", ("Cotar por fora", "Dimension outside"),
      ("As filas de cotas à volta do edifício, em cada planta: vãos, paredes interiores, cantos e total — as que o "
       "perfil de documentação pede. Correr outra vez refaz as mesmas cotas, não as duplica.",

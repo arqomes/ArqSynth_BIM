@@ -2208,6 +2208,16 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    gestão avançada (fases 5 e 6 do pedido). Nunca escrever intenções em nome do autor nem dar um pormenor como
    aprovado.
 
+8. **Módulo AutoVisualSchedule — mapas visuais e informativos de componentes** (em curso; pedido de 2026-12-14,
+   especificação, algoritmos e fases em **docs/ARQSYNTH_AUTOVISUALSCHEDULE.md**): ~~fase 1 e o caso das bancadas
+   das instalações sanitárias~~ (0.713.0: motor universal por perfis de categoria, medidas reais no referencial
+   próprio, compartimento e piso, agrupamento por assinatura — rodadas iguais, espelhadas não —, códigos BC-001
+   mantidos, fichas com imagem, planta e alçado cotados, localização e tabela com a origem de cada valor, mapa
+   coletivo, níveis 1–4, consulta de preços, atualizar, emitir, comparar, PDF/XLSX/CSV, «Gerar ficha visual» no
+   botão direito); depois armários, portas e janelas, mobiliário, serralharias, composições do mapa (tabela com
+   imagens, grelha), editor de modelos, vistas explodidas, AutoFabrication. Nada inventado: o que o modelo não tem
+   fica «[por definir]»; uma ficha de dimensões gerais nunca é dada como desenho de fabrico.
+
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

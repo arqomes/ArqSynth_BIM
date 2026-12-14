@@ -1,0 +1,1274 @@
+"""(0.713) AutoVisualSchedule — visual and informative maps of components (docs/ARQSYNTH_AUTOVISUALSCHEDULE.md).
+
+The model's side of core/visual: which pieces a map takes (a query: a category, the rooms' uses, storeys, rooms, the
+elements chosen, words, a material), each one read — its frame and real measures, its material, its storey and room,
+its properties with where each came from —, equal ones grouped and coded, and a map made of them: a ficha a group
+(a sheet: its perspective, its shaded picture, its plan and front elevation dimensioned, its location plan, its
+table) and the collective table, on sheets of the project. Everything drawn is made again from the model each time
+it is shown (the views are views, nothing written to the IFC but the map's state).
+
+The state (codes, the architect's values, the faces chosen as fronts, the maps and their issued revisions) is JSON in
+the IfcBuilding (ArqSynth_Parametros «MapasVisuais»), changed by one undo step — as AutoDetails' (model/techdoc)."""
+
+import copy
+import datetime
+import hashlib
+import json
+import math
+import os
+import re
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from ..core.visual import categories as cats
+from ..core.visual import codes as codes_core
+from ..core.visual import fields as fl
+from ..core.visual import geometry as geo
+from ..core.visual import signature as sg
+from ..i18n import decimal_sep, lang, t
+from .kept import Kept
+
+STAMP = "MapasVisuais"
+KIND_VIEW = "visual_view"           # a sheet view: ref «<map>|<code>|<view>»
+KIND_CARD = "visual_card"           # a sheet view: a ficha's table — ref «<map>|<code>»
+KIND_SUMMARY = "visual_summary"     # a sheet view: a map's collective table — ref «<map>|<page>»
+KINDS = (KIND_VIEW, KIND_CARD, KIND_SUMMARY)
+SEP = "|"
+# what is never a component of a map: the building's own fabric and the spatial structure
+SKIP = ("IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcSpace", "IfcOpeningElement", "IfcSite",
+        "IfcBuilding", "IfcBuildingStorey", "IfcAnnotation", "IfcGrid", "IfcVirtualElement", "IfcFooting",
+        "IfcCurtainWall", "IfcBuildingElementProxy__terrain", "IfcGeographicElement__terrain", "IfcPile",
+        "IfcReinforcingBar", "IfcReinforcingMesh", "IfcTendon", "IfcDistributionPort", "IfcPipeSegment",
+        "IfcPipeFitting", "IfcDuctSegment", "IfcDuctFitting", "IfcCableSegment", "IfcCableCarrierSegment")
+INSTALL_TOP = ("bancada",)          # categories whose installation height is their top (a worktop at 0,90)
+IN_ROOM = 0.30                      # a piece is in the room holding this much of its plan (else: the one at its middle)
+ALIGNED = math.cos(math.radians(1.0))
+ISO_EYE = (0.7, 1.0, 0.8)           # the perspective's eye: to its right, in front, above (the frame's x, −y, z)
+HIGHLIGHT = "#e8590c"               # its location plan: the piece filled
+DIM_ROW = 0.12                      # m between rows of dimensions (at 1:20, 6 mm)
+VIEW_SCALE = 20                     # the scale their texts' room is counted at
+SUMMARY_ROWS = 24                   # rows of the collective table a sheet
+IMAGE_PX = 900                      # the shaded picture's longer side, pixels
+PURPOSE_LEVEL = fl.PURPOSES
+DEFAULT_PURPOSE = "technical"
+PAPERS = ("A4", "A3", "A2")
+
+ROOMS = Kept()
+READ = Kept()
+
+
+# ---------------------------------------------------------------- state
+
+def _building(ifc):
+    found = ifc.file.by_type("IfcBuilding")
+    return found[0] if found else None
+
+
+def _empty():
+    return {"version": 1, "codes": {}, "manual": {}, "front": {}, "maps": {}, "reserved": [],
+            "notes": list(fl.DEFAULT_NOTES)}
+
+
+def state(doc):
+    """{"codes" {guid: code}, "manual" {code: {field: text}}, "front" {guid: quarter}, "maps" {key: map},
+    "reserved" [codes once given], "notes" [the observations in use]}."""
+    out = _empty()
+    building = _building(doc.ifc) if getattr(doc, "ifc", None) is not None else None
+    raw = doc.ifc._params(building).get(STAMP) if building is not None else None
+    if raw:
+        try:
+            found = json.loads(raw)
+        except (TypeError, ValueError):
+            found = None
+        if isinstance(found, dict):
+            out.update({k: v for k, v in found.items() if k in out})
+    return out
+
+
+def write_state(doc, after, label):
+    """The maps' state changed: one undo step (none when it is the same). Returns whether it changed."""
+    from .document import IfcCommand
+    after = json.loads(json.dumps(after, ensure_ascii=False, default=list))   # (as it is kept: tuples are lists)
+    if after == state(doc):
+        return False
+    text = json.dumps(after, sort_keys=True, ensure_ascii=False)
+
+    def change(ifc):
+        building = _building(ifc)
+        if building is None:
+            raise ValueError("no building")
+        ifc._set_params(building, {STAMP: text})
+    doc.execute(IfcCommand(label, change, plan=False))
+    return True
+
+
+# ---------------------------------------------------------------- rooms
+
+def _rooms(doc):
+    """[(guid, storey, Polygon, info, use)] of the project's rooms (the program's uses: «sanitario», «cozinha»…)."""
+    found = ROOMS.get(doc)
+    if found is not Kept.MISS:
+        return found
+    from shapely.geometry import Polygon
+    out = []
+    try:
+        infos = doc.ifc.spaces()
+    except (AttributeError, RuntimeError):
+        infos = []
+    uses = {}
+    if infos:
+        try:
+            from ..verify import reader
+            from . import program_rules
+            uses = program_rules.room_uses(doc, reader.read(doc))
+        except Exception:                               # noqa: BLE001 (no uses: the rooms by name only)
+            uses = {}
+    for info in infos:
+        if len(info.get("outline") or ()) < 3:
+            continue
+        poly = Polygon(info["outline"], [h for h in info.get("holes") or () if len(h) >= 3]).buffer(0)
+        if poly.is_empty:
+            continue
+        out.append((info["guid"], info.get("storey"), poly, info, uses.get(info["guid"]) or ""))
+    return ROOMS.put(doc, out)
+
+
+def room_name(info):
+    return " ".join(x for x in (info.get("number") or "", info.get("name") or "") if x) or "?"
+
+
+# ---------------------------------------------------------------- one component read
+
+@dataclass
+class Component:
+    guid: str
+    name: str
+    ifc_class: str
+    category: str
+    type_name: str
+    storey: str
+    storey_name: str
+    level: float
+    room: str
+    room_info: dict
+    room_use: str
+    measure: object                 # geometry.Measure
+    materials: list
+    values: dict = field(default_factory=dict)
+    piece: object = None            # signature.Piece
+    front_auto: int = 0             # the quarter the program chose
+    own_frame: bool = False         # its frame from its own placement
+    footprint: object = None        # its plan (shapely, world)
+
+
+def _type_name(e):
+    import ifcopenshell.util.element
+    tp = ifcopenshell.util.element.get_type(e)
+    return str(getattr(tp, "Name", None) or "") if tp is not None else ""
+
+
+def _manufacturer(e):
+    import ifcopenshell.util.element
+    psets = ifcopenshell.util.element.get_psets(e)
+    info = psets.get("Pset_ManufacturerTypeInformation") or {}
+    occ = psets.get("Pset_ManufacturerOccurrence") or {}
+    return (str(info.get("Manufacturer") or occ.get("Manufacturer") or "").strip(),
+            str(info.get("ModelReference") or info.get("ModelLabel") or info.get("ArticleNumber") or "").strip())
+
+
+def _density(materials):
+    from ..ifc import catalog
+    for name in materials:
+        spec = catalog.material_by_name(name)
+        if spec is not None and getattr(spec, "density", None):
+            return float(spec.density), spec
+    return None, None
+
+
+def documentable(doc, obj):
+    return bool(getattr(obj, "is_bim", False)) and getattr(obj, "mesh", None) is not None \
+        and obj.ifc_class not in SKIP and len(obj.mesh.tris) > 0
+
+
+def read(doc, guid, front=None):
+    """The Component of an element (its GlobalId), or None (not there, nothing drawn). front: the architect's turn of
+    its front (quarters; None: the map state's)."""
+    obj = doc.get(guid) if hasattr(doc, "get") else None
+    if obj is None or not documentable(doc, obj):
+        return None
+    e = doc.ifc.by_guid(guid)
+    if e is None:
+        return None
+    stamp = doc.ifc.kind_of(guid) or ""
+    try:
+        own = doc.ifc._params(e)
+    except Exception:                                   # noqa: BLE001
+        own = {}
+    type_name = _type_name(e)
+    words = " ".join(str(w) for w in (obj.name, type_name, getattr(e, "ObjectType", None) or "") if w)
+    category = cats.classify(obj.ifc_class, stamp if isinstance(stamp, str) else "",
+                             getattr(e, "PredefinedType", None) or "", words)
+    mesh = obj.mesh
+    plan = geo.footprint(mesh.verts, mesh.tris)
+    main = geo._main_part(plan)
+    axis = geo.rectangle_axis(main) if main is not None else None
+    x_dir, own_frame = None, False
+    try:
+        m = doc.ifc.placement(guid)
+        px = np.asarray(m[:3, 0], dtype=float)
+    except Exception:                                   # noqa: BLE001
+        px = None
+    if px is not None and abs(px[2]) < 1e-6 and np.linalg.norm(px[:2]) > 1e-9 and stamp != "worktop":
+        p2 = px[:2] / np.linalg.norm(px[:2])
+        if axis is None or abs(float(p2 @ axis)) > ALIGNED or abs(float(p2[0] * axis[1] - p2[1] * axis[0])) > \
+                ALIGNED:
+            x_dir, own_frame = -p2, True                # (its back to the wall: placement's −y — see geometry)
+    storey = getattr(obj, "storey", None) or ""
+    levels = {g: (n, z) for g, n, z in doc.storeys()}
+    storey_name, level = levels.get(storey, ("", float(mesh.bounds()[0][2])))
+    # its room: the one holding most of its plan, on its storey
+    room, room_info, room_use = "", {}, ""
+    best = 0.0
+    walls = None
+    if main is not None:
+        for rguid, rstorey, poly, info, use in _rooms(doc):
+            if storey and rstorey and rstorey != storey:
+                continue
+            share = poly.intersection(plan).area / max(plan.area, 1e-9)
+            if share > best:
+                best, room, room_info, room_use, walls = share, rguid, info, use, poly
+        if best < IN_ROOM:
+            centre = main.representative_point()
+            hit = next(((g, i, u, p) for g, s, p, i, u in _rooms(doc)
+                        if (not storey or not s or s == storey) and p.contains(centre)), None)
+            if hit is not None:
+                room, room_info, room_use, walls = hit
+            elif best <= 0.0:
+                room, room_info, room_use, walls = "", {}, "", None
+    frame = geo.make_frame(mesh.verts, x_dir if x_dir is not None else axis)
+    auto = 0 if own_frame else geo.front_quarter_from_walls(frame, walls.exterior if walls is not None else None)
+    if front is None:
+        front = int((state(doc).get("front") or {}).get(guid, 0))
+    measure = geo.measure(mesh.verts, mesh.tris, x_dir if x_dir is not None else axis, (auto + int(front)) % 4)
+    materials = list(dict.fromkeys(doc.ifc.material_names(guid) or ()))
+    c = Component(guid, obj.name or "", obj.ifc_class, category, type_name, storey, storey_name, float(level), room,
+                  room_info, room_use, measure, materials, front_auto=auto, own_frame=own_frame, footprint=plan)
+    c.values = _values(doc, c, e, own)
+    L, D, H = measure.sizes
+    c.piece = sg.Piece(guid, category, type_name, measure.outline, [k.ring for k in measure.cutouts], L, D, H,
+                       " + ".join(materials))
+    return c
+
+
+def _num(value, places=2):
+    return "{:.{}f}".format(float(value), places).replace(".", decimal_sep())
+
+
+def _values(doc, c, e, own):
+    """{field: fields.Value} of one piece (the group's count and locations are the map's)."""
+    m = c.measure
+    L, D, H = m.sizes
+    v = {}
+    v["category"] = fl.known(cats.name(c.category, lang()), "computed")
+    v["type"] = fl.known(c.type_name, "model")
+    shape = t("vis.shape." + m.shape)
+    v["description"] = fl.known("{} {}".format(cats.name(c.category, lang()), shape[:1].lower() + shape[1:]).strip()
+                                if m.shape not in ("unknown",) else cats.name(c.category, lang()), "computed")
+    ok = L > 1e-4 and D > 1e-4 and H > 1e-4
+    v["sizes"] = fl.known((round(L, 4), round(D, 4), round(H, 4)) if ok else None, "computed", "m")
+    v["shape"] = fl.known(shape, "computed")
+    thick = own.get("Espessura") if c.category == "bancada" else None
+    if thick:
+        v["thickness"] = fl.known(round(float(thick), 4), "model", "m")
+    elif c.category in ("bancada", "espelho", "vidro", "painel", "revestimento"):
+        v["thickness"] = fl.known(round(H, 4) if ok else None, "computed", "m")
+    else:
+        v["thickness"] = fl.Value(None, "missing", "m")
+    v["cutouts"] = fl.Value([(round(k.width, 4), round(k.depth, 4)) for k in m.cutouts], "computed")
+    pieces = None
+    if doc.ifc.kind_of(c.guid) == "worktop":
+        try:
+            pieces = [(round(a, 4), round(b, 4)) for a, b in doc.ifc.worktop_shape(c.guid)[1]]
+        except Exception:                               # noqa: BLE001
+            pieces = None
+    v["pieces"] = fl.known(pieces if pieces and len(pieces) > 1 else None, "model")
+    v["material"] = fl.known(" + ".join(c.materials), "model")
+    v["finish"] = fl.Value(None, "missing")
+    v["colour"] = fl.Value(None, "missing")
+    v["unit"] = fl.known(t("vis.unit.each"), "computed")
+    z0, z1 = m.frame.z0, m.frame.z1
+    v["install_height"] = fl.known(round((z1 if c.category in INSTALL_TOP else z0) - c.level, 4), "computed", "m")
+    v["plan_area"] = fl.known(round(m.plan_area, 4) if m.plan_area > 1e-6 else None, "computed", "m²")
+    v["volume"] = fl.known(round(m.volume, 6) if m.volume else None, "computed", "m³")
+    rho, _spec = _density(c.materials)
+    v["weight"] = fl.known(round(m.volume * rho, 1) if (m.volume and rho) else None, "computed", "kg")
+    maker, ref = _manufacturer(e)
+    v["manufacturer"] = fl.known(maker, "model")
+    v["reference"] = fl.known(ref, "model")
+    for k in ("price", "edges", "tolerances", "fixings", "notes"):
+        v[k] = fl.Value(None, "missing")
+    return v
+
+
+# ---------------------------------------------------------------- choosing the pieces (§5)
+
+QUERY_KEYS = ("category", "uses", "exclude_uses", "storeys", "rooms", "elements", "words", "material", "classes")
+
+
+def candidates(doc):
+    return [g for g, o in doc.objects.items() if documentable(doc, o)]
+
+
+def find(doc, query):
+    """The Components a query takes, in the order of their storeys' levels, their rooms' numbers, their names:
+    category (a key of core/visual/categories), uses (the rooms' programme uses it must be in: «sanitario»…),
+    exclude_uses, storeys, rooms, elements (GlobalIds), words (in its name or type), material (a part of its
+    material's name), classes (IFC classes). Filters combine (all must hold)."""
+    q = {k: query.get(k) for k in QUERY_KEYS if query.get(k)}
+    pool = list(q.get("elements") or candidates(doc))
+    out = []
+    levels = {g: z for g, _n, z in doc.storeys()}
+    for guid in pool:
+        obj = doc.get(guid)
+        if obj is None or not documentable(doc, obj):
+            continue
+        if q.get("classes") and obj.ifc_class not in q["classes"]:
+            continue
+        if q.get("storeys") and getattr(obj, "storey", None) not in q["storeys"]:
+            continue
+        c = read(doc, guid)
+        if c is None:
+            continue
+        if q.get("category") and c.category != q["category"]:
+            continue
+        if q.get("rooms") and c.room not in q["rooms"]:
+            continue
+        if q.get("uses") and c.room_use not in q["uses"]:
+            continue
+        if q.get("exclude_uses") and c.room_use in q["exclude_uses"]:
+            continue
+        if q.get("words") and str(q["words"]).lower() not in "{} {}".format(c.name, c.type_name).lower():
+            continue
+        if q.get("material") and str(q["material"]).lower() not in " ".join(c.materials).lower():
+            continue
+        out.append(c)
+    out.sort(key=lambda c: (levels.get(c.storey, 0.0), str(c.room_info.get("number") or "").zfill(6), c.name,
+                            c.guid))
+    return out
+
+
+# ---------------------------------------------------------------- a map (§18)
+
+def map_key(category, purpose=DEFAULT_PURPOSE, name=""):
+    base = name or (category or "componentes")
+    return base if purpose == DEFAULT_PURPOSE else "{}:{}".format(base, purpose)
+
+
+def map_title(spec):
+    plural = cats.name(spec.get("category") or "outro", lang(), plural=True)
+    purpose = spec.get("purpose") or DEFAULT_PURPOSE
+    return t("vis.map_title." + purpose, what=plural.lower())
+
+
+def _prefix(spec, c):
+    """A piece's code's prefix: its category's, with its storey's or block's before it when the map asks (§13)."""
+    prefix = cats.get(c.category).prefix
+    scope = spec.get("prefix_scope") or ""
+    if scope == "storey" and c.storey_name:
+        short = re.sub(r"[^0-9A-Za-z]", "", c.storey_name)[:4] or "P"
+        return "{}-{}".format(short, prefix)
+    if scope == "block" and spec.get("block"):
+        return "{}-{}".format(spec["block"], prefix)
+    return prefix
+
+
+def fingerprint(facts):
+    return hashlib.sha1(json.dumps(facts, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+                        ).hexdigest()[:16]
+
+
+def _location_text(rows):
+    """«Piso 0 — 1 Casa de banho (2); Piso 1 — 5 IS (1)» of [(storey name, room name)]."""
+    count = {}
+    for row in rows:
+        count[row] = count.get(row, 0) + 1
+    words = []
+    for (storey, room), n in count.items():
+        place = " — ".join(x for x in (storey, room) if x) or t("vis.no_room")
+        words.append(place + (" ({})".format(n) if n > 1 else ""))
+    return "; ".join(words)
+
+
+def build(doc, spec, st=None):
+    """A map's groups as the model is now: [{"code", "signature", "members", "components", "values", "facts",
+    "fingerprint", "rooms", "storeys", "handed", "mirror_of", "similar", "other_material"}], the codes kept from
+    the state (nothing written)."""
+    st = st if st is not None else state(doc)
+    comps = find(doc, spec.get("query") or {})
+    tol = float(spec.get("tolerance") or sg.TOLERANCE)
+    groups = sg.group([c.piece for c in comps], tol, by_instance=bool(spec.get("by_instance")))
+    by_id = {c.guid: c for c in comps}
+    kept_codes = st.get("codes") or {}
+    reserved = set(st.get("reserved") or ())
+    asked = [(g.signature, _prefix(spec, by_id[g.members[0]]), [kept_codes.get(m, "") for m in g.members])
+             for g in groups]
+    mine = {c for _k, _p, now in asked for c in now if c}
+    given = codes_core.assign(asked, reserved=reserved - mine)
+    code_of_sig = {g.signature: given[g.signature] for g in groups}
+    out = []
+    manual = st.get("manual") or {}
+    for g in groups:
+        members = [by_id[m] for m in g.members]
+        first = members[0]
+        code = given[g.signature]
+        values = dict(first.values)
+        values["code"] = fl.Value(code, "computed")
+        values["quantity"] = fl.Value(len(members), "computed")
+        places = [(c.storey_name, room_name(c.room_info) if c.room else "") for c in members]
+        values["location"] = fl.known(_location_text(places), "computed")
+        values = fl.with_manual(values, manual.get(code))
+        facts = {"signature": g.signature, "members": sorted(g.members),
+                 "sizes": values["sizes"].value, "material": values["material"].value,
+                 "cutouts": values["cutouts"].value, "count": len(members), "location": values["location"].value,
+                 "manual": manual.get(code) or {}}
+        out.append({"code": code, "signature": g.signature, "members": list(g.members), "components": members,
+                    "values": values, "facts": facts, "fingerprint": fingerprint(facts),
+                    "rooms": sorted({c.room for c in members if c.room}),
+                    "storeys": list(dict.fromkeys(c.storey for c in members)),
+                    "handed": g.handed, "mirror_of": code_of_sig.get(g.mirror_of, ""),
+                    "similar": [code_of_sig[s] for s in g.similar if s in code_of_sig],
+                    "other_material": [code_of_sig[s] for s in g.other_material if s in code_of_sig],
+                    "sizes_ok": values["sizes"].known})
+    out.sort(key=lambda g: codes_core.sort_key(g["code"]))
+    return out
+
+
+def clean_spec(spec):
+    """A map's definition with the program's values where it has none."""
+    purpose = spec.get("purpose") or DEFAULT_PURPOSE
+    if purpose not in PURPOSE_LEVEL:
+        raise ValueError("purpose")
+    out = {"category": spec.get("category") or "", "purpose": purpose,
+           "level": int(spec.get("level") or PURPOSE_LEVEL[purpose]),
+           "query": {k: v for k, v in (spec.get("query") or {}).items() if k in QUERY_KEYS and v},
+           "paper": spec.get("paper") if spec.get("paper") in PAPERS else "A3",
+           "template": spec.get("template") or "full", "portrait": bool(spec.get("portrait")),
+           "by_instance": bool(spec.get("by_instance")),
+           "tolerance": float(spec.get("tolerance") or sg.TOLERANCE),
+           "prefix_scope": spec.get("prefix_scope") or "", "block": spec.get("block") or "",
+           "name": spec.get("name") or ""}
+    if out["query"].get("category") is None and out["category"]:
+        out["query"]["category"] = out["category"]
+    return out
+
+
+# ---------------------------------------------------------------- sheets
+
+def sheet_name(spec_key, code, groups_values, purpose):
+    words = groups_values.get("description")
+    what = words.value if words is not None and words.known else ""
+    name = "{} — {}".format(code, what) if what else code
+    if purpose != DEFAULT_PURPOSE:
+        name += " ({})".format(t("vis.purpose." + purpose).lower())
+    return name
+
+
+def summary_name(title, page, pages):
+    return title if pages <= 1 else "{} ({}/{})".format(title, page + 1, pages)
+
+
+LEVEL_VIEWS = {1: ("image", "plan"), 2: ("image", "plan", "front"), 3: ("image", "plan", "front", "location"),
+               4: ("iso", "plan", "front", "side", "location")}
+
+
+def views_of(spec, category, level):
+    """The views of a ficha (§8, §16): those its level shows that its category has (a side elevation for any piece
+    at the fabrication level)."""
+    own = cats.get(category).views
+    return [v for v in LEVEL_VIEWS.get(int(level), LEVEL_VIEWS[3]) if v in own or v == "side"]
+
+
+def location_scale(g):
+    """The location plan's own scale: the largest of 1:50, 1:100, 1:200 its rooms fit at, about 12 cm across."""
+    pts = [p for c in g["components"] for p in (c.room_info.get("outline") or ())]
+    pts += [p for c in g["components"] if c.footprint is not None and not c.footprint.is_empty
+            for p in np.array(c.footprint.envelope.exterior.coords)]
+    if not pts:
+        return 100
+    a = np.asarray(pts, dtype=float)
+    span = float(np.max(a.max(axis=0) - a.min(axis=0))) + 1.2      # (and the margin round them)
+    for scale in (50, 100, 200):
+        if span * 1000.0 / scale <= 120.0:
+            return scale
+    return 500
+
+
+def ref(*parts):
+    return SEP.join(str(p) for p in parts)
+
+
+def parse(ref_text):
+    return str(ref_text or "").split(SEP)
+
+
+def make(doc, spec, key=None):
+    """A map made or brought up to date (one undo step for the codes and the state, one for the sheets — run inside a
+    command: one): its groups coded, a ficha sheet each, the collective table's sheet(s) first. A sheet already
+    there is kept (its views put right); the sheet of a group no longer there is removed — unless the map was issued
+    (then it stays, said outdated). Returns {"key", "title", "groups", "sheets" new, "updated", "removed",
+    "kept_issued", "codes" {code: [guids]}}."""
+    from .sheets import Placed, Sheet
+    spec = clean_spec(spec)
+    key = key or map_key(spec["category"], spec["purpose"], spec["name"])
+    st = state(doc)
+    groups = build(doc, spec, st)
+    title = map_title(spec)
+    old = (st.get("maps") or {}).get(key) or {}
+    issued = bool(old.get("issued"))
+    after = json.loads(json.dumps(st))
+    for g in groups:
+        for m in g["members"]:
+            after["codes"][m] = g["code"]
+    after["reserved"] = sorted(set(after.get("reserved") or ()) | {g["code"] for g in groups})
+    pages = max(1, math.ceil(len(groups) / SUMMARY_ROWS))
+    new_map = dict(old, spec=spec, title=title, groups={g["code"]: {"members": g["members"],
+                                                                     "signature": g["signature"],
+                                                                     "fingerprint": g["fingerprint"],
+                                                                     "facts": g["facts"]} for g in groups},
+                   pages=pages, made=datetime.date.today().isoformat())
+    after["maps"][key] = new_map
+    write_state(doc, after, t("vis.undo.map"))
+    out = {"key": key, "title": title, "groups": [g["code"] for g in groups], "sheets": [], "updated": [],
+           "removed": [], "kept_issued": [], "codes": {g["code"]: g["members"] for g in groups}}
+    wanted = []                                         # (name, views, code)
+    for page in range(pages):
+        wanted.append((summary_name(title, page, pages), [Placed(KIND_SUMMARY, ref(key, page))], ""))
+    for g in groups:
+        views = [Placed(KIND_VIEW, ref(key, g["code"], v), location_scale(g) if v == "location" else None)
+                 for v in views_of(spec, g["components"][0].category, spec["level"])]
+        views.append(Placed(KIND_CARD, ref(key, g["code"])))
+        wanted.append((sheet_name(key, g["code"], g["values"], spec["purpose"]), views, g["code"]))
+    mine_before = dict(old.get("sheets") or {})
+
+    def change(d):
+        kept_uids = {}
+        for name, views, code in wanted:
+            slot = code or "_summary_{}".format(name)
+            uid = mine_before.get(code) if code else mine_before.get(slot)
+            sheet = next((s for s in d.sheets if s.uid == uid), None) if uid else None
+            if sheet is None:
+                sheet = next((s for s in d.sheets if s.name == name), None)
+            if sheet is None:
+                sheet = Sheet(name, spec["paper"], list(views), template=spec["template"],
+                              portrait=spec["portrait"], sets=[title])
+                d.sheets.append(sheet)
+                out["sheets"].append(name)
+            else:
+                if [(v.kind, v.ref) for v in sheet.views if v.kind in KINDS] != [(v.kind, v.ref) for v in views] or \
+                        sheet.name != name:
+                    others = [v for v in sheet.views if v.kind not in KINDS]
+                    placed = {(v.kind, v.ref): v for v in sheet.views}
+                    sheet.views = [placed.get((v.kind, v.ref), v) for v in views] + others
+                    sheet.name = name
+                    out["updated"].append(name)
+                if title not in sheet.sets:
+                    sheet.sets = list(sheet.sets) + [title]
+            kept_uids[slot] = sheet.uid
+        for slot, uid in mine_before.items():
+            if slot in kept_uids:
+                continue
+            sheet = next((s for s in d.sheets if s.uid == uid), None)
+            if sheet is None:
+                continue
+            if issued and not slot.startswith("_summary_"):
+                out["kept_issued"].append(sheet.name)
+                kept_uids[slot] = uid
+                continue
+            d.sheets.remove(sheet)
+            out["removed"].append(sheet.name)
+        out["_uids"] = kept_uids
+        return out
+
+    class _Trial:                                       # (tried first on copies: nothing to change, no undo step)
+        sheets = copy.deepcopy(doc.sheets)
+    change(_Trial)
+    if out["sheets"] or out["updated"] or out["removed"]:
+        for k in ("sheets", "updated", "removed", "kept_issued"):
+            out[k] = []
+        doc._views_command(t("vis.undo.sheets"), change)
+    uids = out.pop("_uids", {})
+    final = state(doc)
+    if final["maps"].get(key, {}).get("sheets") != uids:
+        final["maps"][key]["sheets"] = uids
+        write_state(doc, final, t("vis.undo.map"))
+    return out
+
+
+# ---------------------------------------------------------------- what a ficha's views draw
+
+def group_of(doc, key, code):
+    """(the map's spec, the group as built now) — the group found by its code; (spec, None) when it is gone."""
+    st = state(doc)
+    entry = (st.get("maps") or {}).get(key)
+    if entry is None:
+        return None, None
+    spec = entry.get("spec") or {}
+    for g in build(doc, spec, st):
+        if g["code"] == code:
+            return spec, g
+    kept = (entry.get("groups") or {}).get(code)
+    if kept:                                            # (its pieces still there, grouped otherwise now)
+        alive = [m for m in kept.get("members") or () if doc.get(m) is not None]
+        if alive:
+            c = read(doc, alive[0])
+            if c is not None:
+                return spec, {"code": code, "components": [c] + [x for x in (read(doc, m) for m in alive[1:]) if x],
+                              "values": dict(c.values, code=fl.Value(code, "computed"),
+                                             quantity=fl.Value(len(alive), "computed")),
+                              "members": alive, "rooms": [c.room] if c.room else [], "storeys": [c.storey]}
+    return spec, None
+
+
+def _built(doc, key):
+    """The map's groups as built now, kept until the document changes (a sheet asks for each of its views)."""
+    found = READ.get(doc, key)
+    if found is Kept.MISS:
+        found = READ.put(doc, {g["code"]: g for g in build(doc, (state(doc)["maps"].get(key) or {}).get("spec") or {})},
+                         key)
+    return found
+
+
+def _group(doc, key, code):
+    found = _built(doc, key).get(code)
+    if found is not None:
+        return found
+    return group_of(doc, key, code)[1]
+
+
+def _frame_axes(c, view):
+    """(n, origin, u, v) of a view of a piece (drawings._draw's): plan from above (its front at the bottom), front
+    elevation, side (from its left), perspective (from its front, right, above)."""
+    f = c.measure.frame
+    z = np.array((0.0, 0.0, 1.0))
+    x, y = np.asarray(f.x, dtype=float), np.asarray(f.y, dtype=float)
+    if view == "plan":
+        return -z, f.origin, x, y
+    if view == "front":
+        return y, f.origin, x, z
+    if view == "side":
+        return x, f.origin, -y, z
+    eye = x * ISO_EYE[0] + (-y) * abs(ISO_EYE[1]) + z * ISO_EYE[2]     # (its front is −y)
+    n = -eye / np.linalg.norm(eye)
+    right = np.cross(n, z)
+    right /= np.linalg.norm(right)
+    up = np.cross(right, n)
+    return n, f.origin, right, up
+
+
+def _isolated(doc, c, view, title):
+    """The piece alone (§8: the elements outside the map hidden), as `view` sees it: hidden lines taken out, nothing
+    cut. In its own frame — a piece turned in the building is drawn straight."""
+    from . import drawings
+    obj = doc.get(c.guid)
+    n, origin, u, v = _frame_axes(c, view)
+    lo, hi = obj.mesh.bounds()
+    centre, radius = (np.asarray(lo) + np.asarray(hi)) / 2.0, float(np.linalg.norm(np.asarray(hi) - lo)) / 2.0
+    offset = float(n @ centre) - radius - 1.0
+    drawing = drawings._draw(doc, [obj], n, offset, origin, u, v, title, detail="coarse")
+    drawing.cut, drawing.fills, drawing.hatch, drawing.outline = [], [], [], []
+    drawing.dim_style = drawings.dims_model.clean_style(getattr(doc, "dim_style", None))
+    drawing.graphic_style = drawings.styles_model.clean(getattr(doc, "graphic_style", None))
+    return drawing
+
+
+def _dims_plan(drawing, c, profile):
+    """A piece's plan dimensioned (§10): its length under its front, its depth on its left; a chain of its outline's
+    corners when it is not a rectangle (an L's legs); its cut-outs' sizes and places from its left and its front."""
+    from .rebar_drawings import _dim
+    m = c.measure
+    L, D = m.frame.length, m.frame.depth
+    xs, ys = {0.0, round(L, 4)}, {0.0, round(D, 4)}
+    if "chain" in profile and m.shape in ("L", "polygonal") and len(m.outline) <= geo.CURVED_SIDES:
+        xs |= {round(p[0], 4) for p in m.outline}       # (an L's legs)
+        ys |= {round(p[1], 4) for p in m.outline}
+    if "cutouts" in profile:
+        for cut in m.cutouts:                            # (a cut-out's place and size: in the chain, from the edges)
+            xs |= {round(cut.x0, 4), round(cut.x1, 4)}
+            ys |= {round(cut.y0, 4), round(cut.y1, 4)}
+    chained = len(xs) > 2 or len(ys) > 2
+    if "overall" in profile:
+        _dim(drawing, (0.0, 0.0), (L, 0.0), -DIM_ROW * (2 if len(xs) > 2 else 1))
+        _dim(drawing, (0.0, D), (0.0, 0.0), -DIM_ROW * (2 if len(ys) > 2 else 1))
+    if chained:
+        for stops, along in ((sorted(xs), "x"), (sorted(ys), "y")):
+            if len(stops) <= 2:
+                continue
+            for a, b in zip(stops, stops[1:]):
+                if b - a <= 0.005:
+                    continue
+                if along == "x":
+                    _dim(drawing, (a, 0.0), (b, 0.0), -DIM_ROW)
+                else:
+                    _dim(drawing, (0.0, b), (0.0, a), -DIM_ROW)
+
+
+def _dims_front(drawing, c, profile):
+    """A piece's front elevation dimensioned: its thickness (or height) on its right; its installation height from
+    the finished floor (drawn) on its left — the top of a worktop, the foot of the rest."""
+    from .rebar_drawings import _dim, _poly
+    m = c.measure
+    L, H = m.frame.length, m.frame.height
+    floor = c.level - m.frame.z0                        # (the drawing's y: over its foot)
+    if "thickness" in profile or "height" in profile:
+        _dim(drawing, (L, 0.0), (L, H), -DIM_ROW)
+    if "install_height" in profile and abs(floor) > 1e-6:
+        drawing.annotations.append(_poly(((-0.15, floor), (L + 0.15, floor)), 0.35))
+        top = H if c.category in INSTALL_TOP else 0.0
+        _dim(drawing, (0.0, floor), (0.0, top), DIM_ROW * 1.5)
+    if "overall" in profile:
+        _dim(drawing, (0.0, min(0.0, floor) if "install_height" in profile else 0.0),
+             (L, min(0.0, floor) if "install_height" in profile else 0.0), -DIM_ROW)
+
+
+def _dims_side(drawing, c, profile):
+    from .rebar_drawings import _dim
+    m = c.measure
+    D, H = m.frame.depth, m.frame.height
+    if "overall" in profile:
+        _dim(drawing, (-D, 0.0), (0.0, 0.0), -DIM_ROW)
+    if "height" in profile or "thickness" in profile:
+        _dim(drawing, (0.0, 0.0), (0.0, H), -DIM_ROW)
+
+
+def view_drawing(doc, ref_text, title):
+    """A ficha's view (KIND_VIEW «map|code|view»): the group's first piece, alone — or None (the map, the group or
+    the piece no longer there)."""
+    parts = parse(ref_text)
+    if len(parts) != 3:
+        return None
+    key, code, view = parts
+    g = _group(doc, key, code)
+    if g is None:
+        return None
+    c = g["components"][0]
+    if view == "location":
+        return location_drawing(doc, g, title)
+    if view == "image":
+        return image_drawing(doc, c, title)
+    from .rebar_drawings import _room_for_texts
+    drawing = _isolated(doc, c, view, title)
+    profile = cats.get(c.category).dims
+    if view == "plan":
+        _dims_plan(drawing, c, profile)
+    elif view == "front":
+        _dims_front(drawing, c, profile)
+    elif view == "side":
+        _dims_side(drawing, c, profile)
+    drawing.frame = None
+    _room_for_texts(drawing, VIEW_SCALE)
+    if drawing.frame is None:
+        return None
+    x0, y0, x1, y1 = drawing.frame
+    pad = 0.05
+    drawing.frame = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    return drawing
+
+
+def location_drawing(doc, g, title):
+    """Where the group's pieces are (§14): the plan of the storey with most of them, kept to their rooms (and a
+    little round), the pieces filled, each with its code."""
+    from . import drawings
+    from .rebar_drawings import _text
+    storeys = [c.storey for c in g["components"] if c.storey]
+    if not storeys:
+        return None
+    storey = max(set(storeys), key=storeys.count)
+    plan = drawings.plan(doc, storey, title)
+    if plan is None:
+        return None
+    from shapely.ops import unary_union
+    rooms = {r[0]: r[2] for r in _rooms(doc)}
+    mine = [c for c in g["components"] if c.storey == storey]
+    areas = [rooms[c.room] for c in mine if c.room in rooms] + [c.footprint for c in mine
+                                                                if c.footprint is not None]
+    whole = unary_union([a for a in areas if a is not None and not a.is_empty])
+    if whole.is_empty:
+        return None
+    x0, y0, x1, y1 = whole.bounds
+    pad = 0.6
+    rect = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    drawing = drawings.crop(plan, rect)
+    fills = []
+    for c in mine:
+        main = geo._main_part(c.footprint) if c.footprint is not None else None
+        if main is not None:
+            fills.append((np.array(main.exterior.coords)[:-1], [np.array(h.coords)[:-1] for h in main.interiors]))
+            at = np.array(main.representative_point().coords[0])
+            reach = len(g["code"]) * 0.55 * 2.5 * 50 / 1000.0 / 2.0      # (half its width at 1:50: centred on it)
+            drawing.annotations.append(_text(at - np.array((reach, 0.05)), g["code"], 2.5))
+    drawing.finish_fills = [(HIGHLIGHT, fills)] if fills else []
+    drawing.finish_legend = None
+    drawing.marks, drawing.callouts, drawing.north = [], [], False
+    drawing.frame = rect
+    return drawing
+
+
+def _colours(doc, c):
+    """(T, 3) sRGB colours of the piece's triangles: its own (a piece of several materials), else its material's in
+    the catalogue, else a light grey."""
+    obj = doc.get(c.guid)
+    if getattr(obj.mesh, "colors", None) is not None:
+        return np.asarray(obj.mesh.colors, dtype=float)
+    from ..ifc import catalog
+    rgb = (0.80, 0.80, 0.78)
+    for name in c.materials:
+        spec = catalog.material_by_name(name)
+        if spec is not None:
+            rgb = tuple(spec.color)
+            break
+    return np.tile(np.asarray(rgb, dtype=float), (len(obj.mesh.tris), 1))
+
+
+def image_drawing(doc, c, title):
+    """The piece's shaded picture (§8 «perspectiva tridimensional», §16 level 1): its faces in its material's colour,
+    lit, seen from its front, right and above — a picture on the sheet as big as the piece at the sheet's scale."""
+    from .drawings import Drawing
+    obj = doc.get(c.guid)
+    n, _o, right, up = _frame_axes(c, "iso")
+    corners = obj.mesh.verts[obj.mesh.tris]
+    x, y = corners @ right, corners @ up
+    w, h = float(x.max() - x.min()), float(y.max() - y.min())
+    if w < 1e-6 or h < 1e-6:
+        return None
+    path = picture(corners, _colours(doc, c), (right, up, n), w / h)
+    if path is None:
+        return None
+    drawing = Drawing(title)
+    drawing.images = [(np.array(((0.0, 0.0), (w, 0.0), (w, h), (0.0, h))), path, 1.0)]
+    drawing.frame = (0.0, 0.0, w, h)
+    return drawing
+
+
+def picture(corners, colours, axes, aspect):
+    """The picture's file (PNG, kept by its shape and its look), made the first time; None without Qt."""
+    try:
+        from ..ui import component_thumbs as thumbs
+    except ImportError:
+        return None
+    width = IMAGE_PX if aspect >= 1 else max(64, int(IMAGE_PX * aspect))
+    height = max(64, int(width / aspect)) if aspect >= 1 else IMAGE_PX
+    key = hashlib.sha1(thumbs.shape_key(corners).encode("ascii") + repr(
+        (np.round(np.asarray(axes), 4).tolist(), np.round(np.asarray(colours)[:1], 3).tolist(), width,
+         height)).encode("ascii")).hexdigest()
+    path = os.path.join(thumbs.cache_dir(), "ficha_{}.png".format(key))
+    if os.path.exists(path):
+        return path
+    image = thumbs.render_image(corners, colours, width, height, axes=axes, margin=0.0)
+    if image is None or image.isNull() or not image.save(path, "PNG"):
+        return None
+    return path
+
+
+# ---------------------------------------------------------------- the tables
+
+def text_of(key, value):
+    """A field's value as a ficha writes it."""
+    if value is None or not value.known:
+        if key == "cutouts" and value is not None and value.origin == "computed":
+            return t("vis.cutouts_none")
+        return t("vis.missing")
+    v = value.value
+    if key == "sizes":
+        return "{} × {} × {} m".format(*(_num(a) for a in v))
+    if key == "cutouts":
+        return "; ".join("{} × {} m".format(_num(a), _num(b)) for a, b in v) if v else t("vis.cutouts_none")
+    if key == "pieces":
+        return "; ".join("{} × {} m".format(_num(a), _num(b)) for a, b in v)
+    if key in ("thickness", "install_height"):
+        return "{} m".format(_num(v, 3 if key == "thickness" else 2))
+    if key == "plan_area":
+        return "{} m²".format(_num(v))
+    if key == "volume":
+        return "{} m³".format(_num(v, 4))
+    if key == "weight":
+        return "{} kg".format(_num(v, 1))
+    if key == "quantity":
+        return str(int(v))
+    return str(v)
+
+
+def card_rows(g, level, purpose, enabled=fl.DEFAULT_NOTES, issued=False):
+    """[(field name, its text, where it came from)] of a ficha, and its observations [text]."""
+    rows = []
+    for key in fl.shown(level):
+        if key in ("notes",):
+            continue
+        value = g["values"].get(key)
+        if key in ("pieces",) and (value is None or not value.known):
+            continue
+        rows.append((t("vis.field." + key), text_of(key, value),
+                     t("vis.origin." + (value.origin if value is not None else "missing"))))
+    notes = [t("vis.note." + k) for k in fl.notes_of(g["values"], level, purpose, enabled, issued)]
+    own = g["values"].get("notes")
+    if own is not None and own.known:
+        notes.insert(0, str(own.value))
+    if int(level) >= 4:
+        missing = fl.fabrication_missing(g["values"])
+        if missing:
+            notes.append(t("vis.not_ready", fields=", ".join(t("vis.field." + k).lower() for k in missing)))
+    if g.get("mirror_of"):
+        notes.append(t("vis.mirror_note", other=g["mirror_of"]))
+    return rows, notes
+
+
+def card_drawing(doc, ref_text, title):
+    """A ficha's table (KIND_CARD «map|code»): its fields, their values, where each came from; its observations."""
+    from .drawings import TableDrawing
+    key, code = (parse(ref_text) + ["", ""])[:2]
+    entry = state(doc)["maps"].get(key)
+    g = _group(doc, key, code)
+    if entry is None or g is None:
+        return None
+    spec = entry.get("spec") or {}
+    level = int(spec.get("level") or 3)
+    rows, notes = card_rows(g, level, spec.get("purpose") or DEFAULT_PURPOSE, state(doc).get("notes") or (),
+                            bool(entry.get("issued")))
+    header = [t("vis.col.field"), t("vis.col.value")] + ([t("vis.col.origin")] if level >= 2 else [])
+    body = [[a, b, c] if level >= 2 else [a, b] for a, b, c in rows]
+    for k, note in enumerate(notes):
+        body.append([t("vis.col.notes") if k == 0 else "", note] + ([""] if level >= 2 else []))
+    return TableDrawing(title or t("vis.card_title", code=code), header, body,
+                        totals=t("vis.card_level", level=t("vis.level.{}".format(level))))
+
+
+SUMMARY_COLUMNS = {1: ("code", "description", "sizes", "material", "quantity"),
+                   2: ("code", "description", "sizes", "material", "finish", "quantity", "unit", "location"),
+                   3: ("code", "description", "sizes", "thickness", "material", "quantity", "location",
+                       "install_height"),
+                   4: ("code", "description", "sizes", "thickness", "cutouts", "material", "finish", "quantity",
+                       "location")}
+QUOTE_COLUMNS = ("code", "description", "sizes", "material", "finish", "quantity", "unit")
+QUOTE_EMPTY = ("deadline", "notes", "unit_price", "total_price", "alternative")
+
+
+def summary_rows(groups, spec):
+    """(header, rows) of the collective table (§18; §19 a quote's: blank columns for the supplier)."""
+    purpose = spec.get("purpose") or DEFAULT_PURPOSE
+    level = int(spec.get("level") or 3)
+    cols = QUOTE_COLUMNS if purpose == "quote" else SUMMARY_COLUMNS.get(level, SUMMARY_COLUMNS[3])
+    header = [t("vis.field." + k) for k in cols]
+    if purpose == "quote":
+        header += [t("vis.quote." + k) for k in QUOTE_EMPTY]
+    rows = []
+    for g in groups:
+        row = [text_of(k, g["values"].get(k)) if k != "code" else g["code"] for k in cols]
+        if purpose == "quote":
+            row += [""] * len(QUOTE_EMPTY)
+        rows.append(row)
+    return header, rows
+
+
+def summary_drawing(doc, ref_text, title):
+    """A page of a map's collective table (KIND_SUMMARY «map|page»)."""
+    from .drawings import TableDrawing
+    key, page = (parse(ref_text) + ["", "0"])[:2]
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        return None
+    groups = sorted(_built(doc, key).values(), key=lambda g: codes_core.sort_key(g["code"]))
+    page = int(page) if str(page).isdigit() else 0
+    chunk = groups[page * SUMMARY_ROWS:(page + 1) * SUMMARY_ROWS]
+    spec = entry.get("spec") or {}
+    header, rows = summary_rows(chunk, spec)
+    total = sum(int(g["values"]["quantity"].value) for g in groups)
+    return TableDrawing(title or entry.get("title") or "", header, rows,
+                        totals=t("vis.summary_total", groups=len(groups), n=total))
+
+
+def label(doc, kind, ref_text):
+    """A view's name on its sheet."""
+    parts = parse(ref_text)
+    if kind == KIND_VIEW and len(parts) == 3:
+        return "{} — {}".format(parts[1], t("vis.view." + parts[2]))
+    if kind == KIND_CARD and len(parts) >= 2:
+        return t("vis.card_title", code=parts[1])
+    if kind == KIND_SUMMARY:
+        entry = state(doc)["maps"].get(parts[0]) if parts else None
+        return entry.get("title") if entry else ref_text
+    return ref_text
+
+
+def of_view(doc, kind, ref_text, title):
+    if kind == KIND_VIEW:
+        return view_drawing(doc, ref_text, title)
+    if kind == KIND_CARD:
+        return card_drawing(doc, ref_text, title)
+    if kind == KIND_SUMMARY:
+        return summary_drawing(doc, ref_text, title)
+    return None
+
+
+# ---------------------------------------------------------------- updating, issuing, comparing (§20, §21)
+
+def outdated(doc, key):
+    """The codes of a map whose pieces changed since it was made (or issued): [code] — and those gone, and new
+    pieces not in it."""
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        return [], [], []
+    now = {g["code"]: g for g in build(doc, entry.get("spec") or {})}
+    kept = entry.get("groups") or {}
+    issued = (entry.get("issued") or [{}])[-1].get("groups") if entry.get("issued") else None
+    base = issued if issued is not None else kept
+    changed = sorted((c for c in now if c in base and base[c].get("fingerprint") != now[c]["fingerprint"]),
+                     key=codes_core.sort_key)
+    gone = sorted((c for c in base if c not in now), key=codes_core.sort_key)
+    new = sorted((c for c in now if c not in base), key=codes_core.sort_key)
+    return changed, gone, new
+
+
+def compare(doc, key):
+    """What changed in each component since the map was last issued (else since it was made) (§21): [{"code",
+    "state" (changed / new / gone), "changes" [(what, before, now)], "quote" (needs a new price), "fabrication"
+    (needs its fabrication checked again)}]."""
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        return []
+    now = {g["code"]: g for g in build(doc, entry.get("spec") or {})}
+    base = (entry.get("issued") or [{}])[-1].get("groups") if entry.get("issued") else entry.get("groups") or {}
+    out = []
+    for code in sorted(set(now) | set(base), key=codes_core.sort_key):
+        before = (base.get(code) or {}).get("facts") or {}
+        if code not in base:
+            out.append({"code": code, "state": "new", "changes": [], "quote": True, "fabrication": True})
+            continue
+        if code not in now:
+            out.append({"code": code, "state": "gone", "changes": [], "quote": True, "fabrication": True})
+            continue
+        facts = now[code]["facts"]
+        changes = []
+        for what in ("sizes", "material", "cutouts", "count", "location", "members", "signature", "manual"):
+            a, b = before.get(what), facts.get(what)
+            if json.dumps(a, sort_keys=True, default=str) != json.dumps(b, sort_keys=True, default=str):
+                changes.append((what, a, b))
+        if changes:
+            geometry = any(w in ("sizes", "cutouts", "signature") for w, _a, _b in changes)
+            out.append({"code": code, "state": "changed", "changes": changes,
+                        "quote": geometry or any(w in ("material", "count") for w, _a, _b in changes),
+                        "fabrication": geometry or any(w == "material" for w, _a, _b in changes)})
+    return out
+
+
+def issue(doc, key, text=""):
+    """The map issued (§20): its groups as they are now kept as a revision (01, 02…) — never changed afterwards —
+    and the revision written on its sheets. Returns the revision's code."""
+    st = state(doc)
+    entry = st["maps"].get(key)
+    if entry is None:
+        raise KeyError(key)
+    groups = build(doc, entry.get("spec") or {}, st)
+    revs = entry.get("issued") or []
+    code = "{:02d}".format(len(revs) + 1)
+    today = datetime.date.today().isoformat()
+    after = json.loads(json.dumps(st))
+    after["maps"][key]["issued"] = revs + [{"rev": code, "date": today, "text": text or t("vis.issue_text"),
+                                            "groups": {g["code"]: {"fingerprint": g["fingerprint"],
+                                                                   "facts": g["facts"]} for g in groups}}]
+    after["maps"][key]["groups"] = {g["code"]: {"members": g["members"], "signature": g["signature"],
+                                                "fingerprint": g["fingerprint"], "facts": g["facts"]}
+                                    for g in groups}
+    write_state(doc, after, t("vis.undo.issue"))
+    uids = set((entry.get("sheets") or {}).values())
+
+    def change(d):
+        for s in d.sheets:
+            if s.uid in uids:
+                s.revisions = list(s.revisions) + [{"code": code, "date": today, "text": text or t("vis.issue_text")}]
+    doc._views_command(t("vis.undo.issue"), change)
+    return code
+
+
+def set_manual(doc, code, field_key, text):
+    """A value of a component entered by hand (§6), kept by its code: «» takes it away."""
+    if field_key not in fl.MANUAL:
+        raise ValueError(field_key)
+    st = state(doc)
+    after = json.loads(json.dumps(st))
+    own = dict(after["manual"].get(code) or {})
+    if str(text or "").strip():
+        own[field_key] = str(text).strip()
+    else:
+        own.pop(field_key, None)
+    if own:
+        after["manual"][code] = own
+    else:
+        after["manual"].pop(code, None)
+    return write_state(doc, after, t("vis.undo.manual"))
+
+
+def set_front(doc, guid, quarter):
+    """Another face of a piece taken as its front (§8): its turn in quarters from the one the program chose."""
+    st = state(doc)
+    after = json.loads(json.dumps(st))
+    q = int(quarter) % 4
+    if q:
+        after["front"][guid] = q
+    else:
+        after["front"].pop(guid, None)
+    return write_state(doc, after, t("vis.undo.front"))
+
+
+def where(doc, guid):
+    """The maps a piece is in: [(map key, code, sheet uid)] — from the model to its ficha (§14)."""
+    st = state(doc)
+    code = (st.get("codes") or {}).get(guid)
+    out = []
+    for key, entry in (st.get("maps") or {}).items():
+        for c, g in (entry.get("groups") or {}).items():
+            if guid in (g.get("members") or ()):
+                out.append((key, c, (entry.get("sheets") or {}).get(c, "")))
+    if not out and code:
+        out.append(("", code, ""))
+    return out
+
+
+def checks(doc, key):
+    """The checks of a map before it is published (§26): [fields.Finding]."""
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        return []
+    spec = entry.get("spec") or {}
+    groups = build(doc, spec)
+    changed, gone, _new = outdated(doc, key)
+    seen, dup = {}, []
+    for g in groups:
+        if g["code"] in seen:
+            dup.append(g["code"])
+        seen[g["code"]] = True
+    return fl.check(groups, int(spec.get("level") or 3), outdated=changed + gone, duplicates=dup)
+
+
+# ---------------------------------------------------------------- pages and files (§22)
+
+def sheets_of(doc, key, codes=None):
+    """The sheets of a map, the collective table first, then the fichas by code (only these codes when given)."""
+    entry = state(doc)["maps"].get(key) or {}
+    uids = entry.get("sheets") or {}
+    order = sorted(uids.items(), key=lambda kv: (0, kv[0]) if kv[0].startswith("_summary_") else
+                   (1, codes_core.sort_key(kv[0])))
+    out = []
+    for slot, uid in order:
+        if codes is not None and slot not in codes:
+            continue
+        sheet = next((s for s in doc.sheets if s.uid == uid), None)
+        if sheet is not None:
+            out.append(sheet)
+    return out
+
+
+def pages(doc, sheets, private=False):
+    """[(sheet, [(drawing, Frame, label)], title block texts)] of sheets, made without the window (the model as it is
+    now). private: the client's name and the site left out of the title block (§19: a supplier's copy)."""
+    from . import drawings
+    from . import sheets as sheets_model
+    sheets_model.use_company(doc.title_block.get(sheets_model.COMPANY_KEY))
+    project = os.path.splitext(os.path.basename(doc.path))[0] if getattr(doc, "path", "") else t("app.untitled")
+    out = []
+    for sheet in sheets:
+        got = [drawings.of_view(doc, v.kind, v.ref, "") for v in sheet.views]
+        frames = sheets_model.layout(sheet, [sheets_model.extent(d) for d in got],
+                                     [doc.view_settings((v.kind, v.ref)).scale for v in sheet.views],
+                                     len(doc.title_block.get(sheets_model.EXTRA_KEY) or ()))
+        placed = [(d, f, label(doc, v.kind, v.ref) if v.kind in KINDS else None)
+                  for d, f, v in zip(got, frames, sheet.views) if f is not None]
+        block = dict(doc.title_block)
+        if private:
+            for k in ("client", "site"):
+                block[k] = ""
+        texts = sheets_model.title_texts(block, sheet.name, sheets_model.number_of(doc.sheets, sheet,
+                                                                                    doc.title_block),
+                                         project, sheet.revisions, len(doc.sheets))
+        out.append((sheet, placed, texts))
+    return out
+
+
+def _slug(text):
+    import unicodedata
+    plain = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^A-Za-z0-9]+", "_", plain).strip("_").upper()
+
+
+def file_names(doc, key):
+    """{"map": MAPA_BANCADAS[_REV01], code: BC-001_IS_SUITE…} — the files' names (§22)."""
+    entry = state(doc)["maps"].get(key) or {}
+    spec = entry.get("spec") or {}
+    revs = entry.get("issued") or []
+    rev = "_REV{}".format(revs[-1]["rev"]) if revs else ""
+    what = _slug(cats.name(spec.get("category") or "outro", lang(), plural=True))
+    head = {"quote": "CONSULTA", "client": "CATALOGO", "catalogue": "CATALOGO", "fabrication": "FABRICO",
+            "installation": "INSTALACAO", "supplier": "FORNECEDOR"}.get(spec.get("purpose"), "MAPA")
+    out = {"map": "{}_{}{}".format(head, what, rev)}
+    for code, g in _built(doc, key).items():
+        rooms = [room_name(c.room_info) for c in g["components"] if c.room]
+        place = _slug(rooms[0].split(" ", 1)[-1]) if len(set(rooms)) == 1 and rooms else ""
+        out[code] = "{}_{}".format(code, place) if place else code
+    return out
+
+
+def export(doc, key, folder, formats=("pdf",), each=False):
+    """A map written to `folder` (§22): «pdf» all its sheets in one file (each: and a file a ficha), «xlsx» and «csv»
+    its collective table (a quote's with its blank columns). Returns [paths]."""
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        raise KeyError(key)
+    os.makedirs(folder, exist_ok=True)
+    names = file_names(doc, key)
+    spec = entry.get("spec") or {}
+    private = (spec.get("purpose") in ("quote", "supplier"))
+    written = []
+    if "pdf" in formats:
+        from ..ui import pdf
+        from .. import __version__
+        credit = "ArqSynth BIM {}".format(__version__)
+        made = pages(doc, sheets_of(doc, key), private)
+        if made:
+            path = os.path.join(folder, names["map"] + ".pdf")
+            pdf.write_sheets(path, made, credit)
+            written.append(path)
+        if each:
+            for code in sorted(_built(doc, key), key=codes_core.sort_key):
+                one = pages(doc, sheets_of(doc, key, codes={code}), private)
+                if one:
+                    path = os.path.join(folder, names.get(code, code) + ".pdf")
+                    pdf.write_sheets(path, one, credit)
+                    written.append(path)
+    groups = sorted(_built(doc, key).values(), key=lambda g: codes_core.sort_key(g["code"]))
+    header, rows = summary_rows(groups, spec)
+    if "csv" in formats:
+        import csv
+        path = os.path.join(folder, names["map"] + ".csv")
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerow(header)
+            w.writerows(rows)
+        written.append(path)
+    if "xlsx" in formats:
+        from openpyxl import Workbook
+        from openpyxl.styles import Font
+        wb = Workbook()
+        ws = wb.active
+        ws.title = _slug(entry.get("title") or "mapa")[:31] or "MAPA"
+        ws.append([entry.get("title") or ""])
+        ws.append(header)
+        for cell in ws[2]:
+            cell.font = Font(bold=True)
+        for row in rows:
+            ws.append(row)
+        for k, col in enumerate(header):
+            ws.column_dimensions[ws.cell(row=2, column=k + 1).column_letter].width = max(
+                [len(str(col))] + [len(str(r[k])) for r in rows]) + 2
+        path = os.path.join(folder, names["map"] + ".xlsx")
+        wb.save(path)
+        written.append(path)
+    return written

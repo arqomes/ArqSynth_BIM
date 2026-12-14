@@ -1,0 +1,304 @@
+# ArqSynth Automation Engine — AutoVisualSchedule
+
+Pedido do dono a 2026-12-14: «ARQSYNTH AUTOMATION ENGINE — AUTOVISUALSCHEDULE — Mapas Visuais e Informativos de
+Componentes» (29 secções; resumo em `ARQSYNTH_AUTOVISUALSCHEDULE_PEDIDO.md`). Primeira versão: **0.713.0**
+(2026-12-14) — Fase 1 inteira e o caso completo das **bancadas das instalações sanitárias** (pedido §29), com o motor
+universal por baixo.
+
+Estados: **Planeada** · **Implementada** (existe e corre) · **Testada** (testes automáticos a passar) ·
+**Limitação conhecida** · **Por confirmar** (decisão do dono).
+
+Princípio do pedido: *qualquer elemento modelado deve poder transformar-se automaticamente num documento visual,
+informativo, técnico e quantificável, adequado a quem precisa dessa informação.*
+
+---
+
+## 1. Regras do pedido que mandam no desenho
+
+- determinístico e local; nenhuma IA nesta versão (a IA do §25 é a Fase 7);
+- **nada se inventa** (§6, §10, §11): cada valor diz de onde veio — *modelo*, *calculado*, *introduzido*,
+  *documentação técnica* ou *não disponível* — e o que falta fica «[por definir]»;
+- um motor universal, perfis por categoria (§4) — não há código por categoria;
+- medidas reais no referencial próprio do elemento, não a caixa global (§7);
+- uma ficha de dimensões gerais não é um desenho de fabrico (§16): o nível 4 diz o que falta antes de se dar como
+  pronto;
+- reexecutar não duplica; códigos preservados; notas manuais preservadas; uma ficha emitida nunca muda em
+  silêncio (§13, §20);
+- não duplicar motores (§2): as vistas são o desenho de sempre (`drawings._draw`), as cotas as de sempre
+  (`Drawing.dims` + `core/dim_layout`), as folhas as de sempre (`model/sheets.py`), o PDF o de sempre (`ui/pdf.py`).
+
+---
+
+## 2. Arquitetura
+
+| Peça | Ficheiro | O que faz |
+|---|---|---|
+| Categorias e perfis | `core/visual/categories.py` | 21 categorias do §4 como dados: classes IFC, carimbo «Elemento», tipo predefinido, palavras; prefixo do código (BC, ARM, P, J, SAN, EQ, GD, CR, MOB, EST…); cotas do perfil; se esquerda/direita contam para o fabrico; vistas |
+| Motor de análise dimensional | `core/visual/geometry.py` | planta do elemento (união dos triângulos que olham para cima: os recortes ficam furos), referencial próprio (a colocação do elemento quando a tem; senão o menor retângulo à volta da planta), frente (a colocação; senão o lado comprido junto à parede), comprimento × profundidade × altura, forma (retangular / L / poligonal / curva), recortes, área, volume (só sólidos fechados) |
+| Assinaturas e agrupamento | `core/visual/signature.py` | planta no referencial próprio em múltiplos da tolerância (5 mm), igual para a peça rodada, diferente para a espelhada; grupos; relações (espelhada de, mesmo tipo com outras medidas, igual noutro material) |
+| Numeração | `core/visual/codes.py` | BC-001…; um grupo fica com o código que a maioria das suas peças tinha; um grupo dividido: o maior fica com ele; novos números depois do mais alto; um código dado uma vez nunca é dado a outro (`reserved`) |
+| Valores, níveis, verificação | `core/visual/fields.py` | `Value(valor, origem, unidade)`; campos por nível (§16); o que falta para fabrico; verificação (§26) em erros, avisos, recomendações, informações; observações automáticas só quando são verdade |
+| Textos | `core/visual/texts.py` | juntos aos da Automação |
+| Leitura do modelo, mapas, desenhos | `model/visual_schedule.py` | ler um elemento (`read`), escolher (`find`), agrupar e codificar (`build`), fazer/atualizar as folhas (`make`), as vistas, as tabelas, desatualizadas, comparar, emitir, valores à mão, frente, onde está, páginas sem a janela, exportar |
+| Comandos | `model/visual_commands.py` | `doc.visual.*` (§5 abaixo) |
+
+O núcleo (`core/visual`) não conhece o modelo nem o Qt: testa-se com malhas feitas no teste
+(`tests/test_visual_core.py`). O lado do projeto testa-se num projeto com seis compartimentos
+(`tests/visual_scene.py`, `tests/test_visual_doc.py`).
+
+### 2.1 O que se reutiliza (não se fez de novo)
+
+- a geometria de cada elemento: `doc.get(guid).mesh` (triângulos no mundo), `doc.ifc.placement` (a sua colocação);
+- compartimentos e usos: `doc.ifc.spaces()`, `program_rules.room_uses` (o uso do programa, senão o do Verificador:
+  «sanitario», «cozinha»…);
+- materiais: `doc.ifc.material_names`; densidade do catálogo (`catalog.material_by_name(...).density`) para o peso;
+- fabricante e referência: `Pset_ManufacturerTypeInformation` / `Pset_ManufacturerOccurrence` do IFC;
+- bancadas do programa: `ifc.worktop_shape` (as peças de uma bancada em L), o parâmetro «Espessura»;
+- vistas: `drawings._draw` (linhas vistas, linhas ocultas tiradas) só com o elemento, num plano à frente dele —
+  como a vista 3D numa folha (`view3d_drawing`); planta de localização: `drawings.plan` + `drawings.crop`;
+- cotas: `rebar_drawings._dim` → `Drawing.dims` (o motor de aparência das cotas desenha-as na folha);
+- imagem sombreada: `ui/component_thumbs.render_image` (o desenho das miniaturas da Biblioteca, agora numa QImage
+  que uma tarefa de fundo pode fazer, com a direção de vista dada);
+- folhas, paginação, carimbo, revisões: `model/sheets.py`; PDF e PNG: `ui/pdf.write_sheets` / `write_images`;
+- estado guardado: JSON no IfcBuilding (`ArqSynth_Parametros` «MapasVisuais») dentro de um `IfcCommand` — um
+  passo de desfazer, como AutoDetails.
+
+### 2.2 Alterações a código que já existia
+
+- `model/sheets.py`: (1) `layout` ganhou a composição em coluna para as fichas (`_column_layout`: a tabela à
+  direita, as vistas à esquerda à maior escala de 1:1 a 1:1000 em que cabem); (2) **defeito antigo corrigido**: ao
+  reabrir um projeto, as vistas «finish_map» (mapa de acabamentos, 0.690), «detail_index» (índice de pormenores,
+  0.704) e «finish_room:…» (tabela de acabamentos do compartimento, 0.699) desapareciam das folhas — `from_dict`
+  só aceitava os tipos de `KINDS`. Agora fazem parte de `KINDS` / `KIND_PREFIXES`;
+- `model/drawings.of_view`: os três tipos novos de vista;
+- `ui/component_thumbs.py`: `render_image` (a `render` de sempre passa por ela, igual ao que era);
+- `ui/main_window.py`: «Gerar ficha visual» no menu do botão direito com elementos selecionados
+  (`MainWindow.visual_card`); o nome das vistas novas nas folhas (`view_label`);
+- `ui/automation_panel.py`: «Mais ▸ Exportar mapas visuais…» (`export_visual`); os resultados `doc.visual.*` com as
+  suas linhas;
+- `core/automation/flow.py`: categoria «visual»; `core/automation/native.py`: 13 automações de origem;
+  `model/commands.py`: carrega `visual_commands`.
+
+---
+
+## 3. Interface (pedido §3)
+
+Grupo **«AutoVisualSchedule — Mapas visuais»** na aba Automação (ícone da Automação na barra da esquerda):
+
+| Comando do pedido | Automação de origem | Estado |
+|---|---|---|
+| (caso §29) | Mapa de bancadas das instalações sanitárias | **Testada** |
+| Gerar mapa visual | Gerar mapa visual (componentes à escolha, onde) | **Testada** |
+| Gerar ficha individual | Gerar ficha individual (seleção) — e **botão direito ▸ Gerar ficha visual** | **Testada** (comando); menu na janela por verificar na janela real |
+| Gerar catálogo de componentes | Gerar catálogo de componentes (nível 1) | **Implementada** |
+| Gerar mapa para fornecedor | Gerar mapa para fornecedor (nível 2, sem dados do cliente) | **Implementada** |
+| Gerar consulta de preços | Gerar consulta de preços (nível 2 + colunas em branco) | **Testada** |
+| Gerar mapa de instalação | Gerar mapa de instalação (nível 3) | **Implementada** |
+| Gerar mapa de fabrico | Gerar mapa de fabrico (nível 4, diz o que falta) | **Implementada** |
+| Agrupar componentes semelhantes | Agrupar componentes semelhantes (só diz) | **Testada** |
+| Comparar componentes | Comparar componentes | **Testada** |
+| Atualizar mapas | Atualizar mapas | **Testada** |
+| Verificar | Verificar mapas visuais | **Testada** |
+| (emitir — §20) | Emitir mapas visuais | **Testada** |
+| Exportar mapas visuais | Mais ▸ Exportar mapas visuais… (escreve ficheiros: não é automação de origem) | **Testada** (comando) |
+| Gerar vistas explodidas | — | **Planeada** (Fase 5) |
+| Configurar modelos de documentos | — | **Planeada** (Fase 3, editor) |
+
+Não há botões sem função: os dois comandos planeados não aparecem.
+
+---
+
+## 4. Como funciona
+
+### 4.1 Escolher (§5)
+
+`find(doc, query)`: `category`, `uses` (usos dos compartimentos: «sanitario»…), `exclude_uses`, `storeys`,
+`rooms`, `elements`, `words` (no nome ou no tipo), `material`, `classes`. Os filtros combinam-se. «Encontrar
+componentes» (`doc.visual.find`) mostra o que seria levado antes de fazer o documento.
+
+Ficam sempre de fora: paredes, lajes, coberturas, compartimentos, aberturas, terreno, armaduras, tubagens.
+
+O compartimento de uma peça: o que tem mais da sua planta (pelo menos 30 %), no seu piso; senão o que contém o
+meio dela.
+
+### 4.2 Medir (§7)
+
+- **Referencial**: a colocação do elemento quando diz para onde está virado (um móvel, uma louça: X ao longo da
+  largura, Y para fora da parede) e concorda com a planta; senão o menor retângulo à volta da planta (uma bancada do
+  programa tem a colocação nos eixos do projeto, mesmo rodada).
+- **Frente**: a do elemento; senão, o lado comprido mais perto das paredes do compartimento é a traseira. O
+  arquiteto pode escolher outra face (`doc.visual.set` com `element` + `front`, em quartos de volta).
+- **Dimensões**: comprimento (x), profundidade (y), altura (z); espessura (bancada: o parâmetro «Espessura» do
+  modelo; vidros, espelhos, painéis, revestimentos: a altura); recortes (furos da planta, com largura,
+  profundidade e posição); peças (uma bancada em L do programa: as suas peças); altura de instalação (bancada: o
+  tampo acima do pavimento acabado do piso; o resto: a base); área em planta; volume (só sólidos fechados); peso
+  (volume × densidade do material no catálogo — dito «calculado»).
+- **Não medido** (dito «não disponível», nunca adivinhado): dimensões interiores, de componentes e de fabrico de
+  peças modeladas como um volume único; bordos; tolerâncias; fixações.
+
+### 4.3 Agrupar e numerar (§12, §13)
+
+Assinatura = categoria + altura + material + número de partes + planta no referencial próprio (contorno e
+recortes) em múltiplos de 5 mm, a menor das quatro rotações. Rodada 90° ou 180° = a mesma; espelhada = outra
+(assinalada «espelhada de BC-00x»). Tolerância por mapa (`tolerance`). Uma ficha por modelo igual, ou uma por
+elemento (`by_instance`).
+
+Códigos: prefixo da categoria (com o piso ou o bloco à frente, se o mapa pedir — `prefix_scope`), três dígitos.
+Guardados por elemento no estado; correr outra vez não renumera.
+
+### 4.4 Desenhar (§8, §9, §10, §14)
+
+Cada ficha é uma folha com vistas de tipos próprios, feitas de novo do modelo cada vez que se mostram:
+
+| Vista (`visual_view`, ref «mapa\|código\|vista») | O quê |
+|---|---|
+| `image` | imagem sombreada (cor do material, luz), de frente, da direita e de cima; um ficheiro PNG guardado por forma |
+| `iso` | perspetiva axonométrica em linhas, linhas ocultas tiradas (nível 4) |
+| `plan` | planta, frente em baixo, no referencial da peça (uma peça rodada aparece direita); cotas: total, cadeia dos cantos (pernas de um L) e dos recortes |
+| `front` | alçado frontal; cotas: espessura, comprimento, linha do pavimento acabado e altura de instalação |
+| `side` | alçado lateral (nível 4) |
+| `location` | planta do piso cortada aos compartimentos das peças, as peças pintadas e com o código; escala própria 1:50 / 1:100 / 1:200 |
+
+`visual_card` (ref «mapa\|código»): a tabela da ficha — campo, valor, origem — e as observações.
+`visual_summary` (ref «mapa\|página»): o mapa coletivo, 24 linhas por folha.
+
+Composição da ficha: tabela numa coluna à direita; vistas à esquerda à maior escala em que cabem (1:20 para uma
+bancada em A3).
+
+### 4.5 Níveis (§16)
+
+| Nível | Para | Vistas | Campos |
+|---|---|---|---|
+| 1 Visual | cliente | imagem, planta | código, descrição, dimensões, material, quantidade, observações |
+| 2 Informativo | fornecedor | + alçado | + categoria, tipo, espessura, acabamento, cor, unidade, localização, fabricante, referência, preço |
+| 3 Técnico | empreiteiro, instalador | + localização | + forma, recortes, peças, altura de instalação, área, volume, peso |
+| 4 Fabrico | produção | perspetiva, planta, alçados, localização | + bordos, tolerâncias, fixações; «não está pronto para fabrico» enquanto acabamento, bordos, tolerâncias e fixações não estiverem definidos |
+
+Finalidades (`purpose`): `client`/`catalogue` → 1, `supplier`/`quote` → 2, `technical`/`installation` → 3,
+`fabrication` → 4. A consulta de preços (§19) acrescenta ao mapa as colunas em branco «Prazo pretendido»,
+«Observações», «Preço unitário», «Preço total», «Proposta alternativa»; as cópias para fornecedor e consulta saem
+sem o dono de obra nem o local no carimbo.
+
+### 4.6 Observações automáticas (§26)
+
+Só as que são verdade: «Confirmar dimensões em obra antes do fabrico» (nível ≥ 2); «Material sujeito a aprovação»
+(material do modelo, não escolhido à mão); «Informação preliminar» (mapa não emitido); «Pormenores construtivos
+por definir» (nível ≥ 3 com informação de fabrico em falta); «Documento destinado exclusivamente a consulta de
+preços» (consulta); «Não é um desenho de fabrico» (nível < 4). Configuráveis (`state.notes`).
+
+### 4.7 Associação, atualização, emissão, comparação (§20, §21)
+
+- O mapa guarda a sua definição; «Atualizar mapas» refaz tudo a partir dela: folhas existentes acertadas (não
+  duplicadas), a de um grupo que deixou de existir tirada — **a não ser que o mapa tenha sido emitido**: aí fica,
+  dita na lista.
+- Valores à mão (`doc.visual.set`: descrição, acabamento, cor, fabricante, referência, preço, bordos, tolerâncias,
+  fixações, observações, material) guardados por código: sobrevivem a qualquer atualização.
+- «Emitir» guarda uma revisão (01, 02…) com a impressão digital de cada grupo e escreve-a nas folhas; nunca muda.
+- Desatualizada = impressão digital agora ≠ a da última emissão (ou da última atualização).
+- «Comparar» diz, por código, novo / já não existe / alterado (dimensões, recortes, material, quantidade,
+  localização, elementos, geometria, valores introduzidos) e se precisa de nova consulta de preços ou de revisão de
+  fabrico.
+
+### 4.8 Exportar (§22)
+
+`doc.visual.export` (Mais ▸ Exportar mapas visuais…): `MAPA_BANCADAS[_REV01].pdf` (todas as folhas), uma ficha por
+ficheiro (`BC-001_CASA_DE_BANHO.pdf` — o compartimento quando todas as peças estão num com o mesmo nome),
+`…xlsx`, `…csv`. Prefixo pelo fim: MAPA, CONSULTA, CATALOGO, FABRICO, INSTALACAO, FORNECEDOR. PNG/SVG/DXF de uma
+folha: pela exportação de folhas que já existia.
+
+---
+
+## 5. Comandos
+
+| Comando | O quê | Altera o projeto |
+|---|---|---|
+| `doc.visual.find` | componentes encontrados (pré-visualização) | não |
+| `doc.visual.map` | fazer / pôr em dia um mapa | sim (um passo) |
+| `doc.visual.card` | fichas dos elementos dados (mapa «fichas», uma por elemento, acumula) | sim |
+| `doc.visual.group` | grupos e relações, sem fazer nada | não |
+| `doc.visual.update` | refazer os mapas (um ou todos) | sim |
+| `doc.visual.check` | verificação antes de publicar | não |
+| `doc.visual.compare` | alterações desde a última emissão | não |
+| `doc.visual.issue` | emitir (revisão) | sim |
+| `doc.visual.set` | valor à mão, ou outra face como frente | sim |
+| `doc.visual.where` | em que mapas e fichas está um elemento | não |
+| `doc.visual.export` | escrever PDF / XLSX / CSV | não (escreve ficheiros) |
+
+Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
+
+---
+
+## 6. Fases (pedido §28)
+
+| Fase | O quê | Estado |
+|---|---|---|
+| 1 Motor de extração | seleção, classificação, propriedades, dimensões, identificação, localização | **Testada (0.713)** |
+| 2 Representação visual | isolamento, vista 3D (imagem e axonometria), vistas ortogonais, enquadramento à medida, cotagem automática | **Testada (0.713)** para bancadas; perfis de cotagem das outras categorias: só total e alturas |
+| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna. **Planeado**: editor visual de modelos (§15), composições «duas fichas por página», «grelha», «catálogo compacto», «tabela com imagens», «álbum», QR |
+| 4 Atualização e publicação | associação, atualização incremental, revisões, validação, exportação | **Testada (0.713)**. **Planeado**: SVG/DWG/DXF/HTML/GLB próprios do mapa, pasta por fornecedor, enviar só os elementos de um fornecedor (hoje: fazer um mapa com essa escolha) |
+| 5 Componentes compostos | assemblagens, vistas explodidas, listas de componentes | **Planeada** |
+| 6 Expansão para fabrico (AutoFabrication, §17) | listas de corte, mapas de peças, otimização, etiquetas | **Planeada** — a lista de corte dos móveis (0.169) e o NC1 do aço (0.505) já existem e serão a base |
+| 7 Integração avançada | AutoFlows, IA opcional, ArqSynth CAD, ArqSynth Presentation, catálogos 3D | **Planeada** — os comandos já estão no registo (AutoFlows e MCP correm-nos) |
+
+### 6.1 A seguir (um passo por versão, pela ordem do §29)
+
+1. Armários: cotas das divisões, prateleiras, portas e gavetas a partir dos parâmetros do móvel (o modelo tem-nos:
+   `cabinet_params`) — origem «modelo»; vista explodida dos painéis reais (o corpo do móvel é feito de painéis).
+2. Portas e janelas: reaproveitar o desenho do mapa de vãos (`core/joinery`) na vista frontal; marcas P1/J1 ao lado
+   do código.
+3. Mobiliário e equipamentos sanitários.
+4. Serralharias (guardas, corrimãos, estrutura metálica — marcas do aço).
+5. Composições do mapa coletivo (tabela com imagens, grelha, catálogo compacto) e o editor de modelos.
+
+---
+
+## 7. Testes
+
+- `tests/test_visual_core.py` (25): retângulo 1,20 × 0,60 × 0,03; rodado 30° mantém as suas medidas (e a caixa
+  global é maior); o referencial da colocação; L (6 cantos, área); recorte 0,76 × 0,40; curva; malha aberta sem
+  volume; frente pela parede; rodadas iguais; espelhadas não; tolerância; outro material e mesmo tipo com outras
+  medidas; recorte faz outro modelo; uma ficha por elemento; códigos novos, mantidos, sem renumerar, reservados,
+  grupo dividido, prefixo por piso; categorias; perfis como dados; origens; níveis; fabrico nunca presumido;
+  verificação; observações só quando verdadeiras.
+- `tests/test_visual_doc.py` (11), projeto com cinco instalações sanitárias e uma cozinha: medidas próprias,
+  compartimento, altura de instalação 0,90, peso pelo material, nada inventado; rodada ao longo da parede
+  nascente; L e as suas peças; recorte; escolha com filtros combinados (a cozinha fora); o caso §29 inteiro (4
+  modelos, BC-001 × 2, espelhadas assinaladas, cotas 1,20 / 0,60 / 0,03 / 0,90, localização pintada, tabela,
+  mapa, repetir sem passo de desfazer, desfazer tudo); alteração do modelo → desatualizada → comparar → atualizar
+  (código e acabamento à mão mantidos, sem folhas a mais); emitida nunca muda em silêncio, nova revisão 02;
+  ficha da seleção e outra frente; consulta de preços e exportação (5 páginas, nomes dos ficheiros, sem dono de
+  obra); gravar e reabrir (mapas, códigos, vistas das folhas — e as do mapa de acabamentos e do índice de
+  pormenores, que antes se perdiam).
+- `tests/test_visual_panel.py` (4): o grupo e as 13 automações no painel; «Mapa de bancadas das instalações
+  sanitárias» pelo botão Executar (um passo de desfazer, códigos e espelhadas no resultado); Mais ▸ Exportar mapas
+  visuais… (antes de haver mapas: dito); botão direito ▸ Gerar ficha visual com o método da janela (folha aberta,
+  nomes das vistas; sem seleção: aviso).
+- Bateria completa sem janela (2026-12-14): 2500 testes; as 2 falhas (lista de categorias do registo e marcadores
+  de um título em inglês) corrigidas e repetidas.
+- **Não corrida**: a bateria da janela real (`gui_smoke.py`), que tem trabalho por gravar de outra sessão.
+
+---
+
+## 8. Limitações conhecidas
+
+- A frente automática de uma peça sem colocação própria em L é o lado comprido junto à parede: numa bancada em L
+  pode sair rodada 90° em relação ao que o arquiteto esperaria — corrige-se com «outra face como frente».
+- Os recortes vêm do que o modelo tem: numa bancada do programa, as placas e os lava-loiças embutidos; um lavatório
+  pousado (`basin`) não recorta a bancada no modelo, por isso a ficha diz «nenhum modelado».
+- O material de um elemento é um nome; o acabamento, a cor, o fabricante e o preço só existem quando o modelo os
+  tem ou o arquiteto os escreve.
+- A imagem sombreada é desenhada sem placa gráfica (as faces por ordem de profundidade): peças com faces que se
+  cruzam podem mostrar pequenas sobreposições.
+- Os campos à mão ainda não têm janela própria: escrevem-se pelo comando `doc.visual.set` (IA/MCP ou automação
+  própria). A janela vem com o editor de modelos (Fase 3).
+- Exportação só por comando e pelo menu Mais: não há automação de origem que escreva ficheiros (regra do motor).
+
+## 9. Por confirmar com o dono (A32–A36)
+
+- A32 — papel por omissão das fichas: **A3 deitado** (a bancada cabe a 1:20 com a tabela); o pedido fala em A4 no
+  exemplo do carpinteiro — A4 funciona mas as vistas descem a 1:50.
+- A33 — tolerância de agrupamento 5 mm.
+- A34 — prefixos dos códigos (BC, ARM, P, J, GD, CR, MOB, EQ, SAN, EST e os novos LUM, ESP, VD, ESC, RMP, PL, VG,
+  RV, PN, VEG, CMP).
+- A35 — altura de instalação de uma bancada medida ao tampo (topo); dos outros à base.
+- A36 — as observações automáticas ligadas por omissão (as seis do §26).

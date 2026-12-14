@@ -51,19 +51,30 @@ def _feature_edges(corners, normals):
 
 def render(corners, colours, size=128, background=None):
     """The miniature (QPixmap size × size) of triangles (T, 3, 3) metres in their colours (T, 3) sRGB 0–1."""
-    pm = QtGui.QPixmap(size, size)
-    pm.fill(background if background is not None else QtCore.Qt.GlobalColor.transparent)
+    return QtGui.QPixmap.fromImage(render_image(corners, colours, size, size, background=background))
+
+
+def render_image(corners, colours, width, height, background=None, axes=None, margin=0.16):
+    """(0.713) The same drawing as a QImage width × height — one a worker thread may make (a QPixmap may not) —
+    seen along `axes` (right, up, the way one looks; None: the miniatures' look), its shape filling it but
+    `margin` (a share of its size) round it."""
+    image = QtGui.QImage(int(width), int(height), QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(background if background is not None else QtCore.Qt.GlobalColor.transparent)
     corners = np.asarray(corners, dtype=float).reshape(-1, 3, 3)
     if not len(corners):
-        return pm
+        return image
     colours = np.asarray(colours, dtype=float).reshape(-1, 3)
-    right, up, f = _axes()
+    if axes is None:
+        right, up, f = _axes()
+    else:
+        right, up, f = (np.asarray(a, dtype=float) for a in axes)
     x, y, depth = corners @ right, corners @ up, corners @ f        # (T, 3) each
     lo = np.array((x.min(), y.min()))
     hi = np.array((x.max(), y.max()))
-    span = max(float(np.max(hi - lo)), 1e-9)
-    k = size * 0.84 / span
-    off = np.array((size, size)) / 2 - (lo + hi) / 2 * np.array((k, -k))
+    span = np.maximum(hi - lo, 1e-9)
+    k = min(width * (1.0 - margin) / span[0], height * (1.0 - margin) / span[1])
+    size = max(int(width), int(height))
+    off = np.array((width, height)) / 2 - (lo + hi) / 2 * np.array((k, -k))
     px = x * k + off[0]
     py = -y * k + off[1]
     n = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
@@ -85,7 +96,7 @@ def render(corners, colours, size=128, background=None):
             if seen:
                 t, a, b = max(seen, key=lambda side: -float(depth[side[0]].mean()))
                 edges.setdefault(t, []).append((a, b))
-    p = QtGui.QPainter(pm)
+    p = QtGui.QPainter(image)
     p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
     edge_pen = QtGui.QPen(EDGE_INK, max(0.8, size / 160.0))
     for t in order:
@@ -97,7 +108,7 @@ def render(corners, colours, size=128, background=None):
             p.setPen(edge_pen)
             p.drawLine(QtCore.QPointF(px[t, a], py[t, a]), QtCore.QPointF(px[t, b], py[t, b]))
     p.end()
-    return pm
+    return image
 
 
 # ---------------------------------------------------------------- kept on disk

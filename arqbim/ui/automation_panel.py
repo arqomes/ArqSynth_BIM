@@ -175,7 +175,8 @@ def step_words(step_run):
     return ""
 
 
-TECHDOC = ("doc.details.", "doc.spec.", "doc.techdoc.")
+TECHDOC = ("doc.details.", "doc.spec.", "doc.techdoc.",
+           "doc.visual.")                               # (0.713: AutoVisualSchedule — its own words and lines too)
 
 
 def techdoc_lines(step_run):
@@ -812,6 +813,8 @@ class AutomationPanel(QtWidgets.QDockWidget):
             t("techdoc.export_menu"), self.export_techdoc)
         self.act_book_export = more.addAction(              # (0.706)
             t("techdoc.export_book_menu"), lambda: self.export_techdoc(key="caderno_encargos"))
+        self.act_visual_export = more.addAction(            # (0.713: AutoVisualSchedule's maps to files)
+            t("vis.export_menu"), lambda: self.export_visual())
         more.addSeparator()
         self.act_history = more.addAction(t("auto.history"), self.show_history)
         self.more_button.setMenu(more)
@@ -1327,6 +1330,29 @@ class AutomationPanel(QtWidgets.QDockWidget):
                                                + result.data["lines"]))
         else:
             self.result.setPlainText(result.message)
+
+    def export_visual(self, folder=None):
+        """(0.713) The visual maps written to a folder the architect picks (by default «Mapas visuais» beside the
+        project): a PDF a map, a PDF a ficha, the tables as XLSX — doc.visual.export."""
+        from ..model import visual_schedule
+        doc = self.doc()
+        if doc is None:
+            return None
+        if not visual_schedule.state(doc)["maps"]:
+            self.result.setPlainText(t("vis.export_none"))
+            return None
+        if folder is None:
+            start = os.path.join(os.path.dirname(doc.path), t("vis.folder")) if getattr(doc, "path", "") else ""
+            folder = QtWidgets.QFileDialog.getExistingDirectory(self, t("vis.export_menu"), start)
+        if not folder:
+            return None
+        result = commands.run(doc, "doc.visual.export", {"folder": folder, "formats": ["pdf", "xlsx"], "each": True})
+        if result.ok:
+            self.result.setPlainText("\n".join([t("vis.export_menu").rstrip("…") + result.data["words"]]
+                                               + result.data["lines"]))
+        else:
+            self.result.setPlainText(result.message)
+        return result
 
     def reset_finish_profiles(self, ask=True):
         from ..core.finish import library as fl

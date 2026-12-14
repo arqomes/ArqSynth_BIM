@@ -1099,3 +1099,5 @@ STRINGS = {
 
 from ..techdoc.texts import STRINGS as _TECHDOC_STRINGS  # noqa: E402  (0.701: AutoDetails and AutoSpecification)
 STRINGS.update(_TECHDOC_STRINGS)
+from ..visual.texts import STRINGS as _VISUAL_STRINGS  # noqa: E402  (0.713: AutoVisualSchedule)
+STRINGS.update(_VISUAL_STRINGS)

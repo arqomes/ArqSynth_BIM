@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.713.0 — 2026-12-14
+
+- **AutoVisualSchedule — mapas visuais de componentes.** Novo grupo na aba Automação. Primeiro caso completo:
+  «Mapa de bancadas das instalações sanitárias». Encontra as bancadas das casas de banho (as da cozinha ficam de
+  fora) e mede cada uma no seu próprio referencial: uma bancada rodada continua a ter 1,20 × 0,60, não a caixa do
+  edifício. Mede também a espessura, os recortes, as peças de uma bancada em L e a altura de instalação.
+- As bancadas iguais juntam-se num modelo com código (BC-001, BC-002…), mesmo rodadas. Uma bancada em L e a sua
+  espelhada ficam separadas e assinaladas, porque o fabrico e a montagem diferem. Os códigos mantêm-se quando se
+  corre outra vez.
+- Uma ficha por modelo, numa folha: imagem sombreada, planta e alçado cotados à maior escala que cabe, planta de
+  localização com a bancada destacada, e a tabela com cada valor e a sua origem (modelo, calculado, introduzido,
+  não disponível). Nada é inventado: o que o modelo não tem fica «[por definir]». Antes das fichas, o mapa com
+  todas.
+- Quatro níveis: catálogo para o cliente, mapa para fornecedor, mapa de instalação e mapa de fabrico. O mapa de
+  fabrico diz o que falta antes de estar pronto. Há também consulta de preços, com colunas em branco para o preço
+  e a proposta, e sem dados do cliente no carimbo.
+- «Atualizar mapas» põe as fichas em dia sem duplicar e sem perder o que foi escrito à mão. «Emitir» guarda uma
+  revisão que nunca muda. «Comparar componentes» diz o que mudou e o que precisa de nova consulta de preços. Há
+  ainda «Verificar mapas visuais» e «Agrupar componentes semelhantes».
+- «Mais ▸ Exportar mapas visuais…» escreve um PDF por mapa, um PDF por ficha (BC-001_CASA_DE_BANHO.pdf) e o mapa
+  em Excel.
+- Botão direito sobre um elemento selecionado: «Gerar ficha visual».
+- Corrigido: ao gravar e reabrir o projeto, as folhas perdiam o mapa de acabamentos, o índice de pormenores e a
+  tabela de acabamentos de cada compartimento.
+
 ## 0.712.0 — 2026-12-13
 
 - **Pormenores do patamar e da chegada da escada.** Numa escada em L ou em U, «Escada — chegada ao patamar»: os

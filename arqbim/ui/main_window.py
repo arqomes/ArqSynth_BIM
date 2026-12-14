@@ -6023,6 +6023,7 @@ class MainWindow(QtWidgets.QMainWindow):
             menu.addSeparator()
             menu.addAction(t("act.demolish_selection"), lambda: self.demolish_selection())
             menu.addMenu(self.phase_menu)
+            menu.addAction(t("vis.ctx_card"), lambda: self.visual_card())     # (0.713: AutoVisualSchedule)
         menu.addSeparator()
         menu.addAction(self.act_element_hatches)        # (0.331, as professional BIM programs' «Override graphics in view ▸ by element»)
         menu.addAction(self.act_reset_patterns)         # (0.332)
@@ -6034,6 +6035,26 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.addActions([self.act_select_all, self.act_select_invert, self.act_select_none])
         self._selection_menu = menu                   # (tests)
         menu.popup(menus.menu_point(menu, self.canvas.mapToGlobal(QtCore.QPoint(int(x), int(y)))))
+
+    def visual_card(self, guids=None):
+        """(0.713, pedido §3: «selecionar uma bancada, clicar com o botão direito e escolher Gerar ficha visual») A
+        visual ficha of each element selected (AutoVisualSchedule: doc.visual.card), its sheet opened. Returns the
+        command's result."""
+        from ..model import commands as commands_model
+        from ..model import visual_schedule
+        guids = list(guids if guids is not None else self.viewport.selection)
+        result = commands_model.run(self.doc, "doc.visual.card", {"elements": guids})
+        if not result.ok:
+            self.message(result.message, warning=True)
+            return result
+        self.message(t("vis.ctx_card") + result.data.get("words", ""))
+        st = visual_schedule.state(self.doc)
+        code = st["codes"].get(guids[0]) if guids else None
+        uid = ((st["maps"].get(result.data.get("key")) or {}).get("sheets") or {}).get(code)
+        index = next((k for k, s in enumerate(self.doc.sheets) if s.uid == uid), None)
+        if index is not None:
+            self.open_sheet(index)
+        return result
 
     def set_draw_look(self, name, remember=True):
         """(0.446) How drawing looks: "technical" — the outline being drawn and its dashed location line, the temporary
@@ -11377,6 +11398,9 @@ class MainWindow(QtWidgets.QMainWindow):
             return t("sheet.plan", name=storey_name(ref))
         if kind == "elevation":
             return t("tree.elevation_title", side=t("tree.elevation." + ref))
+        if kind in ("visual_view", "visual_card", "visual_summary"):  # (0.713: AutoVisualSchedule)
+            from ..model import visual_schedule
+            return visual_schedule.label(doc, kind, ref)
         if kind == "detail":                                           # (a detail view, 0.133)
             detail = doc.detail(ref)
             return detail.name if detail is not None else ref

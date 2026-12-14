@@ -140,6 +140,7 @@ def _load():
     from . import finish_commands    # noqa: F401  (0.684: AutoFinishing)
     from . import autostructure_commands  # noqa: F401  (0.691: AutoStructure)
     from . import techdoc_commands   # noqa: F401  (0.701: AutoDetails and AutoSpecification)
+    from . import visual_commands    # noqa: F401  (0.713: AutoVisualSchedule)
 
 
 # ---------------------------------------------------------------- parameters
