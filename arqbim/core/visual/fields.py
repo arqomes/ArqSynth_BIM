@@ -18,7 +18,7 @@ DEFAULT_NOTES = ("confirm_on_site", "material_approval", "preliminary", "details
                  "not_for_fabrication")
 # the fields a ficha shows, in order, and from which level (§16)
 FIELDS = (("code", 1), ("mark", 1), ("description", 1), ("category", 2), ("type", 2), ("opening_size", 1),
-          ("operation", 2), ("sill", 2), ("sizes", 1), ("shape", 3),
+          ("operation", 2), ("sill", 2), ("nominal", 1), ("sizes", 1), ("shape", 3),
           ("thickness", 2), ("cutouts", 3), ("pieces", 3), ("composition", 2), ("parts", 3), ("hardware", 3),
           ("material", 1), ("finish", 2), ("colour", 2),
           ("quantity", 1),

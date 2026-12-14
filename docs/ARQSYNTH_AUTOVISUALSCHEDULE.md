@@ -242,6 +242,19 @@ escolhida como frente, só o total).
 - **Peso**: só com um único material. Uma peça de vários (caixilho e vidro) não tem uma densidade — o peso fica
   «[por definir]» (na 0.713 multiplicava o volume inteiro pela densidade do primeiro material: corrigido).
 
+### 4.11 Mobiliário (0.716)
+
+- Peça solta do programa (`Elemento` «loose», `ifc.loose_params`): descrição e tipo = o nome do catálogo (Cama de
+  casal, Sofá de 3 lugares, Cadeira…), dimensões nominais (largura × profundidade × altura dos parâmetros), composição
+  = as partes por material («7 peça(s) em tecido de estofo, 4 peça(s) em madeira» — `core/loose_furniture.parts`).
+  Origem **modelo**.
+- Referencial: a colocação de uma peça solta olha para as suas **costas** (+y), ao contrário de um móvel de cozinha
+  ou de uma louça (+y para fora da parede, a frente): o referencial é virado ao contrário, para a planta ter as costas
+  em cima e o alçado mostrar a frente.
+- Assinatura com a peça e as suas medidas: as quatro cadeiras de uma mesa de jantar são um modelo × 4.
+- Mobiliário de outra origem (Biblioteca, IFC importado): descrição = o seu ObjectType ou o nome do seu tipo.
+- Peso: só as peças de um material (uma cadeira de madeira); um sofá (tecido e madeira) fica «[por definir]».
+
 ---
 
 ## 5. Comandos
@@ -283,7 +296,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
    prateleiras (interiores: precisam de um corte).
 2. ~~Portas e janelas~~ (**0.715.0**, §4.10): o alçado desenhado pelo desenho do próprio tipo, marcas P1/J1 ao lado
    do código, colunas do mapa de vãos no mapa coletivo.
-3. Mobiliário e equipamentos sanitários.
+3. ~~Mobiliário~~ (**0.716.0**, §4.11): as peças soltas do programa pelo seu catálogo; as de outra origem pelo seu
+   nome. Equipamentos sanitários: já documentados pelo motor geral (louças com a sua geometria e localização);
+   falta ler as ligações (esgoto, água) para a ficha de instalação.
 4. Serralharias (guardas, corrimãos, estrutura metálica — marcas do aço).
 5. Composições do mapa coletivo (tabela com imagens, grelha, catálogo compacto) e o editor de modelos.
 
@@ -312,6 +327,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 - `tests/test_visual_doc.py`, portas e janelas (0.715, 2): marca, vão 0,80 × 2,10, abertura, peitoril 1,00, sem
   peso com dois materiais, compartimento ao lado da parede; duas janelas em paredes diferentes = J-001 «J1, J2»;
   alçado cotado (1,20 / 1,20 / 1,00) com o desenho; colunas do mapa; peitoril «—» nas portas.
+- `tests/test_visual_doc.py`, mobiliário (0.716, 2): sala mobilada pelo AutoFurnishing — sofá com descrição,
+  dimensões nominais 2,20 × 0,90 × 0,85, composição, sem peso, costas no +y da colocação; cadeira com peso; as
+  cadeiras todas num modelo (MOB-001).
 - `tests/test_visual_panel.py` (4): o grupo e as 13 automações no painel; «Mapa de bancadas das instalações
   sanitárias» pelo botão Executar (um passo de desfazer, códigos e espelhadas no resultado); Mais ▸ Exportar mapas
   visuais… (antes de haver mapas: dito); botão direito ▸ Gerar ficha visual com o método da janela (folha aberta,

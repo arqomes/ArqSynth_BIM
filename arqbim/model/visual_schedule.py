@@ -162,6 +162,7 @@ class Component:
     own_frame: bool = False         # its frame from its own placement
     footprint: object = None        # its plan (shapely, world)
     cabinet: object = None          # (0.714) a cabinet of the program's: core.cabinets.Cabinet
+    loose: dict = None              # (0.716) a loose piece's: {piece, width, depth, height}
     opening: dict = None            # (0.715) a door's / window's: {"kind", "type", "design", "width", "height",
     #                                 "sill" (its type's parameter, None), "mark"}
     base_z: float = 0.0             # (0.714) its placement's height (a cabinet's panels are over it)
@@ -233,7 +234,9 @@ def read(doc, guid, front=None):
         p2 = px[:2] / np.linalg.norm(px[:2])
         if axis is None or abs(float(p2 @ axis)) > ALIGNED or abs(float(p2[0] * axis[1] - p2[1] * axis[0])) > \
                 ALIGNED:
-            x_dir, own_frame = -p2, True                # (its back to the wall: placement's −y — see geometry)
+            # its back to the wall: a cabinet's, a fixture's placement looks out of the wall (+y its front) — (0.716)
+            # a loose piece's looks towards its back (+y its back): its frame the other way round
+            x_dir, own_frame = (p2 if stamp == "loose" else -p2), True
     storey = getattr(obj, "storey", None) or ""
     levels = {g: (n, z) for g, n, z in doc.storeys()}
     storey_name, level = levels.get(storey, ("", float(mesh.bounds()[0][2])))
@@ -284,6 +287,13 @@ def read(doc, guid, front=None):
             import dataclasses
             extra = repr(sorted((k, round(v, 4) if isinstance(v, float) else v)
                                 for k, v in dataclasses.asdict(c.cabinet).items()))
+    elif stamp == "loose":                              # (0.716) a loose piece of the program's: its parameters
+        try:
+            c.loose = doc.ifc.loose_params(guid)
+        except Exception:                               # noqa: BLE001
+            c.loose = None
+        if c.loose is not None:
+            extra = repr((c.loose["piece"],) + tuple(round(c.loose[k], 3) for k in ("width", "depth", "height")))
     elif obj.ifc_class in ("IfcDoor", "IfcWindow"):     # (0.715) a door or a window: its type's design and size
         c.opening = _opening_of(doc, e)
         if c.opening is not None:
@@ -428,13 +438,41 @@ def _values(doc, c, e, own):
     v["manufacturer"] = fl.known(maker, "model")
     v["reference"] = fl.known(ref, "model")
     for k in ("price", "edges", "tolerances", "fixings", "notes", "composition", "parts", "hardware", "mark",
-              "opening_size", "operation", "sill"):
+              "opening_size", "operation", "sill", "nominal"):
         v[k] = fl.Value(None, "missing")
     if c.cabinet is not None:
         _cabinet_values(doc, c, e, v)
     if c.opening is not None:
         _opening_values(doc, c, e, v)
+    if c.loose is not None:
+        _loose_values(doc, c, e, v)
+    elif c.category in ("mobiliario", "outro") and c.cabinet is None:
+        named = str(getattr(e, "ObjectType", None) or "") or c.type_name   # (a piece from elsewhere: its own name)
+        if named:
+            v["description"] = fl.known(named, "model")
     return v
+
+
+def _loose_values(doc, c, e, v):
+    """(0.716) What a loose piece of the program's says of itself — origin «modelo»: what it is (its catalogue's
+    name), its nominal sizes, its parts by material (its structure, its legs, its upholstery…)."""
+    from ..core import loose_furniture as core_loose
+    from ..ifc import catalog
+    p = c.loose
+    names = core_loose.PIECES[p["piece"]][2]
+    name = names[0 if lang() == "pt" else 1]
+    v["description"] = fl.known(name, "model")
+    v["type"] = fl.known(name, "model")
+    v["nominal"] = fl.known((round(p["width"], 4), round(p["depth"], 4), round(p["height"], 4)), "model", "m")
+    count = {}
+    for part in core_loose.parts(p["piece"], p["width"], p["depth"], p["height"]):
+        count[part.material] = count.get(part.material, 0) + 1
+    words = []
+    for key, n in count.items():
+        spec = catalog.MATERIALS.get(key)
+        label = (spec.name_pt if lang() == "pt" else spec.name_en) if spec is not None else key
+        words.append(t("vis.comp.parts_in", n=n, what=label.lower()))
+    v["composition"] = fl.known(", ".join(words), "model")
 
 
 # ---------------------------------------------------------------- choosing the pieces (§5)
@@ -1095,7 +1133,7 @@ def text_of(key, value):
             return t("vis.cutouts_none")
         return t("vis.missing")
     v = value.value
-    if key == "sizes":
+    if key in ("sizes", "nominal"):
         return "{} × {} × {} m".format(*(_num(a) for a in v))
     if key == "opening_size":
         return "{} × {} m".format(*(_num(a) for a in v))
@@ -1125,7 +1163,8 @@ def card_rows(g, level, purpose, enabled=fl.DEFAULT_NOTES, issued=False):
         if key in ("notes",):
             continue
         value = g["values"].get(key)
-        if key in ("pieces", "composition", "parts", "hardware", "mark", "opening_size", "operation", "sill") \
+        if key in ("pieces", "composition", "parts", "hardware", "mark", "opening_size", "operation", "sill",
+                   "nominal") \
                 and (value is None or not value.known):
             continue                                    # (what only some pieces have: not a line of «por definir»)
         rows.append((t("vis.field." + key), text_of(key, value),

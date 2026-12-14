@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.716.0 — 2026-12-14
+
+- **Mapas visuais de mobiliário.** Cada peça do programa diz o que é (cama, sofá, cadeira, mesa, estante…), as suas
+  dimensões nominais e de que partes é feita, por material, por exemplo «7 peças em tecido de estofo, 4 em
+  madeira».
+- As peças iguais juntam-se num modelo: as quatro cadeiras de uma mesa de jantar são MOB-001 × 4.
+- A planta de cada peça tem as costas em cima e o alçado mostra a frente.
+- Uma peça vinda da Biblioteca ou de outro IFC aparece com o seu próprio nome.
+
 ## 0.715.0 — 2026-12-14
 
 - **Mapas visuais de portas e janelas.** Cada ficha tem a marca (P1, J1), o tipo, o vão, o modo de abrir e, nas

@@ -189,6 +189,46 @@ class Openings(unittest.TestCase):
         self.assertEqual((rows[0][3], rows[0][5]), ("0,80 × 2,10 m", "—"))
 
 
+class Furniture(unittest.TestCase):
+    """0.716 — loose furniture of the program's (a living and dining room furnished by AutoFurnishing): what each piece
+    is, its nominal sizes and its parts by material (origin «modelo»); its back up in its plan (its own frame: a loose
+    piece's placement looks towards its back); equal chairs one model; no weight for a piece of several materials."""
+
+    @classmethod
+    def setUpClass(cls):
+        from test_finish_doc import room_of
+        cls.doc, cls.room, _walls = room_of(5.2, 4.2, "Sala")
+        run(cls.doc, "doc.furnish.rooms", {})
+        cls.pieces = {}
+        for g, o in cls.doc.objects.items():
+            if o.ifc_class == "IfcFurniture":
+                cls.pieces.setdefault(cls.doc.ifc.loose_params(g)["piece"], []).append(g)
+
+    def tearDown(self):
+        self.doc.modified = False
+
+    def test_what_a_piece_says(self):
+        import numpy as np
+        [sofa] = self.pieces["sofa_3"]
+        c = vs.read(self.doc, sofa)
+        self.assertEqual(c.category, "mobiliario")
+        self.assertEqual(c.values["description"].value, "Sofá de 3 lugares")
+        self.assertEqual(c.values["nominal"].value, (2.2, 0.9, 0.85))
+        self.assertIn("em tecido de estofo", c.values["composition"].value)
+        self.assertEqual(c.values["weight"].origin, "missing")
+        back = np.asarray(self.doc.ifc.placement(sofa)[:3, 1], dtype=float)    # (its placement's +y: its back)
+        self.assertGreater(float(np.dot(c.measure.frame.y[:2], back[:2])), 0.99)
+        chair = vs.read(self.doc, self.pieces["cadeira"][0])
+        self.assertEqual(chair.values["weight"].origin, "computed")         # (one material: its density)
+
+    def test_the_map(self):
+        run(self.doc, "doc.visual.map", {"category": "mobiliario"})
+        groups = vs._built(self.doc, "mobiliario")
+        chairs = next(g for g in groups.values() if g["values"]["description"].value == "Cadeira")
+        self.assertEqual(sorted(chairs["members"]), sorted(self.pieces["cadeira"]))
+        self.assertEqual(chairs["code"], "MOB-001")
+
+
 class Maps(Base):
 
     def test_the_case_of_the_sanitary_worktops(self):

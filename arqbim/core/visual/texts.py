@@ -50,6 +50,8 @@ STRINGS = {
     "vis.field.thickness": ("Espessura", "Thickness"),
     "vis.field.cutouts": ("Recortes", "Cut-outs"),
     "vis.field.pieces": ("Peças", "Pieces"),
+    "vis.field.nominal": ("Dimensões nominais (L × P × A)", "Nominal sizes (W × D × H)"),
+    "vis.comp.parts_in": ("{n} peça(s) em {what}", "{n} part(s) in {what}"),
     "vis.field.mark": ("Marca", "Mark"),
     "vis.field.opening_size": ("Vão (L × A)", "Opening (W × H)"),
     "vis.field.operation": ("Abertura", "Opening way"),
