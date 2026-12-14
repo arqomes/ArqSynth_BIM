@@ -229,8 +229,9 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         if getattr(drawing, "marks", None):           # (under the heads of the marks at its bottom, 0.121)
             from ..model.symbols import ELEVATION_OUT, HEAD
             bottom += ELEVATION_OUT + HEAD * 1.5
-        _text(painter, dpmm, cx - 100, bottom + 1.5, 200, LABEL_H - 2, "{}   1:{}".format(label, scale), 8,
-              bold=True, align=QtCore.Qt.AlignmentFlag.AlignHCenter)
+        words = label if getattr(drawing, "unscaled", False) else "{}   1:{}".format(label, scale)
+        _text(painter, dpmm, cx - 100, bottom + 1.5, 200, LABEL_H - 2, words, 8,       # (0.718: a catalogue of
+              bold=True, align=QtCore.Qt.AlignmentFlag.AlignHCenter)                  # pictures has no scale)
 
 
 def paint_table(painter, table, centre, dpmm, label=None):
@@ -1044,7 +1045,8 @@ def _text(painter, dpmm, x, y, w, h, text, size, bold=False, align=QtCore.Qt.Ali
 def sheet_texts(block, placed):
     """What a sheet's title block shows: its texts (sheets.title_texts) with the scales of its views and today's date;
     its number with its last revision's code."""
-    scales = sorted({frame.scale for d, frame, _l in placed if not hasattr(d, "paper_size")})
+    scales = sorted({frame.scale for d, frame, _l in placed if not hasattr(d, "paper_size")
+                     and not getattr(d, "unscaled", False)})
     texts = dict(block, scale=" · ".join("1:{}".format(s) for s in scales),
                  date=datetime.date.today().strftime("%d/%m/%Y"))
     revisions = block.get("revisions") or []

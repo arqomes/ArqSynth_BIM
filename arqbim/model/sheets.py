@@ -39,7 +39,8 @@ KINDS = ("plan", "section", "elevation", "schedule", "detail", "3d",       # (0.
          # AutoDetails' index (0.704) and a room's finishes table («finish_room:<guid>», 0.699, below) vanished
          # from their sheets once the project was saved and opened
          "finish_map", "detail_index",
-         "visual_view", "visual_card", "visual_summary")    # (0.713: AutoVisualSchedule's fichas and maps)
+         "visual_view", "visual_card", "visual_summary",    # (0.713: AutoVisualSchedule's fichas and maps)
+         "visual_gallery")                                  # (0.718: its catalogue grid, its table with pictures)
 KIND_PREFIXES = ("finish_room:",)              # (0.713) kinds with their reference in them
 # (0.234) the scale a kind of view takes when it has none of its own and fits the sheet so: a member's reinforcement
 # at 1:50, its section at 1:20 (their labels and dimensions spaced for it) — (0.237) the typical details at 1:20 —

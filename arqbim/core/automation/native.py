@@ -272,10 +272,29 @@ def _vis_where(step_id, command, params):
             (step_id + "_selecao", command, dict(params, elements={"$context": "selection"}), when("selection"))]
 
 
-def _vis_map(key, names, about, purpose, inputs=None):
-    params = {"category": {"$input": "category"}, "purpose": purpose, "paper": {"$input": "paper"}}
-    return (key, names, about, "visual", dict({"category": _VIS_CATEGORY, "where": _VIS_WHERE, "paper": _VIS_PAPER},
-                                             **(inputs or {})),
+def _vis_composition(default):
+    """(0.718) How the map's collective part is laid out (pedido §18), its default the automation's own."""
+    return {"type": "string", "enum": ["fichas", "table_images", "grid"], "default": default,
+            "title": ("Composição", "Layout"),
+            "labels": {"fichas": ("Tabela e uma ficha por modelo", "Table and a ficha a model"),
+                       "table_images": ("Tabela com imagens e uma ficha por modelo",
+                                        "Table with pictures and a ficha a model"),
+                       "grid": ("Catálogo em grelha (sem fichas)", "Catalogue grid (no fichas)")}}
+
+
+_VIS_ORDER = {"type": "string", "enum": ["code", "storey", "room", "material", "type"], "default": "code",
+              "title": ("Ordenar por", "Order by"),
+              "labels": {"code": ("Por código", "By code"), "storey": ("Por piso", "By storey"),
+                         "room": ("Por compartimento", "By room"), "material": ("Por material", "By material"),
+                         "type": ("Por descrição", "By description")}}
+
+
+def _vis_map(key, names, about, purpose, inputs=None, composition="fichas"):
+    params = {"category": {"$input": "category"}, "purpose": purpose, "paper": {"$input": "paper"},
+              "composition": {"$input": "composition"}, "order": {"$input": "order"}}
+    return (key, names, about, "visual", dict({"category": _VIS_CATEGORY, "where": _VIS_WHERE, "paper": _VIS_PAPER,
+                                               "composition": _vis_composition(composition), "order": _VIS_ORDER},
+                                              **(inputs or {})),
             _vis_where(key, "doc.visual.map", params))
 
 
@@ -842,7 +861,7 @@ _FLOWS = (
              ("Nível 1 — visual, para o cliente: a imagem de cada modelo, o código, a descrição, os materiais e as "
               "dimensões principais.",
               "Level 1 — visual, for the client: each model's picture, its code, its description, its materials and "
-              "its main sizes."), "client"),
+              "its main sizes."), "client", composition="grid"),
     _vis_map("mapa_fornecedor", ("Gerar mapa para fornecedor", "Make a supplier's map"),
              ("Nível 2 — informativo, para fornecedores: vistas, dimensões gerais, quantidades, materiais, "
               "acabamentos e referências. Sem o nome do cliente nem o local da obra no carimbo.",

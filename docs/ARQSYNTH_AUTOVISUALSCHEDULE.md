@@ -302,6 +302,24 @@ escolhida como frente, só o total).
 - Folha com tabela mais alta do que o espaço acima do carimbo: a tabela vai para a esquerda e desce até à margem,
   as vistas ficam à direita (`sheets._column_layout`).
 
+### 4.13 Composições do mapa coletivo e ordenação (0.718, §18)
+
+- Parâmetro **Composição** do mapa (`composition`, também na automação):
+  - **«Tabela e uma ficha por modelo»** (`fichas`, a de sempre): o mapa coletivo em tabela e as fichas.
+  - **«Tabela com imagens e uma ficha por modelo»** (`table_images`): a tabela com as colunas próprias do mapa (as
+    do aço, as dos vãos, as das guardas…), uma imagem sombreada por linha, o total no fim; e as fichas.
+  - **«Catálogo em grelha (sem fichas)»** (`grid`): um cartão por modelo — imagem, código × quantidade, descrição,
+    dimensões, material —, 4 × 3 cartões numa A3 deitada; sem fichas. É a composição por omissão de «Gerar catálogo
+    de componentes» (nível 1, cliente).
+- Vista nova `visual_gallery` («mapa|página|grid» ou «table»), desenhada em milímetros de papel a 1:100 fixo, **sem
+  escala escrita** (as imagens cabem nas suas caixas: `Drawing.unscaled`, também fora das escalas do carimbo).
+- Páginas: tantas quantas as que o papel pede (`per_page` pela área de desenho da folha).
+- **Ordenar por** (`order`): código (omissão), piso, compartimento, material, descrição — a tabela, a grelha e a
+  ordem das fichas (`sheets_of`); os códigos não mudam.
+- Mudar a composição de um mapa já feito muda as folhas desse mapa (a do mapa coletivo é a mesma folha; as fichas
+  aparecem ou saem), nada duplicado; um mapa emitido guarda as fichas emitidas.
+- Fica por fazer: «duas fichas por página», «álbum» (uma imagem grande por página) e o QR.
+
 ---
 
 ## 5. Comandos
@@ -330,7 +348,7 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 |---|---|---|
 | 1 Motor de extração | seleção, classificação, propriedades, dimensões, identificação, localização | **Testada (0.713)** |
 | 2 Representação visual | isolamento, vista 3D (imagem e axonometria), vistas ortogonais, enquadramento à medida, cotagem automática | **Testada (0.713)** para bancadas; perfis de cotagem das outras categorias: só total e alturas |
-| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna. **Planeado**: editor visual de modelos (§15), composições «duas fichas por página», «grelha», «catálogo compacto», «tabela com imagens», «álbum», QR |
+| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna; **(0.718)** grelha / catálogo compacto, tabela com imagens, ordenação. **Planeado**: editor visual de modelos (§15), «duas fichas por página», «álbum», QR |
 | 4 Atualização e publicação | associação, atualização incremental, revisões, validação, exportação | **Testada (0.713)**. **Planeado**: SVG/DWG/DXF/HTML/GLB próprios do mapa, pasta por fornecedor, enviar só os elementos de um fornecedor (hoje: fazer um mapa com essa escolha) |
 | 5 Componentes compostos | assemblagens, vistas explodidas, listas de componentes | **Planeada** |
 | 6 Expansão para fabrico (AutoFabrication, §17) | listas de corte, mapas de peças, otimização, etiquetas | **Planeada** — a lista de corte dos móveis (0.169) e o NC1 do aço (0.505) já existem e serão a base |
@@ -349,7 +367,10 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 4. ~~Serralharias~~ (**0.717.0**, §4.12): guardas e corrimãos pelo tipo e caminho (composição, componentes, lista
    de corte; a L espelhada separada); estrutura metálica pelas marcas do aço, com o desenho de fabrico da marca.
    Escadas metálicas e rampas: pelo motor geral (falta ler os degraus, as longarinas e os patamares).
-5. Composições do mapa coletivo (tabela com imagens, grelha, catálogo compacto) e o editor de modelos.
+5. ~~Composições do mapa coletivo~~ (**0.718.0**, §4.13): tabela com imagens, catálogo em grelha, ordenação.
+6. Janela «Completar ficha» (campos à mão: acabamento, bordos, tolerâncias, fixações, fabricante, preço) e o editor
+   de modelos (§15).
+7. Vistas explodidas dos componentes compostos (Fase 5) e AutoFabrication (Fase 6).
 
 ---
 
@@ -384,6 +405,9 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
   mapa de guardas (3 modelos: retas juntas, L rodada junta, L espelhada à parte e assinalada; prumos 1,00 × 3 + 3,04
   + altura 1,00; planta 2,00 / 1,50; colunas); aço (pilar HEB 200 S275 3,00 m 183,9 kg, marca calculada; P1, P2, V1,
   Ch1; um modelo de parafuso; desenho de fabrico da viga com 4760 mm; peso total).
+- `tests/test_visual_doc.py`, composições (0.718, 1): grelha com 3 imagens e «GD-001 ×2», sem fichas e sem escala;
+  tabela com imagens com as colunas das guardas e o total, 3 fichas pela ordem pedida; de volta a tabela simples, as
+  mesmas 4 folhas.
 - `tests/test_visual_core.py` (0.717, +1 e casos novos): identidade própria (iguais por ela, espelho pelo espelho,
   sem mão), classificação de guarda/corrimão/parafuso, «não se aplica» não falta para fabrico.
 - `tests/test_visual_panel.py` (4): o grupo e as 13 automações no painel; «Mapa de bancadas das instalações

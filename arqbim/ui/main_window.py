@@ -11398,7 +11398,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return t("sheet.plan", name=storey_name(ref))
         if kind == "elevation":
             return t("tree.elevation_title", side=t("tree.elevation." + ref))
-        if kind in ("visual_view", "visual_card", "visual_summary"):  # (0.713: AutoVisualSchedule)
+        if kind in ("visual_view", "visual_card", "visual_summary", "visual_gallery"):  # (0.713: AutoVisualSchedule)
             from ..model import visual_schedule
             return visual_schedule.label(doc, kind, ref)
         if kind == "detail":                                           # (a detail view, 0.133)

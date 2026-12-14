@@ -33,7 +33,8 @@ STAMP = "MapasVisuais"
 KIND_VIEW = "visual_view"           # a sheet view: ref «<map>|<code>|<view>»
 KIND_CARD = "visual_card"           # a sheet view: a ficha's table — ref «<map>|<code>»
 KIND_SUMMARY = "visual_summary"     # a sheet view: a map's collective table — ref «<map>|<page>»
-KINDS = (KIND_VIEW, KIND_CARD, KIND_SUMMARY)
+KIND_GALLERY = "visual_gallery"     # (0.718) a sheet view: the map's pieces with their pictures — «<map>|<page>|<mode>»
+KINDS = (KIND_VIEW, KIND_CARD, KIND_SUMMARY, KIND_GALLERY)
 SEP = "|"
 # what is never a component of a map: the building's own fabric and the spatial structure
 SKIP = ("IfcWall", "IfcWallStandardCase", "IfcSlab", "IfcRoof", "IfcSpace", "IfcOpeningElement", "IfcSite",
@@ -961,7 +962,10 @@ def clean_spec(spec):
            "by_instance": bool(spec.get("by_instance")),
            "tolerance": float(spec.get("tolerance") or sg.TOLERANCE),
            "prefix_scope": spec.get("prefix_scope") or "", "block": spec.get("block") or "",
-           "name": spec.get("name") or ""}
+           "name": spec.get("name") or "",
+           # (0.718) how its collective part is laid out (§18) and in what order
+           "composition": spec.get("composition") if spec.get("composition") in COMPOSITIONS else "fichas",
+           "order": spec.get("order") if spec.get("order") in ORDERS else "code"}
     if out["query"].get("category") is None and out["category"]:
         out["query"]["category"] = out["category"]
     return out
@@ -1045,7 +1049,14 @@ def make(doc, spec, key=None):
         for m in g["members"]:
             after["codes"][m] = g["code"]
     after["reserved"] = sorted(set(after.get("reserved") or ()) | {g["code"] for g in groups})
-    pages = max(1, math.ceil(len(groups) / SUMMARY_ROWS))
+    composition = spec["composition"]
+    mode = "grid" if composition == "grid" else "table"
+    if composition == "fichas":
+        per = SUMMARY_ROWS
+    else:                                               # (0.718) the pictures' pages: as many as a sheet holds
+        cols, rows = per_page(spec, mode)
+        per = cols * rows
+    pages = max(1, math.ceil(len(groups) / per))
     new_map = dict(old, spec=spec, title=title, groups={g["code"]: {"members": g["members"],
                                                                      "signature": g["signature"],
                                                                      "fingerprint": g["fingerprint"],
@@ -1057,8 +1068,12 @@ def make(doc, spec, key=None):
            "removed": [], "kept_issued": [], "codes": {g["code"]: g["members"] for g in groups}}
     wanted = []                                         # (name, views, code)
     for page in range(pages):
-        wanted.append((summary_name(title, page, pages), [Placed(KIND_SUMMARY, ref(key, page))], ""))
-    for g in groups:
+        if composition == "fichas":
+            views = [Placed(KIND_SUMMARY, ref(key, page))]
+        else:
+            views = [Placed(KIND_GALLERY, ref(key, page, mode), GALLERY_SCALE)]
+        wanted.append((summary_name(title, page, pages), views, ""))
+    for g in (ordered(groups, spec["order"]) if composition != "grid" else ()):   # (a compact catalogue: no fichas)
         views = [Placed(KIND_VIEW, ref(key, g["code"], v), location_scale(g) if v == "location" else None)
                  for v in views_of(spec, g["components"][0].category, spec["level"])]
         views.append(Placed(KIND_CARD, ref(key, g["code"])))
@@ -1718,11 +1733,16 @@ def summary_drawing(doc, ref_text, title):
     entry = state(doc)["maps"].get(key)
     if entry is None:
         return None
-    groups = sorted(_built(doc, key).values(), key=lambda g: codes_core.sort_key(g["code"]))
+    spec = entry.get("spec") or {}
+    groups = ordered(list(_built(doc, key).values()), spec.get("order") or "code")
     page = int(page) if str(page).isdigit() else 0
     chunk = groups[page * SUMMARY_ROWS:(page + 1) * SUMMARY_ROWS]
-    spec = entry.get("spec") or {}
     header, rows = summary_rows(chunk, spec)
+    return TableDrawing(title or entry.get("title") or "", header, rows, totals=_totals(groups, spec))
+
+
+def _totals(groups, spec):
+    """The map's last line: how many models and pieces — (0.717) a steel map's total weight."""
     total = sum(int(g["values"]["quantity"].value) for g in groups)
     words = t("vis.summary_total", groups=len(groups), n=total)
     if spec.get("category") == "estrutura_metalica":    # (0.717) the steel's weight, as the steel report weighs it
@@ -1731,7 +1751,180 @@ def summary_drawing(doc, ref_text, title):
         if weights:
             words += t("vis.steel.total", kg=_num(sum(weights), 0),
                        left=sum(1 for g in groups if not g["values"]["weight"].known))
-    return TableDrawing(title or entry.get("title") or "", header, rows, totals=words)
+    return words
+
+
+# ---------------------------------------------------------------- (0.718) compositions of the collective map (§18)
+
+COMPOSITIONS = ("fichas",            # the collective table and a ficha a model (0.713)
+                "table_images",      # the collective table with each model's picture, and a ficha a model
+                "grid")              # a compact catalogue: a card a model (picture, code, description, sizes) — no fichas
+ORDERS = ("code", "category", "type", "material", "storey", "room")
+GALLERY_SCALE = 100                  # the gallery's drawing is laid out in paper millimetres at this scale
+CARD = (92.0, 74.0)                  # mm: a card of the grid (width, height)
+CARD_GAP = 5.0
+CARD_IMAGE = (82.0, 40.0)            # mm: the picture's box in a card
+ROW_H = 30.0                         # mm: a row of the table with pictures
+HEAD_H = 8.0
+IMAGE_COL = 38.0                     # mm: the table's picture column
+TEXT_BIG, TEXT_SMALL = 3.5, 2.5
+
+
+def _m(mm):
+    return mm * GALLERY_SCALE / 1000.0
+
+
+def per_page(spec, mode):
+    """How many models a sheet of the map's paper holds in a mode: (columns, rows) of the grid, (1, rows) of the
+    table."""
+    from .sheets import LABEL_H, drawing_area
+    _l, _t, width, height = drawing_area(spec.get("paper") or "A3", spec.get("template") or "full",
+                                         bool(spec.get("portrait")))
+    height -= LABEL_H + 4.0
+    if mode == "grid":
+        cols = max(1, int((width + CARD_GAP) // (CARD[0] + CARD_GAP)))
+        rows = max(1, int((height + CARD_GAP) // (CARD[1] + CARD_GAP)))
+        return cols, rows
+    return 1, max(1, int((height - HEAD_H - 8.0) // ROW_H))          # (and its totals' line)
+
+
+def ordered(groups, order):
+    """The map's groups in the order asked (§18): by code (the default), category, type, material, storey, room — the
+    code after."""
+    key = {
+        "category": lambda g: g["components"][0].category,
+        "type": lambda g: text_of("description", g["values"].get("description")).lower(),
+        "material": lambda g: text_of("material", g["values"].get("material")).lower(),
+        "storey": lambda g: min(c.level for c in g["components"]),
+        "room": lambda g: text_of("location", g["values"].get("location")).lower(),
+    }.get(order)
+    by_code = sorted(groups, key=lambda g: codes_core.sort_key(g["code"]))
+    return sorted(by_code, key=key) if key else by_code
+
+
+def _picture_of(doc, c):
+    """(path, w, h) of a piece's shaded picture (its size seen from its front, right and above, m) — None."""
+    obj = doc.get(c.guid)
+    if obj is None or obj.mesh is None:
+        return None
+    n, _o, right, up = _frame_axes(c, "iso")
+    corners = obj.mesh.verts[obj.mesh.tris]
+    x, y = corners @ right, corners @ up
+    w, h = float(x.max() - x.min()), float(y.max() - y.min())
+    if w < 1e-6 or h < 1e-6:
+        return None
+    path = picture(corners, _colours(doc, c), (right, up, n), w / h)
+    return (path, w, h) if path else None
+
+
+def _clip(text, width_mm, size):
+    """A text cut to what `width_mm` holds at `size` (…)."""
+    most = max(4, int(width_mm / (0.55 * size)))
+    text = str(text)
+    return text if len(text) <= most else text[:most - 1].rstrip() + "…"
+
+
+def _fit(box_w, box_h, w, h):
+    s = min(box_w / w, box_h / h)
+    return w * s, h * s
+
+
+def gallery_drawing(doc, ref_text, title):
+    """(0.718) A page of a map's pictures (KIND_GALLERY «map|page|mode»): «grid» — a card a model: its picture, code,
+    description, sizes, material, quantity; «table» — the collective table with a picture a row."""
+    from .drawings import Drawing
+    from .rebar_drawings import _text
+    key, page, mode = (parse(ref_text) + ["", "0", "grid"])[:3]
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        return None
+    spec = entry.get("spec") or {}
+    groups = ordered(list(_built(doc, key).values()), spec.get("order") or "code")
+    cols, rows = per_page(spec, mode)
+    page = int(page) if str(page).isdigit() else 0
+    chunk = groups[page * cols * rows:(page + 1) * cols * rows]
+    if not chunk:
+        return None
+    drawing = Drawing(title)
+    lines, ann, images = [], [], []
+
+    def box(x0, y0, x1, y1):                            # (mm, y down from the top: drawn y up)
+        a = [(_m(x0), -_m(y0)), (_m(x1), -_m(y0)), (_m(x1), -_m(y1)), (_m(x0), -_m(y1))]
+        lines.extend([(a[k], a[(k + 1) % 4]) for k in range(4)])
+
+    def write(x, y, words, size=TEXT_SMALL):            # (mm: its baseline's left end)
+        ann.append(_text((_m(x), -_m(y)), str(words), size))
+
+    def image(c, x0, y0, bw, bh):
+        pic = _picture_of(doc, c)
+        if pic is None:
+            return
+        path, w, h = pic
+        iw, ih = _fit(bw, bh, w, h)
+        cx, cy = x0 + (bw - iw) / 2, y0 + (bh - ih) / 2
+        corners = np.array(((_m(cx), -_m(cy + ih)), (_m(cx + iw), -_m(cy + ih)), (_m(cx + iw), -_m(cy)),
+                            (_m(cx), -_m(cy))))
+        images.append((corners, path, 1.0))
+
+    if mode == "grid":
+        cw, ch = CARD
+        for k, g in enumerate(chunk):
+            col, row = k % cols, k // cols
+            x0, y0 = col * (cw + CARD_GAP), row * (ch + CARD_GAP)
+            box(x0, y0, x0 + cw, y0 + ch)
+            pad = (cw - CARD_IMAGE[0]) / 2
+            image(g["components"][0], x0 + pad, y0 + pad, CARD_IMAGE[0], CARD_IMAGE[1])
+            y = y0 + pad + CARD_IMAGE[1] + 6.0
+            v = g["values"]
+            write(x0 + pad, y, g["code"] + "  ×" + str(v["quantity"].value), TEXT_BIG)
+            for words in (text_of("description", v.get("description")), text_of("sizes", v.get("sizes")),
+                          text_of("material", v.get("material"))):
+                y += 5.0
+                write(x0 + pad, y, _clip(words, cw - 2 * pad, TEXT_SMALL))
+        width = cols * (cw + CARD_GAP) - CARD_GAP
+        height = ((len(chunk) - 1) // cols + 1) * (ch + CARD_GAP) - CARD_GAP
+    else:
+        from .sheets import drawing_area
+        _l, _t, area_w, _h = drawing_area(spec.get("paper") or "A3", spec.get("template") or "full",
+                                          bool(spec.get("portrait")))
+        # (the collective table's own columns — a steel map's marks and sections, a mapa de vãos's openings — with
+        # a picture first; each column as wide as its longest text, the whole kept to the sheet)
+        header, texts = summary_rows(chunk, spec)
+        char = 0.55 * TEXT_SMALL
+        wants = [min(90.0, max(len(h), *(len(row[k]) for row in texts)) * char + 4.0) for k, h in enumerate(header)]
+        room = area_w - IMAGE_COL
+        if sum(wants) > room:
+            wants = [w * room / sum(wants) for w in wants]
+        widths = [IMAGE_COL] + wants
+        width = sum(widths)
+        x = 0.0
+        for k, w in enumerate(widths):                  # (its header)
+            box(x, 0.0, x + w, HEAD_H)
+            write(x + 1.5, HEAD_H - 2.5, _clip(t("vis.col.image") if k == 0 else header[k - 1], w - 3.0, TEXT_SMALL),
+                  TEXT_SMALL)
+            x += w
+        for r, g in enumerate(chunk):
+            y0 = HEAD_H + r * ROW_H
+            x = 0.0
+            for k, w in enumerate(widths):
+                box(x, y0, x + w, y0 + ROW_H)
+                if k == 0:
+                    image(g["components"][0], x + 2.0, y0 + 2.0, w - 4.0, ROW_H - 4.0)
+                else:
+                    for j, part in enumerate(_wrapped(texts[r][k - 1], max(6, int((w - 3.0) / char)))[:5]):
+                        write(x + 1.5, y0 + 5.5 + j * 4.5, part, TEXT_SMALL)
+                x += w
+        height = HEAD_H + len(chunk) * ROW_H
+        last = (page + 1) * cols * rows >= len(groups)
+        if last:                                        # (its totals under the last page)
+            write(0.0, height + 5.0, _totals(groups, spec), TEXT_SMALL)
+            height += 7.0
+    drawing.lines = np.array(lines, dtype=float).reshape(-1, 2, 2)
+    drawing.annotations = ann
+    drawing.images = images
+    drawing.frame = (0.0, -_m(height), _m(width), 0.0)
+    drawing.unscaled = True                             # (its pictures fit their boxes: no scale to say)
+    return drawing
 
 
 def label(doc, kind, ref_text):
@@ -1741,7 +1934,7 @@ def label(doc, kind, ref_text):
         return "{} — {}".format(parts[1], t("vis.view." + parts[2]))
     if kind == KIND_CARD and len(parts) >= 2:
         return t("vis.card_title", code=parts[1])
-    if kind == KIND_SUMMARY:
+    if kind in (KIND_SUMMARY, KIND_GALLERY):
         entry = state(doc)["maps"].get(parts[0]) if parts else None
         return entry.get("title") if entry else ref_text
     return ref_text
@@ -1754,6 +1947,8 @@ def of_view(doc, kind, ref_text, title):
         return card_drawing(doc, ref_text, title)
     if kind == KIND_SUMMARY:
         return summary_drawing(doc, ref_text, title)
+    if kind == KIND_GALLERY:
+        return gallery_drawing(doc, ref_text, title)
     return None
 
 
@@ -1903,8 +2098,12 @@ def sheets_of(doc, key, codes=None):
     """The sheets of a map, the collective table first, then the fichas by code (only these codes when given)."""
     entry = state(doc)["maps"].get(key) or {}
     uids = entry.get("sheets") or {}
-    order = sorted(uids.items(), key=lambda kv: (0, kv[0]) if kv[0].startswith("_summary_") else
-                   (1, codes_core.sort_key(kv[0])))
+    asked = (entry.get("spec") or {}).get("order") or "code"
+    rank = {}
+    if asked != "code":                                 # (0.718) the fichas in the map's own order
+        rank = {g["code"]: k for k, g in enumerate(ordered(list(_built(doc, key).values()), asked))}
+    order = sorted(uids.items(), key=lambda kv: (0, 0, kv[0]) if kv[0].startswith("_summary_") else
+                   (1, rank.get(kv[0], 0), codes_core.sort_key(kv[0])))
     out = []
     for slot, uid in order:
         if codes is not None and slot not in codes:

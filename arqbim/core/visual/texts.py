@@ -68,6 +68,7 @@ STRINGS = {
     "vis.field.cut_list": ("Lista de corte", "Cut list"),
     "vis.field.paint": ("Área de pintura", "Paint area"),
     "vis.view.shop": ("Desenho de fabrico", "Shop drawing"),
+    "vis.col.image": ("Imagem", "Picture"),
     "vis.shape.straight": ("Reta", "Straight"),
     "vis.shape.closed": ("Fechada", "Closed"),
     "vis.shape.sloping": (", inclinada", ", sloping"),

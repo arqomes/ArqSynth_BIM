@@ -319,6 +319,39 @@ class Metalwork(unittest.TestCase):
         self.assertEqual(table.header[:4], ["Código", "Marca", "Descrição", "Perfil"])
         self.assertIn("peso total", table.totals)
 
+    def test_compositions(self):
+        """0.718 — §18: a compact catalogue (a card a model with its picture, no fichas), the table with pictures (the
+        map's own columns, a ficha a model), the order asked; changing the composition changes the same map's
+        sheets, nothing doubled; no scale said for pictures."""
+        app()
+        doc = self.doc
+        run(doc, "doc.visual.map", {"category": "guarda", "name": "catalogo", "composition": "grid"})
+        key = vs.map_key("guarda", vs.DEFAULT_PURPOSE, "catalogo")
+        sheets = vs.sheets_of(doc, key)
+        self.assertEqual(len(sheets), 1)                                    # (no fichas)
+        [view] = sheets[0].views
+        self.assertEqual((view.kind, view.ref), (vs.KIND_GALLERY, vs.ref(key, 0, "grid")))
+        grid = drawings.of_view(doc, view.kind, view.ref, "")
+        self.assertEqual(len(grid.images), 3)                               # (a picture a model)
+        self.assertTrue(grid.unscaled)
+        words = [a[3] for a in grid.annotations]
+        self.assertIn("GD-001  ×2", words)
+        run(doc, "doc.visual.map", {"category": "guarda", "name": "catalogo", "composition": "table_images",
+                                    "order": "type"})
+        sheets = vs.sheets_of(doc, key)
+        self.assertEqual(len(sheets), 4)                                    # (the table and three fichas)
+        self.assertEqual(sheets[0].views[0].ref, vs.ref(key, 0, "table"))
+        table = drawings.of_view(doc, vs.KIND_GALLERY, vs.ref(key, 0, "table"), "")
+        words = [a[3] for a in table.annotations]
+        self.assertIn("Desenvolvimento", words)
+        self.assertTrue(any(w.startswith("3 modelo(s)") for w in words))
+        codes = [s.name.split(" ")[0] for s in sheets[1:]]
+        self.assertEqual(codes[0], "GD-001")                                # (by description: «Barras» first)
+        self.assertEqual(vs.ordered(list(vs._built(doc, key).values()), "material")[0]["code"], "GD-001")
+        run(doc, "doc.visual.map", {"category": "guarda", "name": "catalogo", "composition": "fichas"})
+        self.assertEqual(vs.sheets_of(doc, key)[0].views[0].kind, vs.KIND_SUMMARY)
+        self.assertEqual(len(vs.sheets_of(doc, key)), 4)
+
 
 class Maps(Base):
 

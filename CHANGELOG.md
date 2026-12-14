@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.718.0 — 2026-12-14
+
+- **Composições dos mapas visuais.** Ao gerar um mapa escolhe-se a «Composição»:
+  - **«Tabela e uma ficha por modelo»**, como até agora.
+  - **«Tabela com imagens e uma ficha por modelo»**: cada linha da tabela tem a imagem do modelo e as colunas
+    próprias do mapa (no aço: marca, perfil, classe, comprimento de corte, peso), com os totais no fim.
+  - **«Catálogo em grelha (sem fichas)»**: um cartão por modelo, com a imagem, o código, a quantidade, a descrição,
+    as dimensões e o material, doze por folha A3. É a composição de «Gerar catálogo de componentes», para o cliente.
+- **«Ordenar por»**: código, piso, compartimento, material ou descrição. Vale para a tabela, a grelha e a ordem das
+  fichas, e os códigos não mudam.
+- Mudar a composição de um mapa já feito atualiza as mesmas folhas: nada se duplica.
+- As folhas de imagens não indicam escala, nem na vista nem no carimbo.
+
 ## 0.717.0 — 2026-12-14
 
 - **Mapas visuais de serralharias: guardas e corrimãos.** A ficha diz o tipo, a altura, o desenvolvimento e a forma

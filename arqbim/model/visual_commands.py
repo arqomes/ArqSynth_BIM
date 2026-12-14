@@ -26,7 +26,11 @@ _MAP = dict(_QUERY, purpose={"type": "string", "enum": sorted(fl.PURPOSES), "def
             portrait={"type": "boolean", "default": False},
             prefix_scope={"type": "string", "enum": ["", "storey", "block"], "default": ""},
             block={"type": "string", "maxLength": 8, "default": ""},
-            name={"type": "string", "maxLength": 40, "default": ""})
+            name={"type": "string", "maxLength": 40, "default": ""},
+            # (0.718) the collective part: the table and fichas, the table with pictures and fichas, a catalogue grid
+            composition={"type": "string", "enum": ["fichas", "table_images", "grid"], "default": "fichas"},
+            order={"type": "string", "enum": ["code", "category", "type", "material", "storey", "room"],
+                   "default": "code"})
 _KEY = {"type": "string", "maxLength": 80, "default": ""}
 
 
@@ -64,7 +68,8 @@ def _spec(p, elements=None):
     return {"category": p.get("category") or "", "purpose": p.get("purpose") or vs.DEFAULT_PURPOSE,
             "level": p.get("level"), "query": query, "paper": p.get("paper"), "template": p.get("template"),
             "portrait": p.get("portrait"), "by_instance": p.get("by_instance"), "tolerance": p.get("tolerance"),
-            "prefix_scope": p.get("prefix_scope"), "block": p.get("block"), "name": p.get("name")}
+            "prefix_scope": p.get("prefix_scope"), "block": p.get("block"), "name": p.get("name"),
+            "composition": p.get("composition"), "order": p.get("order")}
 
 
 def _made_lines(doc, made):
