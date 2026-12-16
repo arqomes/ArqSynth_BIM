@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.721.0 — 2026-12-16
+
+- **Editar o modelo da ficha na própria folha.** Numa ficha aberta, barra de cima ▸ «Editar modelo da ficha…».
+  - Cada parte do modelo aparece como uma caixa azul com o seu nome: vistas, tabela, título, logótipo, código QR,
+    observações, assinaturas…
+  - Arrastar uma caixa muda-a de sítio; arrastar um canto muda-lhe o tamanho; Delete apaga-a; Ctrl+Z desfaz.
+  - Na barra: «Acrescentar» uma parte nova e, para a caixa escolhida, o texto, o campo, a vista, o tamanho da letra
+    ou o nome do campo próprio.
+  - «Concluir» volta a arrumar todas as fichas do mapa, num só passo de anular.
+  - «Guardar como modelo do gabinete…» deixa o modelo disponível em todos os projetos.
+- **Código QR nas fichas.** Ao lê-lo com o telemóvel aparecem a obra, o mapa, o código, a descrição, as dimensões e o
+  material da peça. Já vem nas fichas de fabrico, de instalação e de manutenção, e pode acrescentar-se a qualquer
+  modelo. Usa a biblioteca «segno», autorizada pelo dono.
+- **Corrigido:**
+  - as mensagens «Não há o mapa…» (mapas visuais) e «Perfil … (já não existe)» (aba Concepção) davam erro em vez de
+    aparecer.
+
 ## 0.720.0 — 2026-12-14
 
 - **Modelos de ficha.** Ao gerar um mapa visual escolhe-se o «Modelo da ficha».

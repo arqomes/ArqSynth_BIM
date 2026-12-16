@@ -76,8 +76,11 @@ def get(key, kept=None):
     """The model `key` names: the office's, a given one, else the copy the map kept (`kept`); None for «»."""
     if not key:
         return None
+    mine = isinstance(kept, dict) and kept.get("key") == key
+    if mine and kept.get("edited"):                     # (0.721: changed on the map's own sheet — the map's own)
+        return dict(vm.check(kept), key=key, edited=True)
     found = vm.get(key, own())
-    if found is None and isinstance(kept, dict) and kept.get("key") == key:
+    if found is None and mine:
         found = kept
     if found is None:
         return None

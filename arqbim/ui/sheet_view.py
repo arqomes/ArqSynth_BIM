@@ -120,9 +120,10 @@ class SheetCanvas(QtWidgets.QWidget):
                     i.at = at
         editor = self.owner.editor
         block = self.owner.host.title_block(sheet)
+        drawing_block = editor is not None and getattr(editor, "title_block_editor", True)   # (0.721: a model's: no)
         pdf.paint_sheet(painter, s, (w, h), block, self.owner.placed,
-                        template="custom" if editor is not None else sheet.template, imports=imports,
-                        title=editor is None)
+                        template="custom" if drawing_block else sheet.template, imports=imports,
+                        title=not drawing_block)
         if editor is not None:                               # (0.473) the title block being drawn, over it
             editor.paint(painter, s, (w, h), pdf.sheet_texts(block, self.owner.placed))
             painter.end()
@@ -328,6 +329,8 @@ class SheetWindow(QtWidgets.QWidget):
         # (0.719) a visual ficha's sheet: its fields the model lacks, typed by hand («Completar ficha visual…»)
         self.act_complete = self._act(t("vis.ctx_complete"), "vis.ctx_complete_tip",
                                       lambda: self.host.visual_complete(code=self.visual_code()))
+        # (0.721) its model edited on the sheet itself
+        self.act_model = self._act(t("vis.me.start"), "vis.me.start_tip", lambda: self.start_model_editor())
         self.act_refresh = self._act(t("sheet.refresh"), None, lambda: self.refresh(again=True))
         self.act_export = self._act(t("sheet.export"), None, lambda: self.host.export_sheets([self.sheet]))
         self.hint = QtWidgets.QLabel(t("sheet.hint"))
@@ -369,7 +372,7 @@ class SheetWindow(QtWidgets.QWidget):
         else:
             items.append(("hint", t("sheet.pick_hint")))
         if self.visual_code():
-            items += [("action", self.act_complete), ("separator",)]
+            items += [("action", self.act_complete), ("action", self.act_model), ("separator",)]
         items += [("action", self.act_tidy), ("separator",), ("action", self.act_import),
                   ("action", self.act_title_block), ("separator",), ("action", self.act_refresh),
                   ("action", self.act_export)]
@@ -377,11 +380,33 @@ class SheetWindow(QtWidgets.QWidget):
 
     def visual_code(self):
         """(0.719) The code of the visual ficha this sheet is («» when it is none): its «visual_card» view's ref
-        «map|code»."""
+        «map|code» — (0.720) or its model's texts' («visual_model»: a model without a table)."""
+        return self.visual_ref()[1]
+
+    def visual_ref(self):
+        """(0.721) (map, code) of the visual ficha this sheet is — («», «»)."""
         for view in (self.sheet.views if self.sheet is not None else ()):
-            if view.kind == "visual_card" and "|" in view.ref:
-                return view.ref.split("|")[1]
-        return ""
+            if view.kind in ("visual_card", "visual_model") and "|" in view.ref:
+                key, code = view.ref.split("|")[:2]
+                return key, code
+        return "", ""
+
+    def start_model_editor(self):
+        """(0.721) «Editar modelo da ficha…»: the map's model edited on this sheet (ui/model_editor), its tools on the
+        parameters' bar. Returns the editor, or None (not a ficha)."""
+        key, _code = self.visual_ref()
+        if not key:
+            return None
+        if self.editor is None:
+            from .model_editor import ModelEditor
+            self.editor = ModelEditor(self, key)
+        self.picked(None, None)
+        self.canvas.setMouseTracking(True)
+        self.hint.setText(t("vis.me.hint"))
+        self.canvas.setFocus()
+        self.canvas.update()
+        self.host.refresh_context_bar()
+        return self.editor
 
     def option(self, key, value):
         """A setting of the parameters' bar changed (the sheet's)."""
@@ -667,9 +692,11 @@ class SheetWindow(QtWidgets.QWidget):
         if editor is None:
             return False
         editor.finish_writing()
+        model_editor = not getattr(editor, "title_block_editor", True)      # (0.721: a ficha's model)
         if not apply and ask and editor.changed_since_start():
-            box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Question, t("tbe.title"), t("tbe.cancel_ask"),
-                                        parent=self)
+            box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Question,
+                                        t("vis.me.title" if model_editor else "tbe.title"),
+                                        t("vis.me.cancel_ask" if model_editor else "tbe.cancel_ask"), parent=self)
             leave = box.addButton(t("tbe.cancel_leave"), QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
             box.setDefaultButton(box.addButton(t("tbe.cancel_stay"), QtWidgets.QMessageBox.ButtonRole.RejectRole))
             self._cancel_box = box                       # (tests answer it)
@@ -681,6 +708,17 @@ class SheetWindow(QtWidgets.QWidget):
         self.canvas.setMouseTracking(False)
         self.canvas.unsetCursor()
         self.hint.setText(t("sheet.hint"))
+        if model_editor:                                  # (0.721) every ficha of its map laid out again
+            if apply and editor.changed_since_start():
+                from ..model import commands as commands_model
+                result = commands_model.run(self.host.doc, "doc.visual.model",
+                                            {"map": editor.key, "model": editor.model()})
+                self.host.message(t("vis.me.title") + (result.data.get("words", "") if result.ok else ""),
+                                  warning=not result.ok)
+            self.canvas.fit_all()
+            self.refresh(again=True)
+            self.host.refresh_context_bar()
+            return True
         if apply and self.sheet is not None:
             doc = self.host.doc
             indices = list(range(len(doc.sheets))) if editor.everyone else [doc.sheets.index(self.sheet)]

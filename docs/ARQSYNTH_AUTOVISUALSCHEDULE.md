@@ -357,8 +357,29 @@ escolhida como frente, só o total).
   `visual_model` sem nome nem escala (`UNLABELLED_KINDS`); `sheets.view_area`.
 - Corrigido de passagem: dois mapas da mesma finalidade com nomes diferentes já não partilham as fichas (a segunda
   ficava com as folhas da primeira pelo nome).
-- **Fica para a segunda parte (0.721):** o editor gráfico (arrastar e redimensionar as caixas na própria folha,
-  acrescentar e apagar blocos, guardar como modelo do gabinete) e o código QR.
+- **Segunda parte (0.721):** o editor gráfico e o código QR — §4.16.
+
+### 4.16 Editor dos modelos na folha e código QR (0.721, §15 — segunda parte)
+
+- Numa folha de ficha, barra de parâmetros ▸ **«Editar modelo da ficha…»**: cada bloco do modelo do mapa aparece
+  como uma caixa azul por cima da folha, com o nome numa etiqueta («Vista: Planta», «Tabela», «Código QR»…). Um mapa
+  sem modelo começa pelo «Mapa personalizado».
+- **Rato:** arrastar uma caixa move-a; arrastar um canto da caixa escolhida redimensiona-a (o canto oposto fica);
+  as caixas ficam dentro da folha e saltam de 0,5 % em 0,5 %. **Teclas:** Delete apaga, setas empurram (Shift: 5×),
+  Ctrl+Z / Ctrl+Y, Esc larga a escolha.
+- **Barra:** Concluir, Cancelar (pergunta se mudou alguma coisa), «Acrescentar» (qualquer dos 15 tipos de bloco, no
+  meio da folha), e para a caixa escolhida o que ela mostra — a vista, o texto (com `{campos}`), o campo, o rótulo
+  do campo próprio, o tamanho da letra —, Apagar; «Guardar como modelo do gabinete…» (pede o nome).
+- **Concluir** = `doc.visual.model` (um passo de anular): o modelo fica do mapa (`edited`: refazer o mapa mantém-no;
+  o modelo dado de onde veio não muda) e todas as fichas do mapa são arrumadas de novo.
+- **Código QR** (bloco `qr`): a identificação da peça — obra · mapa · código · descrição · dimensões · material,
+  só as partes com valor — com a biblioteca `segno` (autorizada pelo dono a 2026-12-16; correção de erros M, margem
+  de 4 módulos), em PNG guardado pelo texto. Está no cabeçalho das fichas de fabrico, de instalação e de manutenção;
+  o texto muda-se na barra do editor.
+- `ui/model_editor.py` (`ModelEditor`), `SheetWindow.start_model_editor` / `visual_ref`,
+  `visual_schedule.set_map_model`, `qr_picture`; `visual_models.get` devolve o modelo editado do mapa.
+- Corrigido de passagem: as mensagens «Não há o mapa…» (mapas visuais) e «Perfil … (já não existe)» (Concepção)
+  rebentavam em vez de aparecer (o campo `{key}` chocava com o nome do próprio texto).
 
 ---
 
@@ -388,7 +409,7 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
 |---|---|---|
 | 1 Motor de extração | seleção, classificação, propriedades, dimensões, identificação, localização | **Testada (0.713)** |
 | 2 Representação visual | isolamento, vista 3D (imagem e axonometria), vistas ortogonais, enquadramento à medida, cotagem automática | **Testada (0.713)** para bancadas; perfis de cotagem das outras categorias: só total e alturas |
-| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna; **(0.718)** grelha / catálogo compacto, tabela com imagens, ordenação; **(0.720)** modelos de ficha (12 dados + do gabinete). **Planeado**: editor gráfico dos modelos e QR (0.721), «duas fichas por página», «álbum» |
+| 3 Mapas e fichas | modelos de documentos, fichas, mapas coletivos, agrupamento, numeração, paginação | **Testada (0.713)**: fichas, mapa coletivo, agrupamento, numeração, paginação em coluna; **(0.718)** grelha / catálogo compacto, tabela com imagens, ordenação; **(0.720)** modelos de ficha (12 dados + do gabinete); **(0.721)** editor dos modelos na folha, código QR. **Planeado**: «duas fichas por página», «álbum» |
 | 4 Atualização e publicação | associação, atualização incremental, revisões, validação, exportação | **Testada (0.713)**. **Planeado**: SVG/DWG/DXF/HTML/GLB próprios do mapa, pasta por fornecedor, enviar só os elementos de um fornecedor (hoje: fazer um mapa com essa escolha) |
 | 5 Componentes compostos | assemblagens, vistas explodidas, listas de componentes | **Planeada** |
 | 6 Expansão para fabrico (AutoFabrication, §17) | listas de corte, mapas de peças, otimização, etiquetas | **Planeada** — a lista de corte dos móveis (0.169) e o NC1 do aço (0.505) já existem e serão a base |
@@ -409,7 +430,7 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
    Escadas metálicas e rampas: pelo motor geral (falta ler os degraus, as longarinas e os patamares).
 5. ~~Composições do mapa coletivo~~ (**0.718.0**, §4.13): tabela com imagens, catálogo em grelha, ordenação.
 6. ~~Janela «Completar ficha»~~ (**0.719.0**, §4.14); ~~modelos de ficha~~ (**0.720.0**, §4.15: dados, 12
-   modelos, campos dinâmicos, modelos do gabinete); a seguir o editor gráfico dos modelos e o código QR (0.721).
+   modelos, campos dinâmicos, modelos do gabinete); ~~editor gráfico dos modelos e código QR~~ (**0.721.0**, §4.16).
 7. Vistas explodidas dos componentes compostos (Fase 5) e AutoFabrication (Fase 6).
 
 ---
@@ -445,6 +466,10 @@ Todos estão no registo de comandos: a IA externa (MCP) já os vê e corre.
   mapa de guardas (3 modelos: retas juntas, L rodada junta, L espelhada à parte e assinalada; prumos 1,00 × 3 + 3,04
   + altura 1,00; planta 2,00 / 1,50; colunas); aço (pilar HEB 200 S275 3,00 m 183,9 kg, marca calculada; P1, P2, V1,
   Ch1; um modelo de parafuso; desenho de fabrico da viga com 4760 mm; peso total).
+- `tests/test_visual_models.py`, editor e QR (0.721, 2): caixa movida, redimensionada pelo canto, presa dentro da
+  folha, desfeita; QR acrescentado e texto mudado na barra; assinaturas apagadas; desenha; «Concluir» num passo de
+  anular, fichas de novo com o texto novo e os QR; refazer o mapa mantém o modelo do mapa; anular repõe; guardado
+  como modelo do gabinete; mapa inexistente dito; QR guardado pelo texto.
 - `tests/test_visual_models.py` (0.720, 4): os 12 modelos bem feitos, campos dinâmicos, caixa fora da folha
   recusada; ficha de fabrico pelo modelo (vistas nas caixas, textos, símbolo, assinaturas, «não está pronto», tabela
   de nível 4, caixas guardadas no ficheiro, de volta sem modelo nas mesmas folhas); campos próprios preenchidos e dois

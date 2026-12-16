@@ -135,7 +135,7 @@ def finish_words(space, said):
     if said is None:
         return [t("concept.ui.room.finish_not_regular")]
     if said.get("gone"):
-        return [t("concept.ui.room.finish_gone", key=said.get("profile") or "")]
+        return [t("concept.ui.room.finish_gone", profile=said.get("profile") or "")]
     lines = [t("concept.ui.room.finish_now", name=said["profile_name"])]
     if said.get("floor"):
         lines.append(t("concept.ui.room.finish_floor_now", name=said["floor"]["name"],
@@ -177,7 +177,7 @@ class FinishSurveyDialog(QtWidgets.QDialog):
         rows = []
         for room in data.get("rooms") or ():
             if room.get("gone"):
-                rows.append((room["name"], t("concept.ui.room.finish_gone", key=room.get("profile") or ""), "", ""))
+                rows.append((room["name"], t("concept.ui.room.finish_gone", profile=room.get("profile") or ""), "", ""))
                 continue
             for row in room["areas"]:
                 rows.append((room["name"], t("concept.survey.role." + row["role"]), row["finish_name"],
@@ -1270,7 +1270,7 @@ class ConceptSide(QtWidgets.QDockWidget):
         for key, profile in concept_finish.profiles().items():
             box.addItem(concept_finish._name(profile.names), key)
         if value and box.findData(value) < 0:           # (a profile no longer there: still said)
-            box.addItem(t("concept.ui.room.finish_gone", key=value), value)
+            box.addItem(t("concept.ui.room.finish_gone", profile=value), value)
         box.setCurrentIndex(box.findData(value) if value is not None else -1)
 
     def _finishes_shown(self, space):

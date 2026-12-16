@@ -15,7 +15,7 @@ import json
 import re
 
 KINDS = ("view", "table", "text", "field", "logo", "image", "line", "rect", "notes", "revisions", "signatures",
-         "legend", "symbol", "custom")
+         "legend", "symbol", "custom", "qr")      # (0.721: a QR code of the piece's identification — `text`)
 VIEWS = ("image", "iso", "plan", "front", "side", "location")
 ALIGNS = ("left", "centre", "right")
 PLACEHOLDER = re.compile(r"\{([a-z_]+(?:\.[^{}]+)?)\}")
@@ -27,19 +27,21 @@ def block(kind, box, **more):
     return dict({"kind": kind, "box": [float(v) for v in box]}, **more)
 
 
-def _header(title):
-    """A band at the top: the logo, the title (with the code), a line under it."""
+def _header(title, qr=False):
+    """A band at the top: the logo, the title (with the code), (0.721) a QR code of the piece's identification for
+    the site, the code's symbol, a line under it."""
     return [block("logo", (0.0, 0.0, 0.14, 0.09)),
             block("text", (0.16, 0.0, 0.62, 0.05), text=title, size=6.0, bold=True),
-            block("text", (0.16, 0.05, 0.62, 0.04), text="{project} — {map}", size=3.5),
-            block("symbol", (0.88, 0.0, 0.12, 0.09)),
-            block("line", (0.0, 0.10, 1.0, 0.0))]
+            block("text", (0.16, 0.05, 0.62, 0.04), text="{project} — {map}", size=3.5)] + \
+        ([block("qr", (0.79, 0.0, 0.08, 0.095))] if qr else []) + \
+        [block("symbol", (0.88, 0.0, 0.12, 0.09)),
+         block("line", (0.0, 0.10, 1.0, 0.0))]
 
 
-def _technical(title, views=("image", "plan", "front", "location"), level=3, extra=()):
+def _technical(title, views=("image", "plan", "front", "location"), level=3, extra=(), qr=False):
     """Views in a 2 × 2 grid on the left, the table on the right, the observations and the legend under it."""
     boxes = ((0.0, 0.12, 0.29, 0.40), (0.30, 0.12, 0.29, 0.40), (0.0, 0.54, 0.29, 0.40), (0.30, 0.54, 0.29, 0.40))
-    out = _header(title)
+    out = _header(title, qr)
     out += [block("view", b, view=v) for v, b in zip(views, boxes)]
     out += [block("table", (0.61, 0.12, 0.39, 0.62), level=level),
             block("notes", (0.61, 0.76, 0.39, 0.10)),
@@ -89,7 +91,7 @@ BUILTIN = {
         "blocks": _technical("Ficha técnica — {code}")},
     "ficha_fabrico": {
         "name": ("Ficha de fabrico", "Fabrication sheet"), "level": 4,
-        "blocks": _header("Ficha de fabrico — {code} {description}") + [
+        "blocks": _header("Ficha de fabrico — {code} {description}", qr=True) + [
             block("view", (0.0, 0.12, 0.29, 0.30), view="iso"),
             block("view", (0.30, 0.12, 0.29, 0.30), view="plan"),
             block("view", (0.0, 0.44, 0.29, 0.30), view="front"),
@@ -100,11 +102,11 @@ BUILTIN = {
             block("signatures", (0.0, 0.89, 1.0, 0.11), roles=["Desenhou", "Verificou", "Aprovou"])]},
     "ficha_instalacao": {
         "name": ("Ficha de instalação", "Installation sheet"), "level": 3,
-        "blocks": _technical("Ficha de instalação — {code}", ("location", "plan", "front", "image"), 3, extra=[
+        "blocks": _technical("Ficha de instalação — {code}", ("location", "plan", "front", "image"), 3, qr=True, extra=[
             block("signatures", (0.0, 0.955, 0.59, 0.045), roles=["Instalado por", "Data"])])},
     "mapa_manutencao": {
         "name": ("Mapa de manutenção", "Maintenance schedule"), "level": 2,
-        "blocks": _technical("Manutenção — {code} {description}", ("image", "location", "plan", "front"), 2, extra=[
+        "blocks": _technical("Manutenção — {code} {description}", ("image", "location", "plan", "front"), 2, qr=True, extra=[
             block("custom", (0.0, 0.955, 0.19, 0.045), label="Periodicidade"),
             block("custom", (0.20, 0.955, 0.19, 0.045), label="Operações"),
             block("custom", (0.40, 0.955, 0.19, 0.045), label="Responsável")])},

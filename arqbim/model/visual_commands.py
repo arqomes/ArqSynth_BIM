@@ -163,7 +163,7 @@ def _maps(doc, key):
     maps = vs.state(doc)["maps"]
     if key:
         if key not in maps:
-            raise CommandError("precondition", t("vis.err.no_map", key=key))
+            raise CommandError("precondition", t("vis.err.no_map", map=key))    # (0.721: «key» is t's own)
         return [key]
     if not maps:
         raise CommandError("precondition", t("vis.err.no_maps"))
@@ -276,7 +276,32 @@ def _set(doc, p, context):
     return {"words": t("vis.data.set", code=p["code"], field=t("vis.field." + p["field"]).lower()), "lines": []}
 
 
-@command("doc.visual.where", ("Onde está nos mapas", "Where it is in the maps"), "visual", read_only=True,
+@command("doc.visual.model", ("Alterar modelo da ficha", "Change the ficha model"), "visual",
+         params={"map": {"type": "string", "maxLength": 80},
+                 "model": {"type": "object"},
+                 "save_as": {"type": "string", "maxLength": 60, "default": ""}},
+         required=("map", "model"))
+def _model(doc, p, context):
+    """(0.721, pedido §15) A map's fichas laid out by a model changed by hand (its blocks: core/visual/models): kept with
+    the map, the fichas made again; save_as: also kept as one of the office's models under that name, for every
+    project. One undo step."""
+    from ..core.visual import models as vm
+    from . import visual_models
+    if p["map"] not in (vs.state(doc).get("maps") or {}):
+        raise CommandError("precondition", t("vis.err.no_map", map=p["map"]))
+    try:
+        model = vm.check(dict(p["model"]))
+    except (ValueError, TypeError) as e:
+        raise CommandError("invalid_params", "model: {}".format(e))
+    made = vs.set_map_model(doc, p["map"], model)
+    out = {"words": t("vis.data.model", n=len(made["groups"])), "lines": []}
+    if p.get("save_as"):
+        out["saved"] = visual_models.save(dict(model, name=p["save_as"]))
+        out["lines"].append(t("vis.data.model_saved", name=p["save_as"]))
+    return out
+
+
+@command("doc.visual.where",("Onde está nos mapas", "Where it is in the maps"), "visual", read_only=True,
          params={"element": {"type": "string", "maxLength": 64}}, required=("element",))
 def _where(doc, p, context):
     """The maps and fichas a piece is in (§14: from the model to its ficha)."""

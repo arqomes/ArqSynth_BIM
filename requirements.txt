@@ -43,5 +43,7 @@ usd-core==26.8               # Universal Scene Description (Pixar's TOST-1.0, Ap
 # diagram volumes combined — union, subtract, intersect, difference (0.493; the owner's go-ahead 2026-11-09): the same
 # engine as the ArqSynth Presentation's (manifold-3d there, in WebAssembly)
 manifold3d==3.5.4            # exact solid booleans on triangle meshes (Apache-2.0)
+# the QR codes of the visual fichas (0.721; the owner's go-ahead 2026-12-16): pure Python, no dependencies
+segno==1.6.6                 # QR codes (BSD-3-Clause)
 # development only
 pytest==9.1.1                # needed by IfcOpenShell's full validator (IFC WHERE rules) in the tests

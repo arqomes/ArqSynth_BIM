@@ -1574,6 +1574,29 @@ def picture(corners, colours, axes, aspect):
     return path
 
 
+def qr_picture(text):
+    """(0.721, pedido §15 «códigos QR») A QR code of `text` as a PNG (segno, error correction M, black on white with
+    its quiet zone), kept by its text: (path, modules across) — None when segno is missing or the text too long."""
+    try:
+        import segno
+        from ..ui import component_thumbs as thumbs
+    except ImportError:
+        return None
+    try:
+        code = segno.make_qr(str(text), error="m", boost_error=False)
+    except (ValueError, segno.DataOverflowError):
+        return None
+    key = hashlib.sha1(str(text).encode("utf-8")).hexdigest()
+    path = os.path.join(thumbs.cache_dir(), "qr_{}.png".format(key))
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        code.save(path, kind="png", scale=8, border=4, dark="#000000", light="#ffffff")
+    return path, code.symbol_size(border=4)[0]
+
+
+QR_TEXT = "{project} · {map} · {code} · {description} · {sizes} · {material}"
+
+
 # ---------------------------------------------------------------- the tables
 
 def text_of(key, value):
@@ -1953,6 +1976,23 @@ def ficha_model(key, kept=None):
     return visual_models.get(key, kept)
 
 
+def set_map_model(doc, key, model):
+    """(0.721) A map's fichas' model as changed on its sheet (the model editor): kept with the map as its own — the
+    given model it came from untouched —, the fichas laid out again. Run inside a command: one undo step."""
+    from ..core.visual import models as vm
+    entry = state(doc)["maps"].get(key)
+    if entry is None:
+        raise KeyError(key)
+    spec = dict(entry.get("spec") or {})
+    model = vm.check(model)
+    spec["model"] = spec.get("model") or "proprio"
+    after = json.loads(json.dumps(state(doc)))
+    after["maps"][key]["model"] = dict(model, key=spec["model"], edited=True)
+    after["maps"][key]["spec"] = spec
+    write_state(doc, after, t("vis.undo.map"))
+    return make(doc, spec, key)
+
+
 def _model_view(view, own):
     """The view a model's box asks for, as the piece's category has it: a door's front from its design (0.715), a steel
     piece's from its shop drawing (0.717), its side left out then; None — not one it has."""
@@ -2075,6 +2115,9 @@ def model_drawing(doc, ref_text, title):
         cx, cy = x + (w - iw) / 2, y + (h - ih) / 2
         images.append((np.array((m(cx, cy + ih), m(cx + iw, cy + ih), m(cx + iw, cy), m(cx, cy))), path, 1.0))
 
+    def picture_at(path, x, y, side):                   # (a square one, its size known)
+        images.append((np.array((m(x, y + side), m(x + side, y + side), m(x + side, y), m(x, y))), path, 1.0))
+
     for b in model["blocks"]:
         x, y, w, h = b["box"][0] * aw, b["box"][1] * ah, b["box"][2] * aw, b["box"][3] * ah
         kind = b["kind"]
@@ -2105,6 +2148,12 @@ def model_drawing(doc, ref_text, title):
         elif kind == "image":
             if b.get("path") and os.path.isfile(b["path"]):
                 picture(b["path"], x, y, w, h)
+        elif kind == "qr":                              # (0.721) the piece's identification, read by a phone
+            parts = [vm.filled(p, values) for p in str(b.get("text") or QR_TEXT).split("·")]
+            made = qr_picture(" · ".join(p for p in parts if p))      # (the parts without a value left out)
+            if made is not None:
+                side = min(w, h)
+                picture_at(made[0], x + (w - side) / 2, y + (h - side) / 2, side)
         elif kind == "symbol":                          # (the code in a hexagon: its tag on the drawings)
             r = min(w, h) / 2 * 0.9
             cx, cy = x + w / 2, y + h / 2

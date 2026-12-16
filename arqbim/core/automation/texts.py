@@ -1032,7 +1032,7 @@ STRINGS = {
         "the BIM with the room: no need to choose it again."),
     "concept.ui.room.finish_none": ("— sem acabamentos —", "— no finishes —"),
     "concept.ui.room.finish_use": ("o da função do compartimento", "the room's use's"),
-    "concept.ui.room.finish_gone": ("Perfil «{key}» (já não existe)", "Profile «{key}» (not there any more)"),
+    "concept.ui.room.finish_gone": ("Perfil «{profile}» (já não existe)", "Profile «{profile}» (not there any more)"),
     "concept.ui.room.finish_floor": ("Pavimento", "Floor"),
     "concept.ui.room.finish_floor_tip": ("O pavimento do compartimento: o do perfil, ou outro.",
                                          "The room's floor: the profile's, or another."),
