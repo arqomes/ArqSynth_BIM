@@ -340,6 +340,16 @@ _MEP_INPUTS = {
                            "How many people. 0: the project's stays. -1: clears it.")},
     "marine": _mep_choice(("Exposição marítima", "Exposed to the sea"), {
         "yes": ("Sim", "Yes"), "no": ("Não", "No")})}
+_MEP_SIDES = {"up": ("Lado de cima da planta", "Top of the plan"), "down": ("Lado de baixo da planta", "Bottom of the plan"),
+              "left": ("Lado esquerdo da planta", "Left of the plan"),
+              "right": ("Lado direito da planta", "Right of the plan")}
+# (0.723) the networks: which, and the sides the architect says they come in and leave by
+_MEP_WATER = {
+    "what": {"type": "string", "enum": ["all", "water", "drains"], "default": "all", "title": ("Redes", "Networks"),
+             "labels": {"all": ("Águas e esgotos", "Water and drainage"), "water": ("Só águas", "Water only"),
+                        "drains": ("Só esgotos", "Drainage only")}},
+    "water_side": _mep_choice(("A água entra pelo", "The water comes in at the"), _MEP_SIDES),
+    "sewer_side": _mep_choice(("Os esgotos saem pelo", "The drains leave at the"), _MEP_SIDES)}
 _MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes", "Include the walls"),
               "help": ("Compara também com as paredes: roços nas divisórias e passagens nas paredes resistentes.",
                        "Compares with the walls too: chases in the partitions and passages through the load-bearing "
@@ -760,6 +770,41 @@ _FLOWS = (
       "bathroom with no fixtures, a kitchen with no sink, hot water nothing makes, rooms with no light or no "
       "window) and the place's data not said. A room with no equipment asks for no network. It changes nothing."),
      "mep", {}, [("necessidades", "doc.mep.needs", {})]),
+    ("gerar_aguas_esgotos", ("Gerar águas e esgotos", "Generate water and drainage"),
+     ("Faz as redes do edifício inteiro, com todos os pisos juntos, a partir das louças e dos equipamentos que já lá "
+      "estão: prumadas de esgoto comuns aos pisos, água fria desde o lado por onde entra até cada ambiente, água quente "
+      "a partir do aparelho que a produz, coletores enterrados com pendente até ao lado por onde saem, e cada louça "
+      "ligada. Os tubos seguem os corredores e as paredes e contornam os pilares. Sem dizer os lados, a rede começa numa "
+      "ponta aberta e as prumadas ficam sem coletor. Correr outra vez refaz sem duplicar; uma rede que trancou, moveu ou "
+      "completou à mão fica como está. É uma proposta de concepção: não calcula diâmetros e não fura nada.",
+      "Makes the networks of the whole building, every storey together, from the fixtures and equipment already there: "
+      "drainage stacks shared by the storeys, cold water from the side it comes in by to each room, hot water from what "
+      "makes it, buried collectors falling to the side they leave by, and every fixture joined. The pipes follow the "
+      "corridors and the walls and go round the columns. With the sides not said, the network starts at an open end and "
+      "the stacks have no collector. Running it again makes it again without doubling; a network you locked, moved or "
+      "completed by hand stays as it is. It is a conceptual proposal: no diameter is worked out and nothing is drilled."),
+     "mep", dict(_MEP_WATER),
+     [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in _MEP_WATER})]),
+    ("trancar_redes", ("Trancar as redes selecionadas", "Lock the selected networks"),
+     ("Selecione um tubo de uma rede gerada: a rede inteira fica trancada, e nem gerar outra vez nem «Tirar as redes "
+      "automáticas» lhe tocam. Os seus tubos não precisam de cadeado: ficam sempre.",
+      "Select a pipe of a generated network: the whole network is locked, and neither generating again nor «Remove the "
+      "automatic networks» touches it. Your own pipes need no lock: they always stay."),
+     "mep", {},
+     [("trancar_redes", "doc.mep.water.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True})]),
+    ("destrancar_redes", ("Destrancar as redes selecionadas", "Unlock the selected networks"),
+     ("Tira o cadeado às redes dos tubos selecionados: a automação volta a poder refazê-las ou tirá-las.",
+      "Takes the lock off the networks of the selected pipes: the automation can make them again or take them away."),
+     "mep", {},
+     [("destrancar_redes", "doc.mep.water.lock", {"elements": {"$context": "selection"}, "locked": False,
+                                                  "selected": True})]),
+    ("tirar_redes", ("Tirar as redes automáticas", "Remove the automatic networks"),
+     ("Tira as redes de águas e esgotos que a automação fez. As que trancou ou alterou à mão ficam; os seus tubos nunca "
+      "são tocados.",
+      "Takes away the water and drainage networks the automation made. Those you locked or changed by hand stay; your "
+      "pipes are never touched."),
+     "mep", {},
+     [("tirar_redes", "doc.mep.water.clear", {})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),
      ("Segue todas as redes ligação a ligação e diz o que está mal: água potável ligada a esgoto, água fria com "
       "quente, um aparelho metido na rede errada, esgotos que sobem ou sem pendente, pontas que se tocam mas não "

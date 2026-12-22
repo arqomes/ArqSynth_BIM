@@ -62,10 +62,11 @@ class BranchMixin:
                     best = (key_, g, point)
         return None if best is None else (best[1], best[2])
 
-    def connect_fixture(self, guid, lang="pt", changed=None, only=None):
+    def connect_fixture(self, guid, lang="pt", changed=None, only=None, split=None):
         """Each free outlet of the fixture `guid` with a system (drain, cold, hot) gets its branch to the network
         (see the module). changed: a list the pipes split by a tee are added to; only (0.148): a set of the pipes it
-        may join (the pieces a tee splits off them join it). Returns [(outlet's name, its system's key, the
+        may join (the pieces a tee splits off them join it); split (0.723): a dict told each piece split off -> the
+        pipe it was part of. Returns [(outlet's name, its system's key, the
         GlobalId of the pipe joined, or None: no network for it)]."""
         report = []
         storey = self.storey_of(guid)
@@ -91,6 +92,8 @@ class BranchMixin:
             self.set_system(made, key, lang)
             if only is not None and getattr(self, "_last_rest", None):
                 only.add(self._last_rest)              # (the piece its tee split off the main: still a main)
+            if split is not None and getattr(self, "_last_rest", None):
+                split[self._last_rest] = main
             report.append((port.Name, key, main))
         return report
 

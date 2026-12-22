@@ -12,9 +12,11 @@ CHOICES = {
     "sewer": ("public", "own", "existing"),             # the public sewer | a septic tank, a plant | one already there
     "power": ("single", "three"),                       # single-phase | three-phase
     "marine": ("yes", "no"),                            # exposed to the sea's salt
+    "water_side": ("up", "down", "left", "right"),      # (0.723) the side of the plan the water comes in by
+    "sewer_side": ("up", "down", "left", "right"),      # …and the one the drains leave by
 }
 OCCUPANTS_MOST = 5000
-DEFAULTS = {"water": UNKNOWN, "sewer": UNKNOWN, "power": UNKNOWN, "marine": UNKNOWN, "occupants": 0}
+DEFAULTS = dict({key: UNKNOWN for key in CHOICES}, occupants=0)
 
 
 def clean(values):

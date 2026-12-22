@@ -142,6 +142,7 @@ def _load():
     from . import techdoc_commands   # noqa: F401  (0.701: AutoDetails and AutoSpecification)
     from . import visual_commands    # noqa: F401  (0.713: AutoVisualSchedule)
     from . import mep_commands       # noqa: F401  (0.722: AutoMEP)
+    from . import mep_water_commands  # noqa: F401  (0.723: …its water and drainage)
 
 
 # ---------------------------------------------------------------- parameters

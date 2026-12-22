@@ -21,7 +21,8 @@ from arqbim.i18n import t  # noqa: E402
 from arqbim.model import automation, bim, commands, mep, water_calc  # noqa: E402
 from arqbim.model.document import Document  # noqa: E402
 
-KEYS = ("configurar_instalacoes", "analisar_necessidades", "verificar_conectividade", "verificar_incompatibilidades")
+KEYS = ("configurar_instalacoes", "analisar_necessidades", "gerar_aguas_esgotos", "trancar_redes", "destrancar_redes",
+        "tirar_redes", "verificar_conectividade", "verificar_incompatibilidades")
 
 
 def bathroom(piped=True):
@@ -254,7 +255,8 @@ class Automations(Base):
         doc, _fixtures = bathroom()
         for key in KEYS:
             made = automation.run(doc, native.get(key), {}, automation.context_of(doc))
-            self.assertEqual(made.state, "done", (key, getattr(made, "error", "")))
+            wanted = "failed" if key in ("trancar_redes", "destrancar_redes") else "done"      # (nothing is selected)
+            self.assertEqual(made.state, wanted, (key, getattr(made, "error", "")))
 
     def test_in_english(self):
         i18n.set_language("en")

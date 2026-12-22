@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.723.0 — 2026-12-22
+
+- **AutoMEP: gerar águas e esgotos do edifício inteiro**, com todos os pisos juntos, a partir das louças e dos
+  equipamentos que já lá estão.
+  - **Prumadas de esgoto** comuns aos pisos, no canto mais perto da sanita e junto à parede das louças, de
+    preferência onde os ramais não tenham de atravessar uma porta. Vão até ao pé enterrado e sobem acima da cobertura
+    para ventilar. Se passarem num ambiente que não servem, é dito qual.
+  - **Coletores enterrados** com 2 % de pendente, da prumada mais afastada até ao lado por onde os esgotos saem.
+  - **Água fria** desde o lado por onde entra até cada ambiente e aos pisos de cima; **água quente** a partir do
+    termoacumulador, esquentador ou bomba de calor que estiver no projeto. Cada louça fica ligada.
+  - Os tubos seguem os corredores e as paredes, contornam os pilares e as prumadas e evitam cruzar-se à mesma
+    altura.
+  - Os lados por onde a água entra e os esgotos saem são ditos por si, na automação ou em «Configurar instalações».
+    Sem isso, a rede começa numa ponta aberta e as prumadas ficam sem coletor: nada é inventado.
+- **Correr outra vez não duplica.** Uma rede que trancou, moveu ou completou à mão fica como está, e a parte nova
+  continua a partir dela. As louças que já têm um tubo seu no ambiente ligam a esse tubo.
+- **Trancar, destrancar e tirar as redes automáticas**, no mesmo grupo da aba Automação.
+- É uma proposta de concepção: os diâmetros só são calculados com «Dimensionar águas» e «Dimensionar esgotos», e nada
+  é furado.
+
 ## 0.722.0 — 2026-12-22
 
 - **AutoMEP — Instalações técnicas**, um grupo novo na aba Automação. Esta primeira versão lê e verifica; ainda não

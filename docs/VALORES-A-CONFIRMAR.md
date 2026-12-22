@@ -629,3 +629,22 @@ Valores de partida do programa para **propor** a lista de pormenores; nenhum é 
 | Escala de um pormenor | a do pormenor-modelo | a mais larga da lista nas fases iniciais, a mais fina na execução |
 | Contradição de espessura | diferença aceite entre o texto e a parede | 0,5 cm |
 | Versões guardadas | histórico de cada documento | 20 |
+
+## 21. AutoMEP — traçado das redes de água e esgotos (`arqbim/core/mep/plumbing.py`, `entries.py`, `routes.py`)
+
+Valores de partida do programa para **propor** o traçado; nenhum é de regulamento nem de cálculo.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Altura da água fria e da quente | tubos principais, do piso ao eixo (e pelo menos 45 cm abaixo do piso de cima) | 2,40 m e 2,50 m |
+| Afastamento da parede | eixo da água fria, da quente, e da prumada de esgoto às duas paredes do canto | 10 cm, 16 cm, 15 cm |
+| Prumada partilhada | até onde fica do compartimento; até onde fica da sanita | 60 cm; 6 m |
+| Prumada nova | quanto tem de aproximar para valer a pena | 2 m |
+| Vão que pára um ramal de esgoto | peitoril acima do piso | menos de 60 cm (portas e janelas até ao chão) |
+| Topo da prumada | acima do nível da cobertura | 50 cm |
+| Pé da prumada | abaixo do piso mais baixo, no ponto mais alto da rede enterrada | 50 cm |
+| Pendente dos coletores | todos os troços | 2 % |
+| Entrada da água | altura acima do piso térreo; saída do tubo para fora da parede | 60 cm; 50 cm |
+| Saída dos esgotos | para fora da parede | 1 m |
+| Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
+| Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |

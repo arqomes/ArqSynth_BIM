@@ -2227,8 +2227,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
 9. **Módulo AutoMEP — instalações técnicas** (em curso; pedido de 2026-12-22 em
    **docs/ARQSYNTH_AUTOMEP_PEDIDO.md**, plano por passos em **docs/ARQSYNTH_AUTOMEP.md**): ~~passo 1~~ (0.722.0: dados do
    local sem valores presumidos, necessidades por ambiente, grafo comum das redes, conectividade, incompatibilidades);
-   depois 2 redes de água e esgotos do edifício inteiro com prumadas partilhadas, 3 pré-dimensionar tudo, 4 elétrica e
-   iluminação pelo mobiliário, 5 Centro MEP, 6 a 11 no plano. Só «proposta conceptual»: o técnico responsável
+   ~~passo 2~~ (0.723.0: redes de água e esgotos do edifício inteiro com prumadas partilhadas, trancar, refazer, tirar);
+   depois 3 pré-dimensionar tudo, 4 elétrica e iluminação pelo mobiliário, 5 Centro MEP, 6 a 11 no plano. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo
 

@@ -257,7 +257,7 @@ class Texts(unittest.TestCase):
             self.assertIn("mep.clash." + code, STRINGS)
         for field, choices in cx.CHOICES.items():
             for value in choices:
-                self.assertIn("mep.{}.{}".format(field, value), STRINGS)
+                self.assertIn("mep.{}.{}".format("side" if field.endswith("_side") else field, value), STRINGS)
 
 
 if __name__ == "__main__":

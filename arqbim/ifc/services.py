@@ -343,6 +343,27 @@ class ServicesMixin:
                 best = (gap, g, q)
         return None if best is None else (best[1], best[2])
 
+    def split_segment(self, guid, at, lang="pt"):
+        """(0.723) A segment in two, `at` metres from its start, one going on from the other: the second's GlobalId. Its
+        system and what it was joined to at each end are kept."""
+        start, end, _z = self.segment_params(guid)
+        way = _unit(end - start)
+        ports = self.ports(guid)
+        after = self.connected(ports[1]) if len(ports) == 2 else None
+        if after is not None:
+            api.system.disconnect_port(self.file, port=ports[1])
+        self._set_length(guid, float(at))
+        rest = self._segment_like(guid, start + way * float(at), end, lang)
+        ports, others = self.ports(guid), self.ports(rest.GlobalId)
+        if len(ports) == 2:
+            self._connect(ports[1], others[0])
+        if after is not None:
+            self._connect(others[1], after)
+        system = self.system_of(guid)
+        if system is not None:
+            self.set_system([rest.GlobalId], system, lang)
+        return rest.GlobalId
+
     def add_tee(self, main, branch, lang="pt"):
         """(0.137) `branch` ends on `main`'s axis (or starts from it): `main` is split there and a tee put in —
         a piece in line with it and a stub along the branch —, the branch made shorter to meet it, all connected:

@@ -19,7 +19,13 @@ STRINGS = {
     "mep.unknown": ("por indicar", "not said"),
     "mep.field.water": ("Abastecimento de água", "Water supply"),
     "mep.field.pressure": ("Pressão da água à entrada", "Water pressure at the entry"),
+    "mep.field.water_side": ("Lado por onde a água entra", "Side the water comes in by"),
     "mep.field.sewer": ("Esgotos", "Drainage"),
+    "mep.field.sewer_side": ("Lado por onde os esgotos saem", "Side the drains leave by"),
+    "mep.side.up": ("lado de cima da planta", "top of the plan"),
+    "mep.side.down": ("lado de baixo da planta", "bottom of the plan"),
+    "mep.side.left": ("lado esquerdo da planta", "left of the plan"),
+    "mep.side.right": ("lado direito da planta", "right of the plan"),
     "mep.field.power": ("Alimentação elétrica", "Electrical supply"),
     "mep.field.occupants": ("Ocupantes", "Occupants"),
     "mep.field.marine": ("Exposição marítima", "Exposed to the sea"),
@@ -149,4 +155,79 @@ STRINGS = {
     "mep.clash.slab_passage": ("Lajes: abertura ou manga a prever ({n})",
                                "Slabs: an opening or a sleeve to foresee ({n})"),
     "mep.clash.partition": ("Divisórias: roço ou passagem ({n})", "Partitions: a chase or a passage ({n})"),
+    # (0.723) water and drainage of the whole building
+    "mep.cmd.water": ("Gerar águas e esgotos", "Generate water and drainage"),
+    "mep.cmd.lock": ("Trancar redes", "Lock networks"),
+    "mep.cmd.unlock": ("Destrancar redes", "Unlock networks"),
+    "mep.cmd.clear": ("Tirar as redes automáticas", "Remove the automatic networks"),
+    "mep.data.water": (": {joined} de {n} equipamento(s) ligados, {pipes} tubo(s).",
+                       ": {joined} of {n} piece(s) of equipment joined, {pipes} pipe(s)."),
+    "mep.data.water_would": (": ligaria {n} equipamento(s). Nada foi feito ainda.",
+                             ": it would join {n} piece(s) of equipment. Nothing was made yet."),
+    "mep.data.water_same": (": as redes já estão em dia, nada mudou.", ": the networks are up to date, nothing changed."),
+    "mep.data.water_nothing": (": não há louças nem equipamentos por ligar, nada a gerar.",
+                               ": no fixture or equipment is left to join, nothing to generate."),
+    "mep.data.water_outside": (": as {n} louças e equipamentos por ligar não estão em nenhum ambiente. Ponha primeiro os "
+                               "ambientes.",
+                               ": the {n} fixtures and pieces of equipment to join are in no room. Place the rooms first."),
+    "mep.water.no_building": ("Ainda não há paredes no projeto: desenhe os ambientes e ponha as louças primeiro.",
+                              "The project has no walls yet: draw the rooms and place the fixtures first."),
+    "mep.water.laid": ("Rede proposta:", "Proposed network:"),
+    "mep.water.stack": ("Prumada {n} ({system}): {rooms}", "Stack {n} ({system}): {rooms}"),
+    "mep.water.through": ("passa num canto de {rooms}: prever uma courette", "goes through a corner of {rooms}: a duct "
+                                                                               "to foresee"),
+    "mep.water.length": ("{system}: {m} m, sem contar os ramais das louças", "{system}: {m} m, the fixtures' own "
+                                                                              "branches not counted"),
+    "mep.water.entry": ("A água entra pelo {side}. O sítio certo é proposto: confirme-o com a entidade gestora.",
+                        "The water comes in at the {side}. The exact place is proposed: check it with the water "
+                        "company."),
+    "mep.water.discharge": ("Os esgotos saem pelo {side}, a {z} m abaixo do piso mais baixo, com {slope} % de "
+                            "pendente. Confirme a cota do ponto de ligação.",
+                            "The drains leave at the {side}, {z} m under the lowest floor, falling {slope} %. Check the "
+                            "level of the point they are joined to."),
+    "mep.water.note.no_entry": ("Falta dizer por que lado entra a água: a rede começa numa ponta aberta.",
+                                "The side the water comes in by was not said: the network starts at an open end."),
+    "mep.water.note.no_discharge": ("Falta dizer por que lado saem os esgotos: as prumadas ficam sem coletor.",
+                                    "The side the drains leave by was not said: the stacks have no collector."),
+    "mep.water.note.no_heater": ("Água quente não gerada: não há termoacumulador, esquentador nem bomba de calor no "
+                                 "projeto.",
+                                 "No hot water made: the project has no storage heater, gas heater or heat pump."),
+    "mep.water.note.no_line": ("Sem parede com comprimento para os tubos ({system}): {rooms}",
+                               "No wall long enough for the pipes ({system}): {rooms}"),
+    "mep.water.note.no_way": ("Sem caminho livre para {system}: {rooms}", "No free way for {system}: {rooms}"),
+    "mep.water.note.no_collector": ("Prumada {n} sem caminho para a descarga", "Stack {n} has no way to the discharge"),
+    "mep.water.outside": ("Fora de qualquer ambiente, por ligar: {names}", "In no room, not joined: {names}"),
+    "mep.water.unjoined": ("Ficaram por ligar: {names}", "Left not joined: {names}"),
+    "mep.water.loose": ("{n} tubo(s) sem espaço para a derivação: ligar à mão",
+                        "{n} pipe(s) with no room for the tee: to join by hand"),
+    "mep.water.theirs": ("{n} equipamento(s) com um tubo seu no ambiente: ligam a esse tubo.",
+                         "{n} piece(s) of equipment with a pipe of yours in the room: joined to it."),
+    "mep.water.drains": ("esgotos", "drainage"),
+    "mep.water.apart": ("Já há tubos no projeto ({system}) e a rede nova não fica ligada a eles: confirme se quer as duas.",
+                        "There are pipes already ({system}) and the new network is not joined to them: check whether you "
+                        "want both."),
+    "mep.water.note.no_link": ("O aparelho que produz a água quente já está numa rede sem um tubo à altura corrente: ligue "
+                               "à mão {rooms}",
+                               "What makes the hot water is on a network with no pipe at the usual height: join by hand "
+                               "{rooms}"),
+    "mep.water.locked": ("{n} rede(s) trancada(s): ficam como estão.", "{n} locked network(s): left as they are."),
+    "mep.water.by_hand": ("{n} rede(s) que alterou à mão: ficam como estão.",
+                          "{n} network(s) you changed by hand: left as they are."),
+    "mep.water.old": ("Há tubos de «Propor águas e esgotos», feitos piso a piso: contam como seus. Para gerar o "
+                      "edifício inteiro de novo, tire primeiro essa proposta.",
+                      "There are pipes from «Propose water and drainage», made storey by storey: they count as yours. To "
+                      "generate the whole building anew, remove that proposal first."),
+    "mep.water.not_sized": ("Proposta de concepção: os diâmetros são os correntes do programa, não foram calculados. A "
+                            "seguir use «Dimensionar águas» e «Dimensionar esgotos».",
+                            "A conceptual proposal: the diameters are the program's usual ones, not worked out. Use «Size "
+                            "the water pipes» and «Size the drains» next."),
+    "mep.water.lock_need": ("Selecione um tubo de uma rede gerada pelo AutoMEP.",
+                            "Select a pipe of a network AutoMEP generated."),
+    "mep.data.locked": (": {n} rede(s) trancada(s), inteira(s).", ": {n} network(s) locked, whole."),
+    "mep.data.unlocked": (": {n} rede(s) destrancada(s).", ": {n} network(s) unlocked."),
+    "mep.data.lock_same": (": {n} rede(s), nada mudou.", ": {n} network(s), nothing changed."),
+    "mep.data.cleared": (": {n} peça(s) tiradas.", ": {n} piece(s) taken away."),
+    "mep.data.cleared_none": (": não há redes automáticas para tirar.", ": there are no automatic networks to remove."),
+    "mep.water.kept": ("{n} rede(s) trancada(s) ou alterada(s) à mão ficaram.",
+                       "{n} network(s) locked or changed by hand were left."),
 }

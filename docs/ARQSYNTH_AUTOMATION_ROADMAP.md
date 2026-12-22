@@ -197,7 +197,7 @@ de origem estão **por confirmar** com o dono (docs/VALORES-A-CONFIRMAR.md §16)
 |---|---|---|---|
 | AutoConcepção | `concept.regularise`, `concept.validate`, `concept.generate` (já existiam) | Regularizar e gerar BIM | 1 |
 | AutoModelação | `bim.walls.create` (já existia) | — | — |
-| **AutoMEP — Instalações técnicas** (0.722) | `doc.mep.configure`, `doc.mep.needs`, `doc.mep.connectivity`, `doc.mep.clashes` | Configurar instalações; Analisar necessidades técnicas; Verificar conectividade; Verificar incompatibilidades | módulo próprio — `docs/ARQSYNTH_AUTOMEP.md` |
+| **AutoMEP — Instalações técnicas** (0.722–0.723) | `doc.mep.configure`, `doc.mep.needs`, `doc.mep.water.generate`, `doc.mep.water.lock`, `doc.mep.water.clear`, `doc.mep.connectivity`, `doc.mep.clashes` | Configurar instalações; Analisar necessidades técnicas; Gerar águas e esgotos; Trancar e Destrancar as redes selecionadas; Tirar as redes automáticas; Verificar conectividade; Verificar incompatibilidades | módulo próprio — `docs/ARQSYNTH_AUTOMEP.md` |
 | **AutoFurnishing** (0.677) | `doc.furnish.rooms`, `doc.furnish.check`, `doc.furnish.clear` | Mobilar os compartimentos; Verificar circulação e colisões; Tirar o mobiliário automático | módulo próprio — `docs/ARQSYNTH_AUTOFURNISHING.md` |
 | **AutoFinishing** (0.684) | `doc.finish.rooms`, `doc.finish.check`, `doc.finish.quantities`, `doc.finish.clear`, `doc.finish.lock` | Aplicar acabamentos; Atualizar os acabamentos; Verificar os acabamentos; Quantidades dos acabamentos; Tirar os acabamentos automáticos; Trancar / Destrancar os acabamentos selecionados | módulo próprio — `docs/ARQSYNTH_AUTOFINISHING.md` |
 | **Documentação Técnica — AutoDetails** (0.701–0.702) | `doc.details.junctions`, `doc.details.analyse`, `doc.details.register`, `doc.details.draw`, `doc.details.choose`, `doc.details.index` | Detetar encontros construtivos; Analisar necessidades de pormenorização; Gerar a lista de pormenores; Desenhar pormenores; Retirar / Repor na lista os pormenores da seleção; Gerar índice de pormenores | módulo próprio — `docs/ARQSYNTH_AUTODETAILS_AUTOSPEC.md` |
@@ -487,7 +487,7 @@ fases e limitações: **docs/ARQSYNTH_AUTOSTRUCTURE.md**.
 O que acrescentou ao motor: o grupo «structure» em `flow.CATEGORIES`; `structure_words` / `structure_lines` no
 painel. Nada foi mudado no motor.
 
-### Módulo AutoMEP — Instalações técnicas — **Em desenvolvimento** (0.722.0)
+### Módulo AutoMEP — Instalações técnicas — **Em desenvolvimento** (0.722.0–0.723.0)
 
 Pedido «AutoMEP — Motor de concepção, geração, dimensionamento e compatibilização automática das instalações
 técnicas» (2026-12-22, palavra por palavra em `docs/ARQSYNTH_AUTOMEP_PEDIDO.md`). Sem motor próprio, sem geometria
@@ -498,7 +498,7 @@ detector de colisões e os cálculos que já existiam. Plano por passos, regras 
 | Passo | Estado |
 |---|---|
 | 1 Dados do local, necessidades por ambiente, grafo comum das redes, conectividade, incompatibilidades | **Testada (0.722.0)** |
-| 2 Prumadas partilhadas e redes de água e esgotos do edifício inteiro | Planeada |
+| 2 Prumadas partilhadas e redes de água e esgotos do edifício inteiro | **Testada (0.723.0)** |
 | 3 Pré-dimensionar tudo num botão, estados por rede | Planeada |
 | 4 Instalações elétricas e iluminação pelo mobiliário e pelos equipamentos | Planeada |
 | 5 Centro MEP · 6 Atualização parcial · 7 Alternativas · 8 Reservatórios e bombagem · 9 Ventilação e caixas · 10 Folhas · 11 Outros sistemas | Planeadas |
@@ -564,6 +564,7 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | A38 | AutoMEP: o grupo chama-se «AutoMEP — Instalações técnicas» | **Por confirmar com o dono** |
 | A39 | AutoMEP: os perfis de concepção do pedido §5 (economia, manutenção…) só aparecem quando mudarem o resultado | **Por confirmar com o dono** |
 | A40 | AutoMEP: um tubo vertical por uma laje é uma passagem a prever (nota); numa viga ou num pilar é erro | **Por confirmar com o dono** |
+| A41–A45 | AutoMEP, geração das redes: alturas e afastamentos, prumadas partilhadas, topo da prumada, lado da entrada e da saída, redes alteradas à mão (`docs/ARQSYNTH_AUTOMEP.md` §11) | **Por confirmar com o dono** |
 | A31 | AutoSpecification: o programa não escreve os objetivos, a organização arquitetónica, as estratégias ambientais nem as considerações finais — deixa a indicação «A escrever pelo projetista»; o que o modelo não sabe fica «por definir»; o texto de origem é genérico, por rever | A confirmar |
 | A30 | AutoSpecification: o estado (fase, perfil, registo de pormenores, documentos, versões emitidas) fica no projeto (no edifício do IFC); o ficheiro do arquiteto `conhecimento_construtivo.json` fica na pasta da suite, para todos os projetos | A confirmar |
 | A29 | AutoDetails: profundidade por fase (estudo prévio só composições; anteprojeto e licenciamento os encontros críticos; execução, fabrico e manutenção todos) e por perfil (económica −1) | **Por confirmar com o dono** (VALORES-A-CONFIRMAR §20) |
