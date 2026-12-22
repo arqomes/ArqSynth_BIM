@@ -768,6 +768,14 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.about_area = _Described(self.about)
         self.about_area.setObjectName("automation_about")
         column.addWidget(self.about_area)
+        self.center_button = QtWidgets.QPushButton(t("mep.ce.open"))       # (0.726: with AutoMEP's automations)
+        self.center_button.setObjectName("automation_mep_center")
+        self.center_button.setToolTip(t("mep.ce.tip.open"))
+        self.center_button.setMinimumWidth(40)
+        self.center_button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+        self.center_button.clicked.connect(lambda _on=False: self.show_mep_center())
+        self.center_button.setVisible(False)
+        column.addWidget(self.center_button)
         self.steps_label = QtWidgets.QLabel()
         self.steps_label.setWordWrap(True)
         column.addWidget(self.steps_label)
@@ -984,6 +992,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         while self.inputs.rowCount():
             self.inputs.removeRow(0)
         one = flow is not None
+        self.center_button.setVisible(one and flow.category == "mep")
         for w in (self.about_area, self.steps_label, self.inputs_area, self.where):
             w.setVisible(one)
         if self._alt is not None and self._alt[0] != key:   # (0.681: the arrows are of the automation that ran)
@@ -1030,6 +1039,11 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.act_export.setEnabled(True)
         self.act_rename.setEnabled(not flow.native)
         self.act_delete.setEnabled(not flow.native)
+
+    def show_mep_center(self):
+        """(0.726) AutoMEP's panel, at the foot of the window (ui/mep_center.py)."""
+        from . import mep_center
+        return mep_center.show(self.parent())
 
     def _show_where(self):
         ctx = self.context() or {}

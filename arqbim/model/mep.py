@@ -232,10 +232,26 @@ def _equipment(doc, o, e, read):
                         electric and ifc.circuit_of(o.id) is not None)
 
 
-def needs(doc):
-    """What the building asks of its installations: Needs."""
+def room_finder(doc, facts=None):
+    """(storey, x, y) -> the room there (the smallest that holds the place), or None. (0.726: needs' own, for all)"""
     from shapely.geometry import Point, Polygon
     from shapely.prepared import prep
+    from ..verify import reader
+    plans = {}
+    for guid, info in (facts or reader.read(doc)).infos.items():
+        poly = Polygon(info["outline"], info["holes"])
+        poly = poly if poly.is_valid else poly.buffer(0)
+        plans.setdefault(info["storey"], []).append((poly.area, guid, prep(poly.buffer(0.02))))
+
+    def at(storey, x, y):
+        here = Point(float(x), float(y))
+        holding = [(area, g) for area, g, plan in plans.get(storey, ()) if plan.contains(here)]
+        return min(holding)[1] if holding else None
+    return at
+
+
+def needs(doc):
+    """What the building asks of its installations: Needs."""
     from ..verify import reader
     from . import program_rules
     facts, read, out = reader.read(doc), graph(doc), Needs()
@@ -245,11 +261,8 @@ def needs(doc):
         for one, other in (sides, sides[::-1]):
             if one in facts.rooms and (other is None or getattr(facts.rooms.get(other), "external", False)):
                 windows[one] = windows.get(one, 0) + 1
-    plans = {}
+    room_at = room_finder(doc, facts)
     for guid, info in facts.infos.items():
-        poly = Polygon(info["outline"], info["holes"])
-        poly = poly if poly.is_valid else poly.buffer(0)
-        plans.setdefault(info["storey"], []).append((poly.area, guid, prep(poly.buffer(0.02))))
         name = " ".join(x for x in (info.get("number") or "", info.get("name") or "") if x) or "?"
         out.rooms[guid] = nd.Room(guid, name, uses.get(guid, "outro"), info["storey"], float(info["area"]),
                                   bool(info.get("external")), windows.get(guid, 0))
@@ -268,9 +281,7 @@ def needs(doc):
         box = o.mesh.bounds() if getattr(o, "mesh", None) is not None else None
         if box is not None:
             middle = (np.asarray(box[0], float) + np.asarray(box[1], float)) / 2.0
-            here = Point(float(middle[0]), float(middle[1]))
-            holding = [(area, g) for area, g, plan in plans.get(o.storey, ()) if plan.contains(here)]
-            found.room = min(holding)[1] if holding else None
+            found.room = room_at(o.storey, middle[0], middle[1])
         out.equipment.append(found)
     rooms = list(out.rooms.values())
     out.rows = nd.rows(rooms, out.equipment)

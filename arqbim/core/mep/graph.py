@@ -121,21 +121,30 @@ def _discharge(nodes, net):
     return min(net.free, key=lambda e: (_z(nodes[e[0]].ports[e[1]]), e))
 
 
-def _falls(nodes, net, start):
-    """[(segment id, the height of its end towards the discharge, that of the other, its run in plan)] of a drain that
-    is a tree, followed up from its discharge."""
+def ways(nodes, start):
+    """[(segment id, the index of its port towards `start`)] of a network that is a tree, followed from `start` (a member,
+    its port's index): (0.726) the way its water goes, from an entry, or against it, from a discharge."""
     out, seen, stack = [], {start[0]}, [start]
     while stack:
-        g, down = stack.pop()
+        g, near = stack.pop()
         node = nodes[g]
         if node.kind == "segment" and len(node.ports) == 2:
-            a, b = node.ports[down], node.ports[1 - down]
-            out.append((g, _z(a), _z(b), math.dist(a.at[:2], b.at[:2])))
+            out.append((g, near))
         for k, port in enumerate(node.ports):
-            other = nodes.get(port.to[0]) if port.to and k != down else None
+            other = nodes.get(port.to[0]) if port.to and k != near else None
             if other is not None and other.kind != "equipment" and other.id not in seen:
                 seen.add(other.id)
                 stack.append((other.id, port.to[1]))
+    return out
+
+
+def _falls(nodes, net, start):
+    """[(segment id, the height of its end towards the discharge, that of the other, its run in plan)] of a drain that
+    is a tree, followed up from its discharge."""
+    out = []
+    for g, down in ways(nodes, start):
+        a, b = nodes[g].ports[down], nodes[g].ports[1 - down]
+        out.append((g, _z(a), _z(b), math.dist(a.at[:2], b.at[:2])))
     return out
 
 

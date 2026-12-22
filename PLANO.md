@@ -2230,6 +2230,7 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 2~~ (0.723.0: redes de água e esgotos do edifício inteiro com prumadas partilhadas, trancar, refazer, tirar);
    ~~passo 3~~ (0.724.0: pré-dimensionar todas as redes de uma vez, estado de cada rede, chuva do local);
    ~~passo 4~~ (0.725.0: tomadas, interruptores, luzes, quadros e circuitos do edifício inteiro, estado da eletricidade);
+   ~~passo 5~~ (0.726.0: painel «Centro MEP», com isolar, ocultar, transparente e mapas dos resultados na vista);
    depois 5 Centro MEP, 6 a 11 no plano. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo

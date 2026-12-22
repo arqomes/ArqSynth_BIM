@@ -66,6 +66,7 @@ bombagem, reservatórios, solar.
 | `HydraulicCalculationEngine`, `StormwaterEngine` (num só comando) | `model/mep_size.py` sobre `model/water_calc.py`, `drain_calc.py`, `hot_water.py`, `rain_calc.py`, que já existiam | **Testada (0.724)** |
 | `MEPValidationEngine` (estados) | `core/mep/states.py` | **Testada (0.724)** |
 | `ElectricalLayoutEngine`, `LightingLayoutEngine` | `core/mep/electrical.py`, `model/mep_electric.py` | **Testada (0.725)** |
+| `MEPCenterPanel` | `model/mep_center.py`, `ui/mep_center.py` | **Testada (0.726)** |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
@@ -285,6 +286,51 @@ gerar só tomadas ou só luzes sem tocar nas outras.
 **O estado nunca é «dimensionada».** Diz-se sempre o que falta verificar e que a aprovação cabe ao técnico responsável. Não há
 valor presumido de resistência de terra.
 
+## 7-D. Centro MEP (0.726)
+
+Um painel no fundo da janela, ao lado do Verificador, com tudo o que as instalações são. Abre-se na aba Automação: escolhe-se
+uma automação do grupo AutoMEP e carrega-se em «Abrir o Centro MEP». Não calcula nada de seu e não altera o projecto: lê as
+ligações (`model/mep.py`), os estados (`model/mep_size.py`), os circuitos (`model/mep_electric.py`) e as colisões
+(`model/clashes.py`).
+
+| O que o pedido §53 quer ver | Onde está |
+|---|---|
+| Redes existentes, trajectos gerados, comprimentos | Secção «Redes»: cada rede com o traçado, as ligações, os diâmetros e as peças |
+| Equipamentos ligados e por ligar | O número em cada rede; secção «Por ligar», com o que falta a cada um |
+| Quadros e circuitos | Secção «Quadros e circuitos» |
+| Conflitos | Secção «Conflitos», pelo que cada um pede |
+| Verificações pendentes | Secção própria: dados por indicar, o que o programa não calcula, paredes por comparar |
+| Resultados de cálculo | Linhas de cada rede e de cada circuito; mapas na vista |
+| Custos | Dito como pendente: o projecto não tem preços de tubos, cabos nem equipamentos |
+| Estado de desenvolvimento | Coluna «Estado», nunca «aprovado» |
+
+**Ver por** redes e circuitos, disciplina, tipo de rede, piso, compartimento, circuito, diâmetro, material ou estado. Um
+elemento que serve dois sistemas aparece nos dois.
+
+**Na vista.** Um clique numa linha escolhe os seus elementos; dois cliques levam lá (numa planta, muda de piso se for preciso).
+«Isolar», «Ocultar» e «Transparente» actuam sobre o que está escolhido. Sem nada escolhido, «Transparente» deixa ver as
+instalações através do edifício. «Mostrar tudo» desfaz os três. Fechar o painel também.
+
+**Mapas** (caixa «Na vista»): estado do cálculo, o que está ligado a quê, por ligar, sentido da água, caudais, pressões,
+pendentes, quedas de tensão, cargas, conflitos.
+
+| Mapa | De onde vem | Quando não aparece |
+|---|---|---|
+| Sentido da água, caudais | `water_calc`, `drain_calc` | Rede que não se consegue seguir: é dito quantas |
+| Pressões | `water_calc.pressures` | Sem a pressão à entrada, ou com a rede por dimensionar |
+| Pendentes | `drain_calc` (troços deitados) | Sem esgotos |
+| Quedas de tensão | `mep_electric.report` | Sem a alimentação eléctrica indicada |
+| Cargas | Potências dos circuitos, sem simultaneidade | Sem circuitos |
+| Conflitos | `model/clashes.py` | Nunca diz «sem conflitos» sobre as paredes, que não foram comparadas |
+
+Num mapa que não pode aparecer, o painel diz porquê e a vista fica como estava. Os números escrevem-se só onde cabem. Nos
+cortes e alçados há só as cores: as linhas ver-se-iam através das paredes. Só têm marcas os elementos que a vista mostra.
+
+**Actualizar.** Depois de uma alteração, o painel volta a ler o projecto se a última leitura demorou menos de 1,2 s. Num projecto
+maior, retira o mapa e pede para carregar em «Atualizar».
+
+O comando `doc.mep.overview` dá a mesma lista por texto.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -302,7 +348,8 @@ valor presumido de resistência de terra.
 | Estado da eletricidade | `doc.mep.electric.state` (só leitura) | **Testada (0.725)** |
 | Trancar · Destrancar pontos elétricos | `doc.mep.electric.lock` | **Testada (0.725)** |
 | Tirar a eletricidade automática | `doc.mep.electric.clear` | **Testada (0.725)** |
-| Os outros comandos do pedido §4 | — | Passos 5 em diante |
+| Botão «Abrir o Centro MEP» (com qualquer automação do grupo) | painel; `doc.mep.overview` (só leitura) | **Testada (0.726)** |
+| Os outros comandos do pedido §4 | — | Passos 6 em diante |
 
 ## 9. Os passos
 
@@ -312,7 +359,7 @@ valor presumido de resistência de terra.
 | ~~2~~ | 0.723 (feito) | Prumadas partilhadas entre pisos e geração das redes de água e esgotos do edifício inteiro, da entrada às louças e das louças à descarga; pendentes; regenerar, trancar, tirar | §11–14, §19, §20, §49 |
 | ~~3~~ | 0.724 (feito) | Pré-dimensionar tudo num botão (água, água quente, esgotos, pluviais) com os dados em falta ditos; estados por rede | §15, §18, §23, §52 |
 | ~~4~~ | 0.725 (feito) | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
-| 5 | 0.726 | Painel «Centro MEP»: redes, por ligar, conflitos, estado, ver por sistema e por piso | §53 |
+| ~~5~~ | 0.726 (feito) | Painel «Centro MEP»: redes, circuitos, por ligar, conflitos, pendentes; isolar, ocultar, transparente; mapas dos resultados | §53 |
 | 6 | — | Actualizar só o que mudou quando uma louça ou uma parede muda | §43 |
 | 7 | — | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos; custo só com preços do projecto) | §5, §45, §46 |
 | 8 | — | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
@@ -320,7 +367,7 @@ valor presumido de resistência de terra.
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.725)
+## 10. Limitações conhecidas (0.726)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -358,6 +405,13 @@ valor presumido de resistência de terra.
   grafo próprio.
 - «Tubos um sobre o outro» só vê tubos rectos; condutas rectangulares são comparadas pelo eixo.
 - A posição de um equipamento num compartimento é a do seu centro em planta.
+- **Centro MEP:** a leitura leva cerca de 0,5 s numa moradia e 4 a 5 s num prédio de 20 habitações. «Por ligar» de um circuito
+  mostra o pior estado dos seus elementos (uma unidade de ar condicionado com circuito, mas sem os tubos do refrigerante,
+  conta como por ligar).
+- **Mover uma louça já ligada deixa os tubos no sítio antigo, e o programa ainda a dá como ligada** (medido a 2026-12-22, vem da
+  0.722). Até ao passo 6, corra outra vez «Gerar águas e esgotos» depois de mover louças.
+- Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas (passo 10).
+- Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
 
 ## 11. Decisões a confirmar com o dono
 
@@ -388,3 +442,7 @@ valor presumido de resistência de terra.
 | A59 | Uma tomada apagada não volta, nem outra ao lado dela | O arquitecto decidiu |
 | A60 | As luzes do teto passam a ver-se em todas as plantas, com símbolo | Os interruptores e tomadas já se viam; esconde-se pela categoria Luminárias |
 | A61 | «Circulação comum» é parte comum do prédio, também no Verificador | Separa as habitações umas das outras |
+| A62 | O Centro MEP abre-se por um botão na aba Automação e fica no fundo da janela, entre as colunas laterais | O pedido: painel permanente, sem aplicação à parte; a lista precisa de largura |
+| A63 | Isolar, ocultar, transparente e mapas são só do momento; fechar o painel repõe a vista | «Representações temporárias», no pedido |
+| A64 | Um mapa sem o seu cálculo não aparece, e o painel diz o que falta | O pedido §53 |
+| A65 | As cores dos mapas: verde dentro dos limites, laranja a rever, vermelho fora ou por ligar | Leitura imediata, com a legenda escrita |

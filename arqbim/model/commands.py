@@ -144,7 +144,7 @@ def _load():
     from . import mep_commands       # noqa: F401  (0.722: AutoMEP)
     from . import mep_water_commands  # noqa: F401  (0.723: …its water and drainage)
     from . import mep_size_commands  # noqa: F401  (0.724: …their sizing and state)
-    from . import mep_electric_commands  # noqa: F401  (0.725: …its electricity and lighting)
+    from . import mep_electric_commands, mep_center  # noqa: F401  (0.725: …its electricity and lighting)
 
 
 # ---------------------------------------------------------------- parameters

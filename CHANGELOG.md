@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.726.0 — 2026-12-22
+
+- **AutoMEP: Centro MEP.** Um painel novo mostra, numa só lista, todas as redes e circuitos do projeto: equipamentos ligados
+  e por ligar, comprimentos, resultados do cálculo, conflitos e o que falta verificar. Abre-se na aba Automação: escolha uma
+  automação do grupo «AutoMEP — Instalações técnicas» e carregue em «Abrir o Centro MEP».
+  - **Ver por** redes, disciplina, tipo de rede, piso, compartimento, circuito, diâmetro, material ou estado.
+  - Um clique numa linha escolhe os elementos na vista; dois cliques levam lá.
+  - **Isolar, Ocultar e Transparente.** Sem nada escolhido, «Transparente» deixa ver as instalações através do edifício.
+    «Mostrar tudo» repõe a vista; fechar o painel também.
+  - **Mapas na vista:** estado do cálculo, o que está ligado a quê, equipamentos por ligar, sentido da água, caudais, pressões,
+    pendentes, quedas de tensão, cargas e conflitos, com legenda e números junto dos tubos.
+  - Um mapa só aparece quando o seu cálculo foi feito. Senão, o painel diz o que falta indicar ou correr.
+  - Os custos aparecem como pendentes: o projeto não tem preços de tubos, cabos nem equipamentos.
+  - Depois de uma alteração, a lista atualiza-se sozinha; num projeto grande, pede para carregar em «Atualizar».
+
 ## 0.725.0 — 2026-12-22
 
 - **AutoMEP: gerar eletricidade e luz do edifício inteiro.** Uma automação nova põe tomadas, interruptores, luzes, quadros e
