@@ -1103,3 +1103,5 @@ from ..visual.texts import STRINGS as _VISUAL_STRINGS  # noqa: E402  (0.713: Aut
 STRINGS.update(_VISUAL_STRINGS)
 from ..mep.texts import STRINGS as _MEP_STRINGS  # noqa: E402  (0.722: AutoMEP)
 STRINGS.update(_MEP_STRINGS)
+from ..coordination.texts import STRINGS as _COORDINATION_STRINGS  # noqa: E402  (0.727: AutoCoordination)
+STRINGS.update(_COORDINATION_STRINGS)

@@ -685,3 +685,11 @@ pontos por circuito, os disjuntores, as secções e o limite da queda de tensão
 
 O comprimento previsto de um circuito, sem tubos desenhados, vai de ponto em ponto pelo mais próximo: sobe a 2,75 m do piso,
 segue as direcções do edifício e desce. É sempre igual ou maior do que a direito.
+
+## 24. AutoCoordination — o que conta como desatualizado (`arqbim/model/dims_now.py`, `arqbim/model/coordination.py`)
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Diferença entre duas medidas | uma cota automática ainda mostra o modelo | 2 mm |
+| Linhas de um tipo ditas uma a uma | o resto fica numa linha só | 12 |
+| Casos de mobiliário ditos por compartimento | o resto é contado | 3 |

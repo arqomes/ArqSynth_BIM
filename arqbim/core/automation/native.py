@@ -1219,6 +1219,23 @@ _FLOWS = (
       "elevations and one of sections. A sheet already there with the same name is not made again."),
      "sheets", {},
      [("folhas", "doc.sheets.by_storey", _SHEETS)]),
+    # (0.727) AutoCoordination
+    ("o_que_esta_desatualizado", ("O que está desatualizado", "What is out of date"),
+     ("Uma só lista do que já não corresponde ao modelo: acabamentos, mobiliário, estrutura, águas e esgotos, "
+      "eletricidade, cotas, pormenores, memórias, mapas visuais e folhas. Cada linha diz onde está e com que automação se "
+      "resolve. Não inclui o Verificador nem a janela de colisões. Não muda nada.",
+      "One list of what no longer matches the model: finishes, furniture, structure, water and drainage, electricity, "
+      "dimensions, details, reports, visual maps and sheets. Each line says where it is and which automation solves it. "
+      "The Verifier and the clash window are not in it. It changes nothing."),
+     "coordination", {}, [("lista", "doc.coord.pending", {})]),
+    ("atualizar_o_seguro", ("Atualizar o que é seguro", "Update what is safe"),
+     ("Refaz, num só passo de desfazer, os acabamentos dos compartimentos já acabados, as cotas automáticas, a lista de "
+      "pormenores e os mapas visuais por emitir. Não mexe no mobiliário, na estrutura nem nas redes, nem no que está "
+      "trancado, posto à mão, aprovado ou emitido: isso fica dito para decidir.",
+      "Makes again, in one undo step, the finishes of the rooms already finished, the automatic dimensions, the list of "
+      "details and the visual maps not issued. It leaves the furniture, the structure and the networks alone, and what is "
+      "locked, placed by hand, approved or issued: that is told, for you to decide."),
+     "coordination", {}, [("atualizar", "doc.coord.update", {})]),
     ("verificar", ("Verificar o projeto", "Check the project"),
      ("Conta o que o modelo tem e corre o Verificador com as regras ativas no projeto. Não altera nada.",
       "Counts what the model has and runs the Verifier with the rules active in the project. It changes nothing."),

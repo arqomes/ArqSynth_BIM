@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.727.0 — 2026-12-22
+
+- **AutoCoordination, primeiro passo: «O que está desatualizado».** Uma automação nova junta numa só lista o que já não
+  corresponde ao modelo: acabamentos, mobiliário, estrutura, águas e esgotos, eletricidade, cotas, pormenores, memórias e
+  caderno de encargos, mapas visuais e folhas. Cada linha diz onde está e com que automação se resolve. Não muda nada.
+  - Vem por ordem: conflitos, o que tem de rever, o que se atualiza em segurança, o que não se conseguiu verificar e o que
+    está em dia. O que não foi lido nunca é dado como estando em dia.
+- **«Atualizar o que é seguro».** Refaz de uma vez os acabamentos dos compartimentos já acabados, as cotas automáticas, a
+  lista de pormenores e os mapas visuais por emitir. Um Ctrl+Z desfaz tudo. Não mexe no mobiliário, na estrutura nem nas
+  redes, nem no que está trancado, posto à mão, aprovado ou emitido: isso fica dito.
+- **As cotas automáticas sabem se ainda mostram o modelo.** O projeto guarda como foram pedidas. Uma linha arrastada continua
+  em dia; uma linha apagada por si não volta sozinha. As de versões anteriores que o programa não reconheça são ditas por
+  verificar, até as refazer uma vez.
+- **Cotar por dentro outra vez, depois de mover uma parede**, já não perde os ajustes que tinha feito à mão nas cotas desse
+  compartimento.
+- **Corrigido:** num projeto com um desenho livre em 3D, a estrutura automática, a lista de pormenores e as memórias davam
+  erro.
+- **Corrigido (defeito da 0.725):** num projeto com ambientes e um desenho livre em 3D, abrir uma planta dava erro.
+- **Mapas visuais mais rápidos:** o contorno de uma peça que não mudou já não é calculado outra vez.
+
 ## 0.725.0 — 2026-12-22
 
 - **AutoMEP: gerar eletricidade e luz do edifício inteiro.** Uma automação nova põe tomadas, interruptores, luzes, quadros e

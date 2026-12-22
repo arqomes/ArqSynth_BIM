@@ -2232,6 +2232,11 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 4~~ (0.725.0: tomadas, interruptores, luzes, quadros e circuitos do edifício inteiro, estado da eletricidade);
    depois 5 Centro MEP, 6 a 11 no plano. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
+
+10. **Módulo AutoCoordination — coordenação do projeto** (em curso; escolhido pelo dono a 2026-12-22; plano por passos em
+   **docs/ARQSYNTH_AUTOCOORDINATION.md**): ~~passo 1~~ (0.727.0: «O que está desatualizado», uma só lista de todos os
+   módulos, e «Atualizar o que é seguro», num passo de desfazer); depois 2 painel «Coordenação» que verifica sozinho e
+   leva ao elemento, 3 a 9 no plano. «Em dia» nunca quer dizer calculado, verificado nem aprovado.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

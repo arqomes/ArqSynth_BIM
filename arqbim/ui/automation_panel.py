@@ -177,7 +177,8 @@ def step_words(step_run):
 
 TECHDOC = ("doc.details.", "doc.spec.", "doc.techdoc.",
            "doc.visual.",                               # (0.713: AutoVisualSchedule — its own words and lines too)
-           "doc.mep.")                                  # (0.722: AutoMEP, the same)
+           "doc.mep.",                                  # (0.722: AutoMEP, the same)
+           "doc.coord.")                                # (0.727: AutoCoordination, the same)
 
 
 def techdoc_lines(step_run):

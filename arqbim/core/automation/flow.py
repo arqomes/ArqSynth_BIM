@@ -32,7 +32,8 @@ VERSION = 1
 MAX_STEPS = 200                 # steps in one flow (more is refused: not a limit of time, of sense)
 ON_ERROR = ("stop", "skip")     # a step that fails: everything undone and stopped | that step left out, the rest goes on
 # the groups of the «Automação» tab an automation is filed under (roadmap §3)
-CATEGORIES = ("concept", "model", "structure", "mep", "furnishing", "finishing", "dimension", "annotation", "views", "schedules", "sheets", "check",
+CATEGORIES = ("concept", "model", "structure", "mep", "furnishing", "finishing", "dimension", "annotation", "views", "schedules", "sheets", "coordination",
+              "check",                                             # (0.727: «coordination» — AutoCoordination)
               "details", "specification", "visual",                # (0.701: «Documentação Técnica»; 0.713:
               "publish", "flows")                                  # AutoVisualSchedule)
 CONTEXT_KEYS = ("view", "storey", "storeys", "selection")

@@ -29536,6 +29536,31 @@ def automation_flow():
     pump(600)
     check("automacao_repetir_nao_duplica", len(doc.dimensions) == placed and panel.last_run.state == "done",
           "cotas={}→{}".format(placed, len(doc.dimensions)))
+    # (0.727) AutoCoordination: the list says the dimensions are up to date; one more window, it says they are not;
+    # «Atualizar o que é seguro» makes them again in one step; the window does not grow with the longer text
+    told = []
+    outside = max((o for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcWall"),
+                  key=lambda o: float(np.ptp(np.asarray(o.mesh.bounds()), axis=0).max()))
+    for chosen in ("o_que_esta_desatualizado", None, "o_que_esta_desatualizado", "atualizar_o_seguro",
+                   "o_que_esta_desatualizado"):
+        if chosen is None:
+            frame = bim_actions.wall_frame(doc, outside.id)
+            bim_actions.add_opening(doc, outside.id, catalog.OPENING_BY_KEY["janela_120"], frame, frame.x0 + 0.5, -1)
+            pump(400)
+            continue
+        before = doc.undo_mark()
+        panel.choose("native:" + chosen)
+        QtTest.QTest.mouseClick(panel.run_button, Qt.MouseButton.LeftButton)
+        pump(700)
+        found = panel.last_run.steps[0].data
+        told.append((panel.last_run.state, doc.undo_mark() - before, found["modules"].get("dimensions")))
+        shot("727_{}_{}.png".format(len(told), chosen))
+    check("coordenacao_na_janela", told == [("done", 0, "current"), ("done", 0, "pending"), ("done", 1, "current"),
+                                             ("done", 0, "current")] and win.size() == size,
+          "dito={} janela={}→{}".format(told, size, win.size()))
+    for _k in range(2):                                 # (the update and the window: as it was)
+        win.act_undo.trigger()
+        pump(400)
     # the project's profile: chosen in the panel, kept in the project, undone with Ctrl+Z
     box = panel.profile
     default = "native:" + auto_profiles.DEFAULT
@@ -29547,8 +29572,9 @@ def automation_flow():
     win.act_undo.trigger()
     pump(400)
     check("automacao_perfil_do_projeto",
-          first == default and kept == {"profile": "native:execucao"} and doc.undo_mark() == mark
-          and doc.automation == {} and box.currentData() == default and box.count() >= 7,
+          first == default and kept.get("profile") == "native:execucao" and doc.undo_mark() == mark
+          and "profile" not in doc.automation and set(kept) <= {"profile", "dims"}     # (0.727: how it dimensioned)
+          and box.currentData() == default and box.count() >= 7,
           "primeiro={} guardado={} depois_de_Ctrl+Z={} painel={} perfis={}".format(
               first, kept, doc.automation, box.currentData(), box.count()))
     # the «Concepção» as it was: its icon there, its tab opened by it and closed again — the automation panel back

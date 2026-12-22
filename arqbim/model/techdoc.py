@@ -169,7 +169,7 @@ def _openings(doc, walls):
 
 def _slabs(doc):
     out = []
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if not obj.is_bim:
             continue
         if obj.ifc_class == "IfcSlab":
@@ -201,7 +201,7 @@ def _slabs(doc):
 
 def _columns(doc):
     out = []
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if not obj.is_bim or obj.ifc_class != "IfcColumn" or doc.ifc.kind_of(obj.id) != "column":
             continue
         try:
@@ -287,7 +287,7 @@ def _stairs(doc):
     import numpy as np
     from ..core import stairs as core_stairs
     out = []
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if not obj.is_bim or obj.ifc_class != "IfcStair":
             continue
         kind = doc.ifc.kind_of(obj.id)
@@ -341,7 +341,7 @@ def _stairs(doc):
 def _ramps(doc):
     """(0.708) [junctions.Ramp] — the ramps the program made."""
     out = []
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if not obj.is_bim or obj.ifc_class != "IfcRamp" or doc.ifc.kind_of(obj.id) != "ramp":
             continue
         try:
@@ -363,7 +363,7 @@ def _ramps(doc):
 def _railings(doc):
     """(0.708) [junctions.Railing] — the guards the program made, each with its type."""
     out = []
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if not obj.is_bim or obj.ifc_class != "IfcRailing" or doc.ifc.kind_of(obj.id) != "railing":
             continue
         try:

@@ -71,8 +71,8 @@ class _Kept:
         self.made, self.gone, self.there = [], [], []
         self.told = {"same": 0, "by_hand": 0, "lost": 0}
 
-    def place(self, doc, old, fresh, label):
-        remove, add, told = dims_again.place(doc, old, fresh, label)
+    def place(self, doc, old, fresh, label, names=None, asked=None):
+        remove, add, told = dims_again.place(doc, old, fresh, label, names, asked)
         out = {id(d) for d in remove}
         self.made += add
         self.gone += remove
@@ -104,7 +104,8 @@ def _dims_exterior(doc, p, context):
         if not dims and not old:
             empty.append(name)
             continue
-        kept.place(doc, old, dims, t("cmd.dim_exterior"))
+        kept.place(doc, old, dims, t("cmd.dim_exterior"), asked=(guid, "exterior", {
+            "preference": p["preference"], "openings": p["openings"], "rows": list(p["rows"]), "style": style}))
         done.append(name)
     return dict(kept.result(), storeys=done, without_walls=empty)
 
@@ -126,7 +127,9 @@ def _dims_interior(doc, p, context):
         if not dims and not old:
             empty.append(name)
             continue
-        kept.place(doc, old, dims, t("cmd.dim_interior"))
+        kept.place(doc, old, dims, t("cmd.dim_interior"), auto_dims.names_now(doc, guid, old),
+                   (guid, "interior:" + p["mode"], {"preference": p["preference"], "openings": p["openings"],
+                                                    "directions": p["directions"], "style": style}))
         done.append(name)
     return dict(kept.result(), rooms=len({d.tag for d in kept.there}), storeys=done, without_rooms=empty)
 

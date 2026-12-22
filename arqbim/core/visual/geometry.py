@@ -9,6 +9,7 @@ architect may choose another (fields.FRONTS).
 From the triangles only (the world's coordinates): what a model shows, nothing inferred. A measure that cannot be
 told is None, never a guess."""
 
+import hashlib
 import math
 from dataclasses import dataclass, field
 
@@ -92,13 +93,30 @@ def _unit(v):
     return v / n if n > 1e-12 else None
 
 
+_PLANS, _PLANS_MOST = {}, 4096      # (0.727) {the triangles, as a digest: their plan} — a piece not changed is not cut again
+
+
 def footprint(verts, tris):
     """The piece's plan (shapely Polygon or MultiPolygon, maybe empty): the union of its triangles seen from above —
-    of the faces that look up when it has some (a worktop's top: its cut-outs stay holes), else of all."""
+    of the faces that look up when it has some (a worktop's top: its cut-outs stay holes), else of all. (0.727) Kept by
+    the triangles themselves: the same ones, the same plan (a shapely shape is never changed)."""
+    v = np.ascontiguousarray(np.asarray(verts, dtype=float).reshape(-1, 3))
+    t = np.ascontiguousarray(np.asarray(tris, dtype=np.int64).reshape(-1, 3))
+    key = hashlib.blake2b(v, digest_size=16)
+    key.update(t)
+    key = (len(v), len(t), key.digest())
+    found = _PLANS.get(key)
+    if found is None:
+        found = _footprint(v, t)
+        if len(_PLANS) >= _PLANS_MOST:
+            _PLANS.clear()
+        _PLANS[key] = found
+    return found
+
+
+def _footprint(v, t):
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
-    v = np.asarray(verts, dtype=float).reshape(-1, 3)
-    t = np.asarray(tris, dtype=np.int64).reshape(-1, 3)
     if not len(t):
         return Polygon()
     p = v[t]

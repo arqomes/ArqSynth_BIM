@@ -1786,7 +1786,9 @@ class Viewport:
         dwelling_lines = self._dwelling_lines(infos) if infos else {}   # (0.416) «Fogo A · T2» on its largest room
         lights = []                                                  # (0.725: the tags go off the ceiling lights' symbols)
         for o in self.doc.objects.values() if infos else ():
-            if o.ifc_class == "IfcLightFixture" and o.storey == self.doc.active_storey and o.mesh.bounds() is not None:
+            # (0.727: `is_bim` first — a free 3D sketch has no class, and opening a plan of its project failed)
+            if o.is_bim and o.ifc_class == "IfcLightFixture" and o.storey == self.doc.active_storey \
+                    and o.mesh.bounds() is not None:
                 lo, hi = o.mesh.bounds()
                 lights.append((round(float(lo[0] + hi[0]) / 2, 4), round(float(lo[1] + hi[1]) / 2, 4)))
         state = _state_of(infos, sorted(self.selected_rooms), fill_wanted, gstyle, mm, dwelling_lines,

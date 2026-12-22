@@ -667,6 +667,24 @@ def placed_exterior(doc, view):
     return [d for d in doc.dimensions if d.view in twins and (d.tag or "").startswith(EXTERIOR_TAGS)]
 
 
+def names_now(doc, storey, dims):
+    """(0.727) {tag: what that tag would be now} of the inside dimensions of rooms among `dims`: a room is named by a
+    point well inside it, which goes elsewhere when a wall moves — the room its old point is in is the same room. Only
+    the tags that changed."""
+    out, found = {}, None
+    for tag in {d.tag for d in dims if (d.tag or "").startswith("int:")}:
+        head, _colon, point = tag.rpartition(":")
+        try:
+            x, y = (float(c) for c in point.split(","))
+        except ValueError:
+            continue
+        found = rooms(doc, storey) if found is None else found
+        room = room_at(found, (x, y))
+        if room is not None and _key(room) != point:
+            out[tag] = "{}:{}".format(head, _key(room))
+    return out
+
+
 def placed_interior(doc, view, mode):
     """The inside dimensions of every room already in a plan (and its twins), of that mode — and the old «room:»
     ones: what placing every room's again takes away."""
