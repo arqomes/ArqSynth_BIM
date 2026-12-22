@@ -225,8 +225,9 @@ def _place_of(doc, guids, storeys, rooms):
 
 def _finding_words(f):
     d = f.data
-    return t("mep.find." + f.code, systems=_systems(d.get("systems") or ()), n=d.get("n", 0),
-             asked=_system(d.get("asked")), system=_system(d.get("system")), cm=_n(100.0 * d.get("rise", 0.0)),
+    code = "apart_pipes" if f.code == "apart" and not d.get("equipment") else f.code
+    return t("mep.find." + code, systems=_systems(d.get("systems") or ()), n=d.get("n", 0),
+             asked=_system(d.get("asked")), system=_system(d.get("system")), cm=_n(100.0 * d.get("rise", d.get("gap", 0.0))),
              m=_n(d.get("length", 0.0), 2), text=d.get("text", ""))
 
 
@@ -247,7 +248,8 @@ def _finding_line(doc, f, nets, storeys, rooms):
     elif f.code in ("unread", "electrical"):
         what = ""
     else:
-        what = " × ".join((doc.get(g).name if doc.get(g) is not None else "") or g for g in f.elements)
+        named = f.elements[:1] if f.data.get("equipment") else f.elements       # (moved away from its pipes: it alone)
+        what = " × ".join((doc.get(g).name if doc.get(g) is not None else "") or g for g in named)
     where = _place_of(doc, f.elements, storeys, rooms) if f.code != "unread" else ""
     return "  " + " — ".join(x for x in (words, what, where) if x)
 

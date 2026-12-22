@@ -521,5 +521,51 @@ class View(unittest.TestCase):
         self.assertAlmostEqual(float(np.asarray(vw.Viewport._bim_colors(view, b)[0])[..., 3].max()), vw.FADED, places=5)
 
 
+class Watched(unittest.TestCase):
+    """(0.728) A fixture moved away from its pipes said at once, with the button that puts it right (ui/mep_watch.py)."""
+
+    def test_told_once_and_again_after_it_was_put_right(self):
+        from arqbim.model import bim
+        from arqbim.ui import mep_watch
+        from test_mep_water import SIDES, house, run
+        i18n.set_language("pt")
+        window = QtWidgets.QMainWindow()
+        window.doc, told = house(), []
+        window.message = lambda text, warning=False, action=None: told.append((text, warning, action))
+        run(window.doc, "doc.mep.water.generate", dict(SIDES))
+        watch = mep_watch.Watch(window)
+        wc = next(o.id for o in window.doc.objects.values() if o.is_bim and window.doc.ifc.kind_of(o.id) == "fixture"
+                  and window.doc.ifc.fixture_params(o.id)["kind"] == "wc")
+
+        def move(dx):
+            m = np.eye(4)
+            m[0, 3] = dx
+            bim.transform_objects(window.doc, [wc], m, "Mover")
+            watch.look()
+        move(0.2)
+        self.assertEqual(len(told), 1)
+        self.assertIn(window.doc.get(wc).name, told[0][0])
+        self.assertEqual((told[0][1], told[0][2].text()), (True, "Atualizar instalações"))
+        move(0.1)                                       # (still away: not told again)
+        self.assertEqual(len(told), 1)
+        run(window.doc, "doc.mep.update")
+        watch.look()
+        self.assertEqual(len(told), 1)
+        move(-0.2)
+        self.assertEqual(len(told), 2)
+        watch.timer.stop()
+        window.deleteLater()
+
+    def test_a_whole_project_changed_is_not_looked_at(self):
+        from arqbim.ui import mep_watch
+        from test_mep_water import house
+        window = QtWidgets.QMainWindow()
+        window.doc, window.message = house(), lambda *a, **k: self.fail("told")
+        watch = mep_watch.Watch(window)
+        watch._changed({"x{}".format(k) for k in range(mep_watch.MANY + 1)}, set())
+        self.assertFalse(watch._ids or watch.timer.isActive())
+        window.deleteLater()
+
+
 if __name__ == "__main__":
     unittest.main()

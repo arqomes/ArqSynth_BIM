@@ -371,6 +371,15 @@ _MEP_SIZE = {
 _MEP_THEN_SIZE = {"type": "boolean", "default": True, "title": ("Pré-dimensionar no fim", "Pre-size them after"),
                   "help": ("Calcula logo os diâmetros das redes, com os dados que houver.",
                            "Works out the networks' diameters straight away, with the data there is.")}
+# (0.728) what changed, and only that
+_MEP_OWN_BRANCHES = {
+    "type": "boolean", "default": False, "title": ("Incluir os meus ramais", "Include my branches"),
+    "help": ("Uma louça que mudou de sítio e estava ligada a um ramal desenhado por si também recebe um ramal novo. "
+             "Desligado, o programa só avisa.",
+             "A fixture that moved and was on a branch you drew is given a new one too. Off, the program only tells you.")}
+_MEP_THEN_CHECK = {"type": "boolean", "default": True, "title": ("Ver cruzamentos no fim", "Check the clashes after"),
+                   "help": ("Verifica onde as instalações entram na estrutura ou umas nas outras.",
+                            "Checks where the services go into the structure or into each other.")}
 # (0.725) electricity and lighting
 _MEP_ELECTRIC = {
     "what": {"type": "string", "enum": ["all", "outlets", "lights"], "default": "all", "title": ("O que gerar", "What to make"),
@@ -844,6 +853,19 @@ _FLOWS = (
      [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in _MEP_WATER}),
       ("diametros", "doc.mep.size", {"what": {"$input": "what"}},
        {"when": {"input": "size", "op": "eq", "value": True}})]),
+    ("atualizar_instalacoes", ("Atualizar instalações", "Update the installations"),
+     ("Mudou uma louça, uma parede, a altura de um piso ou um equipamento? Refaz só os tubos, pontos e circuitos que "
+      "deixaram de servir; o resto fica como está. Numa rede que alterou ou desenhou, muda só o ramal da louça que saiu do "
+      "sítio, com o diâmetro que tinha. O que trancou nunca muda: diz-lhe o que ficou por fazer e porquê. No fim volta a "
+      "calcular os diâmetros e procura cruzamentos, se deixar as opções ligadas.",
+      "Changed a fixture, a wall, a storey's height or an appliance? Makes again only the pipes, points and circuits that no "
+      "longer fit; the rest stays as it is. On a network you changed or drew, only the branch of the fixture that moved "
+      "changes, as thick as it was. What you locked never changes: it tells you what is left to do and why. At the end it "
+      "works out the diameters again and looks for clashes, if you leave the options on."),
+     "mep", {"own": _MEP_OWN_BRANCHES, "size": _MEP_THEN_SIZE, "check": _MEP_THEN_CHECK},
+     [("atualizar", "doc.mep.update", {"own": {"$input": "own"}}),
+      ("diametros", "doc.mep.size", {"what": "all"}, {"when": {"input": "size", "op": "eq", "value": True}}),
+      ("incompatibilidades", "doc.mep.clashes", {"walls": False}, {"when": {"input": "check", "op": "eq", "value": True}})]),
     ("pre_dimensionar", ("Pré-dimensionar redes", "Pre-size the networks"),
      ("Dá de uma vez os diâmetros a todas as redes de água fria, água quente e esgotos, com o mesmo cálculo de "
       "«Dimensionar águas» e «Dimensionar esgotos». Se indicou a pressão à entrada, engrossa os tubos onde for preciso para "

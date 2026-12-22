@@ -22,6 +22,7 @@ HALF = {"outlet": 0.04, "outlet_double": 0.075, "outlet_counter": 0.04, "data_ou
 BESIDE = 0.15               # m: a switch, an outlet from a door's jamb
 CORNER = 0.12               # m: …and from a corner
 TALL = 0.12                 # m: what stands this near a wall hides the wall behind it
+OFF_WALL = 0.04             # m: an outlet this far from its wall is off it (0.728)
 LEAF = 0.15                 # m: …and an open door's leaf this near one, that wall
 SWITCH_REACH = 1.20         # m: the farthest a switch goes from its door's jamb, round the corner too
 WET = 0.60                  # m: from a bath or a shower, no outlet and no switch (the zone they must be kept out of)
@@ -906,9 +907,18 @@ def board_of(plan, circuit):
 
 # ---------------------------------------------------------------- those that are there
 
+def _off(room, point):
+    """Whether there is no wall behind a point that is on one: it is in the air, or inside the wall."""
+    if room.walls is None or point.inward is None:
+        return False
+    walls, at = room.walls.buffer(-0.10), Point(*point.at)      # (they come with 10 cm more all round)
+    return walls.distance(at) > OFF_WALL or walls.buffer(-OFF_WALL / 2).contains(at)
+
+
 def faults(room):
-    """[(code, point id, what is over it)] of the outlets and switches in a room, whoever made them: "leaf" — a switch an
-    open door covers —, "hidden" — behind something that stands in front of it —, "wet" — in a bath's or shower's zone."""
+    """[(code, point id, what is over it)] of the outlets and switches in a room, whoever made them: "off" (0.728) — with
+    its wall no longer behind it —, "leaf" — a switch an open door covers —, "hidden" — behind something that stands in front
+    of it —, "wet" — in a bath's or shower's zone."""
     walls, out = Walls(room), []
     for t in room.there:
         if not t.kind.startswith(("outlet", "switch")):
@@ -917,6 +927,9 @@ def faults(room):
         side = next((s for s in room.sides if abs(float(np.dot(at - s.p, s.inward))) < 0.12
                      and -0.02 <= float(np.dot(at - s.p, s.along)) <= s.length + 0.02
                      and (t.inward is None or float(np.dot(t.inward, s.inward)) > 0.9)), None)
+        if (side is None or abs(float(np.dot(at - side.p, side.inward))) > OFF_WALL) and _off(room, t):
+            out.append(("off", t.id, None))
+            continue
         if side is None:
             continue
         x = float(np.dot(at - side.p, side.along))

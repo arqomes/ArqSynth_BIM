@@ -160,7 +160,70 @@ for kind in mc.PICTURES[1:]:
     check("mapa: " + t("mep.ce.pic." + kind), found is not None and found.kind == kind and vp._service_objects)
     shot("4_" + kind)
 
+# ---- (0.728) a fixture moved away from its pipes: said at once, put right with one click
+import math  # noqa: E402
+
+from arqbim.model import bim  # noqa: E402
+from arqbim.model import mep_update as mu  # noqa: E402
+
+picture("none")
+wc = sorted(o.id for o in doc.objects.values() if o.is_bim and doc.ifc.kind_of(o.id) == "fixture"
+            and doc.ifc.fixture_params(o.id)["kind"] == "wc")[0]
+check("nada fora do sítio: sem botão", not panel.update_button.isVisible())
+
+
+def move(dx):
+    turn = math.radians(doc.ifc.fixture_params(wc)["angle"])
+    m = np.eye(4)
+    m[:2, 3] = dx * math.cos(turn), dx * math.sin(turn)
+    bim.transform_objects(doc, [wc], m, "Mover")
+
+
+def quiet():
+    for _k in range(80):
+        pump(100)
+        if not panel.stale:
+            break
+    pump(500)
+
+
+move(0.15)
+quiet()
+check("o aviso diz a louça que saiu do sítio", doc.get(wc).name in win.notice.shown_text()
+      and win.notice.action_button.isVisible(), win.notice.shown_text())
+check("e o painel tem o botão", panel.update_button.isVisible())
+vp.set_view("top", center=np.array([*doc.ifc.fixture_params(wc)["back"][:2], 0.0]), radius=3.0)
+shot("6_fora_do_sitio")
+pipes = {o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcPipeSegment"}
+QtTest.QTest.mouseClick(win.notice.action_button, QtCore.Qt.MouseButton.LeftButton)
+quiet()
+now = {o.id for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcPipeSegment"}
+check("o botão do aviso refaz só o que mudou", mu.behind(doc) == 0 and len(pipes & now) > len(pipes) / 3 and now - pipes,
+      (mu.behind(doc), len(pipes & now), len(pipes)))
+check("a Automação mostra o que fez", auto.isVisible() and doc.get(wc).name in auto.result.toPlainText(), auto.result.toPlainText())
+check("sem botão outra vez", not panel.update_button.isVisible())
+shot("7_atualizado")
+move(-0.15)
+quiet()
+QtTest.QTest.mouseClick(panel.update_button, QtCore.Qt.MouseButton.LeftButton)
+quiet()
+check("o botão do painel faz o mesmo", mu.behind(doc) == 0 and auto.isVisible())
+
+# ---- a free 3D sketch in the project: its plans open (they did not, 0.725-0.726)
+from arqbim.model.document import SketchObject  # noqa: E402
+
+sketch = SketchObject("Desenho livre", np.eye(4), doc.get(wc).mesh.copy())
+doc.objects[sketch.id] = sketch
+try:
+    vp._show_rooms()
+    ok, more = bool(vp._rooms_here()), "sem ambientes"
+except Exception as exc:                                # noqa: BLE001
+    ok, more = False, repr(exc)
+check("a planta abre com um desenho livre em 3D", ok, more)
+del doc.objects[sketch.id]
+
 # ---- a change, another project
+picture("clashes")
 before = panel.center
 run("doc.mep.water.clear")
 check("uma alteração fica por ler", panel.stale)

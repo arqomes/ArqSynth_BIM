@@ -30,7 +30,7 @@ class Net:
     calc: str = st.NONE
     locked: bool = False
     own: int = 0                                    # how many of its pipes are the architect's
-    why: str = ""                                   # "no_entry" | "no_outlet" | "ring"
+    why: str = ""                                   # "no_entry" | "no_outlet" | "ring" | "apart"
     changes: int = 0                                # pipes the calculation would give another diameter
     errors: int = 0                                 # of its joints
     warnings: int = 0
@@ -130,6 +130,8 @@ def _common(doc, net, system, keep, changes):
         if members & set(f.elements):
             out.errors += f.level == gr.ERROR
             out.warnings += f.level == gr.WARNING
+            if f.code == "apart":               # (0.728: its lengths, falls and pressures are no longer those worked out)
+                out.why = out.why or "apart"
     out.joints = st.joints(out.errors, out.warnings)
     out.changes = sum(1 for g in out.pipes if g in changes)
     sizes = [r["outer"] for r in net["pipes"].values() if r["outer"]]

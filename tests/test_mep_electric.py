@@ -336,14 +336,20 @@ class OnProject(unittest.TestCase):
         doc.undo()
         self.assertEqual((set(doc.objects), doc.ifc.circuits()), (before, []))      # (one step)
 
-    def test_made_again_with_other_options_it_is_replaced(self):
+    def test_made_again_with_other_options_only_what_changes_is_made(self):
         doc = ready()
         run(doc, "generate")
         first = set(points_of(doc))
-        run(doc, "generate", density="generous")
+        data = run(doc, "generate", density="generous")
         second = set(points_of(doc))
-        self.assertFalse(first & second)
         self.assertGreater(len(second), len(first))
+        self.assertGreater(len(first & second), len(first) // 2)          # (0.728: those that are the same stay)
+        self.assertEqual(data["kept"], len(first & second))
+        fresh = ready()
+        run(fresh, "generate", density="generous")
+        spots = lambda d: sorted((me.kind_of(d.ifc, d.ifc.by_guid(g)),) + tuple(round(v, 2) for v in place(d, g))   # noqa: E731
+                                 for g in points_of(d))
+        self.assertEqual(spots(doc), spots(fresh))
         self.assertEqual(len(points_of(doc, "board")), 3)
 
     def test_turned_it_is_the_same(self):

@@ -217,7 +217,7 @@ def _voids(doc):
     (another program's, with no parameters) opens nothing."""
     from ..ifc.architecture import SHAFT_WALL
     out = []
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if not obj.is_bim or obj.ifc_class not in ("IfcStair", "IfcTransportElement"):
             continue
         kind, element = doc.ifc.kind_of(obj.id), doc.ifc.by_guid(obj.id)
@@ -266,7 +266,7 @@ def read(doc):
             out.keys.append(guid)
             out.unread += unread
     index = {guid: k for k, guid in enumerate(out.keys)}
-    for obj in sorted(doc.objects.values(), key=lambda o: o.id):
+    for obj in sorted(doc.objects.values(), key=lambda o: str(o.id)):
         if obj.is_bim and obj.ifc_class == "IfcSlab":
             _read_slab(doc, obj, out)
             continue

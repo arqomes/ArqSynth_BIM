@@ -5,7 +5,8 @@ fed, what is there already —, the plan made with the points, lights, circuits 
 
 Every point and circuit the program makes says how it was made. Made again: one still as it was made is the program's to
 take and make anew; one the architect moved, changed or locked stays, and so does every point of a circuit he changed;
-one he deleted is not made again. Nothing here is a calculation by an engineer."""
+one he deleted is not made again. (0.728) A point or a circuit the new plan has again just as it is is not taken and made
+anew but left where it is (`_still`). Nothing here is a calculation by an engineer."""
 
 import hashlib
 import json
@@ -36,6 +37,7 @@ OVERHEAD = ("IfcBeam", "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal", "If
             "IfcFireSuppressionTerminal", "IfcPipeSegment", "IfcPipeFitting", "IfcCableCarrierSegment")
 LIGHT_DEEP = 0.06                   # m: a light's body over its face
 MOVED = 0.005                       # m: a point this far from where it was made was moved
+SAME = 0.002                        # m: a point this near where the plan has one is that one already (0.728)
 COMMON = ""                         # the unit of the parts common to several dwellings
 STAIRS = ("escada", "elevador", "ascensor", "stair", "lift", "elevator")
 CONDUIT = "tubo_vd20"
@@ -59,6 +61,7 @@ class Read:
     no_room: list = field(default_factory=list)         # points and equipment in no room
     dropped: list = field(default_factory=list)         # [(kind, storey guid, x, y)] the architect deleted
     kitchens: dict = field(default_factory=dict)        # unit -> its kitchens, when it has several
+    twins: list = field(default_factory=list)           # (0.728) [(name, name)] of two rooms in one space: dealt with as one
 
 
 @dataclass
@@ -69,14 +72,22 @@ class Plan:
     options: dict
     sign: str = ""
     idle: bool = False
+    heights: list = field(default_factory=list)         # the level of each light's face (0: not a light)
+    points: dict = field(default_factory=dict)          # (0.728) {place in the layout's points: the one there already}
+    circuits: dict = field(default_factory=dict)        # {place in the layout's circuits: the one there already}
+    nothing: bool = False                               # nothing to be made, nothing free to be made again: it is all
+    #                                                     locked or the architect's
 
 
 @dataclass
 class Made:
-    points: list = field(default_factory=list)
-    circuits: list = field(default_factory=list)
+    points: list = field(default_factory=list)          # new ones
+    circuits: list = field(default_factory=list)        # all, new or not
     conduits: list = field(default_factory=list)
     removed: list = field(default_factory=list)
+    kept: list = field(default_factory=list)            # (0.728) points there were and stay as they are
+    fresh: list = field(default_factory=list)           # the circuits made now
+    resized: list = field(default_factory=list)         # circuits that stay and are given another breaker or section
 
 
 # ---------------------------------------------------------------- the marks
@@ -135,8 +146,17 @@ def _where(doc, o, e):
     return float(lo[0] + hi[0]) / 2, float(lo[1] + hi[1]) / 2, float(lo[2] + hi[2]) / 2, None
 
 
-def _point_stamp(kind, at):
-    return {"k": kind, "at": [round(float(v), 3) + 0.0 for v in at]}
+def _point_stamp(kind, at, level):
+    return {"k": kind, "at": [round(float(v), 3) + 0.0 for v in at], "z": round(float(level), 4)}
+
+
+def _levels(ifc):
+    return {g: float(z) for g, _n, z in ifc.storeys()}
+
+
+def _rise(ifc, guid, stamp):
+    """How much the storey something was made on went up since (0.728): what is on it went with it, moved by nobody."""
+    return _levels(ifc).get(ifc.storey_of(guid), stamp["z"]) - stamp["z"] if stamp.get("z") is not None else 0.0
 
 
 def _circuit_state(doc, guid, stamp):
@@ -154,7 +174,7 @@ def _circuit_state(doc, guid, stamp):
         e = ifc.by_guid(g)
         if e.is_a("IfcCableCarrierSegment") or e.is_a("IfcCableCarrierFitting"):
             made = stamp_of(ifc, g)
-            if made is None or ("ax" in made and _gone(ifc, g, made["ax"])):
+            if made is None or ("ax" in made and _gone(ifc, g, made["ax"], _rise(ifc, g, made))):
                 return "by_hand"
         elif g not in mine:
             return "by_hand"
@@ -162,18 +182,21 @@ def _circuit_state(doc, guid, stamp):
     return "by_hand" if any(g not in there and ifc.by_guid(g) is not None for g in mine) else "free"
 
 
-def _gone(ifc, guid, axis):
+def _gone(ifc, guid, axis, rise=0.0):
+    d, foot = np.array(axis[:3]), np.array(axis[3:]) + (0.0, 0.0, rise)
+    foot = foot - d * float(np.dot(foot, d))
     try:
         now = _axis(ifc, guid)
     except Exception:                                   # noqa: BLE001 (changed for one we cannot read)
         return True
-    return math.dist(now[:3], axis[:3]) > 0.01 or math.dist(now[3:], axis[3:]) > 0.01
+    return math.dist(now[:3], d) > 0.01 or math.dist(now[3:], foot) > 0.01
 
 
 def _point_state(doc, o, e, kind, stamp):
     if is_locked(doc.ifc, o.id):
         return "locked"
     x, y, z, _way = _where(doc, o, e)
+    z -= _rise(doc.ifc, o.id, stamp)
     return "by_hand" if kind != stamp.get("k") or math.dist((x, y, z), stamp.get("at") or (1e9, 0, 0)) > MOVED else "free"
 
 
@@ -385,6 +408,7 @@ def read(doc, what="all", facts=None):
                          and poly.intersects(seen.polygon)]
         rooms[guid] = room
         plans.setdefault(fact.storey, []).append((seen.polygon.area, guid, seen.polygon.buffer(0.10)))
+    _one_space(out, rooms, plans)
 
     def room_at(storey, x, y):
         here = Point(x, y)
@@ -405,8 +429,7 @@ def read(doc, what="all", facts=None):
             out.by_hand += 1
         room = room_at(o.storey, x + (way[0] * 0.05 if way else 0.0), y + (way[1] * 0.05 if way else 0.0))
         if room is None:
-            if state == "theirs":
-                out.no_room.append(o.id)
+            out.no_room.append(o.id)                    # (0.728: the program's too — the wall it was on went)
             continue
         level = out.storeys[room.storey][2]
         room.there.append(el.There(o.id, kind, (x, y), z - level,
@@ -421,9 +444,27 @@ def read(doc, what="all", facts=None):
         room.loads.sort(key=lambda p: p.id)
     for found in out.boards.values():
         found.sort()
-    out.rooms = [rooms[g] for g in rooms]
+    out.rooms = list({id(room): room for room in rooms.values()}.values())
     out.dropped = _dropped(doc, out)
     return out
+
+
+def _one_space(out, rooms, plans):
+    """Two rooms marked in one space — there is no wall between them any more —: one of them is dealt with, or everything
+    in it would be made twice (0.728)."""
+    for these in plans.values():
+        these.sort(key=lambda x: x[:2])
+        kept = []
+        for area, guid, _poly in list(these):
+            poly = rooms[guid].polygon
+            twin = next((g for g in kept if poly.intersection(rooms[g].polygon).area
+                         > 0.9 * poly.union(rooms[g].polygon).area), None)
+            if twin is None:
+                kept.append(guid)
+                continue
+            out.twins.append((rooms[twin].name, rooms[guid].name))
+            rooms[guid] = rooms[twin]
+            these.remove(next(x for x in these if x[1] == guid))
 
 
 def _room_name(info):
@@ -513,17 +554,62 @@ def plan(doc, what="all", density="usual", panel=0.0, downlight=0.0, circuits=Tr
     layout = el.layout(there.rooms, what, density, {"panel": options["panel"], "downlight": options["downlight"]},
                        _types(), POWERS, there.boards, dropped, options["circuits"])
     out = Plan(layout, there, what, options)
+    out.heights = [light_z(doc, p.at, there.storeys[p.storey][0], there.storeys[p.storey][2]) if p.kind == "light" else 0.0
+                   for p in layout.points]
+    _still(doc, out)
     out.sign = _sign(out)
     kept = (_kept(doc).get("runs") or {}).get(what) or {}
     out.idle = kept.get("sign") == out.sign and kept.get("n") == len(there.points) + len(there.circuits) + len(there.conduits)
+    out.nothing = not (layout.points or layout.circuits or there.points or there.circuits or there.conduits) and all(
+        set((doc.ifc._params(doc.ifc.by_guid(x)).get(COMMANDS) or "").split(",")) == set(lit)
+        for commands, lit in layout.groups for x in commands)
     return out
+
+
+def _still(doc, found):
+    """(0.728) What of the plan is there already, free to be made again but just as it would be: the same point — kind,
+    lamp, place, height, way — is that point; a circuit with the same points on the same board is that circuit."""
+    from .electrical_proposal import angle_of
+    ifc, layout, there, near = doc.ifc, found.layout, found.read, {}
+    for g in there.points:
+        o, e = doc.get(g), ifc.by_guid(g)
+        near.setdefault((kind_of(ifc, e), o.storey), []).append((_where(doc, o, e), ifc._params(e).get("Luminaria"), g))
+    taken = set()
+    for i, (p, z) in enumerate(zip(layout.points, found.heights)):
+        storey, _name, level = there.storeys[p.storey]
+        turn = math.radians(angle_of(np.asarray(p.inward, float))) if p.kind != "light" else 0.0
+        for (x, y, high, way), lamp, g in near.get((p.kind, storey), ()):
+            if g not in taken and math.dist((x, y), p.at) <= SAME and abs(high - (z if p.kind == "light" else level + p.height)) \
+                    <= SAME and (lamp == p.lamp if p.kind == "light" else way is not None and -math.sin(turn) * way[0]
+                                 + math.cos(turn) * way[1] > 0.9999):
+                found.points[i] = g
+                taken.add(g)
+                break
+    ids = [found.points.get(i) for i in range(len(layout.points))]
+    of = {}
+    for g in there.circuits:
+        stamp = stamp_of(ifc, g)
+        of[stamp["kind"], tuple(stamp["points"]), stamp["board"]] = g
+    for j, c in enumerate(layout.circuits):
+        points, board = [ids[x] if isinstance(x, int) else x for x in c.points], el.board_of(layout, c)
+        board = ids[board] if isinstance(board, int) else board or ""
+        g = of.get((c.kind, tuple(sorted(points)), board)) if None not in points and board is not None else None
+        if g is None:
+            continue
+        wires = [x for x in ifc.circuit_points(g) if x in set(there.conduits)]
+        stamp = stamp_of(ifc, g)
+        if len(wires) == (stamp.get("nc") or 0) and bool(wires) == bool(found.options["conduits"] and board) \
+                and (not wires or stamp.get("up") == _climbs(ifc, points, board)):
+            found.circuits[j] = g
 
 
 def _sign(found):
     """The plan in one word: the same plan, the same word."""
     def at(p):
         return [round(float(v), 3) + 0.0 for v in p]
-    body = [[p.kind, p.room, at(p.at), at(p.inward or ()), p.height, p.lamp] for p in found.layout.points]
+    body = [[p.kind, p.room, at(p.at), at(p.inward or ()), p.height, p.lamp, round(z, 3)]
+            for p, z in zip(found.layout.points, found.heights)]
+    body.append(sorted([x.id, x.power] for r in found.read.rooms for x in r.loads))
     body += [[c.kind, c.unit, c.storey, list(map(str, c.points)), str(el.board_of(found.layout, c))] for c in found.layout.circuits]
     body += [[list(map(str, a)), list(map(str, b))] for a, b in found.layout.groups] + [sorted(found.options.items())]
     return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -533,24 +619,28 @@ def _sign(found):
 
 def apply(doc, found, label):
     """A plan made in the project in one undo step (none when it is there already): what the program had made and was
-    free to make again goes, the new comes. Returns Made."""
+    free to make again goes, the new comes, what is the same stays (0.728). Returns Made."""
     from .document import IfcCommand
     out = Made()
     if found.idle:
         return out
     there, layout, language = found.read, found.layout, lang()
-    heights = [light_z(doc, p.at, there.storeys[p.storey][0], there.storeys[p.storey][2]) if p.kind == "light" else 0.0
-               for p in layout.points]
-    touched = [x for c in layout.circuits for x in c.points if not isinstance(x, int)]
+    out.kept = list(found.points.values())
+    stay = set(out.kept) | set(found.circuits.values())
+    conduits = [g for c in there.circuits if c not in stay for g in doc.ifc.circuit_points(c) if g in set(there.conduits)]
+    gone = conduits + [g for g in there.points if g not in stay]
+    touched = out.kept + [x for c in layout.circuits for x in c.points if not isinstance(x, int)]
     touched += [x for commands, _lit in layout.groups for x in commands if not isinstance(x, int)]
     cmd = IfcCommand(label, None, touched=list(dict.fromkeys(touched)), plan=False)
 
     def action(ifc):
+        names, top = {}, _highest(n for _g, n in ifc.circuits())       # (a circuit made again keeps its number)
         for guid in there.circuits:
-            ifc.remove_circuit(guid)
-        ifc.remove(list(there.conduits) + list(there.points))
-        ids = _make_points(ifc, found, heights)
-        real = [ids[x] if isinstance(x, int) else x for x in range(len(layout.points))]
+            if guid not in stay:
+                names.setdefault(stamp_of(ifc, guid)["kind"], []).append(ifc.by_guid(guid).Name)
+                ifc.remove_circuit(guid)
+        ifc.remove(list(gone))
+        real = _make_points(ifc, found)
 
         def guid_of(x):
             return real[x] if isinstance(x, int) else x
@@ -558,25 +648,54 @@ def apply(doc, found, label):
             lights = ",".join(guid_of(x) for x in lit)
             for x in commands:
                 ifc._set_params(ifc.by_guid(guid_of(x)), {COMMANDS: lights})
-        out.points = real
-        for c in layout.circuits:
-            out.circuits.append(_make_circuit(ifc, found, c, guid_of, language, out))
-        _remember(doc, ifc, found, out)
+        out.points = [g for g in real if g not in stay]
+        for j, c in enumerate(layout.circuits):
+            if j in found.circuits:
+                out.circuits.append(found.circuits[j])
+                if _again(ifc, found.circuits[j], el.axis_of(there.rooms)):
+                    out.resized.append(found.circuits[j])
+                continue
+            if names.get(c.kind):
+                name = names[c.kind].pop(0)
+            else:
+                top += 1
+                name = "C{}".format(top)
+            out.circuits.append(_make_circuit(ifc, found, c, guid_of, language, out, name))
+            out.fresh.append(out.circuits[-1])
+        _remember(doc, ifc, found, real, sum(1 for g in there.conduits if g not in gone) + len(out.conduits))
     cmd.action = action
     doc.execute(cmd)
-    out.removed = list(there.conduits) + list(there.points)
+    out.removed = gone
     doc.schedules_changed()
     return out
 
 
-def _make_points(ifc, found, heights):
+def _highest(names):
+    """The highest number these names end with."""
+    return max((int(n[len(n.rstrip("0123456789")):] or 0) for n in (n or "" for n in names)), default=0)
+
+
+def _last(ifc, classes):
+    """The number the last thing of these classes has in its name, no less than how many there are."""
+    names = [e.Name for c in classes for e in ifc.file.by_type(c)]
+    return max(_highest(names), len(names))
+
+
+def _make_points(ifc, found):
+    """The layout's points made, but for those there are already. Returns their GlobalIds, all of them in order."""
     from .electrical_proposal import angle_of
     layout, out = found.layout, []
-    lights = ifc.count("IfcLightFixture")
-    others = sum(ifc.count(c) for c in POINT_CLASSES if c != "IfcLightFixture")
+    lights = _last(ifc, ("IfcLightFixture",))
+    others = _last(ifc, [c for c in POINT_CLASSES if c != "IfcLightFixture"])
     boards = ifc.count("IfcElectricDistributionBoard")
-    for p, z in zip(layout.points, heights):
+    for i, (p, z) in enumerate(zip(layout.points, found.heights)):
         storey, _name, level = found.read.storeys[p.storey]
+        if i in found.points:
+            e = ifc.by_guid(found.points[i])
+            if p.kind == "light" and found.options.get(p.lamp):
+                ifc._set_params(e, {LUMENS: found.options[p.lamp]})
+            out.append(e.GlobalId)
+            continue
         if p.kind == "light":
             lights += 1
             e = ifc.add_light(p.at, z, p.lamp, "{} {}".format(t("elem.light"), lights), storey=storey)
@@ -593,27 +712,55 @@ def _make_points(ifc, found, heights):
             e = ifc.add_point(np.array((p.at[0], p.at[1], level)), angle_of(np.asarray(p.inward, float)), p.kind, name,
                               storey=storey, height=p.height)
             at, extra = (p.at[0], p.at[1], level + p.height), {}
-        ifc._set_params(e, dict(extra, **{STAMP: json.dumps(_point_stamp(p.kind, at), sort_keys=True)}))
+        ifc._set_params(e, dict(extra, **{STAMP: json.dumps(_point_stamp(p.kind, at, level), sort_keys=True)}))
         out.append(e.GlobalId)
     return out
 
 
-def _make_circuit(ifc, found, c, guid_of, language, out):
+def _make_circuit(ifc, found, c, guid_of, language, out, name=None):
     from ..ifc.conduits import CONDUIT_Z
     points, board = [guid_of(x) for x in c.points], el.board_of(found.layout, c)
-    guid = ifc.add_circuit(c.kind, points, guid_of(board) if board is not None else None)
+    guid, made = ifc.add_circuit(c.kind, points, guid_of(board) if board is not None else None, name), []
     if found.options["conduits"] and board is not None:
         level = found.read.storeys[c.storey][2]
         made = ifc.route_circuit(guid, catalog.BY_KEY[CONDUIT], level + CONDUIT_Z, language)
         for g in made:
-            stamp = {"ax": _axis(ifc, g)} if ifc.by_guid(g).is_a("IfcCableCarrierSegment") else {"c": 1}
+            stamp = {"ax": _axis(ifc, g), "z": round(level, 4)} if ifc.by_guid(g).is_a("IfcCableCarrierSegment") else {"c": 1}
             ifc._set_params(ifc.by_guid(g), {STAMP: json.dumps(stamp, sort_keys=True)})
         out.conduits += made
-    _size(ifc, guid, el.axis_of(found.read.rooms))
+    axis = el.axis_of(found.read.rooms)
+    _size(ifc, guid, axis)
     circuit = ifc.by_guid(guid)
     ifc._set_params(circuit, {STAMP: json.dumps({"kind": c.kind, "name": circuit.Name or "", "points": sorted(points),
-                                                 "board": ifc._circuit_params(circuit).get("Quadro") or ""}, sort_keys=True)})
+                                                 "board": ifc._circuit_params(circuit).get("Quadro") or "", "nc": len(made),
+                                                 "for": _load_of(ifc, guid, axis), "up": _climbs(
+                                                     ifc, points, ifc._circuit_params(circuit).get("Quadro"))}, sort_keys=True)})
     return guid
+
+
+def _climbs(ifc, points, board):
+    """How far over its board's storey each storey with points of a circuit is: what its conduits go up."""
+    levels, home = _levels(ifc), ifc.storey_of(board) if board else None
+    return sorted({round(levels.get(ifc.storey_of(g), 0.0) - levels.get(home, 0.0), 3) + 0.0 for g in points})
+
+
+def _load_of(ifc, guid, axis):
+    """What a circuit's breaker and section were worked out for: its current (A) and its conduits' length (m)."""
+    r = ifc.circuit_report(guid)
+    return [round(r["current"], 2), round(r["conduit"] if r["conduit"] > 1e-6 else _expected(ifc, guid, axis), 1)]
+
+
+def _again(ifc, guid, axis):
+    """(0.728) A circuit that stays worked out again when its load or its length is another; otherwise its breaker and
+    section stay, the architect's too. Whether they changed."""
+    stamp, now = stamp_of(ifc, guid), _load_of(ifc, guid, axis)
+    if stamp.get("for") == now:
+        return False
+    before = ifc.circuit_report(guid)
+    _size(ifc, guid, axis)
+    after = ifc.circuit_report(guid)
+    ifc._set_params(ifc.by_guid(guid), {STAMP: json.dumps(dict(stamp, **{"for": now}), sort_keys=True)})
+    return (before["breaker"], before["section"]) != (after["breaker"], after["section"])
 
 
 def _expected(ifc, guid, axis):
@@ -651,16 +798,17 @@ def circuit_facts(ifc, guid, axis):
     return r
 
 
-def _remember(doc, ifc, found, out):
-    """On the building: what was made (for the next time), each point's place, those the architect took away."""
+def _remember(doc, ifc, found, points, conduits):
+    """On the building: what was made and how it was asked (for the next time, 0.728), each point's place, those the
+    architect took away."""
     building = mep._building(ifc)
     if building is None:
         return
     kept = _json(ifc._params(building).get(STAMP)) or {}
     runs = {} if found.what == "all" else {k: v for k, v in (kept.get("runs") or {}).items() if k != "all"}
-    runs[found.what] = {"sign": found.sign, "n": len(out.points) + len(out.circuits) + len(out.conduits)}
+    runs[found.what] = {"sign": found.sign, "n": len(points) + len(found.layout.circuits) + conduits, "o": found.options}
     made = {g: v for g, v in (kept.get("made") or {}).items() if ifc.by_guid(g) is not None}
-    for g, p in zip(out.points, found.layout.points):
+    for g, p in zip(points, found.layout.points):
         made[g] = [p.kind, found.read.storeys[p.storey][0], round(p.at[0], 3), round(p.at[1], 3)]
     ifc._set_params(building, {STAMP: json.dumps({"runs": runs, "made": made, "dropped": [list(v) for v in found.read.dropped]},
                                                  sort_keys=True)})

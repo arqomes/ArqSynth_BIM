@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.728.0 — 2026-12-22
+
+- **AutoMEP: atualizar só o que mudou.** Mudou uma louça, uma parede, a altura de um piso ou um aparelho? A automação nova
+  «Atualizar instalações» refaz só os tubos, tomadas e circuitos que deixaram de servir. O resto fica como estava, com os
+  mesmos elementos e os mesmos diâmetros.
+  - **Aviso na vista.** Quando uma louça sai do sítio dos seus tubos, aparece um aviso com o botão «Atualizar instalações». O
+    Centro MEP mostra o mesmo botão enquanto houver peças fora do sítio.
+  - **O que alterou à mão é respeitado.** Numa rede que mudou ou desenhou, só é refeito o ramal da louça que saiu do sítio, até
+    ao mesmo tubo e com o diâmetro que tinha. Os ramais que desenhou só mudam se ligar «Incluir os meus ramais».
+  - **O que trancou não muda.** O programa diz quais são as peças e porquê.
+  - No fim volta a calcular os diâmetros e procura cruzamentos; pode desligar as duas coisas. Um só Ctrl+Z desfaz tudo.
+  - «Ensaiar» diz quantos tubos e pontos seriam refeitos, sem tocar em nada.
+- **«Gerar águas e esgotos» e «Gerar eletricidade e luz» também só refazem o que mudou** quando se correm outra vez. Num
+  prédio de 9 habitações, mudar uma sanita refaz 26 tubos em vez de 462.
+- **O programa diz quando uma parede deixou as peças para trás:** louças que já não encostam à parede e tomadas ou
+  interruptores sem parede por trás. As peças não andam com a parede.
+- Corrigido (vinha da 0.725): num projeto com ambientes e um desenho livre em 3D, a planta não abria. A geração de águas e
+  esgotos e a estrutura automática também davam erro.
+- Corrigido (vinha da 0.722): uma louça mudada de sítio continuava a aparecer como ligada, com os tubos no sítio antigo. Agora
+  conta como por ligar no Centro MEP, e o estado da rede diz porquê.
+- Corrigido (vinha da 0.723): um duche afastado da prumada podia ficar sem esgoto. O ramal passa a poder entrar na prumada até
+  40 cm mais abaixo. Um ramal que não cabe já não deixa um tubo solto.
+- Corrigido: dois ambientes marcados no mesmo espaço (falta uma parede entre eles) recebiam luzes e tomadas a dobrar. São
+  tratados como um só, e isso é dito.
+
 ## 0.726.0 — 2026-12-22
 
 - **AutoMEP: Centro MEP.** Um painel novo mostra, numa só lista, todas as redes e circuitos do projeto: equipamentos ligados

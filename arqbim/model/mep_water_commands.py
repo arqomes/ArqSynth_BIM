@@ -149,8 +149,9 @@ def _generate(doc, p, context):
         {"fixture": g, "port": name, "system": s} for g, name, s in made.unjoined], loose=made.loose)
     n = out["fixtures"]
     short = len({g for g, _p, _s in made.unjoined})
-    out["words"] = t("mep.data.water_same") if found.idle else t("mep.data.water", n=n + made.theirs, joined=n - short
-                                                                 + made.theirs, pipes=len(made.pipes))
+    told = {"n": n + made.theirs, "joined": n - short + made.theirs, "pipes": len(made.pipes), "kept": made.kept}
+    out["words"] = t("mep.data.water_same") if found.idle else t("mep.data.water", **told) if made.whole else \
+        t("mep.data.water_mended", **told)
     return out
 
 

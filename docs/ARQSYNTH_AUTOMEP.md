@@ -67,6 +67,7 @@ bombagem, reservatórios, solar.
 | `MEPValidationEngine` (estados) | `core/mep/states.py` | **Testada (0.724)** |
 | `ElectricalLayoutEngine`, `LightingLayoutEngine` | `core/mep/electrical.py`, `model/mep_electric.py` | **Testada (0.725)** |
 | `MEPCenterPanel` | `model/mep_center.py`, `ui/mep_center.py` | **Testada (0.726)** |
+| Atualização parcial (§43; o pedido não lhe dá nome) | `model/mep_update.py`, `model/mep_patch.py`, `ui/mep_watch.py` | **Testada (0.728)** |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
@@ -331,6 +332,46 @@ maior, retira o mapa e pede para carregar em «Atualizar».
 
 O comando `doc.mep.overview` dá a mesma lista por texto.
 
+## 7-E. Atualizar só o que mudou (0.728)
+
+`doc.mep.update` («Atualizar instalações», com ensaio). Só olha para o que o programa gerou neste projecto. Nunca corre sozinho: o
+arquitecto manda, pela automação, pelo aviso na vista ou pelo botão do Centro MEP.
+
+**Como sabe o que mudou.** Volta a fazer o plano com o edifício como está e compara-o com o que lá está, unidade a unidade: uma
+prumada, o tubo de um compartimento, o ramal de uma louça, uma tomada, um circuito. O que é igual fica: o mesmo elemento, o mesmo
+diâmetro, o que lá foi escrito. O que já não consta do plano sai; o que falta é feito e ligado ao que ficou.
+
+| Rede | O que é refeito |
+|---|---|
+| Gerada e intacta | Só as unidades que mudaram |
+| Com um tubo mudado ou acrescentado à mão | Só o ramal da louça que saiu do sítio, até ao mesmo tubo e com o diâmetro que tinha |
+| Ramal desenhado pelo arquitecto | Nada, e é dito. Com «Incluir os meus ramais», como a anterior |
+| Trancada | Nada, e é dito |
+
+**Se não couber.** Quando as peças novas não encaixam nas que ficaram, a rede é refeita inteira, como até à 0.727. O ramal de uma louça
+que não caiba fica como estava, e a louça é dita. Tudo num só passo de desfazer.
+
+**Um piso que sobe ou desce** leva os seus tubos e pontos consigo: não contam como mudados à mão. Refazem-se as prumadas e as subidas.
+
+**O pedido §43, ponto por ponto**
+
+| Mudou | O pedido | Onde está |
+|---|---|---|
+| Uma louça | Conector, abastecimento, descarga, pendente | O ramal é refeito com a pendente da geração |
+| | Incompatibilidades, cálculos | «Pré-dimensionar no fim» e «Ver cruzamentos no fim», ligados de origem |
+| | Quantidades | As tabelas lêem o modelo: mudam sozinhas |
+| Uma parede | Equipamentos, tomadas e interruptores | Os pontos do programa vão para a parede nova. As louças e os pontos do arquitecto não andam: são ditos |
+| | Elementos bloqueados | Ficam |
+| A altura de um piso | Prumadas, pendentes, comprimentos, pressões | Prumadas refeitas; o resto no cálculo do fim |
+| Um aparelho eléctrico | Potência, circuito | O circuito fica; o disjuntor e a secção são calculados outra vez se a corrente ou o comprimento mudaram. São ditos |
+| | Orçamento | Pendente: o projecto não tem preços |
+
+**Uma louça fora do sítio** (mais de 1 cm entre a sua ligação e o tubo) conta como por ligar: na conectividade é um erro, a
+rede fica «sem cálculo» com a razão escrita, e o Centro MEP mostra-a. O aviso na vista só olha para as peças que
+acabaram de mudar, e não repete uma peça já dita.
+
+**Dois ambientes no mesmo espaço** (sem parede entre eles) são tratados como um só na electricidade, e são ditos.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -349,7 +390,8 @@ O comando `doc.mep.overview` dá a mesma lista por texto.
 | Trancar · Destrancar pontos elétricos | `doc.mep.electric.lock` | **Testada (0.725)** |
 | Tirar a eletricidade automática | `doc.mep.electric.clear` | **Testada (0.725)** |
 | Botão «Abrir o Centro MEP» (com qualquer automação do grupo) | painel; `doc.mep.overview` (só leitura) | **Testada (0.726)** |
-| Os outros comandos do pedido §4 | — | Passos 6 em diante |
+| Atualizar instalações (0.728) | `doc.mep.update` (com ensaio), `doc.mep.size`, `doc.mep.clashes`; também no aviso da vista e no Centro MEP | **Testada (0.728)** |
+| Os outros comandos do pedido §4 | — | Passos 7 em diante |
 
 ## 9. Os passos
 
@@ -360,14 +402,14 @@ O comando `doc.mep.overview` dá a mesma lista por texto.
 | ~~3~~ | 0.724 (feito) | Pré-dimensionar tudo num botão (água, água quente, esgotos, pluviais) com os dados em falta ditos; estados por rede | §15, §18, §23, §52 |
 | ~~4~~ | 0.725 (feito) | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
 | ~~5~~ | 0.726 (feito) | Painel «Centro MEP»: redes, circuitos, por ligar, conflitos, pendentes; isolar, ocultar, transparente; mapas dos resultados | §53 |
-| 6 | — | Actualizar só o que mudou quando uma louça ou uma parede muda | §43 |
+| ~~6~~ | 0.728 (feito) | Actualizar só o que mudou quando uma louça, uma parede, um piso ou um aparelho muda | §43 |
 | 7 | — | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos; custo só com preços do projecto) | §5, §45, §46 |
 | 8 | — | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
 | 9 | — | Ventilação sanitária, caixas de visita, colector até à rua | §21, §22 |
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.726)
+## 10. Limitações conhecidas (0.728)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -408,8 +450,14 @@ O comando `doc.mep.overview` dá a mesma lista por texto.
 - **Centro MEP:** a leitura leva cerca de 0,5 s numa moradia e 4 a 5 s num prédio de 20 habitações. «Por ligar» de um circuito
   mostra o pior estado dos seus elementos (uma unidade de ar condicionado com circuito, mas sem os tubos do refrigerante,
   conta como por ligar).
-- **Mover uma louça já ligada deixa os tubos no sítio antigo, e o programa ainda a dá como ligada** (medido a 2026-12-22, vem da
-  0.722). Até ao passo 6, corra outra vez «Gerar águas e esgotos» depois de mover louças.
+- **Atualizar:** as louças e as tomadas do arquitecto não andam com a parede; é dito quais ficaram para trás. Um tubo do
+  arquitecto que só serve uma louça não é refeito: não há rede a que voltar.
+- Um tubo que fica e passa a curvar para um tubo novo mais grosso toma a medida deste até ao cálculo seguinte.
+- Atualizar demora cerca de 1 a 2 s numa moradia e 11 s num prédio de 9 habitações (gerar tudo de novo, mais do dobro). Só
+  verificar que está tudo em dia, 1 s e 8 s.
+- Num prédio, a água quente e a fria podem cruzar-se num ponto junto ao termoacumulador. Acontece também ao gerar de novo, e
+  «Verificar incompatibilidades» diz onde (medido em 9 habitações: 1 ponto).
+- A electricidade feita na 0.725 ou na 0.726 não guardou as opções com que foi pedida: é dito, e basta gerá-la outra vez.
 - Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas (passo 10).
 - Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
 
@@ -446,3 +494,9 @@ O comando `doc.mep.overview` dá a mesma lista por texto.
 | A63 | Isolar, ocultar, transparente e mapas são só do momento; fechar o painel repõe a vista | «Representações temporárias», no pedido |
 | A64 | Um mapa sem o seu cálculo não aparece, e o painel diz o que falta | O pedido §53 |
 | A65 | As cores dos mapas: verde dentro dos limites, laranja a rever, vermelho fora ou por ligar | Leitura imediata, com a legenda escrita |
+| A68 | O programa avisa que uma louça saiu do sítio, mas só actualiza quando o arquitecto manda | Está a meio de um desenho; os tubos não devem mudar sozinhos |
+| A69 | Numa rede alterada à mão, só o ramal da louça que se mexeu; os ramais do arquitecto só com a opção ligada | «Preservar decisões e alterações manuais» |
+| A70 | Um esgoto pode entrar na prumada até 40 cm mais abaixo do que o habitual | Sem isso, um duche afastado ficava por ligar; a pendente nunca é reduzida |
+| A71 | As louças e as tomadas do arquitecto não andam com a parede: são ditas | O programa não muda a arquitectura sozinho |
+| A72 | Dois ambientes no mesmo espaço recebem electricidade como um só | Se não, tudo ficava a dobrar |
+| A73 | Os tubos novos vêm com a medida corrente e são calculados no fim, por omissão ligado | O mesmo que ao gerar (A50) |

@@ -48,6 +48,10 @@ def _note_lines(doc, plan):
     return out
 
 
+def _twin_lines(found):
+    return [t("mep.el.twins", names="; ".join("{} + {}".format(*pair) for pair in found.twins))] if found.twins else []
+
+
 def _kept_lines(doc, plan):
     found, out = plan.read, []
     for unit, n in sorted(found.kitchens.items()):
@@ -60,6 +64,7 @@ def _kept_lines(doc, plan):
         out.append(t("mep.el.kept_dropped", n=plan.layout.left_out))
     if found.old:
         out.append(t("mep.el.old", n=found.old))
+    out += _twin_lines(found)
     if found.no_room:
         out.append(t("mep.el.no_room", n=len(found.no_room), names=_names(doc, found.no_room, 3)))
     return out
@@ -152,6 +157,10 @@ def _generate(doc, p, context):
         return dict(out, created=[], removed=[], settled=False, words=t("mep.data.el_none"))
     made = me.apply(doc, found, t("mep.cmd.electric"))
     out = _summary(doc, found)
+    if made.kept:
+        out["lines"] = out["lines"] + [t("mep.el.unchanged", n=len(made.kept), circuits=len(made.circuits) - len(made.fresh))]
+    if made.resized:
+        out["lines"] = out["lines"] + [t("mep.el.resized", names=", ".join(doc.ifc.by_guid(g).Name for g in made.resized))]
     guids = made.circuits if not found.idle else [g for g, _name in doc.ifc.circuits() if me.stamp_of(doc.ifc, g)]
     axis = el.axis_of(found.read.rooms)
     circuits = [me.circuit_facts(doc.ifc, g, axis) for g in guids]
@@ -159,13 +168,13 @@ def _generate(doc, p, context):
     if circuits:
         lines = lines + [t("mep.el.circuits", n=len(circuits))] + _short(["  " + _circuit_words(r) for r in circuits], 2 * LINES_MOST)
         lines += _supply_lines(doc)
-    out.update(created=made.points + made.conduits, removed=made.removed, circuits_made=made.circuits,
+    out.update(created=made.points + made.conduits, removed=made.removed, circuits_made=made.fresh, kept=len(made.kept),
                settled=not found.idle, lines=lines + [t("mep.el.concept")],
-               words=t("mep.data.el_same") if found.idle else t("mep.data.el", n=len(made.points), circuits=len(made.circuits)))
+               words=t("mep.data.el_same") if found.idle else t("mep.data.el", n=len(made.points), circuits=len(made.fresh)))
     return out
 
 
-FAULTS = ("wet", "leaf", "hidden")
+FAULTS = ("off", "wet", "leaf", "hidden")
 
 
 def _board_lines(found, b):
@@ -187,6 +196,9 @@ def _state_lines(doc, r):
             out.append(t("mep.el.fault." + code, n=len(these), names=_names(doc, these)))
     if r.unfed:
         out.append(t("mep.el.unfed", n=len(r.unfed), names=_names(doc, r.unfed)))
+    out += _twin_lines(found)
+    if found.no_room:
+        out.append(t("mep.el.astray", n=len(found.no_room), names=_names(doc, found.no_room, 4)))
     if r.loose:
         out.append(t("mep.el.loose", n=len(r.loose), names=_names(doc, r.loose, 4)))
     if r.dark:
@@ -212,10 +224,10 @@ def _state(doc, p, context):
     says the installation is right. Changes nothing."""
     r = me.report(doc)
     circuits = [c for b in r.boards for c in b["circuits"]]
-    points = [x for room in r.read.rooms for x in room.there]
+    points = [x for room in r.read.rooms for x in room.there] + r.read.no_room
     if not points and not circuits and not r.unfed:
         return {"boards": [], "words": t("mep.data.el_state_none"), "lines": []}
-    problems = len(r.faults) + len(r.unfed) + len(r.loose) + sum(1 for c in circuits if c["why"])
+    problems = len(r.faults) + len(r.unfed) + len(r.loose) + len(r.read.no_room) + sum(1 for c in circuits if c["why"])
     lines = _state_lines(doc, r)
     if circuits:
         lines += _supply_lines(doc)
@@ -224,7 +236,7 @@ def _state(doc, p, context):
         {k: c[k] for k in ("guid", "name", "kind", "points", "power", "current", "breaker", "section", "drop", "drop_limit",
                            "wired", "expected", "ok", "why")} for c in b["circuits"]]} for b in r.boards],
             "faults": [{"code": code, "room": room.id, "point": point, "over": over} for code, room, point, over in r.faults],
-            "unfed": r.unfed, "loose": r.loose, "dark": [room.id for room in r.dark], "no_switch": [x.id for x in r.no_switch],
+            "unfed": r.unfed, "loose": r.loose, "no_room": list(r.read.no_room), "dark": [room.id for room in r.dark], "no_switch": [x.id for x in r.no_switch],
             "lux": [{"room": room.id, "lux": round(lx, 1), "aim": aim} for room, lx, aim in r.lux],
             "not_checked": list(NOT_CHECKED), "state": "pending",
             "words": t("mep.data.el_state", boards=sum(1 for b in r.boards if b["guid"]), circuits=len(circuits), n=problems),

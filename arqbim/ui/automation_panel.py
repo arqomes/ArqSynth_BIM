@@ -885,6 +885,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.setWidget(page)
         self.visibilityChanged.connect(lambda shown: self.reload() if shown else None)
         self.restyle()
+        self.watch()
 
     def restyle(self):
         muted = "color: %s;" % theme.qcolor(theme.C["muted"]).name()
@@ -1039,6 +1040,12 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.act_export.setEnabled(True)
         self.act_rename.setEnabled(not flow.native)
         self.act_delete.setEnabled(not flow.native)
+
+    def watch(self):
+        """(0.728) A fixture moved away from its pipes said at once (ui/mep_watch.py)."""
+        from . import mep_watch
+        if getattr(self.parent(), "doc", None) is not None:
+            self.mep_watch = mep_watch.Watch(self.parent())
 
     def show_mep_center(self):
         """(0.726) AutoMEP's panel, at the foot of the window (ui/mep_center.py)."""

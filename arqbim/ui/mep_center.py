@@ -78,6 +78,11 @@ class Host:
     def fade(self, ids):
         self.view.set_faded(ids)
 
+    def update(self):
+        """(0.728) «Atualizar instalações» run in the Automation panel, where it says what it did."""
+        from . import mep_watch
+        return mep_watch.update(self.window)
+
 
 class MepCenter(QtWidgets.QDockWidget):
     def __init__(self, parent, host):
@@ -115,6 +120,11 @@ class MepCenter(QtWidgets.QDockWidget):
             b.clicked.connect(lambda _on=False, act=act: act())
             row.addWidget(b)
             self.buttons[name] = b
+        self.update_button = QtWidgets.QPushButton(t("mep.ce.update"))     # (0.728: only while something is out of place)
+        self.update_button.setObjectName("mep_center_update")
+        self.update_button.clicked.connect(lambda _on=False: self.host.update())
+        self.update_button.setVisible(False)
+        row.addWidget(self.update_button)
         self.summary = QtWidgets.QLabel()       # (beside them: the list has the height)
         self.summary.setObjectName("mep_center_summary")
         self.summary.setWordWrap(True)
@@ -285,6 +295,10 @@ class MepCenter(QtWidgets.QDockWidget):
         self.buttons["only"].setEnabled(some)
         self.buttons["hide"].setEnabled(some)
         self.buttons["fade"].setEnabled(self.center is not None and bool(self.center.pieces))
+        away = self.center.apart if self.center is not None else 0
+        self.update_button.setVisible(bool(away))
+        self.update_button.setToolTip(t("mep.ce.tip.update", n=away))
+        self.update_button.setStyleSheet("QPushButton { color: %s; font-weight: 600; }" % theme.qcolor(theme.C["attention"]).name())
 
     # ---- the view, for now
     def isolate(self):

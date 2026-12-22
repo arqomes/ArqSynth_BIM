@@ -227,7 +227,7 @@ def _equipment(doc, o, e, read):
     else:
         return None
     node = read.nodes.get(o.id)
-    ports = [(p.system, bool(p.to)) for p in node.ports] if node is not None else []
+    ports = [(p.system, bool(p.to) and not p.apart) for p in node.ports] if node is not None else []
     return nd.Equipment(o.id, o.name or cls, kind, group, None, o.storey, ports, float(power), electric,
                         electric and ifc.circuit_of(o.id) is not None)
 

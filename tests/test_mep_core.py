@@ -102,13 +102,28 @@ class Graph(unittest.TestCase):
         self.assertAlmostEqual(rising[0].data["rise"], 0.10)
         self.assertEqual(rising[0].level, gr.ERROR)
 
+    def test_what_moved_away_from_its_pipe(self):
+        """(0.728) One finding for each fixture, one for each joint between two pipes, and how far."""
+        net = Net().pipe("a", (0, 0, 0), (1, 0, 0)).pipe("b", (1, 0, 0), (3, 0, 0)).fixture("basin", ((3.2, 0, 0), "cold", "in"))
+        net.join("a", 1, "b", 0).join("b", 1, "basin", 0)
+        found = net.check()[1]
+        self.assertEqual([(f.code, f.level, f.elements, f.data["equipment"]) for f in found],
+                         [("apart", gr.ERROR, ("basin", "b"), "basin")])
+        self.assertAlmostEqual(found[0].data["gap"], 0.2)
+        net.nodes["basin"].ports[0].at = (3.0, 0.0, 0.0)
+        net.nodes["b"].ports[0].at = (1.05, 0.0, 0.0)
+        found = net.check()[1]
+        self.assertEqual([(f.code, sorted(f.elements), f.data.get("equipment")) for f in found], [("apart", ["a", "b"], None)])
+        net.nodes["b"].ports[0].at = (1.005, 0.0, 0.0)  # (half a centimetre: still joined)
+        self.assertEqual(net.codes(), [])
+
     def test_a_drain_with_no_slope(self):
         net = Net().pipe("p", (0, 0, 0.5), (3, 0, 0.5), "waste").fixture("sink", ((3, 0, 0.5), "waste", "out"))
         self.assertEqual(net.join("p", 1, "sink", 0).codes(), ["no_slope"])
 
     def test_a_stacks_vent_is_not_an_open_end(self):
         net = Net().pipe("low", (0, 0, 0), (0, 0, 1), "sewage").pipe("high", (0, 0, 1), (0, 0, 6), "sewage")
-        net.tee("t", (0, 0, 1), "sewage").fixture("wc", ((0.1, 0, 1), "sewage", "out"))
+        net.tee("t", (0, 0, 1), "sewage").fixture("wc", ((0, 0, 1), "sewage", "out"))
         net.join("low", 1, "t", 0).join("high", 0, "t", 1).join("t", 2, "wc", 0)
         self.assertEqual(net.codes(), [])
         net.pipe("spur", (0, 0, 3), (2, 0, 3.1), "sewage")                  # (a level branch going nowhere is one)

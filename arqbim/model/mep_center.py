@@ -85,6 +85,11 @@ class Center:
     def length(self):
         return sum(p.length for p in self.pieces.values())
 
+    @property
+    def apart(self):
+        """How many pieces of equipment are away from their pipes (0.728)."""
+        return sum(1 for f in self.read.findings if f.code == "apart" and f.data.get("equipment")) if self.read is not None else 0
+
 
 @dataclass
 class Row:
@@ -178,8 +183,9 @@ def _served(doc, out):
     """The equipment the pipes and ducts serve: joined, or waiting for what."""
     waits = {}
     for f in out.read.findings:
-        if f.code == "not_joined":
-            waits[f.elements[0]] = tuple(f.data.get("systems") or ())
+        if f.code == "not_joined" or f.data.get("equipment"):       # (0.728: moved away from its pipes too)
+            g = f.elements[0]
+            waits[g] = tuple(dict.fromkeys(waits.get(g, ()) + tuple(f.data.get("systems") or ())))
     homes = {e.id: e.room for e in mep.needs(doc).equipment}
     for g, node in out.read.nodes.items():
         if node.kind != "equipment":
