@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.722.0 — 2026-12-22
+
+- **AutoMEP — Instalações técnicas**, um grupo novo na aba Automação. Esta primeira versão lê e verifica; ainda não
+  gera nem dimensiona redes.
+  - **Configurar instalações:** de onde vem a água e com que pressão, para onde vão os esgotos, a alimentação
+    elétrica, os ocupantes, a exposição ao mar. Fica guardado no projeto. Tudo começa «por indicar» e o que falta é
+    sempre dito: nenhum valor é presumido.
+  - **Analisar necessidades técnicas:** o que os equipamentos de cada ambiente pedem (água, esgoto, gás,
+    eletricidade), quantas ligações já estão feitas e o que falta.
+  - **Verificar conectividade:** segue todas as redes ligação a ligação. Encontra água potável ligada a esgoto,
+    esgotos que sobem ou sem pendente, pontas que se tocam mas não estão ligadas, tubos repetidos, louças por ligar
+    e pontos elétricos sem circuito.
+  - **Verificar incompatibilidades:** onde as instalações entram na estrutura, umas nas outras ou nas paredes, e o que
+    cada caso pede. Nada é furado nem desviado.
 ## 0.721.0 — 2026-12-16
 
 - **Editar o modelo da ficha na própria folha.** Numa ficha aberta, barra de cima ▸ «Editar modelo da ficha…».

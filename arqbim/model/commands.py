@@ -141,6 +141,7 @@ def _load():
     from . import autostructure_commands  # noqa: F401  (0.691: AutoStructure)
     from . import techdoc_commands   # noqa: F401  (0.701: AutoDetails and AutoSpecification)
     from . import visual_commands    # noqa: F401  (0.713: AutoVisualSchedule)
+    from . import mep_commands       # noqa: F401  (0.722: AutoMEP)
 
 
 # ---------------------------------------------------------------- parameters

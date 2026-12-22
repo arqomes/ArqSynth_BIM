@@ -307,6 +307,45 @@ def _vis_map(key, names, about, purpose, inputs=None, composition="fichas"):
             _vis_where(key, "doc.visual.map", params))
 
 
+# (0.722) AutoMEP: what is known of the place. Every field: "" leaves the project's, "unknown" takes it away
+_MEP_KEEP = {"": ("O do projeto", "The project's"), "unknown": ("Por indicar (apagar)", "Not said (clear)")}
+
+
+def _mep_choice(title, labels):
+    return {"type": "string", "enum": [""] + ["unknown"] + list(labels), "default": "", "title": title,
+            "labels": dict(_MEP_KEEP, **labels)}
+
+
+_MEP_INPUTS = {
+    "water": _mep_choice(("Abastecimento de água", "Water supply"), {
+        "continuous": ("Rede pública contínua", "Public network, always on"),
+        "intermittent": ("Rede pública com cortes", "Public network, with cuts"),
+        "own": ("Sem rede pública (autotanque, furo)", "No public network (tanker, well)")}),
+    "pressure": {"type": "integer", "default": 0, "minimum": -1, "maximum": 2000,
+                 "title": ("Pressão (kPa)", "Pressure (kPa)"),
+                 "help": ("A pressão que a entidade gestora garante à entrada (100 kPa = 1 bar). 0: fica a do "
+                          "projeto. -1: apaga. Sem ela, o cálculo da água usa 300 kPa como hipótese do programa.",
+                          "The pressure the water company guarantees at the entry (100 kPa = 1 bar). 0: the project's "
+                          "stays. -1: clears it. Without it, the water calculation takes 300 kPa as the program's "
+                          "assumption.")},
+    "sewer": _mep_choice(("Esgotos", "Drainage"), {
+        "public": ("Rede pública", "Public sewer"),
+        "own": ("Sistema próprio (fossa, tratamento)", "Own system (septic tank, treatment)"),
+        "existing": ("Rede existente no local", "Network already on the site")}),
+    "power": _mep_choice(("Alimentação elétrica", "Electrical supply"), {
+        "single": ("Monofásica", "Single-phase"), "three": ("Trifásica", "Three-phase")}),
+    "occupants": {"type": "integer", "default": 0, "minimum": -1, "maximum": 5000,
+                  "title": ("Ocupantes", "Occupants"),
+                  "help": ("Quantas pessoas. 0: fica o do projeto. -1: apaga.",
+                           "How many people. 0: the project's stays. -1: clears it.")},
+    "marine": _mep_choice(("Exposição marítima", "Exposed to the sea"), {
+        "yes": ("Sim", "Yes"), "no": ("Não", "No")})}
+_MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes", "Include the walls"),
+              "help": ("Compara também com as paredes: roços nas divisórias e passagens nas paredes resistentes.",
+                       "Compares with the walls too: chases in the partitions and passages through the load-bearing "
+                       "walls.")}
+
+
 def _by_where(step_id, command, params):
     """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
     «Onde» input says."""
@@ -699,6 +738,47 @@ _FLOWS = (
       "never touched."),
      "structure", {},
      [("tirar_estrutura", "doc.structure.clear", {})]),
+    # (0.722) AutoMEP: docs/ARQSYNTH_AUTOMEP.md
+    ("configurar_instalacoes", ("Configurar instalações", "Set up the services"),
+     ("Guarda no projeto o que se sabe do local: de onde vem a água, com que pressão, para onde vão os esgotos, a "
+      "alimentação elétrica, quantas pessoas, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
+      "dito: nenhum valor é presumido. O resultado diz o que esses dados obrigam a estudar. Não gera nenhuma rede.",
+      "Keeps in the project what is known of the place: where the water comes from and at what pressure, where the "
+      "drains go, the electrical supply, how many people, the exposure to the sea. Everything starts «not said» and "
+      "what is missing is always told: no value is taken for granted. The result says what the data asks to be "
+      "studied. It generates no network."),
+     "mep", dict(_MEP_INPUTS),
+     [("configurar", "doc.mep.configure", {k: {"$input": k} for k in _MEP_INPUTS})]),
+    ("analisar_necessidades", ("Analisar necessidades técnicas", "Analyse the services needed"),
+     ("Lê o edifício inteiro e diz, ambiente a ambiente, o que os equipamentos que lá estão pedem: água fria e "
+      "quente, esgoto, gás, eletricidade — e quantas dessas ligações já estão feitas. Diz também o que falta "
+      "(instalação sanitária sem louças, cozinha sem lava-loiça, água quente sem aparelho que a produza, ambientes "
+      "sem luz ou sem janela) e os dados do local por indicar. Um ambiente sem equipamentos não pede redes. Não "
+      "altera nada.",
+      "Reads the whole building and says, room by room, what the equipment in it asks for: cold and hot water, "
+      "drains, gas, electricity — and how many of those connections are made. It also says what is missing (a "
+      "bathroom with no fixtures, a kitchen with no sink, hot water nothing makes, rooms with no light or no "
+      "window) and the place's data not said. A room with no equipment asks for no network. It changes nothing."),
+     "mep", {}, [("necessidades", "doc.mep.needs", {})]),
+    ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),
+     ("Segue todas as redes ligação a ligação e diz o que está mal: água potável ligada a esgoto, água fria com "
+      "quente, um aparelho metido na rede errada, esgotos que sobem ou sem pendente, pontas que se tocam mas não "
+      "estão ligadas, tubos repetidos, louças por ligar, pontos elétricos sem circuito. Verifica ligações, não "
+      "dimensiona. Não altera nada.",
+      "Follows every network joint by joint and says what is wrong: drinking water joined to a drain, cold water to "
+      "hot, an appliance on the wrong network, drains that rise or have no slope, ends that touch and are not "
+      "joined, pipes made twice, fixtures not joined, electrical points in no circuit. It checks joints and sizes "
+      "nothing. It changes nothing."),
+     "mep", {}, [("conectividade", "doc.mep.connectivity", {})]),
+    ("verificar_incompatibilidades", ("Verificar incompatibilidades", "Check the clashes"),
+     ("Procura onde as instalações entram na estrutura, umas nas outras e, se quiser, nas paredes, e diz o que cada "
+      "caso pede: uma passagem a prever na laje, um tubo dentro da laje a decidir com o engenheiro, uma viga ou um "
+      "pilar que não se fura. O que já aprovou na janela dos conflitos fica de fora. Nada é furado nem desviado.",
+      "Looks for where the services go into the structure, into each other and, if wanted, into the walls, and says "
+      "what each case asks for: a passage to foresee in the slab, a pipe inside the slab to decide with the "
+      "engineer, a beam or a column not to be drilled. What you approved in the clash window is left out. Nothing "
+      "is drilled or moved."),
+     "mep", {"walls": _MEP_WALLS}, [("incompatibilidades", "doc.mep.clashes", {"walls": {"$input": "walls"}})]),
     # (0.701) «Documentação Técnica» — AutoDetails
     ("detetar_encontros", ("Detetar encontros construtivos", "Find the construction junctions"),
      ("Lê o modelo e encontra os encontros construtivos: paredes que se encontram (em L, T ou cruz), ombreira, verga e "

@@ -1,0 +1,62 @@
+"""(0.722) What is known of the place the installations are for (docs/ARQSYNTH_AUTOMEP.md §4): the water supply, the
+drainage, the electrical supply, how many people, the sea. Each starts as «not said» — nothing is taken for granted: a
+value nobody gave is told as missing, wherever it is needed.
+
+The supply's pressure and the country are not here: the project already keeps them (verify/project.py), and there is one
+place for each."""
+
+UNKNOWN = ""
+# field -> the values it takes ("" : not said)
+CHOICES = {
+    "water": ("continuous", "intermittent", "own"),     # the public network, always on | with cuts | none: a tank, a well
+    "sewer": ("public", "own", "existing"),             # the public sewer | a septic tank, a plant | one already there
+    "power": ("single", "three"),                       # single-phase | three-phase
+    "marine": ("yes", "no"),                            # exposed to the sea's salt
+}
+OCCUPANTS_MOST = 5000
+DEFAULTS = {"water": UNKNOWN, "sewer": UNKNOWN, "power": UNKNOWN, "marine": UNKNOWN, "occupants": 0}
+
+
+def clean(values):
+    """The context with what `values` says over the defaults — what it cannot be is left as not said."""
+    out = dict(DEFAULTS)
+    for key, choices in CHOICES.items():
+        if (values or {}).get(key) in choices:
+            out[key] = values[key]
+    try:
+        n = int((values or {}).get("occupants") or 0)
+    except (TypeError, ValueError):
+        n = 0
+    out["occupants"] = n if 0 < n <= OCCUPANTS_MOST else 0
+    return out
+
+
+def missing(found, pressure=None, asked=("water", "sewer", "power")):
+    """What nobody has said and the project needs: `asked` — what its equipment calls for —, the pressure when there is
+    water, the people. Codes, in order."""
+    out = [key for key in ("water", "sewer", "power") if key in asked and not found.get(key)]
+    if "water" in asked:
+        if not pressure:
+            out.insert(1 if "water" in out else 0, "pressure")
+        if not found.get("occupants"):
+            out.append("occupants")
+    if not found.get("marine"):
+        out.append("marine")
+    return out
+
+
+def consequences(found, asked=("water", "sewer", "power")):
+    """What the place's data asks of the installations — to be studied, not worked out here. Codes."""
+    out = []
+    if "water" in asked:
+        if found.get("water") == "intermittent":
+            out.append("storage")
+        elif found.get("water") == "own":
+            out.append("own_water")
+    if "sewer" in asked and found.get("sewer") == "own":
+        out.append("own_sewer")
+    elif "sewer" in asked and found.get("sewer") == "existing":
+        out.append("existing_sewer")
+    if found.get("marine") == "yes":
+        out.append("corrosion")
+    return out

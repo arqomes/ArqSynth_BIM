@@ -1101,3 +1101,5 @@ from ..techdoc.texts import STRINGS as _TECHDOC_STRINGS  # noqa: E402  (0.701: A
 STRINGS.update(_TECHDOC_STRINGS)
 from ..visual.texts import STRINGS as _VISUAL_STRINGS  # noqa: E402  (0.713: AutoVisualSchedule)
 STRINGS.update(_VISUAL_STRINGS)
+from ..mep.texts import STRINGS as _MEP_STRINGS  # noqa: E402  (0.722: AutoMEP)
+STRINGS.update(_MEP_STRINGS)

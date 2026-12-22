@@ -82,7 +82,8 @@ class Registry(unittest.TestCase):
                                        "finishing",                         # (0.684) …and AutoFinishing's
                                        "structure",                         # (0.691) …and AutoStructure's
                                        "details", "specification",          # (0.701) …and the technical documents'
-                               "visual"))                           # (0.713) …and AutoVisualSchedule's
+                               "visual",                            # (0.713) …and AutoVisualSchedule's
+                                           "mep"))                              # (0.722) …and AutoMEP's
             self.assertGreaterEqual(s.version, 1)
             self.assertTrue(callable(s.run))
             for key in s.required:

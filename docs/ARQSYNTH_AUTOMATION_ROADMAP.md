@@ -197,6 +197,7 @@ de origem estão **por confirmar** com o dono (docs/VALORES-A-CONFIRMAR.md §16)
 |---|---|---|---|
 | AutoConcepção | `concept.regularise`, `concept.validate`, `concept.generate` (já existiam) | Regularizar e gerar BIM | 1 |
 | AutoModelação | `bim.walls.create` (já existia) | — | — |
+| **AutoMEP — Instalações técnicas** (0.722) | `doc.mep.configure`, `doc.mep.needs`, `doc.mep.connectivity`, `doc.mep.clashes` | Configurar instalações; Analisar necessidades técnicas; Verificar conectividade; Verificar incompatibilidades | módulo próprio — `docs/ARQSYNTH_AUTOMEP.md` |
 | **AutoFurnishing** (0.677) | `doc.furnish.rooms`, `doc.furnish.check`, `doc.furnish.clear` | Mobilar os compartimentos; Verificar circulação e colisões; Tirar o mobiliário automático | módulo próprio — `docs/ARQSYNTH_AUTOFURNISHING.md` |
 | **AutoFinishing** (0.684) | `doc.finish.rooms`, `doc.finish.check`, `doc.finish.quantities`, `doc.finish.clear`, `doc.finish.lock` | Aplicar acabamentos; Atualizar os acabamentos; Verificar os acabamentos; Quantidades dos acabamentos; Tirar os acabamentos automáticos; Trancar / Destrancar os acabamentos selecionados | módulo próprio — `docs/ARQSYNTH_AUTOFINISHING.md` |
 | **Documentação Técnica — AutoDetails** (0.701–0.702) | `doc.details.junctions`, `doc.details.analyse`, `doc.details.register`, `doc.details.draw`, `doc.details.choose`, `doc.details.index` | Detetar encontros construtivos; Analisar necessidades de pormenorização; Gerar a lista de pormenores; Desenhar pormenores; Retirar / Repor na lista os pormenores da seleção; Gerar índice de pormenores | módulo próprio — `docs/ARQSYNTH_AUTODETAILS_AUTOSPEC.md` |
@@ -486,6 +487,24 @@ fases e limitações: **docs/ARQSYNTH_AUTOSTRUCTURE.md**.
 O que acrescentou ao motor: o grupo «structure» em `flow.CATEGORIES`; `structure_words` / `structure_lines` no
 painel. Nada foi mudado no motor.
 
+### Módulo AutoMEP — Instalações técnicas — **Em desenvolvimento** (0.722.0)
+
+Pedido «AutoMEP — Motor de concepção, geração, dimensionamento e compatibilização automática das instalações
+técnicas» (2026-12-22, palavra por palavra em `docs/ARQSYNTH_AUTOMEP_PEDIDO.md`). Sem motor próprio, sem geometria
+própria e sem conectores próprios: lê as ligações IFC que o programa já dava a louças, aparelhos e unidades, e usa o
+detector de colisões e os cálculos que já existiam. Plano por passos, regras e limitações:
+**docs/ARQSYNTH_AUTOMEP.md**.
+
+| Passo | Estado |
+|---|---|
+| 1 Dados do local, necessidades por ambiente, grafo comum das redes, conectividade, incompatibilidades | **Testada (0.722.0)** |
+| 2 Prumadas partilhadas e redes de água e esgotos do edifício inteiro | Planeada |
+| 3 Pré-dimensionar tudo num botão, estados por rede | Planeada |
+| 4 Instalações elétricas e iluminação pelo mobiliário e pelos equipamentos | Planeada |
+| 5 Centro MEP · 6 Atualização parcial · 7 Alternativas · 8 Reservatórios e bombagem · 9 Ventilação e caixas · 10 Folhas · 11 Outros sistemas | Planeadas |
+
+O que acrescentou ao motor: o grupo «mep» em `flow.CATEGORIES`; as palavras dos comandos `doc.mep.` no painel; os
+textos juntos aos da Automação. Nada foi mudado no motor.
 ### Módulos AutoDetails e AutoSpecification — Documentação Técnica — **Em desenvolvimento** (0.701.0–0.712.0)
 
 Pedido «ARQSYNTH BIM & CAD — AutoDetails & AutoSpecification». Sem motor próprio: biblioteca de conhecimento
@@ -541,6 +560,10 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | A34 | AutoVisualSchedule: prefixos dos códigos por categoria (BC, ARM, P, J, GD, CR, MOB, EQ, SAN, EST e os novos LUM, ESP, VD, ESC, RMP, PL, VG, RV, PN, VEG, CMP) | **Por confirmar com o dono** |
 | A35 | AutoVisualSchedule: altura de instalação de uma bancada ao tampo, dos outros à base | **Por confirmar com o dono** |
 | A36 | AutoVisualSchedule: as seis observações automáticas do pedido §26 ligadas por omissão, cada uma só quando é verdade | **Por confirmar com o dono** |
+| A37 | AutoMEP: os conectores do pedido são as ligações IFC (`IfcDistributionPort`) que louças, aparelhos e unidades já tinham; sem entidade nova | **Por confirmar com o dono** |
+| A38 | AutoMEP: o grupo chama-se «AutoMEP — Instalações técnicas» | **Por confirmar com o dono** |
+| A39 | AutoMEP: os perfis de concepção do pedido §5 (economia, manutenção…) só aparecem quando mudarem o resultado | **Por confirmar com o dono** |
+| A40 | AutoMEP: um tubo vertical por uma laje é uma passagem a prever (nota); numa viga ou num pilar é erro | **Por confirmar com o dono** |
 | A31 | AutoSpecification: o programa não escreve os objetivos, a organização arquitetónica, as estratégias ambientais nem as considerações finais — deixa a indicação «A escrever pelo projetista»; o que o modelo não sabe fica «por definir»; o texto de origem é genérico, por rever | A confirmar |
 | A30 | AutoSpecification: o estado (fase, perfil, registo de pormenores, documentos, versões emitidas) fica no projeto (no edifício do IFC); o ficheiro do arquiteto `conhecimento_construtivo.json` fica na pasta da suite, para todos os projetos | A confirmar |
 | A29 | AutoDetails: profundidade por fase (estudo prévio só composições; anteprojeto e licenciamento os encontros críticos; execução, fabrico e manutenção todos) e por perfil (económica −1) | **Por confirmar com o dono** (VALORES-A-CONFIRMAR §20) |
@@ -602,6 +625,7 @@ Adaptador CAD (linhas, camadas, blocos → categorias, com incerteza dita), o me
 | 0.719.0 | 2026-12-14 | AutoVisualSchedule, janela «Completar ficha visual…» (§6): botão direito numa peça com código ou barra de parâmetros da folha da ficha; os campos que se escrevem à mão, cada um com o valor do modelo a cinzento ou «por definir»; OK guarda só o que mudou pelo código num passo de anular (`doc.visual.set` com `values`, `set_manuals`); campo vazio devolve o modelo | Testada: 1 teste novo da janela; 52 testes dos mapas; bateria completa 2512 testes, 3 falhas alheias (as duas do render realista bloqueado pelo Windows; a leitura de 3DM caiu uma vez e passa sozinha) |
 | 0.720.0 | 2026-12-14 | AutoVisualSchedule, modelos de ficha (§15, primeira parte): `core/visual/models.py` (blocos em caixas fracionárias — vista, tabela, texto com campos dinâmicos, campo, logótipo, imagem, linha, retângulo, observações, revisões, assinaturas, legenda, símbolo do código, campos próprios), os 12 modelos do pedido, modelos do gabinete na pasta da suite (`model/visual_models.py`), «Modelo da ficha» nas automações; folha `Placed.box` + `_box_layout`, vista `visual_model` sem nome; campos próprios na janela «Completar ficha»; dois mapas da mesma finalidade já não partilham fichas | Testada: 4 testes novos; 93 testes dos mapas, automação e folhas; bateria completa 2516 testes, 2 falhas alheias (render realista bloqueado pelo Windows) |
 | 0.721.0 | 2026-12-16 | AutoVisualSchedule, editor dos modelos na folha e código QR (§15, segunda parte): `ui/model_editor.py` novo (caixas dos blocos sobre a ficha: mover, redimensionar pelos cantos, setas, acrescentar, apagar, valores por tipo de bloco, desfazer, «Guardar como modelo do gabinete…»), «Editar modelo da ficha…» na barra de parâmetros da folha (`sheet_view`), comando `doc.visual.model` (`visual_schedule.set_map_model`; o modelo editado fica guardado no mapa), bloco «qr» com `segno` 1.6.6 (BSD-3, autorizado pelo dono a 2026-12-16; sem a biblioteca a ficha sai sem QR) nas fichas de fabrico, de instalação e de manutenção; corrigidos três textos cujo campo `{key}` chocava com `t()` | Testada: 2 testes novos; 560 testes dos mapas, folhas, automação e concepção; bateria completa 2518 testes, sem falhas (6 saltados) |
+| 0.722.0 | 2026-12-22 | AutoMEP, passo 1 (pedido de 2026-12-22; `docs/ARQSYNTH_AUTOMEP.md`): `core/mep/` novo (`context` — dados do local, «por indicar» de origem; `needs` — o que os equipamentos de cada compartimento pedem e o que falta; `graph` — as redes como um só grafo e o que está mal; `crossings` — o que cada colisão pede; `texts`), `model/mep.py` (lê as ligações IFC, os usos dos compartimentos, os vãos; guarda os dados no edifício, a pressão onde o Verificador já a tinha), `model/mep_commands.py` (`doc.mep.configure`, `.needs`, `.connectivity`, `.clashes`), 4 automações no grupo «AutoMEP» | Testada: 45 testes novos (`tests/test_mep_core.py` 23, `tests/test_mep_doc.py` 22), painel visto em imagem |
 | 0.699.0 | 2026-12-10 | AutoFinishing, alçados interiores: `model/finish_elevations.py` novo (`sides`, `elevation`, `zones_on`, `room_table`, `plan_marks`, `make`), `drawings.of_view` com `finish_elevation` e `finish_room:<compartimento>`, `detail_drawing` guarda as marcas da planta de acabamentos (`kept_marks`), `finish_commands` (comando `doc.finish.elevations`), `native.py` (automação «Alçados interiores»), `ui/automation_panel.py`; corrigida a ordem dos códigos «Rd» na legenda da planta de acabamentos. Testes: `tests/test_finish_elevations.py` (7) e na janela real `automacao_alcados_interiores` com 2 capturas |
 | 0.695.0 | 2026-12-10 | AutoFinishing, ficha técnica dos materiais: `core/finish/material_sheet.py` (novo: `FIELDS`, `clean`, `to_props`/`from_props`, `consumption`, `cost`), `catalog.MaterialSpec.sheet`, `ifc/edit.py` (`set_material_sheet`, `material_sheet`; conjunto `ArqSynth_FichaTecnica`), `project_types.read_material`/`materials`, `finish_commands` (`_sheets`, `_priced`; quantidades com `consumption`, `cost`, total `cost`/`cost_rows`/`unpriced`, nota `estimated_cost`; verificação «material_unspecified»), `ui/material_editor.py` (secção «Ficha técnica»), `ui/automation_panel.py` (`_used`, `_cost_words`), textos em `core/automation/texts.py`. Testes: `tests/test_material_sheet.py` (9: núcleo 5, projeto 4) e na janela real `automacao_ficha_tecnica_dos_materiais` com 2 capturas |
 | 0.694.0 | 2026-12-10 | AutoStructure, aberturas nas lajes: `core/autostructure/openings.py` (novo: `stair_rings`, `shaft_ring`, `goes_through`, `region`), `building.Void`, `layout.py` (`voids`, `Slab.voids`, `facts["through"]`, conflitos «void_beam» e «void_column»), `model/autostructure.py` (`_voids`, `Read.voids`, `Plan.slab_voids`), resumo e textos | Testada: 13 testes novos (núcleo 7, projeto 6) e janela real (1 verificação nova, 4 capturas) |

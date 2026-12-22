@@ -2224,6 +2224,12 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    e código QR~~ (0.721.0); depois vistas explodidas, AutoFabrication. Nada inventado: o que o modelo não tem
    fica «[por definir]»; uma ficha de dimensões gerais nunca é dada como desenho de fabrico.
 
+9. **Módulo AutoMEP — instalações técnicas** (em curso; pedido de 2026-12-22 em
+   **docs/ARQSYNTH_AUTOMEP_PEDIDO.md**, plano por passos em **docs/ARQSYNTH_AUTOMEP.md**): ~~passo 1~~ (0.722.0: dados do
+   local sem valores presumidos, necessidades por ambiente, grafo comum das redes, conectividade, incompatibilidades);
+   depois 2 redes de água e esgotos do edifício inteiro com prumadas partilhadas, 3 pré-dimensionar tudo, 4 elétrica e
+   iluminação pelo mobiliário, 5 Centro MEP, 6 a 11 no plano. Só «proposta conceptual»: o técnico responsável
+   dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve
