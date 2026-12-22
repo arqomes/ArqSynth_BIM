@@ -22,6 +22,7 @@ CATEGORY_COLOURS = {"IfcWall": "#f6f3ec", "IfcSlab": "#c9c7c1", "IfcRamp": "#c9c
                     "IfcFooting": "#a19e97", "IfcPile": "#8f8a80", "IfcPipeSegment": "#5b8fc9",
                     "IfcDuctSegment": "#b8bfc6",
                     "IfcPipeFitting": "#5b8fc9", "IfcDuctFitting": "#b8bfc6", "IfcAirTerminal": "#e3e8ed",
+                    "IfcTank": "#a9bcc9", "IfcPump": "#7f8f9b",
                     "IfcUnitaryEquipment": "#cfd6dc", "IfcOutlet": "#f4f4ef", "IfcSwitchingDevice": "#f4f4ef",
                     "IfcElectricDistributionBoard": "#c9ced4", "IfcJunctionBox": "#e8e6df",
                     "IfcCableCarrierSegment": "#9b7fc9", "IfcCableCarrierFitting": "#9b7fc9",

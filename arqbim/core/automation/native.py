@@ -446,6 +446,49 @@ _MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes
                        "walls.")}
 
 
+# (0.730) tanks and pumps
+def _mep_number(title, most, help_):
+    return {"type": "integer", "default": 0, "minimum": -1, "maximum": most, "title": title, "help": help_}
+
+
+_MEP_SUPPLY = {
+    "scheme": {"type": "string", "enum": ["compare", "ground", "roof", "roof_pump", "both", "pump", "none"], "default": "compare",
+               "title": ("Esquema", "Scheme"),
+               "labels": {"compare": ("Comparar os esquemas", "Compare the schemes"),
+                          "ground": ("Reservatório em baixo e bomba", "Tank below and pump"),
+                          "roof": ("Reservatório elevado", "Raised tank"),
+                          "roof_pump": ("Reservatório elevado e bomba", "Raised tank and pump"),
+                          "both": ("Em baixo, bomba e elevado", "Below, pump and raised"),
+                          "pump": ("Só bomba", "Pump only"), "none": ("Tirar os automáticos", "Remove the automatic ones")}},
+    "occupants": _mep_number(("Ocupantes", "Occupants"), 5000, (
+        "Quantas pessoas. 0: fica o do projeto. -1: apaga.", "How many people. 0: the project's stays. -1: clears it.")),
+    "days": _mep_number(("Dias de autonomia", "Days of storage"), 60, (
+        "Quantos dias a casa tem de viver da água guardada. 0: fica o do projeto. -1: apaga.",
+        "How many days the house has to live on the water kept. 0: the project's stays. -1: clears it.")),
+    "where": {"type": "string", "enum": ["outside", "buried", "inside"], "default": "outside",
+              "title": ("Reservatório em baixo", "Lower tank"),
+              "labels": {"outside": ("No exterior", "Outside"), "buried": ("Enterrado", "Buried"),
+                         "inside": ("Num compartimento", "In a room")},
+              "help": ("Num compartimento: técnico, garagem, arrumos ou lavandaria do piso térreo, junto a uma parede exterior.",
+                       "In a room: a technical room, garage, storage room or laundry on the ground floor, by an outer wall.")},
+    "water_side": _mep_choice(("A água entra pelo", "The water comes in at the"), _MEP_SIDES),
+    "litres": _mep_number(("Litros por pessoa e dia", "Litres a person a day"), 500, (
+        "0: fica o do projeto; sem ele conta 125, valor de partida do programa. -1: apaga.",
+        "0: the project's stays; without it 125 is counted, the program's starting value. -1: clears it.")),
+    "reserve": _mep_number(("Reserva específica (l)", "Specific reserve (l)"), 500000, (
+        "Litros a mais que não são para gastar todos os dias. A água para incêndio é decidida pelo técnico de segurança: o "
+        "programa não a calcula. 0: fica a do projeto. -1: apaga.",
+        "More litres that are not for every day. The water for fire is the safety engineer's to decide: the program does not work it "
+        "out. 0: the project's stays. -1: clears it.")),
+    "growth": _mep_number(("Margem para crescer (%)", "Room to grow (%)"), 200, (
+        "0: fica a do projeto. -1: apaga.", "0: the project's stays. -1: clears it.")),
+    "fill_hours": _mep_number(("Encher em (horas)", "Fill in (hours)"), 24, (
+        "Em quantas horas se enche, quando há água na rede. 0: fica o do projeto; sem ele conta 8. -1: apaga.",
+        "In how many hours it fills, when there is water in the network. 0: the project's stays; without it 8 is counted. -1: clears it.")),
+    "units": {"type": "string", "enum": ["", "1", "2"], "default": "", "title": ("Bombas", "Pumps"),
+              "labels": {"": ("Como está", "As it is"), "1": ("Uma", "One"), "2": ("Duas, uma de reserva", "Two, one to spare")}}}
+
+
 def _by_where(step_id, command, params):
     """Three steps for one command: on the active storey, on what is selected, or on everything — whichever the
     «Onde» input says."""
@@ -892,6 +935,27 @@ _FLOWS = (
       "The project stays as it is until you accept one. It takes from some seconds to a minute or two."),
      "mep", dict(_MEP_WATER),
      [("comparar", "doc.mep.alternatives", {k: {"$input": k} for k in _MEP_WATER})]),
+    # (0.730) the water kept and raised: one automation, that compares the ways there are until one is chosen
+    ("reservatorio_bomba", ("Reservatório e bomba", "Tank and pump"),
+     ("Para redes com cortes, sem pressão ou sem rede. Com «Comparar» diz, para cada esquema, quanta água guarda, o que mede e pesa, "
+      "o que a bomba tem de dar ou que pressão a altura dá, e porque não serve aqui; não muda nada. Escolhido um esquema, põe o "
+      "reservatório e a bomba no modelo, passa por eles a rede de água, calcula os diâmetros e diz o que falta. O volume sai das "
+      "pessoas e dos dias que indicar. Sem a curva do fabricante a bomba fica só especificada: caudal e altura. O que pesa sobre a "
+      "estrutura é sempre assinalado para verificação. O que é seu, moveu ou trancou fica.",
+      "For networks with cuts, with little pressure or with no network. With «Compare» it says, for each scheme, how much water it "
+      "keeps, what it measures and weighs, what the pump has to give or what pressure the height gives, and why it does not do here; "
+      "it changes nothing. With a scheme chosen, it puts the tank and the pump in the model, takes the water network through them, "
+      "works out the diameters and says what is missing. The volume comes from the people and the days you give. Without the maker's "
+      "curve the pump is only specified: flow and head. What weighs on the structure is always told to need checking. What is yours, "
+      "what you moved or locked stays."),
+     "mep", dict(_MEP_SUPPLY),
+     [("comparar_esquemas", "doc.mep.supply.options", {k: {"$input": k} for k in _MEP_SUPPLY if k not in ("scheme", "units")},
+       {"when": {"input": "scheme", "op": "eq", "value": "compare"}}),
+      ("por_no_modelo", "doc.mep.supply.place", {k: {"$input": k} for k in _MEP_SUPPLY},
+       {"when": {"input": "scheme", "op": "ne", "value": "compare"}}),
+      ("aguas", "doc.mep.water.generate", {"what": "water"}, {"when": {"input": "scheme", "op": "ne", "value": "compare"}}),
+      ("diametros", "doc.mep.size", {"what": "water"}, {"when": {"input": "scheme", "op": "ne", "value": "compare"}}),
+      ("estado_reservatorio", "doc.mep.supply.state", {}, {"when": {"input": "scheme", "op": "ne", "value": "compare"}})]),
     ("atualizar_instalacoes", ("Atualizar instalações", "Update the installations"),
      ("Mudou uma louça, uma parede, a altura de um piso ou um equipamento? Refaz só os tubos, pontos e circuitos que "
       "deixaram de servir; o resto fica como está. Numa rede que alterou ou desenhou, muda só o ramal da louça que saiu do "

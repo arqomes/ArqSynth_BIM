@@ -14,7 +14,7 @@ import numpy as np
 
 import ifcopenshell.util.element as ue
 
-from ..core.appliances import HEATERS, POWERS as APPLIANCE_POWERS
+from ..core.appliances import HEATERS, POWERS as APPLIANCE_POWERS, PUMP, SUPPLY
 from ..core.mep import context as cx
 from ..core.mep import crossings as cr
 from ..core.mep import graph as gr
@@ -220,6 +220,9 @@ def _equipment(doc, o, e, read):
     elif cls in ("IfcElectricAppliance", "IfcBurner"):
         group = "heater" if kind in HEATERS else "appliance"
         electric, power = cls == "IfcElectricAppliance", APPLIANCE_POWERS.get(kind, 0.0)
+    elif kind in SUPPLY:                                # (0.730: a tank or a pump: the water goes through it)
+        return nd.Equipment(o.id, o.name or cls, kind, "supply", None, o.storey, [], ifc.point_power(o.id), kind == PUMP,
+                            kind == PUMP and ifc.circuit_of(o.id) is not None)
     elif cls == "IfcUnitaryEquipment":
         group, electric, power = "equipment", True, CIRCUIT_POWERS["equipment"]
     elif o.id in read.nodes:

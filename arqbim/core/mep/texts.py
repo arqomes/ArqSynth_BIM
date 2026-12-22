@@ -41,14 +41,15 @@ STRINGS = {
     "mep.marine.yes": ("sim", "yes"),
     "mep.marine.no": ("não", "no"),
     "mep.need_data": ("Dados em falta: {what}.", "Data missing: {what}."),
-    "mep.so.storage": ("Rede com cortes: é preciso estudar armazenamento de água e bombagem. O programa ainda não os "
-                       "calcula.",
-                       "A network with cuts: water storage and pumping need studying. The program does not work them "
-                       "out yet."),
-    "mep.so.own_water": ("Sem rede pública: é preciso definir a origem da água, o armazenamento, a bombagem e o "
-                         "controlo da qualidade. O programa ainda não os calcula.",
-                         "No public network: the source of the water, its storage, pumping and quality control need "
-                         "defining. The program does not work them out yet."),
+    "mep.so.storage": ("Rede com cortes: use «Reservatório e bomba» para estudar quanta água guardar e como a elevar.",
+                       "A network with cuts: use «Tank and pump» to study how much water to keep and how to raise it."),
+    "mep.so.own_water": ("Sem rede pública: use «Reservatório e bomba» para o armazenamento e a bombagem. A origem da água e o "
+                         "controlo da qualidade têm de ser definidos pelo técnico responsável.",
+                         "No public network: use «Tank and pump» for the storage and the pumping. The source of the water and the "
+                         "control of its quality have to be defined by the engineer in charge."),
+    "mep.so.own_quality": ("Sem rede pública: a origem da água e o controlo da qualidade têm de ser definidos pelo técnico responsável.",
+                           "No public network: the source of the water and the control of its quality have to be defined by the engineer in "
+                           "charge."),
     "mep.so.own_sewer": ("Sistema próprio de esgotos: o tratamento e o destino final têm de ser projetados pelo "
                          "técnico responsável.",
                          "An own drainage system: the treatment and the final discharge have to be designed by the "
@@ -905,4 +906,313 @@ STRINGS = {
                             "Drag to turn all the drawings. Double click: first position. Red ring: a conflict."),
     "mep.opt.ui.tip.keep": ("Guarda este traçado e os seus números no projeto, com um nome. As redes não mudam.",
                             "Keeps this layout and its numbers in the project, under a name. The networks do not change."),
+    # (0.730) tanks and pumps
+    "appliance.water_tank": ("Reservatório de água", "Water tank"),
+    "appliance.water_pump": ("Bomba de água", "Water pump"),
+    "mep.field.days": ("Dias de autonomia", "Days of storage"),
+    "mep.field.litres": ("Água por pessoa e dia", "Water per person and day"),
+    "mep.field.reserve": ("Reserva específica", "Specific reserve"),
+    "mep.field.growth": ("Margem para crescer", "Room to grow"),
+    "mep.field.fill_hours": ("Tempo para encher", "Time to fill"),
+    "mep.cmd.supply": ("Reservatório e bomba", "Tank and pump"),
+    "mep.cmd.supply_data": ("Dados do reservatório ou da bomba", "The tank's or the pump's data"),
+    "mep.supply.street": ("rua", "street"),
+    "mep.supply.house": ("casa", "house"),
+    "mep.supply.scheme.ground": ("Reservatório em baixo e bomba", "Tank below and pump"),
+    "mep.supply.scheme.roof": ("Reservatório elevado", "Raised tank"),
+    "mep.supply.scheme.roof_pump": ("Reservatório elevado e bomba", "Raised tank and pump"),
+    "mep.supply.scheme.both": ("Reservatório em baixo, bomba e reservatório elevado", "Tank below, pump and raised tank"),
+    "mep.supply.scheme.pump": ("Só bomba", "Pump only"),
+    "mep.supply.scheme.none": ("Sem reservatório nem bomba", "No tank and no pump"),
+    "mep.supply.way.ground": ("rua → reservatório → bomba → casa", "street → tank → pump → house"),
+    "mep.supply.way.roof": ("rua → reservatório na cobertura → casa, pela altura", "street → tank on the roof → house, by its height"),
+    "mep.supply.way.roof_pump": ("rua → reservatório na cobertura → bomba → casa", "street → tank on the roof → pump → house"),
+    "mep.supply.way.both": ("rua → reservatório → bomba → reservatório na cobertura → casa, pela altura",
+                            "street → tank → pump → tank on the roof → house, by its height"),
+    "mep.supply.way.pump": ("rua → bomba → casa", "street → pump → house"),
+    "mep.supply.use.ground": ("O peso fica no terreno e a pressão não depende da altura. Num corte de eletricidade a casa fica "
+                              "sem água, a menos que haja gerador.",
+                              "The weight stays on the ground and the pressure does not depend on the height. In a power cut the "
+                              "house has no water, unless there is a generator."),
+    "mep.supply.use.roof": ("Não gasta energia e funciona sem eletricidade. A rede tem de ter pressão para encher lá em cima, e o "
+                            "peso assenta na estrutura.",
+                            "It uses no energy and works in a power cut. The mains need the pressure to fill it up there, and the "
+                            "weight stands on the structure."),
+    "mep.supply.use.roof_pump": ("Para quando a altura não chega a dar pressão ao último piso. O peso assenta na estrutura e o ruído "
+                                 "da bomba fica por cima da casa.",
+                                 "For when the height does not give the top storey enough pressure. The weight stands on the structure "
+                                 "and the pump's noise is over the house."),
+    "mep.supply.use.both": ("O grosso da água fica no terreno; em cima fica o que se gasta num dia, no máximo, e serve durante um corte "
+                            "de eletricidade. É o que leva mais tubos e equipamento.",
+                            "Most of the water stays on the ground; up there is what is used in a day, at the most, and it serves "
+                            "during a power cut. It takes the most pipe and equipment."),
+    "mep.supply.use.pump": ("Só aumenta a pressão: não guarda água nenhuma. Confirme com a entidade gestora se deixa bombear "
+                            "diretamente da rede.",
+                            "It only raises the pressure: it keeps no water. Ask the water company whether it lets you pump straight "
+                            "from the mains."),
+    "mep.supply.option.tank": ("Reservatório {where}: {litres}, {w} × {d} × {h} m, pesa {kn} kN cheio ({t} t)",
+                               "Tank {where}: {litres}, {w} × {d} × {h} m, weighs {kn} kN full ({t} t)"),
+    "mep.supply.at.buried": ("enterrado", "buried"),
+    "mep.supply.at.outside": ("no exterior, sobre o terreno", "outside, on the ground"),
+    "mep.supply.at.inside": ("dentro do edifício", "inside the building"),
+    "mep.supply.at.roof": ("na cobertura", "on the roof"),
+    "mep.supply.option.pump": ("Bomba: {q} l/s, com pelo menos {kpa} kPa à saída (as perdas nos tubos somam-se a isto)",
+                               "Pump: {q} l/s, with at least {kpa} kPa at its outlet (the losses in the pipes come on top)"),
+    "mep.supply.option.adds": ("Bomba: {q} l/s, a acrescentar pelo menos {kpa} kPa (as perdas nos tubos somam-se a isto)",
+                               "Pump: {q} l/s, adding at least {kpa} kPa (the losses in the pipes come on top)"),
+    "mep.supply.option.gives": ("Pela altura dá no máximo {kpa} kPa ao equipamento mais alto (pedem-se {least})",
+                                "By its height it gives at most {kpa} kPa at the highest equipment ({least} are asked for)"),
+    "mep.supply.option.fill": ("Para a água lá chegar, a rede tem de dar mais de {kpa} kPa à cota do terreno",
+                               "For the water to get up there, the mains have to give over {kpa} kPa at the ground's level"),
+    "mep.supply.no.low": ("Não chega: teria de estar {m} m mais alto, sem contar as perdas nos tubos",
+                          "Not enough: it would have to stand {m} m higher, not counting the losses in the pipes"),
+    "mep.supply.no.no_roof": ("Não há uma laje plana por cima do último piso onde o pôr",
+                              "There is no flat slab over the top storey to put it on"),
+    "mep.supply.no.no_store": ("Não resolve os cortes: não guarda água", "It does not solve the cuts: it keeps no water"),
+    "mep.supply.no.own_fill": ("Sem rede pública, a água não chega lá acima sem outra bomba",
+                               "With no public network, the water does not get up there without another pump"),
+    "mep.supply.no.fill_short": ("A rede dá {kpa} kPa: a água não chega ao reservatório", "The mains give {kpa} kPa: the water does not get "
+                                 "to the tank"),
+    "mep.supply.no.too_much": ("Mais de {litres}: é uma obra própria, a projetar à parte", "Over {litres}: it is a work of its own, to "
+                               "be designed apart"),
+    "mep.supply.suggest.none": ("Pelos dados do projeto não é preciso: a rede não tem cortes e dá {kpa} kPa, mais do que os {need} que "
+                                "o equipamento mais difícil pede à entrada.",
+                                "By the project's data none is needed: the network has no cuts and gives {kpa} kPa, more than the {need} the "
+                                "equipment hardest to reach asks for at the entry."),
+    "mep.supply.suggest.pump": ("Sugestão: «{name}». A rede não tem cortes, mas dá {kpa} kPa e são precisos {need}.",
+                                "Suggestion: «{name}». The network has no cuts, but it gives {kpa} kPa and {need} are needed."),
+    "mep.supply.suggest.ground": ("Sugestão: «{name}». É o que guarda água para os cortes sem pôr peso na estrutura e sem depender da "
+                                  "pressão da rede.",
+                                  "Suggestion: «{name}». It keeps water for the cuts with no weight on the structure and without "
+                                  "depending on the mains' pressure."),
+    "mep.supply.suggest.unknown": ("Sem sugestão: indique em «Configurar instalações» de onde vem a água e, numa rede sem cortes, com que "
+                                   "pressão.",
+                                   "No suggestion: say in «Set up the services» where the water comes from and, on a network with no cuts, at "
+                                   "what pressure."),
+    "mep.supply.water": ("Água por dia: {people} pessoas × {litres} l = {total}{assumed}", "Water a day: {people} people × {litres} l = "
+                         "{total}{assumed}"),
+    "mep.supply.assumed": (" (os {litres} l são o valor de partida do programa: confirme-o)", " ({litres} l is the program's starting "
+                           "value: confirm it)"),
+    "mep.supply.volume": ("Para {days} dias: {total}{more}", "For {days} days: {total}{more}"),
+    "mep.supply.more.growth": ("{p} % para crescer", "{p} % to grow"),
+    "mep.supply.more.reserve": ("{litres} de reserva", "{litres} in reserve"),
+    "mep.supply.more": (", com {what}", ", with {what}"),
+    "mep.supply.need_people": ("Falta dizer quantas pessoas: sem isso não há volume.", "How many people was not said: without it there is no "
+                               "volume."),
+    "mep.supply.need_days": ("Falta dizer para quantos dias tem de haver água guardada.", "For how many days there has to be water was not "
+                             "said."),
+    "mep.supply.no_fixtures": ("Sem louças nem equipamentos no modelo não se sabe que pressão nem que caudal são precisos.",
+                               "With no fixtures nor equipment in the model there is no telling what pressure or flow is needed."),
+    "mep.supply.err.volume": ("Para calcular o reservatório falta indicar: {what}.", "To work out the tank, this is missing: {what}."),
+    "mep.supply.err.side": ("Falta dizer por que lado entra a água: o reservatório fica junto à entrada.",
+                            "Say which side the water comes in by: the tank stands by the entry."),
+    "mep.supply.err.no_room": ("Dentro do edifício só o ponho num compartimento técnico, garagem, arrumos ou lavandaria no piso térreo, e "
+                               "não há nenhum. Crie o ambiente ou escolha «No exterior» ou «Enterrado».",
+                               "Inside the building it only goes in a technical room, garage, storage room or laundry on the ground floor, "
+                               "and there is none. Make the room, or choose «Outside» or «Buried»."),
+    "mep.supply.err.room_small": ("Não cabe em nenhum compartimento técnico, garagem, arrumos ou lavandaria: são precisos {w} m livres ao "
+                                  "longo de uma parede exterior e {d} m para a frente.",
+                                  "It does not fit in any technical room, garage, storage room or laundry: it needs {w} m free along an outer "
+                                  "wall and {d} m in front of it."),
+    "mep.supply.err.no_wall": ("Não há lugar no {side}: são precisos {w} m livres junto à parede, sem portas nem janelas{lot}. "
+                               "Experimente outro lado, ou «Enterrado».",
+                               "There is no room at the {side}: it needs {w} m free by the wall, with no doors or windows{lot}. Try another side, "
+                               "or «Buried»."),
+    "mep.supply.err.in_lot": (" e dentro do lote", " and inside the lot"),
+    "mep.supply.err.no_roof": ("Não há uma laje plana por cima do último piso. Num telhado inclinado o reservatório precisa de uma base "
+                               "própria: desenhe-a primeiro, ou ponha o reservatório em baixo.",
+                               "There is no flat slab over the top storey. On a sloping roof the tank needs a base of its own: draw it first, "
+                               "or put the tank below."),
+    "mep.supply.err.roof_small": ("Não encontrei lugar na cobertura: são precisos {w} × {d} m livres, a mais de 60 cm da beira, com um "
+                                  "compartimento de água por baixo por onde o tubo desça.",
+                                  "I found no place on the roof: it needs {w} × {d} m free, over 60 cm from its edge, with a room with water "
+                                  "under it for the pipe to go down through."),
+    "mep.supply.err.too_much": ("São {litres}. Acima de {most} o reservatório é uma obra própria, a projetar à parte.",
+                                "It is {litres}. Over {most} the tank is a work of its own, to be designed apart."),
+    "mep.supply.err.no_building": ("Não há paredes no modelo: desenhe primeiro o edifício.", "There are no walls in the model: draw the "
+                                   "building first."),
+    "mep.supply.err.few": ("A curva precisa de dois pontos pelo menos (até 30).", "The curve needs two points at the least (up to 30)."),
+    "mep.supply.err.number": ("Não consigo ler a curva. Escreva «caudal:altura» (m³/h e m), separados por «;». Por exemplo 0:45; 1:43; "
+                              "2:38. Se a ficha os der, junte o rendimento (%) e o NPSH (m): 2:38:41:1,5.",
+                              "I cannot read the curve. Write «flow:head» (m³/h and m), apart by «;». For instance 0:45; 1:43; 2:38. If the "
+                              "sheet gives them, add the efficiency (%) and the NPSH (m): 2:38:41:1.5."),
+    "mep.supply.err.order": ("Os pontos da curva têm de ir do caudal menor para o maior, com a altura a descer.",
+                             "The curve's points have to go from the least flow to the most, the head coming down."),
+    "mep.supply.err.range": ("Há um valor fora do que a curva de uma bomba pode ter (caudal em m³/h, altura em m, rendimento em %).",
+                             "A value is beyond what a pump's curve can have (flow in m³/h, head in m, efficiency in %)."),
+    "mep.supply.err.which": ("Selecione um reservatório ou uma bomba.", "Select a tank or a pump."),
+    "mep.supply.err.reserve": ("A reserva tem de estar entre {least} e {most} litros.", "The reserve has to be between {least} and {most} litres."),
+    "mep.supply.err.between": ("{what}: tem de estar entre {least} e {most}.", "{what}: it has to be between {least} and {most}."),
+    "mep.data.supply_options": (": {n} maneiras de guardar e elevar a água neste edifício. Nada foi alterado.",
+                                ": {n} ways of keeping and raising the water in this building. Nothing was changed."),
+    "mep.data.supply": (": {names}.", ": {names}."),
+    "mep.data.supply_would": (": poria {names}. Nada foi feito ainda.", ": would put {names}. Nothing was done yet."),
+    "mep.data.supply_same": (": já está assim, nada mudou.", ": it is already so, nothing changed."),
+    "mep.data.supply_gone": (": tirados {n}, a casa volta a ser servida diretamente da rede.", ": {n} taken away, the house is served straight "
+                             "from the network again."),
+    "mep.data.supply_would_go": (": tiraria {n}. Nada foi feito ainda.", ": would take {n} away. Nothing was done yet."),
+    "mep.data.supply_state": (": {tanks} reservatório(s), {pumps} bomba(s).", ": {tanks} tank(s), {pumps} pump(s)."),
+    "mep.data.supply_none": (": não há reservatórios nem bombas no projeto.", ": there are no tanks nor pumps in the project."),
+    "mep.data.supply_set": (": dados guardados.", ": data kept."),
+    "mep.supply.put": ("{name}: {what}", "{name}: {what}"),
+    "mep.supply.in_room": (", em {room}", ", in {room}"),
+    "mep.supply.stays.own": ("{name} é seu: fica como está e conta para este esquema.", "{name} is yours: it stays as it is and counts for this "
+                             "scheme."),
+    "mep.supply.stays.locked": ("{name} está trancado: fica como está.", "{name} is locked: it stays as it is."),
+    "mep.supply.stays.by_hand": ("{name} foi mudado de sítio por si: fica onde o pôs.", "{name} was moved by you: it stays where you put it."),
+    "mep.supply.tank": ("{name}: {litres} em {cells} compartimento(s), {w} × {d} × {h} m, {where}",
+                        "{name}: {litres} in {cells} compartment(s), {w} × {d} × {h} m, {where}"),
+    "mep.supply.fill": ("Enche com {q} l/s", "Fills at {q} l/s"),
+    "mep.supply.level": ("Quase vazio, a água sai dele com {kpa} kPa", "Nearly empty, the water leaves it with {kpa} kPa"),
+    "mep.supply.weight": ("Cheio pesa {kn} kN ({t} t de água, {load} kN/m²), mais o peso do próprio reservatório",
+                          "Full it weighs {kn} kN ({t} t of water, {load} kN/m²), plus the tank's own weight"),
+    "mep.supply.structure": ("Assenta na estrutura do edifício: precisa de verificação por um engenheiro de estruturas antes de ser posto",
+                             "It stands on the building's structure: a structural engineer has to check it before it is put there"),
+    "mep.supply.asks": ("A prever: {what}", "To foresee: {what}"),
+    "mep.supply.ask.allowed": ("autorização da entidade gestora da água", "the water company's authorisation"),
+    "mep.supply.ask.potable": ("materiais próprios para água potável, sem ligação a outras redes", "materials fit for drinking water, with no "
+                               "joint to other networks"),
+    "mep.supply.ask.float": ("válvula de boia na entrada", "a float valve at the inlet"),
+    "mep.supply.ask.overflow": ("descarga de superfície visível", "an overflow that is seen"),
+    "mep.supply.ask.purge": ("descarga de fundo com válvula", "a drain at the bottom with a valve"),
+    "mep.supply.ask.vent": ("ventilação com rede contra insetos", "an air vent with an insect screen"),
+    "mep.supply.ask.cover": ("tampa estanque com fecho", "a tight lid that locks"),
+    "mep.supply.ask.valves": ("válvulas de seccionamento e um desvio para limpar sem parar a casa", "shut-off valves and a bypass to clean it "
+                              "without stopping the house"),
+    "mep.supply.ask.clean": ("limpeza e desinfeção periódicas", "cleaning and disinfecting from time to time"),
+    "mep.supply.ask.tight": ("impermeabilização e verificação à flutuação se houver água no terreno", "waterproofing, and a check against "
+                             "floating if there is water in the ground"),
+    "mep.supply.ask.drains": ("afastamento de esgotos, fossas e outras fontes de contaminação", "keeping it away from drains, septic tanks and "
+                              "other sources of contamination"),
+    "mep.supply.ask.base": ("base plana e resistente", "a flat, strong base"),
+    "mep.supply.ask.sun": ("proteção do sol", "shade from the sun"),
+    "mep.supply.ask.floor_drain": ("ralo no pavimento", "a floor drain"),
+    "mep.supply.ask.structure": ("verificação da estrutura", "a check of the structure"),
+    "mep.supply.ask.room": ("compartimento ventilado, com passagem para tirar o reservatório", "an aired room, with a way to take the tank out"),
+    "mep.supply.ask.reach": ("acesso seguro à cobertura", "a safe way onto the roof"),
+    "mep.supply.ask.cells": ("dois compartimentos, para limpar um enquanto o outro serve", "two compartments, to clean one while the other "
+                             "serves"),
+    "mep.supply.ask.salt": ("fixações e acessórios resistentes à maresia", "fixings and fittings that resist sea air"),
+    "mep.supply.pump": ("{name}: pedem-se {q} l/s ({m3} m³/h) a {h} m ({kpa} kPa)", "{name}: asked for {q} l/s ({m3} m³/h) at {h} m ({kpa} kPa)"),
+    "mep.supply.pump_open": ("{name}: por calcular", "{name}: not worked out"),
+    "mep.supply.inlet": ("À entrada chegam-lhe {kpa} kPa; a água leva {w} W, o motor precisa de mais", "At its inlet there are {kpa} kPa; the "
+                         "water takes {w} W, the motor needs more"),
+    "mep.supply.npsh": ("NPSH disponível: {m} m (ao nível do mar, a 20 °C)", "NPSH available: {m} m (at sea level, at 20 °C)"),
+    "mep.supply.spec": ("Só há a especificação do que é preciso: escreva a curva do fabricante nas Propriedades para saber se uma bomba serve",
+                        "There is only the specification of what is needed: write the maker's curve in the Properties to know whether a pump does"),
+    "mep.supply.duty": ("{model} trabalha a {q} l/s ({m3} m³/h) e {h} m", "{model} runs at {q} l/s ({m3} m³/h) and {h} m"),
+    "mep.supply.duty_power": (", com {p} % de rendimento e {w} W no veio", ", at {p} % efficiency and {w} W at its shaft"),
+    "mep.supply.energy": ("Gasta cerca de {kwh} kWh por dia no veio, com {litres} por dia", "It takes about {kwh} kWh a day at its shaft, with "
+                          "{litres} a day"),
+    "mep.supply.this_pump": ("A bomba da curva indicada", "The pump of the curve given"),
+    "mep.supply.fits": ("Serve para o que se pede", "It does what is asked"),
+    "mep.supply.bad.short": ("Não chega: a esse caudal dá {h} m", "Not enough: at that flow it gives {h} m"),
+    "mep.supply.bad.past": ("O caudal pedido está fora da curva indicada", "The flow asked for is off the curve given"),
+    "mep.supply.bad.inlet": ("A aspiração não chega: há {have} m de NPSH e a bomba pede {need} m (mais {spare} de folga)",
+                             "Its suction is not enough: there are {have} m of NPSH and the pump asks for {need} m (plus {spare} to spare)"),
+    "mep.supply.bad.over": ("Sem consumo sobe até {kpa} kPa, mais do que os {most} permitidos: precisa de regulação ou redutor",
+                            "With no water drawn it goes up to {kpa} kPa, over the {most} allowed: it needs control or a reducer"),
+    "mep.supply.bad.no_efficiency": ("A curva não traz o rendimento: a potência e a energia ficam por saber", "The curve does not give the "
+                                     "efficiency: power and energy are not known"),
+    "mep.supply.bad.no_npsh": ("A curva não traz o NPSH: a aspiração fica por verificar", "The curve does not give the NPSH: the suction is not "
+                               "checked"),
+    "mep.supply.code.not_filled": ("Nada lhe traz água: gere as redes de água", "Nothing brings it water: generate the water networks"),
+    "mep.supply.code.not_used": ("Nada sai dele: gere as redes de água", "Nothing leaves it: generate the water networks"),
+    "mep.supply.code.no_need": ("A água já chega com a pressão precisa: a bomba não faz falta", "The water already arrives with the pressure "
+                                "needed: the pump is not needed"),
+    "mep.supply.code.no_pressure": ("Falta a pressão da rede para saber quanto tem de subir", "The mains' pressure is missing to know how much it "
+                                    "has to raise"),
+    "mep.supply.code.no_circuit": ("Sem circuito elétrico: corra «Gerar eletricidade e luz»", "In no electrical circuit: run «Generate electricity "
+                                   "and lighting»"),
+    "mep.supply.code.one": ("Uma só bomba: se avariar, a casa fica sem água. Decida se quer uma de reserva", "A single pump: if it fails, the house "
+                            "has no water. Decide whether to have a spare"),
+    "mep.supply.for_structure": ("{name} ({where}): {kn} kN cheio, {load} kN/m² na base, mais o peso próprio. A estrutura por baixo tem de ser "
+                                 "verificada por um engenheiro.",
+                                 "{name} ({where}): {kn} kN full, {load} kN/m² at its base, plus its own weight. The structure under it has to "
+                                 "be checked by an engineer."),
+    "struct.issue.tank_load": ("reservatório de água sobre a estrutura: o peso dele não entra neste cálculo, tem de ser somado e verificado",
+                               "water tank on the structure: its weight is not in this calculation, it has to be added and checked"),
+    "nrep.h.storage": ("Reservatórios e bombas", "Tanks and pumps"),
+    "tree.cat.IfcTank": ("Reservatórios", "Tanks"),
+    "tree.cat.IfcPump": ("Bombas", "Pumps"),
+    "mep.supply.level_under": ("Quase vazio, a água fica {m} m abaixo da saída: a bomba tem de a puxar", "Nearly empty, the water is {m} m under "
+                               "the outlet: the pump has to draw it up"),
+    "mep.supply.inlet_under": ("A água chega-lhe em aspiração ({m} m): tem de ser uma bomba que a puxe sozinha, com válvula de pé, ou submersível; a "
+                               "água leva {w} W, o motor precisa de mais",
+                               "The water comes to it by suction ({m} m): it has to be a pump that draws it by itself, with a foot valve, or a "
+                               "submersible one; the water takes {w} W, the motor needs more"),
+    "mep.supply.two": ("Duas bombas iguais, a trabalhar à vez: se uma avariar, a outra serve", "Two equal pumps, working in turns: if one fails, "
+                       "the other serves"),
+    "mep.supply.also_asks": ("A prever na bomba: proteção contra falta de água, válvula de retenção, vaso de expansão ou variador, "
+                             "apoios contra vibração e uma ventilação do local",
+                             "To foresee at the pump: protection against running dry, a check valve, a pressure vessel or a variable speed "
+                             "drive, supports against vibration and air for the place"),
+    "mep.supply.lasts": ("Há {kept} guardados: chegam para {days} dias", "{kept} are kept: enough for {days} days"),
+    "mep.supply.little": ("Pede-se água para {days} dias, são {wanted}: faltam {short}", "Water for {days} days is asked for, {wanted}: {short} "
+                          "short"),
+    "mep.supply.how": ("Contas: volume = pessoas × litros por dia × dias + reserva; altura da bomba = (pressão pedida à saída − pressão à "
+                       "entrada) ÷ 9,81 + desnível; potência da água = 9,81 × caudal × altura.",
+                       "Workings: volume = people × litres a day × days + reserve; the pump's head = (pressure asked for at its outlet − pressure "
+                       "at its inlet) ÷ 9.81 + the height between; the water's power = 9.81 × flow × head."),
+    "mep.supply.preliminary": ("É uma proposta de concepção: as medidas são o espaço a prever, não um produto. O projetista confirma o volume, a "
+                               "estrutura e a escolha da bomba.",
+                               "It is a conceptual proposal: the measures are the room to foresee, not a product. The engineer confirms the volume, "
+                               "the structure and the choice of pump."),
+    "mep.supply.pressure_unknown": ("A pressão da rede não está indicada: a bomba que aspira diretamente dela fica por calcular.",
+                                    "The mains' pressure was not said: a pump that draws straight from them cannot be worked out."),
+    "mep.supply.pipes_apart": ("As ligações mudaram de sítio: corra «Atualizar instalações» para os tubos irem até elas",
+                               "Its connections moved: run «Update the installations» for the pipes to follow them"),
+    "mep.size.net_to": ("{system}, até {names}: {state}", "{system}, to {names}: {state}"),
+    "mep.size.asked": ("A bomba tem de a mandar com {kpa} kPa, para lá chegar com {least}", "The pump has to send it at {kpa} kPa, to get "
+                       "there with {least}"),
+    "mep.size.least_tank": ("Chega lá com {kpa} kPa, só pela altura do reservatório (mínimo {least})", "It gets there with {kpa} kPa, by the "
+                            "tank's height alone (minimum {least})"),
+    "mep.size.least_pump": ("Chega lá com {kpa} kPa, com a bomba da curva indicada (mínimo {least})", "It gets there with {kpa} kPa, with the pump of "
+                            "the curve given (minimum {least})"),
+    "mep.size.unreached_tank": ("Pela altura do reservatório a água não chega lá: teria de estar {m} m mais alto", "By the tank's height the water does "
+                                "not get there: it would have to stand {m} m higher"),
+    "mep.size.unreached_pump": ("Com a bomba da curva indicada a água não chega lá: faltam {m} m de altura", "With the pump of the curve given the "
+                                "water does not get there: it is {m} m of head short"),
+    "mep.size.to_fill": ("Para encher o reservatório, a água tem de partir com mais de {kpa} kPa", "To fill the tank, the water has to start with over "
+                         "{kpa} kPa"),
+    "mep.size.bad.unfilled": ("A água não chega ao reservatório: {names}", "The water does not get to the tank: {names}"),
+    "mep.size.bad.two_sources": ("A mesma rede sai de {n} sítios: {names}. Deixe só um", "The same network comes out of {n} places: {names}. Leave only "
+                                 "one"),
+    "mep.opt.problem.unfilled": ("reservatório a que a água não chega", "a tank the water does not get to"),
+    "mep.opt.problem.two_sources": ("rede que sai de dois sítios", "a network that comes out of two places"),
+    "mep.size.miss.pump": ("a curva da bomba", "the pump's curve"),
+    "mep.ce.section.supply": ("Reservatórios e bombas ({n})", "Tanks and pumps ({n})"),
+    "mep.ce.said.asked": ("Há pressões que contam com o que se pede à bomba: sem a curva do fabricante não são um resultado verificado.",
+                          "Some pressures count on what the pump is asked for: without its maker's curve they are not a checked result."),
+    "mep.props.litres": ("Capacidade (litros)", "Capacity (litres)"),
+    "mep.props.cells": ("Compartimentos", "Compartments"),
+    "mep.props.where": ("Lugar", "Place"),
+    "mep.props.weight": ("Peso da água, cheio", "Weight of the water, full"),
+    "mep.props.lasts": ("Autonomia", "It lasts"),
+    "mep.props.lasts_v": ("{days} dias para {people} pessoas", "{days} days for {people} people"),
+    "mep.props.asked": ("Pede-se à bomba", "Asked of the pump"),
+    "mep.props.asked_open": ("por calcular", "not worked out"),
+    "mep.props.units": ("Bombas", "Pumps"),
+    "mep.props.units_1": ("Uma", "One"),
+    "mep.props.units_2": ("Duas, uma de reserva", "Two, one to spare"),
+    "mep.props.maker": ("Fabricante", "Maker"),
+    "mep.props.model": ("Referência", "Reference"),
+    "mep.props.power": ("Potência elétrica (W)", "Electrical power (W)"),
+    "mep.props.curve": ("Curva (m³/h : m)", "Curve (m³/h : m)"),
+    "mep.props.curve_tip": ("Da ficha do fabricante: «caudal:altura», separados por «;». Por exemplo 0:45; 1:43; 2:38. Com o rendimento (%) e o NPSH "
+                            "(m), se os der: 2:38:41:1,5.",
+                            "From the maker's sheet: «flow:head», apart by «;». For instance 0:45; 1:43; 2:38. With the efficiency (%) and the NPSH "
+                            "(m), when it gives them: 2:38:41:1.5."),
+    "mep.props.works": ("Serve?", "Does it do?"),
+    "mep.water.chain": ("Caminho da água: {way}", "The water's way: {way}"),
+    "mep.water.note.extra_station": ("Há mais do que um reservatório ou bomba no mesmo lugar do percurso. Ficou de fora: {names}",
+                                     "There is more than one tank or pump at the same point of the way. Left out: {names}"),
+    "mep.water.note.no_lift": ("Sem caminho livre para o tubo subir até {names}", "No free way for the pipe up to {names}"),
+    "mep.water.note.no_mains": ("Sem caminho da rua até {names}", "No way from the street to {names}"),
+    "mep.water.note.no_gate": ("Sem lugar na parede para o tubo de {names} entrar na casa", "No place on the wall for the pipe from {names} to go into "
+                               "the house"),
+    "mep.water.note.no_link_supply": ("Sem caminho livre entre {names}", "No free way between {names}"),
+    "mep.water.note.no_drop": ("Sem lugar para o tubo descer de {names} para a casa", "No place for the pipe down from {names} into the house"),
+    "mep.water.note.supply_taken": ("A saída de {names} já está ligada a tubos seus: a casa fica como a deixou", "The outlet of {names} is already "
+                                    "joined to pipes of yours: the house stays as you left it"),
 }

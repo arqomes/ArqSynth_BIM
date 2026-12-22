@@ -53,7 +53,7 @@ CATEGORIES = (
              dims=("overall", "height"), handed=False),
     Category("equipamento", "EQ", ("Equipamento", "Equipment"), ("Equipamentos", "Equipment"),
              classes=("IfcElectricAppliance", "IfcBurner", "IfcFlowTerminal", "IfcUnitaryEquipment",
-                      "IfcAirTerminal", "IfcElectricDistributionBoard"),
+                      "IfcAirTerminal", "IfcElectricDistributionBoard", "IfcTank", "IfcPump"),
              dims=("overall", "height", "install_height"), handed=False),
     Category("luminaria", "LUM", ("Luminária", "Light fixture"), ("Luminárias", "Light fixtures"),
              classes=("IfcLightFixture", "IfcLamp"), dims=("overall", "height", "install_height"), handed=False),

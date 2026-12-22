@@ -2233,7 +2233,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 5~~ (0.726.0: painel «Centro MEP», com isolar, ocultar, transparente e mapas dos resultados na vista);
    ~~passo 6~~ (0.728.0: «Atualizar instalações» refaz só o que mudou, com aviso na vista quando uma louça sai do sítio);
    ~~passo 7~~ (0.729.0: prioridades de concepção e «Comparar alternativas das redes», lado a lado, com números medidos);
-   8 a 11 no plano. Só «proposta conceptual»: o técnico responsável
+   ~~passo 8~~ (0.730.0: «Reservatório e bomba», com volume pela autonomia, peso para a estrutura e curva do fabricante);
+   9 a 11 no plano. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo
 

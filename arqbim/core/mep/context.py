@@ -24,7 +24,12 @@ VELOCITY = (0.5, 2.0)
 WANTS, WANTS_MOST = ("pipe", "work", "rooms", "hot"), 10    # the «custom» profile's own priorities (options.ADDS)
 OCCUPANTS_MOST = 5000
 RAIN = (10.0, 1000.0)               # mm/h: what may be given as the rain's intensity (0.724)
-DEFAULTS = dict({key: UNKNOWN for key in [*CHOICES, *LAYOUT]}, occupants=0, rain=0.0, velocity=0.0, wants={})
+# (0.730) the water to be kept (core/mep/storage.py): how many days it is to last, the litres a person uses a day, the hours
+# there are to fill it, what more is kept for what is to come (%) and for something else (l): 0, not said
+STORAGE = {"days": (0.25, 60.0), "litres": (20.0, 500.0), "fill_hours": (0.5, 24.0), "growth": (1.0, 200.0),
+           "reserve": (50.0, 500000.0)}
+NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY)
+DEFAULTS = dict({key: UNKNOWN for key in [*CHOICES, *LAYOUT]}, occupants=0, wants={}, **{key: 0.0 for key in NUMBERS})
 
 
 def clean(values):
@@ -38,7 +43,7 @@ def clean(values):
     except (TypeError, ValueError):
         n = 0
     out["occupants"] = n if 0 < n <= OCCUPANTS_MOST else 0
-    for key, (least, most) in (("rain", RAIN), ("velocity", VELOCITY)):
+    for key, (least, most) in NUMBERS.items():
         try:
             value = float((values or {}).get(key) or 0.0)
         except (TypeError, ValueError):

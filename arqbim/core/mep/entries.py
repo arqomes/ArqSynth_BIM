@@ -33,8 +33,13 @@ def place(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wat
     None. footprint: the building in plan (shapely); towards: [(x, y)] what it should be near to; rooms: [(id, polygon,
     use)]; openings: [polygon] the doors' and windows'; closed: [polygon] where a pipe may not rise; water: it comes in
     through the wall over the floor — else it is a drain, under it all."""
+    return next(iter(places(side, angle, footprint, towards, rooms, openings, closed, water)), None)
+
+
+def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), water=True):
+    """(0.730) Every such place on that side, the best first."""
     if footprint is None or footprint.is_empty or not towards:
-        return None
+        return []
     n = outward(side, angle)
     t = np.array((-n[1], n[0]))
     corners = np.array([p for g in getattr(footprint, "geoms", [footprint]) for p in g.exterior.coords])[:, :2]
@@ -43,7 +48,7 @@ def place(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wat
     lo, hi = float(along.min()), float(along.max())
     tries = {round(lo + STEP * k, 4) for k in range(int((hi - lo) / STEP) + 1)}
     tries |= {round(float(np.dot(p, t)), 4) for p in towards if lo < float(np.dot(p, t)) < hi}
-    best = None
+    out = []
     for s in sorted(tries):
         ray = LineString([t * s + n * far, t * s + n * near])
         outer = _first(ray, footprint)
@@ -73,9 +78,8 @@ def place(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wat
                 price += 1.0                        # (in the middle of a wall)
             found = {"outside": tuple(map(float, t * s + n * (outer + OUT_WATER))), "inside": tuple(map(float, at)),
                      "room": room}
-        if best is None or price < best[0] - 1e-9:
-            best = (price, found)
-    return None if best is None else best[1]
+        out.append((round(price, 9), len(out), found))
+    return [found for _price, _k, found in sorted(out, key=lambda f: f[:2])]
 
 
 def _first(ray, shape):

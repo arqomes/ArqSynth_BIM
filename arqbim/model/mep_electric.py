@@ -516,13 +516,27 @@ def _loads(doc, out, rooms, wired):
         if not q.electric or q.id in wired:
             continue
         room = rooms.get(q.room)
+        lo, hi = _bounds(doc.get(q.id))
+        at = (float(lo[0] + hi[0]) / 2, float(lo[1] + hi[1]) / 2)
+        if room is None and q.group == "supply":        # (0.730: a pump outside or on the roof: fed from the nearest room)
+            room = _nearest(out, rooms, doc.get(q.id).storey, at)
         if room is None:
             out.no_room.append(q.id)
             continue
-        lo, hi = _bounds(doc.get(q.id))
         kind = "hvac" if q.group == "equipment" else q.kind
-        room.loads.append(el.Load(q.id, kind, (float(lo[0] + hi[0]) / 2, float(lo[1] + hi[1]) / 2), q.power,
-                                  q.group in ("heater", "equipment") or q.kind in HEATERS))
+        room.loads.append(el.Load(q.id, kind, at, q.power, q.group in ("heater", "equipment", "supply") or q.kind in HEATERS))
+
+
+def _nearest(out, rooms, storey, at):
+    """The room of a storey nearest to a place — of the highest one under it, when that storey has none."""
+    names = [g for g, _n, _z in out.storeys]
+    top = names.index(storey) if storey in names else 0
+    here = Point(*at)
+    for k in range(top, -1, -1):
+        mine = [(round(r.polygon.distance(here), 3), r.id, r) for r in rooms.values() if r.storey == k and not el.left_alone(r)]
+        if mine:
+            return min(mine, key=lambda m: m[:2])[2]
+    return None
 
 
 def _dropped(doc, found):

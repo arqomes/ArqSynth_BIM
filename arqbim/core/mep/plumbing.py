@@ -113,11 +113,13 @@ class Run:
     """A pipe laid in one go: water, from where it comes to where it goes; a drain, from the stack down."""
     system: str
     points: list                        # [(x, y, z)]
-    start: tuple = ("open",)            # ("open",) | ("join", run) at its end | ("tee", run) on it at points[0]
+    start: tuple = ("open",)            # ("open",) | ("join", run) at its end | ("tee", run) on it at points[0] |
+    #                                     (0.730) ("port", id, name): a tank's or a pump's connection
     storey: int = 0
     rooms: list = field(default_factory=list)       # whose fixtures it is there for
-    kind: str = "main"                  # "entry" | "main" | "riser" | "collector"
+    kind: str = "main"                  # "entry" | "main" | "riser" | "collector" | "feed" (0.730: core/mep/supply)
     into: int = None                    # a collector's: the one it ends on (None: it goes out of the building)
+    to: tuple = None                    # (0.730) ("port", id, name) a feed ends at
 
 
 @dataclass
@@ -527,14 +529,14 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
             serves = members + ([by_id[name]] if kind == "room" else [])
             top = max(r.storey for r in serves)
             points[-1] = (*origin, tree.z(top))
-            plan.runs.append(Run(system, points, ("open",), top, [], "entry"))
+            plan.runs.append(Run(system, points, entry.get("start", ("open",)), top, [], "entry"))
             begin = (len(plan.runs) - 1, origin, "tee")
             _serve(tree, plan, lines, begin[0], origin, serves, True)
             if tree.laid.get(ground):               # (the others leave from the ground room's pipe)
                 begin = None
         else:
             points[-1] = (*origin, tree.z(ground))
-            plan.runs.append(Run(system, points, ("open",), ground, [], "entry"))
+            plan.runs.append(Run(system, points, entry.get("start", ("open",)), ground, [], "entry"))
             begin = (len(plan.runs) - 1, origin, "join")
     else:                                           # (no entry said: the ground's biggest room starts it)
         head = min((i for i in items if i[0] == "room"), key=lambda i: (-len(by_id[i[1]].fixtures), _where(by_id[i[1]]), i[1]))
@@ -677,11 +679,12 @@ def priced(levels, choice=USUAL):
 
 
 def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharge=None, ground=None, floor=None, own=(),
-           choice=USUAL):
+           choice=USUAL, chain=None):
     """The Plan of a building's water and drainage. rooms: every Room, with the fixtures still to be joined; levels: [Level],
     lowest first (a room's `storey` its index); entry: where the cold water comes in ({"points", "storey"}); discharge:
     where the drains leave ({"at"}); ground: what a buried pipe finds (rt.Storey); floor: the lowest floor's height; own:
-    [Own] the water pipes that are there and stay; choice: how it is organised."""
+    [Own] the water pipes that are there and stay; choice: how it is organised; chain (0.730): the tanks and pumps the water
+    goes through on its way in (core/mep/supply.Chain)."""
     plan = Plan()
     levels = priced(levels, choice)
     groups = stacks(rooms, levels, every=True, choice=choice)
@@ -698,9 +701,17 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
             _collectors(plan, levels, ground or rt.Storey(), discharge, floor if floor is not None else levels[0].z)
     if "cold" in wanted:
         cold = [r for r in wet if any("cold" in f.systems for f in r.fixtures)]
+        there = [o for o in own if o.system == "cold"]
+        if chain is not None and chain.stations:
+            from . import supply
+            entry, risen = supply.feeds(plan, chain, rooms, levels, sorted({s.at for s in plan.stacks + groups[0]}), entry,
+                                        bool(cold) and not there)
+            for at, low, high in risen:             # (the others keep out of the way of what goes up through the storeys)
+                box = rt.square(at, STACK_BOX, angle)
+                levels = [replace(v, water=replace(v.water, boxes=list(v.water.boxes) + [box]), solids=list(v.solids) + [
+                    (Polygon(box), rt.FORBIDDEN)]) if low < v.z + v.height and high > v.z else v for v in levels]
         if cold:
-            there = [o for o in own if o.system == "cold"]
-            if entry is None and not there:
+            if entry is None and not there and not (chain is not None and chain.stations):
                 plan.notes.append(("no_entry", {}))
             _water(plan, "cold", cold, levels, None, None if there else entry, groups, there, choice)
     if "hot" in wanted:

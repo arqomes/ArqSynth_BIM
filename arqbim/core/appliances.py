@@ -11,6 +11,7 @@ import numpy as np
 
 from . import cabinets as core_cab
 from . import kitchens
+from .mep import storage
 
 WORKTOP_TOP = 0.90              # m: where a hob and a sink sit (the base units' worktop)
 
@@ -43,7 +44,19 @@ APPLIANCES = {
     "heat_pump_water_heater": ("IfcElectricAppliance", "USERDEFINED", "HEATPUMPWATERHEATER", (0.62, 0.64, 1.75), 0.0,
                                None, [("hot", (0.21, 0.0, 1.20), "DOMESTICHOTWATER"),
                                       ("cold", (0.41, 0.0, 0.25), "DOMESTICCOLDWATER")]),
+    # (0.730) what keeps the water and what raises it (core/mep/storage.py, core/mep/pumping.py): a tank's measures are its
+    # litres' — these are the first one's —, a pump's body is the room a small one takes, no maker's
+    "water_tank": ("IfcTank", "STORAGE", None, (1.35, 0.95, 1.44), 0.0, None, storage.ports(storage.shape(1000.0, "inside"))),
+    "water_pump": ("IfcPump", "NOTDEFINED", None, (0.60, 0.45, 0.70), 0.0, None,
+                   [("cold", (0.15, 0.0, storage.OUTLET_Z), "DOMESTICCOLDWATER"),
+                    ("outlet", (0.45, 0.0, 0.60), "DOMESTICCOLDWATER")]),
 }
+# (0.730) what the water goes through on its way in, not where it is used: its "cold" port takes it in, its "outlet" gives it
+SUPPLY = ("water_tank", "water_pump")
+TANK, PUMP = SUPPLY
+TANK_FIRST = {"litres": 1000.0, "place": "inside", "cells": 1}
+PUMP_FIRST = {"units": 1, "maker": "", "model": "", "curve": "", "power": 0.0}
+UNITS = (1, 2)              # pumps in one: the second for when the first stops
 # (0.638) the hot water heaters: key -> (how it heats: "storage" — a tank, its capacity in litres — or "instant" — as
 # the water runs, its capacity in litres a minute heated 25 °C —, the capacities to choose among, the one it comes with)
 HEATERS = {"water_heater": ("storage", (50, 80, 100, 150, 200), 100),
@@ -59,7 +72,17 @@ HOUSED = ("oven_column",)       # (0.242) put in a cabinet by the program, not b
 POWER_PORT_UP = 0.05
 
 
-def size(kind):
+def tank_shape(data=None):
+    """(0.730) A tank's storage.Shape, from what is kept of it."""
+    data = dict(TANK_FIRST, **(data or {}))
+    return storage.shape(data["litres"], data["place"], data["cells"])
+
+
+def size(kind, data=None):
+    """(width, depth, height); data (0.730): a tank's own."""
+    if kind == TANK:
+        s = tank_shape(data)
+        return s.w, s.d, s.h
     return APPLIANCES[kind][3]
 
 
@@ -71,17 +94,24 @@ def cutout(kind):
     return APPLIANCES[kind][5]
 
 
-def ports(kind):
-    return APPLIANCES[kind][6]
+def ports(kind, data=None):
+    return storage.ports(tank_shape(data)) if kind == TANK else APPLIANCES[kind][6]
 
 
-def boxes(kind):
+def boxes(kind, data=None):
     """The appliance's body as boxes (x0, y0, z0, x1, y1, z1) in its frame: its casing, and what tells it at a
     glance — a hob's burners' plate, an oven's and a dishwasher's door, a fridge's two doors, a hood's chimney.
-    (0.638) One with a seventh item "round" is an upright cylinder in that box (a water heater's tank, a flue)."""
+    (0.638) One with a seventh item "round" is an upright cylinder in that box (a water heater's tank, a flue); (0.730) with
+    a list there, it is hollow: [(x0, y0, x1, y1)] what it leaves empty from top to bottom."""
+    if kind == TANK:
+        return storage.boxes(tank_shape(data))
     w, d, h = size(kind)
     z0 = elevation(kind)
     out = []
+    if kind == PUMP:                                     # (0.730: its base, its pumps, the pressure vessel, its board)
+        units = int((data or {}).get("units") or 1)
+        out = [(0.0, 0.0, 0.0, w, d, 0.10), (0.36, 0.08, 0.10, 0.58, 0.30, h, "round"), (0.05, 0.34, 0.10, 0.32, d, 0.50)]
+        return out + [(0.04 + 0.16 * k, 0.12, 0.10, 0.18 + 0.16 * k, 0.26, 0.45, "round") for k in range(units)]
     if kind == "water_heater":                           # (its tank, 2 cm off the wall on its bracket)
         return [(0.0, d - w, z0, w, d, z0 + h, "round"), (w / 2 - 0.10, 0.0, z0 + h - 0.25, w / 2 + 0.10, d - w + 0.06,
                                                            z0 + h - 0.19)]

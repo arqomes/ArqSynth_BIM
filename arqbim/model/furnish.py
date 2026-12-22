@@ -27,7 +27,7 @@ WARDROBE_DEPTH = 0.60           # m: a wardrobe's carcass and fronts (core/cabin
 # what stands on a room's floor (its walls and columns are its outline already)
 STANDING = ("IfcFurniture", "IfcSystemFurnitureElement", "IfcFurnishingElement", "IfcSanitaryTerminal",
             "IfcElectricAppliance", "IfcBurner", "IfcBuildingElementProxy", "IfcStair", "IfcStairFlight", "IfcRamp",
-            "IfcTransportElement")
+            "IfcTransportElement", "IfcTank", "IfcPump")
 APPLIANCES = ("IfcElectricAppliance", "IfcBurner")     # (0.680) a kitchen's: core/appliances
 
 

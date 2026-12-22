@@ -82,7 +82,7 @@ def quantities(doc):
 
 def summary(doc):
     """{"tables": {category: (headings, rows, bad)}, "lines": how many lines in all, "bad": how many to review,
-    "pipes", "fittings", "fixtures" (quantities'), "metres": of pipe in all, "supply": kPa at the water's entry,
+    "pipes", "fittings", "fixtures" (quantities'), "metres": of pipe in all, "supply": kPa at the water's entry, "storage": _storage's,
     "region": the rainfall region, "rain": (mm/h, whose it is: rain_calc.intensity_of)} — the report's numbers."""
     from . import rain_calc, water_calc
     tables = _tables(doc)
@@ -94,7 +94,21 @@ def summary(doc):
     return {"tables": tables, "lines": sum(len(rows) for _h, rows, _b in tables.values()),
             "bad": sum(bad for _h, _r, bad in tables.values()), "pipes": pipes, "fittings": fittings,
             "fixtures": fixtures, "metres": sum(m for _l, _d, m, _n in pipes), "supply": water_calc.supply_of(doc),
-            "region": region, "rain": rain}
+            "region": region, "rain": rain, "storage": _storage(doc)}
+
+
+def _storage(doc):
+    """(0.730) [(title, lines)] of the water kept and raised: how much, each tank, each pump, how they are worked out."""
+    if not any(getattr(o, "is_bim", False) and o.ifc_class in ("IfcTank", "IfcPump") for o in doc.objects.values()):
+        return []
+    from . import mep_supply
+    from . import mep_supply_commands as words
+    found = mep_supply.report(doc)
+    if not found.tanks and not found.pumps:
+        return []
+    total = words.total_lines(doc, found)
+    return ([("", total)] if total else []) + [(lines[0], lines[1:]) for _one, lines in words.element_lines(doc, found)] + [
+        ("", [t("mep.supply.how"), t("mep.supply.preliminary")])]
 
 
 def report_html(doc, version=""):
@@ -128,6 +142,11 @@ def report_html(doc, version=""):
             parts.append("<p><b>{}</b></p>".format(esc(t("nrep.rain_assumed"))))
         if section == "water" and mep.pressure_of(doc) is None:
             parts.append("<p><b>{}</b></p>".format(esc(t("nrep.pressure_assumed", p=values["p"]))))
+        if section == "water" and found["storage"]:              # (0.730: its tanks and pumps)
+            parts.append("<h3>{}</h3>".format(esc(t("nrep.h.storage"))))
+            for title, lines in found["storage"]:
+                parts.append("<p><b>{}</b></p>".format(esc(title)) if title else "")
+                parts.append("<ul>{}</ul>".format("".join("<li>{}</li>".format(esc(line)) for line in lines)))
         for category in mine:
             headings, rows, _bad = found["tables"][category]
             at = headings.index(status) if status in headings else None

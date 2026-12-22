@@ -69,6 +69,8 @@ bombagem, reservatórios, solar.
 | `ElectricalLayoutEngine`, `LightingLayoutEngine` | `core/mep/electrical.py`, `model/mep_electric.py` | **Testada (0.725)** |
 | `MEPCenterPanel` | `model/mep_center.py`, `ui/mep_center.py` | **Testada (0.726)** |
 | Atualização parcial (§43; o pedido não lhe dá nome) | `model/mep_update.py`, `model/mep_patch.py`, `ui/mep_watch.py` | **Testada (0.728)** |
+| `WaterStorageEngine` (nome nosso; o pedido §16 chama-lhe assistente) | `core/mep/storage.py`, `core/mep/supply.py`, `model/mep_supply.py` | **Testada (0.730)** |
+| `PumpingEngine` | `core/mep/pumping.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
@@ -83,7 +85,11 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 | Pressão na entrada (kPa) | por indicar · o valor | É a que o cálculo da água usa; sem ela o cálculo usa 300 kPa **e isso é dito** |
 | Esgotos | por indicar · rede pública · sistema próprio · existente | Diz que falta a solução de tratamento |
 | Alimentação eléctrica | por indicar · monofásica · trifásica | Dito em falta |
-| Ocupantes | por indicar · número | Água quente, reservas |
+| Ocupantes | por indicar · número | Água quente, reservatório |
+| Dias de autonomia (0.730) | por indicar · até 60 | Volume do reservatório. Sem ele não há volume |
+| Litros por pessoa e dia (0.730) | por indicar · 20 a 500 | Idem. Sem ele contam 125, **e isso é dito** |
+| Reserva específica, margem para crescer (0.730) | por indicar · litros · % | Somam-se ao volume. A água para incêndio é o técnico de segurança que a diz |
+| Horas para encher (0.730) | por indicar · até 24 | Caudal da rede que enche o reservatório. Sem ele contam 8, ou 2 quando é uma bomba que o enche |
 | Exposição marítima | por indicar · sim · não | Aviso de corrosão |
 | Intensidade da chuva (0.724) | por indicar · 10 a 1000 mm/h, dos 5 minutos mais fortes | Caleiras e tubos de queda. Sem ela vale a da região escolhida no Verificador; sem nenhuma das duas, não se verificam. Só é pedida se houver caleiras |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
@@ -446,6 +452,89 @@ dados do local: «Atualizar instalações» e gerar outra vez respeitam-na. «Ne
 **Medido** (moradia de dois pisos, 21 louças, três instalações sanitárias afastadas por piso): Economia 217 m de tubo, com 27 m por cima de quartos
 e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez de 171, mas a água quente demora 97 s em vez de 68.
 
+## 7-G. Reservatórios e bombas (0.730)
+
+`doc.mep.supply.options` (comparar os esquemas, só leitura), `doc.mep.supply.place` (pôr, com ensaio), `doc.mep.supply.data` (os
+dados de um reservatório ou de uma bomba) e `doc.mep.supply.state` (só leitura). Na aba Automação é uma só automação, «Reservatório e
+bomba». Os valores estão em `docs/VALORES-A-CONFIRMAR.md` §24.
+
+**Nada é posto por ser costume.** O programa sugere um esquema só pelo que foi dito da rede, e di-lo com a razão. Sem isso, não sugere.
+
+| O que foi dito | Sugestão |
+|---|---|
+| Rede contínua, com pressão que chega | Nenhum: não é preciso |
+| Rede contínua, com pressão a menos | Só bomba |
+| Rede com cortes, ou sem rede | Reservatório em baixo e bomba |
+| Por indicar | Sem sugestão; diz o que falta |
+
+**Os esquemas**
+
+| Esquema | O caminho da água |
+|---|---|
+| Reservatório em baixo e bomba | rua → reservatório → bomba → casa |
+| Reservatório elevado | rua → reservatório na cobertura → casa, pela altura |
+| Reservatório elevado e bomba | rua → reservatório na cobertura → bomba → casa |
+| Em baixo, bomba e elevado | rua → reservatório → bomba → reservatório na cobertura → casa |
+| Só bomba | rua → bomba → casa (confirmar com a entidade gestora se o permite) |
+
+O reservatório de baixo fica no exterior, enterrado ou num compartimento técnico, garagem, arrumos ou lavandaria do piso térreo.
+
+**O volume**
+
+> volume = pessoas × litros por pessoa e dia × dias × (1 + margem para crescer) + reserva específica
+
+Com dois reservatórios, o de cima guarda no máximo um dia de consumo e nunca mais de metade: o peso fica no terreno. A partir de
+3000 l há dois compartimentos, para limpar um enquanto o outro serve. As medidas são o espaço a prever, não um produto.
+
+**O peso.** Cada reservatório diz quanto pesa a água, cheio, e quanto carrega por m². Sobre a estrutura do edifício é sempre dito que
+precisa de verificação por um engenheiro de estruturas. O aviso aparece ao pôr, nas Propriedades, no AutoStructure e no modelo de
+cálculo estrutural. O peso próprio do reservatório é do fabricante.
+
+**Onde ficam.** Em baixo: no lado por onde a água entra, encostados à parede com 40 cm para os tubos, sem tapar portas nem janelas, com
+60 cm livres à frente e dentro do lote. Um reservatório enterrado fica tão longe da parede quanto desce. Na cobertura: só numa laje
+plana, a mais de 60 cm da beira, o mais perto possível das paredes e vigas que a suportam. Se não há lugar, não se força: diz-se quanto
+espaço falta e a alternativa.
+
+**As redes.** «Gerar águas e esgotos» lê os reservatórios e as bombas onde estiverem, também os que o arquitecto pôs ou moveu, e faz os
+tubos da rua até eles, de um para o outro e daí para a casa. O enchimento entra por cima do nível da água, para nunca voltar à rede
+pública.
+
+**O cálculo.** Uma rede que sai de um reservatório parte da altura da água quase no fundo; uma que sai de uma bomba, da pressão que a
+bomba tem de dar. O tubo que enche é calculado para encher nas horas indicadas.
+
+| | Reservatório | Bomba |
+|---|---|---|
+| Dados de entrada | Pessoas, dias, litros, reserva, margem | Rede dimensionada; altura de cada equipamento; pressão ou nível à entrada |
+| Método | A fórmula de cima | Altura = (pressão pedida à saída − pressão à entrada) ÷ 9,81 + desnível |
+| Potência | — | Da água = 9,81 × caudal × altura. No veio, a dividir pelo rendimento da curva |
+| Resultados | Litros, compartimentos, medidas, peso, autonomia, caudal de enchimento | Caudal, altura, NPSH disponível; com curva, o ponto de funcionamento e se serve |
+| Unidades | l, m, kN, kN/m² | l/s e m³/h, m, kPa, W, kWh |
+| Limitações | Sem perdas por evaporação nem fugas | Sem contador nem válvulas; NPSH ao nível do mar e a 20 °C |
+| Verificações pendentes | Estrutura, entidade gestora, qualidade da água, limpeza | Curva, circuito, protecção contra falta de água, ruído |
+
+**Sem curva não há escolha.** Uma bomba sem a curva do fabricante só tem a especificação do que lhe é pedido. A potência nominal nunca
+serve para dizer que chega. Com a curva escrita nas Propriedades (caudal em m³/h, altura em m e, se a ficha os der, rendimento e NPSH):
+
+| O que se compara | Se falha |
+|---|---|
+| A altura que dá ao caudal pedido | Não chega |
+| O caudal pedido está na curva | Fora da curva |
+| NPSH disponível, com 0,50 m de folga | A aspiração não chega |
+| Pressão sem consumo, até 600 kPa | Precisa de regulação ou redutor (aviso) |
+
+O que a curva não traz fica dito como por saber.
+
+**Duas bombas** são iguais e trabalham à vez: a segunda serve quando a primeira avaria. Com uma só, é dito que a casa fica sem água.
+
+**Eletricidade.** Uma bomba tem circuito próprio, com a potência indicada ou, sem ela, 1000 W como ponto de partida.
+
+**O que o arquitecto pôs, moveu ou trancou fica** e conta para o esquema. Mudar de esquema só troca o que o programa pôs. «Tirar os
+automáticos» faz o mesmo.
+
+**Regulamento português (DR 23/95).** Pede autorização da entidade gestora para um reservatório predial e deixa-lhe a construção, o
+dimensionamento e a localização (art. 108.º); não dá regra de volume. Os 125 l são o meio dos valores de consumo doméstico que indica
+para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Cabo Verde, e nenhuma é assumida.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -466,7 +555,8 @@ e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez
 | Botão «Abrir o Centro MEP» (com qualquer automação do grupo) | painel; `doc.mep.overview` (só leitura) | **Testada (0.726)** |
 | Atualizar instalações (0.728) | `doc.mep.update` (com ensaio), `doc.mep.size`, `doc.mep.clashes`; também no aviso da vista e no Centro MEP | **Testada (0.728)** |
 | Comparar alternativas das redes (0.729) | `doc.mep.alternatives` (só leitura), com janela própria; `.keep` e `.forget`; «Prioridade» em «Gerar águas e esgotos» | **Testada (0.729)** |
-| Os outros comandos do pedido §4 | — | Passos 8 em diante |
+| Reservatório e bomba (0.730) | `doc.mep.supply.options` ou `doc.mep.supply.place` seguido de `doc.mep.water.generate`, `doc.mep.size` e `doc.mep.supply.state` (com ensaio); `doc.mep.supply.data` nas Propriedades | **Testada (0.730)** |
+| Os outros comandos do pedido §4 | — | Passos 9 em diante |
 
 ## 9. Os passos
 
@@ -479,19 +569,19 @@ e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez
 | ~~5~~ | 0.726 (feito) | Painel «Centro MEP»: redes, circuitos, por ligar, conflitos, pendentes; isolar, ocultar, transparente; mapas dos resultados | §53 |
 | ~~6~~ | 0.728 (feito) | Actualizar só o que mudou quando uma louça, uma parede, um piso ou um aparelho muda | §43 |
 | ~~7~~ | 0.729 (feito) | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos, pressão, espera); custo por avaliar enquanto o projecto não tiver preços; Sustentabilidade com os passos 8 e 11 | §5, §45, §46 |
-| 8 | — | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
+| ~~8~~ | 0.730 (feito) | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
 | 9 | — | Ventilação sanitária, caixas de visita, colector até à rua | §21, §22 |
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.729)
+## 10. Limitações conhecidas (0.730)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
 - O pré-dimensionamento usa os números do regulamento português (DR 23/95), em qualquer país: isso é dito quando o país do
   projeto não é Portugal. Não há outro regulamento carregado.
 - O cálculo da pressão não conta o contador, as válvulas nem o que se perde dentro do aparelho de água quente, e não faz
-  redes em anel. Não escolhe bombas nem redutores de pressão: diz que são precisos (passo 8).
+  redes em anel. Não escolhe redutores de pressão: diz que são precisos.
 - A maior medida de água é Ø63. Num prédio que peça mais, a rede aparece com troços acima de 2,0 m/s.
 - Um tubo que engrossa pode passar a tocar noutro ao lado: o resultado manda correr outra vez «Verificar
   incompatibilidades». No prédio de ensaio aconteceu num ponto, com pressão a menos e tubos de Ø63.
@@ -542,6 +632,16 @@ e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez
   si, não como quantidades. As colunas são medidas nos tubos.
 - Com prumadas separadas, ou com a água a 1,5 m/s, um prédio pode ficar com cruzamentos entre água quente e fria junto à última
   louça de uma linha (medido: 3 e 9 em nove habitações). Contam como conflitos na comparação.
+- **Reservatórios e bombas:** o cálculo estrutural do programa **não soma** o peso do reservatório às cargas: diz que falta. O peso
+  próprio do reservatório e o da bomba também não são contados.
+- Um esquema tem no máximo um reservatório em baixo, uma bomba e um reservatório em cima. Um segundo no mesmo nível fica de fora da
+  rede, e é dito.
+- Num telhado inclinado não há reservatório na cobertura: precisa de uma base própria, que o programa não faz.
+- Não há reservatórios para incêndio, para água da chuva nem para água quente solar. A reserva específica é só um volume a mais.
+- As válvulas, a boia, a descarga de superfície e a de fundo, o desvio e o vaso de expansão são ditos como coisas a prever: não são
+  desenhados nem ligados ao esgoto.
+- O NPSH conta com o nível do mar: a 1000 m de altitude há cerca de 1 m a menos.
+- Pôr um reservatório e refazer as redes demora 6 a 11 s numa moradia e 18 s num prédio de nove habitações.
 - Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas (passo 10).
 - Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
 
@@ -589,3 +689,13 @@ e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez
 | A76 | Sem prioridade escolhida, a recomendada é a Equilibrada | É a que não sacrifica nada por completo |
 | A77 | Uma alternativa guardada é a receita e os números, não os tubos | Leve, e não se confunde com o projecto; volta a ser feita quando se aplica |
 | A78 | O mesmo edifício dá o mesmo traçado, seja qual for a ordem em que foi desenhado; em empate decide a posição | Resultado reprodutível; nalguns edifícios muda redes geradas antes |
+| A79 | Sem pessoas e sem dias não há reservatório: são sempre pedidos | O pedido: não assumir a autonomia |
+| A80 | Sem os litros por pessoa, contam 125 por dia, e é dito | O meio dos valores do DR 23/95 para redes públicas; é um ponto de partida |
+| A81 | Com cortes de água, a sugestão é reservatório em baixo e bomba | Guarda água sem pôr peso na estrutura; os outros esquemas estão sempre à escolha |
+| A82 | Com dois reservatórios, o de cima guarda no máximo um dia | O que está em cima pesa na estrutura |
+| A83 | A partir de 3000 l, dois compartimentos | Limpa-se um enquanto o outro serve |
+| A84 | Enche em 8 horas pela rede e em 2 horas por uma bomba | Pontos de partida: a rede pode só ter água parte do dia; a bomba não deve trabalhar o dia todo |
+| A85 | Um reservatório enterrado afasta-se da parede tanto quanto desce | Para não descalçar a fundação; o engenheiro confirma |
+| A86 | Uma bomba só é dada como boa ou má com a curva do fabricante | O pedido: não escolher pela potência nominal |
+| A87 | Sem a potência indicada, a bomba conta 1000 W no seu circuito | Só para haver circuito; muda ao escrever a potência |
+| A88 | O reservatório é desenhado oco, com paredes, tampa, acesso e respiro | Lê-se em planta e em corte |

@@ -390,14 +390,30 @@ def _pending_rows(center):
     return out
 
 
+def _supply_rows(doc, center):
+    """(0.730) The tanks and pumps, what each does and asks for."""
+    from . import mep_supply_commands as words
+    if center.sizing.storage is None:
+        return []
+    out = []
+    for one, lines in words.element_lines(doc, center.sizing.storage):
+        if one.guid in center.pieces:
+            head = "supply|" + one.guid
+            wrong = words.wrong(one)
+            out.append(Row(head, lines[0], (one.guid,), storey=_storey_name(center, (one.guid,)), level=gr.WARNING if wrong else "",
+                           rows=[Row("{}|{}".format(head, k), line, (one.guid,)) for k, line in enumerate(lines[1:])]))
+    return out
+
+
 def _sections(doc, center):
     nets = [_net_row(doc, center, k, *pair) for k, pair in enumerate(center.nets)]
     loose = [Row("loose|" + g, "{} — {}".format(center.pieces[g].name, ", ".join(_system(s).lower() for s in systems)),
                  (g,), state=LOOSE, storey=" · ".join(x for x in (_place(center, g), _storey_name(center, (g,))) if x),
                  level=gr.WARNING) for g, systems in center.loose]
     boards, faults, clashes = _board_rows(doc, center), _fault_rows(center), _clash_rows(doc, center)
+    kept = _supply_rows(doc, center)
     pending, out = _pending_rows(center), []
-    for key, rows, n in (("nets", nets, len(nets)), ("boards", boards, sum(len(b.rows) for b in boards)),
+    for key, rows, n in (("nets", nets, len(nets)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
                          ("loose", loose, len(loose)), ("faults", faults, len(faults)),
                          ("clashes", clashes, len(center.clashes)), ("pending", pending, len(pending))):
         if rows:
@@ -609,7 +625,7 @@ def _left_said(pic, found, left):
 
 def _flows(doc, center, pic):
     runs, left = _runs(doc, center)
-    flows = {g: r["qc"] for net in water_calc.networks(doc) if not net["why"] for g, r in net["pipes"].items() if r["qa"] > 0}
+    flows = {g: r["qc"] for net in water_calc.networks(doc) if not net["why"] for g, r in net["pipes"].items() if r["qc"] > 0}
     flows.update((g, r["qc"] / 60.0) for net in drain_calc.networks(doc) if not net["why"]
                  for g, r in net["pipes"].items() if r["qa"] > 0)
     for g, q in flows.items():
@@ -623,21 +639,29 @@ def _flows(doc, center, pic):
 
 def _pressure(doc, center, pic):
     nets = [net for net in center.sizing.nets if net.system in ("cold", "hot")]
-    if center.sizing.supply is None:
+    supply, asked = center.sizing.supply, False
+    every = water_calc.pressures(doc, supply or 0.0)
+    known = [r for r in every if supply is not None or not r["mains"]]  # (0.730: what a tank or a pump gives does not wait for it)
+    if supply is None and len(known) == 0:
         pic.said.append(t("mep.ce.said.no_pressure"))
         return
     ready = {(net.system, g) for net in nets if net.calc not in (st.NONE, st.TO_SIZE) for g in net.fixtures}
     if len([net for net in nets if net.calc in (st.NONE, st.TO_SIZE)]):
         pic.said.append(t("mep.ce.said.to_size"))
-    for r in water_calc.pressures(doc, center.sizing.supply):           # (the least first: a fixture's worst is kept)
+    for r in known:                                     # (the least first: a fixture's worst is kept)
         g = r["guid"]
         if (r["system"], g) not in ready or g not in center.pieces or g in pic.colours:
             continue
         colour = BAD if r["pressure"] < ws.P_MIN - 1e-6 else WARN if r["pressure"] > ws.P_MAX + 1e-6 else GOOD
-        at = _middle(doc, g)
+        at, asked = _middle(doc, g), asked or r["asked"]
         pic.colours[g] = colour
         pic.points.append((center.pieces[g].storey, g, at, colour))
-        pic.labels.append((center.pieces[g].storey, g, at, "{} kPa".format(_n(r["pressure"], 0)), colour, "above"))
+        pic.labels.append((center.pieces[g].storey, g, at, "{} kPa".format(_n(r["pressure"] if abs(r["pressure"]) >= 0.5 else 0.0, 0)),
+                           colour, "above"))
+    if len(known) < len(every):
+        pic.said.append(t("mep.ce.said.no_pressure"))
+    if asked:
+        pic.said.append(t("mep.ce.said.asked"))
     if pic.colours:
         pic.legend = [(BAD, t("mep.ce.legend.under", n=_n(ws.P_MIN, 0), unit="kPa")), (GOOD, t("mep.ce.legend.within")),
                       (WARN, t("mep.ce.legend.over", n=_n(ws.P_MAX, 0), unit="kPa"))]

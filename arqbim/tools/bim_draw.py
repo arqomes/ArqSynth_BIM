@@ -1802,7 +1802,7 @@ class _SegmentTool(BeamTool):
             "conduit": (("IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox",
                          "IfcElectricAppliance"), "CABLE"),                 # (an electrical point's, 0.146; 0.198:
             #                                                                 an appliance's supply)
-        }.get(self.spec.kind, (("IfcUnitaryEquipment", "IfcSanitaryTerminal", "IfcElectricAppliance", "IfcBurner"),
+        }.get(self.spec.kind, (("IfcUnitaryEquipment", "IfcSanitaryTerminal", "IfcElectricAppliance", "IfcBurner", "IfcTank", "IfcPump"),
                                "PIPE"))                         # (a fixture's: 0.140; 0.198: an appliance's water, gas)
         try:
             return self.doc.ifc.free_port_near(p, max(self.spec.profile[0], 0.10), classes=classes, system=port_kind,

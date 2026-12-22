@@ -1404,7 +1404,7 @@ def remove_water_proposal(doc, storey=None):
 
 
 CIRCUIT_LOADS = ("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcJunctionBox", "IfcUnitaryEquipment",
-                 "IfcElectricAppliance")                                            # (appliances: 0.198)
+                 "IfcElectricAppliance", "IfcPump")                                 # (appliances: 0.198; pumps: 0.730)
 
 
 def circuit_kind(doc, points):
@@ -1417,7 +1417,7 @@ def circuit_kind(doc, points):
         return "lighting"
     if "IfcUnitaryEquipment" in classes:
         return "hvac"
-    if "IfcElectricAppliance" in classes:              # (0.198) an oven, a hob…: a circuit of its own
+    if classes & {"IfcElectricAppliance", "IfcPump"}:  # (0.198) an oven, a hob…: a circuit of its own
         return "appliance"
     if "outlet_counter" in kinds:
         return "kitchen"
@@ -1599,7 +1599,7 @@ def add_appliance(doc, back, kind="hob", angle=0.0, storey=None):
     language, prefix = lang(), t("appliance." + kind)
 
     def action(ifc):
-        n = sum(1 for cls in ("IfcElectricAppliance", "IfcBurner") for e in ifc.file.by_type(cls)
+        n = sum(1 for cls in ("IfcElectricAppliance", "IfcBurner", "IfcTank", "IfcPump") for e in ifc.file.by_type(cls)
                 if ifc._params(e).get("Aparelho") == kind)
         return ifc.add_appliance(np.array((float(back[0]), float(back[1]), level)), angle, kind,
                                  "{} {}".format(prefix, n + 1), language, storey=storey).GlobalId
@@ -2701,8 +2701,19 @@ def analytical_model(doc):
     from ..core import structural as st
     columns, beams, footings, panels, levels = structural_elements(doc)
     model = st.build(columns, beams, footings, panels, levels, structural_walls(doc))
+    _tank_loads(doc, model)
     doc.execute(IfcCommand(t("cmd.analytical"), lambda ifc: ifc.write_analysis_model(model, t("elem.analytical"))))
     return model
+
+
+def _tank_loads(doc, model):
+    """(0.730) The water tanks that stand on the building told in the model's issues: their weight is not among its loads."""
+    from ..core import structural as st
+    if any(o.is_bim and o.ifc_class == "IfcTank" for o in doc.objects.values()):
+        from . import mep_supply
+        found = tuple(load[0] for load in mep_supply.loads(doc) if load[5] != "ground")
+        if found:
+            model.issues.append(st.Issue("tank_load", st.WARNING, found))
 
 
 def actions_of(doc, settings, elements=None):
@@ -2712,6 +2723,7 @@ def actions_of(doc, settings, elements=None):
     from . import structure_loads
     columns, beams, footings, panels, levels = elements or structural_elements(doc)
     model = st.build(columns, beams, footings, panels, levels, structural_walls(doc))      # (0.335: its walls)
+    _tank_loads(doc, model)
     walls = []
     for obj in doc.objects.values():
         if obj.is_bim and obj.ifc_class in ("IfcWall", "IfcWallStandardCase") and obj.mesh.bounds() is not None:

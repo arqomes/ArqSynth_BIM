@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.730.0 — 2026-12-22
+
+- **AutoMEP: reservatório e bomba.** A automação nova «Reservatório e bomba» serve para casas com cortes de água, com pouca
+  pressão ou sem rede pública. Diga quantas pessoas são e para quantos dias tem de haver água.
+  - **Compara cinco esquemas** sem mexer no projeto: reservatório em baixo e bomba, reservatório na cobertura, na cobertura com
+    bomba, em baixo e em cima com bomba, ou só bomba. De cada um diz os litros, as medidas, o peso, a pressão e onde cabe.
+  - **Sugere um pelo que o projeto diz da rede** e explica porquê. Se nada foi dito, não sugere: diz o que falta.
+  - **Põe o reservatório e a bomba no sítio** junto à entrada da água, no exterior, enterrados, num compartimento técnico ou na
+    cobertura, sem tapar portas nem janelas. Depois faz os tubos da rua até à casa e calcula os diâmetros, num só passo de
+    desfazer.
+  - Um reservatório ou uma bomba que mude de sítio, tranque ou edite fica como o deixou.
+- **O peso é sempre dito.** Um reservatório sobre uma laje avisa que a estrutura tem de ser verificada por um engenheiro. O aviso
+  aparece também no AutoStructure e no modelo de cálculo estrutural. O cálculo do programa ainda não soma esse peso.
+- **Uma bomba só é aprovada com a curva do fabricante.** Sem curva, o programa diz o que pedir ao fornecedor: caudal, altura e
+  aspiração. Com a curva escrita nas Propriedades, diz se a bomba serve, onde trabalha e quanta energia gasta.
+- **Nas Propriedades** de um reservatório vê-se a capacidade, o peso e quantos dias dura; nas de uma bomba, o que se lhe pede. O
+  Centro MEP tem uma secção «Reservatórios e bombas», e a memória descritiva das redes, um capítulo.
+- As pressões e os diâmetros da casa passam a contar a partir do reservatório ou da bomba, quando existem. O estado das redes
+  deixa de pedir a pressão da rua para o que sai deles.
+- A bomba recebe um circuito próprio em «Gerar eletricidade e luz».
+- **O que falta indicar é pedido:** sem pessoas e sem dias não há reservatório. Sem os litros por pessoa contam 125 por dia, e isso
+  é dito.
+
 ## 0.729.0 — 2026-12-22
 
 - **AutoMEP: comparar alternativas das redes.** A automação nova «Comparar alternativas das redes» estuda as maneiras de

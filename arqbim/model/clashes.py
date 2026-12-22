@@ -18,7 +18,7 @@ DISCIPLINES = {
     "structure": ("IfcColumn", "IfcBeam", "IfcSlab", "IfcFooting", "IfcPile"),
     "walls": ("IfcWall", "IfcWallStandardCase", "IfcCurtainWall"),
     "services": ("IfcPipeSegment", "IfcPipeFitting", "IfcDuctSegment", "IfcDuctFitting", "IfcCableCarrierSegment",
-                 "IfcCableCarrierFitting", "IfcAirTerminal", "IfcUnitaryEquipment"),
+                 "IfcCableCarrierFitting", "IfcAirTerminal", "IfcUnitaryEquipment", "IfcTank", "IfcPump"),
 }
 PAIRS = (("services", "structure"), ("services", "services"), ("services", "walls"))
 DEFAULT_PAIRS = (("services", "structure"), ("services", "services"))

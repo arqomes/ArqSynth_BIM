@@ -20,7 +20,7 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from ..core.appliances import HEATERS
+from ..core.appliances import HEATERS, SUPPLY
 from ..core.mep import entries
 from ..core.mep import plumbing as pl
 from ..core.mep import routes as rt
@@ -29,6 +29,7 @@ from ..ifc import branches, catalog
 from ..ifc.sanitary import fixture_frame
 from . import autostructure as au
 from . import mep
+from .water_calc import _fixture_kind
 
 STAMP = "AutoMEPRede"               # a pipe's / fitting's: that the program made it, and a pipe's axis (JSON), (0.728)
 #                                     the key of the unit it is in ("u"), whether it is a fixture's branch ("b"); the
@@ -75,6 +76,7 @@ class Read:
     own: list = field(default_factory=list)             # [pl.Own] the water pipes that stay and a network can go on from
     apart: set = field(default_factory=set)             # systems with pipes that stay, none of them to go on from
     old: int = 0                                        # pipes of the one-storey proposal there was before
+    chain: object = None                                # (0.730) the tanks and pumps on the way in (core/mep/supply.Chain)
 
 
 @dataclass
@@ -209,7 +211,7 @@ def _fixtures(doc, wanted, removed, free=None):
     free: a set the connections joined to nothing now are added to."""
     ifc, read, out = doc.ifc, mep.graph(doc), []
     for guid, node in read.nodes.items():
-        if node.kind != "equipment":
+        if node.kind != "equipment" or _fixture_kind(ifc, guid) in SUPPLY:       # (0.730: not where water is used)
             continue
         todo, done = set(), 0
         for port in node.ports:
@@ -359,6 +361,9 @@ def read(doc, what="all"):
     out.ground = rt.Storey([np.asarray(c) for c in ifc._branch_obstacles(low - 1.0, low + 0.06, 0.12)],
                            [(prints[0], 0.5)], out.angle, [])
     _place_fixtures(doc, out, wanted, removed, index)
+    if "cold" in wanted:
+        from . import mep_supply
+        out.chain = mep_supply.chain(doc, out, storeys, removed)
     return out
 
 
@@ -367,7 +372,8 @@ def _place_fixtures(doc, out, wanted, removed, index):
     plans = {}
     for room in out.rooms:
         plans.setdefault(room.storey, []).append((_polygon(room.outline), room))
-    own, spans = _own_pipes(doc, removed), {}
+    from . import mep_supply
+    own, spans, feeding = _own_pipes(doc, removed), {}, mep_supply.feeding(doc)
     for _g, _system, on, line, low, high in own:        # (a stack, a riser: in pieces, one over another)
         if on is None:
             at = (round(line.x, 2), round(line.y, 2))
@@ -377,12 +383,13 @@ def _place_fixtures(doc, out, wanted, removed, index):
             for level in out.levels:
                 if low < level.z + level.height and high > level.z:
                     level.water.boxes.append(np.array(rt.square((line.x, line.y), pl.STACK_BOX, level.water.angle)))
-        elif on in index and system in ("cold", "hot") and system in wanted:
+        elif guid not in feeding and on in index and system in ("cold", "hot") and system in wanted:
             level = out.levels[index[on]]
             z = level.z + min(pl.COLD_Z, max(level.height, 2.0) - pl.UNDER_NEXT) + (pl.HOT_Z - pl.COLD_Z) * (system == "hot")
             if abs(low - z) < SAME_HEIGHT and abs(high - z) < SAME_HEIGHT:
                 a, b = line.coords
                 out.own.append(pl.Own(system, index[on], tuple(a), tuple(b), guid))
+    own = [pipe for pipe in own if pipe[0] not in feeding]          # (0.730: what fills a tank is no pipe to take from)
     out.apart = {system for _g, system, _s, _l, _a, _b in own if system in wanted} - {o.system for o in out.own}
     for o, e, node, todo, done in _fixtures(doc, wanted, removed, out.free):
         out.joined += done
@@ -482,10 +489,12 @@ def lay(there, what, place, values=None):
             found = entries.place(place["sewer_side"], there.angle, there.footprint, [s.at for s in stacks], water=False)
             if found is not None:
                 out.discharge = {"at": found["outside"]}
-    if any(o.system == "cold" for o in there.own):      # (it goes on from the pipes that are there)
+    if there.chain is not None and "cold" in wanted:    # (0.730: what it goes through first)
+        there.chain.side = place.get("water_side") or ""
+    elif any(o.system == "cold" for o in there.own):    # (it goes on from the pipes that are there)
         out.entry = None
     out.layout = pl.layout(there.rooms, there.levels, wanted, out.entry, out.discharge, there.ground, level.z, there.own,
-                           choice)
+                           choice, there.chain if "cold" in wanted else None)
     return out
 
 
@@ -520,9 +529,9 @@ def unit_keys(doc, found):
 
     def key(*body):
         return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:10]
-    for index, run in enumerate(layout.runs):
+    for index, run in enumerate(layout.runs):           # (0.730: with the tank or the pump at each end)
         out["run", index] = key(run.kind, run.system, levels[run.storey].key, [at(p) for p in run.points],
-                                served(run.rooms, (run.system,)))
+                                served(run.rooms, (run.system,)), *([_ports_of(run)] if _ports_of(run) else []))
     for k, stack in enumerate(layout.stacks):
         system, top, foot = _stack_ends(found, k)
         out["stack", k] = key("stack", system, at(stack.at), at((top, foot)))
@@ -556,10 +565,15 @@ def units_there(doc, pipes, counted):
     return {key: these for key, these in out.items() if (counted or {}).get(key) == now[key]}
 
 
+def _ports_of(run):
+    """The tanks' and pumps' connections at a run's ends (0.730)."""
+    return [list(end) for end in (run.start, run.to) if end is not None and end[0] == "port"]
+
+
 def _sign(found):
     """The layout in one word: the same layout, the same word."""
-    body = [[r.system, r.kind, r.storey, list(map(str, r.start)), r.into, [[round(v, 3) for v in p] for p in r.points]]
-            for r in found.layout.runs]
+    body = [[r.system, r.kind, r.storey, list(map(str, r.start)), r.into, [[round(v, 3) for v in p] for p in r.points],
+             *([list(r.to)] if r.to else [])] for r in found.layout.runs]
     body.append([[s.system, s.top, [round(v, 3) for v in s.at]] for s in found.layout.stacks])
     body.append(sorted([f.id, sorted(f.systems)] for r in found.read.rooms for f in r.fixtures if f.systems))
     return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -720,9 +734,19 @@ class _Maker:
             elif run.start[0] == "tee" and self.is_open(first, 0) \
                     and not self.tee(self.groups[run.start[1]], run.points[0], first, run.system):
                 self.loose.append(index)
-            if made and run.kind == "entry":            # (the water comes in here: water_calc.ENTRY)
+            elif run.start[0] == "port" and self.is_open(first, 0):     # (0.730: out of a tank or a pump)
+                self.port(first, run.start, False)
+            if run.to is not None and self.is_open(self.last(index), 1):
+                self.port(self.last(index), run.to, True)
+            if made and run.start[0] == "open" and run.kind in ("entry", "feed"):   # (the water comes in here: water_calc.ENTRY)
                 from .water_calc import ENTRY
                 self.ifc._set_params(self.ifc.by_guid(first), {ENTRY: "start"})
+
+    def port(self, pipe, end, at_end):
+        """A pipe joined to the connection ("port", id, name) of a tank or a pump."""
+        port = next((p for p in self.ifc.ports(end[1]) if p.Name == end[2]), None)
+        if port is not None and self.ifc.connected(port) is None:
+            self.ifc.connect_to_port(pipe, port, at_end)
 
     def fixtures(self):
         """Each fixture joined to its own room's pipes and stack."""

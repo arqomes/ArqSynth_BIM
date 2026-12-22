@@ -76,6 +76,10 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
     rain = mep.rain_of(doc)
     line("rain", rain and "{} mm/h{}".format(_n(rain[0], 0), t("mep.rain.region") if rain[1] == "region" else ""))
     line("marine", found["marine"] and t("mep.marine." + found["marine"]))
+    from . import mep_supply_commands as tanks
+    for key in cx.STORAGE:                              # (0.730: what was said of the water to be kept, when it was)
+        if found[key]:
+            line(key, tanks.said(key, found[key]))
     from . import mep_options as mo
     recipe = mo.recipe_of(found)
     if found["profile"] or recipe != mo.Recipe():       # (0.729: how the networks are organised, when it was chosen)
@@ -92,11 +96,19 @@ def _missing(doc, found, asked=("water", "sewer", "power")):
     return cx.missing(found, mep.pressure_of(doc), asked, mep.rain_of(doc) is not None)
 
 
+def consequences(doc, found, asked):
+    """What the place's data asks to be studied (core/mep/context.consequences); (0.730) the tank there is not asked for again."""
+    codes = cx.consequences(found, asked)
+    if not any(o.ifc_class == "IfcTank" for o in doc.objects.values() if getattr(o, "is_bim", False)):
+        return codes
+    return [{"own_water": "own_quality"}.get(code, code) for code in codes if code != "storage"]
+
+
 def _asks_lines(doc, found, asked):
     lines, missing = [], _missing(doc, found, asked)
     if missing:
         lines.append(t("mep.need_data", what=", ".join(t("mep.field." + m).lower() for m in missing)))
-    lines += [t("mep.so." + code) for code in cx.consequences(found, asked)]
+    lines += [t("mep.so." + code) for code in consequences(doc, found, asked)]
     if mep.country_of(doc) != "PT" and ("water" in asked or "sewer" in asked):
         lines.append(t("mep.so.portuguese"))
     return lines

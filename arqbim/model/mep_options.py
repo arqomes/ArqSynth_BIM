@@ -129,7 +129,7 @@ class Made:
     clashes: dict = field(default_factory=dict)     # {core/mep/crossings code: how many}
     nets: list = field(default_factory=list)        # [mep_size.Net]
     unjoined: int = 0                               # fixtures with a connection left over
-    needed: float = None                            # kPa at the entry for the farthest fixture
+    needed: float = None                            # kPa at the entry — or at the tank or pump — for the farthest fixture
     wait: float = None                              # s of hot water at the fixture that waits the longest
     lines: list = field(default_factory=list)       # [(from, to, system, diameter mm)] to draw them by
     spots: list = field(default_factory=list)       # where a pipe goes into a beam, a column or another service

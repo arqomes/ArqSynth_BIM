@@ -2387,6 +2387,65 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             self.editors["heater_size"] = button
         del item
 
+    def _supply_rows(self, doc, guid, p):
+        """(0.730) A water tank or a pump (model/mep_supply.py). A tank: its litres and compartments, where it is, what it weighs
+        full, how many days it lasts. A pump: what the networks ask of it, how many, its maker's data — the curve written as
+        «m³/h:m» points — and whether it does. An edit is `doc.mep.supply.data`."""
+        from ..core.appliances import TANK, UNITS
+        from ..model import mep_supply
+        from ..model import mep_supply_commands as words
+        from ..model.mep_commands import _n
+        data = p["supply"]
+
+        def edit(key, label, text, parse=None):
+            def command(new):
+                value = parse(new) if parse is not None else new
+                return None if value is None else ("doc.mep.supply.data", {key: value})
+            made = self._text_editor(t("mep.props." + label), text, "command", guid, parse=command)
+            self.editors["supply_" + key] = made
+            return made
+
+        def choice(key, label, choices, current):
+            made = self._choice_combo(t("mep.props." + label), "command", guid, [
+                (name, ("doc.mep.supply.data", {key: v})) for name, v in choices],
+                ("doc.mep.supply.data", {key: current}))
+            self.editors["supply_" + key] = made
+
+        def number(text, least=0.0):
+            try:
+                value = float("".join(c for c in text.replace(",", ".") if c in "0123456789.-"))
+            except ValueError:
+                return None
+            return value if value >= least else None
+        found = mep_supply.report(doc)
+        if p["kind"] == TANK:
+            one = next((x for x in found.tanks if x.guid == guid), None)
+            edit("litres", "litres", "{:.0f}".format(data["litres"]), lambda s: number(s, 1.0))
+            choice("cells", "cells", [(str(k), k) for k in range(1, 5)], data["cells"])
+            if one is None:
+                return
+            self._row(t("mep.props.where"), t("mep.supply.at." + (
+                "roof" if one.raised else "inside" if one.room else "buried" if data["place"] == "buried" else "outside")))
+            self._row(t("mep.props.weight"), "{} kN ({} t)".format(_n(one.shape.weight), _n(one.shape.weight / 9.81)))
+            if found.lasts is not None:
+                self._row(t("mep.props.lasts"), t("mep.props.lasts_v", days=words.days_words(int(found.lasts * 10.0 + 1e-6) / 10.0),
+                                                  people=found.people))
+            for code in one.codes:
+                self._note(t("mep.supply.structure" if code == "structure" else "mep.supply.code." + code), theme.C["note"])
+            return
+        one = next((x for x in found.pumps if x.guid == guid), None)
+        asked = one.asked if one is not None else None
+        self._row(t("mep.props.asked"), "{} m³/h, {} m".format(_n(3.6 * asked.flow), _n(asked.head)) if asked else t("mep.props.asked_open"))
+        choice("units", "units", [(t("mep.props.units_{}".format(k)), k) for k in UNITS], data["units"])
+        edit("maker", "maker", data["maker"])
+        edit("model", "model", data["model"])
+        edit("power", "power", "{:.0f}".format(data["power"]) if data["power"] else "", lambda s: number(s) if s else 0.0)
+        edit("curve", "curve", data["curve"]).setToolTip(t("mep.props.curve_tip"))
+        if one is not None and one.duty is not None:
+            self._row(t("mep.props.works"), "✓" if one.duty.fits else "✗")
+        for line in (words.pump_lines(doc, one, found.daily)[1:] if one is not None else ()):
+            self._note(line, theme.C["note"])
+
     def _drain_rows(self, doc, guid):
         """(0.637) A sewage / waste water pipe's sizing (model/drain_calc.py): what it is (a fixture's branch, a
         stack, a collector…), the fixtures that drain through it, its accumulated and design flows, its slope, how
@@ -2431,9 +2490,13 @@ class PropertiesPanel(QtWidgets.QDockWidget):
 
         if net["why"]:
             self._row(t("props.water"), t("props.water." + net["why"]))
-        elif row["qa"] > 0:
-            self._row(t("props.water_feeds"), t("props.water_n", n=len(row["fixtures"])))
-            self._row(t("props.water_flow"), "{}  →  {}".format(number(row["qa"], "l/s"), number(row["qc"], "l/s")))
+        elif row["qc"] > 0:
+            if row["fixtures"]:
+                self._row(t("props.water_feeds"), t("props.water_n", n=len(row["fixtures"])))
+            elif row["stations"]:                           # (0.730: it takes the water to a tank or a pump)
+                self._row(t("props.water_feeds"), ", ".join(getattr(doc.get(g), "name", "") or g for g in row["stations"]))
+            self._row(t("props.water_flow"), "{}  →  {}".format(number(row["qa"], "l/s"), number(row["qc"], "l/s"))
+                      if row["qa"] > 0 else number(row["qc"], "l/s"))
             if row["v"] is not None:
                 if row["ok"]:
                     state = "✓"
@@ -2965,6 +3028,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             self._row(t("ctx.appliance"), t("appliance." + p["kind"]))
             if "capacity" in p:                             # (0.638) a water heater: its capacity, what is asked
                 self._heater_rows(doc, guid, p)
+            if "supply" in p:                               # (0.730) a tank, a pump
+                self._supply_rows(doc, guid, p)
         elif kind == "cabinet":                            # (0.169) a module: its kind, sizes, fronts, handle
             from ..core import cabinets as core_cab
             self._choice_combo(t("ctx.cabinet"), "cab_kind", guid,

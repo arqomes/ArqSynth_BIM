@@ -687,3 +687,25 @@ pontos por circuito, os disjuntores, as secções e o limite da queda de tensão
 
 O comprimento previsto de um circuito, sem tubos desenhados, vai de ponto em ponto pelo mais próximo: sobe a 2,75 m do piso,
 segue as direcções do edifício e desce. É sempre igual ou maior do que a direito.
+
+## 24. AutoMEP — reservatórios e bombas (`arqbim/core/mep/storage.py`, `pumping.py`, `supply.py`)
+
+Regras de concepção do programa, a confirmar pelo dono e pelo técnico responsável. Nenhuma é de regulamento: o DR 23/95 não dá volume
+para um reservatório predial (art. 108.º), e o de Cabo Verde não é conhecido.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Água por pessoa e dia, sem outra indicação | volume do reservatório (DR 23/95, art. 13.º: 80 a 175 l para redes públicas) | 125 l |
+| Tempo para encher | caudal do tubo que enche | 8 h pela rede · 2 h por uma bomba |
+| Volume mais pequeno · maior | abaixo ou acima, não se propõe | 200 l · 200 000 l |
+| Dois compartimentos | a partir de | 3000 l |
+| Reservatório de cima, quando há dois | no máximo | 1 dia de consumo, e nunca mais de metade |
+| Altura de água | enterrado · no exterior · dentro · na cobertura | 1,80 · 1,50 · 1,30 · 1,00 m |
+| Paredes, fundo e tampa | enterrado · os outros | 20 cm · 6 cm |
+| Água que fica no fundo · folga por cima | não sai, para o que assenta · ar, descarga e entrada | 14 cm · 20 cm |
+| Afastamento da parede | reservatório e bomba | 40 cm; enterrado, tanto quanto desce |
+| Livre à frente · a uma porta ou janela · à beira da cobertura | usar e limpar · abrir · trabalhar em segurança | 60 cm · 90 cm · 60 cm |
+| Tubos no exterior | abaixo do terreno | 40 cm |
+| Folga do NPSH | aspiração da bomba, além do que a curva pede | 0,50 m |
+| Pressão do ar · vapor da água | NPSH disponível (nível do mar, 20 °C) | 10,33 m · 0,24 m |
+| Potência da bomba, sem outra indicação | circuito eléctrico | 1000 W |

@@ -281,7 +281,7 @@ class Patch(Mender, mw._Maker):
             raise NoRoom("unjoined")                    # (what was not joined before either: told, as ever)
         for index, run in enumerate(layout.runs):
             if (run.kind == "collector" or run.start[0] != "open") and self.is_open(self.first(index), 0) \
-                    or run.into is not None and self.is_open(self.last(index), 1):
+                    or (run.into is not None or run.to is not None) and self.is_open(self.last(index), 1):
                 raise NoRoom("open")
         for guid in {e.GlobalId for e in ifc.file.by_type("IfcPipeSegment")} & (
                 set(self.changed) | {g for group in list(self.groups.values()) + list(self.stacks.values()) for g in group}):

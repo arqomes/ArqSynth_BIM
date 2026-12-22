@@ -101,6 +101,9 @@ def _summary(doc, found, made=None, studied=None):
             if stack.through:
                 lines.append("    " + t("mep.water.through", rooms=", ".join(room(g) for g in stack.through)))
         lines += ["  " + t("mep.water.length", system=_system(s), m=_n(lengths[s])) for s in mw.SYSTEMS if lengths.get(s)]
+    if read.chain is not None and "cold" in wanted:     # (0.730)
+        from . import mep_supply
+        lines.append(t("mep.water.chain", way=mep_supply.way_words(doc, read.chain)))
     if found.entry:
         lines.append(t("mep.water.entry", side=t("mep.side." + mw._sides(doc, found.values)["water_side"])))
     if layout.discharge_z is not None:
@@ -110,7 +113,9 @@ def _summary(doc, found, made=None, studied=None):
     for code, data in layout.notes:
         if code == "through":
             continue
+        things = data.get("stations") or ([data["station"]] if "station" in data else [])
         words = {"rooms": ", ".join(room(g) for g in data.get("rooms", [data["room"]] if "room" in data else [])),
+                 "names": _names(doc, things),
                  "system": _system(data.get("system")).lower() if data.get("system") else "",
                  "n": data.get("stack", 0) + 1}
         told.append(t("mep.water.note." + code, **words))

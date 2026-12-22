@@ -9323,6 +9323,12 @@ class MainWindow(QtWidgets.QMainWindow):
                                          value)
             elif action == "heater_capacity":               # (0.638) a water heater's litres / litres a minute
                 bim.set_heater_capacity(doc, guid, float(value))
+            elif action == "command":                       # (0.730) a command of the registry: (its id, its params)
+                from ..model import commands as registry
+                done = registry.run(doc, value[0], dict(value[1], element=guid))
+                self.message((done.message if not done.ok else done.data.get("words", "").lstrip(": ")) or "")
+                if not done.ok:                             # (what was typed is not kept: the panel tells what there is)
+                    self._refresh_properties()
             elif action == "heater_size":                   # (0.638) «Dar a capacidade pedida»
                 from ..model import hot_water
                 best = bim.size_heater(doc, guid)
