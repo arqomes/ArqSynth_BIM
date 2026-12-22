@@ -26,6 +26,7 @@ from . import theme
 KEY = QtCore.Qt.ItemDataRole.UserRole
 
 
+COMPARE_NETWORKS = "native:comparar_redes"      # (0.729)
 COUNT = QtCore.Qt.ItemDataRole.UserRole + 1     # (0.681) a room of the alternatives' list: (which one, of how many)
 RESULT_LEAST = 60               # px: the result's least height
 ALT_ROW = 30                    # px: the row of the alternatives with its spacing — taken from the result's least
@@ -1096,6 +1097,10 @@ class AutomationPanel(QtWidgets.QDockWidget):
     # ---- running
     def run_chosen(self, trial=False):
         """The chosen automation run on the document (trial: tried, nothing changed). Returns the Run, or None."""
+        if self.current() == COMPARE_NETWORKS:              # (0.729: side by side, in a window of its own; tried: told)
+            from . import mep_options_window
+            self.compared = mep_options_window.show(self, self.input_values().get("what") or "all", window=not trial)
+            return None
         return self._run(self.current(), self.input_values(), self.context(), trial)
 
     def other_alternative(self, how):

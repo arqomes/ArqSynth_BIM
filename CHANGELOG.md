@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.729.0 — 2026-12-22
+
+- **AutoMEP: comparar alternativas das redes.** A automação nova «Comparar alternativas das redes» estuda as maneiras de
+  organizar as águas e os esgotos do edifício e mostra, lado a lado, a que cada prioridade prefere: Economia, Equilibrada,
+  Fácil de executar, Fácil de manter e Elevado desempenho.
+  - **Números medidos nos próprios tubos.** Cada alternativa é feita e calculada à parte: comprimentos e diâmetros, curvas e
+    tês, prumadas, paredes e lajes atravessadas, conflitos, pressão pedida à entrada e espera pela água quente. As redes que
+    o projeto já tem aparecem numa coluna própria.
+  - **Um desenho em 3D por alternativa.** Arraste um e rodam todos. Um círculo vermelho marca cada conflito.
+  - **Diz qual recomenda, o que se ganha e o que se perde.**
+  - **A minha prioridade.** Quatro cursores (menos tubo, menos furos, fora dos quartos, água quente depressa) escolhem logo
+    entre todos os traçados estudados.
+  - «Aplicar esta» faz as redes tal como foram mostradas, num só passo; pode aceitar só as águas ou só os esgotos.
+    «Guardar…» fica com a alternativa no projeto, com um nome, sem mexer nas redes.
+  - O projeto fica como está até aceitar uma. A comparação demora de alguns segundos a um ou dois minutos e pode ser
+    interrompida.
+- **«Gerar águas e esgotos» tem uma escolha nova, «Prioridade».** Fica guardada com o projeto, e «Atualizar instalações»
+  respeita-a. Com «Elevado desempenho», a água é calculada para 1,5 m/s em vez de 2,0: menos ruído e menos pressão pedida,
+  com tubos mais grossos e água quente mais demorada.
+- **Nenhuma prioridade mexe na segurança.** Um traçado que deixe louças por servir ou atravesse mais paredes resistentes é
+  posto de lado antes de se comparar. A pendente dos esgotos e o limite de 2,0 m/s são iguais em todas.
+- **O que não se pode avaliar é dito:** o custo (os tubos não têm preço no projeto), a energia, a durabilidade e o que há à
+  venda no local não entram na classificação.
+- Num edifício simples pode haver um só traçado possível. O programa diz isso, e entre prioridades só mudam os diâmetros.
+- Corrigido (vinha de antes do AutoMEP): um ramal que saía de um tubo a poucos centímetros da torneira parava antes de lhe
+  chegar, e a rede aparecia com peças fora do sítio. O ramal passa a sair de um tubo com espaço para a descida.
+- Entre dois traçados iguais em tudo, o programa escolhe agora sempre o mesmo, seja qual for a ordem em que o edifício foi
+  desenhado. Por isso, nalguns edifícios, correr outra vez a automação pode refazer parte de redes feitas com uma versão
+  anterior.
+
 ## 0.728.0 — 2026-12-22
 
 - **AutoMEP: atualizar só o que mudou.** Mudou uma louça, uma parede, a altura de um piso ou um aparelho? A automação nova

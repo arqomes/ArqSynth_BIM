@@ -356,6 +356,32 @@ _MEP_WATER = {
                         "drains": ("Só esgotos", "Drainage only")}},
     "water_side": _mep_choice(("A água entra pelo", "The water comes in at the"), _MEP_SIDES),
     "sewer_side": _mep_choice(("Os esgotos saem pelo", "The drains leave at the"), _MEP_SIDES)}
+# (0.729) the profile the layout is chosen by; the rest is what the window of the alternatives says for the one accepted
+_MEP_PROFILE = {
+    "type": "string", "enum": ["", "unknown", "economy", "balanced", "simple", "maintenance", "performance", "custom"],
+    "default": "", "title": ("Prioridade", "Priority"),
+    "labels": {"": ("A do projeto", "The project's"), "unknown": ("Nenhuma (traçado habitual)", "None (the usual layout)"),
+               "economy": ("Economia", "Economy"), "balanced": ("Equilibrada", "Balanced"),
+               "simple": ("Fácil de executar", "Easy to build"), "maintenance": ("Fácil de manter", "Easy to maintain"),
+               "performance": ("Elevado desempenho", "High performance"),
+               "custom": ("A minha (da comparação)", "My own (from the comparison)")},
+    "help": ("Estuda os traçados possíveis e faz o que esta prioridade prefere. Fica guardada com o projeto: «Atualizar "
+             "instalações» respeita-a. Para os ver lado a lado, use «Comparar alternativas das redes».",
+             "Studies the possible layouts and makes the one this priority prefers. It is kept with the project: «Update the "
+             "installations» keeps to it. To see them side by side, use «Compare the networks' alternatives».")}
+_MEP_CHOSEN = {
+    "profile": _MEP_PROFILE,
+    "wants": {"type": "array", "default": [], "hidden": True, "title": ("Pesos", "Weights")},
+    "stacks": {"type": "string", "enum": ["", "usual", "own"], "default": "", "hidden": True, "title": ("Prumadas", "Stacks"),
+               "labels": {"": ("As do projeto", "The project's"), "usual": ("Partilhadas", "Shared"),
+                          "own": ("Uma por coluna", "One per column")}},
+    "ways": {"type": "string", "enum": ["", "usual", "short", "walls", "away"], "default": "", "hidden": True,
+             "title": ("Caminhos", "Ways"),
+             "labels": {"": ("Os do projeto", "The project's"), "usual": ("Pelos corredores", "By the corridors"),
+                        "short": ("Os mais curtos", "The shortest"), "walls": ("Poucas paredes", "Few walls"),
+                        "away": ("Longe dos quartos", "Away from bedrooms")}},
+    "velocity": {"type": "number", "minimum": -1.0, "maximum": 2.0, "default": 0.0, "hidden": True,
+                 "title": ("Velocidade (m/s)", "Velocity (m/s)")}}
 # (0.724) the networks sized at once
 _MEP_SIZE = {
     "what": dict(_MEP_WATER["what"]),
@@ -849,10 +875,23 @@ _FLOWS = (
       "the stacks have no collector. Running it again makes it again without doubling; a network you locked, moved or "
       "completed by hand stays as it is. At the end it works out the diameters, if you leave that on. It is a conceptual "
       "proposal: nothing is drilled."),
-     "mep", dict(_MEP_WATER, size=_MEP_THEN_SIZE),
-     [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in _MEP_WATER}),
+     "mep", dict(_MEP_WATER, **_MEP_CHOSEN, size=_MEP_THEN_SIZE),
+     [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in [*_MEP_WATER, *_MEP_CHOSEN]}),
       ("diametros", "doc.mep.size", {"what": {"$input": "what"}},
        {"when": {"input": "size", "op": "eq", "value": True}})]),
+    ("comparar_redes", ("Comparar alternativas das redes", "Compare the networks' alternatives"),
+     ("Estuda as maneiras de organizar as águas e os esgotos deste edifício e mostra, lado a lado, a que cada prioridade "
+      "prefere: economia, equilibrada, fácil de executar, fácil de manter e elevado desempenho. Cada uma é feita e "
+      "calculada à parte, para medir nos próprios tubos: comprimentos e diâmetros, curvas e tês, paredes e lajes "
+      "atravessadas, conflitos, pressão pedida e espera pela água quente. Diz qual recomenda e porquê, e o que não pode "
+      "avaliar. O projeto fica como está até aceitar uma. Demora de alguns segundos a um ou dois minutos.",
+      "Studies the ways of organising this building's water and drainage and shows, side by side, the one each priority "
+      "prefers: economy, balanced, easy to build, easy to maintain and high performance. Each is made and sized apart, to "
+      "measure on the pipes themselves: lengths and diameters, bends and tees, walls and slabs gone through, conflicts, "
+      "the pressure asked for and the wait for hot water. It says which it recommends and why, and what it cannot judge. "
+      "The project stays as it is until you accept one. It takes from some seconds to a minute or two."),
+     "mep", {"what": dict(_MEP_WATER["what"])},
+     [("comparar", "doc.mep.alternatives", {"what": {"$input": "what"}})]),
     ("atualizar_instalacoes", ("Atualizar instalações", "Update the installations"),
      ("Mudou uma louça, uma parede, a altura de um piso ou um equipamento? Refaz só os tubos, pontos e circuitos que "
       "deixaram de servir; o resto fica como está. Numa rede que alterou ou desenhou, muda só o ramal da louça que saiu do "

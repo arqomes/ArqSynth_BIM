@@ -15,15 +15,22 @@ CHOICES = {
     "water_side": ("up", "down", "left", "right"),      # (0.723) the side of the plan the water comes in by
     "sewer_side": ("up", "down", "left", "right"),      # …and the one the drains leave by
 }
+# (0.729) how the water and drainage were chosen to be laid (core/mep/plumbing.Choice; "": the usual), the profile they were
+# chosen by, and the water's velocity the pipes are sized for, when a profile asks for less than the rule's (m/s; 0: the
+# rule's). Chosen among the alternatives (core/mep/options.py), not asked in «Configurar instalações»
+LAYOUT = {"stacks": ("own",), "ways": ("short", "walls", "away"),
+          "profile": ("economy", "balanced", "simple", "maintenance", "performance", "custom")}
+VELOCITY = (0.5, 2.0)
+WANTS, WANTS_MOST = ("pipe", "work", "rooms", "hot"), 10    # the «custom» profile's own priorities (options.ADDS)
 OCCUPANTS_MOST = 5000
 RAIN = (10.0, 1000.0)               # mm/h: what may be given as the rain's intensity (0.724)
-DEFAULTS = dict({key: UNKNOWN for key in CHOICES}, occupants=0, rain=0.0)
+DEFAULTS = dict({key: UNKNOWN for key in [*CHOICES, *LAYOUT]}, occupants=0, rain=0.0, velocity=0.0, wants={})
 
 
 def clean(values):
     """The context with what `values` says over the defaults — what it cannot be is left as not said."""
     out = dict(DEFAULTS)
-    for key, choices in CHOICES.items():
+    for key, choices in [*CHOICES.items(), *LAYOUT.items()]:
         if (values or {}).get(key) in choices:
             out[key] = values[key]
     try:
@@ -31,11 +38,23 @@ def clean(values):
     except (TypeError, ValueError):
         n = 0
     out["occupants"] = n if 0 < n <= OCCUPANTS_MOST else 0
-    try:
-        rain = float((values or {}).get("rain") or 0.0)
-    except (TypeError, ValueError):
-        rain = 0.0
-    out["rain"] = rain if RAIN[0] <= rain <= RAIN[1] else 0.0
+    for key, (least, most) in (("rain", RAIN), ("velocity", VELOCITY)):
+        try:
+            value = float((values or {}).get(key) or 0.0)
+        except (TypeError, ValueError):
+            value = 0.0
+        out[key] = value if least <= value <= most else 0.0
+    wants = (values or {}).get("wants")
+    out["wants"] = clean_wants(wants) if out["profile"] == "custom" else {}
+    return out
+
+
+def clean_wants(wants):
+    """{priority: 0 to WANTS_MOST} of what is given, those it does not say at 0."""
+    out = {}
+    for key in WANTS:
+        value = wants.get(key) if isinstance(wants, dict) else None
+        out[key] = min(max(int(value), 0), WANTS_MOST) if isinstance(value, (int, float)) and value == value else 0
     return out
 
 

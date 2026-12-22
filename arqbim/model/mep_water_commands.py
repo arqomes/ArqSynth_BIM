@@ -18,8 +18,58 @@ _GUIDS = {"type": "array", "items": {"type": "string"}}
 _SIDE = {"type": "string", "enum": [KEEP, CLEAR] + list(cx.CHOICES["water_side"]), "default": KEEP}
 
 
-def _values(p):
-    return {key: "" if p[key] == CLEAR else p[key] for key in ("water_side", "sewer_side") if p.get(key)}
+USUAL = "usual"
+_LAYOUT = {"profile": {"type": "string", "enum": [KEEP, CLEAR] + list(cx.LAYOUT["profile"]), "default": KEEP},
+           "wants": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": cx.WANTS_MOST},
+                     "maxItems": len(cx.WANTS)},              # (none, or one for each)
+           "stacks": {"type": "string", "enum": [KEEP, USUAL] + list(cx.LAYOUT["stacks"]), "default": KEEP},
+           "ways": {"type": "string", "enum": [KEEP, USUAL] + list(cx.LAYOUT["ways"]), "default": KEEP},
+           "velocity": {"type": "number", "minimum": -1.0, "maximum": cx.VELOCITY[1], "default": 0.0}}
+
+
+def _values(doc, p):
+    """(the place's data to be kept, the layouts studied or None): (0.729) with how the networks are to be organised, by a
+    profile — which looks for the layout it prefers here — or said outright."""
+    from . import mep_options as mo
+    values = {key: "" if p[key] == CLEAR else p[key] for key in ("water_side", "sewer_side") if p.get(key)}
+    what, profile, wants = p["what"], p.get("profile"), p.get("wants")
+    if wants and len(wants) != len(cx.WANTS):
+        raise CommandError("invalid_params", t("mep.opt.need_wants", n=len(cx.WANTS)))
+    part, said, studied = mo.Recipe().values(what), {}, None
+    for key in ("stacks", "ways"):
+        if p.get(key) and key in part:
+            said[key] = "" if p[key] == USUAL else p[key]
+    if p.get("velocity") and "velocity" in part:
+        if 0 < p["velocity"] < cx.VELOCITY[0]:
+            raise CommandError("invalid_params", t("mep.opt.slow", least=_n(cx.VELOCITY[0])))
+        said["velocity"] = max(p["velocity"], 0.0)
+    if profile == CLEAR:
+        values.update(part, profile="", wants={})
+    elif profile:
+        weights = dict(zip(cx.WANTS, wants or ()))
+        if set(said) == set(part):                      # (the one already chosen among those compared)
+            values.update(profile=profile, wants=weights)
+        else:
+            values, studied = mo.values_of(doc, what, values, profile, weights)
+    elif said:                                          # (said by hand: no profile chose it)
+        values.update(profile="", wants={})
+    values.update(said)
+    return values, studied
+
+
+def _choice_lines(doc, found, studied):
+    """(0.729) How it is organised, when that is not only the usual; and by whom it was chosen."""
+    from . import mep_options as mo
+    from . import mep_options_commands as words
+    place = mw._sides(doc, found.values)
+    recipe = mo.recipe_of(place)
+    if not place["profile"] and recipe == mo.Recipe():
+        return []
+    out = [t("mep.opt.chosen", name=words.profile_name(place["profile"])) if place["profile"] else t("mep.opt.organised")]
+    out += ["  " + line for line in words.how(recipe, found.what)]
+    if studied is not None and len(studied.standing) == 1:
+        out.append("  " + t("mep.opt.only_one", n=studied.laid))
+    return out
 
 
 def _lengths(found):
@@ -30,7 +80,7 @@ def _lengths(found):
     return out
 
 
-def _summary(doc, found, made=None):
+def _summary(doc, found, made=None, studied=None):
     layout, read = found.layout, found.read
     storeys, keys = _storeys(doc), [v.key for v in read.levels]
     rooms = {r.id: r for r in read.rooms}
@@ -43,6 +93,7 @@ def _summary(doc, found, made=None):
     lines, wanted = [], mw.WHAT[found.what]
     lengths = _lengths(found)
     if layout.runs or layout.stacks:
+        lines += _choice_lines(doc, found, studied)
         lines.append(t("mep.water.laid"))
         for k, stack in enumerate(layout.stacks if "drains" in wanted else ()):
             lines.append("  " + t("mep.water.stack", n=k + 1, system=_system(stack.system).lower(),
@@ -98,11 +149,11 @@ def _summary(doc, found, made=None):
 
 
 def _plan(doc, p):
-    values = _values(p)
+    values, studied = _values(doc, p)
     found = mw.plan(doc, p["what"], values)
     if not found.read.levels:
         raise CommandError("precondition", t("mep.water.no_building"))
-    return found, values
+    return found, values, studied
 
 
 def _empty_words(found):
@@ -115,16 +166,16 @@ def _nothing(found):
 
 
 def _preview(doc, p):
-    found, _values_ = _plan(doc, p)
+    found, _values_, studied = _plan(doc, p)
     n = sum(1 for r in found.read.rooms for f in r.fixtures if f.systems) + len(found.read.joins)
     words = _empty_words(found) if _nothing(found) and not found.read.remove else \
         t("mep.data.water_same") if found.idle else t("mep.data.water_would", n=n)
-    return dict(_summary(doc, found), would_change=not found.idle, words=words)
+    return dict(_summary(doc, found, studied=studied), would_change=not found.idle, words=words)
 
 
 @command("doc.mep.water.generate", ("Gerar águas e esgotos", "Generate water and drainage"), "mep", preview=_preview,
-         params={"what": {"type": "string", "enum": list(mw.WHAT), "default": "all"}, "water_side": dict(_SIDE),
-                 "sewer_side": dict(_SIDE)})
+         params=dict({"what": {"type": "string", "enum": list(mw.WHAT), "default": "all"}, "water_side": dict(_SIDE),
+                      "sewer_side": dict(_SIDE)}, **_LAYOUT))
 def _generate(doc, p, context):
     """The water and drainage networks of every storey together, from the rooms and the fixtures in them: a stack where
     the rooms with drains stand one over another, in the corner nearest the WC; the cold water from the side it comes
@@ -135,16 +186,22 @@ def _generate(doc, p, context):
 
     what: "all" | "water" | "drains". water_side, sewer_side: the side of the plan ("up", "down", "left", "right"), kept
     in the project; "" leaves the project's, "unknown" takes it away — with none, the network starts at an open end and
-    the stacks have no collector: that is said, not made up. One undo step. Run again it is made again without doubling;
+    the stacks have no collector: that is said, not made up. profile (0.729): "economy" | "balanced" | "simple" |
+    "maintenance" | "performance" | "custom" (with `wants`: how much pipe, ease of building, keeping off bedrooms and living
+    rooms, and soon hot water count, 0 to 10 each): the ways this building's networks can be organised are studied and the
+    one that profile prefers is made; "unknown": the usual one again. stacks ("usual" | "own"), ways ("usual" | "short" |
+    "walls" | "away") and velocity (m/s the water is sized for; -1: the rule's) say it outright — what
+    `doc.mep.alternatives` compared. It is kept with the project: updating follows it. One undo step. Run again it is made
+    again without doubling;
     a network the architect locked, moved or drew on stays whole, and a fixture with a pipe of the architect's in its
     room is joined to that one. With no fixture nothing is made. The result is a conceptual proposal: no diameter is
     worked out, nothing drilled. With preview: what would be made, nothing made."""
-    found, values = _plan(doc, p)
+    found, values, studied = _plan(doc, p)
     if _nothing(found) and not found.read.remove:
         changed = mw.apply_values(doc, values, t("mep.cmd.water"))
-        return dict(_summary(doc, found), created=[], removed=[], settled=changed, words=_empty_words(found))
+        return dict(_summary(doc, found, studied=studied), created=[], removed=[], settled=changed, words=_empty_words(found))
     made = mw.apply(doc, found, values, t("mep.cmd.water"))
-    out = _summary(doc, found, made)
+    out = _summary(doc, found, made, studied)
     out.update(created=made.pipes + made.fittings, removed=made.removed, unjoined=[
         {"fixture": g, "port": name, "system": s} for g, name, s in made.unjoined], loose=made.loose)
     n = out["fixtures"]

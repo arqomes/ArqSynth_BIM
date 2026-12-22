@@ -59,7 +59,8 @@ bombagem, reservatórios, solar.
 | `MEPNetworkGraph`, `MEPValidationEngine` (conectividade) | `core/mep/graph.py` | **Testada (0.722)** |
 | `MEPBuildingAnalyzer` | `core/mep/needs.py`, `model/mep.py` | **Testada (0.722)** |
 | `MEPClashIntegration` | `core/mep/crossings.py` sobre `model/clashes.py` | **Testada (0.722)** |
-| `MEPIntentEngine` | `core/mep/context.py` (dados do local — 0.722; perfis de concepção quando houver o que mudem) | Em desenvolvimento |
+| `MEPIntentEngine` | `core/mep/context.py` (dados do local — 0.722; perfis de concepção — 0.729) | **Testada (0.729)**, sem o perfil Sustentabilidade |
+| `MEPAlternativeEngine` | `core/mep/options.py`, `model/mep_options.py`, `ui/mep_options_window.py` | **Testada (0.729)**; só águas e esgotos |
 | `MEPRoutingEngine`, `TechnicalZoneMapper` | `core/mep/routes.py` (o custo de cada metro conforme a zona) | **Testada (0.723)** |
 | `GravityRoutingEngine`, `VerticalShaftOptimizer` | `core/mep/plumbing.py` (coletores e prumadas) | **Testada (0.723)** |
 | `WaterSupplyEngine`, `WastewaterEngine` (geração) | `core/mep/plumbing.py`, `core/mep/entries.py`, `model/mep_water.py` | **Testada (0.723)**; o cálculo num botão é o de baixo |
@@ -372,6 +373,76 @@ acabaram de mudar, e não repete uma peça já dita.
 
 **Dois ambientes no mesmo espaço** (sem parede entre eles) são tratados como um só na electricidade, e são ditos.
 
+## 7-F. Perfis de concepção e alternativas (0.729)
+
+`doc.mep.alternatives` («Comparar alternativas das redes», só leitura) e a escolha «Prioridade» de «Gerar águas e esgotos».
+Aplica-se às águas e aos esgotos; a electricidade não tem alternativas.
+
+**O que pode mudar num traçado.** Só o que muda mesmo as redes, e só o que o programa já sabe fazer:
+
+| Escolha | Valores |
+|---|---|
+| Prumadas | partilhadas por ambientes vizinhos (habitual) · uma por cada coluna de ambientes |
+| Caminho da água | pelos corredores e paredes (habitual) · o mais curto · poucas paredes · longe de quartos e salas |
+| Velocidade para que a água é calculada | 2,0 m/s (a da regra) · 1,5 m/s (menos ruído e menos perda de pressão, tubos mais grossos) |
+
+**Como se compara**
+
+1. Todos os traçados possíveis (até 8) são feitos no papel, a partir de uma só leitura do edifício, e medidos.
+2. **Primeiro as restrições, depois as preferências.** É posto de lado o traçado que deixa por servir uma louça que outro serve,
+   ou que atravessa mais paredes resistentes do que o habitual. Quantos foram, é dito.
+3. Dos que ficam, marcam-se os que nenhum outro bate em tudo (fronteira de Pareto).
+4. Cada prioridade escolhe o traçado que lhe custa menos, em metros de tubo: cada coisa vale tantos metros (tabela abaixo). Em
+   empate, o mais parecido com o habitual.
+5. Os escolhidos são feitos com tubos, calculados e medidos num ensaio que se desfaz. A vista não chega a desenhá-los.
+
+| Metros de tubo que vale | Economia | Equilibrada | Fácil de executar | Fácil de manter | Elevado desempenho |
+|---|---|---|---|---|---|
+| 1 m de tubo | 1 | 1 | 0,4 | 0,2 | 0,2 |
+| Uma curva ou um tê | 0,5 | 0,5 | 1,5 | 1 | 0,5 |
+| Atravessar uma parede | 0,5 | 1 | 3 | 0,5 | 0,2 |
+| Atravessar uma parede resistente | 6 | 8 | 15 | 6 | 6 |
+| Atravessar uma laje | 1 | 1,5 | 3 | 0,5 | 0,2 |
+| 1 m por cima de um quarto ou sala | — | 1 | — | 3 | 2 |
+| Uma prumada dentro de um quarto ou sala | — | 3 | — | 6 | 6 |
+| 1 m entre o aparelho de água quente e a louça mais distante | — | 0,25 | — | — | 2 |
+| Velocidade da água | 2,0 m/s | 2,0 m/s | 2,0 m/s | 2,0 m/s | 1,5 m/s |
+
+São preferências do programa, não preços (A74). «A minha prioridade» junta quatro, de 0 a 10 cada: menos tubo, menos furos, fora
+dos quartos, água quente depressa. Só escolhe entre traçados já estudados, e por isso responde logo.
+
+**O que se mostra de cada uma (§46)**
+
+| O pedido | Onde está |
+|---|---|
+| Modelo tridimensional | Um desenho por alternativa, com os tubos na cor do sistema; rodam todos juntos |
+| Comprimentos, acessórios | Por sistema e por diâmetro; curvas e tês; prumadas |
+| Equipamentos | Os mesmos em todas: é dito |
+| Quantidades | Os comprimentos por diâmetro e as peças. Depois de aplicada, as tabelas do projecto |
+| Custos | **Por avaliar:** o projecto não tem preços de tubos |
+| Espaço ocupado | Metros por cima de quartos e salas; prumadas |
+| Conflitos | Vigas, pilares, tubos dentro da laje, outros tubos; círculo vermelho no desenho. Paredes e lajes atravessadas à parte |
+| Verificações realizadas e pendentes | O estado do cálculo de cada rede, com o que falta indicar |
+| Vantagens e desvantagens | Só onde a diferença entre elas se nota, com o seu número e o da melhor ou pior |
+| Guardar sem modificar o modelo | «Guardar…»: o traçado e os números, com um nome, no edifício do IFC (até 12). Diz se ainda vale ou se o projecto mudou |
+| Aceitar uma rede completa ou componentes | «Aplicar a»: águas e esgotos, só as águas ou só os esgotos |
+
+**Critérios do §45 sem classificação**, por falta de dados, e é dito na janela: custo, consumo energético, durabilidade e
+disponibilidade de materiais. «Complexidade» e «facilidade de execução» são medidas pelos furos e pelas curvas; «facilidade de
+manutenção», pelo tubo fora de quartos e salas. **A simplicidade não substitui a fiscalização nem os ensaios:** é dito junto dessa
+alternativa.
+
+**O que nenhuma prioridade muda:** a pendente, os diâmetros mínimos, os 2,0 m/s de limite, contornar vigas e pilares, e as paredes
+resistentes. Uma rede trancada ou alterada à mão fica como está em todas, e é dito.
+
+**Aplicar.** Corre «Gerar águas e esgotos» com o traçado escolhido e o cálculo no fim, num só passo de desfazer. A escolha fica nos
+dados do local: «Atualizar instalações» e gerar outra vez respeitam-na. «Nenhuma (traçado habitual)» volta ao de sempre.
+
+**Edifícios simples.** Muitas moradias só têm um traçado possível: é dito, e entre prioridades só mudam os diâmetros.
+
+**Medido** (moradia de dois pisos, 21 louças, três instalações sanitárias afastadas por piso): Economia 217 m de tubo, com 27 m por cima de quartos
+e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez de 171, mas a água quente demora 97 s em vez de 68.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -391,7 +462,8 @@ acabaram de mudar, e não repete uma peça já dita.
 | Tirar a eletricidade automática | `doc.mep.electric.clear` | **Testada (0.725)** |
 | Botão «Abrir o Centro MEP» (com qualquer automação do grupo) | painel; `doc.mep.overview` (só leitura) | **Testada (0.726)** |
 | Atualizar instalações (0.728) | `doc.mep.update` (com ensaio), `doc.mep.size`, `doc.mep.clashes`; também no aviso da vista e no Centro MEP | **Testada (0.728)** |
-| Os outros comandos do pedido §4 | — | Passos 7 em diante |
+| Comparar alternativas das redes (0.729) | `doc.mep.alternatives` (só leitura), com janela própria; `.keep` e `.forget`; «Prioridade» em «Gerar águas e esgotos» | **Testada (0.729)** |
+| Os outros comandos do pedido §4 | — | Passos 8 em diante |
 
 ## 9. Os passos
 
@@ -403,13 +475,13 @@ acabaram de mudar, e não repete uma peça já dita.
 | ~~4~~ | 0.725 (feito) | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
 | ~~5~~ | 0.726 (feito) | Painel «Centro MEP»: redes, circuitos, por ligar, conflitos, pendentes; isolar, ocultar, transparente; mapas dos resultados | §53 |
 | ~~6~~ | 0.728 (feito) | Actualizar só o que mudou quando uma louça, uma parede, um piso ou um aparelho muda | §43 |
-| 7 | — | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos; custo só com preços do projecto) | §5, §45, §46 |
+| ~~7~~ | 0.729 (feito) | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos, pressão, espera); custo por avaliar enquanto o projecto não tiver preços; Sustentabilidade com os passos 8 e 11 | §5, §45, §46 |
 | 8 | — | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
 | 9 | — | Ventilação sanitária, caixas de visita, colector até à rua | §21, §22 |
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.728)
+## 10. Limitações conhecidas (0.729)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -458,6 +530,15 @@ acabaram de mudar, e não repete uma peça já dita.
 - Num prédio, a água quente e a fria podem cruzar-se num ponto junto ao termoacumulador. Acontece também ao gerar de novo, e
   «Verificar incompatibilidades» diz onde (medido em 9 habitações: 1 ponto).
 - A electricidade feita na 0.725 ou na 0.726 não guardou as opções com que foi pedida: é dito, e basta gerá-la outra vez.
+- **Alternativas:** só para águas e esgotos. O perfil Sustentabilidade do pedido não aparece: depende de pluviais, reutilização e
+  solar (passos 8 e 11). Válvulas de seccionamento, colectores por ambiente, ductos visitáveis e caixas de inspecção, que o pedido
+  associa à manutenção, ainda não são gerados, e por isso não contam na classificação.
+- Comparar demora 2 a 5 s numa casa com um só traçado, cerca de 40 s numa moradia de dois pisos com 21 louças e cerca de 1 min
+  a 1 min e meio num prédio de quatro a nove habitações. Pode ser interrompido.
+- A lista «Traçados estudados» usa contas feitas antes dos tubos, com os ramais de esgoto a direito: servem para comparar entre
+  si, não como quantidades. As colunas são medidas nos tubos.
+- Com prumadas separadas, ou com a água a 1,5 m/s, um prédio pode ficar com cruzamentos entre água quente e fria junto à última
+  louça de uma linha (medido: 3 e 9 em nove habitações). Contam como conflitos na comparação.
 - Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas (passo 10).
 - Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
 
@@ -500,3 +581,8 @@ acabaram de mudar, e não repete uma peça já dita.
 | A71 | As louças e as tomadas do arquitecto não andam com a parede: são ditas | O programa não muda a arquitectura sozinho |
 | A72 | Dois ambientes no mesmo espaço recebem electricidade como um só | Se não, tudo ficava a dobrar |
 | A73 | Os tubos novos vêm com a medida corrente e são calculados no fim, por omissão ligado | O mesmo que ao gerar (A50) |
+| A74 | Cada prioridade é uma tabela de quanto vale cada coisa em metros de tubo (§7-F) | Sem preços no projecto, é a única maneira de comparar sem inventar custos; a tabela está à vista |
+| A75 | «Elevado desempenho» calcula a água para 1,5 m/s | Menos ruído e menos perda de pressão; a regra continua a ser 2,0 |
+| A76 | Sem prioridade escolhida, a recomendada é a Equilibrada | É a que não sacrifica nada por completo |
+| A77 | Uma alternativa guardada é a receita e os números, não os tubos | Leve, e não se confunde com o projecto; volta a ser feita quando se aplica |
+| A78 | O mesmo edifício dá o mesmo traçado, seja qual for a ordem em que foi desenhado; em empate decide a posição | Resultado reprodutível; nalguns edifícios muda redes geradas antes |

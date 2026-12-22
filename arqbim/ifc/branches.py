@@ -16,6 +16,7 @@ from .systems import SYSTEMS
 DRAIN_SLOPE = 0.02          # a drain branch falls this much towards the network
 OUT = 0.10                  # m: out of the outlet the way it points, before turning
 CLEAR = 0.05                # m (0.199): between a branch and a column it goes round
+BESIDE = 0.08               # m (0.729): a water pipe nearer than this to an inlet leaves no room to come down and turn in to it
 SPECS = {"sewage": "tubo_100", "waste": "tubo_50", "rain": "tubo_100", "cold": "tubo_25", "hot": "tubo_25",
          "gas": "gas_cobre_15"}                                            # (gas: 0.198, a gas hob's)
 NETWORKS = {"sewage": ("sewage", "waste"), "waste": ("waste", "sewage"), "rain": ("rain",), "cold": ("cold",),
@@ -25,11 +26,12 @@ NETWORKS = {"sewage": ("sewage", "waste"), "waste": ("waste", "sewage"), "rain":
 class BranchMixin:
     keep_off = ()               # (0.728) [(the axis of an upright pipe (2,), its radius)] a branch being made goes round
 
-    def _branch_target(self, key, start, storey, leave=(), only=None, drop=0.0):
+    def _branch_target(self, key, start, storey, leave=(), only=None, drop=0.0, inlet=None):
         """The nearest point, with room for a tee, on a pipe of a network a branch of system `key` may join, from
         `start` (3,): (its GlobalId, the point (3,)) — a drain only to a point lower than it can fall to — or None.
         only (0.148): the pipes it may join (None: any). drop (0.728): how much lower than its own fall takes it a drain
-        may come into a stack, where another one is in its way there: with just the room its tee needs."""
+        may come into a stack, where another one is in its way there: with just the room its tee needs. inlet (0.729): where
+        a water branch goes in — not from a pipe BESIDE it, whose drop would stop short of it (one right over it does)."""
         drain = SYSTEMS[key][4]
         tight = max(catalog.BY_KEY[SPECS[key]].profile[:2]) / 2 + COLLAR + MIN_PIECE + 0.005 if drop else None
         best, lower = None, 0.0
@@ -65,6 +67,8 @@ class BranchMixin:
                     gap = float(np.linalg.norm(point[:2] - start[:2]))
                     if drain and float(point[2]) > float(start[2]) - 0.005:
                         continue                                   # (higher than the outlet: it cannot fall to it)
+                    if inlet is not None and not drain and 0.005 < float(np.linalg.norm((point - inlet)[:2])) < BESIDE:
+                        continue
                 key_ = (rank, round(gap, 6), lower)
                 if best is None or key_ < best[0]:
                     best = (key_, g, point)
@@ -87,7 +91,7 @@ class BranchMixin:
             at = self._placement_si(port)[:3, 3].copy()
             way = self.port_way(port)
             out = at + way * OUT
-            target = self._branch_target(key, out, storey, only=only, drop=drop)
+            target = self._branch_target(key, out, storey, only=only, drop=drop, inlet=at)
             if target is None:
                 report.append((port.Name, key, None))
                 continue

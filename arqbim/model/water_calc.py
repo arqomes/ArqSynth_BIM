@@ -288,7 +288,7 @@ def pressures(doc, supply=None):
     return sorted(out, key=lambda r: (r["pressure"], r["name"]))
 
 
-def sizes(doc, specs, supply=None, keep=()):
+def sizes(doc, specs, supply=None, keep=(), fastest=None):
     """(0.724; the first part as «Dimensionar águas» had it since 0.617) {pipe guid: the spec to give it} for the
     networks that can be worked out — `specs` the catalogue's pipes [(outer m, spec)] —: the thinnest in which its
     design flow runs at V_MAX or less.
@@ -297,16 +297,17 @@ def sizes(doc, specs, supply=None, keep=()):
     than P_MIN, the pipes on its way grow — the one that loses most a metre first, none thicker than the one that feeds
     it, GROW_MOST sizes at the most — until it does; a fixture that would still not serve makes none grow: that asks for
     pumping. The pipes there are stay when they do all that with no more pipe. keep: pipes that stay as they are,
-    counted as they are."""
+    counted as they are. fastest (0.729): the velocity (m/s) not to go over, when less than V_MAX is wanted."""
     specs = sorted(specs, key=lambda s: s[0])
     nets = [net for net in networks(doc) if not net["why"]]
     if not specs or not nets:
         return {}
     inners, chosen = [inner_diameter(outer) for outer, _s in specs], {}
+    fastest = min(fastest or ws.V_MAX, ws.V_MAX)
     for net in nets:
         for guid, row in net["pipes"].items():
             if guid not in keep:
-                chosen[guid] = next((k for k, d in enumerate(inners) if ws.velocity(row["qc"], d) <= ws.V_MAX + 1e-9),
+                chosen[guid] = next((k for k, d in enumerate(inners) if ws.velocity(row["qc"], d) <= fastest + 1e-9),
                                     len(specs) - 1)
     if supply:
         _grow(nets, chosen, specs, inners, (float(supply) - ws.P_MIN) / KPA_PER_METRE)

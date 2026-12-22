@@ -48,10 +48,7 @@ THROUGH = 0.9                       # an upright pipe this much of a storey's he
 LOWER = 0.40                        # m: a drain may go down this much more to find room on its stack (0.728)
 SAME_HEIGHT = 0.03                  # m: …and this near the height of the program's own, a network goes on from it
 STACK, PIPE = "tubo_100", "tubo_25"
-# what a metre of pipe costs where it goes (core/mep/routes)
-PARTITION, BEARING, BEAM, STAIR, OUTSIDE = 4.0, 14.0, 10.0, 6.0, 3.0
-FOOTING = 5.0                       # …and a stack that comes down on a pad footing
-ROOM_CORE, IN_LIVING = 0.6, 1.0
+FOOTING = 5.0                       # what a stack that comes down on a pad footing costs (a water pipe's: pl.PRICES)
 CORE = 0.35                         # m from the walls: the middle of a room
 WAYS = ("circulacao", "entrada")
 WET = ("sanitario", "cozinha", "copa", "lavandaria", "tecnica", "arrumos", "garagem", "vestiario")
@@ -261,20 +258,20 @@ def _level(doc, storey, rooms, beams, voids, angle, footprint):
     level = pl.Level(storey.key, float(storey.level), float(storey.height))
     z = level.z + min(pl.COLD_Z, max(level.height, 2.0) - pl.UNDER_NEXT)
     radius = max(catalog.BY_KEY[PIPE].profile[:2]) / 2
-    water, solids = level.water, level.solids
+    water, solids, zones = level.water, level.solids, level.zones
     water.angle = angle
     water.boxes = [np.asarray(b) for b in ifc._branch_obstacles(z - radius, z + 0.10 + radius, radius + branches.CLEAR)]
     for wall in storey.walls:
         whole = _strip(wall, 0.0, math.dist(wall.a, wall.b), wall.thickness / 2)
         bearing = mep._bearing(doc, wall.key)
-        water.zones.append((whole.buffer(0.04), BEARING if bearing else PARTITION))
+        zones.append((whole.buffer(0.04), "bearing" if bearing else "partition"))
         solids.append((whole, rt.FORBIDDEN if bearing else 4.0))
         for x0, x1 in wall.openings:
             solids.append((_strip(wall, x0 - OPENING, x1 + OPENING, wall.thickness / 2 + 0.30), 4.0))
         level.doors += [_strip(wall, x0, x1, wall.thickness / 2 + 0.30) for x0, x1 in _to_the_floor(ifc, wall, level.z)]
     for strip, bottom, top in beams:
         if bottom < z + 0.10 + radius and top > z - radius:
-            water.zones.append((strip, BEAM))
+            zones.append((strip, "beam"))
         if bottom < level.z + level.height and top > level.z:
             solids.append((strip.buffer(0.06), rt.FORBIDDEN))
     for corners in ifc._branch_obstacles(level.z, level.z + level.height, 0.06):
@@ -287,14 +284,14 @@ def _level(doc, storey, rooms, beams, voids, angle, footprint):
                 if void.kind == "elevator":
                     water.boxes.append(np.asarray(ring, float))
                 else:
-                    water.zones.append((poly, STAIR))
+                    zones.append((poly, "stair"))
     for room in rooms:
         poly = _polygon(room.outline)
         if room.use in pl.LIVING:
-            water.zones.append((poly, IN_LIVING))
+            zones.append((poly, "living"))
         core = poly.buffer(-CORE)
         if room.use not in WAYS + WET and not core.is_empty:
-            water.zones.append((core, ROOM_CORE))
+            zones.append((core, "core"))
         x0, y0, x1, y1 = _turned(poly, angle).bounds
         turned = [(x0 + 0.12, y0 + 0.12), (x1 - 0.12, y1 - 0.12)]
         if room.use in WAYS:
@@ -302,7 +299,7 @@ def _level(doc, storey, rooms, beams, voids, angle, footprint):
         water.lines += [tuple(p) for p in rt._turn(turned, -angle)]
     if footprint is not None and not footprint.is_empty:
         x0, y0, x1, y1 = footprint.bounds
-        water.zones.append((box(x0 - 10, y0 - 10, x1 + 10, y1 + 10).difference(footprint), OUTSIDE))
+        zones.append((box(x0 - 10, y0 - 10, x1 + 10, y1 + 10).difference(footprint), "outside"))
     return level
 
 
@@ -433,10 +430,34 @@ def _sides(doc, values):
     return found
 
 
+def choice_of(place):
+    """(0.729) How the networks are to be organised, by the place's data."""
+    return pl.Choice(place.get("stacks") or "", place.get("ways") or "")
+
+
 def plan(doc, what="all", values=None):
     """What generating the networks would do now. values: the place's data to be kept with it."""
-    there = read(doc, what)
-    place, out = _sides(doc, values), Plan(pl.Plan(), there, what, values=dict(values or {}))
+    return settle(doc, lay(read(doc, what), what, _sides(doc, values), values))
+
+
+def settle(doc, out):
+    """A Plan laid (lay) against what the project has now: its units, whether it is what is there already."""
+    there, what = out.read, out.what
+    if not there.levels:
+        return out
+    out.sign = _sign(out)
+    out.read_own = {g for g, *_rest in _own_pipes(doc, set(there.remove))}
+    kept = _kept_settings(doc).get(what) or {}
+    out.keys, out.there = unit_keys(doc, out), units_there(doc, there.pipes, kept.get("units"))
+    out.idle = not there.joins and kept.get("sign") == out.sign and kept.get("pipes") == len(there.pipes) \
+        and not _apart(doc, there.remove) and (out.there is None or set(out.there) == set(out.keys.values()))
+    return out
+
+
+def lay(there, what, place, values=None):
+    """The Plan of a building already read, with the place's data (0.729: apart, for one reading and many layouts). It reads
+    nothing of the project: whether it is what there is already is not known here."""
+    out, choice = Plan(pl.Plan(), there, what, values=dict(values or {})), choice_of(place)
     if not there.levels:
         return out
     wanted = WHAT[what]
@@ -456,20 +477,15 @@ def plan(doc, what="all", values=None):
             z = level.z + entries.HEIGHT
             out.entry = {"points": [(*found["outside"], z), (*found["inside"], z), (*found["inside"], z)], "storey": 0}
     if "drains" in wanted and place.get("sewer_side"):
-        stacks, _of = pl.stacks(there.rooms, there.levels)
+        stacks, _of = pl.stacks(there.rooms, there.levels, choice=choice)
         if stacks:
             found = entries.place(place["sewer_side"], there.angle, there.footprint, [s.at for s in stacks], water=False)
             if found is not None:
                 out.discharge = {"at": found["outside"]}
     if any(o.system == "cold" for o in there.own):      # (it goes on from the pipes that are there)
         out.entry = None
-    out.layout = pl.layout(there.rooms, there.levels, wanted, out.entry, out.discharge, there.ground, level.z, there.own)
-    out.sign = _sign(out)
-    out.read_own = {g for g, *_rest in _own_pipes(doc, set(there.remove))}
-    kept = _kept_settings(doc).get(what) or {}
-    out.keys, out.there = unit_keys(doc, out), units_there(doc, there.pipes, kept.get("units"))
-    out.idle = not there.joins and kept.get("sign") == out.sign and kept.get("pipes") == len(there.pipes) \
-        and not _apart(doc, there.remove) and (out.there is None or set(out.there) == set(out.keys.values()))
+    out.layout = pl.layout(there.rooms, there.levels, wanted, out.entry, out.discharge, there.ground, level.z, there.own,
+                           choice)
     return out
 
 

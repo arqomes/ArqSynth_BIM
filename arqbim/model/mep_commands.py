@@ -76,6 +76,11 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
     rain = mep.rain_of(doc)
     line("rain", rain and "{} mm/h{}".format(_n(rain[0], 0), t("mep.rain.region") if rain[1] == "region" else ""))
     line("marine", found["marine"] and t("mep.marine." + found["marine"]))
+    from . import mep_options as mo
+    recipe = mo.recipe_of(found)
+    if found["profile"] or recipe != mo.Recipe():       # (0.729: how the networks are organised, when it was chosen)
+        from . import mep_options_commands as words
+        line("layout", (words.profile_name(found["profile"]) + ": " if found["profile"] else "") + words.brief(recipe))
     return lines + _asks_lines(doc, found, asked)
 
 

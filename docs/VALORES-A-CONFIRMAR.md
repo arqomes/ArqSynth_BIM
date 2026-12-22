@@ -658,6 +658,8 @@ Os valores do cálculo são os de cima (águas, esgotos, água quente, pluviais)
 | Crescer pela pressão | quantas medidas um tubo de água pode subir acima da que a velocidade pede | 2 |
 | Folga para não mudar | tubo a mais que se aceita para deixar os diâmetros que já servem | 2 % |
 | Intensidade da chuva que se pode indicar | limites do campo | 10 a 1000 mm/h |
+| Velocidade da água com «Elevado desempenho» (0.729) | diâmetros mais folgados; o limite da regra continua 2,0 m/s | 1,5 m/s |
+| O que vale cada coisa para cada prioridade (0.729) | escolher entre traçados (`arqbim/core/mep/options.py`) | tabela em `ARQSYNTH_AUTOMEP.md` §7-F |
 
 ## 23. AutoMEP — eletricidade e iluminação (`arqbim/core/mep/electrical.py`)
 

@@ -38,6 +38,29 @@ UPRIGHT = 0.05              # m: …and a hot pipe's axis this far from a cold r
 STACK_BOX = 0.10            # m: a water pipe's axis stays this far from a stack's
 LIVING = ("quarto", "estar", "refeicoes", "escritorio", "sala_aula", "internamento", "consulta", "reunioes", "camarata")
 DRAINS = ("sewage", "waste")
+# (0.729) what a metre of water pipe costs where it goes, and a bend, against a metre of it (core/mep/routes): by the way a
+# layout is asked to choose. A load-bearing wall, a beam and a stair are never cheaper than usual: that is no preference
+PRICES = {
+    "usual": {"partition": 4.0, "bearing": 14.0, "beam": 10.0, "stair": 6.0, "outside": 3.0, "core": 0.6, "living": 1.0,
+              "bend": rt.BEND},
+    "short": {"partition": 1.0, "bearing": 14.0, "beam": 10.0, "stair": 6.0, "outside": 3.0, "core": 0.0, "living": 0.0,
+              "bend": 0.5},
+    "walls": {"partition": 20.0, "bearing": 40.0, "beam": 14.0, "stair": 6.0, "outside": 3.0, "core": 0.3, "living": 0.5,
+              "bend": 2.0},
+    "away": {"partition": 4.0, "bearing": 14.0, "beam": 10.0, "stair": 6.0, "outside": 3.0, "core": 2.0, "living": 6.0,
+             "bend": rt.BEND},
+}
+
+
+@dataclass(frozen=True)
+class Choice:
+    """(0.729) How a layout is organised: what the alternatives of core/mep/options.py differ in."""
+    stacks: str = ""                    # "": rooms on the two sides of a wall share one | "own": only rooms one over another
+    ways: str = ""                      # "": PRICES["usual"] | "short" | "walls": few walls gone through | "away": from the
+    #                                     bedrooms and living rooms
+
+
+USUAL = Choice()
 
 
 @dataclass
@@ -73,6 +96,7 @@ class Level:
     water: rt.Storey = field(default_factory=rt.Storey)         # what a water pipe finds under its ceiling
     solids: list = field(default_factory=list)  # [(polygon, cost)]: what a stack should not go through
     doors: list = field(default_factory=list)   # [polygon]: openings down to the floor, where no drain can pass
+    zones: list = field(default_factory=list)   # (0.729) [(polygon, its kind in PRICES)]: priced into `water` by the Choice
 
 
 @dataclass
@@ -250,18 +274,19 @@ def _branches_cost(at, fixtures, level):
     return (OVER_ROOM * sum(out) + BY_DOOR * doors) / len(out)
 
 
-def stacks(rooms, levels, every=False):
+def stacks(rooms, levels, every=False, choice=USUAL):
     """([Stack], {room id: the index of its stack}): from the highest storey down, each room with drains takes the stack
-    that already comes down in it or behind its wall, else a new one in its best corner. every: for the drains that are
-    joined already too — which rooms stand one over another, whatever is there to be made."""
+    that already comes down in it or behind its wall (not behind it, when the Choice is of its own), else a new one in its
+    best corner. every: for the drains that are joined already too — which rooms stand one over another, whatever is there
+    to be made."""
     polygons = {r.id: Polygon(r.outline) for r in rooms}
     out, of = [], {}
     for room in sorted((r for r in rooms if _drained(r, every)), key=lambda r: (-r.storey, -round(Polygon(r.outline).area, 3),
-                                                                                   _spot(r.outline[0]), r.id)):
+                                                                                   _where(r), r.id)):
         fixtures = _drained(room, every)
         reference = next((f for f in fixtures if "sewage" in (f.drained if every else f.systems)), fixtures[0])
         near = np.asarray(reference.at, float)
-        reach = polygons[room.id].buffer(SHARE)
+        reach = polygons[room.id].buffer(0.0 if choice.stacks == "own" else SHARE)
         shared = [(float(np.linalg.norm(np.asarray(s.at) - near)), k) for k, s in enumerate(out)
                   if reach.contains(Point(s.at)) and _blocked(s.at, levels[room.storey]) is False]
         level = levels[room.storey]
@@ -301,8 +326,9 @@ def _blocked(at, level):
 class _Water:
     """One system's tree being laid (cold, or the hot of one heater)."""
 
-    def __init__(self, plan, system, levels, inset, height, own=()):
+    def __init__(self, plan, system, levels, inset, height, own=(), bend=rt.BEND):
         self.plan, self.system, self.levels, self.inset, self.height = plan, system, levels, inset, height
+        self.bend = bend
         self.laid = {}                              # storey -> [rt.Laid], their key the run's index
         self.of = {}                                # a riser's index -> the runs that leave it
         self.rooms = {}                             # storey -> [(room id, the pieces of its pipe, its fixtures' places)]
@@ -344,7 +370,7 @@ class _Water:
                 onward = onward / float(np.linalg.norm(onward))
             others = [s for s in taken if not (len(line) > 1 and _same(s, line))]
             found = rt.way(self.levels[storey].water, line[0], self.laid.get(storey, ()) if start is None else (),
-                           start, start_way, onward, MIN_WATER, others)
+                           start, start_way, onward, MIN_WATER, others, bend=self.bend)
             if found is not None and (best is None or found.cost < best[0] - 1e-9):
                 best = (found.cost, list(found.points) + [tuple(p) for p in line[1:]], found.laid)
         return None if best is None else (_straight(best[1]), best[2].key if best[2] is not None else None)
@@ -410,14 +436,14 @@ def rt_blocked(a, b, storey):
     return blocked(a, b, storey.boxes)
 
 
-def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=()):
+def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), choice=USUAL):
     """The tree of one system over the storeys. rooms: those it has to get to (the heater's, for the hot, first: `root` its
     id); root None and an `entry` ({"points": [(x, y, z)…], "storey"}): from there; neither: it starts, open, at the
     first room of the lowest storey. groups: ([Stack], {room id: index}) which rooms stand one over another; own: [Own]
     pipes of the system there are: it goes on from them (no root, no entry)."""
     over, group_of = groups or (plan.stacks, plan.stack_of)
     inset, height = (COLD_IN, COLD_Z) if system == "cold" else (HOT_IN, HOT_Z)
-    tree = _Water(plan, system, levels, inset, height, own)
+    tree = _Water(plan, system, levels, inset, height, own, PRICES[choice.ways or "usual"]["bend"])
     lines = {}
     for room in rooms:
         wanted = [f for f in room.fixtures if system in f.systems]
@@ -426,7 +452,7 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=()):
             plan.notes.append(("no_line", {"room": room.id, "system": system}))
         else:
             lines[room.id] = line
-    rooms = [r for r in rooms if r.id in lines]
+    rooms = sorted((r for r in rooms if r.id in lines), key=lambda r: (r.storey, _where(r), r.id))
     if not rooms:
         return
     for room in rooms:
@@ -446,9 +472,13 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=()):
             group = group_of.get(room.id, room.id)
             risers.setdefault((str(group), group, room.storey > ground), []).append(room)
     items, coupled, rooted = [], {}, None
-    for (_name, group, up), members in sorted(risers.items(), key=lambda i: (i[0][0], not i[0][2])):
-        here = next((r for r in rooms if r.storey == ground and group_of.get(r.id, r.id) == group), None)
-        top = max(members, key=lambda r: ((r.storey if up else -r.storey), r.id))
+    for (_name, group, up), members in sorted(risers.items(), key=lambda i: (
+            (0, i[0][1]) if isinstance(i[0][1], int) else (1, min(_where(r) for r in i[1])), not i[0][2])):
+        under = [r for r in rooms if r.storey == ground and group_of.get(r.id, r.id) == group]
+        # (of the ground's rooms it could go on from, the one nearest to those it serves)
+        here = min(under, default=None, key=lambda r: (round(sum(min(math.dist(a, b) for a in _ends(lines[r.id])
+                                                                     for b in _ends(lines[m.id])) for m in members), 2), _where(r)))
+        top = min(members, key=lambda r: (-r.storey if up else r.storey, _where(r), r.id))
         model = here or top
         ends = [lines[model.id][0], lines[model.id][-1]]
         spans = range(min(ground, top.storey), max(ground, top.storey) + 1)
@@ -491,7 +521,8 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=()):
         near = [i for i in items if i[3] is not None and i[3][2] and ground == entry["storey"]
                 and math.dist(i[3][0], origin) <= PAST + NEAR]
         if near:                                    # (it goes on up from there, and serves what stands over it)
-            kind, name, _options, (_at, members, _up) = min(near, key=lambda i: (math.dist(i[3][0], origin), i[1]))
+            kind, name, _options, (_at, members, _up) = min(near, key=lambda i: (round(math.dist(i[3][0], origin), 6),
+                                                                                 _spot(i[3][0]), i[1]))
             items = [i for i in items if (i[0], i[1]) != (kind, name)]
             serves = members + ([by_id[name]] if kind == "room" else [])
             top = max(r.storey for r in serves)
@@ -506,7 +537,7 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=()):
             plan.runs.append(Run(system, points, ("open",), ground, [], "entry"))
             begin = (len(plan.runs) - 1, origin, "join")
     else:                                           # (no entry said: the ground's biggest room starts it)
-        head = max((i for i in items if i[0] == "room"), key=lambda i: (len(by_id[i[1]].fixtures), i[1]))
+        head = min((i for i in items if i[0] == "room"), key=lambda i: (-len(by_id[i[1]].fixtures), _where(by_id[i[1]]), i[1]))
         items.remove(head)
         index = tree.add(head[2][0], ground, ("open",), [head[1]])
         origin = head[2][0][0]
@@ -529,6 +560,15 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=()):
             begin = None
         if up is not None:
             _riser(tree, plan, lines, ("join", index), up, ground)
+
+
+def _where(room):
+    """A room's place: its lowest corner, whatever point its outline starts at."""
+    return min(_spot(p) for p in room.outline)
+
+
+def _ends(line):
+    return line[0], line[-1]
 
 
 def _spot(p):
@@ -629,15 +669,24 @@ def _collectors(plan, levels, ground, discharge, floor):
 
 # ---------------------------------------------------------------- the whole
 
-def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharge=None, ground=None, floor=None, own=()):
+def priced(levels, choice=USUAL):
+    """The storeys with what each metre of water pipe costs in their zones, by the way the Choice asks for."""
+    prices = PRICES[choice.ways or "usual"]
+    return [replace(v, water=replace(v.water, zones=list(v.water.zones) + [(z, prices[kind]) for z, kind in v.zones]))
+            if v.zones else v for v in levels]
+
+
+def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharge=None, ground=None, floor=None, own=(),
+           choice=USUAL):
     """The Plan of a building's water and drainage. rooms: every Room, with the fixtures still to be joined; levels: [Level],
     lowest first (a room's `storey` its index); entry: where the cold water comes in ({"points", "storey"}); discharge:
     where the drains leave ({"at"}); ground: what a buried pipe finds (rt.Storey); floor: the lowest floor's height; own:
-    [Own] the water pipes that are there and stay."""
+    [Own] the water pipes that are there and stay; choice: how it is organised."""
     plan = Plan()
-    groups = stacks(rooms, levels, every=True)
+    levels = priced(levels, choice)
+    groups = stacks(rooms, levels, every=True, choice=choice)
     if "drains" in wanted:
-        plan.stacks, plan.stack_of = stacks(rooms, levels)
+        plan.stacks, plan.stack_of = stacks(rooms, levels, choice=choice)
     wet = [r for r in rooms if any(f.systems for f in r.fixtures)]
     angle = levels[0].water.angle
     around = [rt.square(at, STACK_BOX, angle) for at in sorted({s.at for s in plan.stacks + groups[0]})]
@@ -653,7 +702,7 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
             there = [o for o in own if o.system == "cold"]
             if entry is None and not there:
                 plan.notes.append(("no_entry", {}))
-            _water(plan, "cold", cold, levels, None, None if there else entry, groups, there)
+            _water(plan, "cold", cold, levels, None, None if there else entry, groups, there, choice)
     if "hot" in wanted:
         # (the hot runs over the cold, but not through its uprights)
         uprights = [(min(a[2], b[2]), max(a[2], b[2]), rt.square(a, UPRIGHT, angle)) for r in plan.runs
@@ -665,19 +714,19 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
         there = [o for o in own if o.system == "hot"]
         if hot and there:
             _water(plan, "hot", sorted(hot + [h for h in heaters if h not in hot], key=lambda r: r.id), levels, None, None,
-                   groups, there)
+                   groups, there, choice)
         elif hot and not heaters:                   # (what heats it is on a network of its own, or there is nothing)
             joined = any(f.heats for r in rooms for f in r.fixtures)
             plan.notes.append(("no_link", {"system": "hot", "rooms": [r.id for r in hot]}) if joined else ("no_heater", {}))
         elif hot:
             served = {h.id: [] for h in heaters}
             for room in hot:                        # (each room the hot water of the nearest heater: a storey is 3 m)
-                near = min(heaters, key=lambda h: (h.id != room.id, 3.0 * abs(h.storey - room.storey) + Polygon(
-                    h.outline).distance(Polygon(room.outline)), h.id))
+                near = min(heaters, key=lambda h: (h.id != room.id, round(3.0 * abs(h.storey - room.storey) + Polygon(
+                    h.outline).distance(Polygon(room.outline)), 6), _where(h), h.id))
                 if near.id != room.id:
                     served[near.id].append(room)
-            for heater in sorted(heaters, key=lambda h: (h.storey, h.id)):
-                _water(plan, "hot", [heater] + served[heater.id], levels, heater.id, None, groups)
+            for heater in sorted(heaters, key=lambda h: (h.storey, _where(h), h.id)):
+                _water(plan, "hot", [heater] + served[heater.id], levels, heater.id, None, groups, (), choice)
     for k, stack in enumerate(plan.stacks):
         if stack.through and "drains" in wanted:
             plan.notes.append(("through", {"stack": k, "rooms": stack.through}))

@@ -125,6 +125,9 @@ def _closing(doc, found):
     if asked and mep.country_of(doc) != "PT":
         out.append(t("mep.so.portuguese"))
     if "water" in asked:
+        velocity = mep.settings(doc)["velocity"]
+        if velocity:                                    # (0.729: the alternative chosen asks for less than the rule's)
+            out.append(t("mep.size.quiet", v=_n(velocity), most=_n(ws.V_MAX)))
         out.append(t("mep.size.not_counted"))
     return out + [t("mep.size.approval")]
 

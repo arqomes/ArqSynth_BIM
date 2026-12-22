@@ -84,6 +84,7 @@ def classify(doc, obj_ids, spec):
 class _WallAxes:
     """(0.225) The walls' axes kept with a document: those it says changed (its notices, as the view hears them)
     worked out again, all of them when a storey changed or the file is another."""
+    of_the_model = True                 # (0.729: told also of a trial nobody sees)
 
     def __init__(self, doc):
         self.model = id(doc.ifc)
@@ -3790,11 +3791,13 @@ def set_pipe_types(doc, specs):
 
 def water_sizes(doc, keep=()):
     """(0.724) {pipe: the spec «Dimensionar» would give it} of the cold and hot water pipes that need another one
-    (model/water_calc.sizes) — by the pressure at the entry too, when the project says it. keep: pipes left as they are."""
+    (model/water_calc.sizes) — by the pressure at the entry too, when the project says it; (0.729) for the velocity the
+    networks' alternative chosen asks for, when it is less than the rule's. keep: pipes left as they are."""
     from . import mep, water_calc
     specs = [(catalog.BY_KEY[k].profile[0], catalog.BY_KEY[k]) for k in WATER_SIZES if k in catalog.BY_KEY]
     rows = {g: row for net in water_calc.networks(doc) if not net["why"] for g, row in net["pipes"].items()}
-    return {g: spec for g, spec in water_calc.sizes(doc, specs, mep.pressure_of(doc), keep).items()
+    fastest = mep.settings(doc)["velocity"]
+    return {g: spec for g, spec in water_calc.sizes(doc, specs, mep.pressure_of(doc), keep, fastest).items()
             if doc.get(g) is not None and not (
                 rows[g]["outer"] is not None and abs(rows[g]["outer"] - spec.profile[0]) < 1e-6
                 and _type_name_is(doc, g, spec))}

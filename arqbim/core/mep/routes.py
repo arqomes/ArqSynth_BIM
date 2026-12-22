@@ -127,14 +127,15 @@ def _edge_costs(p, q, rects, zones, banned):
     return cost
 
 
-def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_run=0.12, taken=(), tee_room=TEE_ROOM):
+def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_run=0.12, taken=(), tee_room=TEE_ROOM,
+        bend=BEND):
     """The cheapest Way to `goal` (2,) — from `start` (2,), or from any good point of the runs `laid` ([Laid]) —, or None
     when there is none.
 
     start_way: a direction (2,) it may not leave the start along (nor back along it); goal_way: the direction (2,)
     what follows it goes on in from the goal: it may not come from there. min_run: the least length of each run.
     taken: [((2,), (2,))] other runs at its height: dear to cross, never to lie on. tee_room: what a tee asks for on the run
-    it is put in (a thick pipe: more)."""
+    it is put in (a thick pipe: more). bend: what one costs, in metres of pipe."""
     angle = storey.angle
     g = _turn([goal], angle)[0]
     starts = []                                     # [(point turned, the run it is on, its direction or None, its cost)]
@@ -236,7 +237,7 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
                     continue
                 if (i, j) == goal_node and after is not None and after[0] * di + after[1] * dj < -0.9:
                     continue                        # (it would come back along what follows it)
-                price = cost + spent + BEND
+                price = cost + spent + bend
                 if price < cheapest.get((i, j, w), math.inf) - 1e-9:
                     cheapest[(i, j, w)] = price
                     heapq.heappush(todo, (price + left[i][j], n, (i, j), w, state, origin, price))
