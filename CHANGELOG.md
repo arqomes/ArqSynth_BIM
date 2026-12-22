@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.725.0 — 2026-12-22
+
+- **AutoMEP: gerar eletricidade e luz do edifício inteiro.** Uma automação nova põe tomadas, interruptores, luzes, quadros e
+  circuitos em todos os pisos, a partir do mobiliário, dos equipamentos e das portas que já lá estão.
+  - **Tomadas** dos dois lados da cama, sobre a secretária, atrás da televisão, ao lado do sofá, junto ao lavatório e sobre
+    a bancada livre; depois ao longo das paredes, até nenhum ponto ficar a mais de 4 m de uma tomada (escolhe-se menos ou
+    mais). Nunca a menos de 60 cm da banheira ou do duche, nem perto do lava-loiça e da placa, nem atrás de móveis.
+  - **Interruptores** do lado do puxador da porta por onde se entra, onde a folha aberta não os tapa. Se o ambiente tiver
+    outra porta afastada, ficam dois comutadores para as mesmas luzes.
+  - **Luzes** espaçadas por igual, desviadas das vigas, condutas e detetores. Se indicar o fluxo das luminárias (lm), são
+    tantas quantas a iluminância pede.
+  - **Um quadro por habitação**, junto à entrada, e outro para as partes comuns. O quadro que já lá estiver é usado.
+  - **Circuitos** por utilização e potência: iluminação, tomadas, cozinha, climatização, e um só para cada aparelho de
+    1500 W ou mais. Disjuntor e secção são estimados, com a queda de tensão pelo comprimento previsto.
+  - Pode desenhar também os tubos, mas não é o habitual: enchem a planta e demoram mais.
+- **Correr outra vez não duplica.** O que é seu, moveu ou trancou fica; o que apagou não volta.
+- **Estado da eletricidade.** Outra automação lê o que está no projeto, feito por si ou pelo programa. Lista cada quadro com
+  os seus circuitos, os pontos mal colocados, o que ficou sem circuito, os ambientes sem luz ou sem interruptor e a
+  iluminância estimada. No fim diz o que falta verificar e o programa não faz: curto-circuito, cabos agrupados,
+  diferenciais, terra.
+- **Trancar, destrancar e tirar a eletricidade automática**, no mesmo grupo da aba Automação.
+- **As luzes do teto aparecem nas plantas**, com o seu símbolo: um quadrado com uma cruz para o painel, um círculo com uma cruz
+  para o foco. Antes só se viam os interruptores e as tomadas. Para as esconder numa vista, esconda a categoria Luminárias.
+- **O nome do ambiente afasta-se da luz** que ficaria por baixo dele, para baixo, para cima ou para o lado; se não houver
+  espaço livre, fica onde estava.
+- Um ambiente chamado «Circulação comum», «Corredor comum» ou «Galeria comum» é reconhecido como parte comum do prédio, também
+  no Verificador.
+
 ## 0.724.0 — 2026-12-22
 
 - **AutoMEP: pré-dimensionar todas as redes de uma vez.** Uma automação nova dá os diâmetros a toda a água fria, água

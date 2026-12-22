@@ -75,3 +75,25 @@ def label_point(polygon):
     """Where a room's label goes: a point well inside it."""
     p = polygon.representative_point()
     return float(p.x), float(p.y)
+
+
+def tag_spot(polygon, at, lights, mm):
+    """(0.725) Where a room's tag goes for no ceiling light's symbol to be under it: `at`, or the nearest place under or
+    over it inside the room, or else at its side; none free: `at`. lights: [(x, y)]; mm: metres in the model per mm on
+    paper."""
+    from shapely.geometry import Point
+    x, y = float(at[0]), float(at[1])
+    near = [(float(p[0]), float(p[1])) for p in lights if max(abs(p[0] - x), abs(p[1] - y)) < 50.0 * mm]
+
+    def clear(u, v):
+        return all(abs(px - u) > 13.0 * mm - 1e-9 or abs(py - v) > 7.0 * mm - 1e-9 for px, py in near)
+    if clear(x, y):
+        return x, y
+    inside = polygon.buffer(-4.0 * mm)
+    for along, across in ((0.0, -1.0), (1.0, 0.0)):
+        for step in range(1, 31):
+            for way in (1, -1):
+                u, v = x + way * along * step * mm, y + way * across * step * mm
+                if clear(u, v) and inside.contains(Point(u, v)):
+                    return u, v
+    return x, y

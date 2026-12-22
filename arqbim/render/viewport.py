@@ -1784,9 +1784,14 @@ class Viewport:
         except Exception:
             mm = 0.1
         dwelling_lines = self._dwelling_lines(infos) if infos else {}   # (0.416) «Fogo A · T2» on its largest room
+        lights = []                                                  # (0.725: the tags go off the ceiling lights' symbols)
+        for o in self.doc.objects.values() if infos else ():
+            if o.ifc_class == "IfcLightFixture" and o.storey == self.doc.active_storey and o.mesh.bounds() is not None:
+                lo, hi = o.mesh.bounds()
+                lights.append((round(float(lo[0] + hi[0]) / 2, 4), round(float(lo[1] + hi[1]) / 2, 4)))
         state = _state_of(infos, sorted(self.selected_rooms), fill_wanted, gstyle, mm, dwelling_lines,
                           getattr(self, "verify_marks", {}), views_canvas.DARK, decimal_sep(),
-                          self.clipping_planes(), getattr(self.doc, "uid", None))
+                          self.clipping_planes(), getattr(self.doc, "uid", None), lights)
         if state is not None and state == getattr(self, "_room_state", None) and \
                 all(w.parent is not None for w in getattr(self, "_room_objects", ())):
             return
@@ -1800,7 +1805,7 @@ class Viewport:
             return
         import shapely
         from shapely.geometry import Polygon
-        from ..core.rooms import label_point
+        from ..core.rooms import label_point, tag_spot
         tag_style = styles_model.symbol(gstyle, "room")
         tris, colors, segs = [], [], []
         for info in infos:
@@ -1829,7 +1834,7 @@ class Viewport:
             for ring in [info["outline"]] + info["holes"]:
                 for a, b in zip(ring, ring[1:] + ring[:1]):
                     segs += [(a[0], a[1], z), (b[0], b[1], z)]
-            x, y = label_point(poly)
+            x, y = tag_spot(poly, label_point(poly), lights, mm)
             # (0.591, the owner: «o texto do ambiente está num tamanho fixo no ecrã… precisa de ter parâmetros do
             # tamanho que deve ficar, quando dou zoom ele deve ir junto») the room's tag as on paper — its style's
             # heights in mm at the view's scale, in the model: it grows and shrinks with the zoom, as in professional BIM programs

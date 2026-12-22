@@ -40,6 +40,7 @@ POINTS.update({
 })
 OBJECT_TYPES = {"extinguisher": "FIREEXTINGUISHER", "exit_sign": "SAFETYSIGN"}      # (IFC's ObjectType, USERDEFINED)
 FIRE_CLASSES = tuple(sorted({POINTS[k][0] for k in FIRE}))
+PANEL = 0.595               # m: a ceiling panel's side (coverings.add_light)
 SYMBOL = 2.0                # mm on paper: a point's symbol's size (its radius)
 
 
@@ -47,7 +48,8 @@ def point_symbol(kind, back, angle, mm):
     """(0.143) A point's plan symbol, in front of the wall where it is: ([(a, b) lines (2,)], [filled polygons]) —
     mm: metres in the model per mm on paper. An outlet: a half circle against the wall, a stroke out (two for a
     double, a bar for one over the counter); a data outlet: a triangle; a switch: a small circle and a slanted
-    stroke (two strokes: two-way); the board: a filled rectangle; a junction box: a square with a cross."""
+    stroke (two strokes: two-way); the board: a filled rectangle; a junction box: a square with a cross. (0.725) A light
+    in a ceiling, round its middle: a panel — its own square — or a downlight — a circle —, with a cross."""
     m = fixture_frame(np.asarray(back, dtype=float), angle)
     o, x, y = m[:2, 3], m[:2, 0], m[:2, 1]
     r = SYMBOL * mm
@@ -79,6 +81,16 @@ def point_symbol(kind, back, angle, mm):
     elif kind == "junction_box":
         q = [p(-r * 0.6, 0.0), p(r * 0.6, 0.0), p(r * 0.6, r * 1.2), p(-r * 0.6, r * 1.2)]
         lines += list(zip(q, q[1:] + q[:1])) + [(q[0], q[2]), (q[1], q[3])]
+    elif kind.startswith("light"):                      # (0.725)
+        if kind == "light_panel":
+            h = max(PANEL / 2, r)
+            edge, tips = [p(-h, -h), p(h, -h), p(h, h), p(-h, h)], h
+            lines += list(zip(edge, edge[1:] + edge[:1]))
+        else:
+            k = r * 1.25
+            edge, tips = [p(k * math.cos(a), k * math.sin(a)) for a in np.linspace(0.0, 2 * math.pi, 17)], k * math.sqrt(0.5)
+            lines += list(zip(edge, edge[1:]))
+        lines += [(p(-tips, -tips), p(tips, tips)), (p(-tips, tips), p(tips, -tips))]
     elif kind in FIRE:                                  # (0.641)
         _fire_symbol(kind, p, r, lines, solids)
     return lines, solids
@@ -175,10 +187,17 @@ class ElectricalMixin:
         return out
 
     def point_symbols(self, guids):
-        """{GlobalId: (kind, back (3,), angle)} of the electrical points among `guids` — their plan symbols."""
+        """{GlobalId: (kind, back (3,), angle)} of the electrical points among `guids` — their plan symbols; (0.725) and of
+        the ceilings' lights ("light_panel", "light_downlight"), their middle."""
         out = {}
         for g in guids:
-            if self.kind_of(g) == "electrical":
+            made = self.kind_of(g)
+            if made == "electrical":
                 pp = self.point_params(g)
                 out[g] = (pp["kind"], pp["back"], pp["angle"])
+            elif made == "light":
+                e = self.by_guid(g)
+                m = self._placement_si(e)
+                out[g] = ("light_" + (self._params(e).get("Luminaria") or "panel"), m[:3, 3].copy(),
+                          math.degrees(math.atan2(m[1, 0], m[0, 0])))
         return out

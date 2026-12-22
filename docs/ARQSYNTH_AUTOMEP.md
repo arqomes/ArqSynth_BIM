@@ -65,7 +65,8 @@ bombagem, reservatórios, solar.
 | `WaterSupplyEngine`, `WastewaterEngine` (geração) | `core/mep/plumbing.py`, `core/mep/entries.py`, `model/mep_water.py` | **Testada (0.723)**; o cálculo num botão é o de baixo |
 | `HydraulicCalculationEngine`, `StormwaterEngine` (num só comando) | `model/mep_size.py` sobre `model/water_calc.py`, `drain_calc.py`, `hot_water.py`, `rain_calc.py`, que já existiam | **Testada (0.724)** |
 | `MEPValidationEngine` (estados) | `core/mep/states.py` | **Testada (0.724)** |
-| `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2) | Reutilizados |
+| `ElectricalLayoutEngine`, `LightingLayoutEngine` | `core/mep/electrical.py`, `model/mep_electric.py` | **Testada (0.725)** |
+| `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
 ## 4. Dados do local (`core/mep/context.py`)
@@ -236,6 +237,54 @@ A aprovação não é um estado do programa: cabe ao técnico responsável, e is
 **Curvas.** Um tubo mais grosso do que a curva onde chega obriga a refazê-la com raio de um diâmetro; os dois tubos ficam um
 pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como estava e é dita entre os problemas da rede.
 
+## 7-C. Eletricidade e iluminação (0.725)
+
+`doc.mep.electric.generate` («Gerar eletricidade e luz», com ensaio) e `doc.mep.electric.state` («Estado da eletricidade», só
+leitura). Os pontos, os circuitos e os tubos são os que o programa já tinha (`ifc/electrical.py`, `circuits.py`,
+`conduits.py`). Os valores estão em `docs/VALORES-A-CONFIRMAR.md` §23.
+
+**O que lê.** Cada ambiente com as suas paredes, portas (e para que lado abrem), janelas, móveis, louças e aparelhos; o que pende
+do teto; os pontos que já lá estão. A que habitação pertence cada ambiente vem do Verificador: uma habitação tem cozinha; com
+uma só, a casa é toda dela; com várias, o resto são partes comuns; sem nenhuma, conta cada piso.
+
+**Onde ficam os pontos**
+
+| Ponto | Regra |
+|---|---|
+| Tomadas do mobiliário | dos dois lados da cama; sobre a secretária e atrás da televisão (dupla, e uma de dados); ao lado do sofá |
+| Tomadas de água perto | uma junto ao lavatório, fora da zona da banheira e do duche; as de bancada longe do lava-loiça e da placa |
+| Tomadas das paredes | uma junto à porta; depois a que mais falta faz, até nenhum ponto da parede ficar longe de uma |
+| Interruptores | do lado do puxador da porta por onde se entra, dobrando o canto se for preciso; dois comutadores quando há outra porta afastada |
+| Luzes | grelha igual, alinhada com o ambiente, desviada até 1 m do que pende do teto; à face do teto falso, ou sob a laje |
+| Quadro | junto à entrada da habitação, em parede com 60 cm livres; nunca em instalação sanitária nem em escada |
+
+Um ponto nunca fica onde não há parede, atrás de um móvel alto, atrás de uma folha de porta aberta (interruptores), num vão ou na
+zona da banheira e do duche. Quando não há lugar, não se força: diz-se qual falta e onde.
+
+**Que luzes comanda cada interruptor** fica escrito no próprio interruptor (propriedade «Comanda»), separado do caminho dos cabos.
+
+**Circuitos.** Um para cada aparelho de 1500 W ou mais e para o que aquece água; depois a cozinha, as tomadas, a iluminação e a
+emergência. Juntam-se ambientes vizinhos do mesmo piso, sem partir um ambiente se couber, até ao número de pontos e à potência
+que o circuito aguenta. Os aparelhos ligam directamente, sem tomada própria.
+
+**O que se diz de cada cálculo (§15)**
+
+| | Circuitos | Iluminância |
+|---|---|---|
+| Dados de entrada | Potência de cada ponto e aparelho; comprimento dos tubos, ou o previsto | Área; fluxo das luminárias, se indicado |
+| Método | Corrente = potência ÷ 230 V; disjuntor pelo tipo; secção pelo disjuntor e pela queda de tensão | Método do fluxo simplificado: fluxo × 0,50 × 0,80 ÷ área |
+| Resultados | Corrente, disjuntor, secção, queda de tensão | Iluminância média |
+| Unidades | W, A, mm², % | lux |
+| Limitações | Monofásico; potências somadas, sem simultaneidade | Não vê sombras, reflexos nem uniformidade |
+| Verificações pendentes | Curto-circuito e poder de corte; cabos agrupados e temperatura; diferenciais e coordenação; terra | Simulação com a luminária escolhida |
+
+**Refazer.** Cada ponto e cada circuito guarda como foi feito. Numa nova geração, só se troca o que está igual a isso. O que foi
+movido, trancado ou alterado fica e conta. Um ponto apagado é lembrado e não volta; se apagar todos, começa-se de novo. Pode
+gerar só tomadas ou só luzes sem tocar nas outras.
+
+**O estado nunca é «dimensionada».** Diz-se sempre o que falta verificar e que a aprovação cabe ao técnico responsável. Não há
+valor presumido de resistência de terra.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -249,7 +298,10 @@ pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como esta
 | Tirar as redes automáticas | `doc.mep.water.clear` | **Testada (0.723)** |
 | Pré-dimensionar redes | `doc.mep.size` (com ensaio); também no fim de «Gerar águas e esgotos», se ligado | **Testada (0.724)** |
 | Estado das redes | `doc.mep.state` (só leitura) | **Testada (0.724)** |
-| Gerar instalações eléctricas e iluminação | — | Passo 4 |
+| Gerar eletricidade e luz (todos os pisos) | `doc.mep.electric.generate` (com ensaio) | **Testada (0.725)** |
+| Estado da eletricidade | `doc.mep.electric.state` (só leitura) | **Testada (0.725)** |
+| Trancar · Destrancar pontos elétricos | `doc.mep.electric.lock` | **Testada (0.725)** |
+| Tirar a eletricidade automática | `doc.mep.electric.clear` | **Testada (0.725)** |
 | Os outros comandos do pedido §4 | — | Passos 5 em diante |
 
 ## 9. Os passos
@@ -259,7 +311,7 @@ pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como esta
 | 1 | 0.722 | Dados do local, necessidades, grafo comum, conectividade, incompatibilidades | §6–10, §40, §42, §52 |
 | ~~2~~ | 0.723 (feito) | Prumadas partilhadas entre pisos e geração das redes de água e esgotos do edifício inteiro, da entrada às louças e das louças à descarga; pendentes; regenerar, trancar, tirar | §11–14, §19, §20, §49 |
 | ~~3~~ | 0.724 (feito) | Pré-dimensionar tudo num botão (água, água quente, esgotos, pluviais) com os dados em falta ditos; estados por rede | §15, §18, §23, §52 |
-| 4 | 0.725 | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
+| ~~4~~ | 0.725 (feito) | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
 | 5 | 0.726 | Painel «Centro MEP»: redes, por ligar, conflitos, estado, ver por sistema e por piso | §53 |
 | 6 | — | Actualizar só o que mudou quando uma louça ou uma parede muda | §43 |
 | 7 | — | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos; custo só com preços do projecto) | §5, §45, §46 |
@@ -268,7 +320,7 @@ pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como esta
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.724)
+## 10. Limitações conhecidas (0.725)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -291,6 +343,17 @@ pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como esta
 - Fazer os tubos leva cerca de 0,4 s por louça (uma moradia, 2 a 5 s; 85 louças em quatro pisos, 35 s). O traçado leva
   1 a 2 s; repetir sem nada de novo, o mesmo.
 - Dimensionar leva cerca de 1 a 2 s numa moradia e 7 a 11 s num edifício de quatro pisos com 85 louças.
+- **Eletricidade:** não calcula correntes de curto-circuito, poder de corte, cabos agrupados, coordenação de protecções,
+  diferenciais nem terra; não reparte circuitos pelas três fases; não aplica simultaneidade à potência somada. Tudo isso é
+  dito no «Estado da eletricidade».
+- As regras de quantidade e altura são do programa e não de um regulamento. Nenhum regulamento eléctrico está carregado.
+- Sem mobiliário, só há tomadas de porta e de parede: é dito quais os ambientes por mobilar.
+- Um prédio cujo corredor não se chame «comum» pode ser lido como uma só habitação: quando tem várias cozinhas, é dito.
+- O ângulo de abertura da porta conta como 90°; portas de correr não tapam a parede ao lado.
+- Os tubos, quando pedidos, vão a direito entre os pontos. Demoram cerca de 1 min num prédio de 20 habitações; sem eles, a
+  geração leva menos de 1 s numa casa e cerca de 8 s nesse prédio.
+- Telecomunicações: só as tomadas de dados junto à secretária e à televisão, sem rede (passo 11). Exterior, emergência e
+  comandos por presença, regulação ou horário: não gerados; se lá estiverem, contam.
 - Os circuitos eléctricos são verificados pelas regras que já existiam (`model/electrical_check.py`); os cabos não têm
   grafo próprio.
 - «Tubos um sobre o outro» só vê tubos rectos; condutas rectangulares são comparadas pelo eixo.
@@ -316,3 +379,12 @@ pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como esta
 | A50 | «Gerar águas e esgotos» calcula os diâmetros no fim, por omissão ligado | Poupa um passo; os diâmetros correntes não servem para nada |
 | A51 | Sem a chuva do local nem a região, as caleiras ficam «por verificar» | O pedido: não usar uma intensidade de chuva universal |
 | A52 | Com um só aparelho de água quente, contam os ocupantes indicados para o projecto e não os da convenção | O dado do arquitecto vale mais do que a convenção |
+| A53 | As quantidades e alturas são regras do programa, num só sítio, e o resultado diz que são por confirmar | O pedido: regras configuráveis, sem distribuição universal |
+| A54 | «Habitual»: nenhum ponto da parede a mais de 4 m de uma tomada | Um fio de aparelho tem 1,5 a 2 m; é um ponto de partida |
+| A55 | Um aparelho (frigorífico, forno, máquina) liga ao circuito sem tomada desenhada | Já traz a sua ligação no modelo |
+| A56 | Sem o fluxo das luminárias, as luzes ficam espaçadas e não se diz iluminância | Nada inventado |
+| A57 | Um quadro por habitação e um para as partes comuns, junto à entrada | §31 |
+| A58 | Os tubos não se desenham de origem; a queda de tensão conta o comprimento previsto | A planta fica limpa; é rápido; o previsto nunca é menor do que o desenhado a direito |
+| A59 | Uma tomada apagada não volta, nem outra ao lado dela | O arquitecto decidiu |
+| A60 | As luzes do teto passam a ver-se em todas as plantas, com símbolo | Os interruptores e tomadas já se viam; esconde-se pela categoria Luminárias |
+| A61 | «Circulação comum» é parte comum do prédio, também no Verificador | Separa as habitações umas das outras |

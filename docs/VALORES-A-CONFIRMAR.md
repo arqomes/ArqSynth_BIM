@@ -658,3 +658,30 @@ Os valores do cálculo são os de cima (águas, esgotos, água quente, pluviais)
 | Crescer pela pressão | quantas medidas um tubo de água pode subir acima da que a velocidade pede | 2 |
 | Folga para não mudar | tubo a mais que se aceita para deixar os diâmetros que já servem | 2 % |
 | Intensidade da chuva que se pode indicar | limites do campo | 10 a 1000 mm/h |
+
+## 23. AutoMEP — eletricidade e iluminação (`arqbim/core/mep/electrical.py`)
+
+Regras de concepção do programa, todas a confirmar pelo dono e pelo técnico responsável. As potências por ponto, o número de
+pontos por circuito, os disjuntores, as secções e o limite da queda de tensão são os que o programa já usava
+(`arqbim/ifc/circuits.py`).
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Altura das tomadas | geral · ao lado da cama · secretária · televisão · bancada e lavatório | 0,30 · 0,70 · 0,90 · 0,60 · 1,10 m |
+| Altura do interruptor · do quadro | meio do aparelho | 1,10 m · 1,50 m |
+| Distância à banheira e ao duche | nem tomada nem interruptor mais perto do que isto | 0,60 m |
+| Distância ao lava-loiça · à placa | tomadas de bancada | 0,60 m · 0,30 m |
+| Bancada livre por tomada | uma tomada por cada | 1,20 m |
+| Ponto da parede mais longe de uma tomada | «Habitual» · «Mais tomadas» · «Só móveis e portas» | 4,0 m · 2,5 m · sem regra |
+| Distância ao aro da porta · ao canto | interruptores e tomadas | 0,15 m · 0,12 m |
+| Interruptor mais longe da porta | dobrando o canto, se for preciso | 1,20 m |
+| Dois comutadores | quando há outra porta a esta distância ou mais | 3,0 m |
+| Distância entre luzes, sem fluxo indicado | painel · foco | 3,0 m · 3,6 m |
+| Iluminância pretendida | circulação e entrada 100 · escada 150 · sala, quarto e outros conforme `LUX` | lux |
+| Fluxo que chega ao plano de trabalho | método do fluxo, simplificado | 0,50 |
+| Fluxo que fica com o tempo e a sujidade | idem | 0,80 |
+| Circuito próprio | aparelho com esta potência ou mais, e o que aquece água | 1500 W |
+| Ambiente sem pontos | exterior, recreio, e áreas menores do que | 1,0 m² |
+
+O comprimento previsto de um circuito, sem tubos desenhados, vai de ponto em ponto pelo mais próximo: sobe a 2,75 m do piso,
+segue as direcções do edifício e desce. É sempre igual ou maior do que a direito.

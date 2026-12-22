@@ -874,11 +874,12 @@ def plan(doc, storey, title, cut_height=None, underlay=True, links=True):
     drawing.marks = [m for m in marks_model.section_marks(doc) + marks_model.elevation_marks(
         doc, letters, marks_model.plan_box(doc, storey)) if templates_model.mark_key(m.kind, m.ref) not in settings.hide]
     drawing.north = True
-    drawing.rooms = room_labels(doc, storey)                         # (0.125)
     drawing.above = services_above(doc, storey, level + cut_height, settings)       # (0.135)
     drawing.slopes = slope_labels(doc, storey, settings)                            # (0.136)
     drawing.zones = free_zones(doc, storey, settings)                               # (0.140)
     drawing.points = electrical_points(doc, storey, settings)                       # (0.143)
+    drawing.rooms = room_labels(doc, storey, [at[:2] for kind, at, _a in drawing.points if kind.startswith("light")],
+                                (settings.scale or 100) / 1000.0)                   # (0.125; 0.725: off the lights)
     drawing.contours = terrain_contours(doc, [o for o in objects if o.ifc_class == TERRAIN_CLASS],
                                         level + cut_height, getattr(drawing, "_occluders", None),
                                         -(level + cut_height), origin, u, v)        # (0.155)
@@ -1125,11 +1126,11 @@ def electrical_points(doc, storey, settings=None):
     return [found[g] for g in sorted(found)]
 
 
-def room_labels(doc, storey):
+def room_labels(doc, storey, lights=(), mm=0.1):
     """The labels of a storey's rooms on its plan (0.125): [(where (2,) — as on screen, inside the room —, its
-    name, number, area as written)]."""
+    name, number, area as written)] — (0.725) off the symbols of the `lights` [(x, y)], mm: metres per mm on paper."""
     from shapely.geometry import Polygon
-    from ..core.rooms import label_point
+    from ..core.rooms import label_point, tag_spot
     try:
         infos = doc.ifc.spaces(storey)
     except Exception:                                   # (the IFC still being read, a file without rooms)
@@ -1140,7 +1141,7 @@ def room_labels(doc, storey):
         if poly.is_empty or not poly.is_valid:
             continue
         area = "{:.2f} m²".format(info["area"]).replace(".", decimal_sep())
-        out.append((np.array(label_point(poly), dtype=float), info["name"], info["number"], area))
+        out.append((np.array(tag_spot(poly, label_point(poly), lights, mm), dtype=float), info["name"], info["number"], area))
     return out
 
 

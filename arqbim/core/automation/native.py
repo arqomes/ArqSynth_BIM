@@ -371,6 +371,40 @@ _MEP_SIZE = {
 _MEP_THEN_SIZE = {"type": "boolean", "default": True, "title": ("Pré-dimensionar no fim", "Pre-size them after"),
                   "help": ("Calcula logo os diâmetros das redes, com os dados que houver.",
                            "Works out the networks' diameters straight away, with the data there is.")}
+# (0.725) electricity and lighting
+_MEP_ELECTRIC = {
+    "what": {"type": "string", "enum": ["all", "outlets", "lights"], "default": "all", "title": ("O que gerar", "What to make"),
+             "labels": {"all": ("Tomadas e luzes", "Outlets and lights"), "outlets": ("Só tomadas", "Outlets only"),
+                        "lights": ("Só luzes e comandos", "Lights and switches only")}},
+    "density": {"type": "string", "enum": ["minimum", "usual", "generous"], "default": "usual",
+                "title": ("Tomadas nas paredes", "Outlets on the walls"),
+                "labels": {"minimum": ("Só móveis e portas", "Furniture and doors only"), "usual": ("Habitual", "Usual"),
+                           "generous": ("Mais tomadas", "More outlets")},
+                "help": ("As tomadas além das que o mobiliário pede. Habitual: nenhum ponto da parede a mais de 4 m de uma "
+                         "tomada. Mais tomadas: 2,5 m.",
+                         "The outlets besides those the furniture asks for. Usual: no point of the wall over 4 m from an "
+                         "outlet. More outlets: 2.5 m.")},
+    "panel": {"type": "integer", "default": 0, "minimum": 0, "maximum": 100000, "title": ("Painel 60×60 (lm)", "60×60 panel (lm)"),
+              "help": ("O fluxo luminoso de um painel, na ficha do fabricante. 0: por indicar; as luzes ficam só bem "
+                       "espaçadas, sem estimativa de iluminância.",
+                       "A panel's luminous flux, from its maker's sheet. 0: not said; the lights are only evenly spaced, "
+                       "with no lux estimate.")},
+    "downlight": {"type": "integer", "default": 0, "minimum": 0, "maximum": 100000, "title": ("Foco redondo (lm)", "Downlight (lm)"),
+                  "help": ("O fluxo luminoso de um foco, na ficha do fabricante. 0: por indicar.",
+                           "A downlight's luminous flux, from its maker's sheet. 0: not said.")},
+    "circuits": {"type": "boolean", "default": True, "title": ("Quadros e circuitos", "Boards and circuits"),
+                 "help": ("Põe um quadro em cada habitação que não o tenha e junta os pontos em circuitos.",
+                          "Puts a board in each dwelling with none and groups the points in circuits.")},
+    "conduits": {"type": "boolean", "default": False, "title": ("Desenhar os tubos", "Draw the conduits"),
+                 "help": ("Desenha os tubos de cada circuito, a direito entre os pontos, por cima do teto. É a parte mais "
+                          "demorada: uns segundos numa casa, cerca de um minuto num prédio de vinte habitações. Sem eles, a "
+                          "queda de tensão é contada pelo comprimento previsto.",
+                          "Draws each circuit's conduits, straight from point to point, over the ceiling. It is the slowest "
+                          "part: some seconds in a house, about a minute in a block of twenty flats. Without them the voltage "
+                          "drop is counted over the length expected.")}}
+_MEP_WHOLE = {"type": "boolean", "default": False, "title": ("Circuito inteiro", "The whole circuit"),
+              "help": ("Tranca também o circuito de cada ponto, com todos os pontos que lá estão.",
+                       "Locks each point's circuit too, with every point in it.")}
 _MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes", "Include the walls"),
               "help": ("Compara também com as paredes: roços nas divisórias e passagens nas paredes resistentes.",
                        "Compares with the walls too: chases in the partitions and passages through the load-bearing "
@@ -850,6 +884,53 @@ _FLOWS = (
       "pipes are never touched."),
      "mep", {},
      [("tirar_redes", "doc.mep.water.clear", {})]),
+    # (0.725) electricity and lighting
+    ("gerar_eletricidade", ("Gerar eletricidade e luz", "Generate electricity and lighting"),
+     ("Põe os pontos elétricos em todos os ambientes do edifício, a partir do mobiliário, dos equipamentos e das portas que "
+      "já lá estão: tomadas dos dois lados da cama, sobre a secretária, atrás da televisão e sobre a bancada livre, longe do "
+      "lava-loiça, da placa e do duche; o interruptor do lado do puxador da porta, onde a folha não o tapa; as luzes "
+      "espaçadas por igual, fora das vigas. Junta os pontos em circuitos por utilização e potência, com um quadro por "
+      "habitação. Correr outra vez refaz sem duplicar: o que é seu, moveu ou trancou fica, e o que apagou não volta. É uma "
+      "proposta de concepção, com disjuntores e secções estimados: não é um projeto elétrico.",
+      "Puts the electrical points in every room of the building, from the furniture, the equipment and the doors already "
+      "there: outlets at both sides of the bed, over the desk, behind the TV and over the free worktop, away from the sink, "
+      "the hob and the shower; the switch at the handle's side of the door, where the leaf does not cover it; the lights "
+      "evenly spaced, off the beams. Groups the points in circuits by use and power, with a board to each dwelling. Running "
+      "it again makes it again without doubling: what is yours, what you moved or locked stays, and what you deleted does "
+      "not come back. It is a conceptual proposal, its breakers and sections an estimate: it is no electrical project."),
+     "mep", dict(_MEP_ELECTRIC),
+     [("eletricidade", "doc.mep.electric.generate", {k: {"$input": k} for k in _MEP_ELECTRIC})]),
+    ("estado_eletricidade", ("Estado da eletricidade", "State of the electricity"),
+     ("Diz como está a instalação elétrica neste momento: cada quadro com os seus circuitos e a potência somada, tomadas e "
+      "interruptores mal colocados (na zona do duche, atrás de portas ou de móveis), aparelhos e pontos sem circuito, "
+      "ambientes sem luz ou sem interruptor e a iluminância estimada onde indicou o fluxo das luminárias. No fim diz o que "
+      "falta verificar e o programa não faz. Não altera nada.",
+      "Says how the electrical installation is right now: each board with its circuits and the power added up, outlets and "
+      "switches in the wrong place (in the shower's zone, behind doors or furniture), appliances and points in no circuit, "
+      "rooms with no light or no switch and the estimated lux where you gave the luminaires' lumens. At the end it says what "
+      "is still to be checked and the program does not. It changes nothing."),
+     "mep", {}, [("estado", "doc.mep.electric.state", {})]),
+    ("trancar_pontos", ("Trancar pontos elétricos", "Lock electrical points"),
+     ("Os pontos e as luzes selecionados que a automação fez ficam como estão, mesmo que gere outra vez. Com «Circuito "
+      "inteiro», fica também o circuito de cada um.",
+      "The selected points and lights the automation made stay as they are, even if you generate again. With «The whole "
+      "circuit», each one's circuit stays too."),
+     "mep", {"whole": _MEP_WHOLE},
+     [("trancar_pontos", "doc.mep.electric.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True,
+                                                   "whole": {"$input": "whole"}})]),
+    ("destrancar_pontos", ("Destrancar pontos elétricos", "Unlock electrical points"),
+     ("Tira o cadeado aos pontos e às luzes selecionados, e ao circuito de cada um.",
+      "Takes the lock off the selected points and lights, and off each one's circuit."),
+     "mep", {},
+     [("destrancar_pontos", "doc.mep.electric.lock", {"elements": {"$context": "selection"}, "locked": False,
+                                                      "selected": True, "whole": True})]),
+    ("tirar_eletricidade", ("Tirar a eletricidade automática", "Remove the automatic electricity"),
+     ("Tira os pontos, as luzes, os quadros, os circuitos e os tubos que a automação fez. O que trancou ou alterou à mão "
+      "fica; o que é seu nunca é tocado.",
+      "Takes away the points, lights, boards, circuits and conduits the automation made. What you locked or changed by hand "
+      "stays; what is yours is never touched."),
+     "mep", {},
+     [("tirar_eletricidade", "doc.mep.electric.clear", {})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),
      ("Segue todas as redes ligação a ligação e diz o que está mal: água potável ligada a esgoto, água fria com "
       "quente, um aparelho metido na rede errada, esgotos que sobem ou sem pendente, pontas que se tocam mas não "
