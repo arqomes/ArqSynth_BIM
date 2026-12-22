@@ -14,6 +14,7 @@
     entre todos os traçados estudados.
   - «Aplicar esta» faz as redes tal como foram mostradas, num só passo; pode aceitar só as águas ou só os esgotos.
     «Guardar…» fica com a alternativa no projeto, com um nome, sem mexer nas redes.
+  - Diz-se ali mesmo por que lado entra a água e por que lado saem os esgotos, se o projeto ainda não o souber.
   - O projeto fica como está até aceitar uma. A comparação demora de alguns segundos a um ou dois minutos e pode ser
     interrompida.
 - **«Gerar águas e esgotos» tem uma escolha nova, «Prioridade».** Fica guardada com o projeto, e «Atualizar instalações»

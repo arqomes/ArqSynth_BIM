@@ -90,7 +90,6 @@ for _k in range(600):
     if not win.doc.loading and len(win.doc.objects) > 50:
         break
 doc = win.doc
-run("doc.mep.configure", water_side="down", sewer_side="down")
 win.set_module("automation")
 pump(300)
 auto = win.automation_panel
@@ -108,11 +107,22 @@ real = QtWidgets.QProgressDialog.wasCanceled
 seen = []
 QtWidgets.QProgressDialog.wasCanceled = lambda self: seen.append(1) or len(seen) > 14
 auto.choose("native:comparar_redes")
+check("e os lados da água e dos esgotos na comparação", {"what", "water_side", "sewer_side"} == set(auto._editors), sorted(auto._editors))
 auto.run_button.click()
 pump(200)
 QtWidgets.QProgressDialog.wasCanceled = real
 check("interromper deixa o projeto como estava", auto.compared is None and set(doc.objects) == before
       and len(doc._undo) == undo and "interrompida" in auto.result.toPlainText(), auto.result.toPlainText()[:80])
+
+# ---- the sides not said: told; said there: taken along
+auto.trial_button.click()
+check("sem os lados, diz o que falta", "Falta dizer por que lado" in auto.result.toPlainText(), auto.result.toPlainText()[-300:])
+for _label_text in ("A água entra pelo", "Os esgotos saem pelo"):
+    for _row in range(auto.inputs.rowCount()):
+        _item = auto.inputs.itemAt(_row, QtWidgets.QFormLayout.ItemRole.LabelRole)
+        if _item is not None and _item.widget().text().startswith(_label_text):
+            _box = auto.inputs.itemAt(_row, QtWidgets.QFormLayout.ItemRole.FieldRole).widget()
+            _box.setCurrentIndex(_box.findData("down"))
 
 # ---- tried: told, no window
 auto.trial_button.click()
@@ -175,6 +185,7 @@ check("aplicar fecha a janela e faz os tubos", len(pipes()) > 30, len(pipes()))
 check("num só passo", len(doc._undo) == undo + 1, len(doc._undo) - undo)
 place = mep.settings(doc)
 check("a prioridade fica no projeto", place["profile"] == "performance" and place["velocity"] == 1.5, place)
+check("e os lados também", (place["water_side"], place["sewer_side"]) == ("down", "down"), place)
 check("o painel diz o que fez", "Elevado desempenho" in auto.result.toPlainText(), auto.result.toPlainText()[:300])
 made = mo.survey(doc)
 want = quiet["one"].made

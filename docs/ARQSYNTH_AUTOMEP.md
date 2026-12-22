@@ -435,6 +435,9 @@ alternativa.
 **O que nenhuma prioridade muda:** a pendente, os diâmetros mínimos, os 2,0 m/s de limite, contornar vigas e pilares, e as paredes
 resistentes. Uma rede trancada ou alterada à mão fica como está em todas, e é dito.
 
+**Os lados da entrada e da saída** podem ser ditos na própria comparação, sem mudar o projecto; ficam nele com a alternativa aceite. Sem
+eles, as redes não têm entrada nem colector, e a janela diz que isso falta em todas.
+
 **Aplicar.** Corre «Gerar águas e esgotos» com o traçado escolhido e o cálculo no fim, num só passo de desfazer. A escolha fica nos
 dados do local: «Atualizar instalações» e gerar outra vez respeitam-na. «Nenhuma (traçado habitual)» volta ao de sempre.
 

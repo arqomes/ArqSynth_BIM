@@ -286,7 +286,15 @@ class Used(OnAProject):
         self.assertEqual(words.lacks(mo.compare(doc, "drains")), [])
         run(doc, "doc.mep.configure", {"sewer_side": "unknown"})
         lines = run(doc, "doc.mep.alternatives", {"what": "drains"}).data["lines"]
-        self.assertIn(t("mep.opt.lacks", what=t("mep.water.note.no_discharge")), lines)
+        missing = t("mep.opt.lacks", what=t("mep.water.note.no_discharge"))
+        self.assertIn(missing, lines)
+        data = run(doc, "doc.mep.alternatives", {"what": "drains", "sewer_side": "up"}).data     # (said with the comparison)
+        self.assertNotIn(missing, data["lines"])
+        self.assertEqual(mep.settings(doc)["sewer_side"], "")   # (…and not written in the project)
+        run(doc, "doc.mep.alternatives.keep", {"name": "Para cima", "what": "drains", "sewer_side": "up"})
+        self.assertFalse(mo.still(mo.explore(doc, "drains"), mo.kept(doc)[0]))
+        run(doc, "doc.mep.water.generate", {"what": "drains", "sewer_side": "up", "stacks": "usual"})
+        self.assertTrue(mo.still(mo.explore(doc, "drains"), mo.kept(doc)[0]))
 
     def test_a_part_alone(self):
         drains = mo.compare(self.doc, "drains")

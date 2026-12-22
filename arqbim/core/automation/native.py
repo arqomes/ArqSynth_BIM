@@ -890,8 +890,8 @@ _FLOWS = (
       "measure on the pipes themselves: lengths and diameters, bends and tees, walls and slabs gone through, conflicts, "
       "the pressure asked for and the wait for hot water. It says which it recommends and why, and what it cannot judge. "
       "The project stays as it is until you accept one. It takes from some seconds to a minute or two."),
-     "mep", {"what": dict(_MEP_WATER["what"])},
-     [("comparar", "doc.mep.alternatives", {"what": {"$input": "what"}})]),
+     "mep", dict(_MEP_WATER),
+     [("comparar", "doc.mep.alternatives", {k: {"$input": k} for k in _MEP_WATER})]),
     ("atualizar_instalacoes", ("Atualizar instalações", "Update the installations"),
      ("Mudou uma louça, uma parede, a altura de um piso ou um equipamento? Refaz só os tubos, pontos e circuitos que "
       "deixaram de servir; o resto fica como está. Numa rede que alterou ou desenhou, muda só o ramal da louça que saiu do "

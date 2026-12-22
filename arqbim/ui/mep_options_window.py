@@ -157,9 +157,11 @@ def _label(text="", name="", bold=False, muted=False):
 
 
 class CompareNetworks(QtWidgets.QDialog):
-    def __init__(self, parent, doc, found, what, use):
-        """found: mo.Compared; use(inputs): what is accepted made — the automation's own inputs; its Run."""
+    def __init__(self, parent, doc, found, what, use, sides=None):
+        """found: mo.Compared; use(inputs): what is accepted made — the automation's own inputs; its Run. sides: {"water_side",
+        "sewer_side"} said for the comparison, taken along with what is accepted."""
         super().__init__(parent)
+        self.sides = {k: v for k, v in (sides or {}).items() if v}
         self.doc, self.found, self.what, self.use = doc, found, what, use
         self.turn = Turn()
         self.setObjectName("mep_options")
@@ -376,7 +378,7 @@ class CompareNetworks(QtWidgets.QDialog):
         what = self.part.currentData()
         if what != self.what:
             profile, wants = "", None
-        out = {"what": what, "profile": profile or "", "wants": [wants[k] for k in op.WANTS] if wants else []}
+        out = {"what": what, **self.sides, "profile": profile or "", "wants": [wants[k] for k in op.WANTS] if wants else []}
         if "drains" in mo.WHAT[what]:
             out["stacks"] = recipe.stacks or "usual"
         if "cold" in mo.WHAT[what]:
@@ -411,7 +413,7 @@ class CompareNetworks(QtWidgets.QDialog):
         r = one.recipe
         done = commands.run(self.doc, "doc.mep.alternatives.keep", {
             "name": str(name), "what": self.what, "stacks": r.stacks, "ways": r.ways, "velocity": r.velocity,
-            "profile": next((p for p in one.profiles if p != mo.NOW), ""), "measured": words._measured(one.made)})
+            "profile": next((p for p in one.profiles if p != mo.NOW), ""), "measured": words._measured(one.made), **self.sides})
         return self._listed_again(done)
 
     def forget(self):
@@ -430,7 +432,7 @@ class CompareNetworks(QtWidgets.QDialog):
 
 # ---------------------------------------------------------------- opened
 
-def compare(parent, doc, what="all", progress=True):
+def compare(parent, doc, what="all", progress=True, sides=None):
     """The comparison worked out with a progress window: mo.Compared, or None (given up; nothing to compare)."""
     dialog = None
     if progress:
@@ -455,7 +457,7 @@ def compare(parent, doc, what="all", progress=True):
         if dialog.wasCanceled():
             raise mo.Cancelled()
     try:
-        return mo.compare(doc, what, {}, step=step, label=t("mep.cmd.water"))
+        return mo.compare(doc, what, words.sides_of(sides or {}), step=step, label=t("mep.cmd.water"))
     except mo.Cancelled:
         return None
     finally:
@@ -464,14 +466,15 @@ def compare(parent, doc, what="all", progress=True):
             dialog.deleteLater()
 
 
-def show(panel, what="all", window=True):
+def show(panel, inputs, window=True):
     """The window over the Automation panel's own, for its document; what is accepted runs there. The dialog, or None:
     given up, nothing to compare — said in the panel —, or only the panel's text wanted (window false)."""
-    doc = panel.doc()
+    doc, what = panel.doc(), inputs.get("what") or "all"
+    sides = {k: inputs[k] for k in words.SIDES if inputs.get(k)}
     if doc is None or getattr(doc, "loading", False):
         panel.message(t("auto.loading"), True)
         return None
-    found = compare(panel.window(), doc, what, panel.show_progress)
+    found = compare(panel.window(), doc, what, panel.show_progress, sides)
     if found is None:
         panel.result.setPlainText(t("mep.opt.ui.given_up"))
         return None
@@ -486,7 +489,7 @@ def show(panel, what="all", window=True):
     if not window:
         return None
     dialog = CompareNetworks(panel.window(), doc, found, what, lambda inputs: panel._run(
-        GENERATE, dict(inputs, size=True), panel.context(), False))
+        GENERATE, dict(inputs, size=True), panel.context(), False), sides)
     dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
     dialog.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
     dialog.open()

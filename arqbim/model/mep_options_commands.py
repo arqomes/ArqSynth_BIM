@@ -13,12 +13,14 @@ from ..i18n import t
 from . import mep_options as mo
 from . import mep_water as mw
 from .commands import CommandError, command
-from .mep_commands import _n, _system
+from .mep_commands import CLEAR, KEEP, _n, _system
 
 WHAT = {"type": "string", "enum": list(mw.WHAT), "default": "all"}
 WANTS = {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": op.MOST}, "minItems": len(op.WANTS),
          "maxItems": len(op.WANTS)}         # how much each of op.WANTS counts, in their order
 NAME = {"type": "string", "maxLength": 60}
+SIDES = {key: {"type": "string", "enum": [KEEP, CLEAR] + list(cx.CHOICES[key]), "default": KEEP}
+         for key in ("water_side", "sewer_side")}   # (said for the comparison alone: kept with the project by the one used)
 DIGITS = {"pipe": 1, "living": 1, "thick": 1}
 OTHERS_MOST = 4
 
@@ -26,6 +28,11 @@ OTHERS_MOST = 4
 def wants_of(values):
     """{priority: how much} of the list a command takes, or None."""
     return dict(zip(op.WANTS, values)) if values else None
+
+
+def sides_of(p):
+    """The sides said with the comparison, as the place's data: of those not said, the project's hold."""
+    return {key: "" if p[key] == CLEAR else p[key] for key in SIDES if p.get(key)}
 
 
 # ---------------------------------------------------------------- an alternative in words
@@ -220,7 +227,7 @@ def text(found, what="all", kept=()):
 
 
 @command("doc.mep.alternatives", ("Comparar alternativas das redes", "Compare the networks' alternatives"), "mep",
-         read_only=True, params={"what": dict(WHAT), "wants": dict(WANTS)})
+         read_only=True, params=dict({"what": dict(WHAT), "wants": dict(WANTS)}, **SIDES))
 def _alternatives(doc, p, context):
     """The ways this building's water and drainage can be organised (§45, §46): each laid and measured, those that leave
     something unserved or go through more load-bearing walls put aside, the efficient ones (Pareto) told; then the one
@@ -231,10 +238,11 @@ def _alternatives(doc, p, context):
     are measured too. The cost, the energy and the durability are told as not judged: the project has no data for them.
 
     wants: [pipe, easy to build, away from bedrooms and living rooms, hot water soon], 0 to 10 each: the architect's own
-    priorities, one alternative more. Changes nothing. It takes some seconds to a minute or two."""
+    priorities, one alternative more. water_side, sewer_side: where the water comes in and the drains leave, for this
+    comparison (left out: the project's); without them the networks have no entry and no collector. Changes nothing. It takes some seconds to a minute or two."""
     what, wants = p["what"], wants_of(p.get("wants"))
     profiles = op.PROFILES + ((op.CUSTOM,) if wants else ())
-    found = mo.compare(doc, what, {}, profiles, wants, label=t("mep.cmd.water"))
+    found = mo.compare(doc, what, sides_of(p), profiles, wants, label=t("mep.cmd.water"))
     if not found.explored.found:
         there = found.explored.read
         return {"alternatives": [], "words": t("mep.data.water_outside", n=len(there.outside)) if there.outside else
@@ -254,7 +262,7 @@ def _alternatives(doc, p, context):
                  "stacks": {"type": "string", "enum": [""] + list(cx.LAYOUT["stacks"]), "default": ""},
                  "ways": {"type": "string", "enum": [""] + list(cx.LAYOUT["ways"]), "default": ""},
                  "velocity": {"type": "number", "minimum": 0.0, "maximum": cx.VELOCITY[1], "default": 0.0},
-                 "measured": {"type": "object"}})
+                 "measured": {"type": "object"}, **SIDES})
 def _keep(doc, p, context):
     """An alternative kept with the project under a name — how it is organised and what it measured, not its pipes: the
     networks do not change. The same name again: the new one takes its place. One undo step."""
@@ -264,7 +272,7 @@ def _keep(doc, p, context):
     rows = [r for r in mo.kept(doc) if r["name"] != name]
     if len(rows) >= mo.KEPT_MOST:
         raise CommandError("precondition", t("mep.opt.too_many", n=mo.KEPT_MOST))
-    explored = mo.explore(doc, p["what"])
+    explored = mo.explore(doc, p["what"], sides_of(p))
     sign = explored.signs.get(pl.Choice(p["stacks"], p["ways"]))
     rows.append({"name": name, "what": p["what"], "profile": p["profile"], "stacks": p["stacks"], "ways": p["ways"],
                  "velocity": p["velocity"], "sign": sign, "measured": dict(p.get("measured") or {})})

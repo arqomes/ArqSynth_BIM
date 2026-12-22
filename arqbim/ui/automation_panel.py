@@ -1099,7 +1099,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         """The chosen automation run on the document (trial: tried, nothing changed). Returns the Run, or None."""
         if self.current() == COMPARE_NETWORKS:              # (0.729: side by side, in a window of its own; tried: told)
             from . import mep_options_window
-            self.compared = mep_options_window.show(self, self.input_values().get("what") or "all", window=not trial)
+            self.compared = mep_options_window.show(self, self.input_values(), window=not trial)
             return None
         return self._run(self.current(), self.input_values(), self.context(), trial)
 
