@@ -25,7 +25,8 @@ def _choice(values):
 
 _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   occupants={"type": "integer", "minimum": -1, "maximum": cx.OCCUPANTS_MOST, "default": 0},
-                  pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0})
+                  pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0},
+                  rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0})
 
 
 def _n(value, digits=1):
@@ -72,12 +73,22 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
     line("sewer_side", found["sewer_side"] and t("mep.side." + found["sewer_side"]))
     line("power", found["power"] and t("mep.power." + found["power"]))
     line("occupants", found["occupants"] and str(found["occupants"]))
+    rain = mep.rain_of(doc)
+    line("rain", rain and "{} mm/h{}".format(_n(rain[0], 0), t("mep.rain.region") if rain[1] == "region" else ""))
     line("marine", found["marine"] and t("mep.marine." + found["marine"]))
     return lines + _asks_lines(doc, found, asked)
 
 
+def _missing(doc, found, asked=("water", "sewer", "power")):
+    """The place's data nobody has said (core/mep/context.missing); (0.724) the rain's when the project has gutters."""
+    from . import rain_calc
+    if rain_calc.gutters(doc):
+        asked = tuple(asked) + ("rain",)
+    return cx.missing(found, mep.pressure_of(doc), asked, mep.rain_of(doc) is not None)
+
+
 def _asks_lines(doc, found, asked):
-    lines, missing = [], cx.missing(found, mep.pressure_of(doc), asked)
+    lines, missing = [], _missing(doc, found, asked)
     if missing:
         lines.append(t("mep.need_data", what=", ".join(t("mep.field." + m).lower() for m in missing)))
     lines += [t("mep.so." + code) for code in cx.consequences(found, asked)]
@@ -89,14 +100,19 @@ def _asks_lines(doc, found, asked):
 @command("doc.mep.configure", ("Configurar instalações", "Set up the services"), "mep", params=_CONFIGURE)
 def _configure(doc, p, context):
     """The place's data (§4): the water supply, the drainage, the electrical supply, the occupants, the sea, the
-    supply's pressure (kPa, kept where the Verifier has it). "" leaves a field as it is, "unknown" takes it away; for
-    the two numbers 0 and -1. One undo step; with nothing new, only says what is there."""
+    supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). ""
+    leaves a field as it is, "unknown" takes it away; for the three numbers 0 and -1. One undo step; with nothing new,
+    only says what is there."""
     values = {}
     for key in cx.CHOICES:
         if p.get(key):
             values[key] = "" if p[key] == CLEAR else p[key]
     if p.get("occupants"):
         values["occupants"] = max(0, int(p["occupants"]))
+    if p.get("rain"):
+        if 0 <= p["rain"] < cx.RAIN[0]:
+            raise CommandError("invalid_params", t("mep.err.rain", least=_n(cx.RAIN[0], 0), most=_n(cx.RAIN[1], 0)))
+        values["rain"] = max(0.0, float(p["rain"]))
     pressure = False
     if p.get("pressure"):
         least, most = mep.PRESSURE
@@ -109,7 +125,7 @@ def _configure(doc, p, context):
     changed = mep.set_settings(doc, values, pressure, t("mep.cmd.configure"))
     found = mep.settings(doc)
     return {"place": dict(found, pressure=mep.pressure_of(doc), country=mep.country_of(doc)), "settled": changed,
-            "missing": cx.missing(found, mep.pressure_of(doc)),
+            "missing": _missing(doc, found),
             "words": t("mep.data.configured" if changed else "mep.data.configured_same"),
             "lines": _place_lines(doc, found)}
 

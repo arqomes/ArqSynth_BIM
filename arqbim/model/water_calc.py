@@ -220,7 +220,7 @@ def _network(doc, system, members, takes=None):
         qa = sum(flows[f] for f in fed[g])
         qc = ws.design_flow(qa)
         row = {"fixtures": list(fed[g]), "qa": qa, "qc": qc, "outer": outer, "inner": None, "v": None, "j": None,
-               "ok": None, "length": None}
+               "ok": None, "length": None, "category": None}
         if outer:
             inner = inner_diameter(outer)
             material = ue.get_material(e, should_skip_usage=True)
@@ -230,7 +230,7 @@ def _network(doc, system, members, takes=None):
             v = ws.velocity(qc, inner)
             length = _length(ifc, e)
             j = ws.head_loss(v, inner, category)
-            row.update(inner=inner, v=v, j=j, length=length,
+            row.update(inner=inner, v=v, j=j, length=length, category=category,
                        ok=(ws.V_MIN - 1e-9 <= v <= ws.V_MAX + 1e-9) if qa > 0 else None)
             loss[g] = before + j * length * ws.FITTINGS
             run[g] += length
@@ -250,6 +250,10 @@ def _network(doc, system, members, takes=None):
 # says none — a usual one, to be asked of the water company —, and a metre of water in kPa
 SUPPLY = 300.0                      # kPa
 KPA_PER_METRE = 9.81
+# (0.724) for the pressure's sake a pipe grows this many sizes over the one its velocity asks, no more: a house's main
+# made a Ø63 to do without a pump is no solution (the program's own rule: TO CONFIRM)
+GROW_MOST = 2
+AS_MUCH = 1.02                      # …and the pipes there are stay when they serve with no more pipe than this many times
 
 
 def supply_of(doc):
@@ -282,6 +286,107 @@ def pressures(doc, supply=None):
             out.append({"guid": guid, "name": getattr(obj, "name", "") or "", "system": net["system"],
                         "loss": loss, "rise": rise, "pressure": supply - KPA_PER_METRE * (loss + rise)})
     return sorted(out, key=lambda r: (r["pressure"], r["name"]))
+
+
+def sizes(doc, specs, supply=None, keep=()):
+    """(0.724; the first part as «Dimensionar águas» had it since 0.617) {pipe guid: the spec to give it} for the
+    networks that can be worked out — `specs` the catalogue's pipes [(outer m, spec)] —: the thinnest in which its
+    design flow runs at V_MAX or less.
+
+    supply: the pressure (kPa) at the entry, when somebody said it. Where the water would then reach a fixture with less
+    than P_MIN, the pipes on its way grow — the one that loses most a metre first, none thicker than the one that feeds
+    it, GROW_MOST sizes at the most — until it does; a fixture that would still not serve makes none grow: that asks for
+    pumping. The pipes there are stay when they do all that with no more pipe. keep: pipes that stay as they are,
+    counted as they are."""
+    specs = sorted(specs, key=lambda s: s[0])
+    nets = [net for net in networks(doc) if not net["why"]]
+    if not specs or not nets:
+        return {}
+    inners, chosen = [inner_diameter(outer) for outer, _s in specs], {}
+    for net in nets:
+        for guid, row in net["pipes"].items():
+            if guid not in keep:
+                chosen[guid] = next((k for k, d in enumerate(inners) if ws.velocity(row["qc"], d) <= ws.V_MAX + 1e-9),
+                                    len(specs) - 1)
+    if supply:
+        _grow(nets, chosen, specs, inners, (float(supply) - ws.P_MIN) / KPA_PER_METRE)
+    return {guid: specs[k][1] for guid, k in chosen.items()}
+
+
+def _ways(nets):
+    """{(a network's place, a fixture): ([the pipes the water takes to it, from the entry], how much it climbs)} — a
+    hot one's from where the cold water comes in, through its heater."""
+    ways = {}
+    for n, net in enumerate(nets):
+        for guid, row in net["pipes"].items():
+            for fixture in row["fixtures"]:
+                ways.setdefault((n, fixture), []).append(guid)
+    heads = {f: (ways.get((n, f), []), one["rise"]) for n, net in enumerate(nets) if net["system"] == "cold"
+             for f, one in net["fixtures"].items() if one.get("heater")}
+    out = {}
+    for (n, fixture), way in ways.items():
+        before, risen = heads.get(nets[n].get("source"), ([], 0.0))
+        out[(n, fixture)] = (before + way, nets[n]["fixtures"][fixture]["rise"] + risen)
+    return out
+
+
+def _grow(nets, chosen, specs, inners, head):
+    """`chosen` {pipe: its place in specs} grown until each fixture that can be is reached with `head` m to spend on
+    the way (the losses and the climb)."""
+    rows = {guid: row for net in nets for guid, row in net["pipes"].items()}
+    order = {guid: k for k, guid in enumerate(rows)}
+    least = dict(chosen)
+    top = {guid: min(k + GROW_MOST, len(inners) - 1) for guid, k in chosen.items()}
+
+    def lost(guid, place):
+        row = rows[guid]
+        inner = inners[place] if place is not None else row["inner"]
+        if not inner or not row["length"]:
+            return 0.0
+        return ws.head_loss(ws.velocity(row["qc"], inner), inner, row["category"]) * row["length"] * ws.FITTINGS
+
+    ways, room, users = {}, {}, {}
+    for key, (way, rise) in _ways(nets).items():
+        if sum(lost(g, top.get(g)) for g in way) <= head - rise + 1e-9:         # (it can be served)
+            ways[key], room[key] = way, head - rise
+            for g in way:
+                users.setdefault(g, []).append(key)
+    now = {g: lost(g, chosen.get(g)) for g in users}
+    total = {key: sum(now[g] for g in way) for key, way in ways.items()}
+    while total:
+        worst = max(total, key=lambda key: (round(total[key] - room[key], 9), -order[ways[key][-1]]))
+        if total[worst] <= room[worst] + 1e-9:
+            break
+        way = ways[worst]
+        pick = max((g for g in way if g in chosen and chosen[g] < top[g]), default=None,
+                   key=lambda g: (round(now[g] / max(rows[g]["length"], 1e-9), 9), -order[g]))
+        if pick is None:
+            break
+        wanted = chosen[pick] + 1                           # (what feeds it, first: no thinner than it will be)
+        grown = next(g for g in way if g in chosen and (g == pick or chosen[g] < min(wanted, top[g])))
+        chosen[grown] += 1
+        after = lost(grown, chosen[grown])
+        for key in users[grown]:
+            total[key] += after - now[grown]
+        now[grown] = after
+    if chosen == least:
+        return
+    # (the bends of a thicker pipe take some of it: its length, and so all this, is not quite the same worked out again)
+    outer = {round(1000.0 * s[0]): k for k, s in enumerate(specs)}
+    there = {g: outer.get(round(1000.0 * (rows[g]["outer"] or 0.0))) for g in chosen}
+    if all(k is not None and least[g] <= k <= top[g] for g, k in there.items()) and \
+            all(sum(lost(g, there.get(g)) for g in way) <= room[key] + 1e-9 for key, way in ways.items()):
+        def pipe(places):
+            return sum((rows[g]["length"] or 0.0) * specs[k][0] for g, k in places.items())
+        if pipe(there) <= AS_MUCH * pipe(chosen):
+            chosen.update(there)
+
+
+def needed_supply(doc):
+    """(0.724) The least pressure (kPa) at the entry for the water to reach every fixture with P_MIN, the pipes as they
+    are: (kPa, that fixture's line of pressures()) or (None, None) with no network worked out. Assumes nothing."""
+    found = pressures(doc, 0.0)
+    return (ws.P_MIN - found[0]["pressure"], found[0]) if found else (None, None)
 
 
 def pressure_rows(doc):

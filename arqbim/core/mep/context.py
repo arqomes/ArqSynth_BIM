@@ -16,7 +16,8 @@ CHOICES = {
     "sewer_side": ("up", "down", "left", "right"),      # …and the one the drains leave by
 }
 OCCUPANTS_MOST = 5000
-DEFAULTS = dict({key: UNKNOWN for key in CHOICES}, occupants=0)
+RAIN = (10.0, 1000.0)               # mm/h: what may be given as the rain's intensity (0.724)
+DEFAULTS = dict({key: UNKNOWN for key in CHOICES}, occupants=0, rain=0.0)
 
 
 def clean(values):
@@ -30,18 +31,25 @@ def clean(values):
     except (TypeError, ValueError):
         n = 0
     out["occupants"] = n if 0 < n <= OCCUPANTS_MOST else 0
+    try:
+        rain = float((values or {}).get("rain") or 0.0)
+    except (TypeError, ValueError):
+        rain = 0.0
+    out["rain"] = rain if RAIN[0] <= rain <= RAIN[1] else 0.0
     return out
 
 
-def missing(found, pressure=None, asked=("water", "sewer", "power")):
-    """What nobody has said and the project needs: `asked` — what its equipment calls for —, the pressure when there is
-    water, the people. Codes, in order."""
+def missing(found, pressure=None, asked=("water", "sewer", "power"), rain=False):
+    """What nobody has said and the project needs: `asked` — what its equipment calls for («rain»: it has gutters) —,
+    the pressure when there is water, the people. rain: its intensity is known by a region. Codes, in order."""
     out = [key for key in ("water", "sewer", "power") if key in asked and not found.get(key)]
     if "water" in asked:
         if not pressure:
             out.insert(1 if "water" in out else 0, "pressure")
         if not found.get("occupants"):
             out.append("occupants")
+    if "rain" in asked and not rain and not found.get("rain"):
+        out.append("rain")
     if not found.get("marine"):
         out.append("marine")
     return out

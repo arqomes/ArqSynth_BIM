@@ -27,6 +27,22 @@ def region_of(doc):
         return rainwater.REGION
 
 
+def intensity_of(doc):
+    """(0.724) (the rain's intensity the gutters are checked for, mm/h; whose it is: "said" — the place's own, given
+    with «Configurar instalações» —, "region" — that of the region chosen in the Verifier's settings — or "assumed": of
+    region A, nobody having said)."""
+    from . import mep
+    said = mep.settings(doc)["rain"]
+    if said:
+        return float(said), "said"
+    from ..verify import project
+    try:
+        chosen = project.settings(doc).get("rain_region")
+    except Exception:                                       # noqa: BLE001
+        chosen = None
+    return rainwater.intensity(region_of(doc)), "region" if chosen else "assumed"
+
+
 def _roof_faces(doc):
     """[(the middle (3,), the area in plan m², the horizontal way its water runs (2,) unit)] of the roofs' sloping
     faces that look up."""
@@ -53,8 +69,8 @@ def gutters(doc):
     """[{"guid", "name", "length" m, "area" m² of roof draining to it, "flow" l/s, "capacity" l/s of its section,
     "downpipes" (its own), "run" (the index of its run of joined gutters), "run_flow" l/s, "run_downpipes",
     "run_needed" (how many the run's flow asks for), "diameter" mm of the downpipes}] of the project's gutters."""
-    region = region_of(doc)
-    kept = _KEPT.get(doc, region)
+    rain = intensity_of(doc)[0]
+    kept = _KEPT.get(doc, rain)
     if kept is not Kept.MISS:
         return kept
     from ..ifc.architecture import DOWNPIPE, GUTTER, GUTTER_JOIN
@@ -85,7 +101,7 @@ def gutters(doc):
         section = (np.pi * (w * 500.0) ** 2 / 2.0) if half_round else (w * 1000.0) * (h * 1000.0)
         obj = doc.get(guid)
         out.append({"guid": guid, "name": getattr(obj, "name", "") or "", "length": length, "area": area,
-                    "flow": rainwater.flow(area, region), "capacity": rainwater.gutter_capacity(section, half_round),
+                    "flow": rainwater.flow(area, mm_h=rain), "capacity": rainwater.gutter_capacity(section, half_round),
                     "downpipes": len(doc.ifc.downpipes_of(guid)), "ends": (a, b)})
     # the runs: gutters whose ends meet (one gutter round the building shares its downpipes)
     group = list(range(len(out)))
@@ -111,7 +127,7 @@ def gutters(doc):
             g.update(run=index, run_flow=total, run_downpipes=pipes, diameter=diameter,
                      run_needed=rainwater.downpipes_needed(total, diameter))
             g.pop("ends", None)
-    return _KEPT.put(doc, out, region)
+    return _KEPT.put(doc, out, rain)
 
 
 def rows(doc):

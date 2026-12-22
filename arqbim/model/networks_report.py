@@ -83,22 +83,23 @@ def quantities(doc):
 def summary(doc):
     """{"tables": {category: (headings, rows, bad)}, "lines": how many lines in all, "bad": how many to review,
     "pipes", "fittings", "fixtures" (quantities'), "metres": of pipe in all, "supply": kPa at the water's entry,
-    "region": the rainfall region} — the report's numbers."""
+    "region": the rainfall region, "rain": (mm/h, whose it is: rain_calc.intensity_of)} — the report's numbers."""
     from . import rain_calc, water_calc
     tables = _tables(doc)
     pipes, fittings, fixtures = quantities(doc)
     try:
-        region = rain_calc.region_of(doc)
+        region, rain = rain_calc.region_of(doc), rain_calc.intensity_of(doc)
     except Exception:                                       # noqa: BLE001
-        region = "A"
+        region, rain = "A", (0.0, "assumed")
     return {"tables": tables, "lines": sum(len(rows) for _h, rows, _b in tables.values()),
             "bad": sum(bad for _h, _r, bad in tables.values()), "pipes": pipes, "fittings": fittings,
             "fixtures": fixtures, "metres": sum(m for _l, _d, m, _n in pipes), "supply": water_calc.supply_of(doc),
-            "region": region}
+            "region": region, "rain": rain}
 
 
 def report_html(doc, version=""):
     """The networks' descriptive report as an HTML page; None when the project has neither pipes nor gutters."""
+    from . import mep
     from .structure_report import _CSS
     found = summary(doc)
     if not found["tables"] and not found["pipes"]:
@@ -119,8 +120,14 @@ def report_html(doc, version=""):
         if not mine:
             continue
         chapter += 1
-        parts.append("<h2>{}. {}</h2><p>{}</p>".format(chapter, esc(t("nrep.h." + section)),
-                                                       esc(t("nrep.text." + section, **values))))
+        text = "nrep.text." + section
+        if section == "rain" and found["rain"][1] == "said":        # (0.724: the place's own, not a region's)
+            text, values["mm"] = "nrep.text.rain_said", _number(found["rain"][0], 0)
+        parts.append("<h2>{}. {}</h2><p>{}</p>".format(chapter, esc(t("nrep.h." + section)), esc(t(text, **values))))
+        if section == "rain" and found["rain"][1] == "assumed":
+            parts.append("<p><b>{}</b></p>".format(esc(t("nrep.rain_assumed"))))
+        if section == "water" and mep.pressure_of(doc) is None:
+            parts.append("<p><b>{}</b></p>".format(esc(t("nrep.pressure_assumed", p=values["p"]))))
         for category in mine:
             headings, rows, _bad = found["tables"][category]
             at = headings.index(status) if status in headings else None

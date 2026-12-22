@@ -239,12 +239,13 @@ def _status(row):
     return ""
 
 
-def sizes(net, specs):
+def sizes(net, specs, keep=()):
     """«Dimensionar esgotos»: {pipe guid: the spec to give it} for a network worked out — `specs` the catalogue's
     drain pipes [(outer m, spec)], any order. From the fixtures down to the outlet: each pipe the thinnest that is no
     thinner than its fixture asks (a branch of one), than a stack or a collector may be, than what drains into it, and
     that carries its design flow; a vent, the size of the pipe it stands on. A pipe that serves as it is, and is no
-    thicker than the one chosen, is left out."""
+    thicker than the one chosen, is left out. (0.724) keep: pipes that stay as they are — what they drain into is no
+    thinner than they."""
     specs = sorted(specs, key=lambda s: s[0])
     if not specs or net["why"]:
         return {}
@@ -274,15 +275,22 @@ def sizes(net, specs):
         pick = pick_for(row, least)
         mine = [k for k in order if k in pipes and pipes[k]["stack"] == g and pipes[k]["fixtures"]] \
             if row["stack"] else [g]                    # (a stack: all its pieces as its foot)
+        held = [pipes[k]["outer"] or 0.0 for k in mine if k in keep]
+        if held:
+            least = max(least, 1000.0 * max(held))
+            pick = pick_for(row, least)
         now = row["outer"]
         serves = now is not None and now * 1000.0 >= least - 1e-6 and now <= pick[0] + 1e-9 and \
             (row["capacity"] is None or row["qc"] <= row["capacity"] + 1e-6) and \
             all(pipes[k]["outer"] is not None and abs(pipes[k]["outer"] - now) < 1e-6 for k in mine)
         for k in mine:
+            if k in keep:
+                chosen[k] = pipes[k]["outer"] or 0.0
+                continue
             chosen[k] = now if serves else pick[0]
             if not serves:
                 out[k] = pick[1]
-        above[g] = max(thick, chosen[g])
+        above[g] = max([thick] + [chosen[k] for k in mine])
     for g in order:                                     # (the vents: as the pipe they stand on)
         row = net["pipes"].get(g)
         if row is None or row["fixtures"]:
@@ -290,6 +298,9 @@ def sizes(net, specs):
         below = parent.get(g)
         while below is not None and below not in chosen:
             below = parent.get(below)
+        if g in keep:
+            chosen[g] = row["outer"] or 0.0
+            continue
         if below is None:
             continue
         chosen[g] = chosen[below]

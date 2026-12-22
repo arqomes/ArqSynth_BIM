@@ -133,7 +133,7 @@ Caudal de cálculo Qc a partir do caudal acumulado Qa (conforto médio), nunca m
 
 Outros valores do cálculo (prática corrente, não do regulamento): perda de carga pela fórmula de Flamant (b =
 0,000134 nos plásticos); acessórios contados como 20 % de comprimento a mais; diâmetro interior dos tubos multicamada
-Ø16 → 12 mm, Ø20 → 16, Ø25 → 20, Ø32 → 26, Ø40 → 32.
+Ø16 → 12 mm, Ø20 → 16, Ø25 → 20, Ø32 → 26, Ø40 → 32, Ø50 → 40,8, Ø63 → 51,4 (os dois últimos, 0.724).
 
 Pressão nos aparelhos (0.633, `arqbim/model/water_calc.py` e regras «pressão» do pacote DR 23/95):
 
@@ -648,3 +648,13 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Saída dos esgotos | para fora da parede | 1 m |
 | Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
 | Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |
+
+## 22. AutoMEP — pré-dimensionamento (`arqbim/model/water_calc.py`, `arqbim/core/mep/context.py`)
+
+Os valores do cálculo são os de cima (águas, esgotos, água quente, pluviais). Estes são regras do programa:
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Crescer pela pressão | quantas medidas um tubo de água pode subir acima da que a velocidade pede | 2 |
+| Folga para não mudar | tubo a mais que se aceita para deixar os diâmetros que já servem | 2 % |
+| Intensidade da chuva que se pode indicar | limites do campo | 10 a 1000 mm/h |

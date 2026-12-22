@@ -58,12 +58,16 @@ def heaters(doc):
     except RuntimeError:                                    # (the IFC still being read)
         return []
     at, dwellings = _dwellings(doc)
+    from . import mep
+    said = mep.settings(doc)["occupants"]                   # (0.724) how many people the architect said there are
     for o, p in found:
         how = HEATERS[p["kind"]][0]
         home = at(o.storey, float(p["back"][0]), float(p["back"][1]))
         if home is None and len(dwellings) == 1:            # (in the garage, on a balcony: the only dwelling's)
             home = dwellings[0]
         people = hw.occupants(home.bedrooms) if home is not None else None
+        if said and len(found) == 1:
+            people = said                                   # (one heater for them all: not the convention's)
         hot = next((n for n in nets if n["system"] == "hot" and n.get("source") == o.id), None)
         flow = hot["pipes"][hot["entry"][0]]["qc"] if hot is not None and not hot["why"] else None
         cold = any(n["system"] == "cold" and o.id in n["fixtures"] for n in nets)

@@ -3748,7 +3748,8 @@ def add_segment(doc, start, end, spec, z, storey=None, after=None, end_z=None, t
     return doc.execute(IfcCommand(t("cmd." + spec.kind), action, changed=changed)).result
 
 
-WATER_SIZES = ("agua_16", "agua_20", "agua_25", "agua_32", "agua_40")       # (0.617) what «Dimensionar» chooses among
+# (0.617) what «Dimensionar» chooses among
+WATER_SIZES = ("agua_16", "agua_20", "agua_25", "agua_32", "agua_40", "agua_50", "agua_63")
 
 
 def water_size_for(qc):
@@ -3763,53 +3764,74 @@ def water_size_for(qc):
     return max(specs, key=lambda s: s.profile[0]) if specs else None
 
 
-def size_water(doc, pipes=None):
-    """(0.617) «Dimensionar»: each pipe of the cold and hot water networks (or only `pipes`) that feeds fixtures given
-    the smallest diameter in which its design flow runs at 2,0 m/s or less (DR 23/95: model/water_calc.py). One undo
-    step. Returns (how many changed, how many networks could not be worked out)."""
+def set_pipe_types(doc, specs):
+    """(0.724) Many pipes given their types at once ({GlobalId: spec}): one undo step, each bend, tee and reducer
+    beside them made again once — set_type made it once for each of its pipes. Returns how many pipes changed."""
+    language, todo = lang(), {}
+    for guid, spec in specs.items():
+        for g in _and_copies(doc, guid):
+            todo.setdefault(g, spec)
+    if not todo:
+        return 0
+    fittings = doc.ifc.fittings_of(list(todo))
+    cmd = IfcCommand(t("cmd.edit"), None, changed=list(todo) + fittings, keep_phase=True)
+
+    def action(ifc):
+        for g, spec in todo.items():
+            ifc.set_element_type(g, spec, language)
+        beside = []
+        for f in fittings:
+            ifc.refit_fitting(f, language, beside)
+        cmd.changed = list(dict.fromkeys(list(cmd.changed) + beside))
+    cmd.action = action
+    doc.execute(cmd)
+    return len(specs)
+
+
+def water_sizes(doc, keep=()):
+    """(0.724) {pipe: the spec «Dimensionar» would give it} of the cold and hot water pipes that need another one
+    (model/water_calc.sizes) — by the pressure at the entry too, when the project says it. keep: pipes left as they are."""
+    from . import mep, water_calc
+    specs = [(catalog.BY_KEY[k].profile[0], catalog.BY_KEY[k]) for k in WATER_SIZES if k in catalog.BY_KEY]
+    rows = {g: row for net in water_calc.networks(doc) if not net["why"] for g, row in net["pipes"].items()}
+    return {g: spec for g, spec in water_calc.sizes(doc, specs, mep.pressure_of(doc), keep).items()
+            if doc.get(g) is not None and not (
+                rows[g]["outer"] is not None and abs(rows[g]["outer"] - spec.profile[0]) < 1e-6
+                and _type_name_is(doc, g, spec))}
+
+
+def size_water(doc, pipes=None, keep=()):
+    """(0.617) «Dimensionar»: each pipe of the cold and hot water networks (or only `pipes`; none of `keep`) that feeds
+    fixtures given the smallest diameter in which its design flow runs at 2,0 m/s or less (DR 23/95:
+    model/water_calc.py) — (0.724) and the water reaches each fixture with the least pressure, when the project says the
+    one at the entry. One undo step. Returns (how many changed, how many networks could not be worked out)."""
     from . import water_calc
-    changed, unknown = 0, 0
-    mark = doc.undo_mark()
-    for net in list(water_calc.networks(doc)):
-        if net["why"]:
-            unknown += 1
-            continue
-        for guid, row in list(net["pipes"].items()):
-            if (pipes is not None and guid not in pipes) or doc.get(guid) is None:
-                continue
-            # (a stub that feeds nothing — the main's end past its last branch: the smallest)
-            spec = water_size_for(row["qc"]) if row["qa"] > 0 else water_size_for(0.0)
-            if spec is None or (row["outer"] is not None and abs(row["outer"] - spec.profile[0]) < 1e-6
-                                and _type_name_is(doc, guid, spec)):
-                continue
-            set_type(doc, guid, spec)
-            changed += 1
-    doc.join_since(mark)
-    return changed, unknown
+    unknown = sum(1 for net in water_calc.networks(doc) if net["why"])
+    todo = {g: spec for g, spec in water_sizes(doc, keep).items() if pipes is None or g in pipes}
+    return set_pipe_types(doc, todo), unknown
 
 
-def size_drains(doc, pipes=None):
-    """(0.637) «Dimensionar esgotos»: each pipe of the sewage and waste water networks (or only `pipes`) given the
-    thinnest diameter that serves (model/drain_calc.sizes: its fixture's, what drains into it, its design flow; a
-    stack one diameter from foot to top, its ventilation with it). One undo step. Returns (how many changed, how many
-    networks could not be worked out)."""
+def drain_sizes(doc, keep=()):
+    """(0.724) {pipe: the spec «Dimensionar esgotos» would give it} of the sewage and waste water pipes that need another
+    one (model/drain_calc.sizes). keep: pipes left as they are."""
     from . import drain_calc
     specs = [(catalog.BY_KEY[k].profile[0], catalog.BY_KEY[k]) for k in drain_calc.SIZES if k in catalog.BY_KEY]
-    changed, unknown = 0, 0
-    mark = doc.undo_mark()
     todo = {}
-    for net in list(drain_calc.networks(doc)):
-        if net["why"]:
-            unknown += 1
-            continue
-        todo.update(drain_calc.sizes(net, specs))
-    for guid, spec in todo.items():
-        if (pipes is not None and guid not in pipes) or doc.get(guid) is None:
-            continue
-        set_type(doc, guid, spec)
-        changed += 1
-    doc.join_since(mark)
-    return changed, unknown
+    for net in drain_calc.networks(doc):
+        if not net["why"]:
+            todo.update(drain_calc.sizes(net, specs, keep))
+    return {g: spec for g, spec in todo.items() if doc.get(g) is not None}
+
+
+def size_drains(doc, pipes=None, keep=()):
+    """(0.637) «Dimensionar esgotos»: each pipe of the sewage and waste water networks (or only `pipes`; none of `keep`)
+    given the thinnest diameter that serves (model/drain_calc.sizes: its fixture's, what drains into it, its design flow;
+    a stack one diameter from foot to top, its ventilation with it). One undo step. Returns (how many changed, how many
+    networks could not be worked out)."""
+    from . import drain_calc
+    unknown = sum(1 for net in drain_calc.networks(doc) if net["why"])
+    todo = {g: spec for g, spec in drain_sizes(doc, keep).items() if pipes is None or g in pipes}
+    return set_pipe_types(doc, todo), unknown
 
 
 def _type_name_is(doc, guid, spec):
@@ -4818,16 +4840,19 @@ def set_type(doc, guid, spec):
         # (from the new faces, 0.94; (0.495) not a steel piece given a column's section)
         # (0.634) a pipe's, a duct's, a conduit's: its bends, tees and reducers take its new section
         fittings = doc.ifc.fittings_of(gs) if spec.kind in ("pipe", "duct", "conduit") else []
+        cmd = IfcCommand(t("cmd.edit"), None, changed=gs + fillings + neighbours + beams + fittings, keep_phase=True)
 
         def action(ifc):
             for g in gs:
                 ifc.set_element_type(g, spec, language)
             if beams:
                 ifc.follow_columns(gs)
+            beside = []                                     # (0.724: the pipes a wider bend made shorter)
             for f in fittings:
-                ifc.refit_fitting(f, language)
-
-        _edit(doc, action, gs + fillings + neighbours + beams + fittings)
+                ifc.refit_fitting(f, language, beside)
+            cmd.changed = list(dict.fromkeys(list(cmd.changed) + beside))
+        cmd.action = action
+        doc.execute(cmd)
 
 
 def save_type(doc, spec, old=None):

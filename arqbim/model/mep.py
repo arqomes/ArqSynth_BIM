@@ -59,6 +59,14 @@ def pressure_of(doc):
     return float(value) if isinstance(value, (int, float)) and value > 0 else None
 
 
+def rain_of(doc):
+    """(0.724) (the rain's intensity mm/h, "said" | "region"), or None: nobody has said it — region A, which the
+    gutters are checked for then (model/rain_calc.py), is the program's and not the place's."""
+    from . import rain_calc
+    value, whose = rain_calc.intensity_of(doc)
+    return None if whose == "assumed" else (value, whose)
+
+
 def country_of(doc):
     from ..verify import project
     return project.settings(doc).get("country")

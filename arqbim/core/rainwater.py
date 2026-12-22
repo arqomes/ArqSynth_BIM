@@ -26,9 +26,9 @@ def intensity(region=None, minutes=DURATION):
     return a * float(minutes) ** b
 
 
-def flow(area, region=None):
-    """The flow (l/s) off `area` m² of roof (in plan)."""
-    return RUNOFF * intensity(region) * max(float(area), 0.0) / 3600.0
+def flow(area, region=None, mm_h=None):
+    """The flow (l/s) off `area` m² of roof (in plan) — (0.724) mm_h: with the place's own intensity, not a region's."""
+    return RUNOFF * (intensity(region) if mm_h is None else float(mm_h)) * max(float(area), 0.0) / 3600.0
 
 
 def gutter_capacity(section_mm2, half_round=False):

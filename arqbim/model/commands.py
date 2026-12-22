@@ -143,6 +143,7 @@ def _load():
     from . import visual_commands    # noqa: F401  (0.713: AutoVisualSchedule)
     from . import mep_commands       # noqa: F401  (0.722: AutoMEP)
     from . import mep_water_commands  # noqa: F401  (0.723: …its water and drainage)
+    from . import mep_size_commands  # noqa: F401  (0.724: …their sizing and state)
 
 
 # ---------------------------------------------------------------- parameters

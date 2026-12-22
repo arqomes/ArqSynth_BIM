@@ -339,7 +339,13 @@ _MEP_INPUTS = {
                   "help": ("Quantas pessoas. 0: fica o do projeto. -1: apaga.",
                            "How many people. 0: the project's stays. -1: clears it.")},
     "marine": _mep_choice(("Exposição marítima", "Exposed to the sea"), {
-        "yes": ("Sim", "Yes"), "no": ("Não", "No")})}
+        "yes": ("Sim", "Yes"), "no": ("Não", "No")}),
+    "rain": {"type": "integer", "default": 0, "minimum": -1, "maximum": 1000,
+             "title": ("Chuva (mm/h)", "Rain (mm/h)"),
+             "help": ("A intensidade da chuva mais forte de 5 minutos no local, dada pelo serviço de meteorologia ou pelo "
+                      "técnico. 0: fica a do projeto. -1: apaga. Sem ela, as caleiras ficam por verificar.",
+                      "The heaviest 5-minute rain at the place, from the weather service or the engineer. 0: the project's "
+                      "stays. -1: clears it. Without it, the gutters are not checked.")}}
 _MEP_SIDES = {"up": ("Lado de cima da planta", "Top of the plan"), "down": ("Lado de baixo da planta", "Bottom of the plan"),
               "left": ("Lado esquerdo da planta", "Left of the plan"),
               "right": ("Lado direito da planta", "Right of the plan")}
@@ -350,6 +356,21 @@ _MEP_WATER = {
                         "drains": ("Só esgotos", "Drainage only")}},
     "water_side": _mep_choice(("A água entra pelo", "The water comes in at the"), _MEP_SIDES),
     "sewer_side": _mep_choice(("Os esgotos saem pelo", "The drains leave at the"), _MEP_SIDES)}
+# (0.724) the networks sized at once
+_MEP_SIZE = {
+    "what": dict(_MEP_WATER["what"]),
+    "own": {"type": "boolean", "default": False, "title": ("Incluir os meus tubos", "Include my pipes"),
+            "help": ("Desligado, os tubos que desenhou à mão ficam com o diâmetro que lhes deu, e o cálculo conta-os assim.",
+                     "Off, the pipes you drew by hand keep the diameter you gave them, and the calculation counts them so.")},
+    "heaters": {"type": "boolean", "default": False,
+                "title": ("Ajustar água quente", "Adjust hot water"),
+                "help": ("Se a capacidade do aparelho de água quente for pequena para o que lhe é pedido, dá-lhe a "
+                         "seguinte que chega.",
+                         "If the water heater's capacity is too small for what is asked of it, gives it the next one that "
+                         "is enough.")}}
+_MEP_THEN_SIZE = {"type": "boolean", "default": True, "title": ("Pré-dimensionar no fim", "Pre-size them after"),
+                  "help": ("Calcula logo os diâmetros das redes, com os dados que houver.",
+                           "Works out the networks' diameters straight away, with the data there is.")}
 _MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes", "Include the walls"),
               "help": ("Compara também com as paredes: roços nas divisórias e passagens nas paredes resistentes.",
                        "Compares with the walls too: chases in the partitions and passages through the load-bearing "
@@ -751,10 +772,10 @@ _FLOWS = (
     # (0.722) AutoMEP: docs/ARQSYNTH_AUTOMEP.md
     ("configurar_instalacoes", ("Configurar instalações", "Set up the services"),
      ("Guarda no projeto o que se sabe do local: de onde vem a água, com que pressão, para onde vão os esgotos, a "
-      "alimentação elétrica, quantas pessoas, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
+      "alimentação elétrica, quantas pessoas, a chuva, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
       "dito: nenhum valor é presumido. O resultado diz o que esses dados obrigam a estudar. Não gera nenhuma rede.",
       "Keeps in the project what is known of the place: where the water comes from and at what pressure, where the "
-      "drains go, the electrical supply, how many people, the exposure to the sea. Everything starts «not said» and "
+      "drains go, the electrical supply, how many people, the rain, the exposure to the sea. Everything starts «not said» and "
       "what is missing is always told: no value is taken for granted. The result says what the data asks to be "
       "studied. It generates no network."),
      "mep", dict(_MEP_INPUTS),
@@ -776,15 +797,39 @@ _FLOWS = (
       "a partir do aparelho que a produz, coletores enterrados com pendente até ao lado por onde saem, e cada louça "
       "ligada. Os tubos seguem os corredores e as paredes e contornam os pilares. Sem dizer os lados, a rede começa numa "
       "ponta aberta e as prumadas ficam sem coletor. Correr outra vez refaz sem duplicar; uma rede que trancou, moveu ou "
-      "completou à mão fica como está. É uma proposta de concepção: não calcula diâmetros e não fura nada.",
+      "completou à mão fica como está. No fim calcula os diâmetros, se o deixar ligado. É uma proposta de concepção: não "
+      "fura nada.",
       "Makes the networks of the whole building, every storey together, from the fixtures and equipment already there: "
       "drainage stacks shared by the storeys, cold water from the side it comes in by to each room, hot water from what "
       "makes it, buried collectors falling to the side they leave by, and every fixture joined. The pipes follow the "
       "corridors and the walls and go round the columns. With the sides not said, the network starts at an open end and "
       "the stacks have no collector. Running it again makes it again without doubling; a network you locked, moved or "
-      "completed by hand stays as it is. It is a conceptual proposal: no diameter is worked out and nothing is drilled."),
-     "mep", dict(_MEP_WATER),
-     [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in _MEP_WATER})]),
+      "completed by hand stays as it is. At the end it works out the diameters, if you leave that on. It is a conceptual "
+      "proposal: nothing is drilled."),
+     "mep", dict(_MEP_WATER, size=_MEP_THEN_SIZE),
+     [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in _MEP_WATER}),
+      ("diametros", "doc.mep.size", {"what": {"$input": "what"}},
+       {"when": {"input": "size", "op": "eq", "value": True}})]),
+    ("pre_dimensionar", ("Pré-dimensionar redes", "Pre-size the networks"),
+     ("Dá de uma vez os diâmetros a todas as redes de água fria, água quente e esgotos, com o mesmo cálculo de "
+      "«Dimensionar águas» e «Dimensionar esgotos». Se indicou a pressão à entrada, engrossa os tubos onde for preciso para "
+      "a água chegar ao equipamento mais difícil. Diz o estado de cada rede: pré-dimensionada, com verificações pendentes "
+      "(e que dados faltam), com problemas, ou sem cálculo. Verifica também o aparelho de água quente e as caleiras. As "
+      "redes trancadas e os tubos que desenhou ficam como estão. Nenhum dado em falta é presumido.",
+      "Gives all the cold water, hot water and drainage networks their diameters at once, with the calculation of «Size the "
+      "water pipes» and «Size the drains». If you gave the pressure at the entry, it thickens the pipes where that is needed "
+      "for the water to get to the equipment hardest to reach. It says how each network is: pre-sized, with checks pending "
+      "(and what data is missing), with problems, or not worked out. It checks the water heater and the gutters too. Locked "
+      "networks and the pipes you drew stay as they are. No missing data is taken for granted."),
+     "mep", dict(_MEP_SIZE), [("diametros", "doc.mep.size", {k: {"$input": k} for k in _MEP_SIZE})]),
+    ("estado_redes", ("Estado das redes", "State of the networks"),
+     ("Diz como está cada rede de água e de esgoto neste momento: quem fez o traçado, se as ligações estão certas, se os "
+      "diâmetros ainda são os do cálculo e o que falta indicar. Lê sempre o modelo: se mudou uma louça ou um tubo, a rede "
+      "volta a aparecer «por dimensionar». Não altera nada.",
+      "Says how each water and drainage network is right now: who laid it out, whether its joints are right, whether its "
+      "diameters are still the calculation's and what was not said. It always reads the model: if a fixture or a pipe "
+      "changed, the network shows as «to be sized» again. It changes nothing."),
+     "mep", {}, [("estado", "doc.mep.state", {})]),
     ("trancar_redes", ("Trancar as redes selecionadas", "Lock the selected networks"),
      ("Selecione um tubo de uma rede gerada: a rede inteira fica trancada, e nem gerar outra vez nem «Tirar as redes "
       "automáticas» lhe tocam. Os seus tubos não precisam de cadeado: ficam sempre.",

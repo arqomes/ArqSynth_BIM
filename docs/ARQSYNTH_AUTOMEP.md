@@ -62,8 +62,10 @@ bombagem, reservatórios, solar.
 | `MEPIntentEngine` | `core/mep/context.py` (dados do local — 0.722; perfis de concepção quando houver o que mudem) | Em desenvolvimento |
 | `MEPRoutingEngine`, `TechnicalZoneMapper` | `core/mep/routes.py` (o custo de cada metro conforme a zona) | **Testada (0.723)** |
 | `GravityRoutingEngine`, `VerticalShaftOptimizer` | `core/mep/plumbing.py` (coletores e prumadas) | **Testada (0.723)** |
-| `WaterSupplyEngine`, `WastewaterEngine` (geração) | `core/mep/plumbing.py`, `core/mep/entries.py`, `model/mep_water.py` | **Testada (0.723)**; o cálculo num botão é o passo 3 |
-| `HydraulicCalculationEngine`, `StormwaterEngine`, `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2) | Reutilizados |
+| `WaterSupplyEngine`, `WastewaterEngine` (geração) | `core/mep/plumbing.py`, `core/mep/entries.py`, `model/mep_water.py` | **Testada (0.723)**; o cálculo num botão é o de baixo |
+| `HydraulicCalculationEngine`, `StormwaterEngine` (num só comando) | `model/mep_size.py` sobre `model/water_calc.py`, `drain_calc.py`, `hot_water.py`, `rain_calc.py`, que já existiam | **Testada (0.724)** |
+| `MEPValidationEngine` (estados) | `core/mep/states.py` | **Testada (0.724)** |
+| `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2) | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
 ## 4. Dados do local (`core/mep/context.py`)
@@ -79,6 +81,7 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 | Alimentação eléctrica | por indicar · monofásica · trifásica | Dito em falta |
 | Ocupantes | por indicar · número | Água quente, reservas |
 | Exposição marítima | por indicar · sim · não | Aviso de corrosão |
+| Intensidade da chuva (0.724) | por indicar · 10 a 1000 mm/h, dos 5 minutos mais fortes | Caleiras e tubos de queda. Sem ela vale a da região escolhida no Verificador; sem nenhuma das duas, não se verificam. Só é pedida se houver caleiras |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
 | Lado por onde os esgotos saem (0.723) | por indicar · os mesmos | Onde acabam os coletores |
 
@@ -177,6 +180,62 @@ um canto e nunca numa porta ou janela, e diz que é uma proposta a confirmar com
 tubo do arquitecto ligado fica inteira; o que falta continua a partir dela quando há um tubo à altura corrente. Um tubo do
 arquitecto nunca é marcado nem tirado. Sem nada de novo, nada é alterado.
 
+## 7-B. Pré-dimensionamento e estados das redes (0.724)
+
+`doc.mep.size` («Pré-dimensionar redes») e `doc.mep.state` («Estado das redes», só leitura). Não há cálculo novo: os
+diâmetros vêm dos mesmos cálculos dos botões «Dimensionar águas» e «Dimensionar esgotos». Os valores e as fórmulas estão
+em `docs/VALORES-A-CONFIRMAR.md` e saem escritos na memória descritiva das redes.
+
+**O que o pedido manda dizer de cada cálculo (§15)**
+
+| | Água fria e quente | Esgotos | Aparelho de água quente | Caleiras |
+|---|---|---|---|---|
+| Dados de entrada | Louças ligadas e o seu caudal; comprimentos e alturas do modelo; pressão à entrada, se indicada | Louças ligadas e o seu caudal; pendentes do modelo | Pessoas (as indicadas; se não, as da convenção pelo número de quartos); caudal da rede quente | Área das águas da cobertura; chuva indicada ou da região |
+| Método | Caudal de cálculo por simultaneidade; velocidade até 2,0 m/s; perdas pela fórmula de Flamant com mais 20 % para acessórios | Caudal de cálculo, enchimento e pendente; nunca mais fino do que o que nele descarrega | Consumo diário (acumulação) ou caudal instantâneo | Caudal = intensidade × área; capacidade pela EN 12056-3 |
+| Resultados | Diâmetro, velocidade, perda, pressão em cada equipamento | Diâmetro, enchimento, prumadas | Capacidade pedida e a que tem | Capacidade e número de tubos de queda |
+| Unidades | mm, m/s, kPa | mm, % | l ou l/min | l/s, mm/h |
+| Limitações | Sem anéis; sem contador, válvulas nem perda no aparelho | Sem ventilação secundária | — | — |
+
+**A pressão indicada engrossa os tubos.** Primeiro, o diâmetro mais pequeno que cumpre a velocidade. Depois, se a pressão
+à entrada foi indicada e um equipamento fica com menos de 50 kPa:
+
+1. escolhe o equipamento a que mais falta;
+2. no caminho até ele, engrossa uma medida o tubo que mais pressão gasta por metro (e antes dele o que o alimenta: nenhum
+   tubo fica mais fino do que o seguinte);
+3. repete até todos terem 50 kPa.
+
+Nenhum tubo cresce mais de duas medidas. Um equipamento que nem assim fosse servido não engrossa nada: é dito que é caso de
+estudar bombagem. Se os tubos que já lá estão servem e não gastam mais de 2 % de tubo a mais, ficam: repetir não muda nada.
+Sem a pressão indicada, o resultado diz a que seria precisa à entrada.
+
+**O que fica como está.** Todos os tubos de uma rede trancada. Os que o arquitecto desenhou, a não ser que ligue «Incluir os
+meus tubos». O cálculo conta-os com o diâmetro que têm, e diz quantos seriam diferentes.
+
+**Um diâmetro mudado à mão num tubo automático** volta a ser calculado na vez seguinte. Para o manter, tranque a rede.
+
+**Estados (§52).** São três coisas separadas, porque nenhuma prova as outras. Nada disto é guardado: é lido do modelo de cada
+vez, para que uma parede ou uma louça mudada nunca deixe para trás um «dimensionada» que já não é verdade.
+
+| Coisa | Estados |
+|---|---|
+| Traçado | proposto pelo programa · com tubos do arquitecto · desenhado pelo arquitecto (e se está trancado) |
+| Ligações | sem erros nem avisos · com N erros e avisos |
+| Cálculo | sem cálculo (e porquê) · por dimensionar · com problemas que o diâmetro não resolve · diâmetros calculados com verificações pendentes (e o que falta) · pré-dimensionada |
+
+Uma rede só é dada como «pré-dimensionada» quando nada do que precisa está por indicar:
+
+| Rede | Precisa de |
+|---|---|
+| Água fria | pressão à entrada; por onde a água entra |
+| Água quente | pressão à entrada; aparelho que a aqueça |
+| Esgotos | para onde vão no fim da prumada |
+| Caleiras | chuva do local ou região |
+
+A aprovação não é um estado do programa: cabe ao técnico responsável, e isso é dito em todos os resultados.
+
+**Curvas.** Um tubo mais grosso do que a curva onde chega obriga a refazê-la com raio de um diâmetro; os dois tubos ficam um
+pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como estava e é dita entre os problemas da rede.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -188,7 +247,8 @@ arquitecto nunca é marcado nem tirado. Sem nada de novo, nada é alterado.
 | Gerar águas e esgotos (todos os pisos) | `doc.mep.water.generate` (com ensaio) | **Testada (0.723)** |
 | Trancar · Destrancar as redes selecionadas | `doc.mep.water.lock` | **Testada (0.723)** |
 | Tirar as redes automáticas | `doc.mep.water.clear` | **Testada (0.723)** |
-| Pré-dimensionar instalações | — | Passo 3 |
+| Pré-dimensionar redes | `doc.mep.size` (com ensaio); também no fim de «Gerar águas e esgotos», se ligado | **Testada (0.724)** |
+| Estado das redes | `doc.mep.state` (só leitura) | **Testada (0.724)** |
 | Gerar instalações eléctricas e iluminação | — | Passo 4 |
 | Os outros comandos do pedido §4 | — | Passos 5 em diante |
 
@@ -198,7 +258,7 @@ arquitecto nunca é marcado nem tirado. Sem nada de novo, nada é alterado.
 |---|---|---|---|
 | 1 | 0.722 | Dados do local, necessidades, grafo comum, conectividade, incompatibilidades | §6–10, §40, §42, §52 |
 | ~~2~~ | 0.723 (feito) | Prumadas partilhadas entre pisos e geração das redes de água e esgotos do edifício inteiro, da entrada às louças e das louças à descarga; pendentes; regenerar, trancar, tirar | §11–14, §19, §20, §49 |
-| 3 | 0.724 | Pré-dimensionar tudo num botão (água, água quente, esgotos, pluviais) com os dados em falta ditos; estados por rede | §15, §18, §23, §52 |
+| ~~3~~ | 0.724 (feito) | Pré-dimensionar tudo num botão (água, água quente, esgotos, pluviais) com os dados em falta ditos; estados por rede | §15, §18, §23, §52 |
 | 4 | 0.725 | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
 | 5 | 0.726 | Painel «Centro MEP»: redes, por ligar, conflitos, estado, ver por sistema e por piso | §53 |
 | 6 | — | Actualizar só o que mudou quando uma louça ou uma parede muda | §43 |
@@ -208,19 +268,29 @@ arquitecto nunca é marcado nem tirado. Sem nada de novo, nada é alterado.
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.723)
+## 10. Limitações conhecidas (0.724)
 
-- **A geração não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros
-  que o programa já lhes dava. «Dimensionar águas» e «Dimensionar esgotos» fazem o cálculo; num só botão, no passo 3.
+- **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
+  programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
+- O pré-dimensionamento usa os números do regulamento português (DR 23/95), em qualquer país: isso é dito quando o país do
+  projeto não é Portugal. Não há outro regulamento carregado.
+- O cálculo da pressão não conta o contador, as válvulas nem o que se perde dentro do aparelho de água quente, e não faz
+  redes em anel. Não escolhe bombas nem redutores de pressão: diz que são precisos (passo 8).
+- A maior medida de água é Ø63. Num prédio que peça mais, a rede aparece com troços acima de 2,0 m/s.
+- Um tubo que engrossa pode passar a tocar noutro ao lado: o resultado manda correr outra vez «Verificar
+  incompatibilidades». No prédio de ensaio aconteceu num ponto, com pressão a menos e tubos de Ø63.
+- As caleiras são verificadas, não mudadas: a sua medida e os tubos de queda são do arquitecto.
 - Só as louças que estão num ambiente entram na rede; as outras são ditas.
 - Fica uma ponta tapada por fazer junto ao aparelho que produz a água quente, e a do topo de cada prumada (ventilação).
 - As sapatas isoladas são contornadas pelos coletores; as contínuas (vigas de fundação) não: «Verificar
   incompatibilidades» diz a passagem.
 - Sem caixas de visita, sem coletor até à rua, sem ventilação secundária (passo 9); sem retorno de água quente, sem
   válvulas de seccionamento.
-- Uma rede trancada feita a outra altura que não a corrente não recebe a parte nova: é dito, e ficam duas.
+- Uma rede trancada, ou um tubo do arquitecto, a outra altura que não a corrente não recebe a parte nova: é dito, e ficam
+  duas redes.
 - Fazer os tubos leva cerca de 0,4 s por louça (uma moradia, 2 a 5 s; 85 louças em quatro pisos, 35 s). O traçado leva
   1 a 2 s; repetir sem nada de novo, o mesmo.
+- Dimensionar leva cerca de 1 a 2 s numa moradia e 7 a 11 s num edifício de quatro pisos com 85 louças.
 - Os circuitos eléctricos são verificados pelas regras que já existiam (`model/electrical_check.py`); os cabos não têm
   grafo próprio.
 - «Tubos um sobre o outro» só vê tubos rectos; condutas rectangulares são comparadas pelo eixo.
@@ -239,3 +309,10 @@ arquitecto nunca é marcado nem tirado. Sem nada de novo, nada é alterado.
 | A43 | A prumada sobe 50 cm acima da cobertura, também quando passa num quarto do piso de cima (é dito) | Ventilação primária; a alternativa (válvula de admissão de ar) é decisão do projetista |
 | A44 | O arquitecto diz o lado da entrada e da saída; o ponto exacto é proposto | O programa não sabe onde passa a rede pública |
 | A45 | Uma rede com um só tubo movido ou acrescentado à mão fica inteira como está | Nunca desfazer trabalho manual |
+| A46 | «Pré-dimensionada» só quando nada do que a rede precisa está por indicar; se faltar, «verificações pendentes» | O pedido: não classificar como dimensionada com dados em falta |
+| A47 | Com a pressão indicada, um tubo cresce até duas medidas acima da que a velocidade pede; mais do que isso é caso de bombagem | Uma moradia com tubos de Ø63 para evitar uma bomba não é solução |
+| A48 | Os tubos do arquitecto ficam com o diâmetro que têm, a não ser que ele ligue «Incluir os meus tubos» | O que o arquitecto colocou fica |
+| A49 | O aparelho de água quente só muda de capacidade se isso for ligado | É uma escolha de equipamento, com custo |
+| A50 | «Gerar águas e esgotos» calcula os diâmetros no fim, por omissão ligado | Poupa um passo; os diâmetros correntes não servem para nada |
+| A51 | Sem a chuva do local nem a região, as caleiras ficam «por verificar» | O pedido: não usar uma intensidade de chuva universal |
+| A52 | Com um só aparelho de água quente, contam os ocupantes indicados para o projecto e não os da convenção | O dado do arquitecto vale mais do que a convenção |

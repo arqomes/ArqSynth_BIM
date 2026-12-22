@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.724.0 — 2026-12-22
+
+- **AutoMEP: pré-dimensionar todas as redes de uma vez.** Uma automação nova dá os diâmetros a toda a água fria, água
+  quente e esgotos, com o mesmo cálculo de «Dimensionar águas» e «Dimensionar esgotos».
+  - Se indicou a **pressão à entrada**, engrossa os tubos onde for preciso para a água chegar com 50 kPa ao equipamento
+    mais difícil de servir, até duas medidas acima da que a velocidade pede. Se nem assim chegar, diz que é caso de
+    estudar bombagem.
+  - Se não a indicou, diz a pressão mínima de que a rede precisa à entrada. Nenhum valor é presumido.
+  - As redes trancadas e os tubos que desenhou ficam como estão; estes entram se ligar «Incluir os meus tubos».
+  - Verifica também o aparelho de água quente e as caleiras. Se ligar «Ajustar água quente», dá ao aparelho a
+    capacidade seguinte que chega.
+- **Estado das redes.** Outra automação nova diz, rede a rede: quem fez o traçado, se as ligações estão certas, e se está
+  pré-dimensionada, com verificações pendentes (e que dado falta), com problemas ou por dimensionar. É lido do modelo de
+  cada vez: se mudar uma louça ou um tubo, o estado muda com ele. A aprovação fica sempre para o técnico responsável.
+- **«Gerar águas e esgotos» calcula logo os diâmetros no fim.** Pode desligar isso na própria automação.
+- **Chuva do local** em «Configurar instalações», em mm/h. Passa a contar nas caleiras e tubos de queda. Sem ela, e sem a
+  região escolhida no Verificador, as caleiras aparecem como «por verificar».
+- Os **ocupantes** que indicar passam a contar na capacidade do aparelho de água quente, quando há só um.
+- Tubos de água de Ø50 e Ø63, para prédios.
+- Ao dar um diâmetro maior a um tubo, as **curvas apertadas** são refeitas com o raio certo. Antes ficavam com a grossura
+  antiga. Onde não houver espaço, é dito quais são.
+- Dimensionar ficou cerca de 5 vezes mais rápido: um prédio com 85 louças, de 38 para 7 segundos.
+- A memória descritiva das redes diz quando a pressão ou a chuva são hipóteses do programa e não dados do local.
+
 ## 0.723.0 — 2026-12-22
 
 - **AutoMEP: gerar águas e esgotos do edifício inteiro**, com todos os pisos juntos, a partir das louças e dos

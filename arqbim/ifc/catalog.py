@@ -499,6 +499,9 @@ TYPES = (
     TypeSpec("agua_25", "pipe", "Tubo multicamada Ø25", "Multilayer pipe Ø25", profile=(0.025, 0.025), material="pex"),
     TypeSpec("agua_32", "pipe", "Tubo multicamada Ø32", "Multilayer pipe Ø32", profile=(0.032, 0.032), material="pex"),
     TypeSpec("agua_40", "pipe", "Tubo multicamada Ø40", "Multilayer pipe Ø40", profile=(0.040, 0.040), material="pex"),
+    # (0.724) the main and the risers of a block of flats
+    TypeSpec("agua_50", "pipe", "Tubo multicamada Ø50", "Multilayer pipe Ø50", profile=(0.050, 0.050), material="pex"),
+    TypeSpec("agua_63", "pipe", "Tubo multicamada Ø63", "Multilayer pipe Ø63", profile=(0.063, 0.063), material="pex"),
     # (0.196) refrigerant lines: copper, the size of their insulation (1/4" … 5/8")
     TypeSpec("cobre_14", "pipe", "Tubo de cobre 1/4\" isolado", "Insulated copper pipe 1/4\"", profile=(0.025, 0.025),
              material="cobre"),

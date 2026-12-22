@@ -508,12 +508,68 @@ class ServicesMixin:
                     out.append(owner.GlobalId)
         return out
 
-    def refit_fitting(self, guid, lang="pt"):
+    def _widen_bend(self, bend, solid, size, touched):
+        """(0.724) A bend whose curve is too tight for a pipe of diameter `size` (m) given a wider one — one diameter, as
+        join_segments makes it, or what the two pipes that come to it have room for —: they stop shorter, on their own
+        lines, and its ends and connections go with them. False when they have no room. touched: the pipes made shorter
+        are added to it."""
+        s, u = self.unit_scale, 1.0 / self.unit_scale
+        centre = np.array(solid.Axis.Location.Coordinates, dtype=float)
+        radius = float(np.linalg.norm(centre)) * s
+        half = math.tan(float(solid.Angle) / 2.0)
+        if radius < 1e-9 or half < 1e-9:
+            return False
+        arms, room = [], size - radius
+        for port in self.ports(bend.GlobalId):
+            other = self.connected(port)
+            owner = self.owner_of(other) if other is not None else None
+            if owner is None or self.kind_of(owner.GlobalId) not in FITTING:
+                return False
+            ends = self.ports(owner.GlobalId)
+            at_end = len(ends) == 2 and ends[1] == other
+            start, end, _z = self.segment_params(owner.GlobalId)
+            length = float(np.linalg.norm(end - start))
+            far = self.connected(ends[0 if at_end else 1]) if len(ends) == 2 else None
+            beyond = self.owner_of(far) if far is not None else None
+            shared = beyond is not None and self.kind_of(beyond.GlobalId) == "fitting"      # (left some for that one)
+            room = min(room, (length - MIN_PIECE) / (2.0 if shared else 1.0) / half)
+            arms.append((port, owner, at_end, length, _unit(end - start)))
+        wider = radius + room
+        if len(arms) != 2 or size / 2.0 >= wider * 0.98:
+            return False
+        back = room * half                                  # how much shorter each pipe is
+        frames = [self._placement_si(port) for port, *_rest in arms]
+        for (_port, owner, at_end, length, way), frame in zip(arms, frames):
+            away = way if at_end else -way                  # (towards the corner)
+            frame[:3, 3] = frame[:3, 3] - away * back
+            if not at_end:
+                m = self._placement_si(owner)
+                m[:3, 3] += way * back
+                self._place(owner, m)
+            self._set_length(owner.GlobalId, length - back)
+            touched.append(owner.GlobalId)
+        place = self._placement_si(bend)
+        first = next(k for k, (port, *_rest) in enumerate(arms) if port.Name == "1")
+        place[:3, 3] = frames[first][:3, 3]                 # (its body starts at its first end)
+        self._place(bend, place)
+        for (port, *_rest), frame in zip(arms, frames):
+            self._place(port, frame)
+        there = centre * wider / radius
+        solid.Axis = self.file.createIfcAxis1Placement(
+            self.file.createIfcCartesianPoint(tuple(float(v) for v in there)), solid.Axis.Axis)
+        qto = FITTING[self.kind_of(arms[0][1].GlobalId)][2]
+        if qto:
+            self._set_qto(bend, qto, {"Length": wider * float(solid.Angle) * u,
+                                      "GrossCrossSectionArea": math.pi * (size / 2.0) ** 2})
+        return True
+
+    def refit_fitting(self, guid, lang="pt", touched=None):
         """(0.634) A fitting's body given the sections its segments have NOW (a pipe sized again, or given another
         type): a bend that of the larger of its two pipes, a tee's main piece that of the larger of the main's two and
         its stub the branch's, a reducer's two ends each its pipe's — and its type the one of that pipe's («Curva —
-        Tubo multicamada Ø16»). Its place, its ends and its connections stay. A bend whose curve is too tight for a
-        larger pipe is left as it is. Returns True when it changed."""
+        Tubo multicamada Ø16»). Its place, its ends and its connections stay — but for a bend whose curve is too tight
+        for a larger pipe (0.724: it is given a wider one, its pipes a little shorter: added to `touched`; left as it is
+        when they have no room). Returns True when it changed."""
         fitting = self.by_guid(guid)
         if fitting is None or not fitting.Representation:
             return False
@@ -537,7 +593,10 @@ class ServicesMixin:
         lead = larger("1", "2")
         if predefined == "BEND" and len(items) == 1 and items[0].is_a("IfcRevolvedAreaSolid") and lead is not None:
             centre = np.array(items[0].Axis.Location.Coordinates, dtype=float) * self.unit_scale
-            if max(self._size(lead)) / 2.0 >= float(np.linalg.norm(centre)) * 0.98:
+            size = max(self._size(lead))
+            if size / 2.0 >= float(np.linalg.norm(centre)) * 0.98 and not (
+                    self._profile(lead).is_a("IfcCircleProfileDef")
+                    and self._widen_bend(fitting, items[0], size, touched if touched is not None else [])):
                 return False                                # (its curve too tight for this pipe)
             wanted = [(items[0], "SweptArea", lead)]
         elif predefined == "JUNCTION" and len(items) == 2 and lead is not None:

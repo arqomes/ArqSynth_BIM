@@ -214,6 +214,14 @@ class Context(unittest.TestCase):
         self.assertEqual(cx.missing(found, asked=("power",)), ["power", "marine"])      # (no water: none of its data)
         self.assertEqual(cx.consequences(found), [])
 
+    def test_the_rain_is_only_asked_for_when_it_is_needed(self):
+        found = cx.clean({})
+        self.assertNotIn("rain", cx.missing(found))                                     # (no gutter: not asked)
+        self.assertEqual(cx.missing(found, None, ("rain",))[0], "rain")
+        self.assertNotIn("rain", cx.missing(found, None, ("rain",), rain=True))         # (known by its region)
+        self.assertNotIn("rain", cx.missing(cx.clean({"rain": 180}), None, ("rain",)))
+        self.assertEqual([cx.clean({"rain": v})["rain"] for v in (180, "x", 3, 5000, -1)], [180.0, 0.0, 0.0, 0.0, 0.0])
+
     def test_what_cannot_be_is_not_kept(self):
         self.assertEqual(cx.clean({"water": "river", "occupants": "many", "marine": "yes"}),
                          dict(cx.DEFAULTS, marine="yes"))
