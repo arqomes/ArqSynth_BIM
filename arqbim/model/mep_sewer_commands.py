@@ -34,9 +34,10 @@ def _rooms(doc, guids):
 
 
 def top_line(doc, net, k, one, street):
-    """«Prumada 1 (WC, Cozinha), 156 l/min: abre a 8,1 m, 2 m acima do terraço»."""
+    """«Prumada D1 (WC, Cozinha), 156 l/min: abre a 8,1 m, 2 m acima do terraço»: called as on the drawings (0.732)."""
+    from .mep_drawings import stack_names
     rooms = _rooms(doc, net["pipes"][one.stack]["fixtures"])
-    head = t("mep.out.stack", n=k + 1, rooms=", ".join(rooms[:4]) + (", …" if len(rooms) > 4 else "") if rooms else _names(doc, [one.stack]),
+    head = t("mep.out.stack", n=stack_names(doc).get(one.stack) or k + 1, rooms=", ".join(rooms[:4]) + (", …" if len(rooms) > 4 else "") if rooms else _names(doc, [one.stack]),
              flow=_n(one.flow, 0))
     z, asked = one.open_z, one.asked
     words = {"z": _n(z - street) if z is not None else "", "asked": _n(asked - street) if asked is not None else "",
@@ -83,13 +84,23 @@ def destination_lines(doc):
     return [t("mep.out.to." + (mep.settings(doc)["sewer"] or "open"))]
 
 
-def laid_lines(found, spots, faults, made=None):
+def laid_names(doc, found, made):
+    """What each stack of a layout is told by: its name on the drawings once it is in the model, till then its place in the layout."""
+    names = {}
+    if made:
+        from .mep_drawings import DRAINS, read
+        names = {k: c.name for c in read(doc).columns if c.name and c.set == DRAINS
+                 for k, s in enumerate(found.layout.stacks) if math.dist(c.at, s.at) < 0.05}
+    return [names.get(k) or str(k + 1) for k in range(len(found.layout.stacks))]
+
+
+def laid_lines(found, spots, faults, names, made=None):
     """The words of a layout (mep_water.Plan): where its stacks open, its chambers, the pipe to the public network. made: how many
     chambers were put now; None: nothing was."""
     out, street = [], found.read.cover.street
     groups = {}
     for k in range(len(found.layout.stacks)):
-        groups.setdefault(mw.stack_top(found, k), []).append(str(k + 1))
+        groups.setdefault(mw.stack_top(found, k), []).append(names[k])
     for (z, why), these in groups.items():
         out.append(t("mep.out.opens" if len(groups) > 1 or len(found.layout.stacks) == 1 else "mep.out.opens_all", n=", ".join(these),
                      z=_n(z - street), why=why_words(why)))

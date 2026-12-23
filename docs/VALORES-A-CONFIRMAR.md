@@ -737,3 +737,21 @@ confirmar pelo dono e pelo técnico responsável.
 | Duas caixas numa só | centros a menos de · paredes a menos de | 80 cm · 20 cm |
 | Escolha do traçado | cada caixa · cada metro acima de 1,25 m de lado, e cada caixa sem lugar | 2 m · 12 m de tubo |
 | Afastamento ao poço de um elevador | tubos enterrados | 30 cm |
+
+## 26. AutoMEP — desenhos das redes (`arqbim/core/mep/drawn.py`, `arqbim/model/mep_drawings.py`)
+
+As linhas e as letras partem dos anexos II e XIII do DR 23/95; o resto são regras do programa. Mudam-se em «Aspeto das redes no papel» as que
+têm asterisco.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Espessura da linha* | até Ø16 · Ø25 · Ø50 · Ø75 · Ø110 · mais | 0,25 · 0,35 · 0,45 · 0,60 · 0,80 · 1,00 mm |
+| Linhas finas · grossas* | sobre as habituais | × 0,7 · × 1,4 |
+| Letras | diâmetros e aparelhos · prumadas, caixas e circuitos | 2,2 · 2,4 mm |
+| Letras das prumadas* | água fria · água quente · residuais · ventilação · pluviais | AF · AQ · D · V · P |
+| Tipo de linha* | água fria, residuais · água quente, pluviais · ventilação | contínua · traço e ponto · tracejada |
+| A mesma prumada | tubos a prumo a menos de, em planta | 3 cm |
+| Prumada com nome | comprimento mínimo, se não atravessar um piso | 1,80 m |
+| O mesmo diâmetro escrito outra vez | distância mínima no papel, em troços seguidos | 45 mm |
+| Escala | a primeira que couber | 1:100 · 1:200 · 1:500 |
+| Largura do esquema vertical | mais do que isto, as redes continuam por baixo | 360 mm |

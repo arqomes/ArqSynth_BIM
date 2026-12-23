@@ -502,23 +502,34 @@ def _start(doc, net, node):
     return min(range(len(node.ports)), key=lambda j: math.dist(node.ports[j].at, at))
 
 
+def starts(doc, nodes):
+    """[(a network worked out, (its first pipe, the port its water comes in by — goes out by, a drain's —), or None: it could not be
+    followed)]. nodes: mep.graph's."""
+    out = []
+    for net in water_calc.networks(doc) + drain_calc.networks(doc):
+        start = None
+        if not net["why"]:
+            drains = "outlet" in net
+            guid = net["outlet"][0] if drains else net["entry"][0]
+            if drains:
+                free = [j for j, p in enumerate(nodes[guid].ports) if not p.to]
+                start = guid, min(free, key=lambda j: nodes[guid].ports[j].at[2]) if free else 0
+            else:
+                start = guid, _start(doc, net, nodes[guid])
+        out.append((net, start))
+    return out
+
+
 def _runs(doc, center):
     """({pipe: (from, to)} the way the water goes in every network that could be followed, how many could not)."""
     nodes, out, left = center.read.nodes, {}, 0
-    for net in water_calc.networks(doc) + drain_calc.networks(doc):
-        if net["why"]:
+    for net, start in starts(doc, nodes):
+        if start is None:
             left += 1
             continue
-        drains = "outlet" in net
-        guid = net["outlet"][0] if drains else net["entry"][0]
-        if drains:
-            free = [j for j, p in enumerate(nodes[guid].ports) if not p.to]
-            start = min(free, key=lambda j: nodes[guid].ports[j].at[2]) if free else 0
-        else:
-            start = _start(doc, net, nodes[guid])
-        for g, near in gr.ways(nodes, (guid, start)):
+        for g, near in gr.ways(nodes, start):
             a, b = nodes[g].ports[near].at, nodes[g].ports[1 - near].at
-            out[g] = (b, a) if drains else (a, b)
+            out[g] = (b, a) if "outlet" in net else (a, b)
     return out, left
 
 

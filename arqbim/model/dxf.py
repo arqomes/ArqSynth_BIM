@@ -97,17 +97,29 @@ class _Writer:
             pairs += [(10 + k, float(p[0])), (20 + k, float(p[1])), (30 + k, 0.0)]
         self._put(*pairs)
 
-    def document(self, layers=None):
-        """The DXF text; layers: {name: colour} (the drawings' LAYERS by default)."""
-        layers = LAYERS if layers is None else layers
+    def document(self, layers=None, dashes=None):
+        """The DXF text; layers: {name: colour} (the drawings' LAYERS by default). (0.732) dashes: {layer: (its line type's name,
+        [its dashes and gaps, m])}, the layers whose lines are not continuous."""
+        layers, dashes = LAYERS if layers is None else layers, dashes or {}
         lo = self.lo if np.all(np.isfinite(self.lo)) else np.zeros(2)
         hi = self.hi if np.all(np.isfinite(self.hi)) else np.zeros(2)
         head = ["0\nSECTION", "2\nHEADER", "9\n$ACADVER", "1\nAC1009",
                 "9\n$EXTMIN", "10\n{:.6f}".format(lo[0]), "20\n{:.6f}".format(lo[1]), "30\n0.0",
                 "9\n$EXTMAX", "10\n{:.6f}".format(hi[0]), "20\n{:.6f}".format(hi[1]), "30\n0.0",
-                "0\nENDSEC", "0\nSECTION", "2\nTABLES", "0\nTABLE", "2\nLAYER", "70\n{}".format(len(layers))]
+                "0\nENDSEC", "0\nSECTION", "2\nTABLES"]
+        types = {name: parts for name, parts in dashes.values()}
+        if types:
+            head += ["0\nTABLE", "2\nLTYPE", "70\n{}".format(len(types) + 1), "0\nLTYPE", "2\nCONTINUOUS", "70\n64",
+                     "3\nSolid line", "72\n65", "73\n0", "40\n0.0"]
+            for name, parts in types.items():
+                head += ["0\nLTYPE", "2\n{}".format(name), "70\n64", "3\n{}".format(name), "72\n65", "73\n{}".format(len(parts)),
+                         "40\n{:.6f}".format(sum(parts))]
+                head += ["49\n{:.6f}".format(-x if k % 2 else x) for k, x in enumerate(parts)]
+            head += ["0\nENDTAB"]
+        head += ["0\nTABLE", "2\nLAYER", "70\n{}".format(len(layers))]
         for name, colour in layers.items():
-            head += ["0\nLAYER", "2\n{}".format(name), "70\n0", "62\n{}".format(colour), "6\nCONTINUOUS"]
+            kind = dashes[name][0] if name in dashes else "CONTINUOUS"
+            head += ["0\nLAYER", "2\n{}".format(name), "70\n0", "62\n{}".format(colour), "6\n{}".format(kind)]
         head += ["0\nENDTAB", "0\nENDSEC", "0\nSECTION", "2\nENTITIES"]
         return "\n".join(head + self.rows + ["0\nENDSEC", "0\nEOF"]) + "\n"
 
@@ -215,6 +227,43 @@ def _marks(w, drawing, mm, gstyle=None):
                     w.text("MARCAS", base, size * mm, text, right=side == "right")
 
 
+def _network(w, drawing, mm):
+    """(0.732) An installation's drawing (core/mep/drawn), each network on a layer of its own. ({layer: colour}, {layer: (line type,
+    its dashes, m)}) of its own."""
+    from ..core.mep import drawn
+    layers, dashes = {}, {}
+    for style in drawing.net.styles.values():
+        layers[style.layer] = drawn.cad_colour(style.colour)
+        parts = drawn.DASHES[style.dash]
+        if parts:
+            dashes[style.layer] = ("REDE_" + style.dash.upper(), [p * mm for p in parts])
+    for laid in drawn.on_paper(drawing.net, drawing.net_place, mm):
+        for points, colour, _pen, dash, layer, closed in laid.strokes:
+            if layer not in layers:
+                layers[layer] = drawn.cad_colour(colour)
+            # (a sign, a leader: whole lines, on the layer of its network's words)
+            plain = layer if dash or layer not in dashes else layer + "_SINAIS"
+            layers.setdefault(plain, layers[layer])
+            if len(points) == 2 and not closed:
+                w.line(plain, *points)
+            else:
+                w.polyline(plain, points, closed)
+        for points, colour, layer in laid.fills:
+            layers.setdefault(layer, drawn.cad_colour(colour))
+            plain = layer if layer not in dashes else layer + "_SINAIS"
+            layers.setdefault(plain, layers[layer])
+            for k in range(1, len(points) - 1):
+                w.solid(plain, (points[0], points[k], points[k + 1]))
+        for word in laid.words:
+            layers.setdefault(word.layer, drawn.cad_colour(word.colour))
+            plain = word.layer if word.layer not in dashes else word.layer + "_SINAIS"
+            layers.setdefault(plain, layers[word.layer])
+            left = word.align == "left"
+            at = np.asarray(word.at, dtype=float) - ((0.0, word.size * CAP / 2.0 * mm) if left else (0.0, 0.0))
+            w.text(plain, at, word.size * CAP * mm, word.text, word.angle, centred=not left)
+    return layers, dashes
+
+
 def write(path, drawing, scale=100):
     """The drawing to a DXF file at `path` (metres). scale: the N of 1:N its texts and marks are sized for.
     Returns how many entities."""
@@ -310,6 +359,7 @@ def write(path, drawing, scale=100):
             w.text("TEXTOS", at, float(size) * mm, text, angle=float(item[8]) if len(item) > 8 and item[8] else 0.0)
     _dimensions(w, drawing, mm)
     _marks(w, drawing, mm, gstyle)
+    layers, dashes = _network(w, drawing, mm) if getattr(drawing, "net", None) is not None else ({}, {})        # (0.732)
     with open(path, "w", encoding="cp1252", errors="replace", newline="\r\n") as f:
-        f.write(w.document())
+        f.write(w.document({**LAYERS, **layers} if layers else None, dashes))
     return len([r for r in w.rows if r.startswith("0\n") and r not in ("0\nVERTEX", "0\nSEQEND")])

@@ -257,6 +257,17 @@ class ServicesMixin:
         self._set_profile_body(element, self._profile(element), float(length), qto)
         self.update_segment_ports(guid)
 
+    def turn_segment(self, guid):
+        """(0.732) A segment that starts from its other end: where it lies, what its ends are joined to and which way the
+        flow goes through them stay as they were."""
+        element, ports = self.by_guid(guid), self.ports(guid)
+        start, end, _z = self.segment_params(guid)
+        x = self._across(guid)
+        self._place(element, classify.segment_placement(end, start, x)[0])
+        x = self._across(guid)
+        for port, at in zip(ports, (start, end)):
+            self._place(port, self._port_frame(at, start - end, x))
+
     def _segment_like(self, model, start, end, lang):
         """A new segment of the same type, storey and kind as `model`, from start to end (3D), with its ports."""
         f, e = self.file, self.by_guid(model)

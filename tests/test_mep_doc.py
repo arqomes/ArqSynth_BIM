@@ -24,7 +24,7 @@ from arqbim.model.document import Document  # noqa: E402
 KEYS = ("configurar_instalacoes", "analisar_necessidades", "gerar_aguas_esgotos", "comparar_redes",
         "esgotos_rua", "reservatorio_bomba", "atualizar_instalacoes", "pre_dimensionar", "estado_redes",
         "trancar_redes", "destrancar_redes", "tirar_redes", "gerar_eletricidade", "estado_eletricidade", "trancar_pontos",
-        "destrancar_pontos", "tirar_eletricidade", "verificar_conectividade", "verificar_incompatibilidades")
+        "destrancar_pontos", "tirar_eletricidade", "verificar_conectividade", "verificar_incompatibilidades", "folhas_redes", "aspeto_redes")
 SELECTED = ("trancar_redes", "destrancar_redes", "trancar_pontos", "destrancar_pontos")
 
 

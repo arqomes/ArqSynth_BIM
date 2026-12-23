@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.732.0 — 2026-12-23
+
+- **AutoMEP: as redes em folhas.** A automação nova «Folhas das redes» desenha as instalações do projeto e arruma-as em folhas com carimbo,
+  num só passo de desfazer.
+  - **Uma planta de cada rede em cada piso:** água fria, água quente, águas residuais com a ventilação, pluviais, tomadas, iluminação e
+    circuitos. Trazem os diâmetros, as pendentes, os nomes das prumadas, as caixas de visita e a legenda. A cobertura tem planta
+    própria quando lá há um reservatório ou tubos de água.
+  - **Esquema vertical** da água fria, da água quente e das águas residuais, piso a piso.
+  - **Isometria** das mesmas redes, com os comprimentos à escala ao longo dos três eixos.
+  - **Quadros de cálculo** das redes já calculadas e o esquema unifilar, também em folhas.
+  - A escala e o papel são escolhidos pelo que cabe, ou por si. O que já está numa folha não se repete.
+- **Os desenhos seguem o modelo.** Se um tubo muda, a planta, o esquema e a isometria mudam com ele. O que deixou de existir sai das
+  folhas quando voltar a correr a automação. Uma folha a que deu outro nome, ou a que juntou alguma coisa, fica como a deixou.
+- **«Aspeto das redes no papel»** muda a cor, o tipo de linha e as letras das prumadas de cada rede, a espessura das linhas, ou põe tudo a
+  preto.
+- **Os desenhos dizem o que falta:** em que estado está o cálculo, uma entrada de água por confirmar, caleiras sem tubo de queda, palavras que
+  não couberam nessa escala.
+- **No Navegador**, os desenhos das redes têm grupo próprio. O duplo clique abre a folha onde estão, também nos pormenores.
+- **Corrigido:** a água quente deixava uma ponta tapada junto ao termoacumulador, e a entrada de água de um prédio ficava registada no piso
+  de cima. As redes que já tem ficam certas ao gerar ou atualizar.
+- **Um quadro mais alto do que a folha** continua em colunas ao lado, em vez de sair do papel. Vale para todos os quadros. O esquema unifilar
+  com muitos quadros põe-nos lado a lado.
+- As prumadas têm o mesmo nome nos desenhos e nos relatórios: «Prumada D1».
+- Ainda não se fazem: cortes técnicos e pormenores das instalações, plantas de telecomunicações e de climatização, e orçamento.
+
 ## 0.731.0 — 2026-12-23
 
 - **AutoMEP: os esgotos até à rua.** A automação nova «Esgotos até à rua» leva os esgotos das louças ao ponto de ligação, num só passo de

@@ -149,6 +149,7 @@ def _load():
     from . import mep_electric_commands, mep_center  # noqa: F401  (0.725: …its electricity and lighting)
     from . import mep_update_commands  # noqa: F401  (0.728: …what changed, and only that)
     from . import mep_options_commands  # noqa: F401  (0.729: …the networks' alternatives)
+    from . import mep_sheets_commands  # noqa: F401  (0.732: …their drawings on sheets)
 
 
 # ---------------------------------------------------------------- parameters

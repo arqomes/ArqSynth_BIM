@@ -45,6 +45,7 @@ Nada é dado por concluído só porque o botão existe ou porque o desenho parec
 | §36 Incêndio | Equipamentos propostos e ficha | `model/fire_equipment.py` | Ligação futura |
 | §41–42 Colisões | Instalações × estrutura, × instalações, × paredes, com estado e relatório | `model/clashes.py` | «Verificar incompatibilidades» classifica o que ele encontra |
 | §44 Quantidades | Tabelas de águas, esgotos, circuitos; memória descritiva das redes | `model/schedules.py`, `model/networks_report.py` | Idem |
+| §50 Folhas e desenhos | Folhas com vistas, escalas e carimbo; plantas, quadros e esquema unifilar; saída em PDF, DXF, SVG e PNG | `model/sheets.py`, `model/drawings.py`, `ui/pdf.py`, `model/dxf.py`, `model/unifilar.py` | Os desenhos das redes são mais três tipos de vista; não há outro motor de folhas (passo 10) |
 | §8 Equipamentos | O AutoFurnishing põe louças, bancadas e aparelhos já com as ligações | `core/furnish` | É daí que vêm as necessidades |
 
 **Falta de raiz:** o grafo comum das redes, a leitura das necessidades do edifício, as prumadas entre pisos, o
@@ -72,6 +73,7 @@ bombagem, reservatórios, solar.
 | `WaterStorageEngine` (nome nosso; o pedido §16 chama-lhe assistente) | `core/mep/storage.py`, `core/mep/supply.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `PumpingEngine` | `core/mep/pumping.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `SanitaryVentilationEngine` | `core/mep/vents.py`, `core/mep/sewer.py`, `model/mep_sewer.py` | **Testada (0.731)**: verifica tudo, mas só gera a ventilação primária |
+| Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
@@ -616,6 +618,68 @@ ligado.
 246.º a 250.º e 261.º), ramal de ligação (146.º a 152.º), ramais (214.º e 217.º, Anexo XVI) e coluna de ventilação (Anexo XXI). Fora de
 Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde, e nenhuma é assumida.
 
+## 7-I. Plantas por rede, esquemas verticais, isometrias e folhas (0.732)
+
+**Módulos.** `core/mep/drawn.py` (o desenho no papel: linhas, sinais, palavras com lugar, legenda) e `core/mep/scheme.py` (a disposição do
+esquema vertical), puros e sem IFC; `model/mep_drawings.py` (a leitura das redes e as plantas), `model/mep_schemes.py` (esquemas e
+isometrias), `model/mep_sheets.py` e `model/mep_sheets_commands.py` (`doc.mep.sheets`, `doc.mep.look`).
+
+**Nada fica guardado além do nome, da escala e do lugar na folha.** Cada desenho é feito do modelo de cada vez que se vê ou se imprime. Se um
+diâmetro muda, a planta, o esquema e a isometria mudam com ele. Com a folha aberta, «Atualizar desenhos» mostra a mudança.
+
+**O que se desenha de cada rede**
+
+| Rede | Planta de cada piso | Esquema vertical | Isometria |
+|---|---|---|---|
+| Água fria, água quente | sim, e da cobertura plana se lá houver reservatório ou tubos | sim | sim |
+| Águas residuais (com a ventilação) | sim, com as caixas de visita no piso mais baixo | sim | sim |
+| Ventilação, à parte | só se for pedida | na das águas residuais | na das águas residuais |
+| Águas pluviais | caleiras e tubos de queda; diz as caleiras sem tubo de queda | não: os tubos de queda não estão ligados a uma rede | não |
+| Tomadas, iluminação, circuitos | sim | o esquema unifilar, que já existia | — |
+
+**De onde vem cada coisa.** Diâmetros, pendentes e caudais são os do cálculo (§7-B); as alturas de abertura ao ar são as da §7-H. O desenho não
+calcula nada. Uma rede sem cálculo é desenhada, e a nota por baixo da legenda diz em que estado está. Todos os desenhos dizem que são uma
+proposta conceptual.
+
+**Entrada de água por confirmar.** Se ninguém disse por onde a água entra, o programa segue a rede a partir de uma ponta livre e escreve
+«Entrada de água, por confirmar».
+
+**Regras do desenho no papel** (valores em VALORES §26)
+
+| | |
+|---|---|
+| Dados de entrada | Redes, diâmetros, pendentes, caudais, aparelhos, prumadas, caixas, compartimentos, escala |
+| Lugar das palavras | O diâmetro vai ao longo do tubo e lê-se de baixo ou da direita. A etiqueta de uma prumada procura lugar livre à volta, primeiro longe dos tubos e das paredes. Duas palavras nunca ficam uma sobre a outra |
+| Sem lugar | A palavra não é escrita e a legenda diz quantas faltam: numa escala maior cabem |
+| Prumadas | Tubos a prumo a menos de 3 cm em planta são a mesma. Têm nome as que atravessam um piso. O nome é o mesmo na planta, no esquema, no estado da saída e na memória («Prumada D1») |
+| Esquema vertical | Os pisos são faixas. Cada ramal tem a sua linha e cada aparelho aparece uma vez, no seu piso. Nenhuma linha fica sobre outra |
+| Isometria | Eixos a 30°; os comprimentos medem-se à escala ao longo dos três eixos; um tubo que passa atrás de outro é interrompido |
+| Unidades | mm (diâmetros), % (pendentes), l/s ou l/min (caudais), m (cotas) |
+| Limitações | O esquema não tem escala. Não há símbolos de válvulas, sifões ou bocas de limpeza, porque não estão no modelo |
+
+**Símbolos.** As linhas e as letras seguem os anexos II e XIII do DR 23/95. Fora de Portugal são um ponto de partida. As cores são do programa.
+
+**Folhas.** Uma folha para as plantas de cada rede e outra para o esquema e a isometria, os quadros de cálculo do que já foi calculado e o
+esquema unifilar. A escala é 1:100, ou a que couber (1:200, 1:500), e o papel é o mais pequeno que serve, de A3 a A0. O que já está numa
+folha não volta a ser posto noutra. O que deixou de existir sai, e a folha vazia também. Uma folha que o arquitecto mudou de nome, ou a que
+juntou alguma coisa, não é refeita.
+
+**Aspeto.** Tinta (cores ou só preto) e espessura das linhas, para todas. De cada rede, a cor, o tipo de linha e as letras das prumadas. Fica
+no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as mesmas letras.
+
+**Corrigido pelo caminho** (vale para todo o programa)
+
+- A água quente já não deixa uma ponta tapada junto ao aparelho que a produz.
+- O tubo de entrada de um prédio, por baixo do terreno, ficava registado no piso de cima. As redes que já existem ficam certas ao serem
+  geradas ou actualizadas.
+- Um quadro mais alto do que a folha continua em colunas ao lado, em vez de sair do papel.
+- O esquema unifilar de muitos quadros põe-nos lado a lado.
+- No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
+
+**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; telecomunicações e climatização (passo 11); orçamento (depende de
+preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
+circuitos já existiam (§2) e continuam onde estavam.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -638,7 +702,9 @@ Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde
 | Comparar alternativas das redes (0.729) | `doc.mep.alternatives` (só leitura), com janela própria; `.keep` e `.forget`; «Prioridade» em «Gerar águas e esgotos» | **Testada (0.729)** |
 | Reservatório e bomba (0.730) | `doc.mep.supply.options` ou `doc.mep.supply.place` seguido de `doc.mep.water.generate`, `doc.mep.size` e `doc.mep.supply.state` (com ensaio); `doc.mep.supply.data` nas Propriedades | **Testada (0.730)** |
 | Esgotos até à rua (0.731) | `doc.mep.configure`, `doc.mep.water.generate`, `doc.mep.sewer.chambers` (só com «Incluir os meus tubos»), `doc.mep.size` e `doc.mep.sewer.state` (com ensaio); `doc.mep.sewer.chamber` nas Propriedades | **Testada (0.731)** |
-| Os outros comandos do pedido §4 | — | Passos 10 em diante |
+| Folhas das redes (0.732) | `doc.mep.sheets` (com ensaio) | **Testada (0.732)** |
+| Aspeto das redes no papel (0.732) | `doc.mep.look` (com ensaio) | **Testada (0.732)** |
+| Os outros comandos do pedido §4 | — | Passo 11 |
 
 ## 9. Os passos
 
@@ -653,10 +719,10 @@ Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde
 | ~~7~~ | 0.729 (feito) | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos, pressão, espera); custo por avaliar enquanto o projecto não tiver preços; Sustentabilidade com os passos 8 e 11 | §5, §45, §46 |
 | ~~8~~ | 0.730 (feito) | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
 | ~~9~~ | 0.731 (feito) | Ventilação sanitária, caixas de visita, colector até à rua; coluna de ventilação verificada mas não desenhada | §21, §22 |
-| 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
+| ~~10~~ | 0.732 (feito) | Plantas por rede, esquemas verticais e isometrias em folhas; cor, linha e letras de cada rede. Ficam por fazer os cortes técnicos, os pormenores e o orçamento | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.731)
+## 10. Limitações conhecidas (0.732)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -669,7 +735,8 @@ Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde
   incompatibilidades». No prédio de ensaio aconteceu num ponto, com pressão a menos e tubos de Ø63.
 - As caleiras são verificadas, não mudadas: a sua medida e os tubos de queda são do arquitecto.
 - Só as louças que estão num ambiente entram na rede; as outras são ditas.
-- Fica uma ponta tapada por fazer junto ao aparelho que produz a água quente. A do topo de cada prumada é a ventilação e fica aberta.
+- O topo de cada prumada de esgoto é a ventilação e fica aberto. (A ponta tapada que ficava junto ao aparelho que produz a água quente
+  acabou na 0.732; nas redes já feitas desaparece ao gerar ou actualizar.)
 - As sapatas isoladas são contornadas pelos coletores; as contínuas (vigas de fundação) não: «Verificar
   incompatibilidades» diz a passagem.
 - Sem retorno de água quente, sem válvulas de seccionamento.
@@ -733,8 +800,14 @@ Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde
 - A pressão do ar nas prumadas e a protecção dos sifões não são calculadas; aplicam-se as distâncias e os diâmetros do regulamento.
 - Decidir o traçado dos esgotos, agora com as caixas, demora até 2 s nos edifícios de ensaio.
 - Redes geradas antes da 0.731 ficam como estão até serem geradas ou actualizadas: até lá aparecem sem caixas.
-- Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas (passo 10).
+- Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas.
 - Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
+- **Desenhos das redes:** a 1:100, numa casa de banho pequena, uma ou outra palavra pode não ter lugar (medido em quatro edifícios: no
+  máximo 4 numa isometria de uma moradia com 21 louças). A legenda diz quantas; a 1:50 cabem.
+- Os desenhos das redes só se vêem em folhas. Não são vistas onde se possa desenhar ou cotar por cima.
+- A cobertura só tem planta própria quando é plana e tem tubos de água ou um reservatório.
+- Fazer as folhas demora 1 a 4 s nos edifícios de ensaio. Mudar a cor com uma folha aberta volta a desenhá-la, em cerca de 1,5 s.
+- Os ficheiros DXF, SVG e PDF foram gerados e lidos nos testes, mas não foram abertos noutro programa.
 
 ## 11. Decisões a confirmar com o dono
 
@@ -800,3 +873,13 @@ Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde
 | A96 | A coluna de ventilação é pedida e calculada, mas não desenhada | Só é obrigatória acima de 35 m e 700 l/min, raro em moradias e em prédios baixos |
 | A97 | O ramal de ligação tem 125 mm no mínimo | DR 23/95, art. 146.º a 152.º; a entidade gestora pode pedir mais |
 | A98 | Uma caixa mudada à mão fica como está, mesmo pequena demais, e é dito | O que o arquitecto decidiu fica |
+| A99 | A ventilação sai na planta das águas residuais; à parte só se for pedida | São os mesmos tubos; menos folhas |
+| A100 | O nome de uma prumada é o do desenho («D1», «AF2») em todo o lado, também nos relatórios | Uma prumada com dois nomes engana na obra |
+| A101 | Só têm nome as prumadas que atravessam um piso, ou com mais de 1,80 m e mais do que um aparelho | A descida a um lavatório não é uma prumada |
+| A102 | Quando uma palavra não cabe, não é escrita e a legenda diz quantas faltam | Melhor do que letras umas sobre as outras; uma escala maior resolve |
+| A103 | Plantas a 1:100 em A3 se couberem; se não, papel maior, e só depois escala menor | É a escala de uma especialidade; muda-se no painel |
+| A104 | Uma folha das redes que o arquitecto mudou de nome, ou a que juntou alguma coisa, já não é refeita | O trabalho dele fica |
+| A105 | Sem se dizer por onde a água entra, os desenhos dizem «por confirmar» | O pedido: distinguir o que é confirmado do que é suposto |
+| A106 | As letras são AF, AQ, D, V e P; as das prumadas de esgoto e as linhas são as do DR 23/95 | Conhecidas em Portugal; mudam-se em «Aspeto das redes no papel» |
+| A107 | «Repor o habitual» ligado manda no resto do quadro | Se não, repunha e voltava a pôr o que estava escolhido antes |
+| A108 | Os desenhos das redes têm grupo próprio no Navegador, «Desenhos das redes» | Não são pormenores construtivos |

@@ -93,12 +93,13 @@ def _summary(doc, found, made=None, studied=None, put=None):
         return "" if r is None else "{} ({})".format(r.name or "?", name) if name else r.name or "?"
     fixtures = sum(1 for r in read.rooms for f in r.fixtures if f.systems)
     lines, wanted = [], mw.WHAT[found.what]
+    called = mep_sewer_commands.laid_names(doc, found, made is not None)      # (0.732)
     lengths = _lengths(found)
     if layout.runs or layout.stacks:
         lines += _choice_lines(doc, found, studied)
         lines.append(t("mep.water.laid"))
         for k, stack in enumerate(layout.stacks if "drains" in wanted else ()):
-            lines.append("  " + t("mep.water.stack", n=k + 1, system=_system(stack.system).lower(),
+            lines.append("  " + t("mep.water.stack", n=called[k], system=_system(stack.system).lower(),
                                   rooms=", ".join(room(g) for g in stack.rooms)))
             if stack.through:
                 lines.append("    " + t("mep.water.through", rooms=", ".join(room(g) for g in stack.through)))
@@ -113,7 +114,7 @@ def _summary(doc, found, made=None, studied=None, put=None):
                        slope=_n(100.0 * pl.SLOPE, 0), z=_n(read.levels[0].z - layout.discharge_z, 2)))
     if layout.stacks and "drains" in wanted:            # (0.731)
         spots, faults = mep_sewer.laid(found)
-        lines += mep_sewer_commands.laid_lines(found, spots, faults if put is None else put.faults)
+        lines += mep_sewer_commands.laid_lines(found, spots, faults if put is None else put.faults, called)
     told = []
     for code, data in layout.notes:
         if code == "through":

@@ -2235,7 +2235,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 7~~ (0.729.0: prioridades de concepção e «Comparar alternativas das redes», lado a lado, com números medidos);
    ~~passo 8~~ (0.730.0: «Reservatório e bomba», com volume pela autonomia, peso para a estrutura e curva do fabricante);
    ~~passo 9~~ (0.731.0: «Esgotos até à rua», com prumadas à altura certa, caixas de visita e verificação da saída por gravidade);
-   10 e 11 no plano. Só «proposta conceptual»: o técnico responsável
+   ~~passo 10~~ (0.732.0: «Folhas das redes», com plantas por rede, esquemas verticais e isometrias, e «Aspeto das redes no papel»);
+   11 no plano. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo
 

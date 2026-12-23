@@ -35,6 +35,7 @@ GRID_INK = QtGui.QColor("#3a5a7a")   # the structural grid
 GRID_PEN = 0.18            # mm: its axes
 GRID_BUBBLE = 3.5          # mm on paper: the radius of an axis's bubble
 WHITE = QtGui.QColor("white")
+FADED, FADED_CUT = "#a6a6a6", "#dedede"      # (0.732) the building under an installation: its lines, what is cut
 # (a cut material's fill and hatch, and the pens: the project's graphic style, model/graphic_styles.py, 0.126;
 # CUT_PEN… above are its usual widths, kept for the symbols drawn at a fixed weight)
 RESOLUTION = 600           # dots per inch of the PDF's coordinates (the result is vector anyway)
@@ -64,8 +65,11 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         y = (cy - (p[..., 1] - mid[1]) * 1000.0 / scale) * dpmm
         return np.stack((x, y), axis=-1)
 
+    faded = getattr(drawing, "faded", False)           # (0.732) the ground an installation is drawn on
+    ink = FADED if faded else "black"
+
     def pen(mm):
-        p = QtGui.QPen(QtGui.QColor("black"), mm * dpmm)
+        p = QtGui.QPen(QtGui.QColor(ink), mm * dpmm)
         p.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
         p.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
         return p
@@ -129,6 +133,9 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
     own_cuts = getattr(drawing, "cut_patterns", None) or {}
     for kind, path in by_hatch.items():
         path = to_sheet.map(path)
+        if faded:                               # (0.732)
+            painter.fillPath(path, QtGui.QColor(FADED_CUT))
+            continue
         if kind in own_cuts:                    # (0.314) its material's own: white, its background, its foreground
             painter.fillPath(path, WHITE)
             background, foreground = own_cuts[kind]
@@ -150,7 +157,7 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
     if not seams.isEmpty():
         painter.setPen(pen(hatch_pen))
         painter.drawPath(to_sheet.map(seams))
-    painter.setPen(pen(cut_pen))
+    painter.setPen(pen(cut_pen * (0.5 if faded else 1.0)))
     painter.drawPath(to_sheet.map(outline))
     breaks = getattr(drawing, "breaks", None)       # (0.333) between elements unjoined by hand: as the outline
     if breaks is not None and len(breaks):
@@ -224,8 +231,11 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
         right, low = to_page(np.array((hi[0], lo[1]))), 6.0 * dpmm
         title, rows = drawing.finish_legend
         _colour_legend(painter, (right[0] + low, right[1]), dpmm, title, rows, width=LEGEND_W + 30.0)
+    under = 0.0                                       # (0.732) mm an installation's legend goes under the drawing's frame
+    if getattr(drawing, "net", None) is not None:
+        under = _network(painter, drawing, to_page, scale, dpmm)
     if label:
-        bottom = cy + (hi[1] - lo[1]) * 1000.0 / scale / 2
+        bottom = cy + (hi[1] - lo[1]) * 1000.0 / scale / 2 + under
         if getattr(drawing, "marks", None):           # (under the heads of the marks at its bottom, 0.121)
             from ..model.symbols import ELEVATION_OUT, HEAD
             bottom += ELEVATION_OUT + HEAD * 1.5
@@ -234,14 +244,97 @@ def paint_drawing(painter, drawing, scale, centre, dpmm, label=None):
               bold=True, align=QtCore.Qt.AlignmentFlag.AlignHCenter)                  # pictures has no scale)
 
 
-def paint_table(painter, table, centre, dpmm, label=None):
+def _network(painter, drawing, to_page, scale, dpmm):
+    """(0.732) An installation's lines, signs, words and legend (core/mep/drawn, laid out for this scale). Returns how many mm
+    its legend goes under the drawing's frame (drawn at a smaller scale than its own)."""
+    from ..core.mep import drawn
+    mm = scale / 1000.0
+    layers = drawn.on_paper(drawing.net, drawing.net_place, mm)
+    painter.save()
+    for laid in layers:
+        _laid(painter, laid, to_page, dpmm)
+    painter.restore()
+    return max(0.0, (drawing.frame[1] - drawing.net_place.low(drawing.net, mm)) / mm)
+
+
+def _laid(painter, laid, to_page, dpmm):
+    """(0.732) One core/mep/drawn.Laid."""
+    def pen(colour, mm, dash=None):
+        p = QtGui.QPen(QtGui.QColor(colour), mm * dpmm)
+        p.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+        p.setCapStyle(QtCore.Qt.PenCapStyle.FlatCap if dash else QtCore.Qt.PenCapStyle.RoundCap)
+        if dash:
+            p.setDashPattern([d / mm for d in dash])
+        return p
+    before = {}                                         # (what goes on just before a stroke: white under a word, round a line)
+    for k, points in laid.covers:
+        before.setdefault(k, []).append((points, None))
+    for k, points, width in laid.halos:
+        before.setdefault(k, []).append((points, width))
+
+    def whiten(k):
+        for points, width in before.get(k, ()):
+            if width is None:
+                painter.setPen(QtCore.Qt.PenStyle.NoPen)
+                painter.setBrush(WHITE)
+                painter.drawPolygon(_polygon(to_page(np.asarray(points, dtype=float))))
+            else:
+                p = pen("white", width)
+                p.setCapStyle(QtCore.Qt.PenCapStyle.FlatCap)
+                painter.setPen(p)
+                painter.drawPolyline(_polygon(to_page(np.asarray(points, dtype=float))))
+    for k, (points, colour, width, dash, _layer, closed) in enumerate(laid.strokes):
+        whiten(k)
+        painter.setPen(pen(colour, width, dash))
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        shape = _polygon(to_page(np.asarray(points, dtype=float)))
+        painter.drawPolygon(shape) if closed else painter.drawPolyline(shape)
+    whiten(len(laid.strokes))
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    for points, colour, _layer in laid.fills:
+        painter.setBrush(QtGui.QColor(colour))
+        painter.drawPolygon(_polygon(to_page(np.asarray(points, dtype=float))))
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    for word in laid.words:
+        x, y = to_page(np.asarray(word.at, dtype=float))
+        painter.save()
+        painter.translate(float(x), float(y))
+        painter.rotate(-word.angle)
+        left = word.align == "left"
+        _text(painter, dpmm, 0.0 if left else -200.0, -word.size, 400.0, 2.0 * word.size, word.text, word.size / 0.3528, bold=word.bold,
+              align=QtCore.Qt.AlignmentFlag.AlignLeft if left else QtCore.Qt.AlignmentFlag.AlignHCenter, colour=word.colour)
+        painter.restore()
+
+
+def _table_blocks(painter, table, centre, dpmm, label, blocks):
+    """(0.732) A table too tall for its sheet, in columns of rows side by side: the headings over each, its totals after the last."""
+    from ..model.drawings import TABLE_ROW, TableDrawing
+    from ..model.sheets import BLOCK_GAP
+    widths, rows = table.widths(), list(table.rows)
+    each = -(-(len(rows) + (1 if table.totals else 0)) // blocks)
+    w, h = sum(widths), (each + 1) * TABLE_ROW
+    left, top = centre[0] - (blocks * w + (blocks - 1) * BLOCK_GAP) / 2, centre[1] - h / 2
+    for b in range(blocks):
+        part = TableDrawing(table.title, table.header, rows[b * each:(b + 1) * each], table.totals if b == blocks - 1 else "")
+        tall = (len(part.rows) + 1 + (1 if part.totals else 0)) * TABLE_ROW
+        paint_table(painter, part, (left + b * (w + BLOCK_GAP) + w / 2, top + tall / 2), dpmm, False, widths=widths)
+    _text(painter, dpmm, centre[0] - 100.0, top + h + 1.5, 200.0, LABEL_H - 2, label or table.title, 8, bold=True,
+          align=QtCore.Qt.AlignmentFlag.AlignHCenter)
+
+
+def paint_table(painter, table, centre, dpmm, label=None, blocks=1, widths=None):
     """A schedule's table on a sheet (0.132, model/drawings.TableDrawing) with its middle at `centre` (mm): a row
     of headings (bold, grey under), its rows, its totals, thin lines between the cells; its name (`label`, else
-    its title) under it, as a view's."""
+    its title) under it, as a view's. (0.732) blocks: in so many columns of rows side by side; widths: its columns', when they are
+    a longer table's; label False: none."""
     from ..model.drawings import TABLE_ROW, TABLE_TEXT
+    if blocks > 1:
+        return _table_blocks(painter, table, centre, dpmm, label, blocks)
     w, h = table.paper_size()
+    if widths is not None:
+        w = sum(widths)
     x0, y0 = centre[0] - w / 2, centre[1] - h / 2
-    widths = table.widths()
+    widths = widths or table.widths()
     if getattr(table, "cells", None):                       # (0.478) a table of the project's, as its grid
         _paint_grid(painter, table, x0, y0, widths, dpmm, TABLE_TEXT / 0.3528)
         _text(painter, dpmm, x0 - 50.0, y0 + h + 1.5, w + 100.0, LABEL_H - 2, label or table.title, 8, bold=True,
@@ -274,8 +367,9 @@ def paint_table(painter, table, centre, dpmm, label=None):
     if table.totals:
         _text(painter, dpmm, x0 + 1.2, y0 + TABLE_ROW * (len(table.rows) + 1) + 0.4, w - 2.4, TABLE_ROW - 0.8,
               table.totals, size, bold=True, elide=True)
-    _text(painter, dpmm, x0 - 50.0, y0 + h + 1.5, w + 100.0, LABEL_H - 2, label or table.title, 8, bold=True,
-          align=QtCore.Qt.AlignmentFlag.AlignHCenter)                  # (under it, as a view's name)
+    if label is not False:
+        _text(painter, dpmm, x0 - 50.0, y0 + h + 1.5, w + 100.0, LABEL_H - 2, label or table.title, 8, bold=True,
+              align=QtCore.Qt.AlignmentFlag.AlignHCenter)              # (under it, as a view's name)
 
 
 def _paint_grid(painter, table, x0, y0, widths, dpmm, size):
@@ -1067,7 +1161,7 @@ def paint_sheet(painter, dpmm, size, block, placed, credit="", template="full", 
     paint_imports(painter, dpmm, imports)
     for drawing, frame, label in placed:
         if hasattr(drawing, "paper_size"):               # (a schedule's table, 0.132)
-            paint_table(painter, drawing, frame.centre, dpmm, label)
+            paint_table(painter, drawing, frame.centre, dpmm, label, getattr(frame, "blocks", 1))
         else:
             paint_drawing(painter, drawing, frame.scale, frame.centre, dpmm, label)
     _title_block(painter, dpmm, size[0], size[1], sheet_texts(block, placed), credit, template, title)

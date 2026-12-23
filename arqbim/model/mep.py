@@ -180,13 +180,14 @@ def graph(doc):
             places[port.id()] = (o.id, k)
     for guid, ports in held.items():
         node = out.nodes[guid]
+        heats = node.kind == "equipment" and (_fixture_kind(ifc, guid) or "") in HEATERS
         for port in ports:
             at = tuple(float(x) for x in ifc._placement_si(port)[:3, 3])
             other = ifc.connected(port)
-            flow = getattr(port, "FlowDirection", None) or ""
-            node.ports.append(gr.Port(
-                at, _port_system(ifc, port) if node.kind == "equipment" else node.system,
-                {"SOURCE": "out", "SINK": "in"}.get(flow, "") if node.kind == "equipment" else "",
+            system = _port_system(ifc, port) if node.kind == "equipment" else node.system
+            flow = {"SOURCE": "out", "SINK": "in"}.get(getattr(port, "FlowDirection", None) or "", "")
+            node.ports.append(gr.Port(                  # (what heats the water gives the hot, as in water_calc._gather)
+                at, system, "out" if heats and system == "hot" else flow if node.kind == "equipment" else "",
                 places.get(other.id()) if other is not None else None, _port_what(port)))
     out.networks, out.findings = gr.check(out.nodes, DRAINS, branches.NETWORKS)
     return _KEPT.put(doc, out)

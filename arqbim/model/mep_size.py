@@ -108,7 +108,7 @@ def apply(doc, found):
 
 # ---------------------------------------------------------------- how each network is
 
-def _entry_said(doc, net):
+def entry_said(doc, net):
     """Whether somebody said where the water comes into this cold network: its pipe marked, or the side of the plan (a
     network the program laid); (0.730) or it comes out of a tank or a pump."""
     if net["source"]:
@@ -188,7 +188,7 @@ def _water(doc, net, keep, changes, reached, begin, supply):
     if net["system"] == "hot":
         if not net["source"]:
             out.missing.append("heater")
-    elif not _entry_said(doc, net):
+    elif not entry_said(doc, net):
         out.missing.append("entry")
     known = supply is not None or not begin.mains       # (0.730: what comes out of a tank does not wait for the mains')
     kpa = water_calc.KPA_PER_METRE

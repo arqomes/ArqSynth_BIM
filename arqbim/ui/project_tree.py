@@ -339,7 +339,7 @@ class ProjectTree(QtWidgets.QDockWidget):
         listed changed."""
         self._stale = False
         views = dict({"plans": [], "sections": [], "sheets": [], "templates": [], "assigned": {}, "views3d": [],
-                      "grids": [], "details": [], "rebars": [], "structure": [], "openings": False, "steel": False,
+                      "grids": [], "details": [], "networks": [], "rebars": [], "structure": [], "openings": False, "steel": False,
                       "unifilar": False, "linked": ()},
                      **(views or {}))
         library = library or {"components": [], "groups": []}
@@ -347,7 +347,7 @@ class ProjectTree(QtWidgets.QDockWidget):
                      tuple((name, tuple(placed)) for name, placed in views["sheets"]),
                      tuple(views["templates"]), tuple(sorted(views["assigned"].items())),
                      tuple(library["components"]), tuple(library["groups"]), tuple(views["views3d"]),
-                     tuple(views["grids"]), tuple(views["details"]), tuple(views["rebars"]),
+                     tuple(views["grids"]), tuple(views["details"]), tuple(views["networks"]), tuple(views["rebars"]),
                      tuple(views["structure"]), bool(views["openings"]), bool(views["steel"]), bool(views["unifilar"]),
                      tuple(views["linked"]))
         if signature == self._signature:
@@ -456,6 +456,10 @@ class ProjectTree(QtWidgets.QDockWidget):
             details = add(root, ("views", "details"), "{} ({})".format(t("tree.details"), len(views["details"])), [])
             for uid, name in views["details"]:
                 add(details, ("view", "detail", uid), name, [])
+        if views["networks"]:                                                 # (0.732: the installations' drawings)
+            drawn = add(root, ("views", "networks"), "{} ({})".format(t("mep.sh.tree"), len(views["networks"])), [])
+            for uid, name in views["networks"]:
+                add(drawn, ("view", "detail", uid), name, []).setToolTip(0, t("mep.sh.tree_tip"))
         if views["structure"]:                                                # (the structure plans, 0.168)
             plans_s = add(root, ("views", "structure"), "{} ({})".format(t("tree.structure"),
                                                                         len(views["structure"])), [])
@@ -967,7 +971,8 @@ class ProjectTree(QtWidgets.QDockWidget):
                 put.addAction(name, lambda k=k: self._later(self.on_sheet, "put", k, "detail", key[2]))
             put.addSeparator()
             put.addAction(t("tree.new_sheet"), lambda: self._later(self.on_sheet, "put", None, "detail", key[2]))
-            menu.addAction(t("tree.remove_detail"), lambda: self._later(self.on_sheet, "remove_detail", key[2]))
+            menu.addAction(t("mep.sh.remove" if item.parent() is not None and item.parent().data(0, KEY) == ("views", "networks")
+                             else "tree.remove_detail"), lambda: self._later(self.on_sheet, "remove_detail", key[2]))
         elif key[0] == "view":
             menu.addAction(t("tree.open_view"), lambda: self._later(self.on_view, key[1], key[2]))
             if key[1] == "section":

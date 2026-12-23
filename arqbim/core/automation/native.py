@@ -470,6 +470,60 @@ _MEP_OUT = {
                      "Puts inspection chambers on the buried drains you drew too. The pipes do not change.")}}
 
 
+# (0.732) the drawings
+_MEP_SHEETS = {
+    "what": {"type": "string", "enum": ["all", "water", "drains", "power"], "default": "all", "title": ("Redes", "Networks"),
+             "labels": {"all": ("Todas as que há", "All there are"), "water": ("Águas", "Water"),
+                        "drains": ("Esgotos e pluviais", "Drains and rainwater"), "power": ("Eletricidade", "Electricity")}},
+    "drawings": {"type": "string", "enum": ["all", "plans", "diagrams"], "default": "all", "title": ("Desenhos", "Drawings"),
+                 "labels": {"all": ("Plantas, esquemas e isometrias", "Plans, schemes and isometrics"), "plans": ("Só plantas", "Plans only"),
+                            "diagrams": ("Só esquemas e isometrias", "Schemes and isometrics only")}},
+    "scale": {"type": "string", "enum": ["", "50", "100", "200"], "default": "", "title": ("Escala", "Scale"),
+              "labels": {"": ("1:100, ou a que couber", "1:100, or what fits"), "50": ("1:50", "1:50"), "100": ("1:100", "1:100"),
+                         "200": ("1:200", "1:200")}},
+    "paper": {"type": "string", "enum": ["", "A3", "A2", "A1", "A0"], "default": "", "title": ("Papel", "Paper"),
+              "labels": {"": ("O mais pequeno em que cabem", "The smallest they fit"), "A3": ("A3", "A3"), "A2": ("A2", "A2"), "A1": ("A1", "A1"),
+                         "A0": ("A0", "A0")}},
+    "vents": {"type": "boolean", "default": False, "title": ("Ventilação em plantas próprias", "Ventilation on plans of its own"),
+              "help": ("As plantas dos esgotos já mostram a ventilação. Ligue para a ter também à parte.",
+                       "The drains' plans show the ventilation already. Turn on to have it apart too.")},
+    "tables": {"type": "boolean", "default": True, "title": ("Com os quadros de cálculo", "With the calculation tables"),
+               "help": ("Junta os quadros das redes que já têm cálculo e o esquema unifilar.",
+                        "Adds the tables of the networks that are worked out and the single-line diagram.")},
+    "again": {"type": "boolean", "default": False, "title": ("Fazer as folhas de novo", "Make the sheets anew"),
+              "help": ("Substitui as folhas que esta automação fez e que não têm mais nada. Use para mudar a escala ou o papel. A arrumação que "
+                       "lhes deu à mão perde-se.",
+                       "Replaces the sheets this automation made that have nothing else. Use it to change the scale or the paper. The arrangement you "
+                       "gave them by hand is lost.")}}
+_MEP_AS_IT_IS = ("Como está", "As it is")
+_MEP_LOOK = {
+    "ink": {"type": "string", "enum": ["", "colour", "black"], "default": "", "title": ("Tinta", "Ink"),
+            "labels": {"": _MEP_AS_IT_IS, "colour": ("A cores", "In colours"), "black": ("Só a preto", "Black only")}},
+    "weight": {"type": "string", "enum": ["", "thin", "usual", "thick"], "default": "", "title": ("Espessura das linhas", "Line width"),
+               "labels": {"": _MEP_AS_IT_IS, "thin": ("Finas", "Thin"), "usual": ("Habituais", "As usual"), "thick": ("Grossas", "Thick")}},
+    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power"], "default": "",
+                "title": ("Rede a mudar", "Network to change"),
+                "labels": {"": ("Nenhuma", "None"), "cold": ("Água fria", "Cold water"), "hot": ("Água quente", "Hot water"),
+                           "drains": ("Águas residuais", "Waste water"), "vents": ("Ventilação", "Ventilation"),
+                           "rain": ("Águas pluviais", "Rainwater"), "power": ("Eletricidade", "Electricity")},
+                "help": ("A cor, a linha e as letras seguintes são desta rede.", "The colour, the line and the letters below are this network's.")},
+    "colour": {"type": "string", "enum": ["", "blue", "red", "brown", "green", "teal", "purple", "orange", "grey", "black"], "default": "",
+               "title": ("Cor", "Colour"),
+               "labels": {"": _MEP_AS_IT_IS, "blue": ("Azul", "Blue"), "red": ("Vermelho", "Red"), "brown": ("Castanho", "Brown"),
+                          "green": ("Verde", "Green"), "teal": ("Azul-petróleo", "Teal"), "purple": ("Roxo", "Purple"),
+                          "orange": ("Laranja", "Orange"), "grey": ("Cinzento", "Grey"), "black": ("Preto", "Black")}},
+    "line": {"type": "string", "enum": ["", "solid", "dashed", "dashdot", "dashdotdot", "hidden"], "default": "", "title": ("Linha", "Line"),
+             "labels": {"": _MEP_AS_IT_IS, "solid": ("Contínua", "Whole"), "dashed": ("Tracejada", "Dashed"),
+                        "dashdot": ("Traço e ponto", "Dash and dot"), "dashdotdot": ("Traço e dois pontos", "Dash and two dots"),
+                        "hidden": ("Tracejado curto", "Short dashes")}},
+    "letters": {"type": "string", "default": "", "maxLength": 4, "title": ("Letras das prumadas", "Risers' letters"),
+                "help": ("Uma a quatro letras: com «D», as prumadas são D1, D2… Vazio fica como está.",
+                         "One to four letters: with «D», the risers are D1, D2… Empty leaves them as they are.")},
+    "reset": {"type": "boolean", "default": False, "title": ("Repor o habitual", "Back to the usual"),
+              "help": ("Volta às cores, linhas e letras do programa. Enquanto estiver ligado, o resto deste quadro não conta.",
+                       "Goes back to the program's colours, lines and letters. While it is on, the rest of this form does not count.")}}
+
+
 # (0.730) tanks and pumps
 def _mep_number(title, most, help_):
     return {"type": "integer", "default": 0, "minimum": -1, "maximum": most, "title": title, "help": help_}
@@ -1119,6 +1173,23 @@ _FLOWS = (
       "engineer, a beam or a column not to be drilled. What you approved in the clash window is left out. Nothing "
       "is drilled or moved."),
      "mep", {"walls": _MEP_WALLS}, [("incompatibilidades", "doc.mep.clashes", {"walls": {"$input": "walls"}})]),
+    # (0.732) the networks' drawings
+    ("folhas_redes", ("Folhas das redes", "The networks' sheets"),
+     ("Põe em folhas os desenhos das redes que o edifício tem: uma planta por rede e por piso, com diâmetros, pendentes, prumadas e "
+      "legenda; o esquema vertical; a isometria; as plantas de tomadas, iluminação e circuitos; o esquema unifilar e os quadros de "
+      "cálculo. Os desenhos saem sempre do modelo: se mudar uma louça ou um diâmetro, as folhas mudam sozinhas. Correr outra vez só "
+      "acrescenta o que falta. São desenhos de uma proposta conceptual, e cada um di-lo.",
+      "Puts on sheets the drawings of the networks the building has: a plan for each network and storey, with diameters, slopes, risers "
+      "and legend; the vertical scheme; the isometric; the outlets', lighting's and circuits' plans; the single-line diagram and the "
+      "calculation tables. The drawings always come from the model: change a fixture or a diameter and the sheets change by "
+      "themselves. Running it again only adds what is missing. They are the drawings of a conceptual proposal, and each says so."),
+     "mep", dict(_MEP_SHEETS), [("folhas", "doc.mep.sheets", {k: {"$input": k} for k in _MEP_SHEETS})]),
+    ("aspeto_redes", ("Aspeto das redes no papel", "How the networks are drawn"),
+     ("Escolha se os desenhos das redes saem a cores ou só a preto, a espessura das linhas e, para uma rede de cada vez, a cor, o tipo de "
+      "linha e as letras das prumadas. Fica guardado no projeto e as folhas seguem-no logo. O que não disser fica como está.",
+      "Choose whether the networks are drawn in colours or in black only, how thick the lines are and, one network at a time, its colour, "
+      "its kind of line and its risers' letters. It is kept in the project and the sheets follow it at once. What you do not say stays."),
+     "mep", dict(_MEP_LOOK), [("aspeto", "doc.mep.look", {k: {"$input": k} for k in _MEP_LOOK})]),
     # (0.701) «Documentação Técnica» — AutoDetails
     ("detetar_encontros", ("Detetar encontros construtivos", "Find the construction junctions"),
      ("Lê o modelo e encontra os encontros construtivos: paredes que se encontram (em L, T ou cruz), ombreira, verga e "

@@ -50,6 +50,7 @@ SILL = 0.60                         # m: an opening that starts lower than this 
 OPENING = 0.12                      # m: a stack is kept this far from a door or window
 ON_FLOOR = 0.10                     # m: a stack is in two at a floor with this much of it on each side
 IN_ROOM = 0.10                      # m: a level pipe of the architect's this near a room is that room's
+UNDER_ITS = 1.0                     # m: a pipe wholly this much under a storey's floor is on the one it is in (0.732)
 THROUGH = 0.9                       # an upright pipe this much of a storey's height is a stack or a riser
 LOWER = 0.40                        # m: a drain may go down this much more to find room on its stack (0.728)
 SAME_HEIGHT = 0.03                  # m: …and this near the height of the program's own, a network goes on from it
@@ -827,8 +828,10 @@ class _Maker:
         points = [np.asarray(p, float) for p in run.points]
         pieces = [(a, b) for a, b in zip(points, points[1:]) if float(np.linalg.norm(b - a)) > 1e-6]
         guids = []
-        for a, b in pieces:
-            guids.append(self.pipe(spec, a, b, storey, run.system))
+        for a, b in pieces:                             # (0.732: what comes in far under the storey its run goes on in is not on it)
+            low = [v for v in levels if v.z <= max(a[2], b[2]) + 1e-6] or levels[:1]
+            under = max(a[2], b[2]) < levels[run.storey].z - UNDER_ITS
+            guids.append(self.pipe(spec, a, b, low[-1].key if under else storey, run.system))
         for first, second in zip(guids, guids[1:]):
             self.system(self.ifc.join_segments(first, second, self.language), run.system)
         self.groups[index] = set(guids)
@@ -1016,18 +1019,21 @@ class _Maker:
 
     def trim(self):
         """What is left of each water run past its last tee taken away: the last fixture is fed by a bend, not off a dead
-        end."""
+        end — and (0.732) before the first one of what the heater's own pipe starts with: water comes in there only for the
+        cold."""
         for index, run in enumerate(self.found.layout.runs):
             if run.kind == "main":
                 self.bend_end(self.groups[index], run.points[-1], run.system)
+                if run.system == "hot" and run.start[0] == "open":
+                    self.bend_end(self.groups[index], run.points[0], run.system)
 
     def bend_end(self, group, point, system):
         ifc = self.ifc
         end = self.on(group, point)
-        ports = ifc.ports(end) if end else []
-        if len(ports) != 2 or ifc.connected(ports[1]) is not None or ifc.connected(ports[0]) is None:
+        joined = [ifc.connected(port) for port in ifc.ports(end)] if end else []
+        if len(joined) != 2 or (joined[0] is None) == (joined[1] is None):
             return
-        tee = ifc.owner_of(ifc.connected(ports[0]))
+        tee = ifc.owner_of(joined[0] or joined[1])
         around = ifc.ports(tee.GlobalId) if tee.is_a("IfcPipeFitting") else []
         if len(around) != 3:                            # (a bend or a reducer: nothing leaves the run there)
             return
@@ -1040,8 +1046,10 @@ class _Maker:
         for g in others:
             a, b, _z = ifc.segment_params(g)
             (coming if float(np.linalg.norm(b - centre)) < float(np.linalg.norm(a - centre)) else leaving).append(g)
-        if len(coming) != 1:
-            return                                      # (both the same way round: left as it is)
+        if len(coming) != 1:                            # (both the same way round: the fixture's own pipe turned)
+            turned = next((g for g in others if g not in group), others[1])
+            ifc.turn_segment(turned)
+            coming, leaving = ([g for g in others if g != turned], [turned]) if coming else ([turned], [g for g in others if g != turned])
         main, branch = coming[0], leaving[0]
         a, _a1, _z = ifc.segment_params(main)
         _b, b1, _z = ifc.segment_params(branch)
