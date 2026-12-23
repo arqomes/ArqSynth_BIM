@@ -41,6 +41,7 @@ class Net:
     missing: list = field(default_factory=list)     # codes
     notes: list = field(default_factory=list)       # [(code, [guids])]: worth knowing, wrong in nothing
     numbers: dict = field(default_factory=dict)     # length_m, dn_min, dn_max, v_max, fill_max, needed_kpa, least_kpa…
+    drains: tuple = None                            # (0.731) (drain_calc's network, its mep_sewer.Checked) of a drainage one
 
 
 # ---------------------------------------------------------------- what stays as it is
@@ -230,6 +231,15 @@ def _drains(doc, net, keep, changes):
         _add(out.problems, code, guids)
     if net["pipes"][net["outlet"][0]]["upright"] and out.fixtures:
         out.missing.append("discharge")         # (it ends at a stack's foot: nothing takes the water away)
+    from . import mep_sewer                     # (0.731: its air, its chambers, where it goes)
+    found = mep_sewer.check(doc, net)
+    out.drains = (net, found)
+    out.problems += found.problems
+    out.missing += found.missing
+    out.notes += found.notes
+    out.numbers.update(chambers=len(found.chambers), tops=sum(1 for s in found.tops if s.open_z is not None), asked_tops=len(found.tops))
+    if found.ends is not None:
+        out.numbers.update(ends_m=found.ends, depth_m=found.depth, short_m=found.short)
     return out
 
 

@@ -71,6 +71,7 @@ bombagem, reservatórios, solar.
 | Atualização parcial (§43; o pedido não lhe dá nome) | `model/mep_update.py`, `model/mep_patch.py`, `ui/mep_watch.py` | **Testada (0.728)** |
 | `WaterStorageEngine` (nome nosso; o pedido §16 chama-lhe assistente) | `core/mep/storage.py`, `core/mep/supply.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `PumpingEngine` | `core/mep/pumping.py`, `model/mep_supply.py` | **Testada (0.730)** |
+| `SanitaryVentilationEngine` | `core/mep/vents.py`, `core/mep/sewer.py`, `model/mep_sewer.py` | **Testada (0.731)**: verifica tudo, mas só gera a ventilação primária |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
@@ -83,7 +84,10 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 |---|---|---|
 | Abastecimento de água | por indicar · rede pública contínua · rede pública intermitente · reservatório próprio (autotanque, furo) | Diz se é preciso armazenar e bombar |
 | Pressão na entrada (kPa) | por indicar · o valor | É a que o cálculo da água usa; sem ela o cálculo usa 300 kPa **e isso é dito** |
-| Esgotos | por indicar · rede pública · sistema próprio · existente | Diz que falta a solução de tratamento |
+| Esgotos | por indicar · rede pública · sistema próprio · sistema colectivo privado (0.731) · existente | Para onde vão, o que se desenha depois da última caixa e o que falta saber |
+| Distância da última caixa (0.731) | por indicar · 0,5 a 300 m da parede | Sem ela, junto ao limite do lote ou a 1 m da parede |
+| Profundidade da rede (0.731) | por indicar · 0,2 a 8 m abaixo do piso térreo | Diz se os esgotos lá chegam por gravidade. Sem ela a rede fica com verificações pendentes |
+| Cobertura visitável (0.731) | por indicar · sim · não | A altura a que as prumadas abrem. Por indicar, uma cobertura plana conta como terraço |
 | Alimentação eléctrica | por indicar · monofásica · trifásica | Dito em falta |
 | Ocupantes | por indicar · número | Água quente, reservatório |
 | Dias de autonomia (0.730) | por indicar · até 60 | Volume do reservatório. Sem ele não há volume |
@@ -535,6 +539,83 @@ automáticos» faz o mesmo.
 dimensionamento e a localização (art. 108.º); não dá regra de volume. Os 125 l são o meio dos valores de consumo doméstico que indica
 para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Cabo Verde, e nenhuma é assumida.
 
+## 7-H. Ventilação, caixas de visita e saída dos esgotos (0.731)
+
+`doc.mep.sewer.chambers` (pôr as caixas), `doc.mep.sewer.chamber` (os dados de uma) e `doc.mep.sewer.state` (só leitura). As redes fazem-se
+com o comando que já existia, «Gerar águas e esgotos», que passa a pôr as caixas e a subir as prumadas à altura certa. Na aba Automação há
+uma automação nova, «Esgotos até à rua», que corre tudo de seguida. Código: `core/mep/sewer.py` (caixas, alturas, saída), `core/mep/vents.py`
+(ventilação), `model/mep_sewer.py`. Os valores estão em `docs/VALORES-A-CONFIRMAR.md` §25.
+
+**Ligada não é completa.** Uma rede com todas as louças ligadas só passa a «pré-dimensionada» quando também se sabe que as prumadas abrem
+ao ar, que as caixas estão no sítio e para onde vão os esgotos. O que falta é dito pelo nome.
+
+**A altura das prumadas.** Lida na cobertura do modelo, no ponto por onde a prumada passa:
+
+| O que está por cima ou perto | Abre a |
+|---|---|
+| Cobertura inclinada, ou plana onde ninguém vai | 0,50 m acima dela |
+| Cobertura plana (até 6 % de pendente), se não for dito que ninguém lá vai | 2,00 m acima dela |
+| Porta ou janela a menos de 4 m | pelo menos 1,00 m acima da verga |
+| Sem cobertura no modelo | 0,50 m acima do último piso, **e a altura fica por confirmar** |
+
+**As caixas de visita**, na rede enterrada:
+
+- onde o coletor muda de direcção, onde dois se juntam, à saída, e de forma a nunca haver mais de 15 m sem uma;
+- junto ao pé de uma prumada dentro de casa, quando a primeira caixa ficaria a mais de 10 diâmetros. Só onde a tampa se possa abrir;
+- dentro de casa, só em zonas de serviço e de passagem, com tampa vedada. Nunca num quarto, numa sala ou sob uma parede: isso é dito;
+- nunca sob o que está pousado no terreno, nem a bater numa sapata, num pilar ou no poço de um elevador.
+
+| Profundidade | Lado interior mínimo |
+|---|---|
+| Menos de 1,00 m | 0,8 × a profundidade, e nunca menos de 40 cm |
+| De 1,00 a 2,50 m | 1,00 m |
+| 2,50 m ou mais | 1,25 m |
+
+Duas caixas a menos de 80 cm, ou quase encostadas, passam a ser uma, que apanha as duas curvas.
+
+**O traçado conta com elas.** O coletor escolhe entre vários sítios para a última caixa e, no melhor, entre troços mais curtos ou mais
+compridos. O que se compara, em metros de tubo:
+
+> comprimento e curvas (§7-A) + 2 por caixa + 12 por cada metro que uma caixa passe de 1,25 m + 12 por cada caixa sem lugar
+
+**A saída.**
+
+| Destino dos esgotos | Onde fica a última caixa | O que se desenha depois |
+|---|---|---|
+| Rede pública | A 90 cm do limite do lote, se estiver desenhado; senão a 1 m da parede | Ramal de ligação, até ao limite do lote ou 1 m |
+| Sistema colectivo privado, ou rede que já existe no local | Igual | Nada |
+| Sistema próprio, ou por decidir | A 1 m da parede | Nada |
+
+A distância à parede pode ser dita, e manda. Se entre a parede e o limite do lote não couber uma caixa (menos de 1,50 m), é dito.
+
+**Chega por gravidade?** Com a profundidade da rede no ponto de ligação, compara-se com a cota a que os esgotos saem. Se não chegarem, diz-se
+quanto falta e o que estudar: louças mais perto da saída, outro lado, um coletor mais curto, ou uma estação elevatória projectada por um
+técnico. **A pendente nunca é reduzida.** As louças abaixo do nível da rua são assinaladas: esses esgotos têm de ser elevados.
+
+**Sistema próprio.** O programa lista as soluções a estudar e os dados que faltam (infiltração, nível da água no solo, distância a poços,
+pessoas, entidade competente). **Não gera nem dimensiona fossas**, e a rede nunca aparece como pré-dimensionada.
+
+| | Ventilação | Caixas e saída |
+|---|---|---|
+| Dados de entrada | Cobertura, portas e janelas, caudal e altura de cada prumada | Rede enterrada, terreno, lote, profundidade da rede |
+| Método | Alturas de cima; coluna de ventilação pedida acima de 35 m **e** 700 l/min | Regras de cima, medidas nos próprios tubos |
+| Fórmulas | Diâmetro da coluna = 0,3901 × altura^0,187 × diâmetro da prumada | Profundidade = tampa − eixo do tubo mais baixo + 10 cm |
+| Resultados | Altura a que abre cada prumada e a que devia abrir; mm da coluna | Lado e profundidade de cada caixa; metros que faltam à saída |
+| Unidades | m, l/min, mm | m, mm |
+| Limitações | A coluna de ventilação não é desenhada; a pressão do ar nos tubos não é calculada | Sem o solo, sem o nível da água, sem outras redes enterradas |
+| Verificações pendentes | Sifões e bocas de limpeza | Entidade gestora: ponto de ligação, cota e diâmetro |
+
+**Os ramais compridos.** Um ramal de uma só louça pode correr cheio até uma certa distância da ventilação (Anexo XVI, conforme a louça e a
+pendente). Mais longe, passa a ser calculado a meia secção, para o sifão não perder a água.
+
+**O que o arquitecto pôs, mudou ou trancou fica.** Uma caixa sua onde faz falta uma conta como posta. O lado, a profundidade e a tampa
+mudam-se nas Propriedades, que dizem se servem para os tubos que a caixa recebe. Nos esgotos desenhados à mão só se põem caixas com «Incluir os meus tubos»
+ligado.
+
+**Regulamento português (DR 23/95).** Usados: ventilação e altura das prumadas (art. 203.º, 231.º e 233.º), caixas (155.º a 159.º, 236.º,
+246.º a 250.º e 261.º), ramal de ligação (146.º a 152.º), ramais (214.º e 217.º, Anexo XVI) e coluna de ventilação (Anexo XXI). Fora de
+Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde, e nenhuma é assumida.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -556,7 +637,8 @@ para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Ca
 | Atualizar instalações (0.728) | `doc.mep.update` (com ensaio), `doc.mep.size`, `doc.mep.clashes`; também no aviso da vista e no Centro MEP | **Testada (0.728)** |
 | Comparar alternativas das redes (0.729) | `doc.mep.alternatives` (só leitura), com janela própria; `.keep` e `.forget`; «Prioridade» em «Gerar águas e esgotos» | **Testada (0.729)** |
 | Reservatório e bomba (0.730) | `doc.mep.supply.options` ou `doc.mep.supply.place` seguido de `doc.mep.water.generate`, `doc.mep.size` e `doc.mep.supply.state` (com ensaio); `doc.mep.supply.data` nas Propriedades | **Testada (0.730)** |
-| Os outros comandos do pedido §4 | — | Passos 9 em diante |
+| Esgotos até à rua (0.731) | `doc.mep.configure`, `doc.mep.water.generate`, `doc.mep.sewer.chambers` (só com «Incluir os meus tubos»), `doc.mep.size` e `doc.mep.sewer.state` (com ensaio); `doc.mep.sewer.chamber` nas Propriedades | **Testada (0.731)** |
+| Os outros comandos do pedido §4 | — | Passos 10 em diante |
 
 ## 9. Os passos
 
@@ -570,11 +652,11 @@ para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Ca
 | ~~6~~ | 0.728 (feito) | Actualizar só o que mudou quando uma louça, uma parede, um piso ou um aparelho muda | §43 |
 | ~~7~~ | 0.729 (feito) | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos, pressão, espera); custo por avaliar enquanto o projecto não tiver preços; Sustentabilidade com os passos 8 e 11 | §5, §45, §46 |
 | ~~8~~ | 0.730 (feito) | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
-| 9 | — | Ventilação sanitária, caixas de visita, colector até à rua | §21, §22 |
+| ~~9~~ | 0.731 (feito) | Ventilação sanitária, caixas de visita, colector até à rua; coluna de ventilação verificada mas não desenhada | §21, §22 |
 | 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
 | 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
 
-## 10. Limitações conhecidas (0.730)
+## 10. Limitações conhecidas (0.731)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -587,11 +669,10 @@ para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Ca
   incompatibilidades». No prédio de ensaio aconteceu num ponto, com pressão a menos e tubos de Ø63.
 - As caleiras são verificadas, não mudadas: a sua medida e os tubos de queda são do arquitecto.
 - Só as louças que estão num ambiente entram na rede; as outras são ditas.
-- Fica uma ponta tapada por fazer junto ao aparelho que produz a água quente, e a do topo de cada prumada (ventilação).
+- Fica uma ponta tapada por fazer junto ao aparelho que produz a água quente. A do topo de cada prumada é a ventilação e fica aberta.
 - As sapatas isoladas são contornadas pelos coletores; as contínuas (vigas de fundação) não: «Verificar
   incompatibilidades» diz a passagem.
-- Sem caixas de visita, sem coletor até à rua, sem ventilação secundária (passo 9); sem retorno de água quente, sem
-  válvulas de seccionamento.
+- Sem retorno de água quente, sem válvulas de seccionamento.
 - Uma rede trancada, ou um tubo do arquitecto, a outra altura que não a corrente não recebe a parte nova: é dito, e ficam
   duas redes.
 - Fazer os tubos leva cerca de 0,4 s por louça (uma moradia, 2 a 5 s; 85 louças em quatro pisos, 35 s). O traçado leva
@@ -624,8 +705,8 @@ para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Ca
   «Verificar incompatibilidades» diz onde (medido em 9 habitações: 1 ponto).
 - A electricidade feita na 0.725 ou na 0.726 não guardou as opções com que foi pedida: é dito, e basta gerá-la outra vez.
 - **Alternativas:** só para águas e esgotos. O perfil Sustentabilidade do pedido não aparece: depende de pluviais, reutilização e
-  solar (passos 8 e 11). Válvulas de seccionamento, colectores por ambiente, ductos visitáveis e caixas de inspecção, que o pedido
-  associa à manutenção, ainda não são gerados, e por isso não contam na classificação.
+  solar (passos 8 e 11). Válvulas de seccionamento, colectores por ambiente e ductos visitáveis, que o pedido associa à manutenção,
+  ainda não são gerados. As caixas de visita são postas em cada alternativa (0.731), mas não pesam na classificação: os problemas que tiverem são ditos.
 - Comparar demora 2 a 5 s numa casa com um só traçado, cerca de 40 s numa moradia de dois pisos com 21 louças e cerca de 1 min
   a 1 min e meio num prédio de quatro a nove habitações. Pode ser interrompido.
 - A lista «Traçados estudados» usa contas feitas antes dos tubos, com os ramais de esgoto a direito: servem para comparar entre
@@ -642,6 +723,16 @@ para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Ca
   desenhados nem ligados ao esgoto.
 - O NPSH conta com o nível do mar: a 1000 m de altitude há cerca de 1 m a menos.
 - Pôr um reservatório e refazer as redes demora 6 a 11 s numa moradia e 18 s num prédio de nove habitações.
+- **Ventilação e saída dos esgotos:** só há ventilação primária. A coluna de ventilação é pedida, com o diâmetro, e não é desenhada;
+  os ramais de ventilação também não.
+- Sifões e bocas de limpeza são ditos, não desenhados.
+- Fossas, poços de infiltração e estações elevatórias não são geradas nem dimensionadas: o programa diz o que estudar e o que falta.
+- Quando vários coletores chegam à última caixa, ela pode ter até 1,6 m de lado, para apanhar todos. No prédio de 9 habitações uma
+  caixa de união ficou com 1,8 m.
+- O ramal de ligação é um começo: a rede pública não está no modelo. O ponto, a cota e o diâmetro são da entidade gestora.
+- A pressão do ar nas prumadas e a protecção dos sifões não são calculadas; aplicam-se as distâncias e os diâmetros do regulamento.
+- Decidir o traçado dos esgotos, agora com as caixas, demora até 2 s nos edifícios de ensaio.
+- Redes geradas antes da 0.731 ficam como estão até serem geradas ou actualizadas: até lá aparecem sem caixas.
 - Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas (passo 10).
 - Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
 
@@ -699,3 +790,13 @@ para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Ca
 | A86 | Uma bomba só é dada como boa ou má com a curva do fabricante | O pedido: não escolher pela potência nominal |
 | A87 | Sem a potência indicada, a bomba conta 1000 W no seu circuito | Só para haver circuito; muda ao escrever a potência |
 | A88 | O reservatório é desenhado oco, com paredes, tampa, acesso e respiro | Lê-se em planta e em corte |
+| A89 | Uma cobertura plana conta como terraço, com as prumadas a abrir 2 m acima, até ser dito que ninguém lá vai | É o lado seguro: o cheiro longe das pessoas |
+| A90 | A última caixa fica junto ao limite do lote, ou a 1 m da parede se não houver lote desenhado | Perto da rede pública e de fácil acesso; a distância pode ser dita |
+| A91 | Dentro de casa, caixas só em zonas de serviço e de passagem, com tampa vedada | Ninguém quer uma caixa de esgoto no quarto ou na sala |
+| A92 | Uma caixa junto ao pé da prumada quando a primeira ficaria a mais de 10 diâmetros | DR 23/95, art. 236.º; a alternativa é ventilação secundária, que o programa não desenha |
+| A93 | O coletor pode ser um pouco mais comprido para ter caixas normais e em bom sítio | Uma caixa enorme ou sob uma parede custa mais do que uns metros de tubo |
+| A94 | Sem o destino e a profundidade da rede, os esgotos ficam com «verificações pendentes» | O pedido §21 e §22: ligada não é completa |
+| A95 | Com sistema próprio, a rede nunca aparece como pré-dimensionada | O tratamento e a infiltração são projecto de um técnico |
+| A96 | A coluna de ventilação é pedida e calculada, mas não desenhada | Só é obrigatória acima de 35 m e 700 l/min, raro em moradias e em prédios baixos |
+| A97 | O ramal de ligação tem 125 mm no mínimo | DR 23/95, art. 146.º a 152.º; a entidade gestora pode pedir mais |
+| A98 | Uma caixa mudada à mão fica como está, mesmo pequena demais, e é dito | O que o arquitecto decidiu fica |

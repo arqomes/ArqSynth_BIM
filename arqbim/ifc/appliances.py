@@ -15,6 +15,7 @@ import ifcopenshell.api.system  # noqa: F401
 import ifcopenshell.util.element as ue
 
 from ..core import appliances as core_app
+from ..core.mep import sewer
 
 
 def appliance_frame(back, angle):
@@ -39,14 +40,15 @@ class ApplianceMixin:
         self._appliance_body(element, kind, data)
         container = self.storey(storey) if storey is not None else self.storey_at(float(back[2]))
         api.spatial.assign_container(f, products=[element], relating_structure=container)
-        made_of = "betao_armado" if kind == core_app.TANK and (data or {}).get("place") == "buried" else "aco"
+        made_of = "betao_armado" if kind == core_app.TANK and (data or {}).get("place") == "buried" or \
+            kind == core_app.CHAMBER else "aco"
         api.material.assign_material(f, products=[element], type="IfcMaterial", material=self._material(made_of, lang))
         self._mark(element, "appliance")
         self._set_params(element, {"Aparelho": kind, "Angulo": float(angle)})
         heater = kind in core_app.HEATERS                # (0.638) a water heater: its capacity, the hot water OUT of it
         if heater:
             self._set_params(element, {"Capacidade": float(core_app.HEATERS[kind][2])})
-        if kind in core_app.SUPPLY:
+        if kind in core_app.OWN_DATA:
             self._keep_supply(element, kind, data)
         for port_name, at, system in core_app.ports(kind, data):
             port = api.system.add_port(f, element=element)
@@ -88,11 +90,21 @@ class ApplianceMixin:
         api.geometry.assign_representation(f, product=element, representation=f.createIfcShapeRepresentation(
             self.body, self.body.ContextIdentifier, "SweptSolid", items))
 
-    # ------------------------------------------------------------ (0.730) tanks and pumps
+    # ------------------------------------------------------------ (0.730) tanks and pumps, (0.731) chambers
 
     def _keep_supply(self, element, kind, data):
-        """What is kept of a tank or a pump, and what of it other programs look for."""
-        if kind == core_app.TANK:
+        """What is kept of a tank, a pump or a chamber, and what of it other programs look for."""
+        if kind == core_app.CHAMBER:
+            data = dict(core_app.CHAMBER_FIRST, **(data or {}))
+            side, deep = float(data["side"]), float(data["deep"])
+            self._set_params(element, {"Lado": side, "Profundidade": deep, "TampaVedada": "1" if data["sealed"] else ""})
+
+            def length(m):
+                return self.file.createIfcPositiveLengthMeasure(round(m / self.unit_scale, 6))
+            self._edit_pset(element, "Pset_DistributionChamberElementTypeInspectionChamber", {
+                "ChamberLengthOrRadius": length(side), "ChamberWidth": length(side), "WallThickness": length(sewer.wall_of(deep)),
+                "BaseThickness": length(sewer.BASE)})
+        elif kind == core_app.TANK:
             data = dict(core_app.TANK_FIRST, **(data or {}))
             shape = core_app.tank_shape(data)
             self._set_params(element, {"Litros": float(data["litres"]), "Lugar": shape.place, "Compartimentos": int(shape.cells)})
@@ -119,8 +131,13 @@ class ApplianceMixin:
             self._params(element).get("Aparelho") in core_app.SUPPLY
 
     def supply_data(self, guid):
-        """What is kept of a tank ({litres, place, cells}) or a pump ({units, maker, model, curve, power})."""
+        """What is kept of a tank ({litres, place, cells}), a pump ({units, maker, model, curve, power}) or (0.731) a chamber
+        ({side, deep, sealed})."""
         p = self._params(self.by_guid(guid))
+        if p.get("Aparelho") == core_app.CHAMBER:
+            first = core_app.CHAMBER_FIRST
+            return {"side": float(p.get("Lado") or first["side"]), "deep": float(p.get("Profundidade") or first["deep"]),
+                    "sealed": bool(p.get("TampaVedada"))}
         if p.get("Aparelho") == core_app.TANK:
             return {"litres": float(p.get("Litros") or core_app.TANK_FIRST["litres"]), "place": p.get("Lugar") or "inside",
                     "cells": int(p.get("Compartimentos") or 1)}
@@ -128,7 +145,7 @@ class ApplianceMixin:
                 "curve": p.get("Curva") or "", "power": float(p.get("Potencia") or 0.0)}
 
     def set_supply(self, guid, values, back=None, angle=None):
-        """A tank or a pump given other data — its body and its connections are made again to its measures — and, when they
+        """A tank, a pump or a chamber given other data — its body and its connections are made again to its measures — and, when they
         are given, another place (back) and angle. What is joined to it stays joined: the pipes are not moved."""
         element, p = self.by_guid(guid), self.appliance_params(guid)
         data = dict(p["supply"], **values)
@@ -155,7 +172,7 @@ class ApplianceMixin:
         out = {"kind": p.get("Aparelho") or "hob", "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0)}
         if out["kind"] in core_app.HEATERS:              # (0.638) litres (a tank) or litres a minute (as it runs)
             out["capacity"] = float(p.get("Capacidade") or core_app.HEATERS[out["kind"]][2])
-        if out["kind"] in core_app.SUPPLY:               # (0.730) a tank's or a pump's own data
+        if out["kind"] in core_app.OWN_DATA:             # (0.730) a tank's or a pump's own data; (0.731) a chamber's
             out["supply"] = self.supply_data(guid)
         return out
 

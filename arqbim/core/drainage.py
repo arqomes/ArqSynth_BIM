@@ -11,7 +11,8 @@ Regulamentar 23/95 has it for a building's drains — pure numbers, no model:
   takes), D = 4,4205 · Qc^(3/8) · ts^(−5/8) (D in mm, Qc in l/min), ts by the diameter (1/3 for a Ø50 down to 1/7 over
   Ø125, with no secondary ventilation).
 
-VALUES TO CONFIRM against the published text (written from memory, 2026-11-17) — kept here as data."""
+Written from memory on 2026-11-17; read against the published text on 2026-12-20 (Annexes XIV, XVII and XVIII, arts. 213 to
+232 and 246 to 249), nothing to correct. (0.731) The distances of Annex XVI are in core/mep/vents.py."""
 
 import math
 
@@ -28,6 +29,7 @@ FILLING = 0.5                               # a collector runs half full
 VERTICAL = 1.0                              # a pipe that falls more than its run (over 45°): upright, not laid
 MIN_STACK = 50.0                            # mm: a stack's least diameter
 MIN_COLLECTOR = 100.0                       # mm: a building collector's (what takes a stack's water away)
+MIN_LINK = 125.0                            # mm: (0.731) the pipe's from the last chamber to the public network (art. 146 to 152)
 # a stack's occupation rate by its inner diameter (mm, up to): no secondary ventilation
 OCCUPATION = ((50.0, 1.0 / 3.0), (75.0, 1.0 / 4.0), (100.0, 1.0 / 5.0), (125.0, 1.0 / 6.0), (None, 1.0 / 7.0))
 

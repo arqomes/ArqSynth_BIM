@@ -33,6 +33,7 @@ class Storey:
     zones: list = field(default_factory=list)       # [(shapely polygon, cost of a metre in it)]
     angle: float = 0.0                              # the building's own axis (radians)
     lines: list = field(default_factory=list)       # points whose square lines are good to run along (corridors)
+    corners: list = field(default_factory=list)     # (0.731) [(polygon, what a bend or a tee in it costs more)]
 
 
 @dataclass
@@ -120,23 +121,44 @@ def _edge_costs(p, q, rects, zones, banned):
         segments = shapely.linestrings(np.stack([p, q], axis=1))
         for polygon, price in zones:
             if price:
-                near = shapely.intersects(segments, polygon)
-                if near.any():
+                shapely.prepare(polygon)
+                near = shapely.intersects(polygon, segments)
+                if near.any():                      # (0.731: only those that go out of it are cut)
+                    within = near & shapely.contains_properly(polygon, segments)
+                    cost[within] += price * length[within]
+                    near &= ~within
                     cost[near] += price * shapely.length(shapely.intersection(segments[near], polygon))
     cost[bad] = np.inf
     return cost
 
 
+def _left(goal, along_x, along_y):
+    """(0.731) What is left to pay from each point of the grid, at the least: the cheapest way to the goal, its bends apart."""
+    out = np.full((along_y.shape[0], along_x.shape[1]), np.inf)
+    out[goal] = 0.0
+    while True:
+        before = out.copy()
+        for cost, there in ((along_x, out), (along_y.T, out.T)):
+            for i in range(1, len(there)):
+                np.minimum(there[i], there[i - 1] + cost[i - 1], out=there[i])
+            for i in range(len(there) - 2, -1, -1):
+                np.minimum(there[i], there[i + 1] + cost[i], out=there[i])
+        if np.array_equal(before, out):
+            return out
+
+
 def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_run=0.12, taken=(), tee_room=TEE_ROOM,
-        bend=BEND):
+        bend=BEND, start_shut=None):
     """The cheapest Way to `goal` (2,) — from `start` (2,), or from any good point of the runs `laid` ([Laid]) —, or None
     when there is none.
 
     start_way: a direction (2,) it may not leave the start along (nor back along it); goal_way: the direction (2,)
     what follows it goes on in from the goal: it may not come from there. min_run: the least length of each run.
     taken: [((2,), (2,))] other runs at its height: dear to cross, never to lie on. tee_room: what a tee asks for on the run
-    it is put in (a thick pipe: more). bend: what one costs, in metres of pipe."""
+    it is put in (a thick pipe: more). bend: what one costs, in metres of pipe. (0.731) start_shut: the direction (2,) it may not
+    leave the start in, while it may leave the other way: what follows the start goes on there."""
     angle = storey.angle
+    shut = _turn([start_shut], angle)[0] if start_shut is not None else None
     g = _turn([goal], angle)[0]
     starts = []                                     # [(point turned, the run it is on, its direction or None, its cost)]
     if start is not None:
@@ -147,7 +169,8 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         d = d / max(float(np.linalg.norm(d)), 1e-9)
         for p in _starts(run, np.asarray(goal, float), tee_room, storey.lines):
             near = any(math.dist(p, q) < DROP_ROOM for q in run.drops)
-            starts.append((_turn([p], angle)[0], run, d, DROP_COST if near else 0.0))
+            starts.append((_turn([p], angle)[0], run, d, (DROP_COST if near else 0.0) + sum(
+                price for z, price in storey.corners if z.contains(shapely.Point(p)))))
     if not starts:
         return None
     if start is not None and float(np.linalg.norm(starts[0][0] - g)) < 1e-6:
@@ -194,7 +217,14 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
     ways = ((1, 0), (-1, 0), (0, 1), (0, -1))
     # (the straight distance left is never more than what is left to pay: the ways that lead there are looked at first)
     left = np.abs(xs - xs[goal_node[0]])[:, None] + np.abs(ys - ys[goal_node[1]])[None, :]
+    if storey.corners:                              # (0.731: in the ground, where a metre may cost much more than it is long)
+        left = _left(goal_node, along_x, along_y)
     through = (CROSSING * _across(nodes, banned)).tolist()
+    turning = np.zeros((nx, ny))                    # (0.731)
+    for z, price in storey.corners:
+        back = _turn(nodes.reshape(-1, 2), -angle)
+        turning += price * shapely.contains_xy(z, back[:, 0], back[:, 1]).reshape(nx, ny)
+    turning = turning.tolist()
     left, along_x, along_y, gx, gy = left.tolist(), along_x.tolist(), along_y.tolist(), xs.tolist(), ys.tolist()
     todo, n = [], 0
     for k, (p, _run, _d, price) in enumerate(starts):
@@ -213,9 +243,13 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
             found = state
             break
         i0, j0 = here
+        if last is not None:
+            cost += turning[i0][j0]                 # (whatever it does next, it turns here)
         for w, (di, dj) in enumerate(ways):
             if last is not None and w // 2 == last // 2:
                 continue                            # (a run ends in a turn: along the same line it is one longer run)
+            if last is None and shut is not None and starts[origin][1] is None and shut[0] * di + shut[1] * dj > 0.9:
+                continue
             if last is None and starts[origin][2] is not None:
                 d = starts[origin][2]
                 if abs(d[0] * di + d[1] * dj) > 0.9:

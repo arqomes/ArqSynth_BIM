@@ -1599,7 +1599,8 @@ def add_appliance(doc, back, kind="hob", angle=0.0, storey=None):
     language, prefix = lang(), t("appliance." + kind)
 
     def action(ifc):
-        n = sum(1 for cls in ("IfcElectricAppliance", "IfcBurner", "IfcTank", "IfcPump") for e in ifc.file.by_type(cls)
+        n = sum(1 for cls in ("IfcElectricAppliance", "IfcBurner", "IfcTank", "IfcPump", "IfcDistributionChamberElement")
+                for e in ifc.file.by_type(cls)
                 if ifc._params(e).get("Aparelho") == kind)
         return ifc.add_appliance(np.array((float(back[0]), float(back[1]), level)), angle, kind,
                                  "{} {}".format(prefix, n + 1), language, storey=storey).GlobalId

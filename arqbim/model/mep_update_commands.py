@@ -80,6 +80,8 @@ def _preview(doc, p):
     mine = list(dict.fromkeys(m.guid for m in found.moved if m.state == mu.BRANCH))
     if mine:
         lines.append(t("mep.up.would_branches", names=_names(doc, mine)))
+    if found.chambers is not None and not found.water:  # (0.731; with pipes made again they follow them)
+        lines.append(t("mep.up.would_chambers", n=len(found.chambers.new), gone=len(found.chambers.gone)))
     for plan in found.electric:
         lines.append(t("mep.up.would_electric", n=len(plan.layout.points) - len(plan.points),
                        circuits=len(plan.layout.circuits) - len(plan.circuits)))
@@ -119,6 +121,9 @@ def _update(doc, p, context):
         count, created, removed = count + len(pipes), created + made.pipes, removed + made.removed
     if count:
         lines.append(t("mep.up.diameters"))
+    if made.chambers:                                   # (0.731)
+        lines.append(t("mep.up.chambers", n=len(made.chambers[0]), gone=len(made.chambers[1])))
+        count, created, removed = count + len(made.chambers[0]), created + made.chambers[0], removed + made.chambers[1]
     for _plan, m in made.electric:
         lines.append(t("mep.up.electric", points=len(m.points), circuits=len(m.fresh), kept=len(m.kept)))
         if m.resized:
@@ -126,7 +131,7 @@ def _update(doc, p, context):
         count, kept = count + len(m.points), kept + len(m.kept)
         created, removed = created + m.points + m.conduits, removed + m.removed
     left = _left_lines(doc, found, made.failed)
-    done = bool(made.water or made.branches or made.electric)
+    done = bool(made.water or made.branches or made.electric or made.chambers)
     words = t("mep.data.up", n=len(mu.far(found.moved)), made=count, kept=kept) if done else t(
         "mep.data.up_left" if left else "mep.data.up_same")
     return dict(_data(found), created=created, removed=removed, branches=made.branches, failed=made.failed, settled=done,

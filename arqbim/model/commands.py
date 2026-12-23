@@ -145,6 +145,7 @@ def _load():
     from . import mep_water_commands  # noqa: F401  (0.723: …its water and drainage)
     from . import mep_size_commands  # noqa: F401  (0.724: …their sizing and state)
     from . import mep_supply_commands  # noqa: F401  (0.730: …its tanks and pumps)
+    from . import mep_sewer_commands  # noqa: F401  (0.731: …the drains' way out)
     from . import mep_electric_commands, mep_center  # noqa: F401  (0.725: …its electricity and lighting)
     from . import mep_update_commands  # noqa: F401  (0.728: …what changed, and only that)
     from . import mep_options_commands  # noqa: F401  (0.729: …the networks' alternatives)

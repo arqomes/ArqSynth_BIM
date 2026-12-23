@@ -26,7 +26,8 @@ def _choice(values):
 _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   occupants={"type": "integer", "minimum": -1, "maximum": cx.OCCUPANTS_MOST, "default": 0},
                   pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0},
-                  rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0})
+                  rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0},
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.SEWER.items()})
 
 
 def _n(value, digits=1):
@@ -71,6 +72,11 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
     line("water_side", found["water_side"] and t("mep.side." + found["water_side"]))
     line("sewer", found["sewer"] and t("mep.sewer." + found["sewer"]))
     line("sewer_side", found["sewer_side"] and t("mep.side." + found["sewer_side"]))
+    for key in cx.SEWER:                                # (0.731: told when it was said, or is asked for)
+        if found[key] or key == "sewer_depth" and found["sewer"] in ("public", "shared", "existing"):
+            line(key, found[key] and "{} m".format(_n(found[key], 2)))
+    if found["terrace"]:
+        line("terrace", t("mep.terrace." + found["terrace"]))
     line("power", found["power"] and t("mep.power." + found["power"]))
     line("occupants", found["occupants"] and str(found["occupants"]))
     rain = mep.rain_of(doc)
@@ -117,9 +123,10 @@ def _asks_lines(doc, found, asked):
 @command("doc.mep.configure", ("Configurar instalações", "Set up the services"), "mep", params=_CONFIGURE)
 def _configure(doc, p, context):
     """The place's data (§4): the water supply, the drainage, the electrical supply, the occupants, the sea, the
-    supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). ""
-    leaves a field as it is, "unknown" takes it away; for the three numbers 0 and -1. One undo step; with nothing new,
-    only says what is there."""
+    supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). (0.731) sewer_out:
+    how far (m) from the wall the drains' last chamber is; sewer_depth: how deep (m, under the ground floor) the network they go to
+    is there; terrace: whether people go on the flat roof. "" leaves a field as it is, "unknown" takes it away; for the numbers 0
+    and -1. One undo step; with nothing new, only says what is there."""
     values = {}
     for key in cx.CHOICES:
         if p.get(key):
@@ -130,6 +137,12 @@ def _configure(doc, p, context):
         if 0 <= p["rain"] < cx.RAIN[0]:
             raise CommandError("invalid_params", t("mep.err.rain", least=_n(cx.RAIN[0], 0), most=_n(cx.RAIN[1], 0)))
         values["rain"] = max(0.0, float(p["rain"]))
+    for key, (least, most) in cx.SEWER.items():
+        if p.get(key):
+            if 0 <= p[key] < least:
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least) + " m",
+                                                       most=_n(most) + " m"))
+            values[key] = max(0.0, float(p[key]))
     pressure = False
     if p.get("pressure"):
         least, most = mep.PRESSURE

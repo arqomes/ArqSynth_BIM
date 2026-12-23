@@ -308,6 +308,9 @@ def _ways(doc, guid, nodes):
     """[(rise, run)] of a segment, or — a fitting — of the segments joined to it."""
     node = nodes.get(guid)
     if node is None:
+        o = doc.get(guid)
+        if o is not None and o.ifc_class == "IfcDistributionChamberElement":
+            return [(1.0, 0.0)]                         # (0.731: it goes down through the floor it is in)
         try:
             a, b, _z = doc.ifc.segment_params(guid)     # (an electrical conduit: not in the graph)
         except Exception:                               # noqa: BLE001

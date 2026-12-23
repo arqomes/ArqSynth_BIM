@@ -22,7 +22,7 @@ from arqbim.model import automation, bim, commands, mep, water_calc  # noqa: E40
 from arqbim.model.document import Document  # noqa: E402
 
 KEYS = ("configurar_instalacoes", "analisar_necessidades", "gerar_aguas_esgotos", "comparar_redes",
-        "reservatorio_bomba", "atualizar_instalacoes", "pre_dimensionar", "estado_redes",
+        "esgotos_rua", "reservatorio_bomba", "atualizar_instalacoes", "pre_dimensionar", "estado_redes",
         "trancar_redes", "destrancar_redes", "tirar_redes", "gerar_eletricidade", "estado_eletricidade", "trancar_pontos",
         "destrancar_pontos", "tirar_eletricidade", "verificar_conectividade", "verificar_incompatibilidades")
 SELECTED = ("trancar_redes", "destrancar_redes", "trancar_pontos", "destrancar_pontos")

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.731.0 — 2026-12-23
+
+- **AutoMEP: os esgotos até à rua.** A automação nova «Esgotos até à rua» leva os esgotos das louças ao ponto de ligação, num só passo de
+  desfazer.
+  - **Prumadas abertas ao ar, à altura certa.** Sobem 0,5 m acima do telhado, 2 m acima de um terraço, e 1 m acima das janelas próximas.
+    Diga se alguém vai à cobertura.
+  - **Caixas de visita** nas curvas, nas uniões, à saída e de 15 em 15 m, com o tamanho que a profundidade pede. Dentro de casa só
+    em zonas de serviço e de passagem, com tampa vedada.
+  - **Última caixa junto ao limite do lote** e o começo do ramal de ligação à rede pública, com 125 mm.
+  - **Diz se os esgotos chegam à rede por gravidade.** Escreva a profundidade da rede no ponto de ligação. Se não chegarem, diz quanto falta e
+    o que estudar. A pendente nunca é reduzida.
+- **Cinco destinos à escolha:** rede pública, sistema próprio, sistema coletivo privado, rede que já existe no local, ou por decidir. Num
+  sistema próprio o programa diz o que estudar e o que falta saber, mas não desenha nem dimensiona fossas.
+- **«Estado das redes» ficou mais exigente.** Uma rede de esgotos só aparece como pré-dimensionada quando as prumadas abrem ao ar, as caixas
+  estão no sítio e se sabe para onde ela vai. As redes que já tinha podem passar a «verificações pendentes».
+- **Nas Propriedades** de uma caixa mudam-se o lado, a profundidade e a tampa, e lê-se se serve para os tubos que recebe. O Centro MEP mostra as
+  caixas de cada rede, e a memória descritiva das redes tem um capítulo novo e diz logo no início se falta alguma
+  coisa nos esgotos.
+- «Gerar águas e esgotos», «Atualizar instalações», «Tirar as redes automáticas» e «Trancar» tratam também das caixas. As que mudar ou
+  puser à mão ficam.
+- Um ramal comprido de uma só louça passa a ser calculado a meia secção, para o sifão não perder a água. Alguns ramais sobem de 40 para
+  50 mm.
+- Os coletores contornam o poço de um elevador, e nenhuma caixa fica debaixo do que está pousado no terreno.
+- Ainda não se desenham: coluna de ventilação (é dito quando faz falta), sifões e bocas de limpeza.
+
 ## 0.730.0 — 2026-12-22
 
 - **AutoMEP: reservatório e bomba.** A automação nova «Reservatório e bomba» serve para casas com cortes de água, com pouca

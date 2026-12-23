@@ -224,6 +224,9 @@ def _try(doc, those, what, values, label, tell):
         values = dict(values or {}, **those[0].recipe.values(what))
         tell("make", those[0])
         mw.apply(doc, mw.plan(doc, what, values), values, label)
+        if "drains" in WHAT[what]:                      # (0.731: with their chambers, as generating it puts them)
+            from . import mep_sewer
+            mep_sewer.follow(doc, label)
         for one in those:
             tell("size", one)
             with doc.trial():

@@ -641,11 +641,11 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Prumada partilhada | até onde fica do compartimento; até onde fica da sanita | 60 cm; 6 m |
 | Prumada nova | quanto tem de aproximar para valer a pena | 2 m |
 | Vão que pára um ramal de esgoto | peitoril acima do piso | menos de 60 cm (portas e janelas até ao chão) |
-| Topo da prumada | acima do nível da cobertura | 50 cm |
+| Topo da prumada | acima do último piso, sem cobertura no modelo (com ela, §25) | 50 cm |
 | Pé da prumada | abaixo do piso mais baixo, no ponto mais alto da rede enterrada | 50 cm |
 | Pendente dos coletores | todos os troços | 2 % |
 | Entrada da água | altura acima do piso térreo; saída do tubo para fora da parede | 60 cm; 50 cm |
-| Saída dos esgotos | para fora da parede | 1 m |
+| Saída dos esgotos | para fora da parede (com lote desenhado, §25) | 1 m |
 | Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
 | Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |
 
@@ -709,3 +709,31 @@ para um reservatório predial (art. 108.º), e o de Cabo Verde não é conhecido
 | Folga do NPSH | aspiração da bomba, além do que a curva pede | 0,50 m |
 | Pressão do ar · vapor da água | NPSH disponível (nível do mar, 20 °C) | 10,33 m · 0,24 m |
 | Potência da bomba, sem outra indicação | circuito eléctrico | 1000 W |
+
+## 25. AutoMEP — ventilação, caixas de visita e saída dos esgotos (`arqbim/core/mep/sewer.py`, `vents.py`)
+
+Os primeiros são do regulamento português (DR 23/95); fora de Portugal são pontos de partida. Os outros são regras do programa, a
+confirmar pelo dono e pelo técnico responsável.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Topo da prumada (art. 233.º) | acima da cobertura · do terraço · da verga de portas e janelas a menos de 4 m | 0,50 · 2,00 · 1,00 m |
+| Distância entre caixas (art. 246.º) | no máximo | 15 m |
+| Lado da caixa (art. 158.º e 261.º) | menos de 1 m de profundidade · de 1 a 2,5 m · mais | 0,8 × a profundidade · 1,00 m · 1,25 m |
+| Do pé da prumada à primeira caixa (art. 236.º) | no máximo; além disso, caixa mais perto ou ventilação | 10 diâmetros |
+| Ramal de ligação (art. 146.º a 152.º) | diâmetro mínimo | 125 mm |
+| Coluna de ventilação (art. 231.º, Anexo XXI) | pedida acima de altura **e** caudal · diâmetro | 35 m e 700 l/min · 0,3901 × altura^0,187 × diâmetro |
+| Distância do sifão à ventilação (Anexo XVI) | ramal de uma louça que pode correr cheio | 1,5 a 3,2 m, lidos no gráfico |
+| Troço vertical de um ramal (art. 217.º) | mais do que isto conta como prumada | 2,00 m |
+| Bocas de limpeza (art. 235.º) | no pé, no ramal mais alto e, no máximo, de tantos em tantos pisos | 3 |
+| Cobertura plana | pendente até à qual conta como terraço | 6 % |
+| Tubo enterrado | eixo abaixo do terreno, no mínimo | 40 cm |
+| Última caixa | ao limite do lote · à parede, sem lote · mais longe, se ajudar as caixas | 90 cm · 1,00 m · mais 60 cm |
+| Espaço para uma caixa entre a parede e o limite do lote | menos do que isto, não cabe | 1,50 m |
+| Ramal de ligação desenhado, sem lote | comprimento | 1,00 m |
+| Caixa mais pequena | lado interior | 40 cm |
+| Fundo da caixa · folga à volta das curvas | abaixo do eixo do tubo · de cada lado | 10 cm · 15 cm |
+| Paredes da caixa | menos de 1 m de profundidade · mais | 10 cm · 15 cm |
+| Duas caixas numa só | centros a menos de · paredes a menos de | 80 cm · 20 cm |
+| Escolha do traçado | cada caixa · cada metro acima de 1,25 m de lado, e cada caixa sem lugar | 2 m · 12 m de tubo |
+| Afastamento ao poço de um elevador | tubos enterrados | 30 cm |

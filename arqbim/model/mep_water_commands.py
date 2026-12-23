@@ -10,6 +10,7 @@ import math
 from ..core.mep import context as cx
 from ..core.mep import plumbing as pl
 from ..i18n import t
+from . import mep_sewer, mep_sewer_commands
 from . import mep_water as mw
 from .commands import CommandError, command
 from .mep_commands import CLEAR, KEEP, _n, _names, _short, _storeys, _system
@@ -80,7 +81,8 @@ def _lengths(found):
     return out
 
 
-def _summary(doc, found, made=None, studied=None):
+def _summary(doc, found, made=None, studied=None, put=None):
+    """put (0.731): the mep_sewer.Plan of the chambers made now."""
     layout, read = found.layout, found.read
     storeys, keys = _storeys(doc), [v.key for v in read.levels]
     rooms = {r.id: r for r in read.rooms}
@@ -109,6 +111,9 @@ def _summary(doc, found, made=None, studied=None):
     if layout.discharge_z is not None:
         lines.append(t("mep.water.discharge", side=t("mep.side." + mw._sides(doc, found.values)["sewer_side"]),
                        slope=_n(100.0 * pl.SLOPE, 0), z=_n(read.levels[0].z - layout.discharge_z, 2)))
+    if layout.stacks and "drains" in wanted:            # (0.731)
+        spots, faults = mep_sewer.laid(found)
+        lines += mep_sewer_commands.laid_lines(found, spots, faults if put is None else put.faults)
     told = []
     for code, data in layout.notes:
         if code == "through":
@@ -117,7 +122,8 @@ def _summary(doc, found, made=None, studied=None):
         words = {"rooms": ", ".join(room(g) for g in data.get("rooms", [data["room"]] if "room" in data else [])),
                  "names": _names(doc, things),
                  "system": _system(data.get("system")).lower() if data.get("system") else "",
-                 "n": data.get("stack", 0) + 1}
+                 "n": data.get("stack", 0) + 1, "m": _n(data.get("m", 0.0)), "asked": _n(data.get("asked", 0.0)),
+                 **{k: _n(data.get(k, 0.0), 2) for k in ("at", "depth", "short")}}
         told.append(t("mep.water.note." + code, **words))
     if read.outside:
         told.append(t("mep.water.outside", names=_names(doc, read.outside)))
@@ -173,9 +179,10 @@ def _nothing(found):
 def _preview(doc, p):
     found, _values_, studied = _plan(doc, p)
     n = sum(1 for r in found.read.rooms for f in r.fixtures if f.systems) + len(found.read.joins)
+    same = found.idle and ("drains" not in mw.WHAT[p["what"]] or mep_sewer.plan(doc).idle)      # (0.731: a chamber taken away)
     words = _empty_words(found) if _nothing(found) and not found.read.remove else \
-        t("mep.data.water_same") if found.idle else t("mep.data.water_would", n=n)
-    return dict(_summary(doc, found, studied=studied), would_change=not found.idle, words=words)
+        t("mep.data.water_same") if same else t("mep.data.water_would", n=n)
+    return dict(_summary(doc, found, studied=studied), would_change=not same, words=words)
 
 
 @command("doc.mep.water.generate", ("Gerar águas e esgotos", "Generate water and drainage"), "mep", preview=_preview,
@@ -199,21 +206,25 @@ def _generate(doc, p, context):
     `doc.mep.alternatives` compared. It is kept with the project: updating follows it. One undo step. Run again it is made
     again without doubling;
     a network the architect locked, moved or drew on stays whole, and a fixture with a pipe of the architect's in its
-    room is joined to that one. With no fixture nothing is made. The result is a conceptual proposal: no diameter is
+    room is joined to that one. With no fixture nothing is made. (0.731) Every stack goes up to open over the roof, the terrace or
+    the windows near it; the buried pipes get their inspection chambers; to a public network the pipe that goes on to it is
+    begun; what cannot get there by its own weight is said. The result is a conceptual proposal: no diameter is
     worked out, nothing drilled. With preview: what would be made, nothing made."""
     found, values, studied = _plan(doc, p)
     if _nothing(found) and not found.read.remove:
         changed = mw.apply_values(doc, values, t("mep.cmd.water"))
         return dict(_summary(doc, found, studied=studied), created=[], removed=[], settled=changed, words=_empty_words(found))
-    made = mw.apply(doc, found, values, t("mep.cmd.water"))
-    out = _summary(doc, found, made, studied)
-    out.update(created=made.pipes + made.fittings, removed=made.removed, unjoined=[
+    made, put, boxes, gone = mw.apply(doc, found, values, t("mep.cmd.water")), None, [], []
+    if "drains" in mw.WHAT[p["what"]]:                  # (0.731)
+        put, boxes, gone = mep_sewer.follow(doc, t("mep.cmd.water"))
+    out = _summary(doc, found, made, studied, put)
+    out.update(created=made.pipes + made.fittings + boxes, removed=made.removed + gone, chambers=boxes, unjoined=[
         {"fixture": g, "port": name, "system": s} for g, name, s in made.unjoined], loose=made.loose)
     n = out["fixtures"]
     short = len({g for g, _p, _s in made.unjoined})
     told = {"n": n + made.theirs, "joined": n - short + made.theirs, "pipes": len(made.pipes), "kept": made.kept}
-    out["words"] = t("mep.data.water_same") if found.idle else t("mep.data.water", **told) if made.whole else \
-        t("mep.data.water_mended", **told)
+    out["words"] = t("mep.data.water_same") if found.idle and not boxes and not gone else t("mep.data.chambers", n=len(boxes), gone=len(gone), kept=len(
+        put.stay)) if found.idle else t("mep.data.water", **told) if made.whole else t("mep.data.water_mended", **told)
     return out
 
 
@@ -221,10 +232,13 @@ def _generate(doc, p, context):
          params={"elements": _GUIDS, "locked": {"type": "boolean", "default": True}, "selected": {"type": "boolean"}})
 def _lock(doc, p, context):
     """The whole networks the selected pipes are in, of those AutoMEP made, locked as they are (locked false: unlocked):
-    generating again leaves them and `doc.mep.water.clear` too. The architect's own pipes need no lock: they are never
-    touched. One undo step; nothing to change: none."""
-    changed, ours, other = mw.set_locked(doc, p.get("elements") or (), bool(p["locked"]),
-                                         t("mep.cmd.lock" if p["locked"] else "mep.cmd.unlock"))
+    generating again leaves them and `doc.mep.water.clear` too. (0.731) An inspection chamber selected is locked by itself; those on
+    a locked network stay with it. The architect's own pipes need no lock: they are never touched. One undo step; nothing to
+    change: none."""
+    label, these = t("mep.cmd.lock" if p["locked"] else "mep.cmd.unlock"), list(p.get("elements") or ())
+    changed, ours, other = mw.set_locked(doc, these, bool(p["locked"]), label)
+    boxes, mine = mep_sewer.set_locked(doc, these, bool(p["locked"]), label)
+    changed, ours, other = changed + boxes, ours + mine, other - mine
     if not ours:
         raise CommandError("precondition", t("mep.water.lock_need"))
     code = ("mep.data.locked" if p["locked"] else "mep.data.unlocked") if changed else "mep.data.lock_same"
@@ -234,9 +248,11 @@ def _lock(doc, p, context):
 @command("doc.mep.water.clear", ("Tirar as redes automáticas", "Remove the automatic networks"), "mep",
          params={"everything": {"type": "boolean", "default": False}})
 def _clear(doc, p, context):
-    """The water and drainage networks AutoMEP made, taken away. Those the architect locked, moved or drew on stay
-    (everything true: AutoMEP's part of them goes too). A pipe of the architect's is never touched. One undo step."""
+    """The water and drainage networks AutoMEP made, taken away, with their inspection chambers. Those the architect locked, moved
+    or drew on stay (everything true: AutoMEP's part of them goes too). A pipe of the architect's is never touched. One undo
+    step."""
     removed, kept = mw.clear(doc, t("mep.cmd.clear"), bool(p["everything"]))
+    removed = removed + mep_sewer.clear(doc, t("mep.cmd.clear"), bool(p["everything"]))       # (0.731)
     return {"removed": removed, "objects": len(removed), "kept": kept,
             "words": t("mep.data.cleared", n=len(removed)) if removed else t("mep.data.cleared_none"),
             "lines": [t("mep.water.kept", n=kept)] if kept else []}

@@ -83,7 +83,7 @@ def quantities(doc):
 def summary(doc):
     """{"tables": {category: (headings, rows, bad)}, "lines": how many lines in all, "bad": how many to review,
     "pipes", "fittings", "fixtures" (quantities'), "metres": of pipe in all, "supply": kPa at the water's entry, "storage": _storage's,
-    "region": the rainfall region, "rain": (mm/h, whose it is: rain_calc.intensity_of)} — the report's numbers."""
+    "region": the rainfall region, "rain": (mm/h, whose it is: rain_calc.intensity_of), "out", "open": _way_out's} — the report's numbers."""
     from . import rain_calc, water_calc
     tables = _tables(doc)
     pipes, fittings, fixtures = quantities(doc)
@@ -94,7 +94,27 @@ def summary(doc):
     return {"tables": tables, "lines": sum(len(rows) for _h, rows, _b in tables.values()),
             "bad": sum(bad for _h, _r, bad in tables.values()), "pipes": pipes, "fittings": fittings,
             "fixtures": fixtures, "metres": sum(m for _l, _d, m, _n in pipes), "supply": water_calc.supply_of(doc),
-            "region": region, "rain": rain, "storage": _storage(doc)}
+            "region": region, "rain": rain, "storage": _storage(doc), **_way_out(doc)}
+
+
+def _way_out(doc):
+    """(0.731) {"out": [(title, lines)] of the drains beyond their diameters (their air, their chambers, where they go), "open": how
+    many networks have there something wrong or not known}."""
+    from . import drain_calc, mep_sewer
+    from . import mep_sewer_commands as words
+    out, left = [], 0
+    for net in drain_calc.networks(doc):
+        if net["why"] or not net["fixtures"]:
+            continue
+        found = mep_sewer.check(doc, net)
+        lines = words.net_lines(doc, net, found, 30) + [words.chamber_line(c) for c in found.chambers]
+        lines += [t("mep.size.bad." + code, n=len(guids), names=words._names(doc, guids, 3)) for code, guids in found.problems]
+        lines += [t("mep.size.note." + code, n=len(guids)) for code, guids in found.notes]
+        left += bool(found.problems or found.missing)
+        if found.missing:
+            lines.append(t("mep.size.pending", what=", ".join(t("mep.size.miss." + m) for m in found.missing)))
+        out.append((t("mep.out.net", system=words._system(net["system"]), n=len(net["fixtures"])), lines))
+    return {"out": out + [("", words.destination_lines(doc) + words.closing_lines())] if out else [], "open": left}
 
 
 def _storage(doc):
@@ -125,6 +145,8 @@ def report_html(doc, version=""):
              "<p>{}</p>".format(esc(t("nrep.intro", project=project, version=version)))]
     verdict = "nrep.verdict_ok" if not found["bad"] else "nrep.verdict_fail"
     parts.append("<p><b>{}</b></p>".format(esc(t(verdict, n=found["lines"], bad=found["bad"]))))
+    if found["open"]:                                       # (the lines are the pipes' sizes: drains are more than that)
+        parts.append("<p><b>{}</b></p>".format(esc(t("nrep.out_open", n=found["open"], where=t("nrep.h.out")))))
     status = t("sched.col.status")
     fine = {"", "—", t("water.ok"), t("sound.ok")}
     values = {"p": _number(found["supply"], 0), "r": found["region"]}
@@ -159,6 +181,11 @@ def report_html(doc, version=""):
                     cells.append("<td{}>{}</td>".format(mark, esc(cell or "—")))
                 parts.append("<tr>" + "".join(cells) + "</tr>")
             parts.append("</table>")
+        if section == "drains" and found["out"]:                 # (0.731: their air, their chambers, where they go)
+            parts.append("<h3>{}</h3>".format(esc(t("nrep.h.out"))))
+            for title, lines in found["out"]:
+                parts.append("<p><b>{}</b></p>".format(esc(title)) if title else "")
+                parts.append("<ul>{}</ul>".format("".join("<li>{}</li>".format(esc(line)) for line in lines)))
     if found["pipes"] or found["fixtures"]:
         parts.append("<h2>{}. {}</h2>".format(chapter + 1, esc(t("nrep.h.quantities"))))
         if found["pipes"]:

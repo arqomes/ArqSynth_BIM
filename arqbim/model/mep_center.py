@@ -177,6 +177,12 @@ def _pipes(doc, out, room_at):
     out.nets.sort(key=lambda n: (order.get(n[1].system, len(order)), -n[1].length))
     for g in out.read.unread:
         out.pieces[g] = _piece(doc, g)
+    from . import mep_sewer
+    on = {c.guid: net for net in out.sizing.nets if net.drains is not None for c in net.drains[1].chambers}
+    for c in mep_sewer.chambers(doc):                   # (0.731: over the pipes, joined to none)
+        net = on.get(c.guid)
+        out.pieces[c.guid] = _piece(doc, c.guid, (net.system,) if net is not None else ("sewage",), material=_material(ifc.by_guid(c.guid)),
+                                    state=net.calc if net is not None else st.NONE)
 
 
 def _served(doc, out):
@@ -325,6 +331,11 @@ def _net_row(doc, center, k, net, joined):
             from .mep_commands import _finding_words
             row.rows.append(Row("{}|{}|{}".format(row.key, f.code, f.elements[0]), _finding_words(f), tuple(f.elements),
                                 level=f.level))
+    if net.drains is not None and net.drains[1].chambers:           # (0.731)
+        from . import mep_sewer_commands as sewer
+        boxes = net.drains[1].chambers
+        row.rows.append(Row(row.key + "|chambers", t("mep.ce.chambers", n=len(boxes)), tuple(c.guid for c in boxes), rows=[
+            Row("{}|chamber|{}".format(row.key, c.guid), sewer.chamber_line(c), (c.guid,)) for c in boxes]))
     row.rows.append(Row(row.key + "|parts", t("mep.ce.parts"), ids, len(ids), joined.length, rows=_by_name(center, row.key, ids)))
     return row
 

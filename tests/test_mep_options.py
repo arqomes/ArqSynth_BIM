@@ -176,7 +176,7 @@ class Compared(OnAProject):
     def test_all_serve_everything_and_are_checked_alike(self):
         for one in self.found.alternatives:
             self.assertEqual((one.made.unjoined, one.made.clashes.get("bearing_wall", 0)), (0, 0), one.profiles)
-            self.assertEqual({n.calc for n in one.made.nets}, {"pending", "sized"}, one.profiles)       # (the pressure not said)
+            self.assertEqual({n.calc for n in one.made.nets}, {"pending"}, one.profiles)    # (the pressure, the sewer not said)
 
     def test_what_is_told_of_them(self):
         lines = words.text(self.found)

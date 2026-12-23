@@ -9,11 +9,13 @@ UNKNOWN = ""
 # field -> the values it takes ("" : not said)
 CHOICES = {
     "water": ("continuous", "intermittent", "own"),     # the public network, always on | with cuts | none: a tank, a well
-    "sewer": ("public", "own", "existing"),             # the public sewer | a septic tank, a plant | one already there
+    "sewer": ("public", "own", "shared", "existing"),   # the public sewer | a septic tank, a plant | one of several owners
+    #                                                     (0.731) | one already there; "": still to be decided
     "power": ("single", "three"),                       # single-phase | three-phase
     "marine": ("yes", "no"),                            # exposed to the sea's salt
     "water_side": ("up", "down", "left", "right"),      # (0.723) the side of the plan the water comes in by
     "sewer_side": ("up", "down", "left", "right"),      # …and the one the drains leave by
+    "terrace": ("yes", "no"),                           # (0.731) whether people go on the flat roof
 }
 # (0.729) how the water and drainage were chosen to be laid (core/mep/plumbing.Choice; "": the usual), the profile they were
 # chosen by, and the water's velocity the pipes are sized for, when a profile asks for less than the rule's (m/s; 0: the
@@ -28,7 +30,10 @@ RAIN = (10.0, 1000.0)               # mm/h: what may be given as the rain's inte
 # there are to fill it, what more is kept for what is to come (%) and for something else (l): 0, not said
 STORAGE = {"days": (0.25, 60.0), "litres": (20.0, 500.0), "fill_hours": (0.5, 24.0), "growth": (1.0, 200.0),
            "reserve": (50.0, 500000.0)}
-NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY)
+# (0.731) the drains' connection: how far from the wall the last chamber is, how deep the network they go to is there under the
+# ground floor's level (m): 0, not said
+SEWER = {"sewer_out": (0.5, 300.0), "sewer_depth": (0.2, 8.0)}
+NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY, **SEWER)
 DEFAULTS = dict({key: UNKNOWN for key in [*CHOICES, *LAYOUT]}, occupants=0, wants={}, **{key: 0.0 for key in NUMBERS})
 
 
@@ -72,6 +77,8 @@ def missing(found, pressure=None, asked=("water", "sewer", "power"), rain=False)
             out.insert(1 if "water" in out else 0, "pressure")
         if not found.get("occupants"):
             out.append("occupants")
+    if "sewer" in asked and found.get("sewer") in ("public", "shared", "existing") and not found.get("sewer_depth"):
+        out.append("sewer_depth")                   # (0.731: whether they get there by their own weight)
     if "rain" in asked and not rain and not found.get("rain"):
         out.append("rain")
     if not found.get("marine"):
@@ -89,8 +96,8 @@ def consequences(found, asked=("water", "sewer", "power")):
             out.append("own_water")
     if "sewer" in asked and found.get("sewer") == "own":
         out.append("own_sewer")
-    elif "sewer" in asked and found.get("sewer") == "existing":
-        out.append("existing_sewer")
+    elif "sewer" in asked and found.get("sewer") in ("existing", "shared"):
+        out.append(found["sewer"] + "_sewer")
     if found.get("marine") == "yes":
         out.append("corrosion")
     return out

@@ -70,6 +70,9 @@ def _net_lines(doc, net, supply, states=False):
         out.append(t("mep.size.why." + net.why))
     else:
         out += _number_lines(doc, net, supply)
+        if net.drains is not None:                      # (0.731: its air, its chambers, its way out)
+            from . import mep_sewer_commands as sewer
+            out += sewer.net_lines(doc, *net.drains) if states else sewer.exit_lines(doc, *net.drains)
     if net.changes and states:
         out.append(t("mep.size.changes", n=net.changes))
     out += [t("mep.size.bad." + code, n=len(guids), names=_names(doc, guids, 3)) for code, guids in net.problems]

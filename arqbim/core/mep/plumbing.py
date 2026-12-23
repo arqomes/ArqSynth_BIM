@@ -13,6 +13,7 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 
 from . import routes as rt
+from .sewer import Cover, EARTH, Site, lines_of, spots
 
 STACK_IN = 0.15             # m: a stack's axis from each wall of its corner
 COLD_IN, HOT_IN = 0.10, 0.16        # m: the water pipes' axes from the wall
@@ -33,7 +34,15 @@ FOOT = 0.50                 # m: a stack's foot under the lowest floor (room for
 SLOPE = 0.02                # a collector falls this much (ifc/branches.DRAIN_SLOPE)
 WALL_REACH = 0.35           # m: a stack this near a wall can be boxed in beside it
 MIN_WATER, MIN_DRAIN = 0.12, 0.30   # m: the shortest straight run between two bends
+CHAMBERS = 1.55             # m: (0.731) …and the buried ones' where there is room: each bend has its own chamber
+WIDE = 1.25                 # m: the widest a chamber of ours is to be, and what one costs, in metres of pipe: for being there, for
+CHAMBER_WORTH, WIDE_WORTH = 2.0, 12.0       # each metre it is wider (TO CONFIRM)
+ABOUT = 1.5                 # m: …and a way with longer runs than it needs may be this much dearer than the usual one
+GOOD_ENOUGH = 10.0          # m: a layout with good chambers this much dearer than the pipes of the first alone is looked no farther than
 DRAIN_TEE = 0.35            # m: a collector's tee this far from its bends and other tees
+# (0.731) the ways the buried pipes are grown: [(the least length of each run, what a tee asks for)], the first that finds one
+GROWN = (((MIN_DRAIN, DRAIN_TEE),), ((CHAMBERS, DRAIN_TEE), (MIN_DRAIN, DRAIN_TEE)),
+         ((CHAMBERS, CHAMBERS), (CHAMBERS, DRAIN_TEE), (MIN_DRAIN, DRAIN_TEE)), ((MIN_DRAIN, CHAMBERS), (MIN_DRAIN, DRAIN_TEE)))
 UPRIGHT = 0.05              # m: …and a hot pipe's axis this far from a cold riser's
 STACK_BOX = 0.10            # m: a water pipe's axis stays this far from a stack's
 LIVING = ("quarto", "estar", "refeicoes", "escritorio", "sala_aula", "internamento", "consulta", "reunioes", "camarata")
@@ -117,7 +126,8 @@ class Run:
     #                                     (0.730) ("port", id, name): a tank's or a pump's connection
     storey: int = 0
     rooms: list = field(default_factory=list)       # whose fixtures it is there for
-    kind: str = "main"                  # "entry" | "main" | "riser" | "collector" | "feed" (0.730: core/mep/supply)
+    kind: str = "main"                  # "entry" | "main" | "riser" | "collector" | "feed" (0.730: core/mep/supply) |
+    #                                     "link" (0.731: from the last chamber to the public network)
     into: int = None                    # a collector's: the one it ends on (None: it goes out of the building)
     to: tuple = None                    # (0.730) ("port", id, name) a feed ends at
 
@@ -139,6 +149,8 @@ class Plan:
     stack_of: dict = field(default_factory=dict)    # room id -> its stack's index
     notes: list = field(default_factory=list)       # [(code, {…})]
     discharge_z: float = None           # the collector's height where it leaves
+    discharge: dict = None              # (0.731) …where that is, of those it was given ({"at", "link"})
+    ends_z: float = None                # …and where what is drawn of the drains ends: at the link's end, if there is one
 
 
 def _ccw(outline):
@@ -628,18 +640,46 @@ def _serve(tree, plan, lines, riser, at, members, up):
 
 # ---------------------------------------------------------------- the collectors
 
-def _collectors(plan, levels, ground, discharge, floor):
-    """The buried pipes from the stacks to the discharge ({"at": (x, y)}): a tree grown from it, the nearest stack first;
-    then its heights, from the stack that needs the most fall. Each run from its stack down."""
+def _earth_over(grown, earth):
+    """The highest the pipes may leave at to be EARTH under the ground all the way."""
+    out = math.inf
+    for _k, points, _parent, far in grown:
+        for a, b in zip(points, points[1:]):
+            length = math.dist(a, b)
+            for s in np.linspace(0.0, length, max(int(math.ceil(length)), 1) + 1):
+                z = earth(tuple(np.asarray(a, float) + (np.asarray(b, float) - np.asarray(a, float)) * s / length))
+                if z is not None:
+                    out = min(out, z - EARTH - SLOPE * (far + float(s)))
+            far += length
+    return out
+
+
+def _grow(plan, ground, discharge, runs, most=math.inf):
+    """([(stack, points from the discharge's side, parent, how far)], {index: its length}, [the stacks with no way], what it all
+    costs): the tree of buried pipes grown from the discharge, the nearest stack first. runs: [(the least length of each run,
+    what a tee asks for)], the first that finds a way. None: it costs more than `most`, whatever comes after."""
     todo = sorted(range(len(plan.stacks)), key=lambda k: (math.dist(plan.stacks[k].at, discharge["at"]), k))
-    laid, grown, lengths = [], [], {}               # grown: (stack, points from the discharge's side, parent, how far)
+    laid, grown, lengths, lost, cost = [], [], {}, [], 0.0
+
+    def way(k, least, room):
+        return rt.way(ground, plan.stacks[k].at, laid, tuple(discharge["at"]) if not laid else None, None, None, least, tee_room=room,
+                      start_shut=discharge.get("way"))
     for k in todo:
-        at = plan.stacks[k].at
-        found = rt.way(ground, at, laid, tuple(discharge["at"]) if not laid else None, None, None, MIN_DRAIN,
-                       tee_room=DRAIN_TEE)
+        found = None
+        for least, room in runs:                    # (longer runs than the usual are for its chambers' sake, not a way about)
+            found = way(k, least, room)
+            if found is not None and len(found.points) > 3 and (least, room) != runs[-1]:
+                usual = way(k, *runs[-1])
+                if usual is not None and usual.cost + ABOUT < found.cost:
+                    found = usual
+            if found is not None:
+                break
         if found is None:
-            plan.notes.append(("no_collector", {"stack": k}))
+            lost.append(k)
             continue
+        cost += found.cost
+        if cost > most:
+            return None
         points = _straight(found.points)
         parent, before = None, 0.0
         if found.laid is not None:
@@ -651,10 +691,57 @@ def _collectors(plan, levels, ground, discharge, floor):
             far += math.dist(a, b)
         grown.append((k, points, parent, before))
         lengths[index] = far
+    return grown, lengths, lost, cost
+
+
+def _leaves(grown, lengths, floor, site):
+    """z of the pipes where they leave: with their fall from the stack that is farthest, and under the ground all the way."""
+    return min(floor - FOOT - SLOPE * max(lengths.values()), _earth_over(grown, site.earth))
+
+
+def _awkward(grown, angle, leaves, site):
+    """(what the chambers of a tree of pipes are worth in metres of pipe, whether they are as they should): how many, those that
+    would be too big because its bends and its joints are neither together nor apart, those that cannot be where they fall."""
+    runs = []
+    for _k, points, parent, before in grown:
+        at, far = [], before
+        for a, b in zip(points, points[1:] + [None]):
+            at.append((*a, leaves + SLOPE * far))
+            far += math.dist(a, b) if b is not None else 0.0
+        runs.append((at[::-1], parent))
+    found, faults = spots(lines_of(runs), angle, site)
+    wide = sum(max(0.0, s.side - WIDE) for s in found)
+    return CHAMBER_WORTH * len(found) + WIDE_WORTH * (wide + len(faults)), not wide and not faults
+
+
+def _collectors(plan, levels, ground, discharge, floor, site=None):
+    """The buried pipes from the stacks to the discharge ({"at": (x, y)}): a tree grown from it, the nearest stack first;
+    then its heights, from the stack that needs the most fall. Each run from its stack down. (0.731) discharge "link": where
+    the pipe that goes on from there, to the public network, is drawn to; "way": out of the building, where nothing comes from;
+    "others": other such discharges it may be, when the
+    chambers are not good at the first; site: the building over them and the ground beside it (sewer.Site)."""
+    site, tried = site if site is not None else Site(Cover(street=floor), floor), []
+
+    def look(one, runs):
+        """Whether the pipes grown so have all their chambers as they should, for a fair price."""
+        best = min((f[1] for f in tried if not f[0]), default=math.inf)
+        found = _grow(plan, ground, one, runs, best - CHAMBER_WORTH)
+        if found is None:                           # (not better than one there is already, whatever its chambers)
+            return False
+        worth, neat = _awkward(found[0], ground.angle, _leaves(*found[:2], floor, site), site) if found[0] else (0.0, True)
+        tried.append((len(found[2]), found[3] + worth, len(tried), one, found))
+        return neat and not found[2] and (len(tried) == 1 or tried[-1][1] <= tried[0][4][3] + GOOD_ENOUGH)
+    # (the usual way at each place, until its chambers are all good; if at none, the other ways at the best of them)
+    if not any(look(one, GROWN[0]) for one in [discharge] + list(discharge.get("others") or ())):
+        best = min(tried, key=lambda f: f[:3])[3]
+        any(look(best, runs) for runs in GROWN[1:])
+    _lost, _worth, _k, discharge, (grown, lengths, lost, _cost) = min(tried, key=lambda f: f[:3])
+    plan.discharge = {"at": discharge["at"], "link": discharge.get("link")}
+    plan.notes += [("no_collector", {"stack": k}) for k in lost]
     if not grown:
         return
-    leaves = floor - FOOT - SLOPE * max(lengths.values())
-    plan.discharge_z = leaves
+    leaves = _leaves(grown, lengths, floor, site)
+    plan.discharge_z = plan.ends_z = leaves
     index_of, dirty = {}, {index: plan.stacks[g[0]].system == "sewage" for index, g in enumerate(grown)}
     for index in reversed(range(len(grown))):       # (what a WC drains into is sewage from there on)
         if dirty[index] and grown[index][2] is not None:
@@ -667,6 +754,11 @@ def _collectors(plan, levels, ground, discharge, floor):
         plan.runs.append(Run("sewage" if dirty[index] else "waste", at[::-1], ("stack", k), 0, [], "collector",
                              index_of[parent] if parent is not None else None))
         index_of[index] = len(plan.runs) - 1
+    if discharge.get("link"):
+        a, b, trunk = discharge["at"], discharge["link"], index_of[0]
+        plan.ends_z = leaves - SLOPE * math.dist(a, b)
+        plan.runs.append(Run(plan.runs[trunk].system, [(float(a[0]), float(a[1]), leaves), (float(b[0]), float(b[1]), plan.ends_z)],
+                             ("join", trunk), 0, [], "link"))
 
 
 # ---------------------------------------------------------------- the whole
@@ -679,12 +771,12 @@ def priced(levels, choice=USUAL):
 
 
 def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharge=None, ground=None, floor=None, own=(),
-           choice=USUAL, chain=None):
+           choice=USUAL, chain=None, site=None):
     """The Plan of a building's water and drainage. rooms: every Room, with the fixtures still to be joined; levels: [Level],
     lowest first (a room's `storey` its index); entry: where the cold water comes in ({"points", "storey"}); discharge:
     where the drains leave ({"at"}); ground: what a buried pipe finds (rt.Storey); floor: the lowest floor's height; own:
     [Own] the water pipes that are there and stay; choice: how it is organised; chain (0.730): the tanks and pumps the water
-    goes through on its way in (core/mep/supply.Chain)."""
+    goes through on its way in (core/mep/supply.Chain); site (0.731): the building and its ground (core/mep/sewer.Site)."""
     plan = Plan()
     levels = priced(levels, choice)
     groups = stacks(rooms, levels, every=True, choice=choice)
@@ -698,7 +790,7 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
         if discharge is None:
             plan.notes.append(("no_discharge", {}))
         else:
-            _collectors(plan, levels, ground or rt.Storey(), discharge, floor if floor is not None else levels[0].z)
+            _collectors(plan, levels, ground or rt.Storey(), discharge, floor if floor is not None else levels[0].z, site)
     if "cold" in wanted:
         cold = [r for r in wet if any("cold" in f.systems for f in r.fixtures)]
         there = [o for o in own if o.system == "cold"]

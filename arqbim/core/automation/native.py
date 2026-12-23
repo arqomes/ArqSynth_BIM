@@ -316,6 +316,19 @@ def _mep_choice(title, labels):
             "labels": dict(_MEP_KEEP, **labels)}
 
 
+# (0.731) the drains' way out
+_MEP_SEWER_OUT = {"type": "number", "default": 0, "minimum": -1, "maximum": 300, "title": ("Última caixa a (m)", "Last chamber at (m)"),
+                  "help": ("A quantos metros da parede fica a última caixa de visita, medidos para o lado por onde os esgotos saem. 0: fica o do "
+                           "projeto; sem ele, junto ao limite do lote, se estiver desenhado, ou a cerca de 1 m da parede. -1: apaga.",
+                           "How many metres from the wall the last inspection chamber is, on the side the drains leave by. 0: the project's stays; "
+                           "without it, by the lot's limit, if it is drawn, or about 1 m from the wall. -1: clears it.")}
+_MEP_SEWER_DEPTH = {"type": "number", "default": 0, "minimum": -1, "maximum": 8, "title": ("Profundidade da rede (m)", "Network's depth (m)"),
+                    "help": ("A que profundidade, medida do piso térreo, está a rede no ponto de ligação. Dá-a a entidade gestora. Com ela o "
+                             "programa diz se os esgotos chegam lá por gravidade. 0: fica a do projeto. -1: apaga.",
+                             "How deep, from the ground floor, the network is at the connection. The water company gives it. With it the program says "
+                             "whether the drains get there by their own weight. 0: the project's stays. -1: clears it.")}
+_MEP_TERRACE = _mep_choice(("Cobertura visitável", "People go on the roof"), {
+    "yes": ("Sim, é terraço", "Yes, a terrace"), "no": ("Não", "No")})
 _MEP_INPUTS = {
     "water": _mep_choice(("Abastecimento de água", "Water supply"), {
         "continuous": ("Rede pública contínua", "Public network, always on"),
@@ -331,7 +344,9 @@ _MEP_INPUTS = {
     "sewer": _mep_choice(("Esgotos", "Drainage"), {
         "public": ("Rede pública", "Public sewer"),
         "own": ("Sistema próprio (fossa, tratamento)", "Own system (septic tank, treatment)"),
+        "shared": ("Sistema coletivo privado", "Private shared system"),
         "existing": ("Rede existente no local", "Network already on the site")}),
+    "sewer_out": _MEP_SEWER_OUT, "sewer_depth": _MEP_SEWER_DEPTH, "terrace": _MEP_TERRACE,
     "power": _mep_choice(("Alimentação elétrica", "Electrical supply"), {
         "single": ("Monofásica", "Single-phase"), "three": ("Trifásica", "Three-phase")}),
     "occupants": {"type": "integer", "default": 0, "minimum": -1, "maximum": 5000,
@@ -444,6 +459,15 @@ _MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes
               "help": ("Compara também com as paredes: roços nas divisórias e passagens nas paredes resistentes.",
                        "Compares with the walls too: chases in the partitions and passages through the load-bearing "
                        "walls.")}
+
+
+# (0.731) the drains to the street, in one
+_MEP_OUT = {
+    "sewer": _MEP_INPUTS["sewer"], "sewer_side": _MEP_WATER["sewer_side"], "sewer_out": _MEP_SEWER_OUT, "sewer_depth": _MEP_SEWER_DEPTH,
+    "terrace": _MEP_TERRACE,
+    "own": {"type": "boolean", "default": False, "title": ("Incluir os meus tubos", "Include my pipes"),
+            "help": ("Põe caixas de visita também nos esgotos enterrados que desenhou. Os tubos não mudam.",
+                     "Puts inspection chambers on the buried drains you drew too. The pipes do not change.")}}
 
 
 # (0.730) tanks and pumps
@@ -908,14 +932,16 @@ _FLOWS = (
       "estão: prumadas de esgoto comuns aos pisos, água fria desde o lado por onde entra até cada ambiente, água quente "
       "a partir do aparelho que a produz, coletores enterrados com pendente até ao lado por onde saem, e cada louça "
       "ligada. Os tubos seguem os corredores e as paredes e contornam os pilares. Sem dizer os lados, a rede começa numa "
-      "ponta aberta e as prumadas ficam sem coletor. Correr outra vez refaz sem duplicar; uma rede que trancou, moveu ou "
+      "ponta aberta e as prumadas ficam sem coletor. As prumadas sobem até ao ar livre e o coletor leva as suas caixas de "
+      "visita. Correr outra vez refaz sem duplicar; uma rede que trancou, moveu ou "
       "completou à mão fica como está. No fim calcula os diâmetros, se o deixar ligado. É uma proposta de concepção: não "
       "fura nada.",
       "Makes the networks of the whole building, every storey together, from the fixtures and equipment already there: "
       "drainage stacks shared by the storeys, cold water from the side it comes in by to each room, hot water from what "
       "makes it, buried collectors falling to the side they leave by, and every fixture joined. The pipes follow the "
       "corridors and the walls and go round the columns. With the sides not said, the network starts at an open end and "
-      "the stacks have no collector. Running it again makes it again without doubling; a network you locked, moved or "
+      "the stacks have no collector. The stacks go up to the open air and the collector gets its inspection chambers. Running "
+      "it again makes it again without doubling; a network you locked, moved or "
       "completed by hand stays as it is. At the end it works out the diameters, if you leave that on. It is a conceptual "
       "proposal: nothing is drilled."),
      "mep", dict(_MEP_WATER, **_MEP_CHOSEN, size=_MEP_THEN_SIZE),
@@ -935,6 +961,24 @@ _FLOWS = (
       "The project stays as it is until you accept one. It takes from some seconds to a minute or two."),
      "mep", dict(_MEP_WATER),
      [("comparar", "doc.mep.alternatives", {k: {"$input": k} for k in _MEP_WATER})]),
+    # (0.731) the drains from the fixtures to where they go: ventilation, inspection chambers, connection
+    ("esgotos_rua", ("Esgotos até à rua", "Drains to the street"),
+     ("Leva os esgotos das louças até ao ponto de ligação. Sobe cada prumada até ao ar livre, à altura que a cobertura, o terraço e "
+      "as janelas próximas pedem. Põe as caixas de visita nas curvas, nas uniões, à saída e de 15 em 15 m, e começa o ramal de ligação "
+      "à rede pública. Calcula os diâmetros. No fim diz se os esgotos chegam à rede por gravidade, o que falta saber e o que estudar "
+      "quando não chegam: a pendente nunca é reduzida para caber. Fossas e estações elevatórias não são dimensionadas. O que é "
+      "seu, moveu ou trancou fica.",
+      "Takes the drains from the fixtures to where they connect. Each stack goes up to the open air, as high as the roof, the terrace "
+      "and the windows near it ask for. Inspection chambers go at the bends, at the joints, where the drains leave and every 15 m, and "
+      "the connection to the public network is begun. It works out the diameters. At the end it says whether the drains get to the "
+      "network by their own weight, what is not known and what to study when they do not: the slope is never cut to make them fit. "
+      "Septic tanks and lifting stations are not sized. What is yours, what you moved or locked stays."),
+     "mep", dict(_MEP_OUT),
+     [("dados", "doc.mep.configure", {k: {"$input": k} for k in ("sewer", "sewer_out", "sewer_depth", "terrace")}),
+      ("esgotos", "doc.mep.water.generate", {"what": "drains", "sewer_side": {"$input": "sewer_side"}}),
+      ("caixas", "doc.mep.sewer.chambers", {"own": True}, {"when": {"input": "own", "op": "eq", "value": True}}),
+      ("diametros", "doc.mep.size", {"what": "drains"}),
+      ("saida_esgotos", "doc.mep.sewer.state", {})]),
     # (0.730) the water kept and raised: one automation, that compares the ways there are until one is chosen
     ("reservatorio_bomba", ("Reservatório e bomba", "Tank and pump"),
      ("Para redes com cortes, sem pressão ou sem rede. Com «Comparar» diz, para cada esquema, quanta água guarda, o que mede e pesa, "

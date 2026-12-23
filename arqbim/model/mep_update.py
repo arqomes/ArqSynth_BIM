@@ -7,6 +7,7 @@ building as it is now asks to be otherwise —, `apply` puts it right and touche
 - one the architect changed or drew on: only the branch of the fixture that moved, to the same network and with the
   diameter it had — when the program made that branch; the architect's own branches only when he asks for it;
 - a locked one: nothing, it is told;
+- (0.731) the inspection chambers the program put, by the buried pipes as they are after that;
 - the electrical points and circuits, when the program made them, with the options they were made with."""
 
 import json
@@ -23,6 +24,7 @@ from ..ifc.sanitary import fixture_frame
 from . import mep
 from . import mep_electric as me
 from . import mep_patch as mp
+from . import mep_sewer
 from . import mep_water as mw
 
 WHAT = {"all": ("water", "electric"), "water": ("water",), "electric": ("electric",)}
@@ -52,10 +54,11 @@ class Found:
     made: bool = False                                  # the program made something here, and it is there
     old: bool = False                                   # its electricity is of 0.725–0.726: how it was asked is not known
     off_wall: list = field(default_factory=list)        # fixtures with their wall no longer behind them
+    chambers: object = None                             # (0.731) the mep_sewer.Plan of the chambers, with something to be done
 
     @property
     def idle(self):
-        return not self.water and not self.electric and not any(m.state == BRANCH for m in self.moved)
+        return not self.water and not self.electric and not any(m.state == BRANCH for m in self.moved) and self.chambers is None
 
 
 @dataclass
@@ -66,6 +69,7 @@ class Made:
     pipes: list = field(default_factory=list)           # what was made of those
     removed: list = field(default_factory=list)
     failed: list = field(default_factory=list)          # …that found no way: left as they were
+    chambers: tuple = ()                                # (0.731) ([made], [removed]) of the inspection chambers
 
 
 # ---------------------------------------------------------------- what is behind
@@ -179,6 +183,9 @@ def look(doc, what="all", own=False):
                     if not found.idle:
                         out.water.append(found)
         out.made = out.made or bool(mw.made(doc))
+        if out.made:
+            boxes = mep_sewer.plan(doc)
+            out.chambers = None if boxes.idle else boxes
     if "electric" in WHAT[what]:
         for each, options in _electric_runs(doc).items():
             if options is None:
@@ -353,6 +360,9 @@ def apply(doc, found, what="all", own=False, label=""):
         these = [m for m in now if m.state == BRANCH]
         if these:
             out.branches, out.pipes, out.removed, out.failed = mend(doc, these, label)
+        if out.water or out.branches or found.chambers is not None:
+            _plan, made, gone = mep_sewer.follow(doc, label)
+            out.chambers = (made, gone) if made or gone else ()
     for k, plan in enumerate(found.electric):
         if k or out.water or out.branches:
             plan = _electric_plan(doc, plan.what, plan.options)

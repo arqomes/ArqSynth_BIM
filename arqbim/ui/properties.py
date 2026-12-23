@@ -2446,6 +2446,32 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         for line in (words.pump_lines(doc, one, found.daily)[1:] if one is not None else ()):
             self._note(line, theme.C["note"])
 
+    def _chamber_rows(self, doc, guid, p):
+        """(0.731) An inspection chamber (model/mep_sewer.py): its inner side, its depth and its cover, to change; the pipes it takes
+        and whether it is as big as they ask. An edit is `doc.mep.sewer.chamber`."""
+        from ..model import mep_sewer
+        from ..model import mep_sewer_commands as words
+        from ..model.mep_commands import _n
+        data = p["supply"]
+
+        def edit(key, limits):
+            def command(new):
+                try:
+                    value = float(new.replace(",", ".").replace("m", "").strip())
+                except ValueError:
+                    return None
+                return ("doc.mep.sewer.chamber", {key: value}) if limits[0] <= value <= limits[1] else None
+            self.editors["chamber_" + key] = self._text_editor(t("mep.props.chamber_" + key), _n(data[key], 2), "command", guid, parse=command)
+        edit("side", words.SIDE)
+        edit("deep", words.DEEP)
+        self.editors["chamber_sealed"] = self._choice_combo(t("mep.props.chamber_cover"), "command", guid, [
+            (t("mep.props.chamber_" + ("sealed" if v else "open")), ("doc.mep.sewer.chamber", {"sealed": v})) for v in (False, True)],
+            ("doc.mep.sewer.chamber", {"sealed": bool(data["sealed"])}))
+        found = mep_sewer.facts(doc, guid)
+        if found is not None:
+            for line in words.facts_lines(found):
+                self._note(line, theme.C["note"])
+
     def _drain_rows(self, doc, guid):
         """(0.637) A sewage / waste water pipe's sizing (model/drain_calc.py): what it is (a fixture's branch, a
         stack, a collector…), the fixtures that drain through it, its accumulated and design flows, its slope, how
@@ -3028,7 +3054,9 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             self._row(t("ctx.appliance"), t("appliance." + p["kind"]))
             if "capacity" in p:                             # (0.638) a water heater: its capacity, what is asked
                 self._heater_rows(doc, guid, p)
-            if "supply" in p:                               # (0.730) a tank, a pump
+            if p["kind"] == "inspection_chamber":           # (0.731) on the buried drains
+                self._chamber_rows(doc, guid, p)
+            elif "supply" in p:                             # (0.730) a tank, a pump
                 self._supply_rows(doc, guid, p)
         elif kind == "cabinet":                            # (0.169) a module: its kind, sizes, fronts, handle
             from ..core import cabinets as core_cab
@@ -3229,7 +3257,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         if info.get("connections") is not None:           # a pipe's / bend's ends: what each is connected to (0.74)
             ends = [t("props.end_n", n=k + 1, what=name or t("props.end_free"))
                     for k, name in enumerate(info["connections"])]
-            self._row(t("props.connections"), " · ".join(ends) or t("props.end_none"))
+            if ends or kind != "appliance":                 # (0.731: an inspection chamber has none)
+                self._row(t("props.connections"), " · ".join(ends) or t("props.end_none"))
             if kind == "pipe":                              # (0.617) a water pipe: its flows and its velocity
                 self._water_rows(doc, guid, info["connections"])
                 self._drain_rows(doc, guid)                 # (0.637) a drain pipe: what it is, its flow, its slope
