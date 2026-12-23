@@ -1058,8 +1058,53 @@ AutoCoordination.
 
 **Medido.** Casa de teste do dono: 6 caleiras novas, mais as que já lá estavam, e 5 tubos de queda em cerca de 4 s, nenhum em conflito com vãos. Outra vez, nada muda, em cerca de 1 s.
 
-**Por fazer deste ponto (§23 e §24 do pedido).** O destino da água: caixas, colectores enterrados, valetas e descarga; reservatório de aproveitamento e a sua rede não potável; varandas, pátios, estacionamentos e
+**Por fazer deste ponto (§23 e §24 do pedido).** O destino da água foi feito na 0.742 (§7-Q). Faltam: reservatório de aproveitamento e a sua rede não potável; varandas, pátios, estacionamentos e
 terreno; caleiras interiores e rufos; saídas de emergência nas platibandas; tubos por dentro do edifício.
+
+## 7-Q. Águas pluviais: coletores enterrados, caixas e descarga (0.742)
+
+Pedido §20, §21 e §23. Continua a §7-P: até à 0.741 os tubos de queda paravam no chão.
+
+**Quem decide o destino é o arquitecto.** Três dados do local, em «Gerar águas pluviais» ou «Configurar instalações»: o destino (`rain_to`), o lado por onde sai (`rain_side`; sem ele, o dos
+esgotos, e é dito) e a profundidade do que recebe a água (`rain_depth`). Sem destino não se enterra nada.
+
+| Destino | O que se desenha | Fica por verificar, e é dito |
+|---|---|---|
+| Rede pluvial pública | Coletores, caixas e tubo até ao limite do lote (125 mm ou mais, art. 146.º) | Autorização da entidade gestora e ramal na rua |
+| Valeta ou sarjeta da rua | O mesmo, com 20 cm de terra em vez de 50 (art. 236.º, n.º 3 b) | Autorização do município e protecção dos tubos |
+| Terreno do lote | Coletores e caixas; a última a 3 m do edifício | O que infiltra a água não é desenhado: pede ensaio do solo, nível freático e afastamentos |
+| Rede existente no local | Como a rede pública | Se a rede leva esta água |
+
+**Método** (DR 23/95, lido na fonte: <https://files.dre.pt/1s/1995/08/194b00/52845319.pdf>)
+
+| Passo | Regra |
+|---|---|
+| Traçado | Uma árvore a partir da última caixa, a 0,90 m das paredes, sempre fora do edifício e dentro do lote. Vêem-se até 5 saídas ao longo do lado, fora as que têm a casa ou uma caixa à frente. Da melhor saída experimentam-se outras ordens de juntar os tubos (90 no máximo); fica a de menor custo |
+| Custo de um traçado | Metros de tubo e de caixas, mais o que se quer evitar: um tubo que não chega à saída, uma caixa que não abre ou que entra na casa ou no que está enterrado, caixas largas, ir encostado à parede |
+| Entre colectores | Nunca se cruzam, nem ao tubo que sai para a rua; lado a lado ficam a 30 cm ou mais |
+| Sapatas | Nenhuma é furada (pedido §40). As isoladas contornam-se. Um tubo de queda por cima de uma afasta-se da parede acima do chão, de 15 a 60 cm, com duas curvas de 45°, e desce a 5 cm dela. Sem espaço, pára no chão, e é dito |
+| Queda | 1 % em todo o traçado (o regulamento aceita de 0,5 a 4 %, art. 246.º). Nenhum troço sobe, e a queda não se reduz para chegar a um ponto alto |
+| Profundidade | A menor que deixa 0,50 m de terra sobre o eixo em todo o traçado; desce tudo por igual para passar sob outro tubo |
+| Diâmetro | Secção cheia, Q = 120 · A · R^(2/3) · √i, com medidas interiores; 110 mm no mínimo (art. 247.º); nunca mais fino a jusante (art. 248.º) |
+| Caixas | Na origem, em mudanças de direcção, confluências e saída, e a 15 m no máximo (art. 249.º); largura pela profundidade (as mesmas regras das caixas de visita) |
+| Cruzamentos | 10 cm livres entre tubos; sempre sob a água potável |
+
+**Sem solução por gravidade:** se o ponto que recebe a água estiver mais alto, o resultado diz quanto falta e o que estudar: outro lado, mais do que uma saída, canais à superfície, deixá-la no
+lote, ou elevá-la. O estado passa a «com problemas». O programa não escolhe por si.
+
+**Onde está.** `core/mep/rain_out.py` (o cálculo, sem projecto), `model/mep_rain_out.py` (o projecto), caixas como `IfcDistributionChamberElement` do tipo `rain_chamber`. Os colectores são tubos do
+sistema de águas pluviais, com «Tê» nas junções e duas curvas de 45° nas esquinas. Tudo num passo de desfazer com o resto.
+
+**O que o arquitecto muda fica.** Uma caixa movida ou com outras medidas conta como dele. Uma rede trancada ou alterada fica inteira, com as suas caixas; os tubos de queda novos param então no chão, e
+é dito. Apagar uma caleira refaz os colectores comuns no mesmo passo.
+
+**«Estado das águas pluviais»** lê os colectores tenha-os feito quem os fez: a água e a capacidade de cada um, a queda, e as faltas — sobe, tem menos de 0,5 %, cheio, menos de 100 mm, sem caixa numa
+esquina, junção ou saída, mais de 15 m entre caixas, caixa pequena, saída mais funda do que o destino.
+
+**Medido.** Casa rectangular de dois pisos: caleiras, tubos de queda, 37 m de colectores e 5 caixas em 3,2 s. Casa em L de dois pisos: 45 m e 8 caixas, sem conflitos. Casa de exemplo do dono: 69 m e 11 caixas em cerca de 10 s, sem conflitos em nenhum dos quatro lados de saída. Só o traçado de um edifício de 60 × 20 m com 20 tubos de queda: 6 a 9 s.
+
+**Por fazer deste ponto.** Reservatório de aproveitamento e rede não potável (§24); varandas, pátios, estacionamentos e terreno; caleiras interiores e rufos; saídas de emergência nas platibandas; tubos por
+dentro do edifício; o dispositivo de infiltração.
 
 ## 8. Automações do grupo
 
@@ -1122,7 +1167,8 @@ terreno; caleiras interiores e rufos; saídas de emergência nas platibandas; tu
 | — | 0.737 (feito) | Esgotos sem curvas de 90°: duas de 45° (pedido do dono, §7-A) | §39 |
 | — | 0.739 (feito) | Peças com a forma das verdadeiras; registos, válvulas, bocas de limpeza e chapéus (pedido do dono, §7-O) | §38, §39 |
 | 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
-| 12 | 0.741 (feito) | Águas pluviais: caleiras, bocais, ralos e tubos de queda até ao chão, pela água de cada beiral (§7-P). O destino da água fica por fazer | §4, §23 |
+| 12 | 0.741 (feito) | Águas pluviais: caleiras, bocais, ralos e tubos de queda até ao chão, pela água de cada beiral (§7-P) | §4, §23 |
+| 13 | 0.742 (feito) | Destino das águas pluviais: colectores enterrados, caixas e descarga (§7-Q) | §20, §21, §23 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1131,7 +1177,8 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Falta | Pedido | O que já há |
 |---|---|---|
 | ~~Gerar as redes pluviais: caleiras e tubos de queda~~ | §4, §23 | Feito na 0.741 (§7-P) |
-| Destino das águas pluviais: caixas, colectores enterrados, descarga e reservatório de aproveitamento | §23, §24 | Os tubos param no chão; as caixas e os reservatórios das outras redes |
+| ~~Destino das águas pluviais: caixas, colectores enterrados e descarga~~ | §23 | Feito na 0.742 (§7-Q) |
+| Reservatório de aproveitamento da água da chuva e rede não potável | §24 | Os colectores já juntam a água; os reservatórios da água potável |
 | Medições e orçamento das redes | §4, §46, §50 | Comprimentos, acessórios e peças no Centro MEP e nas comparações; o projecto não tem preços |
 | Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
 | Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
@@ -1139,9 +1186,11 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.741)
+## 10. Limitações conhecidas (0.742)
 
-- **Águas pluviais:** os tubos param no chão e o destino da água não é tratado. Não há caleiras interiores, rufos, funis nem tubos por dentro do edifício. Uma cobertura de forma livre não recebe
+- **Colectores pluviais:** uma só saída por edifício e uma só queda (1 %). Não há canais à superfície, bombas nem dispositivos de infiltração. Um pátio interior fechado fica sem saída, e é dito. O terreno
+  só conta onde está desenhado; no resto, conta a cota do piso térreo.
+- **Águas pluviais:** sem destino indicado, os tubos param no chão. Não há caleiras interiores, rufos, funis nem tubos por dentro do edifício. Uma cobertura de forma livre não recebe
   caleiras. Numa cobertura plana a água vai para o ralo mais próximo, em linha recta: as pendentes não são desenhadas. A caleira conta sempre de nível, e as curvas não lhe tiram caudal.
   Varandas, terraços e pavimentos exteriores não são contados.
 - **Peças das redes:** as medidas são de desenho, sem marca nem catálogo. O registo assenta no tubo, que não é cortado: o comprimento do tubo conta inteiro nas tabelas. A perda
@@ -1386,3 +1435,14 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A178 | Os tubos param no chão, junto à parede; nunca são ligados aos esgotos nem saem do lote | Pedido §23; o destino é o passo seguinte |
 | A179 | As caleiras e os ralos do arquitecto não mudam de medida; recebem os tubos que lhes faltam | O que ele desenhou fica |
 | A180 | Mudar a secção de uma caleira à mão refaz os bocais e os tubos do conjunto | «As ligações nunca se partem» |
+| A181 | Sem destino indicado, os tubos de queda param no chão | Pedido §23: não descarregar arbitrariamente; a decisão é do arquitecto |
+| A182 | Sem o lado da água da chuva, usa-se o dos esgotos, e é dito | Costumam sair para a mesma rua |
+| A183 | Uma só saída por edifício | Uma ligação à rede; mais do que uma é decisão do arquitecto |
+| A184 | Queda de 1 % em todos os colectores | O mínimo da regra geral do art. 246.º; menos queda só com cálculo próprio |
+| A185 | 0,50 m de terra sobre o eixo, ou 0,20 m quando vão para a valeta | Valor corrente, por confirmar; a valeta está perto da superfície |
+| A186 | Colectores a 0,90 m das paredes | Fora das sapatas; por confirmar com a estrutura |
+| A187 | Com a água a ficar no lote, a última caixa a 3 m do edifício; nada mais é desenhado | Pedido §22 e §23: não gerar poços de infiltração sem as verificações |
+| A188 | Sempre sob a água potável; 10 cm livres entre tubos | Protecção da água potável; a folga por confirmar |
+| A189 | Uma rede pluvial trancada não recebe tubos de queda novos: param no chão, e é dito | O que está trancado não muda |
+| A190 | Tubo de queda por cima de uma sapata: desvia-se por fora dela, a menos de 60 cm da parede; mais longe do que isso, pára no chão | Pedido §40: não furar elementos resistentes sem autorização; o desvio à vista é o que se faz em obra |
+| A191 | Colectores lado a lado a 30 cm ou mais, sem se cruzarem | Espaço para abrir a vala e reparar; por confirmar |

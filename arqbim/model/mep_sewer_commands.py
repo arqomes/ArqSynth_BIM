@@ -169,20 +169,26 @@ def _chambers(doc, p, context):
 def _chamber(doc, p, context):
     """One inspection chamber given another inner side (m), depth (m, from its cover to its floor) or cover (sealed: for inside a
     building); its middle stays where it is. From then on it is the architect's: generating again leaves it. One undo step;
-    nothing new: none."""
+    nothing new: none. (0.742) The rainwater's chambers too."""
     guid = p["element"]
-    if ms.facts(doc, guid) is None:
+    if facts_of(doc, guid) is None:
         raise CommandError("precondition", t("mep.out.err.which"))
     changed = ms.set_data(doc, guid, {k: p[k] for k in ("side", "deep", "sealed") if p.get(k) is not None}, t("mep.cmd.chamber"))
-    now = ms.facts(doc, guid)
+    now = facts_of(doc, guid)
     return {"settled": changed, "data": doc.ifc.supply_data(guid), "fits": now.fits,
             "words": t("mep.data.chamber_set" if changed else "mep.data.chamber_same"), "lines": facts_lines(now)}
+
+
+def facts_of(doc, guid):
+    """The mep_sewer.Facts of a chamber, of the drains or (0.742) of the rainwater; None: it is neither."""
+    from . import mep_rain_out
+    return ms.facts(doc, guid) or mep_rain_out.facts(doc, guid)
 
 
 def facts_lines(facts):
     """What a chamber has to be, by the pipes it takes; or that it is on none."""
     if facts.low is None:
-        return [t("mep.out.alone")]
+        return [t("mep.rw.alone" if facts.system == "rain" else "mep.out.alone")]
     out = [t("mep.out.takes", n=facts.pipes, system=_system(facts.system).lower(), m=_n(facts.low, 2))]
     return out if facts.fits else out + [t("mep.out.too_small", side=_n(facts.side, 2), deep=_n(facts.deep, 2))]
 

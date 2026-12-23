@@ -335,6 +335,15 @@ _MEP_SEWER_DEPTH = {"type": "number", "default": 0, "minimum": -1, "maximum": 8,
                              "whether the drains get there by their own weight. 0: the project's stays. -1: clears it.")}
 _MEP_TERRACE = _mep_choice(("Cobertura visitável", "People go on the roof"), {
     "yes": ("Sim, é terraço", "Yes, a terrace"), "no": ("Não", "No")})
+# (0.742) where the rainwater goes
+_MEP_RAIN_TO = _mep_choice(("A água da chuva vai para", "The rainwater goes to"), {
+    "public": ("Rede pluvial pública", "Public rain network"), "street": ("Valeta ou sarjeta da rua", "The street's gutter"),
+    "ground": ("Fica no terreno do lote", "It stays in the lot"), "existing": ("Rede pluvial existente", "Rain network already there")})
+_MEP_RAIN_DEPTH = {"type": "number", "default": 0, "minimum": -1, "maximum": 8, "title": ("Profundidade desse ponto (m)", "Depth of that point (m)"),
+                   "help": ("A que profundidade, medida do piso térreo, está o que recebe a água da chuva: a rede pluvial, ou o fundo da valeta. Com ela o programa diz se "
+                            "a água chega lá por gravidade. 0: fica a do projeto. -1: apaga.",
+                            "How deep, from the ground floor, what takes the rainwater is: the rain network, or the bottom of the street's gutter. With it the program says "
+                            "whether the water gets there by its own weight. 0: the project's stays. -1: clears it.")}
 _MEP_INPUTS = {
     "water": _mep_choice(("Abastecimento de água", "Water supply"), {
         "continuous": ("Rede pública contínua", "Public network, always on"),
@@ -367,6 +376,7 @@ _MEP_INPUTS = {
                       "técnico. 0: fica a do projeto. -1: apaga. Sem ela, as caleiras ficam por verificar.",
                       "The heaviest 5-minute rain at the place, from the weather service or the engineer. 0: the project's "
                       "stays. -1: clears it. Without it, the gutters are not checked.")},
+    "rain_to": _MEP_RAIN_TO, "rain_depth": _MEP_RAIN_DEPTH,
     "summer_out": _mep_degrees(("Calor no verão (°C)", "Summer heat (°C)"), 55,
                                ("A temperatura exterior de um dia quente de projeto, dada pelo serviço de meteorologia ou pelo técnico. Sem ela não há "
                                 "cálculo do ar condicionado.",
@@ -573,7 +583,8 @@ _MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "sola
 _MEP_RAIN = {
     "rain": _MEP_INPUTS["rain"],
     "shape": {"type": "string", "enum": ["", "caixa", "meia_cana"], "default": "", "title": ("Caleiras novas", "New gutters"),
-              "labels": {"": ("Como as que já há, ou caixa", "As those there are, or box"), "caixa": ("Caixa", "Box"), "meia_cana": ("Meia-cana", "Half-round")}}}
+              "labels": {"": ("Como as que já há, ou caixa", "As those there are, or box"), "caixa": ("Caixa", "Box"), "meia_cana": ("Meia-cana", "Half-round")}},
+    "rain_to": _MEP_RAIN_TO, "rain_side": _mep_choice(("Sai pelo", "It leaves at the"), _MEP_SIDES), "rain_depth": _MEP_RAIN_DEPTH}
 # (0.739) the networks' pieces
 _MEP_PIECES = {
     "sockets": {"type": "boolean", "default": True, "title": ("Uniões nas curvas e tês", "Joints on the bends and tees"),
@@ -1383,18 +1394,20 @@ _FLOWS = (
     ("gerar_pluviais", ("Gerar águas pluviais", "Generate the rainwater"),
      ("Põe uma caleira em cada beiral que ainda não tem, unida nas esquinas, os bocais e os tubos de queda até ao chão, encostados às paredes ou aos pilares, junto às esquinas e "
       "longe de portas e janelas. Nas coberturas planas põe os ralos junto à fachada, com o tubo a descer por fora. As caleiras e os ralos que desenhou ficam, e recebem os tubos "
-      "que lhes faltam. A chuva do local é um dado seu: escreva-a, ou escolha a região no Verificador; sem ela, nada é dimensionado, e é dito. Os tubos param no chão: para onde "
-      "vai a água fica por decidir, e nenhum é ligado aos esgotos. O que moveu, alterou, trancou ou apagou é respeitado. Um só Ctrl+Z desfaz.",
+      "que lhes faltam. A chuva do local é um dado seu: escreva-a, ou escolha a região no Verificador; sem ela, nada é dimensionado, e é dito. Diga também para onde vai a "
+      "água e por que lado sai: o programa põe os coletores enterrados à volta do edifício, com as caixas, até à última. Sem isso, os tubos param no chão. Nenhum é ligado aos "
+      "esgotos, passa por baixo da casa ou entra no terreno do vizinho. O que moveu, alterou, trancou ou apagou é respeitado. Um só Ctrl+Z desfaz.",
       "Puts a gutter along each eave that has none yet, joined round the corners, the outlets, and the downpipes to the ground against the walls or the columns, by the corners "
       "and clear of doors and windows. On flat roofs it puts the drains by the front, their pipe going down outside. The gutters and drains you drew stay, and get the pipes they "
-      "have not. The rain of the place is yours to give: write it, or choose the region in the Verifier; without it nothing is sized, and it is told. The pipes stop at the ground: "
-      "where the water goes is still to be decided, and none is joined to the drains. What you moved, changed, locked or deleted is respected. One Ctrl+Z undoes it."),
+      "have not. The rain of the place is yours to give: write it, or choose the region in the Verifier; without it nothing is sized, and it is told. Say too where the water "
+      "goes and the side it leaves by: the program lays the buried collectors round the building, with their chambers, to the last one. Without that, the pipes stop at the ground. "
+      "None is joined to the drains, goes under the house or into the neighbour's ground. What you moved, changed, locked or deleted is respected. One Ctrl+Z undoes it."),
      "mep", dict(_MEP_RAIN), [("pluviais", "doc.mep.rain.generate", {k: {"$input": k} for k in _MEP_RAIN})]),
     ("estado_pluviais", ("Estado das águas pluviais", "State of the rainwater"),
      ("Diz como estão as águas pluviais neste momento, tenha-as feito quem as fez: a cobertura que cada tubo de queda serve, a água que recebe e a que leva, e o que não está bem — "
-      "um beiral sem caleira, uma caleira sem tubo, uma caleira ou um tubo pequenos para a chuva do local. No fim diz o que falta verificar. Não muda nada.",
+      "um beiral sem caleira, uma caleira sem tubo, uma caleira ou um tubo pequenos para a chuva do local, um coletor sem queda, sem caixa ou mais fundo do que o ponto que recebe a água. No fim diz o que falta verificar. Não muda nada.",
       "Tells how the rainwater is now, whoever made it: the roof each downpipe serves, the water it gets and what it carries, and what is not right — an eave with no gutter, a "
-      "gutter with no pipe, a gutter or a pipe too small for the rain of the place. At the end it says what is still to be checked. Changes nothing."),
+      "gutter with no pipe, a gutter or a pipe too small for the rain of the place, a collector with no fall, no chamber or deeper than what takes the water. At the end it says what is still to be checked. Changes nothing."),
      "mep", {}, [("estado", "doc.mep.rain.state", {})]),
     ("gerar_gas", ("Gerar rede de gás", "Generate the gas pipes"),
      ("Leva o gás às placas e aos esquentadores a gás do projeto: as garrafas, ou a caixa de corte, no exterior e longe de portas e janelas; os tubos junto às paredes, sem "

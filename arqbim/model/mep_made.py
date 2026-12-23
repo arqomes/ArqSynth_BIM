@@ -31,6 +31,7 @@ class System:
     apply: object = None            # (doc, plan, label) -> what was made
     more: object = None             # (doc, everything) -> [other elements of its own that go with them], None: it has none
     tidy: object = None             # (ifc) -> what is left to be put right when its elements went
+    held: object = None             # (0.742) (doc) -> its elements that go with others that stay: clearing leaves them
     as_made: object = None          # (0.741) (ifc, element, stamp) -> whether what can be changed in place is as it was made
 
 
@@ -229,8 +230,9 @@ def clear(doc, systems, label, everything=False):
     gone, stay = [], 0
     for system in systems:
         found = there(doc, system)
-        mine = list(found.free) + (found.locked + found.by_hand if everything else [])
-        stay += 0 if everything else len(found.locked) + len(found.by_hand)
+        with_others = set(system.held(doc)) if system.held is not None and not everything else set()
+        mine = [g for g in found.free if g not in with_others] + (found.locked + found.by_hand if everything else [])
+        stay += 0 if everything else len(found.locked) + len(found.by_hand) + len(with_others & set(found.free))
         gone += mine + list(system.more(doc, everything) if system.more is not None else ())
     gone = [g for g in dict.fromkeys(gone) if doc.ifc.by_guid(g) is not None]
     if not gone:

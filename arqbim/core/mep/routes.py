@@ -34,6 +34,7 @@ class Storey:
     angle: float = 0.0                              # the building's own axis (radians)
     lines: list = field(default_factory=list)       # points whose square lines are good to run along (corridors)
     corners: list = field(default_factory=list)     # (0.731) [(polygon, what a bend or a tee in it costs more)]
+    kept: dict = field(default_factory=dict, repr=False, compare=False)         # (0.742) _zone_costs'
 
 
 @dataclass
@@ -88,26 +89,55 @@ def _lines(values, hard, room):
 
 
 def _across(p, banned):
-    """How many of the runs laid each point is on (their strips, their axes)."""
-    count = np.zeros(p.shape[:-1])
-    for x0, y0, x1, y1 in banned:
+    """What going through each point costs for the runs laid it is on (their strips, their axes)."""
+    price = np.zeros(p.shape[:-1])
+    for x0, y0, x1, y1, crossing in banned:
         if x1 - x0 >= y1 - y0:
-            count += (np.abs(p[..., 1] - (y0 + y1) / 2) < 1e-6) & (p[..., 0] > x0) & (p[..., 0] < x1)
+            price += crossing * ((np.abs(p[..., 1] - (y0 + y1) / 2) < 1e-6) & (p[..., 0] > x0) & (p[..., 0] < x1))
         else:
-            count += (np.abs(p[..., 0] - (x0 + x1) / 2) < 1e-6) & (p[..., 1] > y0) & (p[..., 1] < y1)
-    return count
+            price += crossing * ((np.abs(p[..., 0] - (x0 + x1) / 2) < 1e-6) & (p[..., 1] > y0) & (p[..., 1] < y1))
+    return price
 
 
-def _edge_costs(p, q, rects, zones, banned):
+def _zone_costs(storey, along, lines, k):
+    """What each piece of the grid's lines costs more for the zones it goes through: (len(along) - 1, len(lines)). along: the grid's values the
+    lines run through; lines: where each of them is; k: 0 when they run along x, 1 along y. (0.742: a line at a time, not a piece at a time, and
+    what a zone takes of a line looked for once: a storey's ways share most of theirs.)"""
+    cost = np.zeros((len(along) - 1, len(lines)))
+    for zone, price in storey.zones:
+        if not price or not cost.size:
+            continue
+        if id(zone) not in storey.kept:                 # (kept with the zone itself: its id is no one else's while it is)
+            storey.kept[id(zone)] = zone, shapely.transform(zone, lambda c: _turn(c, storey.angle)), ({}, {})
+        _zone, polygon, told = storey.kept[id(zone)]
+        told = told[k]
+        new = [v for v in lines.tolist() if v not in told]
+        if new and not polygon.is_empty:
+            box = polygon.bounds
+            ends = np.empty((len(new), 2, 2))
+            ends[:, 0, k], ends[:, 1, k], ends[:, :, 1 - k] = box[k] - 1.0, box[k + 2] + 1.0, np.asarray(new)[:, None]
+            parts, on = shapely.get_parts(shapely.intersection(polygon, shapely.linestrings(ends)), return_index=True)
+            box = shapely.bounds(parts).reshape(-1, 4)
+            for v in new:
+                told[v] = []
+            for n, lo, hi in zip(on.tolist(), box[:, k].tolist(), box[:, k + 2].tolist()):
+                if hi > lo:                             # (not a corner touched, nor a line that misses it)
+                    told[new[n]].append((lo, hi))
+        for j, v in enumerate(lines.tolist()):
+            for lo, hi in told.get(v, ()):
+                cost[:, j] += price * np.diff(np.clip(along, lo, hi))
+    return cost
+
+
+def _edge_costs(p, q, rects, dearer, banned):
     """What each straight piece p[i] → q[i] (between two lines of the grid) costs: its length, dearer in the zones it
-    goes through and through a run at its height; no way (inf) through a box or on top of a run already laid."""
-    length = np.abs(q - p).sum(axis=1)
-    cost = length.copy()
+    goes through (`dearer`: _zone_costs) and through a run at its height; no way (inf) through a box or on top of a run already laid."""
+    cost = np.abs(q - p).sum(axis=1) + dearer
     lo, hi = np.minimum(p, q), np.maximum(p, q)
     bad = np.zeros(len(p), bool)
     for x0, y0, x1, y1 in rects:
         bad |= (hi[:, 0] > x0 + 1e-6) & (lo[:, 0] < x1 - 1e-6) & (hi[:, 1] > y0 + 1e-6) & (lo[:, 1] < y1 - 1e-6)
-    for x0, y0, x1, y1 in banned:                   # (a laid run's own strip: along it only — across it is a crossing)
+    for x0, y0, x1, y1, crossing in banned:         # (a laid run's own strip: along it only — across it is a crossing)
         along_x = x1 - x0 >= y1 - y0
         shared = (np.minimum(hi[:, 0], x1) - np.maximum(lo[:, 0], x0)) if along_x else \
                  (np.minimum(hi[:, 1], y1) - np.maximum(lo[:, 1], y0))
@@ -115,19 +145,8 @@ def _edge_costs(p, q, rects, zones, banned):
         bad |= inside & (shared > 1e-6)
         middle = (y0 + y1) / 2 if along_x else (x0 + x1) / 2
         k, m = (0, 1) if along_x else (1, 0)
-        cost += CROSSING * ((lo[:, m] < middle - 1e-6) & (hi[:, m] > middle + 1e-6)
+        cost += crossing * ((lo[:, m] < middle - 1e-6) & (hi[:, m] > middle + 1e-6)
                             & (lo[:, k] > (x0 if along_x else y0)) & (hi[:, k] < (x1 if along_x else y1)))
-    if zones:
-        segments = shapely.linestrings(np.stack([p, q], axis=1))
-        for polygon, price in zones:
-            if price:
-                shapely.prepare(polygon)
-                near = shapely.intersects(polygon, segments)
-                if near.any():                      # (0.731: only those that go out of it are cut)
-                    within = near & shapely.contains_properly(polygon, segments)
-                    cost[within] += price * length[within]
-                    near &= ~within
-                    cost[near] += price * shapely.length(shapely.intersection(segments[near], polygon))
     cost[bad] = np.inf
     return cost
 
@@ -148,7 +167,7 @@ def _left(goal, along_x, along_y):
 
 
 def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_run=0.12, taken=(), tee_room=TEE_ROOM,
-        bend=BEND, start_shut=None):
+        bend=BEND, start_shut=None, apart=APART, crossing=CROSSING, closed=()):
     """The cheapest Way to `goal` (2,) — from `start` (2,), or from any good point of the runs `laid` ([Laid]) —, or None
     when there is none.
 
@@ -156,7 +175,9 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
     what follows it goes on in from the goal: it may not come from there. min_run: the least length of each run.
     taken: [((2,), (2,))] other runs at its height: dear to cross, never to lie on. tee_room: what a tee asks for on the run
     it is put in (a thick pipe: more). bend: what one costs, in metres of pipe. (0.731) start_shut: the direction (2,) it may not
-    leave the start in, while it may leave the other way: what follows the start goes on there."""
+    leave the start in, while it may leave the other way: what follows the start goes on there. (0.742) apart: how near another run, along it,
+    is on top of it; crossing: what going through one of the runs `laid` costs (FORBIDDEN: never); closed: [((2,), (2,))] runs of the same
+    kind nothing leaves."""
     angle = storey.angle
     shut = _turn([start_shut], angle)[0] if start_shut is not None else None
     g = _turn([goal], angle)[0]
@@ -187,8 +208,9 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
     rects = [r for r in rects if not any(r[0] < p[0] < r[2] and r[1] < p[1] < r[3] for p in points)]
     good = _turn(storey.lines, angle) if len(storey.lines) else np.zeros((0, 2))
     axes = []
-    runs = [_turn(ends, angle) for ends in [(r.a, r.b) for r in laid] + list(taken)]
-    past = max(min_run, 2 * APART)                  # (round the end of a run that is in the way)
+    theirs = [(r.a, r.b) for r in laid] + list(closed)
+    runs = [_turn(ends, angle) for ends in theirs + list(taken)]
+    past = max(min_run, 2 * apart)                  # (round the end of a run that is in the way)
     for k in (0, 1):
         extra = [r[k] for r in rects] + [r[k + 2] for r in rects] + list(good[:, k])
         extra += [v for c in runs for v in (c[:, k].min() - past, c[:, k].max() + past)]
@@ -196,16 +218,15 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         axes.append(_lines([v for v in extra if lo[k] < v < hi[k]], list(points[:, k]), MOST_LINES))
     xs, ys = (np.array(a) for a in axes)
     nx, ny = len(xs), len(ys)
-    zones = [(shapely.transform(z, lambda c: _turn(c, angle)), price) for z, price in storey.zones]
     banned = []
-    for c in runs:
+    for n, c in enumerate(runs):
         if min(abs(c[0] - c[1])) < 1e-3:            # (a run square to the building: its strip)
-            banned.append((*(c.min(axis=0) - APART), *(c.max(axis=0) + APART)))
+            banned.append((*(c.min(axis=0) - apart), *(c.max(axis=0) + apart), crossing if n < len(theirs) else CROSSING))
     gx, gy = np.meshgrid(xs, ys, indexing="ij")
     nodes = np.stack([gx, gy], axis=-1)
-    along_x = _edge_costs(nodes[:-1].reshape(-1, 2), nodes[1:].reshape(-1, 2), rects, zones, banned).reshape(nx - 1, ny) \
+    along_x = _edge_costs(nodes[:-1].reshape(-1, 2), nodes[1:].reshape(-1, 2), rects, _zone_costs(storey, xs, ys, 0).reshape(-1), banned).reshape(nx - 1, ny) \
         if nx > 1 else np.zeros((0, ny))
-    along_y = _edge_costs(nodes[:, :-1].reshape(-1, 2), nodes[:, 1:].reshape(-1, 2), rects, zones, banned) \
+    along_y = _edge_costs(nodes[:, :-1].reshape(-1, 2), nodes[:, 1:].reshape(-1, 2), rects, _zone_costs(storey, ys, xs, 1).T.reshape(-1), banned) \
         .reshape(nx, ny - 1) if ny > 1 else np.zeros((nx, 0))
     ix = {v: i for i, v in enumerate(xs)}
     iy = {v: i for i, v in enumerate(ys)}
@@ -219,7 +240,7 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
     left = np.abs(xs - xs[goal_node[0]])[:, None] + np.abs(ys - ys[goal_node[1]])[None, :]
     if storey.corners:                              # (0.731: in the ground, where a metre may cost much more than it is long)
         left = _left(goal_node, along_x, along_y)
-    through = (CROSSING * _across(nodes, banned)).tolist()
+    through = _across(nodes, banned).tolist()
     turning = np.zeros((nx, ny))                    # (0.731)
     for z, price in storey.corners:
         back = _turn(nodes.reshape(-1, 2), -angle)
@@ -276,7 +297,7 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
                     cheapest[(i, j, w)] = price
                     heapq.heappush(todo, (price + left[i][j], n, (i, j), w, state, origin, price))
                     n += 1
-    if found is None:
+    if found is None or cost >= FORBIDDEN <= crossing:
         return None
     chain, state, origin = [], found, best[found][1]
     while state is not None:

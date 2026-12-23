@@ -19,14 +19,14 @@ LOOK = 0.25                                 # m: how finely a pipe is looked at 
 
 # ---------------------------------------------------------------- the scheme
 
-def _held(reads):
+def _held(reads, which):
     """{a fitting or a pipe: the chamber it is in}: each chamber on one of them, a fitting where the ways part before any other."""
     out = {}
-    if not reads.chambers:
+    if not reads.boxes(which):
         return out
     main = {g for g, p in reads.pipes.items() if p.role in ("collector", "link")}
-    drains = {g for net in reads.nets if net.set == md.DRAINS for g in net.members}
-    for one in reads.chambers:
+    drains = {g for net in reads.nets if net.set == which for g in net.members}
+    for one in reads.boxes(which):
         found = []                                      # (what the collector goes by before a branch that only crosses it)
         for g in drains:
             node, p = reads.nodes[g], reads.pipes.get(g)
@@ -159,7 +159,7 @@ def scheme(doc, which, title):
     storeys = [s for s in reads.storeys if s[0] != md.ROOF or any(p.set == which and p.storey == md.ROOF for p in reads.pipes.values())]
     rooms = {e.id: names.get(e.room, "") for e in mep.needs(doc).equipment}
     rows = {g: k + 1 for k, (g, _n, _z) in enumerate(storeys)}
-    held = _held(reads) if which == md.DRAINS else {}
+    held = _held(reads, which) if which in (md.DRAINS, md.RAIN) else {}
     roots, last = [], len(rows) + 1
     for net in sorted(nets, key=lambda n: (-len(n.members), n.members[0])):
         leg = _tree(reads, net, rows, held, rooms)
@@ -168,9 +168,9 @@ def scheme(doc, which, title):
             kind = reads.things[net.source].kind if net.source in reads.things else ""
             mark, text = md.BOXED.get(kind, ("dot", "")), ""
         elif which in (md.DRAINS, md.RAIN):
-            mark, text = ("out", ""), md.end_words(net)
+            mark, text = ("out", ""), md.end_words(net, reads)
         else:
-            mark, text = ("in", ""), md.end_words(net)
+            mark, text = ("in", ""), md.end_words(net, reads)
         roots.append(sc.Root(leg, mark, text, _flow(net, reads)))
     names = {id(c): (c.name, md.VENTS if c.vent else c.set) for c in reads.columns if c.name}
     levels = [(name, md.height_words(z)) for _g, name, z in storeys]
@@ -255,8 +255,8 @@ def isometric(doc, which, title):
         if one.open_z is not None:
             pic.marks.append(dw.Mark("vent", high, md.VENTS))
             pic.labels.append(dw.Label((t("mep.dr.open", z=md.height_words(one.open_z)),), md.VENTS, high, off=1.8))
-    if which == md.DRAINS:
-        for one in reads.chambers:
+    if which in (md.DRAINS, md.RAIN):
+        for one in reads.boxes(which):
             corners = [tuple(map(float, q)) for q in np.array(md._square(one).exterior.coords)[:4]]
             ring = [seen((x, y, one.top))[0] for x, y in corners]
             far = min(range(4), key=lambda k: seen((*corners[k], one.top))[1])
@@ -351,6 +351,6 @@ def _iso_ends(reads, which, seen, pic):
         way = np.subtract(at, other) if drains else np.subtract(other, at)
         kind = "out" if drains else "in"
         pic.marks.append(dw.Mark(kind, at, which, math.degrees(math.atan2(way[1], way[0]))))
-        pic.labels.append(dw.Label((md.end_words(net),), which, at, off=4.5, must=True))
+        pic.labels.append(dw.Label((md.end_words(net, reads),), which, at, off=4.5, must=True))
         used.add(kind)
     return used

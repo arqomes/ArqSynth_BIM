@@ -899,3 +899,21 @@ curvas da chuva e as fórmulas da caleira e do tubo estão no quadro «Águas pl
 | Ralo | à borda · à platibanda · no máximo para dentro | 25 · 18 · 120 cm | programa |
 | Ralo do arquitecto | distância à borda até à qual é ligado | 3 m | programa |
 | Tubo que acaba no ar | altura sobre o chão | 0,30 m | programa |
+
+## 34. AutoMEP — destino das águas pluviais (`arqbim/core/mep/rain_out.py`, `arqbim/model/mep_rain_out.py`)
+
+Os valores com artigo foram lidos no DR 23/95 (<https://files.dre.pt/1s/1995/08/194b00/52845319.pdf>): falta confirmar o que se aplica em Cabo Verde.
+
+| Valor | Para quê | Agora | Fonte |
+|---|---|---|---|
+| Queda dos colectores | usada · aceite | 1 % · 0,5 a 4 % | DR 23/95, art. 246.º |
+| Diâmetro mínimo | colector · tubo até à rede pública | 110 mm (o regulamento pede 100) · 125 mm | arts. 247.º e 146.º |
+| Diâmetros | exteriores | 110 · 125 · 160 · 200 mm | programa |
+| Rugosidade | Manning–Strickler, plástico | K = 120 | Anexo do DR 23/95 |
+| Distância entre caixas | no máximo | 15 m | art. 249.º |
+| Terra sobre o eixo | em geral · para a valeta | 0,50 m · 0,20 m | corrente |
+| Distância às paredes | colector · última caixa sem lote · última caixa com a água no terreno | 0,90 m · 2 m · 3 m | corrente |
+| Folga a outro tubo enterrado | ao cruzar | 10 cm | corrente |
+| Colectores lado a lado | entre eixos | 30 cm | corrente |
+| Tubo de queda por cima de uma sapata | desvio · altura da curva · folga à sapata | 15 a 60 cm · 20 cm acima do chão · 5 cm | corrente |
+| Tubo de queda dentro do chão | antes da redução | 6 cm | programa |

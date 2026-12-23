@@ -53,15 +53,17 @@ APPLIANCES = {
     # (0.731) an inspection chamber on the buried drains (core/mep/sewer.py): its measures are its own — these are the first one's —,
     # its pipes go through it
     "inspection_chamber": ("IfcDistributionChamberElement", "INSPECTIONCHAMBER", None, (0.80, 0.80, 0.80), 0.0, None, []),
+    # (0.742) …and one on the rainwater's, which are no drains of the sewers: the same body, never the same chamber
+    "rain_chamber": ("IfcDistributionChamberElement", "INSPECTIONCHAMBER", None, (0.80, 0.80, 0.80), 0.0, None, []),
 }
-CHAMBER = "inspection_chamber"
+CHAMBER, RAIN_CHAMBER = CHAMBERS = ("inspection_chamber", "rain_chamber")
 CHAMBER_FIRST = {"side": 0.60, "deep": 0.70, "sealed": False}       # m inside, m from its cover to its floor
 # (0.730) what the water goes through on its way in, not where it is used: its "cold" port takes it in, its "outlet" gives it
 SUPPLY = ("water_tank", "water_pump")
 TANK, PUMP = SUPPLY
 TANK_FIRST = {"litres": 1000.0, "place": "inside", "cells": 1}
 PUMP_FIRST = {"units": 1, "maker": "", "model": "", "curve": "", "power": 0.0}
-OWN_DATA = SUPPLY + (CHAMBER,)          # the kinds that keep data of their own
+OWN_DATA = SUPPLY + CHAMBERS             # the kinds that keep data of their own
 UNITS = (1, 2)              # pumps in one: the second for when the first stops
 # (0.638) the hot water heaters: key -> (how it heats: "storage" — a tank, its capacity in litres — or "instant" — as
 # the water runs, its capacity in litres a minute heated 25 °C —, the capacities to choose among, the one it comes with)
@@ -89,7 +91,7 @@ def size(kind, data=None):
     if kind == TANK:
         s = tank_shape(data)
         return s.w, s.d, s.h
-    if kind == CHAMBER:
+    if kind in CHAMBERS:
         data = dict(CHAMBER_FIRST, **(data or {}))
         w = sewer.outer(data["side"], data["deep"])
         return w, w, data["deep"]
@@ -115,7 +117,7 @@ def boxes(kind, data=None):
     a list there, it is hollow: [(x0, y0, x1, y1)] what it leaves empty from top to bottom."""
     if kind == TANK:
         return storage.boxes(tank_shape(data))
-    if kind == CHAMBER:
+    if kind in CHAMBERS:
         data = dict(CHAMBER_FIRST, **(data or {}))
         return sewer.boxes(data["side"], data["deep"])
     w, d, h = size(kind)

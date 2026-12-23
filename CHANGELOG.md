@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.742.0 — 2026-12-23
+
+- **O destino da água da chuva.** «Gerar águas pluviais» tem três campos novos: «A água da chuva vai para» (rede pluvial pública, valeta da rua, terreno do lote ou rede existente),
+  «Sai pelo» (o lado da planta) e «Profundidade desse ponto». Com eles, o programa faz:
+  - coletores enterrados à volta do edifício, com 1 % de queda, desde o pé de cada tubo de queda;
+  - caixas pluviais em cada esquina, junção e saída, e a menos de 15 m umas das outras, com tamanho e profundidade próprios;
+  - o tubo da última caixa até ao limite do lote, com 125 mm no mínimo se for para a rede pública.
+- **Diâmetros calculados** pela água que cada troço recebe, de 110 a 200 mm, e nunca mais finos para baixo.
+- **Respeita o que está enterrado:** passa por baixo ou por cima dos esgotos e dos outros tubos, sempre por baixo da água potável, e contorna caixas e reservatórios.
+- **Nenhuma sapata é furada.** Um tubo de queda por cima de uma sapata afasta-se da parede junto ao chão, com duas curvas de 45°, e desce ao lado dela. Se não houver espaço (até 60 cm), pára
+  no chão e é dito.
+- **Nunca** passa por baixo da casa, entra no terreno do vizinho ou se liga aos esgotos. Os coletores não se cruzam entre si e ficam a 30 cm uns dos outros. Se a água não chegar por gravidade ao ponto que a recebe, diz quantos centímetros faltam.
+- **Sem destino indicado, tudo fica como antes:** os tubos param no chão e o resultado diz o que falta.
+- **Caixa pluvial:** é uma peça nova, também na lista de equipamentos. O lado, a profundidade e a tampa mudam-se nas Propriedades. Uma caixa movida ou alterada por si fica como a deixou.
+- **As folhas** mostram as caixas (CP1, CP2…), a sua profundidade, a queda e o destino, na planta, no esquema e na isometria. O Centro MEP, o «Estado das águas pluviais», a memória
+  descritiva das redes, os conflitos e a Coordenação também as contam.
+- **Apagar uma caleira** cuja água segue num coletor comum refaz os coletores das outras, no mesmo passo.
+- **É uma proposta conceptual.** Fica por verificar, e é dito: a autorização de quem recebe a água, a infiltração no terreno, as cotas do terreno onde não está desenhado e a proteção sob carros.
+
 ## 0.741.0 — 2026-12-23
 
 - **Águas pluviais: «Gerar águas pluviais»** (aba Automação, grupo AutoMEP). Com um clique, o edifício fica com:

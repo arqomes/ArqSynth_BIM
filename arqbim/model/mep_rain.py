@@ -8,8 +8,9 @@ pipes' own mark (model/mep_water.py): one he locked, changed or drew on stays. H
 outlets and the pipes they have not.
 
 The rain's intensity is the place's (doc.mep.configure) or that of the region chosen in the Verifier's settings. With neither, the gutters
-and pipes are laid by the distances only and are said to be sized by nothing. Where the water goes from the foot of the pipes — a chamber, a
-collector, the street, a tank — is not decided here: no pipe of rain is ever joined to the sewers."""
+and pipes are laid by the distances only and are said to be sized by nothing. Where the water goes from the foot of the pipes is the architect's
+to say: (0.742) once it is said, the buried collectors, their chambers and the way out come with the rest (model/mep_rain_out.py); until then
+they stop at the ground. No pipe of rain is ever joined to the sewers."""
 
 import hashlib
 import json
@@ -28,6 +29,7 @@ from ..ifc.edit import EditRefused
 from ..ifc.rain import DRAIN, OUTLET, drain_port, outlet_port
 from . import mep
 from . import mep_made as mm
+from . import mep_rain_out as mo
 from . import mep_rain_places as places_
 from . import mep_water as mw
 from . import rain_calc
@@ -36,9 +38,9 @@ from .water_calc import _ports
 
 STAMP = "AutoMEPPluvial"            # an element's (model/mep_made.py), and the building's: what was last made
 LAID = "AutoMEPPluvialRede"         # the building's: the downpipes last laid (their signature, how many, how many ends joined)
-CLASSES = ("IfcPipeSegment", "IfcWasteTerminal")
+CLASSES = ("IfcPipeSegment", "IfcWasteTerminal", "IfcDistributionChamberElement")
 GUTTER = "gutter"
-KINDS = (GUTTER, OUTLET, DRAIN)
+KINDS = (GUTTER, OUTLET, DRAIN, mo.CHAMBER)
 DEFAULTS = {"shape": ""}            # the new gutters' section: "" — as those there are, or a box
 DROPPED = 0.60                      # m: a place this near one he deleted is the same place
 FROM_EDGE = 0.25                    # m: a flat roof's drain is no nearer than this to its edge…
@@ -79,8 +81,9 @@ class Plan:
     notes: list = field(default_factory=list)       # [(code, {…})]
     free: list = field(default_factory=list)        # the pipes and fittings that may be made again
     free_pipes: list = field(default_factory=list)
-    stay: list = field(default_factory=list)        # [(members, "locked" | "by_hand" | "theirs", the outlet it comes from)]
-    held: list = field(default_factory=list)        # its outlets that go with a network that stays
+    stay: list = field(default_factory=list)        # [(members, "locked" | "by_hand" | "theirs", [the outlets it comes from])]
+    held: list = field(default_factory=list)        # its outlets and chambers that go with a network that stays
+    out: mo.Found = None                            # (0.742) what is buried, None: the downpipes stop at the ground
     same: dict = field(default_factory=dict)
     sign: str = ""
     idle: bool = False
@@ -92,6 +95,8 @@ class Plan:
 def kind_of(ifc, e):
     if e.is_a("IfcFlowSegment"):
         return GUTTER if ifc.kind_of(e.GlobalId) == "gutter" else None
+    if e.is_a("IfcDistributionChamberElement"):             # (0.742)
+        return mo.CHAMBER if ifc._params(e).get("Aparelho") == mo.CHAMBER else None
     p = ifc.rain_params(e.GlobalId)
     return p["kind"] if p is not None else None
 
@@ -102,12 +107,15 @@ def place(doc, o, e):
 
 
 def as_made(ifc, e, stamp):
-    """Whether a gutter still has the section the program gave it, and an outlet its diameter."""
+    """Whether a gutter still has the section the program gave it, and a chamber its measures."""
     data = stamp.get("d") or {}
     if stamp.get("k") == GUTTER:
         w, h = ifc.gutter_size(e.GlobalId)
         return abs(w - data.get("w", w)) < 1e-4 and abs(h - data.get("h", h)) < 1e-4 and ifc.gutter_shape(e.GlobalId) == data.get("shape") \
             and not ifc.downpipes_of(e.GlobalId)
+    if stamp.get("k") == mo.CHAMBER:
+        now = ifc.supply_data(e.GlobalId)
+        return all(abs(now[k] - data.get(k, now[k])) < 1e-6 for k in ("side", "deep")) and now["sealed"] == bool(data.get("sealed"))
     return True
 
 
@@ -117,8 +125,8 @@ def networks(doc):
     return [(net, next((states[g] for g in net.members if g in states), "theirs")) for net in mep.graph(doc).networks if "rain" in net.systems]
 
 
-def _feed(nodes, net):
-    return next((g for g, k, _m in net.equipment if nodes[g].ports[k].flow == "out"), None)
+def _feeds(nodes, net):
+    return [g for g, k, _m in net.equipment if nodes[g].ports[k].flow == "out"]
 
 
 # ---------------------------------------------------------------- the plan
@@ -140,9 +148,10 @@ def plan(doc, values=None, **options):
             out.free += net.members
             out.free_pipes += [g for g in net.members if nodes[g].kind == "segment"]
         else:
-            out.stay.append((list(net.members), state, _feed(nodes, net)))
-    fed = {g for _m, _s, g in out.stay}
-    for g in [g for g in there.free if g in fed]:           # (it goes with a pipe that stays)
+            out.stay.append((list(net.members), state, _feeds(nodes, net)))
+    fed = {g for _m, _s, these in out.stay for g in these}
+    boxed = set(mo.held(doc, [g for members, _s, _f in out.stay for g in members])) if out.stay else set()
+    for g in [g for g in there.free if g in fed or g in boxed]:                 # (it goes with a pipe that stays)
         there.free.pop(g)
         there.by_hand.append(g)
         out.held.append(g)
@@ -155,6 +164,9 @@ def plan(doc, values=None, **options):
             return out
     else:
         _Builder(doc, out, roofs, flats, fed).run()
+        for item in mo.lay(doc, out, values):               # (0.742: where the water goes from there)
+            out.items.append(item)
+            out.of.append((mo.CHAMBER, None))
     out.same = mm.match(there, out.items)
     out.sign = _sign(out)
     apart = {g for f in mep.graph(doc).findings if f.code == "apart" for g in f.elements}
@@ -582,6 +594,8 @@ def _sign(out):
     """The downpipes in one word: the same pipes, of the same diameters, the same word."""
     body = [[p.role if not p.role.startswith("o") else "", p.size, [[round(float(v), 3) for v in q] for q in p.points]] for p in out.pipes]
     body.append({str(k): [None if c is None else [round(float(v), 3) for v in c] for c in cuts] for k, cuts in out.cuts.items() if out.lines[k].guid})
+    if out.out is not None:
+        body.append(mo.sign(out.out))
     return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
@@ -602,7 +616,8 @@ class Made:
     fresh: list = field(default_factory=list)
     removed: list = field(default_factory=list)
     pipes: list = field(default_factory=list)
-    sizes: dict = field(default_factory=dict)       # {catalogue's key: m of it}
+    sizes: dict = field(default_factory=dict)       # {catalogue's key: m of the downpipes of it}
+    buried: dict = field(default_factory=dict)      # …of the collectors
 
 
 @dataclass
@@ -629,7 +644,9 @@ def apply(doc, found, label):
     def build(ifc, item, k):
         numbers.setdefault(item.kind, _number(ifc, item.kind))
         numbers[item.kind] += 1
-        name, (_kind, host) = "{} {}".format(t("mep.rw.name." + item.kind), numbers[item.kind]), found.of[k]
+        name, (_kind, host) = "{} {}".format(mo.name_of(item.kind), numbers[item.kind]), found.of[k]
+        if item.kind == mo.CHAMBER:
+            return mo.add_chamber(ifc, item, name, item.storey, language)
         if item.kind == GUTTER:
             line = found.lines[host]
             wide = lambda c: None if c is None else (*c, 0.0)                                   # noqa: E731
@@ -660,8 +677,8 @@ def apply(doc, found, label):
                 changed.append(line.guid)
         levels = [pl.Level(key, z, tall) for key, z, tall in found.site.levels]
         maker = mw._Maker(ifc, _Found(mw.Read(levels=levels), pl.Plan(), set()), language, changed)
-        names, start = {}, max((int(m.group(1)) for e in ifc.file.by_type(mw.CLASSES[0]) for m in [re.match(re.escape(t("mep.rw.name.pipe")) + r" (\d+)", e.Name or "")]
-                                if m), default=0)
+        last = lambda name: max((int(m.group(1)) for e in ifc.file.by_type(mw.CLASSES[0]) for m in [re.match(re.escape(name) + r" (\d+)", e.Name or "")] if m), default=0)     # noqa: E731
+        names, start, ends = {}, last(t("mep.rw.name.pipe")), {}
         laid = {e.GlobalId for e in ifc.file.by_type(mw.CLASSES[0])}
         for n, pipe in enumerate(found.pipes):
             guid = guids[int(pipe.role[1:])] if pipe.role.startswith("o") and pipe.role[1:].isdigit() else pipe.role
@@ -677,6 +694,8 @@ def apply(doc, found, label):
             ifc.connect_to_port(pieces[0], port, False)
             for first, second in zip(pieces, pieces[1:]):
                 maker.join_ends(first, second, "rain")
+            ends[n] = points[-2:]
+            maker.groups[("down", n)] = set(pieces)
             for e in ifc.file.by_type(mw.CLASSES[0]):
                 if e.GlobalId not in laid:
                     laid.add(e.GlobalId)
@@ -687,12 +706,21 @@ def apply(doc, found, label):
                 names[e.GlobalId] = next(n for n, group in maker.stacks.items() if e.GlobalId in group)
         for g, n in names.items():
             ifc.by_guid(g).Name = "{} {}".format(t("mep.rw.name.pipe"), start + n + 1)
-        out.pipes, out.sizes = sorted(names), {}
+        under = {}
+        if found.out is not None:                           # (0.742: what is in the ground, gone on from the foot of each)
+            start = last(t("mep.rw.name.collector"))
+            feet = {n: maker.end_pipe(maker.stacks[n] | maker.groups[("down", n)], *ends[n]) for n in ends if n not in found.out.out.lost}
+            under = mo.make(ifc, maker, found.out, feet)
+            for g, n in under.items():
+                ifc.by_guid(g).Name = "{} {}".format(t("mep.rw.name.collector"), start + n + 1)
+        names = {**names, **under}
+        out.pipes, out.sizes, out.buried = sorted(names), {}, {}
         heights = {g: float(z) for g, _n, z in ifc.storeys()}
         for g, n in names.items():
             a, b, _z = ifc.segment_params(g)
-            key = found.pipes[n].size
-            out.sizes[key] = out.sizes.get(key, 0.0) + float(np.linalg.norm(b - a))
+            key = mo.SIZES[round(max(ifc._size(ifc.by_guid(g))), 4)] if g in under else found.pipes[n].size
+            into = out.buried if g in under else out.sizes
+            into[key] = into.get(key, 0.0) + float(np.linalg.norm(b - a))
             ifc._set_params(ifc.by_guid(g), {mw.STAMP: json.dumps({"state": mw.STATE, "ax": mw._axis(ifc, g), "s": key,
                                                                     "z": round(heights.get(ifc.storey_of(g), 0.0), 4)}, sort_keys=True)})
         fittings = [e for e in ifc.file.by_type(mw.CLASSES[1]) if e.GlobalId not in before]
@@ -729,7 +757,8 @@ class Report:
     downs: list = field(default_factory=list)           # [State]
     flats: list = field(default_factory=list)           # [(roof, m², [its drains])]
     pipes: dict = field(default_factory=dict)           # {pipe: l/s} — the flow with the rain said, else 0
-    lengths: dict = field(default_factory=dict)         # {«Ø75»: m}
+    lengths: dict = field(default_factory=dict)         # {«Ø75»: m} of the downpipes
+    out: mo.Now = field(default_factory=mo.Now)         # (0.742) what is in the ground, and where it goes
     faults: list = field(default_factory=list)          # [(code, GlobalId, {…})]
     state: str = "none"                                 # "none" | "to_size" | "problems" | "pending"
 
@@ -738,7 +767,7 @@ class Report:
         return bool(self.gutters or self.downs or self.lengths)
 
 
-FAULTS = ("sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", "flat_none", "bare", "far", "high_end")
+FAULTS = ("sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", *mo.FAULTS, "flat_none", "bare", "far", "high_end")
 TELL_BARE = 1.0                     # m² of roof: less than this off an eave with no gutter is not told
 
 
@@ -836,7 +865,7 @@ def report(doc):
     _pipes(doc, out, nodes, nets)
     out.downs.sort(key=lambda s: _by_name(doc, s.guid))
     if out.any:
-        bad = {"sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows"}
+        bad = {"sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", *mo.FAULTS}
         out.state = "problems" if any(f[0] in bad for f in out.faults) and (known or any(f[0] == "sewer" for f in out.faults)) else \
             "to_size" if not known else "pending"
     out.faults.sort(key=lambda f: (FAULTS.index(f[0]), str(f[1])))
@@ -847,13 +876,16 @@ def _pipes(doc, out, nodes, nets):
     """What goes in each pipe, and how the pipes end."""
     ifc, flows = doc.ifc, {s.guid: s.flow or 0.0 for s in out.downs}
     site = places_.site(doc) if nets else None
-    for net, _state in nets:
-        ways, end = _ways(nodes, net)
+    whole = [_ways(nodes, net) for net, _state in nets]
+    under = {g for net, _state in nets for g in mo.buried(nodes, net.members, site.ground)} if site is not None and site.levels else set()
+    for (net, _state), (ways, end) in zip(nets, whole):
         if len(net.systems) > 1 and any(s in ("sewage", "waste") for s in net.systems):
             out.faults.append(("sewer", next(g for g in net.members if nodes[g].kind == "segment"), {}))
         for g in net.members:
             if nodes[g].kind == "segment" and len(nodes[g].ports) == 2:
                 out.pipes.setdefault(g, 0.0)
+                if g in under:
+                    continue
                 name = "Ø{:.0f}".format(1000.0 * max(ifc._size(ifc.by_guid(g))))
                 out.lengths[name] = out.lengths.get(name, 0.0) + math.dist(nodes[g].ports[0].at, nodes[g].ports[1].at)
         for guid, path in ways.items():
@@ -869,6 +901,9 @@ def _pipes(doc, out, nodes, nets):
             over = at[2] - site.ground(at)
             if over > FAR_FROM_GROUND:
                 out.faults.append(("high_end", end[0], {"m": over}))
+    if site is not None and site.levels:                    # (0.742)
+        out.out = mo.check(doc, nets, nodes, site, whole, out.pipes)
+        out.faults += out.out.faults
 
 
 # ---------------------------------------------------------------- a gutter changed by hand
@@ -891,10 +926,27 @@ def in_a_run_of_ours(doc, guid):
 
 
 def goes_with(doc, gutters):
-    """What the program hung from these gutters: their outlets and the pipes those go into, but for what the architect locked or changed."""
+    """What the program hung from these gutters: their outlets and the pipes those go into, but for what the architect locked or changed. (0.742:
+    of a network that serves others too, only what is of these alone; model/bim.py has it made again.)"""
     out = set(outlets_of(doc, gutters)) - {o.id for o, e, _k in mm.elements(doc, SYSTEM) if not mm.is_free(doc, o, e)}
-    pipes = [g for net, state in networks(doc) if state == "free" and {g for g, _p, _m in net.equipment} <= out and net.equipment for g in net.members]
-    return sorted(out) + pipes
+    nodes, pipes = mep.graph(doc).nodes, []
+    for net, state in networks(doc):
+        mine = {g for g, _p, _m in net.equipment} & out
+        if state != "free" or not mine:
+            continue
+        if len(mine) == len(net.equipment):
+            pipes += net.members + mo.held(doc, net.members)
+        else:
+            ways, _end = _ways(nodes, net)
+            others = {g for start, path in ways.items() if start not in mine for g in path}
+            pipes += [g for start in sorted(mine) for g in ways.get(start, ()) if g not in others]
+    return sorted(out) + list(dict.fromkeys(pipes))
+
+
+def shared(doc, gutters):
+    """(0.742) Whether what the program hung from these gutters goes on with others' water: taken away, the rest is laid again."""
+    mine = set(outlets_of(doc, gutters))
+    return any(state == "free" and 0 < len({g for g, _p, _m in net.equipment} & mine) < len(net.equipment) for net, state in networks(doc))
 
 
 # ---------------------------------------------------------------- with the others
@@ -908,6 +960,11 @@ def _more(doc, everything):
     return out
 
 
+def _held(doc):
+    """(0.742) The chambers of the networks that stay."""
+    return mo.held(doc, [g for net, state in networks(doc) if state != "free" for g in net.members])
+
+
 def _tidy(ifc):
     building = mep._building(ifc)
     if building is not None and ifc._params(building).get(LAID):
@@ -915,4 +972,4 @@ def _tidy(ifc):
 
 
 SYSTEM = mm.register(mm.System("rain", STAMP, CLASSES, kind_of, place, lambda doc, options: plan(doc, **options),
-                               lambda doc, found, label: apply(doc, found, label), _more, _tidy, as_made))
+                               lambda doc, found, label: apply(doc, found, label), _more, _tidy, _held, as_made))

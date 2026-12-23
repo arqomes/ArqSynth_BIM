@@ -1,4 +1,4 @@
-﻿"""0.741 — AutoMEP's rainwater on a project (arqbim/model/mep_rain.py, mep_rain_commands.py, ifc/rain.py): the gutters of the eaves, joined
+"""0.741 — AutoMEP's rainwater on a project (arqbim/model/mep_rain.py, mep_rain_commands.py, ifc/rain.py): the gutters of the eaves, joined
 round the corners, their outlets and the downpipes to the ground, clear of doors and windows, a flat roof's drains; nothing sized with no rain
 said; what the architect moved, changed, locked, drew or deleted respected; the Centro MEP, the drawings, the update, the Verifier's sums."""
 
@@ -107,7 +107,7 @@ class Hip(unittest.TestCase):
 
     def test_a_gutter_to_each_eave_and_pipes_at_the_corners(self):
         doc = self.doc
-        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [4, 2, 0])
+        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [4, 2, 0, 0])
         self.assertEqual((self.first["count"]["pipes"], self.first["settled"], self.first["sized"], self.first["state"]), (2, True, True, "conceptual"))
         r = mr.report(doc)
         self.assertEqual((len(r.gutters), len(r.downs), r.faults, r.state), (4, 2, [], "pending"))
@@ -213,7 +213,7 @@ class Hip(unittest.TestCase):
         self.assertTrue(all(c.z1 - c.z0 > 4 for c in named))
 
     def test_the_coordination_has_nothing_to_say(self):
-        self.assertEqual(coordination._state_of("rain")(self.doc), [])
+        self.assertEqual([p.code for p in coordination._state_of("rain")(self.doc)], ["pending"])            # (0.742: nobody said where the water goes)
 
 
 class Others(unittest.TestCase):
@@ -225,7 +225,7 @@ class Others(unittest.TestCase):
         self.assertIn(t("mep.rw.no_rain"), got["lines"])
         self.assertNotIn(t("mep.rw.formula.pipe"), got["lines"])
         r = mr.report(doc)
-        self.assertEqual((r.state, {s.flow for s in r.downs}, run(doc, STATE).data["missing"]), ("to_size", {None}, ["rain"]))
+        self.assertEqual((r.state, {s.flow for s in r.downs}, run(doc, STATE).data["missing"]), ("to_size", {None}, ["rain", "rain_to", "rain_side"]))
         self.assertEqual([p.code for p in coordination._state_of("rain")(doc) ], ["pending"])
         make(doc, rain=150)
         self.assertEqual((mep.settings(doc)["rain"], mr.report(doc).state), (150.0, "pending"))
@@ -253,7 +253,7 @@ class Others(unittest.TestCase):
     def test_two_waters_two_runs(self):
         doc = house(form="gable")
         make(doc)
-        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [2, 2, 0])
+        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [2, 2, 0, 0])
         self.assertEqual(faults(doc), [])
 
     def test_no_overhang(self):
@@ -273,7 +273,7 @@ class Others(unittest.TestCase):
     def test_a_flat_roof(self):
         doc = house(((0, 0), (12, 0), (12, 8), (0, 8)), form="flat", over=0.0)
         got = make(doc)
-        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [0, 0, got["count"]["drain"]])
+        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [0, 0, got["count"]["drain"], 0])
         self.assertGreater(got["count"]["drain"], 0)
         r = mr.report(doc)
         self.assertEqual((r.state, r.faults), ("pending", []))

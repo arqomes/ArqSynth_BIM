@@ -6363,8 +6363,10 @@ def delete(doc, obj_ids):
     for g in _alone_in_group(doc, guids):
         guids += [c for c in doc.ifc.counterparts(g) if c not in guids]
     gutters = [g for g in guids if doc.ifc.kind_of(g) == "gutter"]
+    again = None
     if gutters:                                         # (0.741: a gutter takes the outlets and downpipes the program gave it)
         from . import mep_rain
+        again = doc.undo_mark() if mep_rain.shared(doc, gutters) else None      # (0.742: …the collectors they shared are laid again)
         guids += [g for g in mep_rain.goes_with(doc, gutters) if g not in guids]
     caps = [g for g in guids if doc.ifc.kind_of(g) == "footing"]          # (a pile cap takes its piles, 0.94)
     for under in doc.ifc.supports_of(caps).values():
@@ -6381,6 +6383,10 @@ def delete(doc, obj_ids):
         doc.execute(IfcCommand(t("cmd.delete"), lambda ifc: (ifc.release_connections(guids), ifc.remove(guids),
                                                              ifc.restack_claddings(restack)),
                                remove_sketches=sketches, changed=doc.ifc.affected_walls(guids) + restack + held))
+        if again is not None:
+            from . import mep_made
+            mep_made.follow(doc, "rain", t("cmd.delete"))
+            doc.join_since(again, t("cmd.delete"))
     elif sketches:
         doc.execute(RemoveObjects(sketches, t("cmd.delete")))
 

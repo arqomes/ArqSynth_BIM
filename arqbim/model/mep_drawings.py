@@ -204,13 +204,18 @@ class Read:
     nets: list = field(default_factory=list)
     nodes: dict = field(default_factory=dict)           # core/mep/graph's
     middles: dict = field(default_factory=dict)         # {fitting: its middle}
-    chambers: list = field(default_factory=list)
+    chambers: list = field(default_factory=list)        # mep_sewer.Chamber, and (0.742) mep_rain_out.Box: `of_set` tells them apart
+    rain_to: str = ""                                   # (0.742) where the project says the rainwater goes
     taps: list = field(default_factory=list)            # (0.736) [(id, (x, y, z), storey)] of the gas
     valves: list = field(default_factory=list)          # (0.739) [Valve] of the water, and the stacks' cleanouts
     gutters: list = field(default_factory=list)         # [(id, a, b, storey)]
     dry: set = field(default_factory=set)               # {id} of the gutters with no downpipe
     storeys: list = field(default_factory=list)         # [(guid, name, z)] from the lowest up — (ROOF, …) the last, if there is any on it
     roof: object = None                                 # the flat roof in plan (shapely)
+
+    def boxes(self, which):
+        """The chambers of a network's drawings."""
+        return [c for c in self.chambers if getattr(c, "set", DRAINS) == which]
 
     def of(self, which):
         return [p for p in self.pipes.values() if p.set == which]
@@ -243,6 +248,8 @@ def _read(doc):
     out.taps = [(g, tuple(ifc.gas_params(g)["at"]), doc.get(g).storey) for g in gas.cocks]
     rain = mep_rain.report(doc)                              # (0.741)
     rows.update((g, {"qc": flow}) for g, flow in rain.pipes.items())
+    rows.update((x.guid, {"qc": x.flow, "role": "link" if x.link else "collector", "slope": x.slope if x.laid else None}) for x in rain.out.rows)      # (0.742)
+    elbows.update((x.guid, x.guid) for x in rain.out.rows if x.elbow)
     for e in ifc.pipe_pieces():
         g = e.GlobalId
         p, which = ifc.piece_params(g), SET_OF.get(ifc.system_of(g))
@@ -297,7 +304,7 @@ def _read(doc):
         out.storeys, out.roof = [*out.storeys, (ROOF, t("mep.dr.roof"), roof[1])], roof[0]
     _rain(doc, out)
     _columns(doc, out)
-    out.chambers = mep_sewer.chambers(doc)
+    out.chambers, out.rain_to = mep_sewer.chambers(doc) + rain.out.boxes, rain.out.to
     return out
 
 
@@ -367,7 +374,7 @@ def _columns(doc, out):
     for pieces in stacks:
         first = pieces[0]
         one = Column(first.set, tuple(first.a[:2]), min(first.a[2], first.b[2]), max(pieces[-1].a[2], pieces[-1].b[2]), [p.id for p in pieces],
-                     max(p.mm for p in pieces))
+                     max([p.mm for p in pieces if p.role != "collector"] or [p.mm for p in pieces]))
         out.columns.append(one)
         for p in pieces:
             p.column = one
@@ -416,7 +423,7 @@ def slope_words(slope):
 
 def pipe_words(p):
     """What is written along a pipe: its diameter, and the slope of a drain laid to one."""
-    falls = p.set == DRAINS and p.slope is not None and not p.upright and not p.vent and p.slope > 1e-4
+    falls = p.set in (DRAINS, RAIN) and p.slope is not None and not p.upright and not p.vent and p.slope > 1e-4
     return "{}  {}".format(p.size, slope_words(p.slope)) if falls and p.size else p.size
 
 
@@ -559,7 +566,8 @@ def _piped_plan(doc, which, storey, title):
         if home == storey:
             pic.lines.append(dw.Line([a[:2], b[:2]], RAIN, 0.6, dash=""))
             used.add("gutter")
-    boxes = [_square(c) for c in reads.chambers] if which == DRAINS and reads.storeys and storey == reads.storeys[0][0] else []
+    chambers = reads.boxes(which) if reads.storeys and storey == reads.storeys[0][0] else []
+    boxes = [_square(c) for c in chambers]
     parts = {p.id: _outside(p, boxes) for p in pipes if math.dist(p.a[:2], p.b[:2]) > FLAT}
     for p in sorted(pipes, key=lambda p: p.mm):
         style = style_of(p)
@@ -575,12 +583,11 @@ def _piped_plan(doc, which, storey, title):
         pic.marks.append(dw.Mark("riser", c.at, style, up=up, down=down))
         pic.labels.append(dw.Label(_column_tag(c, last), style, c.at, size=dw.TAG, tag=True, must=True))
         used.add("riser_" + style if which != VENTS or c.vent else "air")
-    if which == DRAINS and reads.storeys and storey == reads.storeys[0][0]:
-        for one in reads.chambers:
-            pic.marks.append(dw.Mark("chamber", one.at, DRAINS, one.angle, one.side))
-            pic.labels.append(dw.Label((chamber_code(one), "h {}".format(_n(one.deep, 2))), DRAINS, one.at, size=dw.TAG, tag=True, must=True,
-                                       inside=one.side, clear=0.71 * one.side))
-            used.add("chamber")
+    for one in chambers:
+        pic.marks.append(dw.Mark("chamber", one.at, which, one.angle, one.side))
+        pic.labels.append(dw.Label((chamber_code(one), "h {}".format(_n(one.deep, 2))), which, one.at, size=dw.TAG, tag=True, must=True,
+                                   inside=one.side, clear=0.71 * one.side))
+        used.add("chamber")
     if which != VENTS:
         used |= _ends(reads, which, storey, pic)
         used |= _things(reads, which, storey, pic)
@@ -632,7 +639,10 @@ def _outside(p, boxes):
 
 def chamber_code(one):
     """«CV3» of «Caixa de visita 3»; the one the pipe to the street leaves: «CRL»; (0.737) the drains' last, with no street to go
-    to: «CS»; another's whole name."""
+    to: «CS»; another's whole name. (0.742) The rainwater's: «CP3»."""
+    if getattr(one, "set", DRAINS) == RAIN:
+        number = re.search(r"(\d+)\s*$", one.name or "")
+        return t("mep.dr.code.rain") + number.group(1) if number else one.name or t("mep.dr.code.rain")
     if one.last in ("end", "out"):
         return t("mep.dr.code.last" if one.last == "end" else "mep.dr.code.out")
     number = re.search(r"(\d+)\s*$", one.name or "")
@@ -655,13 +665,15 @@ def _ends(reads, which, storey, pic):
             continue
         kind = "out" if drains else "in"
         pic.marks.append(dw.Mark(kind, at[:2], which, math.degrees(math.atan2(way[1], way[0]))))
-        pic.labels.append(dw.Label((end_words(net),), which, at[:2], off=4.5, must=True))
+        pic.labels.append(dw.Label((end_words(net, reads),), which, at[:2], off=4.5, must=True))
         used.add(kind)
     return used
 
 
-def end_words(net):
+def end_words(net, reads):
     """What a network's own end is: where its water comes in — to be confirmed, when nobody said it — or goes out."""
+    if net.set == RAIN and reads.rain_to and any(p.set == RAIN and p.role in ("collector", "link") for p in (reads.pipes.get(net.start[0]),) if p):
+        return t("mep.dr.end.rain." + reads.rain_to)        # (0.742)
     if net.set in (DRAINS, RAIN):
         return t("mep.dr.end." + ("link" if net.link else "out"))
     return t("mep.dr.end." + ("in" if net.said else "in_unsaid"))
@@ -834,8 +846,8 @@ def _piped_legend(doc, reads, which, used, plan=True):
     if "gutter" in used:
         out.append(dw.Legend(("line", RAIN, 0.6, ""), t("mep.dr.line.gutter")))
     if "chamber" in used:
-        out.append(dw.Legend(("mark", dw.Mark("chamber", (0.0, 0.0), DRAINS)), t("mep.dr.chamber" + ("_deep" if plan else ""))))
-        said = {chamber_code(one): one.name or t("mep.out.last." + one.last) for one in reads.chambers if one.last in ("end", "out")}
+        out.append(dw.Legend(("mark", dw.Mark("chamber", (0.0, 0.0), which)), t("mep.dr.chamber" + ("_rain" if which == RAIN else "") + ("_deep" if plan else ""))))
+        said = {chamber_code(one): one.name or t("mep.out.last." + one.last) for one in reads.boxes(DRAINS) if one.last in ("end", "out")} if which == DRAINS else {}
         out += [dw.Legend(("word", code, DRAINS), name) for code, name in sorted(said.items())]
     for key in ("in", "out"):
         if key in used:

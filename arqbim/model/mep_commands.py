@@ -27,7 +27,7 @@ _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   occupants={"type": "integer", "minimum": -1, "maximum": cx.OCCUPANTS_MOST, "default": 0},
                   pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0},
                   rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0},
-                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.SEWER.items()},
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.SEWER.items(), *cx.RAIN_OUT.items())},
                   **{key: {"type": "number", "minimum": cx.CLEAR, "maximum": most, "default": 0.0} for key, (_least, most) in cx.CLIMATE.items()},
                   **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.ENERGY.items(), *cx.GAS.items())})
 
@@ -83,6 +83,12 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
     line("occupants", found["occupants"] and str(found["occupants"]))
     rain = mep.rain_of(doc)
     line("rain", rain and "{} mm/h{}".format(_n(rain[0], 0), t("mep.rain.region") if rain[1] == "region" else ""))
+    if found["rain_to"]:                                # (0.742: told when it was said)
+        line("rain_to", t("mep.rain_to." + found["rain_to"]))
+    if found["rain_side"]:
+        line("rain_side", t("mep.side." + found["rain_side"]))
+    if found["rain_depth"]:
+        line("rain_depth", "{} m".format(_n(found["rain_depth"], 2)))
     line("marine", found["marine"] and t("mep.marine." + found["marine"]))
     for key, unit in (("summer_out", "°C"), ("humidity_out", "%"), ("winter_out", "°C")):       # (0.734: told when it was said)
         if found[key]:
@@ -142,7 +148,9 @@ def _configure(doc, p, context):
     """The place's data (§4): the water supply, the drainage, the electrical supply, the occupants, the sea, the
     supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). (0.731) sewer_out:
     how far (m) from the wall the drains' last chamber is; sewer_depth: how deep (m, under the ground floor) the network they go to
-    is there; terrace: whether people go on the flat roof. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
+    is there; terrace: whether people go on the flat roof. (0.742) rain_to: what takes the rainwater — "public" (the public rain network), "street"
+    (the street's gutter), "ground" (it stays in the lot), "existing" (a network already there); rain_side: the side it leaves by; rain_depth:
+    how deep (m, under the ground floor) what takes it is. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
     humidity_out: the humidity (%) with the summer's; shades: "open" | "shut", the windows' protections when the sun is on them. (0.735) power_year: the
     electricity the building uses in a year (kWh); sun_year: the sun its place gets in a year on the flat (kWh/m²); grid: whether the network
     takes what is left over. (0.736) gas: how it gets here; gas_kind; gas_pressure (mbar, after the regulator); gas_side. "" leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
@@ -157,10 +165,10 @@ def _configure(doc, p, context):
         if 0 <= p["rain"] < cx.RAIN[0]:
             raise CommandError("invalid_params", t("mep.err.rain", least=_n(cx.RAIN[0], 0), most=_n(cx.RAIN[1], 0)))
         values["rain"] = max(0.0, float(p["rain"]))
-    for key, (least, most) in cx.SEWER.items():
+    for key, (least, most) in (*cx.SEWER.items(), *cx.RAIN_OUT.items()):
         if p.get(key):
             if 0 <= p[key] < least:
-                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least) + " m",
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least, 2 if least < 0.1 else 1) + " m",
                                                        most=_n(most) + " m"))
             values[key] = max(0.0, float(p[key]))
     for key, (least, most) in (*cx.ENERGY.items(), *cx.GAS.items()):

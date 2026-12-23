@@ -16,6 +16,7 @@ from ..core import drainage as dr
 from ..core import water_supply as ws
 from ..core.mep import crossings as cr
 from ..core.mep import graph as gr
+from ..core.mep import rain_out as ro
 from ..core.mep import states as st
 from ..i18n import t
 from ..ifc.systems import SYSTEMS
@@ -84,6 +85,7 @@ class Center:
     solar: mo.Report = None             # (0.735)
     gas: mg.Report = None               # (0.736)
     rain: mr.Report = None              # (0.741)
+    place: dict = field(default_factory=dict)           # (0.742) mep.settings'
     valves: mp.Report = None            # (0.739) the pieces that stand on the pipes
     read: mep.Read = None
     loose: list = field(default_factory=list)           # [(id, (the systems it waits for))]
@@ -197,6 +199,8 @@ def _pipes(doc, out, room_at):
         net = on.get(c.guid)
         out.pieces[c.guid] = _piece(doc, c.guid, (net.system,) if net is not None else ("sewage",), material=_material(ifc.by_guid(c.guid)),
                                     state=net.calc if net is not None else st.NONE)
+    for c in out.rain.out.boxes:                        # (0.742)
+        out.pieces[c.guid] = _piece(doc, c.guid, ("rain",), material=_material(ifc.by_guid(c.guid)), state=out.rain.state)
 
 
 def _served(doc, out):
@@ -324,7 +328,8 @@ def read(doc):
     out.clashes, out.approved = mep.crossings(doc)
     asked = tuple(k for k, systems in (("water", ("cold", "hot")), ("sewer", ("sewage", "waste")), ("power", ("power", "lighting")))
                   if any(s in systems for p in out.pieces.values() for s in p.systems))
-    out.missing = list(_missing(doc, mep.settings(doc), asked)) if asked else []
+    out.place = mep.settings(doc)
+    out.missing = list(_missing(doc, out.place, asked)) if asked else []
     return out
 
 
@@ -522,6 +527,13 @@ def _rain_rows(doc, center):
         out.append(Row("rain|" + s.guid, words.down_words(doc, s), (s.guid, *of.get(s.guid, ())), storey=_storey_name(center, (s.guid,)),
                        level=gr.WARNING if mine else "", rows=[
             Row("rain|{}|{}".format(s.guid, code), words.fault_words(doc, code, g, d), (g,), level=gr.WARNING) for code, g, d in mine]))
+    lines = words.out_words(r)                              # (0.742: what is in the ground, and its chambers)
+    if lines:
+        from .mep_sewer_commands import chamber_line
+        ids, boxes = tuple(x.guid for x in r.out.rows), tuple(c.guid for c in r.out.boxes)
+        out.append(Row("rain|out", lines[0], ids + boxes, len(ids) + len(boxes), sum(x.length for x in r.out.rows), rows=[
+            Row("rain|out|{}".format(k), line, ids) for k, line in enumerate(lines[1:])] + [
+            Row("rain|chamber|" + c.guid, chamber_line(c), (c.guid,)) for c in r.out.boxes]))
     return out + [Row("rain|{}|{}".format(code, g), words.fault_words(doc, code, g, d), (g,), level=gr.WARNING, storey=_storey_name(center, (g,)))
                   for f in r.faults if id(f) not in told for code, g, d in (f,)]
 
@@ -582,7 +594,7 @@ def _pending_rows(center):
     if center.rain.any:                                     # (0.741)
         from . import mep_rain_commands as words
         out += [Row("pending|rain|miss", t("mep.ce.rain.miss"))] if center.rain.whose == "assumed" else []
-        out += [Row("pending|rain|" + c, line[:1].upper() + line[1:]) for c in words.NOT_CHECKED if c != "falls" or center.rain.flats
+        out += [Row("pending|rain|" + c, line[:1].upper() + line[1:]) for c in words.open_codes(center.place, center.rain.flats, bool(center.rain.out.rows))
                 for line in (t("mep.rw.pending." + c),)]
     if center.valves.pieces:                                # (0.739)
         from . import mep_pieces_commands as words
@@ -854,6 +866,8 @@ def _flows(doc, center, pic):
     flows = {g: r["qc"] for net in water_calc.networks(doc) if not net["why"] for g, r in net["pipes"].items() if r["qc"] > 0}
     flows.update((g, r["qc"] / 60.0) for net in drain_calc.networks(doc) if not net["why"]
                  for g, r in net["pipes"].items() if r["qa"] > 0)
+    if center.rain.whose != "assumed":                      # (0.742)
+        flows.update((g, q) for g, q in center.rain.pipes.items() if q > 0)
     for g, q in flows.items():
         _pipe_line(center, pic, g, RAMP[_step(q, FLOWS)], runs.get(g))
     for net in drain_calc.networks(doc):                 # (0.737: a drain's elbows, as the pipe they go on to)
@@ -915,6 +929,11 @@ def _slope(doc, center, pic):
         for g, below in net["elbows"].items():
             if below in pic.colours:
                 _pipe_line(center, pic, g, pic.colours[below], runs.get(g))
+    for x in center.rain.out.rows:                          # (0.742: the rain's collectors, by their own limits)
+        if x.laid:
+            colour = BAD if x.slope < ro.SLOPES[0] - 1e-4 else WARN if x.slope > ro.SLOPES[1] + 1e-6 else GOOD
+            _pipe_line(center, pic, x.guid, colour, runs.get(x.guid))
+            items.append((x.guid, "{} %".format(_n(100.0 * x.slope)), colour))
     _written(pic, center, items)
     if items:
         pic.legend = [(BAD, t("mep.ce.legend.under", n=_n(100.0 * dr.SLOPE_MIN, 0), unit="%")), (GOOD, t("mep.ce.legend.within")),

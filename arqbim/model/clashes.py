@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core import clash as core_clash
+from ..core.appliances import RAIN_CHAMBER
 from ..i18n import t
 
 DISCIPLINES = {
@@ -84,12 +85,18 @@ def _of_the_gutters(doc):
     return out
 
 
-def _of_the_drains(doc, o):
-    return o.ifc_class in ("IfcPipeSegment", "IfcPipeFitting") and doc.ifc.system_of(o.id) in ("sewage", "waste")
+def _water(doc, o):
+    """(0.742) Whose water a pipe or a chamber takes: "drains" | "rain" | None (another's) — a pipe of one through the other's chamber is a clash."""
+    if o.ifc_class == CHAMBER:
+        return "rain" if doc.ifc._params(doc.ifc.by_guid(o.id)).get("Aparelho") == RAIN_CHAMBER else "drains"
+    if o.ifc_class not in ("IfcPipeSegment", "IfcPipeFitting"):
+        return None
+    system = doc.ifc.system_of(o.id)
+    return "drains" if system in ("sewage", "waste") else "rain" if system == "rain" else None
 
 
 def _in_a_chamber(boxes, point):
-    """(0.731) Whether two drains meet in an inspection chamber: they end at its walls, the water goes through it open."""
+    """(0.731) Whether two drains meet in one of their chambers: they end at its walls, the water goes through it open."""
     return any(all(lo[k] - 1e-6 <= point[k] <= hi[k] + 1e-6 for k in range(3)) for lo, hi in boxes)
 
 
@@ -97,8 +104,10 @@ def find(doc, pairs=DEFAULT_PAIRS, storey=None):
     """The clashes of these pairs of disciplines (of a storey, or all): [Clash], in the order found (by pair)."""
     out, seen = [], set()
     cache, hung = {}, _of_the_gutters(doc) if ("services", "services") in pairs else {}
-    boxes = [o.mesh.bounds() for o in doc.objects.values() if getattr(o, "is_bim", False) and o.ifc_class == CHAMBER
-             and o.mesh.bounds() is not None]
+    boxes = {}
+    for o in doc.objects.values():
+        if getattr(o, "is_bim", False) and o.ifc_class == CHAMBER and o.mesh.bounds() is not None:
+            boxes.setdefault(_water(doc, o), []).append(o.mesh.bounds())
     for x, y in pairs:
         xs, ys = _members(doc, x, storey), _members(doc, y, storey)
         if not xs or not ys:
@@ -116,7 +125,7 @@ def find(doc, pairs=DEFAULT_PAIRS, storey=None):
                 if key in seen:
                     continue
                 if x == "services" and y == "services":
-                    if CHAMBER in (oa.ifc_class, ob.ifc_class) and _of_the_drains(doc, ob if oa.ifc_class == CHAMBER else oa):
+                    if (oa.ifc_class == CHAMBER) != (ob.ifc_class == CHAMBER) and _water(doc, oa) == _water(doc, ob):
                         continue
                     if ga not in cache:
                         cache[ga] = _neighbours(doc, ga)
@@ -125,8 +134,10 @@ def find(doc, pairs=DEFAULT_PAIRS, storey=None):
                 point = core_clash.clash((oa.mesh.verts, oa.mesh.tris), (ob.mesh.verts, ob.mesh.tris))
                 if point is not None:
                     seen.add(key)
-                    if boxes and x == y == "services" and _of_the_drains(doc, oa) and _of_the_drains(doc, ob) and _in_a_chamber(boxes, point):
-                        continue
+                    if boxes and x == y == "services":
+                        water = _water(doc, oa)
+                        if water is not None and water == _water(doc, ob) and _in_a_chamber(boxes.get(water, ()), point):
+                            continue
                     out.append(Clash(ga, gb, np.asarray(point, float), (x, y)))
     return out
 

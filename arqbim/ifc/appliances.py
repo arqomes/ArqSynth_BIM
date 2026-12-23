@@ -41,7 +41,7 @@ class ApplianceMixin:
         container = self.storey(storey) if storey is not None else self.storey_at(float(back[2]))
         api.spatial.assign_container(f, products=[element], relating_structure=container)
         made_of = "betao_armado" if kind == core_app.TANK and (data or {}).get("place") == "buried" or \
-            kind == core_app.CHAMBER else "aco"
+            kind in core_app.CHAMBERS else "aco"
         api.material.assign_material(f, products=[element], type="IfcMaterial", material=self._material(made_of, lang))
         self._mark(element, "appliance")
         self._set_params(element, {"Aparelho": kind, "Angulo": float(angle)})
@@ -94,7 +94,7 @@ class ApplianceMixin:
 
     def _keep_supply(self, element, kind, data):
         """What is kept of a tank, a pump or a chamber, and what of it other programs look for."""
-        if kind == core_app.CHAMBER:
+        if kind in core_app.CHAMBERS:
             data = dict(core_app.CHAMBER_FIRST, **(data or {}))
             side, deep = float(data["side"]), float(data["deep"])
             self._set_params(element, {"Lado": side, "Profundidade": deep, "TampaVedada": "1" if data["sealed"] else ""})
@@ -134,7 +134,7 @@ class ApplianceMixin:
         """What is kept of a tank ({litres, place, cells}), a pump ({units, maker, model, curve, power}) or (0.731) a chamber
         ({side, deep, sealed})."""
         p = self._params(self.by_guid(guid))
-        if p.get("Aparelho") == core_app.CHAMBER:
+        if p.get("Aparelho") in core_app.CHAMBERS:
             first = core_app.CHAMBER_FIRST
             return {"side": float(p.get("Lado") or first["side"]), "deep": float(p.get("Profundidade") or first["deep"]),
                     "sealed": bool(p.get("TampaVedada"))}

@@ -138,7 +138,7 @@ def bad():
 # ---- with no rain said
 auto.choose("native:gerar_pluviais")
 pump(200)
-check("o painel mostra as escolhas", {"rain", "shape"} == set(auto._editors), sorted(auto._editors))
+check("o painel mostra as escolhas", {"rain", "shape", "rain_to", "rain_side", "rain_depth"} == set(auto._editors), sorted(auto._editors))
 had = {g["guid"] for g in rain_calc.gutters(doc)}
 undo = len(doc._undo)
 auto.run_button.click()
