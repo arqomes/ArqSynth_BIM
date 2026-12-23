@@ -22,8 +22,9 @@ from ..core.mep import electrical as el
 from ..i18n import lang, t
 from ..ifc import catalog
 from ..ifc.circuits import POWERS, TYPES, VOLTAGE
-from ..ifc.electrical import FIRE, POINTS
+from ..ifc.electrical import DATA, FIRE, POINTS
 from . import mep
+from . import mep_made as mm
 from .mep_water import LOCK, _axis
 
 STAMP = "AutoMEPEletrico"           # a point's, a circuit's, a conduit's: how the program made it (JSON); the building's:
@@ -33,6 +34,7 @@ LUMENS = "FluxoLm"                  # a light's: the lumens the architect said i
 WHAT = ("all", el.OUTLETS, el.LIGHTS)
 KINDS = {"all": tuple(TYPES), el.LIGHTS: ("lighting",), el.OUTLETS: ("outlets", "kitchen", "appliance", "hvac")}
 POINT_CLASSES = ("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcJunctionBox", "IfcElectricDistributionBoard")
+SEEN = POINT_CLASSES + ("IfcCommunicationsAppliance",)      # (0.733: the telecommunications' are on the same walls)
 OVERHEAD = ("IfcBeam", "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal", "IfcUnitaryEquipment", "IfcSensor",
             "IfcFireSuppressionTerminal", "IfcPipeSegment", "IfcPipeFitting", "IfcCableCarrierSegment")
 LIGHT_DEEP = 0.06                   # m: a light's body over its face
@@ -128,7 +130,10 @@ def kind_of(ifc, e):
         return "board"
     if e.is_a("IfcJunctionBox"):
         return "junction_box"
-    return "data_outlet" if (getattr(e, "PredefinedType", None) or "") == "DATAOUTLET" else "outlet"
+    if e.is_a("IfcCommunicationsAppliance"):            # (0.733: another program's: a router, an access point…)
+        return "wifi_point" if (getattr(e, "PredefinedType", None) or "") in ("ROUTER", "REPEATER", "GATEWAY") else None
+    return {"DATAOUTLET": "data_outlet", "COMMUNICATIONSOUTLET": "data_outlet", "TELEPHONEOUTLET": "data_outlet",
+            "AUDIOVISUALOUTLET": "tv_outlet"}.get(getattr(e, "PredefinedType", None) or "", "outlet")
 
 
 def _where(doc, o, e):
@@ -324,7 +329,7 @@ def _elements(doc):
     """[(object, its IFC element, its kind)] of the electrical points and lights."""
     out = []
     for o in doc.objects.values():
-        if getattr(o, "is_bim", False) and o.ifc_class in POINT_CLASSES:
+        if getattr(o, "is_bim", False) and o.ifc_class in SEEN:
             e = doc.ifc.by_guid(o.id)
             kind = kind_of(doc.ifc, e) if e is not None else None
             if kind is not None and getattr(o, "mesh", None) is not None and o.mesh.bounds() is not None:
@@ -428,14 +433,19 @@ def read(doc, what="all", facts=None):
         elif state == "by_hand":
             out.by_hand += 1
         room = room_at(o.storey, x + (way[0] * 0.05 if way else 0.0), y + (way[1] * 0.05 if way else 0.0))
+        if room is None and kind == "door_station" and way is not None:     # (0.733: on the outer face of its room's wall)
+            room = next((r for r in (room_at(o.storey, x - way[0] * d, y - way[1] * d) for d in (0.25, 0.45, 0.70, 0.95)) if r is not None), None)
         if room is None:
             out.no_room.append(o.id)                    # (0.728: the program's too — the wall it was on went)
             continue
         level = out.storeys[room.storey][2]
+        soft = kind in DATA and what is not None and mm.is_free(doc, o, e)      # (0.733: they follow the electrical points)
         room.there.append(el.There(o.id, kind, (x, y), z - level,
-                                   o.id in wired or (what is not None and not el.asked(kind, what)), way))
+                                   o.id in wired or (what is not None and not el.asked(kind, what)), way, soft))
         if kind == "board":
             out.boards.setdefault(room.unit, []).append((o.id, (x, y), room.storey))
+        elif kind == "wifi_point" and what is not None and not soft:
+            room.overhead.append(Point(x, y).buffer(0.15))
     if what != el.LIGHTS:
         _loads(doc, out, rooms, wired)
     for room in rooms.values():
@@ -476,7 +486,8 @@ def _hanging(doc):
     out = []
     for o in doc.objects.values():
         if getattr(o, "is_bim", False) and o.ifc_class in OVERHEAD and _bounds(o) is not None:
-            if stamp_of(doc.ifc, o.id) is not None:     # (the program's own conduits)
+            if stamp_of(doc.ifc, o.id) is not None or o.ifc_class == "IfcCableCarrierSegment" and mm.system_of(doc.ifc, o.id) is not None:
+                # (the program's own conduits, and its telecommunications' ducts: 0.733)
                 continue
             lo, hi = _bounds(o)
             poly = _hull(o)
@@ -863,7 +874,7 @@ def report(doc):
     for room in found.rooms:
         out.faults += [(code, room, point, over) for code, point, over in el.faults(room)]
         out.unfed += [x.id for x in room.loads]
-        out.loose += [p.id for p in room.there if not p.circuit and p.kind not in ("board", "data_outlet")]
+        out.loose += [p.id for p in room.there if not p.circuit and p.kind != "board" and p.kind not in DATA]
         lights = [p.id for p in room.there if p.kind == "light"]
         if el.left_alone(room):
             continue

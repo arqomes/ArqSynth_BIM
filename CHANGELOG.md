@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.733.0 — 2026-12-23
+
+- **AutoMEP: telecomunicações.** A automação nova «Gerar telecomunicações» põe em todos os pisos, num só passo de desfazer:
+  - **Tomadas de dados** sobre as secretárias, atrás das televisões e uma em cada quarto e sala, ao lado da tomada elétrica.
+  - **Tomadas de televisão**, ao lado das de dados.
+  - **Um ponto Wi-Fi** no teto por habitação e por piso, ao centro e afastado das luzes. O programa não calcula a cobertura, e di-lo.
+  - **Intercomunicadores** junto à porta de cada habitação, e a **botoneira** do lado de fora da porta da rua.
+  - **Um bastidor por habitação**, perto do quadro elétrico. Num prédio, mais um nas partes comuns, a que os outros ligam.
+  - Os **tubos** do bastidor a cada ponto, se os pedir.
+- **O que é seu fica.** O que moveu ou trancou não muda, o que apagou não volta, e as tomadas de dados que já tinha são aproveitadas.
+- **A eletricidade e as telecomunicações acompanham-se.** Se gerar a eletricidade outra vez, ou usar «Atualizar instalações», as duas ficam
+  certas uma com a outra. Um bastidor sem tomada ao pé recebe uma.
+- **«Estado das telecomunicações»** diz cada bastidor com os seus pontos e o cabo mais comprido, o que está mal e o que falta verificar.
+- **Planta de telecomunicações** por piso em «Folhas das redes», com símbolos e legenda. O Centro MEP mostra cada bastidor com os seus pontos.
+- **À mão**, há pontos elétricos novos: tomada de televisão, ponto Wi-Fi, intercomunicador, botoneira de porta e bastidor.
+- «Trancar» e «Destrancar pontos elétricos» chamam-se agora «Trancar» e «Destrancar pontos e equipamentos», e servem para tudo isto.
+- «Tirar outras instalações automáticas» tira o que esta automação fez.
+
 ## 0.732.0 — 2026-12-23
 
 - **AutoMEP: as redes em folhas.** A automação nova «Folhas das redes» desenha as instalações do projeto e arruma-as em folhas com carimbo,

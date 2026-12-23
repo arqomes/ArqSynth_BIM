@@ -142,7 +142,7 @@ CATEGORIES = ("IfcWall", "IfcCurtainWall", "IfcColumn", "IfcBeam", "IfcFooting",
               "IfcSanitaryTerminal",
               "IfcPipeSegment", "IfcPipeFitting", "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal",
               "IfcUnitaryEquipment", "IfcTank", "IfcPump", "IfcDistributionChamberElement", "IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard",
-              "IfcJunctionBox", "IfcCableCarrierSegment", "IfcCableCarrierFitting", "IfcBuildingElementProxy")          # their order in a storey; others follow by name
+              "IfcJunctionBox", "IfcCommunicationsAppliance", "IfcCableCarrierSegment", "IfcCableCarrierFitting", "IfcBuildingElementProxy")          # their order in a storey; others follow by name
 # (0.461) the tabs at the panel's foot: what the tree shows — all of it, the views, the library, the model (its spatial
 # tree and the sketches) — each the tree's top-level groups whose key starts so
 # (0.470, the owner: «Colocar a opção de filtro da folha também no rodapé… deve ficar última aba, já que a ultima

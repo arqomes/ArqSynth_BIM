@@ -22,6 +22,7 @@ from ..ifc.systems import SYSTEMS
 from . import drain_calc, mep, water_calc
 from . import mep_electric as me
 from . import mep_size as ms
+from . import mep_telecom as mt
 from .commands import command
 from .graphic_rules import PALETTE
 from .mep_commands import _missing, _n, _rank, _system
@@ -73,6 +74,7 @@ class Center:
     nets: list = field(default_factory=list)            # [(mep_size.Net or None, core/mep/graph.Network)]
     sizing: ms.Report = None
     electric: me.Report = None
+    telecom: mt.Report = None
     read: mep.Read = None
     loose: list = field(default_factory=list)           # [(id, (the systems it waits for))]
     clashes: list = field(default_factory=list)         # [mep.Crossing]
@@ -226,9 +228,11 @@ def _wired(doc, out, waits):
                     pass
     homes = {p.id: room.id for room in r.read.rooms for p in room.there}
     for o, _e, kind in me._elements(doc):
+        if kind in mt.DATA:
+            continue
         mine = tuple(of.get(o.id, ()))
-        fine = kind == "data_outlet" or (kind == "board" and o.id in board_of.values())
-        what = "data" if kind == "data_outlet" else "lighting" if kind in LIGHTING else "power"
+        fine = kind == "board" and o.id in board_of.values()
+        what = "lighting" if kind in LIGHTING else "power"
         out.pieces[o.id] = _piece(doc, o.id, (what,), homes.get(o.id), mine,
                                   _worst_of(state, mine) if mine else JOINED if fine else LOOSE)
         if not mine and not fine:
@@ -246,6 +250,23 @@ def _wired(doc, out, waits):
         if g in r.unfed:
             piece.state = LOOSE
             waits[g] = tuple(dict.fromkeys(waits.get(g, ()) + ("power",)))
+
+
+def _told(doc, out, waits):
+    """(0.733) The telecommunications' points, cabinets and ducts: joined to their cabinet, or waiting for one — where there are
+    cabinets."""
+    r, homes = out.telecom, {p.id: room.id for room in out.telecom.read.rooms for p in room.there}
+    for o, _e, _kind in mt.points(doc):
+        alone = o.id in r.loose and bool(r.cabinets)
+        out.pieces[o.id] = _piece(doc, o.id, ("data",), homes.get(o.id), state=LOOSE if alone else JOINED)
+        if alone:
+            waits.setdefault(o.id, ("data",))
+    free, _held, stay = mt.ducts(doc)
+    for g in free + stay:
+        out.pieces[g] = _piece(doc, g, ("data",), state=JOINED)
+        if doc.get(g).ifc_class == "IfcCableCarrierSegment":
+            a, b, _z = doc.ifc.segment_params(g)
+            out.pieces[g].length = math.dist(a, b)
 
 
 def _worst_of(state, circuits):
@@ -266,6 +287,8 @@ def read(doc):
     _pipes(doc, out, room_at)
     waits = _served(doc, out)
     _wired(doc, out, waits)
+    out.telecom = mt.report(doc, out.electric.read)
+    _told(doc, out, waits)
     for g, piece in out.pieces.items():
         if piece.room is None and doc.get(g) is not None and doc.get(g).mesh is not None:
             box = doc.get(g).mesh.bounds()
@@ -370,6 +393,25 @@ def _fault_rows(center):
                 out.append(Row("fault|{}|{}".format(code, point), t("mep.ce.fault." + code, name=center.pieces[point].name,
                                                                     room=room.name), (point,), level=gr.WARNING,
                                storey=_storey_name(center, (point,))))
+    homes = {p.id: room.name for room in center.telecom.read.rooms for p in room.there}
+    for code, point in center.telecom.faults:               # (0.733)
+        out.append(Row("fault|{}|{}".format(code, point), t("mep.ce.fault." + code, name=center.pieces[point].name, room=homes.get(point, "")),
+                       (point,), level=gr.WARNING, storey=_storey_name(center, (point,))))
+    return out
+
+
+def _telecom_rows(center):
+    """(0.733) Each cabinet with its points and the cable each is expected to need, those too far from it told."""
+    out, names = [], {b.guid: b.name for b in center.telecom.cabinets}
+    for b in center.telecom.cabinets:
+        ids, head = (b.guid, *(g for g, _k, _m in b.points), *(g for g, _m in b.homes)), "cabinet|" + b.guid
+        rows = [Row(head + "|unfed", t("mep.tc.unfed", names=b.name), (b.guid,), level=gr.WARNING)] if b.guid in center.telecom.unfed else []
+        rows += [Row("{}|{}".format(head, g), t("mep.ce.link", name=center.pieces[g].name, m=_n(m, 0)), (g,),
+                     storey=" · ".join(x for x in (_place(center, g), _storey_name(center, (g,))) if x),
+                     level=gr.WARNING if m > mt.tc.LINK_MOST else "") for g, _kind, m in sorted(b.points, key=lambda x: (-x[2], x[0]))]
+        rows += [Row("{}|{}".format(head, g), t("mep.ce.link", name=names[g], m=_n(m, 0)), (g,)) for g, m in b.homes]
+        out.append(Row(head, t("mep.ce.cabinet", name=b.name, n=len(b.points)), ids, len(ids), state=JOINED,
+                       storey=_storey_name(center, ids[:1]), rows=rows))
     return out
 
 
@@ -395,6 +437,9 @@ def _pending_rows(center):
     if any(b["circuits"] for b in center.electric.boards):
         out += [Row("pending|" + c, words[:1].upper() + words[1:]) for c in NOT_CHECKED
                 for words in (t("mep.el.pending." + c),)]
+    if center.telecom.cabinets:                             # (0.733)
+        out += [Row("pending|telecom|" + c, words[:1].upper() + words[1:]) for c in ("operator", "coverage", "rules", "tests")
+                for words in (t("mep.tc.pending." + c),)]
     if center.pieces:
         out += [Row("pending|walls", t("mep.ce.no_walls")), Row("pending|cost", t("mep.ce.no_cost")),
                 Row("pending|approval", t("mep.ce.approval"))]
@@ -422,9 +467,10 @@ def _sections(doc, center):
                  (g,), state=LOOSE, storey=" · ".join(x for x in (_place(center, g), _storey_name(center, (g,))) if x),
                  level=gr.WARNING) for g, systems in center.loose]
     boards, faults, clashes = _board_rows(doc, center), _fault_rows(center), _clash_rows(doc, center)
-    kept = _supply_rows(doc, center)
+    kept, told = _supply_rows(doc, center), _telecom_rows(center)
     pending, out = _pending_rows(center), []
     for key, rows, n in (("nets", nets, len(nets)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
+                         ("telecom", told, len(told)),
                          ("loose", loose, len(loose)), ("faults", faults, len(faults)),
                          ("clashes", clashes, len(center.clashes)), ("pending", pending, len(pending))):
         if rows:
@@ -613,6 +659,13 @@ def _joined(doc, center, pic):
                     pic.points.append((p.storey, g, _middle(doc, g), colour))
             pic.legend.append((colour, c["name"]))
             k += 1
+    for b in center.telecom.cabinets:                       # (0.733)
+        colour = COLOURS[k % len(COLOURS)]
+        for g in (b.guid, *(g for g, _kind, _m in b.points)):
+            pic.colours[g] = colour
+            pic.points.append((center.pieces[g].storey, g, _middle(doc, g), colour))
+        pic.legend.append((colour, b.name))
+        k += 1
     if k > len(COLOURS):
         pic.said.append(t("mep.ce.said.colours", n=len(COLOURS)))
 

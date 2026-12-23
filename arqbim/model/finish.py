@@ -34,7 +34,7 @@ FALSE = "false_ceiling"         # …its role in what is said and stamped
 CROSSING = ("IfcBeam", "IfcDuctSegment", "IfcPipeSegment", "IfcCableCarrierSegment", "IfcDuctFitting",
             "IfcPipeFitting", "IfcFlowSegment")     # (0.697) what a false ceiling must not cut through
 TERMINALS = ("IfcLightFixture", "IfcAirTerminal", "IfcFireSuppressionTerminal", "IfcSensor", "IfcAlarm",
-             "IfcFlowTerminal")                     # …and what would be left hidden over it
+             "IfcFlowTerminal", "IfcCommunicationsAppliance")                     # …and what would be left hidden over it
 MIN_AREA = 0.02                 # m²: a part of a zone smaller than this is not made
 UNDER_TOP = 0.01                # m: a thing whose underside is this far under a worktop's top is under it
 PSET = {pf.FLOOR: "FloorCovering", pf.WALLS: "WallCovering", pf.CEILING: "CeilingCovering"}

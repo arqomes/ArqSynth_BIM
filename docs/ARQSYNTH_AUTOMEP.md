@@ -50,7 +50,7 @@ Nada é dado por concluído só porque o botão existe ou porque o desenho parec
 
 **Falta de raiz:** o grafo comum das redes, a leitura das necessidades do edifício, as prumadas entre pisos, o
 percurso desde a entrada da água até às louças, zonas técnicas, alternativas, estados por rede, telecomunicações,
-bombagem, reservatórios, solar.
+bombagem, reservatórios, solar. (Feito até à 0.733, menos o solar.)
 
 ## 3. Nomes do pedido e onde ficam no programa
 
@@ -73,6 +73,7 @@ bombagem, reservatórios, solar.
 | `WaterStorageEngine` (nome nosso; o pedido §16 chama-lhe assistente) | `core/mep/storage.py`, `core/mep/supply.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `PumpingEngine` | `core/mep/pumping.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `SanitaryVentilationEngine` | `core/mep/vents.py`, `core/mep/sewer.py`, `model/mep_sewer.py` | **Testada (0.731)**: verifica tudo, mas só gera a ventilação primária |
+| `TelecomLayoutEngine` (nome nosso; o pedido §34 chama-lhe AutoTelecom) | `core/mep/telecom.py`, `model/mep_telecom.py`, `model/mep_made.py`, `ifc/telecom.py` | **Testada (0.733)**; ver o que falta na §7-J |
 | Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
@@ -676,9 +677,55 @@ no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as
 - O esquema unifilar de muitos quadros põe-nos lado a lado.
 - No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
 
-**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; telecomunicações e climatização (passo 11); orçamento (depende de
+**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; climatização (passo 11; as telecomunicações chegaram na 0.733); orçamento (depende de
 preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
 circuitos já existiam (§2) e continuam onde estavam.
+
+## 7-J. Telecomunicações (0.733)
+
+**O que faz.** «Gerar telecomunicações» põe em todos os pisos, num só passo de desfazer: tomadas de dados e de televisão, pontos de
+acesso Wi-Fi no tecto, intercomunicadores, a botoneira do lado de fora da porta da rua, e os bastidores. Cada ponto fica ligado
+ao bastidor da sua habitação. É uma estrela, sem pontos em série.
+
+**Regras** (`core/mep/telecom.py`, sem projecto nem interface; os valores estão em `VALORES-A-CONFIRMAR.md` §27)
+
+- **Tomadas de dados:** uma sobre cada secretária e atrás de cada televisão. Conforme a escolha, mais uma em cada quarto, sala, gabinete,
+  sala de aula ou loja, e ainda outra para o futuro. Ficam ao lado da tomada eléctrica, com 5 cm livres entre as caixas.
+- **Televisão:** ao lado da tomada de dados. Sem televisão no modelo, uma por sala.
+- **Wi-Fi:** um ponto por habitação e por piso, ao centro da área, de preferência no corredor ou na sala; nunca numa instalação sanitária,
+  num arrumo ou numa garagem. Afasta-se das luzes. **Não é um cálculo de cobertura**, e isso é dito no resultado, no estado e no desenho.
+- **Intercomunicadores:** junto ao puxador da porta por onde se entra em cada habitação. A botoneira fica na face de fora da parede. Num prédio
+  com várias habitações só há uma, na porta das partes comuns.
+- **Bastidor:** no ambiente do quadro eléctrico e perto dele, com 30 cm livres. Sem quadro, junto à entrada. Num prédio há mais um nas partes
+  comuns, a que os outros ligam; prefere um ambiente técnico.
+- **Tubos**, só quando pedidos: do bastidor a cada ponto, abaixo dos tubos eléctricos, em leque e a alturas diferentes, para não se
+  cruzarem. O da botoneira sobe por dentro da parede.
+
+**No projecto** (`model/mep_telecom.py`, `ifc/telecom.py`). Cada bastidor é um `IfcDistributionSystem` do tipo DATA com os seus pontos; o
+bastidor de cada ponto fica guardado nele. As tomadas são `IfcOutlet` (DATAOUTLET, AUDIOVISUALOUTLET), os outros são
+`IfcCommunicationsAppliance`. As tomadas de dados que já existem são aproveitadas e ligadas.
+
+**O que é comum aos sistemas do passo 11** (`model/mep_made.py`). Saber o que a automação fez, o que o arquitecto moveu, trancou ou apagou;
+repetir sem duplicar; tirar. Cada sistema só diz o que quer pôr e onde. «Trancar» e «Destrancar pontos e equipamentos» servem para a
+electricidade e para estes; «Tirar outras instalações automáticas» tira-os.
+
+**Com a electricidade.** As telecomunicações seguem os pontos eléctricos, e a electricidade não se desvia do que vai ser refeito a seguir.
+Um bastidor sem tomada ao pé recebe uma quando a electricidade for gerada ou actualizada. «Atualizar instalações» trata das duas até nada
+mudar, no máximo três voltas. Se gerar a electricidade outra vez, as telecomunicações acompanham no mesmo passo.
+
+**«Estado das telecomunicações»** diz, por bastidor, os pontos e o cabo mais comprido; pontos sem bastidor; cabos com mais de 90 m; pontos
+fora de um ambiente, em zona de água, atrás de móveis ou colados a caixas eléctricas; bastidores sem tomada; ambientes sem tomada de dados.
+No fim diz o que o programa **não** verifica: a entrada do operador, a cobertura Wi-Fi, as regras do país e os ensaios. O estado nunca passa de
+«verificações pendentes».
+
+**Também em:** Centro MEP (cada bastidor com os seus pontos), «Folhas das redes» (planta de telecomunicações por piso, com símbolos e
+legenda), «Aspeto das redes no papel», Navegador, quantidades.
+
+**Medido.** Prédio de ensaio de dois pisos e quatro habitações: 26 elementos em 1,3 s, 3 s com os tubos; nenhum cruzamento entre tubos num
+piso com duas habitações. Casa de teste do dono: 0,9 s.
+
+**Por fazer deste ponto do pedido (§34).** Controlo de acessos, caixas de passagem, calhas técnicas, fibra desenhada até à rua, câmaras e
+outros equipamentos: não são gerados.
 
 ## 8. Automações do grupo
 
@@ -695,7 +742,7 @@ circuitos já existiam (§2) e continuam onde estavam.
 | Estado das redes | `doc.mep.state` (só leitura) | **Testada (0.724)** |
 | Gerar eletricidade e luz (todos os pisos) | `doc.mep.electric.generate` (com ensaio) | **Testada (0.725)** |
 | Estado da eletricidade | `doc.mep.electric.state` (só leitura) | **Testada (0.725)** |
-| Trancar · Destrancar pontos elétricos | `doc.mep.electric.lock` | **Testada (0.725)** |
+| Trancar · Destrancar pontos e equipamentos (até à 0.732, «pontos elétricos») | `doc.mep.electric.lock` | **Testada (0.725, 0.733)** |
 | Tirar a eletricidade automática | `doc.mep.electric.clear` | **Testada (0.725)** |
 | Botão «Abrir o Centro MEP» (com qualquer automação do grupo) | painel; `doc.mep.overview` (só leitura) | **Testada (0.726)** |
 | Atualizar instalações (0.728) | `doc.mep.update` (com ensaio), `doc.mep.size`, `doc.mep.clashes`; também no aviso da vista e no Centro MEP | **Testada (0.728)** |
@@ -704,6 +751,9 @@ circuitos já existiam (§2) e continuam onde estavam.
 | Esgotos até à rua (0.731) | `doc.mep.configure`, `doc.mep.water.generate`, `doc.mep.sewer.chambers` (só com «Incluir os meus tubos»), `doc.mep.size` e `doc.mep.sewer.state` (com ensaio); `doc.mep.sewer.chamber` nas Propriedades | **Testada (0.731)** |
 | Folhas das redes (0.732) | `doc.mep.sheets` (com ensaio) | **Testada (0.732)** |
 | Aspeto das redes no papel (0.732) | `doc.mep.look` (com ensaio) | **Testada (0.732)** |
+| Gerar telecomunicações (0.733) | `doc.mep.telecom.generate` (com ensaio) | **Testada (0.733)** |
+| Estado das telecomunicações (0.733) | `doc.mep.telecom.state` (só leitura) | **Testada (0.733)** |
+| Tirar outras instalações automáticas (0.733) | `doc.mep.made.clear` | **Testada (0.733)** |
 | Os outros comandos do pedido §4 | — | Passo 11 |
 
 ## 9. Os passos
@@ -720,9 +770,12 @@ circuitos já existiam (§2) e continuam onde estavam.
 | ~~8~~ | 0.730 (feito) | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
 | ~~9~~ | 0.731 (feito) | Ventilação sanitária, caixas de visita, colector até à rua; coluna de ventilação verificada mas não desenhada | §21, §22 |
 | ~~10~~ | 0.732 (feito) | Plantas por rede, esquemas verticais e isometrias em folhas; cor, linha e letras de cada rede. Ficam por fazer os cortes técnicos, os pormenores e o orçamento | §50 |
-| 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
+| 11a | 0.733 (feito) | Telecomunicações: dados, televisão, Wi-Fi, intercomunicadores, bastidores; planta própria | §34 |
+| 11b | — | Climatização: cargas térmicas e unidades | §35 |
+| 11c | — | Energia solar | §37 |
+| 11d | — | Gás | §3, §57 |
 
-## 10. Limitações conhecidas (0.732)
+## 10. Limitações conhecidas (0.733)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -754,8 +807,12 @@ circuitos já existiam (§2) e continuam onde estavam.
 - O ângulo de abertura da porta conta como 90°; portas de correr não tapam a parede ao lado.
 - Os tubos, quando pedidos, vão a direito entre os pontos. Demoram cerca de 1 min num prédio de 20 habitações; sem eles, a
   geração leva menos de 1 s numa casa e cerca de 8 s nesse prédio.
-- Telecomunicações: só as tomadas de dados junto à secretária e à televisão, sem rede (passo 11). Exterior, emergência e
-  comandos por presença, regulação ou horário: não gerados; se lá estiverem, contam.
+- Exterior, emergência e comandos por presença, regulação ou horário: não gerados; se lá estiverem, contam.
+- **Telecomunicações:** as quantidades, as alturas e os afastamentos são regras do programa. Nenhum regulamento de infraestruturas de
+  telecomunicações está carregado. O comprimento dos cabos é estimado em linhas paralelas às paredes.
+- Os tubos de telecomunicações vão a direito do bastidor ao ponto. Num edifício grande podem cruzar-se com outras instalações:
+  «Verificar incompatibilidades» diz onde. O tamanho do bastidor não é calculado: acima de 24 pontos, é dito.
+- Um ambiente chamado só «Ambiente» não tem uso conhecido: recebe tomadas de dados só onde há secretária ou televisão, e é dito.
 - Os circuitos eléctricos são verificados pelas regras que já existiam (`model/electrical_check.py`); os cabos não têm
   grafo próprio.
 - «Tubos um sobre o outro» só vê tubos rectos; condutas rectangulares são comparadas pelo eixo.
@@ -883,3 +940,11 @@ circuitos já existiam (§2) e continuam onde estavam.
 | A106 | As letras são AF, AQ, D, V e P; as das prumadas de esgoto e as linhas são as do DR 23/95 | Conhecidas em Portugal; mudam-se em «Aspeto das redes no papel» |
 | A107 | «Repor o habitual» ligado manda no resto do quadro | Se não, repunha e voltava a pôr o que estava escolhido antes |
 | A108 | Os desenhos das redes têm grupo próprio no Navegador, «Desenhos das redes» | Não são pormenores construtivos |
+| A109 | Uma tomada de dados por quarto, sala, gabinete, sala de aula e loja, além das que o mobiliário pede | Uso corrente; muda-se em «Tomadas de dados» |
+| A110 | Um ponto Wi-Fi por habitação e por piso, ao centro | O pedido proíbe dar estimativas por simulação; o número confirma-se na obra |
+| A111 | O bastidor perto do quadro eléctrico, com 30 cm livres | Partilham a entrada das infraestruturas |
+| A112 | Num prédio, uma só botoneira de porta, na entrada comum | Uma por porta de habitação só nas moradias |
+| A113 | 5 cm livres entre caixas de telecomunicações e eléctricas | O pedido pede afastamentos «conforme as regras aplicáveis»; não há regulamento carregado |
+| A114 | O que apagar não volta noutro sítio do mesmo ambiente | Apagar quer dizer «não quero», não «muda de lugar» |
+| A115 | Gerar a electricidade outra vez refaz também as telecomunicações da automação, no mesmo passo | Seguem as tomadas eléctricas |
+| A116 | Os tubos de telecomunicações só se pedidos | Como os eléctricos: demoram mais e enchem o modelo |

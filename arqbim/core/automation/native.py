@@ -461,6 +461,29 @@ _MEP_WALLS = {"type": "boolean", "default": False, "title": ("Incluir as paredes
                        "walls.")}
 
 
+# (0.733) telecommunications
+_MEP_TELECOM = {
+    "density": {"type": "string", "enum": ["minimum", "usual", "generous"], "default": "usual", "title": ("Tomadas de dados", "Data outlets"),
+                "labels": {"minimum": ("Só onde há secretária ou TV", "Only at desks and TVs"), "usual": ("Uma por quarto e sala", "One in each room to stay in"),
+                           "generous": ("Mais uma, para o futuro", "And one more, for later")},
+                "help": ("As secretárias e as televisões têm sempre a sua. «Uma por quarto e sala» conta também gabinetes, salas de aula e lojas.",
+                         "Desks and televisions always have theirs. «One in each room to stay in» counts offices, classrooms and shops too.")},
+    "tv": {"type": "boolean", "default": True, "title": ("Tomadas de televisão", "Television outlets"),
+           "help": ("Ao lado da tomada de dados, atrás da televisão. Sem televisão no modelo, uma por sala.",
+                    "Beside the data outlet, behind the television. With no television in the model, one in each living room.")},
+    "wifi": {"type": "boolean", "default": True, "title": ("Pontos Wi-Fi no teto", "Wi-Fi points on the ceiling"),
+             "help": ("Um por habitação e por piso, ao centro. O programa não calcula a cobertura.",
+                      "One for each dwelling and storey, in the middle. The program does not work out the coverage.")},
+    "intercom": {"type": "boolean", "default": True, "title": ("Intercomunicadores", "Intercoms"),
+                 "help": ("Um junto à porta de cada habitação, com a botoneira do lado de fora da porta da rua.",
+                          "One by each dwelling's door, with its station outside the street door.")},
+    "ducts": {"type": "boolean", "default": False, "title": ("Desenhar os tubos", "Draw the ducts"),
+              "help": ("Um tubo do bastidor a cada ponto, junto ao teto, abaixo dos tubos elétricos. Demora mais.",
+                       "A duct from the cabinet to each point, by the ceiling, under the electrical conduits. It takes longer.")}}
+_MEP_MADE = {"what": {"type": "string", "enum": ["all", "telecom"], "default": "all", "title": ("O que tirar", "What to remove"),
+                      "labels": {"all": ("Todas estas", "All of these"), "telecom": ("Telecomunicações", "Telecommunications")}}}
+
+
 # (0.731) the drains to the street, in one
 _MEP_OUT = {
     "sewer": _MEP_INPUTS["sewer"], "sewer_side": _MEP_WATER["sewer_side"], "sewer_out": _MEP_SEWER_OUT, "sewer_depth": _MEP_SEWER_DEPTH,
@@ -472,9 +495,10 @@ _MEP_OUT = {
 
 # (0.732) the drawings
 _MEP_SHEETS = {
-    "what": {"type": "string", "enum": ["all", "water", "drains", "power"], "default": "all", "title": ("Redes", "Networks"),
+    "what": {"type": "string", "enum": ["all", "water", "drains", "power", "telecom"], "default": "all", "title": ("Redes", "Networks"),
              "labels": {"all": ("Todas as que há", "All there are"), "water": ("Águas", "Water"),
-                        "drains": ("Esgotos e pluviais", "Drains and rainwater"), "power": ("Eletricidade", "Electricity")}},
+                        "drains": ("Esgotos e pluviais", "Drains and rainwater"), "power": ("Eletricidade", "Electricity"),
+                        "telecom": ("Telecomunicações", "Telecommunications")}},
     "drawings": {"type": "string", "enum": ["all", "plans", "diagrams"], "default": "all", "title": ("Desenhos", "Drawings"),
                  "labels": {"all": ("Plantas, esquemas e isometrias", "Plans, schemes and isometrics"), "plans": ("Só plantas", "Plans only"),
                             "diagrams": ("Só esquemas e isometrias", "Schemes and isometrics only")}},
@@ -501,11 +525,12 @@ _MEP_LOOK = {
             "labels": {"": _MEP_AS_IT_IS, "colour": ("A cores", "In colours"), "black": ("Só a preto", "Black only")}},
     "weight": {"type": "string", "enum": ["", "thin", "usual", "thick"], "default": "", "title": ("Espessura das linhas", "Line width"),
                "labels": {"": _MEP_AS_IT_IS, "thin": ("Finas", "Thin"), "usual": ("Habituais", "As usual"), "thick": ("Grossas", "Thick")}},
-    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power"], "default": "",
+    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power", "telecom"], "default": "",
                 "title": ("Rede a mudar", "Network to change"),
                 "labels": {"": ("Nenhuma", "None"), "cold": ("Água fria", "Cold water"), "hot": ("Água quente", "Hot water"),
                            "drains": ("Águas residuais", "Waste water"), "vents": ("Ventilação", "Ventilation"),
-                           "rain": ("Águas pluviais", "Rainwater"), "power": ("Eletricidade", "Electricity")},
+                           "rain": ("Águas pluviais", "Rainwater"), "power": ("Eletricidade", "Electricity"),
+                           "telecom": ("Telecomunicações", "Telecommunications")},
                 "help": ("A cor, a linha e as letras seguintes são desta rede.", "The colour, the line and the letters below are this network's.")},
     "colour": {"type": "string", "enum": ["", "blue", "red", "brown", "green", "teal", "purple", "orange", "grey", "black"], "default": "",
                "title": ("Cor", "Colour"),
@@ -1133,17 +1158,17 @@ _FLOWS = (
       "rooms with no light or no switch and the estimated lux where you gave the luminaires' lumens. At the end it says what "
       "is still to be checked and the program does not. It changes nothing."),
      "mep", {}, [("estado", "doc.mep.electric.state", {})]),
-    ("trancar_pontos", ("Trancar pontos elétricos", "Lock electrical points"),
-     ("Os pontos e as luzes selecionados que a automação fez ficam como estão, mesmo que gere outra vez. Com «Circuito "
-      "inteiro», fica também o circuito de cada um.",
-      "The selected points and lights the automation made stay as they are, even if you generate again. With «The whole "
-      "circuit», each one's circuit stays too."),
+    ("trancar_pontos", ("Trancar pontos e equipamentos", "Lock points and equipment"),
+     ("Os pontos, as luzes e os equipamentos selecionados que a automação fez ficam como estão, mesmo que gere outra vez. "
+      "Serve para a eletricidade e para as telecomunicações. Com «Circuito inteiro», fica também o circuito de cada ponto elétrico.",
+      "The selected points, lights and equipment the automation made stay as they are, even if you generate again. It does for the "
+      "electricity and for the telecommunications. With «The whole circuit», each electrical point's circuit stays too."),
      "mep", {"whole": _MEP_WHOLE},
      [("trancar_pontos", "doc.mep.electric.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True,
                                                    "whole": {"$input": "whole"}})]),
-    ("destrancar_pontos", ("Destrancar pontos elétricos", "Unlock electrical points"),
-     ("Tira o cadeado aos pontos e às luzes selecionados, e ao circuito de cada um.",
-      "Takes the lock off the selected points and lights, and off each one's circuit."),
+    ("destrancar_pontos", ("Destrancar pontos e equipamentos", "Unlock points and equipment"),
+     ("Tira o cadeado aos pontos, às luzes e aos equipamentos selecionados, e ao circuito de cada um.",
+      "Takes the lock off the selected points, lights and equipment, and off each one's circuit."),
      "mep", {},
      [("destrancar_pontos", "doc.mep.electric.lock", {"elements": {"$context": "selection"}, "locked": False,
                                                       "selected": True, "whole": True})]),
@@ -1154,6 +1179,32 @@ _FLOWS = (
       "stays; what is yours is never touched."),
      "mep", {},
      [("tirar_eletricidade", "doc.mep.electric.clear", {})]),
+    # (0.733) telecommunications
+    ("gerar_telecom", ("Gerar telecomunicações", "Generate telecommunications"),
+     ("Põe as tomadas de dados e de televisão, os pontos Wi-Fi, os intercomunicadores e os bastidores, a partir do mobiliário, das "
+      "portas e das tomadas que já lá estão. Cada ponto vai direto ao bastidor da sua habitação; num prédio, os bastidores vão ao "
+      "das partes comuns. As tomadas de dados que já existem são aproveitadas. Correr outra vez refaz sem duplicar: o que é seu, "
+      "moveu ou trancou fica, e o que apagou não volta. Gere primeiro a eletricidade. É uma proposta de concepção e não calcula a "
+      "cobertura Wi-Fi.",
+      "Puts the data and television outlets, the Wi-Fi points, the intercoms and the cabinets, from the furniture, the doors and the "
+      "outlets already there. Each point goes straight to its dwelling's cabinet; in a block, the cabinets go to the one in the common "
+      "parts. The data outlets there are get used. Running it again makes it again without doubling: what is yours, what you moved or "
+      "locked stays, and what you deleted does not come back. Generate the electricity first. It is a conceptual proposal and works out "
+      "no Wi-Fi coverage."),
+     "mep", dict(_MEP_TELECOM), [("telecom", "doc.mep.telecom.generate", {k: {"$input": k} for k in _MEP_TELECOM})]),
+    ("estado_telecom", ("Estado das telecomunicações", "State of the telecommunications"),
+     ("Diz como estão as telecomunicações neste momento: cada bastidor com os seus pontos e o cabo mais comprido, pontos sem bastidor, "
+      "cabos com mais de 90 m, pontos atrás de móveis ou colados a tomadas elétricas, bastidores sem tomada ao pé e quartos ou salas sem "
+      "tomada de dados. No fim diz o que falta verificar e o programa não faz. Não altera nada.",
+      "Says how the telecommunications are right now: each cabinet with its points and the longest cable, points that go to no cabinet, "
+      "cables over 90 m, points behind furniture or against power outlets, cabinets with no outlet by them and rooms to stay in with no "
+      "data outlet. At the end it says what is still to be checked and the program does not. It changes nothing."),
+     "mep", {}, [("estado", "doc.mep.telecom.state", {})]),
+    ("tirar_outras", ("Tirar outras instalações automáticas", "Remove the other automatic services"),
+     ("Tira o que a automação fez das telecomunicações. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
+      "Takes away what the automation made of the telecommunications. What you locked, moved or changed stays; what is yours is never "
+      "touched."),
+     "mep", dict(_MEP_MADE), [("tirar_outras", "doc.mep.made.clear", {"what": {"$input": "what"}})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),
      ("Segue todas as redes ligação a ligação e diz o que está mal: água potável ligada a esgoto, água fria com "
       "quente, um aparelho metido na rede errada, esgotos que sobem ou sem pendente, pontas que se tocam mas não "
@@ -1176,11 +1227,11 @@ _FLOWS = (
     # (0.732) the networks' drawings
     ("folhas_redes", ("Folhas das redes", "The networks' sheets"),
      ("Põe em folhas os desenhos das redes que o edifício tem: uma planta por rede e por piso, com diâmetros, pendentes, prumadas e "
-      "legenda; o esquema vertical; a isometria; as plantas de tomadas, iluminação e circuitos; o esquema unifilar e os quadros de "
-      "cálculo. Os desenhos saem sempre do modelo: se mudar uma louça ou um diâmetro, as folhas mudam sozinhas. Correr outra vez só "
+      "legenda; o esquema vertical; a isometria; as plantas de tomadas, iluminação, circuitos e telecomunicações; o esquema unifilar e "
+      "os quadros de cálculo. Os desenhos saem sempre do modelo: se mudar uma louça ou um diâmetro, as folhas mudam sozinhas. Correr outra vez só "
       "acrescenta o que falta. São desenhos de uma proposta conceptual, e cada um di-lo.",
       "Puts on sheets the drawings of the networks the building has: a plan for each network and storey, with diameters, slopes, risers "
-      "and legend; the vertical scheme; the isometric; the outlets', lighting's and circuits' plans; the single-line diagram and the "
+      "and legend; the vertical scheme; the isometric; the outlets', lighting's, circuits' and telecommunications' plans; the single-line diagram and the "
       "calculation tables. The drawings always come from the model: change a fixture or a diameter and the sheets change by "
       "themselves. Running it again only adds what is missing. They are the drawings of a conceptual proposal, and each says so."),
      "mep", dict(_MEP_SHEETS), [("folhas", "doc.mep.sheets", {k: {"$input": k} for k in _MEP_SHEETS})]),

@@ -7,7 +7,7 @@ checks cannot be made from the model. None of it says the installation is safe."
 
 from ..core.mep import electrical as el
 from ..i18n import t
-from . import mep
+from . import mep, mep_made
 from . import mep_electric as me
 from .commands import CommandError, command
 from .mep_commands import LINES_MOST, _n, _names, _short
@@ -156,6 +156,7 @@ def _generate(doc, p, context):
         out = _summary(doc, found)
         return dict(out, created=[], removed=[], settled=False, words=t("mep.data.el_none"))
     made = me.apply(doc, found, t("mep.cmd.electric"))
+    after = mep_made.follow(doc, "telecom", t("mep.cmd.electric")) if not found.idle else None      # (0.733: they go by these)
     out = _summary(doc, found)
     if made.kept:
         out["lines"] = out["lines"] + [t("mep.el.unchanged", n=len(made.kept), circuits=len(made.circuits) - len(made.fresh))]
@@ -164,7 +165,7 @@ def _generate(doc, p, context):
     guids = made.circuits if not found.idle else [g for g, _name in doc.ifc.circuits() if me.stamp_of(doc.ifc, g)]
     axis = el.axis_of(found.read.rooms)
     circuits = [me.circuit_facts(doc.ifc, g, axis) for g in guids]
-    lines = out["lines"]
+    lines = out["lines"] + ([t("mep.up.made", what=t("mep.made.telecom"), n=len(after[1].fresh), kept=len(after[0].same))] if after else [])
     if circuits:
         lines = lines + [t("mep.el.circuits", n=len(circuits))] + _short(["  " + _circuit_words(r) for r in circuits], 2 * LINES_MOST)
         lines += _supply_lines(doc)
@@ -243,18 +244,21 @@ def _state(doc, p, context):
             "lines": lines}
 
 
-@command("doc.mep.electric.lock", ("Trancar ou destrancar pontos elétricos", "Lock or unlock electrical points"), "mep",
+@command("doc.mep.electric.lock", ("Trancar ou destrancar pontos e equipamentos", "Lock or unlock points and equipment"), "mep",
          params={"elements": _GUIDS, "locked": {"type": "boolean", "default": True}, "whole": {"type": "boolean", "default": False},
                  "selected": {"type": "boolean"}})
 def _lock(doc, p, context):
     """The selected points and lights AutoMEP made, locked as they are (locked false: unlocked); whole: the circuits they
-    are in too, with every point of them. Generating again and `doc.mep.electric.clear` leave them. The architect's own
+    are in too, with every point of them. (0.733) So are the elements of the other installations it put one by one
+    (model/mep_made.py). Generating again, `doc.mep.electric.clear` and `doc.mep.made.clear` leave them. The architect's own
     need no lock. One undo step; nothing to change: none."""
-    changed, ours, other = me.set_locked(doc, p.get("elements") or (), bool(p["locked"]), bool(p["whole"]),
-                                         t("mep.cmd.el_lock" if p["locked"] else "mep.cmd.el_unlock"))
+    asked, label = p.get("elements") or (), t("mep.cmd.el_lock" if p["locked"] else "mep.cmd.el_unlock")
+    changed, ours, other = me.set_locked(doc, asked, bool(p["locked"]), bool(p["whole"]), label)
+    more, mine, _left = mep_made.set_locked(doc, asked, bool(p["locked"]), label)
+    changed, ours, other = changed + more, ours + mine, other - mine
     if not ours:
         raise CommandError("precondition", t("mep.el.lock_need"))
-    code = ("mep.data.el_locked" if p["locked"] else "mep.data.el_unlocked") if changed else "mep.data.lock_same"
+    code = ("mep.data.el_locked" if p["locked"] else "mep.data.el_unlocked") if changed else "mep.data.pt_lock_same"
     return {"locked": ours, "settled": bool(changed), "other": other, "words": t(code, n=changed or ours), "lines": []}
 
 

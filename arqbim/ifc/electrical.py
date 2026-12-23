@@ -40,6 +40,18 @@ POINTS.update({
 })
 OBJECT_TYPES = {"extinguisher": "FIREEXTINGUISHER", "exit_sign": "SAFETYSIGN"}      # (IFC's ObjectType, USERDEFINED)
 FIRE_CLASSES = tuple(sorted({POINTS[k][0] for k in FIRE}))
+# (0.733) telecommunications: a television's outlet, a Wi-Fi access point (in the ceiling), a dwelling's or a building's
+# cabinet, an intercom's unit inside and its station at the door. With the data outlet they are DATA: on no circuit
+TELECOM = ("tv_outlet", "wifi_point", "telecom_cabinet", "intercom", "door_station")
+DATA = ("data_outlet",) + TELECOM
+POINTS.update({
+    "tv_outlet": ("IfcOutlet", "AUDIOVISUALOUTLET", (0.08, 0.045, 0.08), 0.30, "TV"),
+    "wifi_point": ("IfcCommunicationsAppliance", "ROUTER", (0.18, 0.18, 0.04), 2.50, "DATA"),
+    "telecom_cabinet": ("IfcCommunicationsAppliance", "USERDEFINED", (0.40, 0.12, 0.50), 1.50, "DATA"),
+    "intercom": ("IfcCommunicationsAppliance", "USERDEFINED", (0.16, 0.04, 0.20), 1.40, "COMMUNICATION"),
+    "door_station": ("IfcCommunicationsAppliance", "USERDEFINED", (0.12, 0.05, 0.22), 1.40, "COMMUNICATION"),
+})
+OBJECT_TYPES.update(telecom_cabinet="TELECOMCABINET", intercom="INTERCOM", door_station="DOORSTATION")
 PANEL = 0.595               # m: a ceiling panel's side (coverings.add_light)
 SYMBOL = 2.0                # mm on paper: a point's symbol's size (its radius)
 
@@ -93,6 +105,8 @@ def point_symbol(kind, back, angle, mm):
         lines += [(p(-tips, -tips), p(tips, tips)), (p(-tips, tips), p(tips, -tips))]
     elif kind in FIRE:                                  # (0.641)
         _fire_symbol(kind, p, r, lines, solids)
+    elif kind in TELECOM:                               # (0.733)
+        _telecom_symbol(kind, p, r, lines, solids)
     return lines, solids
 
 
@@ -133,6 +147,34 @@ def _fire_symbol(kind, p, r, lines, solids):
         lines += box(-r * 1.4, 0.0, r * 1.4, r * 1.1)[1]
         lines += [(p(-r * 0.9, r * 0.55), p(r * 0.9, r * 0.55)), (p(r * 0.9, r * 0.55), p(r * 0.45, r * 0.85)),
                   (p(r * 0.9, r * 0.55), p(r * 0.45, r * 0.25))]
+
+
+def _telecom_symbol(kind, p, r, lines, solids):
+    """(0.733) A telecommunications point's plan symbol, in front of its wall: a television's outlet — the data outlet's
+    triangle with an aerial —, a Wi-Fi access point — a dot and two waves —, a cabinet — a rectangle, half of it filled across
+    —, an intercom — a square with a circle in it —, its door station — the same with a dot."""
+    def ring(cu, cv, k, a0=0.0, a1=2 * math.pi, n=17):
+        pts = [p(cu + k * math.cos(a), cv + k * math.sin(a)) for a in np.linspace(a0, a1, n)]
+        return list(zip(pts, pts[1:]))
+
+    if kind == "tv_outlet":
+        tri = [p(-r, 0.0), p(r, 0.0), p(0.0, r * 1.6)]
+        lines += list(zip(tri, tri[1:] + tri[:1]))
+        lines += [(p(0.0, r * 1.6), p(-r * 0.6, r * 2.4)), (p(0.0, r * 1.6), p(r * 0.6, r * 2.4))]
+    elif kind == "wifi_point":
+        solids.append([a for a, _b in ring(0.0, 0.0, r * 0.3, n=13)])
+        lines += ring(0.0, 0.0, r * 0.8, math.pi / 4, 3 * math.pi / 4, 7) + ring(0.0, 0.0, r * 1.3, math.pi / 4, 3 * math.pi / 4, 9)
+        lines += ring(0.0, 0.0, r * 0.8, -3 * math.pi / 4, -math.pi / 4, 7) + ring(0.0, 0.0, r * 1.3, -3 * math.pi / 4, -math.pi / 4, 9)
+    elif kind == "telecom_cabinet":
+        w = POINTS[kind][2][0] / 2
+        q = [p(-w, 0.0), p(w, 0.0), p(w, r), p(-w, r)]
+        lines += list(zip(q, q[1:] + q[:1]))
+        solids.append([q[0], q[1], q[2]])
+    else:
+        q = [p(-r * 0.8, 0.0), p(r * 0.8, 0.0), p(r * 0.8, r * 1.6), p(-r * 0.8, r * 1.6)]
+        lines += list(zip(q, q[1:] + q[:1])) + ring(0.0, r * 0.8, r * 0.5)
+        if kind == "door_station":
+            solids.append([a for a, _b in ring(0.0, r * 0.8, r * 0.22, n=13)])
 
 
 class ElectricalMixin:

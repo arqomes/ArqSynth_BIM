@@ -85,6 +85,8 @@ def _preview(doc, p):
     for plan in found.electric:
         lines.append(t("mep.up.would_electric", n=len(plan.layout.points) - len(plan.points),
                        circuits=len(plan.layout.circuits) - len(plan.circuits)))
+    for system, plan in found.others:                   # (0.733)
+        lines.append(t("mep.up.would_made", what=t("mep.made." + system.key), n=len(plan.items) - len(plan.same)))
     left = _left_lines(doc, found)
     return dict(_data(found), would_change=not found.idle, lines=lines + left,
                 words=t("mep.data.up_would") if not found.idle else t("mep.data.up_left" if left else "mep.data.up_same"))
@@ -99,7 +101,7 @@ def _update(doc, p, context):
     architect changed or drew on, only the branch of the fixture that moved, back to the same network and as thick as it
     was; nothing of a locked one.
 
-    what: "all" | "water" (water and drainage) | "electric". own: a fixture moved away from a branch the architect drew is
+    what: "all" | "water" (water and drainage) | "electric" | "telecom" (0.733). own: a fixture moved away from a branch the architect drew is
     given a new one too (without it, it is told). Only what the program generated in this project is looked at again: with
     nothing generated, nothing is. One undo step; nothing behind: none. The result says what was made again, what stayed,
     what is left to the architect and why, and what is still to be checked. It sizes nothing: `doc.mep.size` does. With
@@ -124,14 +126,24 @@ def _update(doc, p, context):
     if made.chambers:                                   # (0.731)
         lines.append(t("mep.up.chambers", n=len(made.chambers[0]), gone=len(made.chambers[1])))
         count, created, removed = count + len(made.chambers[0]), created + made.chambers[0], removed + made.chambers[1]
-    for _plan, m in made.electric:
-        lines.append(t("mep.up.electric", points=len(m.points), circuits=len(m.fresh), kept=len(m.kept)))
-        if m.resized:
-            lines.append(t("mep.el.resized", names=", ".join(doc.ifc.by_guid(g).Name for g in m.resized)))
-        count, kept = count + len(m.points), kept + len(m.kept)
-        created, removed = created + m.points + m.conduits, removed + m.removed
+    if made.electric:                                   # (0.733: more than once, when something else went by them)
+        of = [m for _plan, m in made.electric]
+        points, last = [g for m in of for g in m.points if doc.get(g) is not None], {plan.what: len(m.kept) for plan, m in made.electric}
+        lines.append(t("mep.up.electric", points=len(points), circuits=sum(1 for m in of for g in m.fresh if doc.ifc.by_guid(g) is not None),
+                       kept=sum(last.values())))
+        resized = [g for g in dict.fromkeys(g for m in of for g in m.resized) if doc.ifc.by_guid(g) is not None]
+        if resized:
+            lines.append(t("mep.el.resized", names=", ".join(doc.ifc.by_guid(g).Name for g in resized)))
+        count, kept = count + len(points), kept + sum(last.values())
+        created, removed = created + points + [g for m in of for g in m.conduits if doc.get(g) is not None], removed + [g for m in of for g in m.removed]
+    for key in dict.fromkeys(system.key for system, _plan, _m in made.others):      # (0.733)
+        of = [(plan, m) for system, plan, m in made.others if system.key == key]
+        fresh = [g for _plan, m in of for g in m.fresh if doc.get(g) is not None]
+        lines.append(t("mep.up.made", what=t("mep.made." + key), n=len(fresh), kept=len(of[-1][0].same)))
+        count, kept = count + len(fresh), kept + len(of[-1][0].same)
+        created, removed = created + fresh, removed + [g for _plan, m in of for g in m.removed]
     left = _left_lines(doc, found, made.failed)
-    done = bool(made.water or made.branches or made.electric or made.chambers)
+    done = bool(made.water or made.branches or made.electric or made.chambers or made.others)
     words = t("mep.data.up", n=len(mu.far(found.moved)), made=count, kept=kept) if done else t(
         "mep.data.up_left" if left else "mep.data.up_same")
     return dict(_data(found), created=created, removed=removed, branches=made.branches, failed=made.failed, settled=done,

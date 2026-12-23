@@ -18,7 +18,10 @@ DENSITY = {"minimum": None, "usual": 4.0, "generous": 2.5}
 HEIGHTS = {"outlet": 0.30, "bedside": 0.70, "desk": 0.90, "tv": 0.60, "counter": 1.10, "basin": 1.10, "switch": 1.10,
            "board": 1.50}                       # m over the floor, of its middle
 HALF = {"outlet": 0.04, "outlet_double": 0.075, "outlet_counter": 0.04, "data_outlet": 0.04, "switch": 0.04,
-        "switch_two_way": 0.04, "board": 0.20}  # m: half of its width
+        "switch_two_way": 0.04, "board": 0.20, "tv_outlet": 0.04, "telecom_cabinet": 0.20, "intercom": 0.08,
+        "door_station": 0.06}                   # m: half of its width
+FED, BY_CABINET = 1.50, 0.40    # m: (0.733) the farthest a telecommunications cabinet may be from a power outlet; where one is put for it
+DATA = ("data_outlet", "tv_outlet", "wifi_point", "telecom_cabinet", "intercom", "door_station")    # (0.733) on no circuit
 BESIDE = 0.15               # m: a switch, an outlet from a door's jamb
 CORNER = 0.12               # m: …and from a corner
 TALL = 0.12                 # m: what stands this near a wall hides the wall behind it
@@ -112,6 +115,7 @@ class There:
     height: float = 0.3
     circuit: bool = False               # in a circuit that stays
     inward: tuple = None                # out of its wall
+    soft: bool = False                  # (0.733) it is made again after these, off them: it is in nobody's way
 
 
 @dataclass
@@ -211,7 +215,8 @@ class Walls:
     def __init__(self, room):
         self.room = room
         self.wet = [t.polygon for t in room.things if t.category == "bathing"]
-        self.taken = [(np.asarray(t.at, float), HALF.get(t.kind, 0.04), t.height) for t in room.there if t.kind != "light"]
+        self.taken = [(np.asarray(t.at, float), HALF.get(t.kind, 0.04), t.height) for t in room.there
+                      if t.kind != "light" and not t.soft]
         self.leaves = [poly for d in room.doors for poly in _leaves(room, d)]
 
     def blocked(self, side, height, half, leaves=False):
@@ -315,12 +320,11 @@ class Outlets:
         """A point of this kind near `t`, and whether there was a place for it."""
         height = HEIGHTS[where]
         # (one there is already does)
-        for at, _half, high in self.walls.taken:
-            if abs(high - height) < 0.35 and abs(float(np.dot(at - side.p, side.inward))) < 0.12 \
-                    and abs(float(np.dot(at - side.p, side.along)) - t) < 0.40 and why != "wall":
-                kinds = [x.kind for x in self.room.there if math.dist(x.at, at) < 0.02]
-                if any((k == "data_outlet") == (kind == "data_outlet") for k in kinds):
-                    return True
+        for x in self.room.there if why != "wall" else ():
+            d = np.asarray(x.at, float) - side.p
+            if (x.kind == kind or x.kind.startswith("outlet") and kind.startswith("outlet")) and abs(x.height - height) < 0.35 \
+                    and abs(float(np.dot(d, side.inward))) < 0.12 and abs(float(np.dot(d, side.along)) - t) < 0.40:
+                return True
         spot = self.walls.near(side, t, height, HALF[kind], reach)
         if spot is None:
             return False
@@ -434,6 +438,22 @@ class Outlets:
         """One by the door, under its switch: the vacuum cleaner's."""
         got = beside(self.walls, door, HEIGHTS["outlet"], HALF["outlet"], leaves=False)
         return got is not None and self.put(got[0], got[1], "outlet", "outlet", "door", 0.05)
+
+    def cabinet(self):
+        """(0.733) One by each telecommunications cabinet, for what goes in it."""
+        for c in self.room.there:
+            if c.kind != "telecom_cabinet" or c.inward is None:
+                continue
+            power = [x.at for x in self.plan.points if x.room == self.room.id and x.kind.startswith("outlet")] + \
+                [x.at for x in self.room.there if x.kind.startswith("outlet")]
+            if any(math.dist(c.at, at) <= FED for at in power):
+                continue
+            for side in self.room.sides:
+                d = np.asarray(c.at, float) - side.p
+                if abs(float(np.dot(d, side.inward))) < 0.12 and float(np.dot(c.inward, side.inward)) > 0.9 \
+                        and -0.02 <= float(np.dot(d, side.along)) <= side.length + 0.02:
+                    self.put(side, float(np.dot(d, side.along)) + BY_CABINET, "outlet", "outlet", "cabinet", FED - 0.60)
+                    break
 
     def along(self):
         """Those along the walls: no free point of a wall farther than `reach` from an outlet (as one walks along it)."""
@@ -843,6 +863,7 @@ def _outlets(plan, room, walls, uses, density):
             made.by_door(doors[0])
         if room.use not in ONE_BY_DOOR:
             made.along()
+        made.cabinet()
         if room.use in ("quarto", "estar", "refeicoes") + WORK and not any(t.category for t in room.things):
             plan.notes.append(("no_furniture", {"room": room.id}))
     for thing in made.missed:
@@ -853,7 +874,7 @@ def _wire(plan, rooms, types, powers, boards):
     for unit in sorted({r.unit for r in rooms}):
         mine = [r for r in rooms if r.unit == unit]
         if not any(p.unit == unit for p in plan.points) and \
-                not any(r.loads or [t for t in r.there if not t.circuit and t.kind != "data_outlet"] for r in mine):
+                not any(r.loads or [t for t in r.there if not t.circuit and t.kind not in DATA] for r in mine):
             continue
         there = boards.get(unit) or []
         if there:
@@ -915,13 +936,13 @@ def _off(room, point):
     return walls.distance(at) > OFF_WALL or walls.buffer(-OFF_WALL / 2).contains(at)
 
 
-def faults(room):
-    """[(code, point id, what is over it)] of the outlets and switches in a room, whoever made them: "off" (0.728) — with
-    its wall no longer behind it —, "leaf" — a switch an open door covers —, "hidden" — behind something that stands in front
-    of it —, "wet" — in a bath's or shower's zone."""
+def faults(room, kinds=("outlet", "outlet_double", "outlet_counter", "switch", "switch_two_way")):
+    """[(code, point id, what is over it)] of the outlets and switches in a room (kinds: 0.733), whoever made them: "off"
+    (0.728) — with its wall no longer behind it —, "leaf" — a switch an open door covers —, "hidden" — behind something that
+    stands in front of it —, "wet" — in a bath's or shower's zone."""
     walls, out = Walls(room), []
     for t in room.there:
-        if not t.kind.startswith(("outlet", "switch")):
+        if t.kind not in kinds:
             continue
         at = np.asarray(t.at, float)
         side = next((s for s in room.sides if abs(float(np.dot(at - s.p, s.inward))) < 0.12

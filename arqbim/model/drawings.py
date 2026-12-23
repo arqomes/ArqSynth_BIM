@@ -1128,7 +1128,8 @@ def platform_text(platform):
 
 # (0.641: the fire equipment too — extinguishers, call points, detectors, emergency lights, signs: points as they)
 ELECTRICAL = ("IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox",
-              "IfcFireSuppressionTerminal", "IfcAlarm", "IfcSensor", "IfcLightFixture", "IfcDiscreteAccessory")
+              "IfcFireSuppressionTerminal", "IfcAlarm", "IfcSensor", "IfcLightFixture", "IfcDiscreteAccessory",
+              "IfcCommunicationsAppliance")             # (0.733: the telecommunications')
 
 
 def electrical_points(doc, storey, settings=None):

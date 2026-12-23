@@ -195,6 +195,9 @@ def graph(doc):
 
 # ---------------------------------------------------------------- the needs
 
+DATA_OUTLETS = ("DATAOUTLET", "COMMUNICATIONSOUTLET", "TELEPHONEOUTLET", "AUDIOVISUALOUTLET")     # (0.733: on no circuit)
+
+
 @dataclass
 class Needs:
     rooms: dict = field(default_factory=dict)           # id -> nd.Room
@@ -215,7 +218,9 @@ def _equipment(doc, o, e, read):
         kind = kind or SANITARY.get(getattr(e, "PredefinedType", None) or "", "")
         group = "sanitary"
     elif cls == "IfcOutlet":
-        group = "outlet" if (getattr(e, "PredefinedType", None) or "") != "DATAOUTLET" else "data"
+        group = "data" if (getattr(e, "PredefinedType", None) or "") in DATA_OUTLETS else "outlet"
+    elif cls == "IfcCommunicationsAppliance":           # (0.733: joined to its cabinet, model/mep_telecom.py)
+        return None
     elif cls == "IfcLightFixture":
         group = "light"
     elif cls in ("IfcElectricAppliance", "IfcBurner"):

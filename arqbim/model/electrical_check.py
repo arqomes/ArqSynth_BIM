@@ -26,7 +26,9 @@ def problems(doc, storey=None):
         circuits = doc.ifc.circuits()
     except RuntimeError:
         return out
-    loose = [g for g in points if doc.ifc.circuit_of(g) is None]
+    from .mep import DATA_OUTLETS
+    loose = [g for g in points if doc.ifc.circuit_of(g) is None
+             and (getattr(doc.ifc.by_guid(g), "PredefinedType", None) or "") not in DATA_OUTLETS]        # (0.733)
     if points and not boards:
         out.append(("no_board", t("elcheck.no_board"), points))
     for g, name in circuits:

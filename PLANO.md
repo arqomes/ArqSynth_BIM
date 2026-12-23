@@ -2236,7 +2236,8 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 8~~ (0.730.0: «Reservatório e bomba», com volume pela autonomia, peso para a estrutura e curva do fabricante);
    ~~passo 9~~ (0.731.0: «Esgotos até à rua», com prumadas à altura certa, caixas de visita e verificação da saída por gravidade);
    ~~passo 10~~ (0.732.0: «Folhas das redes», com plantas por rede, esquemas verticais e isometrias, e «Aspeto das redes no papel»);
-   11 no plano. Só «proposta conceptual»: o técnico responsável
+   passo 11, um sistema por versão: ~~telecomunicações~~ (0.733.0: dados, televisão, Wi-Fi, intercomunicadores e bastidores); climatização,
+   solar e gás no plano. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo
 

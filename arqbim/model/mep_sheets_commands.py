@@ -11,7 +11,7 @@ from . import mep_sheets as ms
 from .commands import CommandError, command
 
 INKS, WEIGHTS = ("colour", "black"), ("thin", "usual", "thick")
-NETWORKS = (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, "power")
+NETWORKS = (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, "power", md.TELECOM)
 COLOURS = {"blue": "#0b63b0", "red": "#c62828", "brown": "#7b3f00", "green": "#2e7d32", "teal": "#00838f", "purple": "#6a1b9a",
            "orange": "#d35400", "grey": "#555555", "black": "#000000"}
 LINES = ("solid", "dashed", "dashdot", "dashdotdot", "hidden")
@@ -93,7 +93,7 @@ def _after(doc, p):
     if line:
         out["dashes"][which] = "" if line == "solid" else line
     if letters:
-        if which == "power" or not re.fullmatch(r"[A-Za-z]{1,4}", letters):
+        if which not in md.LETTERS or not re.fullmatch(r"[A-Za-z]{1,4}", letters):
             raise CommandError("invalid_params", t("mep.dr.err.letters"))
         other = next((key for key, value in {**md.LETTERS, **out["letters"]}.items() if key != which and value.upper() == letters.upper()), None)
         if other is not None:

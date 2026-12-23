@@ -23,6 +23,7 @@ from ..core.mep import drawn as dw
 from ..core.mep import graph as gr
 from ..core.mep import states as st
 from ..i18n import decimal_sep, t
+from ..ifc.electrical import DATA
 from . import drain_calc, drawings, mep, mep_sewer, mep_size, water_calc
 from . import mep_center as mc
 from . import mep_electric as me
@@ -37,20 +38,21 @@ KINDS = (PLAN, SCHEME, ISO)                 # a detail view's parent: (kind, the
 COLD, HOT, DRAINS, VENTS, RAIN, OUTLETS, LIGHTS, CIRCUITS = "cold", "hot", "drains", "vents", "rain", "outlets", "lights", "circuits"
 PIPED = (COLD, HOT, DRAINS, VENTS, RAIN)
 WIRED = (OUTLETS, LIGHTS, CIRCUITS)
-SETS = PIPED + WIRED
+TELECOM = "telecom"                         # (0.733) the telecommunications' star: plans only
+SETS = PIPED + WIRED + (TELECOM,)
 SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN}
 SCALE = 100
 STAMP = "AutoMEPDesenho"                    # the building's: how the networks are drawn (JSON)
 # (annexes II and XIII of DR 23/95: the lines and the stacks' letters; the colours are the program's)
 STYLES = {COLD: ("#0b63b0", ""), HOT: ("#c62828", "dashdot"), DRAINS: ("#7b3f00", ""), VENTS: ("#2e7d32", "dashed"),
-          RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden")}
+          RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", "")}
 LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P"}
 SIGLAS = {"wc": "Br", "bath": "Ba", "bidet": "Bd", "shower": "Ch", "kitchen_sink": "Ll", "basin": "Lv", "hand_basin": "Lv",
           "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq"}
 BOXED = {"gas_water_heater": ("box", "E"), "water_heater": ("disc", "TE"), "heat_pump_water_heater": ("disc", "BC"),
          TANK: ("box", "RES"), PUMP: ("pump", "")}
 LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS",
-          "power": "ELETRICIDADE", "links": "LIGACOES"}
+          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES"}
 WEIGHTS = (0.7, 1.0, 1.4)                   # thin, usual, thick
 SAME_LINE = 0.03                            # m: two upright pipes this near in plan are one over the other
 GAP = 0.45                                  # m of height between them, their fittings
@@ -444,7 +446,9 @@ def _here(reads, column, storey):
 
 def storeys_of(doc, which):
     """[storey] that have something of a network on them, from the lowest up."""
-    if which in WIRED:
+    if which == TELECOM:
+        there = {p.storey for p in wires(doc)[0].values() if p.kind in DATA}
+    elif which in WIRED:
         there = {p.storey for p in wires(doc)[0].values() if p.kind != "board" and _wanted(which, p.kind)}
     else:
         reads = read(doc)
@@ -478,6 +482,8 @@ def _title(which):
 
 
 def _plan(doc, which, storey, title):
+    if which == TELECOM:
+        return _telecom_plan(doc, storey, title)
     return _wired_plan(doc, which, storey, title) if which in WIRED else _piped_plan(doc, which, storey, title)
 
 
@@ -653,7 +659,7 @@ def _wanted(which, kind):
     outlets = kind.startswith("outlet") or kind == "fed"
     if kind == "board":
         return True
-    return lighting if which == LIGHTS else outlets or kind in ("data_outlet", "junction_box") if which == OUTLETS else lighting or outlets
+    return lighting if which == LIGHTS else outlets or kind in ("data_outlet", "tv_outlet", "junction_box") if which == OUTLETS else lighting or outlets
 
 
 @dataclass
@@ -726,9 +732,59 @@ def _wired_plan(doc, which, storey, title):
     elif here_names:
         pic.legend += [dw.Legend(("word", r["name"], "power"), circuit_words(r, False)) for r in rows if r["name"] in here_names]
     pic.notes = [t("mep.dr.note.wires")] if which == CIRCUITS and any(x.style.startswith("c") for x in pic.lines) else []
-    if any(not p.circuits for p in here.values() if p.kind not in ("board", "data_outlet", "junction_box")):
+    if any(not p.circuits for p in here.values() if p.kind not in ("board", "junction_box") and p.kind not in DATA):
         pic.notes.append(t("mep.dr.note.loose"))
     pic.notes.append(t("mep.dr.note.electric"))
+    return _on_ground(doc, storey, pic, title)
+
+
+def _telecom_plan(doc, storey, title):
+    """(0.733) The telecommunications of a storey: each point's symbol, a line from it to its cabinet — along its duct when that is
+    drawn —, or its cabinet's name when that is on another storey."""
+    from . import mep_telecom as mt
+    ifc, points = doc.ifc, {g: p for g, p in wires(doc)[0].items() if p.kind in DATA}
+    here = {g: p for g, p in points.items() if p.storey == storey}
+    pic = dw.Picture(title or _title(TELECOM), styles(doc), left_note=t("mep.dr.note.left"))
+    home, name = {g: ifc.telecom_of(g) for g in points}, lambda g: doc.get(g).name or t("mep.dr.point.telecom_cabinet")
+    ducts = {}
+    for g in mt.ducts(doc)[0] + mt.ducts(doc)[2]:
+        if doc.get(g).ifc_class == "IfcCableCarrierSegment":
+            a, b, _z = ifc.segment_params(g)
+            ducts.setdefault(mt.mm.stamp_of(ifc, g, mt.SYSTEM).get("to"), []).append((a[:2], b[:2]))
+    kinds, straight = {}, False
+    for g, p in sorted(here.items()):
+        pic.marks.append(dw.Mark("symbol", p.at, TELECOM, draw=lambda mm, s=p.symbol: _symbol(*s, mm)))
+        kinds.setdefault(p.kind, p)
+        for a, b in ducts.get(g, ()):
+            if math.dist(a, b) > FLAT:
+                pic.lines.append(dw.Line([tuple(map(float, a)), tuple(map(float, b))], TELECOM, 0.18))
+        to = points.get(home[g]) if home[g] != g else None
+        if p.kind == mt.CABINET:
+            pic.labels.append(dw.Label((name(g),), TELECOM, p.at, size=dw.TAG, tag=True, must=True, bold=True))
+        if to is None:
+            continue
+        if to.storey != storey:
+            if p.kind != mt.CABINET:
+                pic.labels.append(dw.Label((name(to.id),), TELECOM, _in_front(p), off=1.2))
+        elif g not in ducts:
+            pic.lines.append(dw.Line([p.at, to.at], TELECOM, 0.35 if p.kind == mt.CABINET else 0.13, dash="hidden"))
+            straight = True
+    pic.rooms = rooms_of(doc, storey)
+    for kind in sorted(kinds, key=lambda k: (k != mt.CABINET, k)):
+        pic.legend.append(dw.Legend(("mark", dw.Mark("symbol", (0.0, 0.0), TELECOM, draw=lambda mm, k=kind: _symbol(k, (0.0, 0.0, 0.0), 0.0, mm))),
+                                    t("mep.dr.point." + kind)))
+    if straight:
+        pic.legend.append(dw.Legend(("line", TELECOM, 0.13, "hidden"), t("mep.dr.line.telecom")))
+    if any(g in ducts for g in here):
+        pic.legend.append(dw.Legend(("line", TELECOM, 0.18, None), t("mep.dr.line.telecom_duct")))
+    for g in sorted((g for g, p in points.items() if p.kind == mt.CABINET and (g in here or g in {home[x] for x in here})), key=name):
+        n = sum(1 for x, h in home.items() if h == g and points[x].kind != mt.CABINET)
+        to = home[g] if home[g] in points and home[g] != g else None
+        pic.legend.append(dw.Legend(("word", "→", TELECOM), t("mep.dr.cabinet" + (".to" if to else ""), name=name(g), n=n, to=name(to) if to else "")))
+    pic.notes = [t("mep.dr.note.star")] if straight else []
+    if any(p.kind != mt.CABINET and home[g] is None for g, p in here.items()):
+        pic.notes.append(t("mep.dr.note.no_cabinet"))
+    pic.notes += [t("mep.dr.note.telecom"), t("mep.dr.note.concept")]
     return _on_ground(doc, storey, pic, title)
 
 

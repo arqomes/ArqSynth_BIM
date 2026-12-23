@@ -8,7 +8,8 @@ building as it is now asks to be otherwise —, `apply` puts it right and touche
   diameter it had — when the program made that branch; the architect's own branches only when he asks for it;
 - a locked one: nothing, it is told;
 - (0.731) the inspection chambers the program put, by the buried pipes as they are after that;
-- the electrical points and circuits, when the program made them, with the options they were made with."""
+- the electrical points and circuits, when the program made them, with the options they were made with;
+- (0.733) what else it put one by one — the telecommunications… (model/mep_made.SYSTEMS) — the same way."""
 
 import json
 from dataclasses import dataclass, field
@@ -23,13 +24,16 @@ from ..ifc.edit import EditRefused
 from ..ifc.sanitary import fixture_frame
 from . import mep
 from . import mep_electric as me
+from . import mep_made as mm
 from . import mep_patch as mp
-from . import mep_sewer
+from . import mep_sewer, mep_telecom  # noqa: F401  (the telecommunications': one of mep_made.SYSTEMS)
 from . import mep_water as mw
 
-WHAT = {"all": ("water", "electric"), "water": ("water",), "electric": ("electric",)}
+MADE = ("telecom",)                                     # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
+WHAT = {"all": ("water", "electric", *MADE), "water": ("water",), "electric": ("electric",), **{key: (key,) for key in MADE}}
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them
+ROUNDS = 3                                              # …times the electrical points and what goes by them are looked at, at the most
 OFF_WALL, NEAR_WALL = 0.05, 0.60    # m: from its back to the wall: more than this it is off it; …more than this it has none
 
 
@@ -55,10 +59,12 @@ class Found:
     old: bool = False                                   # its electricity is of 0.725–0.726: how it was asked is not known
     off_wall: list = field(default_factory=list)        # fixtures with their wall no longer behind them
     chambers: object = None                             # (0.731) the mep_sewer.Plan of the chambers, with something to be done
+    others: list = field(default_factory=list)          # (0.733) [(mep_made.System, its plan)] with something to be made
 
     @property
     def idle(self):
-        return not self.water and not self.electric and not any(m.state == BRANCH for m in self.moved) and self.chambers is None
+        return not self.water and not self.electric and not any(m.state == BRANCH for m in self.moved) and self.chambers is None \
+            and not self.others
 
 
 @dataclass
@@ -70,6 +76,7 @@ class Made:
     removed: list = field(default_factory=list)
     failed: list = field(default_factory=list)          # …that found no way: left as they were
     chambers: tuple = ()                                # (0.731) ([made], [removed]) of the inspection chambers
+    others: list = field(default_factory=list)          # (0.733) [(mep_made.System, its plan, what was made)]
 
 
 # ---------------------------------------------------------------- what is behind
@@ -196,6 +203,15 @@ def look(doc, what="all", own=False):
                 out.made = True
                 if not found.idle and not found.nothing:
                     out.electric.append(found)
+    for key in WHAT[what]:
+        system = mm.SYSTEMS.get(key)
+        options = mm.kept(doc, system).get("o") if system is not None else None
+        if options is None:
+            continue
+        if mm.any_of(mm.there(doc, system)):                # (all of it deleted: he does not want it)
+            out.made, plan = True, system.plan(doc, options)
+            if not plan.idle and not plan.nothing:
+                out.others.append((system, plan))
     return out
 
 
@@ -363,12 +379,33 @@ def apply(doc, found, what="all", own=False, label=""):
         if out.water or out.branches or found.chambers is not None:
             _plan, made, gone = mep_sewer.follow(doc, label)
             out.chambers = (made, gone) if made or gone else ()
-    for k, plan in enumerate(found.electric):
-        if k or out.water or out.branches:
-            plan = _electric_plan(doc, plan.what, plan.options)
-        if plan is not None and not plan.idle and not plan.nothing:
-            out.electric.append((plan, me.apply(doc, plan, label)))
+    _points(doc, found, what, out, label)
     return out
+
+
+def _points(doc, found, what, out, label):
+    """(0.733) The electrical points, then what goes by them — a cabinet by its board, an outlet by its cabinet —, until nothing
+    changes any more."""
+    electric = [(plan.what, plan.options) for plan in found.electric]
+    others, ready = [system.key for system, _plan in found.others], not (out.water or out.branches)
+    for turn in range(ROUNDS):
+        done = False
+        for k, (each, options) in enumerate(electric):
+            plan = found.electric[k] if ready and not turn and not k else _electric_plan(doc, each, options)
+            if plan is not None and not plan.idle and not plan.nothing:
+                out.electric.append((plan, me.apply(doc, plan, label)))
+                done = True
+        if done:
+            others = [key for key in WHAT[what] if key in mm.SYSTEMS]
+        electric = []
+        for key in others:
+            got = mm.follow(doc, key, label)
+            if got is not None:
+                out.others.append((mm.SYSTEMS[key], *got))
+                electric = [x for x in _electric_runs(doc).items() if x[1] is not None] if "electric" in WHAT[what] else []
+        others = []
+        if not electric:
+            return
 
 
 def left_behind(doc, ids):

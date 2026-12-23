@@ -755,3 +755,19 @@ têm asterisco.
 | O mesmo diâmetro escrito outra vez | distância mínima no papel, em troços seguidos | 45 mm |
 | Escala | a primeira que couber | 1:100 · 1:200 · 1:500 |
 | Largura do esquema vertical | mais do que isto, as redes continuam por baixo | 360 mm |
+
+## 27. AutoMEP — telecomunicações (`arqbim/core/mep/telecom.py`, `arqbim/model/mep_telecom.py`)
+
+Tudo regras do programa: nenhum regulamento de telecomunicações está carregado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Tomada de dados | ao centro da tomada eléctrica com que vai | 20 cm |
+| Tomada de televisão | à tomada de dados | 40 cm |
+| Afastamento entre caixas | telecomunicações a eléctricas · bastidor a quadro | 5 cm · 30 cm |
+| Tomada eléctrica do bastidor | no máximo | 1,50 m |
+| Cabo de cobre | do bastidor à tomada, no máximo | 90 m |
+| Pontos num bastidor | acima disto, o tamanho dele é para decidir | 24 |
+| Alturas do eixo | bastidor · intercomunicador · botoneira | 1,50 · 1,40 · 1,40 m |
+| Ponto Wi-Fi | a uma luz · mais longe, para ficar num corredor ou numa sala | 60 cm · 3 m |
+| Tubos | diâmetro · altura sobre o piso · entre bastidores | 20 mm · 2,60 m · 2,50 m |
