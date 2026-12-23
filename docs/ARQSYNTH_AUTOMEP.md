@@ -80,6 +80,7 @@ bombagem, reservatórios, solar. (Feito até à 0.736.)
 | Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine` | já existia (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizado |
 | `MEPFittingGenerator` | `ifc/services.py` (já existia), `core/mep/pieces.py`, `ifc/pieces.py`, `ifc/swept_mesh.py`, `model/mep_pieces.py` | **Testada (0.739)**; ver o que falta na §7-O |
+| `MEPCostIntegration` | `core/mep/budget.py`, `model/mep_budget.py`, `model/mep_budget_commands.py` | **Testada (0.744)**; ver o que falta na §7-S |
 | Os outros | — | Planeados; sem botão até existirem |
 
 ## 4. Dados do local (`core/mep/context.py`)
@@ -353,7 +354,7 @@ ligações (`model/mep.py`), os estados (`model/mep_size.py`), os circuitos (`mo
 | Conflitos | Secção «Conflitos», pelo que cada um pede |
 | Verificações pendentes | Secção própria: dados por indicar, o que o programa não calcula, paredes por comparar |
 | Resultados de cálculo | Linhas de cada rede e de cada circuito; mapas na vista |
-| Custos | Dito como pendente: o projecto não tem preços de tubos, cabos nem equipamentos |
+| Custos | Quantos artigos estão sem preço (0.744, §7-S); sem nenhum preço, é dito como pendente |
 | Estado de desenvolvimento | Coluna «Estado», nunca «aprovado» |
 
 **Ver por** redes e circuitos, disciplina, tipo de rede, piso, compartimento, circuito, diâmetro, material ou estado. Um
@@ -415,7 +416,7 @@ que não caiba fica como estava, e a louça é dita. Tudo num só passo de desfa
 | | Elementos bloqueados | Ficam |
 | A altura de um piso | Prumadas, pendentes, comprimentos, pressões | Prumadas refeitas; o resto no cálculo do fim |
 | Um aparelho eléctrico | Potência, circuito | O circuito fica; o disjuntor e a secção são calculados outra vez se a corrente ou o comprimento mudaram. São ditos |
-| | Orçamento | Pendente: o projecto não tem preços |
+| | Orçamento | Refaz-se sozinho: é uma leitura do modelo (0.744, §7-S) |
 
 **Uma louça fora do sítio** (mais de 1 cm entre a sua ligação e o tubo) conta como por ligar: na conectividade é um erro, a
 rede fica «sem cálculo» com a razão escrita, e o Centro MEP mostra-a. O aviso na vista só olha para as peças que
@@ -475,7 +476,7 @@ dos quartos, água quente depressa. Só escolhe entre traçados já estudados, e
 | Comprimentos, acessórios | Por sistema e por diâmetro; curvas e tês; prumadas |
 | Equipamentos | Os mesmos em todas: é dito |
 | Quantidades | Os comprimentos por diâmetro e as peças. Depois de aplicada, as tabelas do projecto |
-| Custos | **Por avaliar:** o projecto não tem preços de tubos |
+| Custos | Mostrados quando todos os tubos têm preço (0.744, §7-S); não entram na recomendação. Sem preços, **por avaliar** |
 | Espaço ocupado | Metros por cima de quartos e salas; prumadas |
 | Conflitos | Vigas, pilares, tubos dentro da laje, outros tubos; círculo vermelho no desenho. Paredes e lajes atravessadas à parte |
 | Verificações realizadas e pendentes | O estado do cálculo de cada rede, com o que falta indicar |
@@ -1170,6 +1171,68 @@ reservatório vazio a flutuar; as placas «água não potável» e a chave amov�
 
 **Por fazer deste ponto.** Rega automática; reutilização de águas tratadas; sanitas, que pedem autorização; a água da rede para os dias secos.
 
+## 7-S. Medições e orçamento das redes (0.744)
+
+Pedido §38, §43, §44, §46 e §50. É uma leitura do modelo: não desenha nada e não guarda quantidades. Só os preços e as percentagens ficam no projecto (no edifício do IFC, `AutoMEPPrecos`).
+
+**Artigos.** Cada produto ou trabalho tem um código fixo (`TUBO.MULTI.20`, `CAIXA.APARELHAGEM`), igual em todos os projectos e nas duas línguas. O preço é do artigo: vale em todos os capítulos onde
+ele aparece.
+
+**Capítulos.** Água fria, água quente, esgotos, águas pluviais, água não potável, gás, climatização e ventilação, electricidade, telecomunicações, energia solar, segurança contra incêndio, louças, outras
+peças, trabalhos auxiliares, ensaios e arranque. A manutenção anual vem no fim e não entra no total.
+
+**Medido no modelo.** Tudo o que é `IfcDistributionElement`, feito pelo programa, à mão ou por outro programa. Ficam de fora, e é dito: o que existe ou é para demolir, as opções que não são a principal e
+os electrodomésticos de cozinha e lavandaria.
+
+**Estimado a partir do modelo.** Cada linha diz a sua conta na coluna «Origem da quantidade»:
+
+| Trabalho | Conta |
+|---|---|
+| Abraçadeiras de água e gás | Uma por metro até Ø25, 1,5 m até Ø50, 2 m acima |
+| Abraçadeiras de esgoto e pluvial | 10 diâmetros nos horizontais, 50 cm no mínimo; 2 m nos verticais |
+| Suportes de conduta | De 2 em 2 m |
+| Isolamento | Todo o tubo de água quente |
+| Vala e areia | 20 cm de cada lado do tubo, à profundidade a que está; 10 cm de areia por baixo e por cima |
+| Escavação de caixas e reservatórios | 30 cm livres à volta |
+| Passagens | Cada parede, laje ou cobertura que um tubo atravessa no modelo |
+| Roços | Metros de tubo e de tubo eléctrico dentro das paredes |
+| Condutores | 3 por circuito, ao longo do tubo desenhado; sem tubo, ao longo do percurso previsto |
+| Cabos de dados e televisão | Uma ligação por ponto até ao bastidor |
+| Caixas de aparelhagem | Uma por tomada, interruptor e ponto de telecomunicações |
+| Ensaios, arranque, transporte | Um ensaio por rede, um arranque por aparelho, um transporte por obra |
+| Manutenção | Aparelhos de água quente, reservatórios, bombas, caixas, calhas, climatização, painéis e gás, uma vez por ano |
+
+**Preços.** O programa não traz preços nem os sugere. Aceita «12,50», «12.5», «1 250,00 €». «1.250» é recusado com uma pergunta, porque pode ser mil duzentos e cinquenta ou um e um quarto. As curvas,
+os tês e as reduções contam como incluídos no preço do tubo, a não ser que tenham preço próprio.
+
+| Conta | Fórmula |
+|---|---|
+| Artigo | quantidade · (material + mão de obra) |
+| Desperdício | % só do material do que se mede em metros |
+| Imprevistos | % de (artigos + desperdício) |
+| IVA | % de (artigos + desperdício + imprevistos) |
+
+Um artigo sem preço nunca vale zero: fica por somar, e o total diz quantos faltam. Sem nenhum preço não há total. A moeda é a do país do projecto (€ em Portugal, CVE em Cabo Verde); noutro país, só o número.
+
+**Ficheiros.** A tabela exporta para XLSX, CSV e JSON. «Trazer preços…» lê os mesmos formatos pelas colunas «Artigo», «Material» e «Mão de obra». Um preço que não é número fica de fora, e é dito; de dois
+preços diferentes para o mesmo artigo fica o primeiro, e é dito. Os preços de artigos que o projecto não tem ficam guardados.
+
+**Alternativas (§7-F).** Cada uma mostra o custo dos tubos, peças, caixas e trabalhos que mudam com o traçado. Só se comparam se todos os tubos de todas elas tiverem preço: sem isso, a que usa o tubo sem
+preço parecia a mais barata. O custo não entra na recomendação (pedido §44).
+
+**Onde está.** `core/mep/budget.py` (artigos, estimativas, preços, somas), `model/mep_budget.py` (o que se mede no projecto), `model/mep_budget_commands.py` (os comandos). As tabelas são duas categorias de
+`model/schedules.py`, na mesma página das outras: vão para folhas, agrupam-se por capítulo e podem ser copiadas como tabela do projecto.
+
+**No papel.** Só o que se lê numa folha: designação, unidade, quantidade, preços e custo, com os capítulos como títulos e «*» no que é estimado. Uma tabela mais alta do que a folha continua em colunas lado a
+lado (0.732). A casa medida abaixo cabe num A3, em três colunas. Se nem assim couber, uma folha **nova** toma o papel seguinte que a leve, até A0 (`sheets.paper_for`, para todas as tabelas); numa folha que
+já existe o papel é o que lá está, e muda-se em «Editar tipo…».
+
+**Medido.** Casa de dois pisos com todas as redes: 84 artigos, medidos em 0,4 a 1,1 s. Escrever um preço não mede outra vez: menos de 10 ms. A tabela só se mede quando alguém a abre.
+
+**Fica por prever, e é dito.** Interruptores diferenciais, terra, ramais das redes públicas, taxas e projectos.
+
+**Por fazer deste ponto.** Vida útil dos componentes; custo de energia; caudal de compras por fornecedor; subpreços por zona da obra.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1210,6 +1273,7 @@ reservatório vazio a flutuar; as placas «água não potável» e a chave amov�
 | Gerar águas pluviais (0.741) | `doc.mep.rain.generate` (com ensaio); `doc.mep.rain.gutter` nas Propriedades | **Testada (0.741)** |
 | Estado das águas pluviais (0.741) | `doc.mep.rain.state` (só leitura) | **Testada (0.741)** |
 | Aproveitar a água da chuva (0.743) | `doc.mep.rain.generate` (com ensaio); `doc.mep.rain.tank` nas Propriedades | **Testada (0.743)** |
+| Medições e orçamento das redes (0.744) | `doc.mep.budget` (só leitura); `doc.mep.budget.price`, `.rate` e `.prices` nas tabelas | **Testada (0.744)** |
 | O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
@@ -1235,6 +1299,7 @@ reservatório vazio a flutuar; as placas «água não potável» e a chave amov�
 | 12 | 0.741 (feito) | Águas pluviais: caleiras, bocais, ralos e tubos de queda até ao chão, pela água de cada beiral (§7-P) | §4, §23 |
 | 13 | 0.742 (feito) | Destino das águas pluviais: colectores enterrados, caixas e descarga (§7-Q) | §20, §21, §23 |
 | 14 | 0.743 (feito) | Aproveitamento da água da chuva para rega e lavagem: reservatório enterrado, torneiras e rede não potável (§7-R) | §14, §24 |
+| 15 | 0.744 (feito) | Medições e orçamento das redes, com os preços do arquitecto; custo das alternativas (§7-S) | §43, §44, §46, §50 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1245,15 +1310,18 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | ~~Gerar as redes pluviais: caleiras e tubos de queda~~ | §4, §23 | Feito na 0.741 (§7-P) |
 | ~~Destino das águas pluviais: caixas, colectores enterrados e descarga~~ | §23 | Feito na 0.742 (§7-Q) |
 | ~~Reservatório de aproveitamento da água da chuva e rede não potável~~ | §24 | Feito na 0.743 (§7-R). Sanitas e águas tratadas ficam de fora: pedem autorização |
-| Medições e orçamento das redes | §4, §46, §50 | Comprimentos, acessórios e peças no Centro MEP e nas comparações; o projecto não tem preços |
+| ~~Medições e orçamento das redes~~ | §4, §44, §46, §50 | Feito na 0.744 (§7-S). Os preços são do arquitecto |
 | Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
 | Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
 | Tubos de refrigerante, condutas, cabos dos painéis | §35, §37 | São ditos como pendentes |
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.743)
+## 10. Limitações conhecidas (0.744)
 
+- **Orçamento das redes:** as estimativas usam distâncias e larguras correntes, por confirmar. Os condutores contam 3 por circuito, sem os retornos dos interruptores. As passagens e os roços só contam onde o
+  tubo está mesmo desenhado dentro da parede. A vala conta à profundidade média de cada tubo, com paredes a direito. Não há preços de fornecedores nem actualização de preços no tempo. Numa folha que já existe, uma tabela que não
+  caiba passa do papel: muda-se o papel em «Editar tipo…».
 - **Água da chuva guardada:** um reservatório por edifício, sempre enterrado, só para rega e lavagem. O volume sai dos dias sem chuva, não de um balanço mensal: num clima com o verão seco, a chuva do
   inverno pode não chegar, e é dito. O filtro e a bomba não são desenhados.
 - **Colectores pluviais:** uma só saída por edifício e uma só queda (1 %). Não há canais à superfície, bombas nem dispositivos de infiltração. Um pátio interior fechado fica sem saída, e é dito. O terreno
@@ -1523,3 +1591,15 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A198 | Uma torneira por cada 40 m de parede, a 60 cm do chão | Duas mangueiras de 20 m; por confirmar |
 | A199 | A bomba fica dentro do reservatório; só se dizem o caudal e a altura | Pedido §17: escolher a bomba só com as curvas do fabricante |
 | A200 | Um reservatório apagado não volta sozinho; volta quando se indica outra vez o jardim | O que o arquitecto apaga fica apagado |
+| A201 | O programa não traz nenhum preço nem percentagem: são todos do arquitecto | Pedido: «não inventar características de produtos comerciais» |
+| A202 | As curvas, os tês e as reduções estão no preço do tubo, a não ser que tenham preço próprio | É como muitos orçamentos os contam; por confirmar |
+| A203 | O preço de um artigo é o mesmo em todos os capítulos | Um tubo Ø20 custa o mesmo na água fria e na quente |
+| A204 | Distâncias entre abraçadeiras: 1 · 1,5 · 2 m na água; 10 diâmetros nos esgotos | Correntes; por confirmar com o fabricante |
+| A205 | Vala com 20 cm de cada lado do tubo e 10 cm de areia por baixo e por cima; 30 cm à volta das caixas | Correntes; por confirmar |
+| A206 | 3 condutores por circuito, sem os retornos dos interruptores | Circuitos monofásicos; por confirmar com o electricista |
+| A207 | Isolamento em todo o tubo de água quente | Por confirmar |
+| A208 | Desperdício só no material do que se mede em metros | As peças contam-se à unidade |
+| A209 | A manutenção é uma vez por ano para tudo, fora do total da obra | Por confirmar com os fabricantes |
+| A210 | O que já existe, o que é para demolir, as outras opções e os electrodomésticos de cozinha não contam | Não se compram nesta obra, ou são mobiliário |
+| A211 | O custo não entra na recomendação das alternativas; só se compara se todos os tubos tiverem preço | Pedido §44: mais barata não é tecnicamente melhor |
+| A212 | A moeda é a do país do projecto: € ou CVE; noutro país, só o número | O programa não adivinha moedas |

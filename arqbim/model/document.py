@@ -1417,8 +1417,12 @@ class Document:
                 if view.kind == kind and view.ref == ref:
                     return index, k
 
+        paper = self._paper_for(kind, ref) if index is None else None
+
         def change(doc):
             i = self._new_sheet(doc) if index is None else index
+            if paper:
+                doc.sheets[i].paper = paper
             doc.sheets[i].views.append(Placed(kind, ref))
             k = len(doc.sheets[i].views) - 1
             for more in also:
@@ -1426,6 +1430,15 @@ class Document:
                     doc.sheets[i].views.append(Placed(*more))
             return i, k
         return self._views_command(_label("cmd.put_on_sheet"), change)
+
+    def _paper_for(self, kind, ref):
+        """(0.744) The paper of a new sheet for a table: a long one asks for more than the usual A3. None: the usual one."""
+        if kind != "schedule":
+            return None
+        from . import drawings
+        table = drawings.of_view(self, kind, ref, "")
+        extra = len(self.title_block.get(sheets_model.EXTRA_KEY) or ())
+        return sheets_model.paper_for(sheets_model.extent(table), extra_rows=extra) if table is not None else None
 
     def change_sheet(self, index, view=None, **changes):
         """Change a sheet (paper=…) or one of its views (view=k; scale=N or None, at=(x, y) mm or

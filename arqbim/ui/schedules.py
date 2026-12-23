@@ -20,6 +20,7 @@ bar (Unir, N, I, Alinhar, Bordas, Fundo, Inserir, ƒx), on the right button, and
 tabela). A category's list stays a list: «Formatar como folha de cálculo» makes it a table of the project's.
 """
 
+import os
 import re
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -43,6 +44,7 @@ ALIGN = {"left": QtCore.Qt.AlignmentFlag.AlignLeft, "center": QtCore.Qt.Alignmen
          "right": QtCore.Qt.AlignmentFlag.AlignRight}
 FUNCTIONS = (("sum", "SOMA"), ("avg", "MÉDIA"), ("count", "CONTAR.VAL"), ("max", "MÁXIMO"), ("min", "MÍNIMO"))
 CLEAR_AND_SELECT = QtCore.QItemSelectionModel.SelectionFlag.ClearAndSelect
+BUDGET = ("mep_quantities", "mep_budget")     # (0.744) the networks' measurements and their budget: the prices are typed in them
 CATEGORY_CHARS = 18                  # (0.476) the category's box this many letters wide, whatever its names
 
 
@@ -64,6 +66,16 @@ def _numeric_column(col):
 
 class CellDelegate(QtWidgets.QStyledItemDelegate):
     """(0.478) A grid cell: its borders drawn over it; edited, what is written in it (a formula as written)."""
+    entered = False                      # (0.744) the last cell was left with Enter: the next one under it is wanted
+
+    def createEditor(self, parent, option, index):
+        self.entered = False
+        return super().createEditor(parent, option, index)
+
+    def eventFilter(self, editor, event):
+        if event.type() == QtCore.QEvent.Type.KeyPress:
+            self.entered = event.key() in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter)
+        return super().eventFilter(editor, event)
 
     def paint(self, painter, option, index):
         super().paint(painter, option, index)
@@ -92,6 +104,21 @@ class CellDelegate(QtWidgets.QStyledItemDelegate):
             editor.setText(str(raw))
             return
         super().setEditorData(editor, index)
+
+
+class Cells(QtWidgets.QTableWidget):
+    """(0.744) The table's cells: with one chosen that can be written in, a letter is written in it — it is not a shortcut of the window's
+    («C» started a dimension, in another view)."""
+
+    def event(self, event):
+        if event.type() == QtCore.QEvent.Type.ShortcutOverride and event.text().strip() and event.text().isprintable():
+            held = event.modifiers() & (QtCore.Qt.KeyboardModifier.ControlModifier | QtCore.Qt.KeyboardModifier.AltModifier
+                                        | QtCore.Qt.KeyboardModifier.MetaModifier)
+            item = self.currentItem()
+            if not held and item is not None and item.flags() & QtCore.Qt.ItemFlag.ItemIsEditable:
+                event.accept()
+                return True
+        return super().event(event)
 
 
 class SchedulesPanel(QtWidgets.QWidget):
@@ -151,7 +178,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         cells.addWidget(self.formula, 1)
         layout.addWidget(self.cell_bar)
         self.cell_bar.hide()
-        self.table = QtWidgets.QTableWidget()
+        self.table = Cells()
         self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.DoubleClicked
                                    | QtWidgets.QAbstractItemView.EditTrigger.EditKeyPressed
@@ -196,6 +223,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         self.act_export = act(t("sched.export_short"), lambda _on=False: self._export(), t("sched.export_tip"))
         self.act_delete = act(t("sched.delete"), lambda _on=False: self._delete_schedule())
         # (0.478) the cells' tools (a table of the project's), as spreadsheets' ribbon
+        self.act_prices = act(t("mep.bq.bring"), lambda _on=False: self.bring_prices(), t("mep.bq.bring_tip"))       # (0.744)
         self.act_make_own = act(t("grid.make_own"), lambda _on=False: self.make_own(), t("grid.make_own_tip"))
         self.act_merge = act(t("grid.merge"), lambda _on=False: self.merge_cells(), t("grid.merge_tip"))
         self.act_bold = act(t("grid.bold"), lambda _on=False: self.toggle("b"), t("grid.bold_tip"))
@@ -228,9 +256,13 @@ class SchedulesPanel(QtWidgets.QWidget):
         self.act_fx = self._menu_action(t("grid.functions"), self.fx_menu, t("grid.functions_tip"))
 
         self.doc = None
+        self.ref_shown = None        # (0.744) the table it was last filled with
         self._stale = True
         self._filling = False
         self._shown = set()          # element ids in the table
+        self._ids = {}               # (0.744) a line that is several elements: its own id -> theirs
+        self._counted = True         # (0.744) the categories' counts are to be brought up to date with it
+        self._down = False           # (0.744) …the cell under the one being written is to be chosen after it
         self._columns = ()
         self._in_grid = None         # (0.478) a table of the project's shown as a spreadsheet
         self._grid = self._geom = self._layout = None
@@ -324,8 +356,11 @@ class SchedulesPanel(QtWidgets.QWidget):
         own = self._own()
         items = [("title", t("sched.bar_title", name=self.title_of(self.ref())))]
         items += [("action", self.act_properties)]
+        if self._category_shown() in BUDGET:                # (0.744)
+            items += [("action", self.act_prices)]
         if own is None:
-            items += [("action", self.act_grouped), ("action", self.act_make_own)]
+            items += [("action", self.act_grouped)] if self.ref() != "mep_budget" else []
+            items += [("action", self.act_make_own)]
         else:
             items += [("separator",)] + [("action", a) for a in (
                 self.act_merge, self.act_bold, self.act_italic, self.act_align, self.act_borders, self.act_fill,
@@ -349,23 +384,37 @@ class SchedulesPanel(QtWidgets.QWidget):
     def highlight(self):
         """Realçar no modelo: the elements of the rows chosen (all of them, none chosen) chosen in the model."""
         rows = sorted({i.row() for i in self.table.selectedIndexes()}) or range(self.table.rowCount())
-        ids = [self.table.item(r, 0).data(GUID) for r in rows if self.table.item(r, 0) is not None]
-        ids = list(dict.fromkeys(i for i in ids if i is not None))
+        ids = self._elements(self.table.item(r, 0).data(GUID) for r in rows if self.table.item(r, 0) is not None)
         if ids and self.on_highlight is not None:
             self._later(self.on_highlight, ids)
         return ids
+
+    def _elements(self, ids):
+        """The elements of these lines: a line's own, or those it was measured on (0.744)."""
+        return list(dict.fromkeys(g for i in ids if i is not None for g in self._ids.get(i, (i,))))
+
+    def _keep_ids(self, lines):
+        self._ids = {line["guid"]: tuple(line["guids"]) for line in lines if "guids" in line}
+        self._shown = set(self._elements(line.get("guid") for line in lines))
+
+    def _category_shown(self):
+        """The category of what is shown: its own, or that of the project's table."""
+        own = self._own()
+        return own.category if own is not None else self.category.currentData()
 
     # ------------------------------------------------------------ content
 
     def wants(self, changed, removed):
         """Does a document change concern what is shown? (out of view: brought up to date later)"""
+        # (0.744: nothing of the model in it, a price or a setting: no table has more lines or fewer)
+        self._counted = self._stale or changed is None or bool(changed) or bool(removed)
         if self.isHidden():
             self._stale = True
             return False
         return changed is None or self._stale or bool(removed) or any(i in self._shown for i in changed) \
             or any(self.doc.get(i) is not None and self.doc.get(i).is_bim for i in changed) \
             or VIEWS_CHANGED in changed \
-            or self.category.currentData() in schedules.READ_FROM_SETTINGS     # (0.131; 0.633: a setting changed)
+            or self._category_shown() in schedules.READ_FROM_SETTINGS     # (0.131; 0.633: a setting changed)
 
     def mark_stale(self):
         self._stale = True
@@ -387,7 +436,7 @@ class SchedulesPanel(QtWidgets.QWidget):
             self.category.setCurrentIndex(max(0, self.category.findData(current)))
         counts = schedules.counts(self.doc)
         for k, cat in enumerate(schedules.ORDER):
-            self.category.setItemText(k, "{} ({})".format(t("sched.cat." + cat), counts[cat]))
+            self.category.setItemText(k, schedules.counted_name(t("sched.cat." + cat), counts[cat]))
         for k, d in enumerate(defs):
             self.category.setItemText(len(schedules.ORDER) + k, t("sched.own", name=d.name))
         self.category.view().setMinimumWidth(self.category.view().sizeHintForColumn(0) + 24)   # (the open list whole)
@@ -415,29 +464,40 @@ class SchedulesPanel(QtWidgets.QWidget):
         if not on:
             self._grid = self._geom = self._layout = None
 
+    def _by_group(self):
+        """Whether the table shown has a line a type (a storey, a chapter), not a line an element."""
+        return self.grouped.isChecked() and self.ref() != "mep_budget"
+
     def refresh(self):
         if self.doc is None:
             return
         self._stale = False
-        self._sync_categories()
+        if self._counted:
+            self._sync_categories()
+        self._counted = True
+        self._finish_cell()
+        place = self._place()
         self.heading.setText("<{}>".format(self.title_of(self.ref())))      # (0.477, as in professional BIM programs)
         own = self._own()
         self._grid_mode(own is not None)
-        self.grouped.setVisible(own is None)
+        self.grouped.setVisible(own is None and self.ref() != "mep_budget")          # (0.744: a line a chapter already)
         self.edit_def.setEnabled(own is not None)
         self.delete_def.setEnabled(own is not None)
         if own is not None:
             self._refresh_own(own)
+            self._put_back(place)
             return
         key = self.category.currentData()
         rooms = key in schedules.ROOMS                      # (0.125: grouped by storey, not by type)
-        self.grouped.setText(t("sched.by_storey" if rooms else "sched.by_type"))
+        budget = key in BUDGET                              # (0.744: …the budget by chapter)
+        self.grouped.setText(t("sched.by_storey" if rooms else "mep.bq.by_chapter" if budget else "sched.by_type"))
+        self.act_grouped.setText(self.grouped.text())
         lines = schedules.rows(self.doc, key)
         total = schedules.totals(lines, key)
         self._filling = True
         self.table.clear()
         self.table.clearSpans()
-        if self.grouped.isChecked():
+        if self._by_group():
             groups = schedules.by_type(lines, key)
             self._columns = ("type", "count") + tuple(c for c in schedules.CATEGORIES[key][1] if c in schedules.SUMMED)
             self.table.setColumnCount(len(self._columns))
@@ -445,7 +505,6 @@ class SchedulesPanel(QtWidgets.QWidget):
             for r, g in enumerate(groups):
                 for c, col in enumerate(self._columns):
                     self._cell(r, c, col, g.get(col), None, None)
-            self._shown = {line["guid"] for line in lines}
         else:
             self._columns = schedules.CATEGORIES[key][1]
             self.table.setColumnCount(len(self._columns))
@@ -453,10 +512,12 @@ class SchedulesPanel(QtWidgets.QWidget):
             for r, line in enumerate(lines):
                 for c, col in enumerate(self._columns):
                     self._cell(r, c, col, line.get(col), line["guid"], schedules.editable(key, col, line))
-            self._shown = {line["guid"] for line in lines}
+        self._keep_ids(lines)
         labels = [t("sched.col." + c) for c in self._columns]
-        if rooms and self.grouped.isChecked():
+        if rooms and self._by_group():
             labels[0] = t("sched.col.storey")
+        if budget and self._by_group():
+            labels[0] = t("sched.col.chapter_name")
         self.table.setHorizontalHeaderLabels(labels)
         self.table.resizeColumnsToContents()
         self._filling = False
@@ -469,12 +530,66 @@ class SchedulesPanel(QtWidgets.QWidget):
         if circuits and total.get("power") is not None:            # (0.144) the installed power, its current
             parts.append("{}: {}   ({})".format(t("sched.col.power"), schedules.text_of("power", total["power"]),
                                                 schedules.text_of("current", total["power"] / 230.0, decimal_sep())))
+        if budget:                                                 # (0.744) what it comes to, and what is missing in it
+            from ..model import mep_budget
+            parts = [mep_budget.foot(self.doc) or t("mep.bq.foot_none")]
         self.totals.setText("   ".join(parts))
-        if self.grouped.isChecked():
+        self._put_back(place)
+        if self._by_group():
             groups = schedules.by_type(lines, key)
             self._export_rows = [[g.get(c) for c in self._columns] for g in groups]
         else:
             self._export_rows = [[line.get(c) for c in self._columns] for line in lines]
+
+    def _finish_cell(self):
+        """(0.744) A cell left with Enter is written a moment after the key: the table made again in between, it is written first (what was
+        typed in it was left there, open and not kept)."""
+        delegate, editor = self.table.itemDelegate(), self.table.indexWidget(self.table.currentIndex())
+        if editor is not None and getattr(delegate, "entered", False) and not self._filling:
+            delegate.commitData.emit(editor)
+            delegate.closeEditor.emit(editor, QtWidgets.QAbstractItemDelegate.EndEditHint.NoHint)
+
+    def _place(self):
+        """(0.744) Where one is in the table, to be there still when it is made again: (the table, the line's id, the column, how far it is
+        scrolled, what is being typed in the cell — (its text, whether all of it is marked) — or None)."""
+        r, c = self.table.currentRow(), self.table.currentColumn()
+        item = self.table.item(r, c) if r >= 0 and c >= 0 else None
+        if item is None or item.data(GUID) is None or c >= len(self._columns):
+            self._down = False
+            return None
+        typed = None
+        editor = self.table.indexWidget(self.table.currentIndex())
+        if isinstance(editor, QtWidgets.QLineEdit):
+            typed = editor.text(), editor.hasSelectedText()
+        return self.ref_shown, item.data(GUID), self._columns[c], self.table.verticalScrollBar().value(), typed
+
+    def _put_back(self, place):
+        """(0.744) The table made again: the same cell chosen — the one under it, a price written with Enter —, as far down as it was."""
+        same, down, self._down = self.ref_shown == self.ref(), self._down, False
+        self.ref_shown = self.ref()
+        if self._in_grid and not down and (place is None or place[4] is None):
+            return                                         # (its own cells are chosen again already)
+        if place is None or not same or place[2] not in self._columns or (self._by_group() and not self._in_grid):
+            return
+        c = self._columns.index(place[2])
+        r = next((r for r in range(self.table.rowCount()) if self.table.item(r, c) is not None and self.table.item(r, c).data(GUID) == place[1]), None)
+        if r is None:
+            return
+        if down:
+            under = self.table.item(r + 1, c)
+            r += under is not None and under.data(ACTION) is not None
+        filling, self._filling = self._filling, True
+        self.table.setCurrentCell(r, c)
+        self.table.verticalScrollBar().setValue(place[3])
+        self.table.scrollToItem(self.table.item(r, c))
+        if place[4] is not None and self.table.item(r, c).data(ACTION) is not None:
+            self.table.editItem(self.table.item(r, c))
+            editor = self.table.indexWidget(self.table.currentIndex())
+            if isinstance(editor, QtWidgets.QLineEdit):
+                editor.setText(place[4][0])
+                if place[4][1]:
+                    editor.selectAll()
+        self._filling = filling
 
     def _label(self, own, col):
         """A column's heading: a formula's name, else the column's."""
@@ -528,10 +643,11 @@ class SchedulesPanel(QtWidgets.QWidget):
                 if top <= bottom and left <= right:
                     self.table.setRangeSelected(QtWidgets.QTableWidgetSelectionRange(top, left, bottom, right), True)
         self._filling = False
-        self._shown = {line.get("guid") for line in lines if line.get("guid")}
+        self._keep_ids([line for line in lines if line.get("guid")])
         self._export_rows = [[line.get(c) for c in columns] for line in lines]
         self._show_cell(self.table.currentRow(), self.table.currentColumn())
         parts = [t("sched.count_rooms" if own.category in schedules.ROOMS else "sched.count", n=len(lines))]
+        self.act_grouped.setText(self.grouped.text())
         self.totals.setText("   ".join(parts))
 
     def _look(self, item, cell, col):
@@ -673,8 +789,8 @@ class SchedulesPanel(QtWidgets.QWidget):
         if self._filling or not self.isVisible():
             return
         ids = set(ids)
-        current = {i.data(GUID) for i in self.table.selectedItems()} - {None}
-        if current == ids:
+        current = set(self._elements(i.data(GUID) for i in self.table.selectedItems()))
+        if current == ids or (self._ids and ids and ids <= current):       # (0.744: a line's elements, those the view shows)
             return
         self.table.blockSignals(True)
         self.table.clearSelection()
@@ -682,7 +798,7 @@ class SchedulesPanel(QtWidgets.QWidget):
         first = None
         for r in range(self.table.rowCount()):
             item = self.table.item(r, 0)
-            if item is not None and item.data(GUID) is not None and item.data(GUID) in ids:
+            if item is not None and item.data(GUID) is not None and not ids.isdisjoint(self._ids.get(item.data(GUID), (item.data(GUID),))):
                 self.table.selectionModel().select(self.table.model().index(r, 0), mode)
                 first = item if first is None else first
         if first is not None and len(ids) == 1:
@@ -1079,6 +1195,9 @@ class SchedulesPanel(QtWidgets.QWidget):
         if action is None or guid is None:
             return
         text = item.text().strip()
+        if action.startswith("mep_"):                         # (0.744) a price, a percentage of the networks' budget
+            self._price_written(action, guid, text)
+            return
         words = action.split(":")[0] in schedules.TEXT_ACTIONS        # (a name, a room's number or finishes)
         if action in ("circuit_breaker", "circuit_section"):          # (0.144) "16", "16 A", "2,5 mm²": the number
             found = re.search(r"\d+(?:[.,]\d+)?", text)
@@ -1092,17 +1211,68 @@ class SchedulesPanel(QtWidgets.QWidget):
             action = tuple(action.split(":", 1))
         self._later(self.on_edit, action, guid, value)
 
-    def _selected(self):
-        if self._filling or (self.grouped.isChecked() and not self._in_grid):
+    def _price_written(self, action, guid, text):
+        """(0.744) What was typed for an article's price (action "mep_price:<material | labour>"), or for a percentage ("mep_rate"): kept with
+        the project — or, no number, said and shown as it was. With Enter, the next article's is chosen."""
+        from ..model import mep_budget_commands as budget
+        from ..model.commands import CommandError
+        delegate = self.table.itemDelegate()
+        down, delegate.entered = delegate.entered, False
+        if action == "mep_rate":
+            self._later(self._run, "doc.mep.budget.rate", {"element": guid, "percent": text})
             return
-        ids = list(dict.fromkeys(i.data(GUID) for i in self.table.selectedItems() if i.data(GUID) is not None))
+        try:
+            budget.price_of(text)
+        except CommandError as exc:
+            self._say(str(exc))
+            self._later(self.refresh)
+            return
+        self._down = down
+        self._later(self._run, "doc.mep.budget.price", {"element": guid, "part": action.split(":")[1], "price": text})
+
+    def _run(self, command, params, told=False):
+        """(0.744) A command of the registry on the project shown. Refused: it says why; done, only when `told` (a price typed is seen in the
+        table, the sum under it). Nothing changed, or refused: as it was."""
+        from ..model import commands
+        done = commands.run(self.doc, command, params)
+        if told or not done.ok:
+            self._say(done.data.get("words", "").lstrip(": ") if done.ok else done.message, not done.ok)
+        if not done.ok or not done.data.get("settled"):
+            self.refresh()
+        return done
+
+    def bring_prices(self, path=None):
+        """(0.744) Trazer preços…: those of a table exported from here, filled in, or of another project's. One undo step."""
+        from ..model import mep_budget
+        if path is None:
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, t("mep.bq.bring"), "", t("mep.bq.files"))
+        if not path or self.doc is None:
+            return None
+        name = os.path.basename(path)
+        try:
+            prices, twice, wrong = mep_budget.prices_of_file(path)
+        except mep_budget.NoPrices:
+            self._say(t("mep.bq.err.file", name=name))
+            return None
+        except (OSError, ImportError):
+            self._say(t("mep.bq.err.open", name=name))
+            return None
+        if not prices:
+            self._say(t("mep.bq.err.empty", name=name))
+            return None
+        return self._run("doc.mep.budget.prices", {"prices": prices, "twice": twice, "wrong": [code for code, _raw in wrong]}, told=True)
+
+    def _selected(self):
+        if self._filling or (self._by_group() and not self._in_grid):
+            return
+        ids = self._elements(i.data(GUID) for i in self.table.selectedItems())
         if self._in_grid and not ids:
             return                                  # (0.478: a title, a note… chosen — the model's choice kept)
         self._later(self.on_select, ids)
 
     def _double_clicked(self, item):
         if item.data(ACTION) is None and item.data(GUID) is not None:
-            self._later(self.on_frame, [item.data(GUID)])
+            self._later(self.on_frame, self._elements([item.data(GUID)]))
 
     def _export(self):
         """The table as shown (its values as numbers, for spreadsheets); (0.478) a table of the project's with its grid (its

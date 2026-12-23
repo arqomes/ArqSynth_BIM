@@ -144,6 +144,7 @@ class TableDrawing:
     totals: str = ""
     cells: list = None          # (0.478) a table of the project's as its grid: rows of {"text", "zone", "b", "i", "a",
     spans: list = ()            # "f", "bd", "bw", "num"}; its merged blocks (row, col, rows, cols)
+    chapters: bool = False      # (0.744) a row with nothing but its first cell is a title: in bold
 
     def widths(self):
         """Each column's width in mm: its longest text, and a little room ((0.478) a merged cell's left out)."""
@@ -181,6 +182,9 @@ def schedule_drawing(doc, ref, title):
         from . import link_tables
         made = link_tables.sheet_table(doc, ref, decimal_sep())
         return TableDrawing(made[0] or title, list(made[1]), made[2], made[3]) if made is not None else None
+    if ref == "mep_quantities":                # (0.744) the networks' measurements: only what is read on paper
+        from . import mep_budget
+        return TableDrawing(title, *mep_budget.paper_table(doc), chapters=True)
     found = schedules_model.table_of(doc, ref, lambda c: t("sched.col." + c), decimal_sep())
     if found is None:
         return None

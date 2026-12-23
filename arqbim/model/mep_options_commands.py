@@ -13,6 +13,7 @@ from ..i18n import t
 from . import mep_options as mo
 from . import mep_water as mw
 from .commands import CommandError, command
+from .mep_budget import written
 from .mep_commands import CLEAR, KEEP, _n, _system
 
 WHAT = {"type": "string", "enum": list(mw.WHAT), "default": "all"}
@@ -88,6 +89,8 @@ def numbers(made):
         out.append(t("mep.opt.wait", s=_n(made.wait, 0)))
     if made.unjoined:
         out.append(t("mep.opt.unjoined", n=made.unjoined))
+    if made.cost is not None:
+        out.append(t("mep.opt.cost", v=written(made.cost, made.coin)))
     return out
 
 
@@ -108,9 +111,11 @@ def checks(made):
 
 def merits(one):
     """(its advantages, its drawbacks) in words."""
+    def value(code, v):
+        return written(v, one.made.coin) if code == "cost" else _n(v, DIGITS.get(code, 0))
+
     def said(sign, rows):
-        return [t("mep.opt.{}.{}".format(sign, code), v=_n(v, DIGITS.get(code, 0)), o=_n(o, DIGITS.get(code, 0)))
-                for code, v, o in rows]
+        return [t("mep.opt.{}.{}".format(sign, code), v=value(code, v), o=value(code, o)) for code, v, o in rows]
     return said("pro", one.pros), said("con", one.cons)
 
 
@@ -167,8 +172,21 @@ def notes(found, what="all"):
     if getattr(found, "stay", 0):
         out.append(t("mep.opt.stay", n=found.stay))
     out.append(t("mep.opt.fixed" if "drains" in mw.WHAT[what] else "mep.opt.fixed_water"))
-    out.append(t("mep.opt.unknown"))
+    if getattr(found, "costed", False):                 # (0.744)
+        out += [t("mep.opt.unknown_costed"), t("mep.opt.cost_note")]
+        if found.unpriced:
+            out.append(t("mep.opt.cost_left", what=_named(found.unpriced)))
+    elif getattr(found, "unpriced", None):
+        out += [t("mep.opt.unknown_costed"), t("mep.opt.cost_missing", what=_named(found.unpriced))]
+    else:
+        out.append(t("mep.opt.unknown"))
     return out
+
+
+def _named(lines):
+    names = list(dict.fromkeys(x.words for x in lines))
+    said = ", ".join(names[:OTHERS_MOST])
+    return t("mep.opt.and_more", what=said, n=len(names) - OTHERS_MOST) if len(names) > OTHERS_MOST else said
 
 
 def kept_line(row, explored=None):
@@ -186,7 +204,7 @@ def kept_line(row, explored=None):
 def _measured(made):
     return {"pipe": round(made.pipe, 1), "joints": made.pieces, "conflicts": made.conflicts,
             "needed_kpa": None if made.needed is None else round(made.needed, 1),
-            "wait_s": None if made.wait is None else round(made.wait, 1)}
+            "wait_s": None if made.wait is None else round(made.wait, 1), **({} if made.cost is None else {"cost": made.cost})}
 
 
 def _row(one):
@@ -235,7 +253,8 @@ def _alternatives(doc, p, context):
     sized in a trial: its pipes by system and diameter, bends and tees, stacks, walls and slabs gone through, conflicts,
     the pressure it needs, the wait for hot water, its checks done and pending, its advantages and drawbacks against the
     others; and the one recommended (by the project's profile, else the balanced one) and why. The networks there are now
-    are measured too. The cost, the energy and the durability are told as not judged: the project has no data for them.
+    are measured too. The energy and the durability are told as not judged: the project has no data for them; so is the cost, unless the
+    architect gave the pipes' prices (doc.mep.budget.price): it is then compared, and never what one is recommended for.
 
     wants: [pipe, easy to build, away from bedrooms and living rooms, hot water soon], 0 to 10 each: the architect's own
     priorities, one alternative more. water_side, sewer_side: where the water comes in and the drains leave, for this
@@ -249,7 +268,7 @@ def _alternatives(doc, p, context):
                 t("mep.data.water_nothing"), "lines": []}
     return {"alternatives": [_row(a) for a in found.cards], "recommended": found.by,
             "studied": found.explored.laid, "efficient": sum(c.efficient for c in found.explored.standing),
-            "not_judged": list(op.UNKNOWN), "kept": mo.kept(doc),
+            "not_judged": [x for x in op.UNKNOWN if x != "cost" or not found.costed], "kept": mo.kept(doc),
             "words": t("mep.data.alternatives", n=len(found.alternatives), laid=found.explored.laid),
             "lines": text(found, what, mo.kept(doc))}
 

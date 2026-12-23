@@ -15,7 +15,8 @@ import weakref
 from dataclasses import dataclass, field
 
 import numpy as np
-from shapely.geometry import MultiPoint, Point, Polygon
+import shapely
+from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
 from ..core.appliances import HEATERS
@@ -239,7 +240,7 @@ def _hull(o):
     if type(o.mesh) is TriMesh and o.mesh in _HULLS:
         return _HULLS[o.mesh]
     verts = np.asarray(o.mesh.verts, dtype=float)
-    hull = MultiPoint([(float(x), float(y)) for x, y in verts[:, :2]]).convex_hull if len(verts) >= 3 else None
+    hull = shapely.convex_hull(shapely.multipoints(verts[:, :2])) if len(verts) >= 3 else None      # (0.744: all its points at once)
     hull = hull if hull is not None and hull.geom_type == "Polygon" else None
     if type(o.mesh) is TriMesh:
         _HULLS[o.mesh] = hull

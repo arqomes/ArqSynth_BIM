@@ -4,7 +4,8 @@ aside before anything is ranked, and — of the others — the one each profile 
 
 A profile is only what a thing is worth against a metre of pipe (WEIGHTS): a bend, a hole in a wall, a metre over a
 bedroom. It never makes a load-bearing wall, a beam or a fall cheaper, and it hides nothing: what cannot be measured here
-(UNKNOWN: the cost, the energy, how long a pipe lasts, what is for sale nearby) is told as not judged, never marked."""
+(UNKNOWN: the cost, the energy, how long a pipe lasts, what is for sale nearby) is told as not judged, never marked. (0.744: the cost is
+compared once the architect gave the pipes' prices — beside the profiles, not in them.)"""
 
 import itertools
 import math

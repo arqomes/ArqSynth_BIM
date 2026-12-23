@@ -1495,6 +1495,15 @@ _FLOWS = (
       "calculation tables. The drawings always come from the model: change a fixture or a diameter and the sheets change by "
       "themselves. Running it again only adds what is missing. They are the drawings of a conceptual proposal, and each says so."),
      "mep", dict(_MEP_SHEETS), [("folhas", "doc.mep.sheets", {k: {"$input": k} for k in _MEP_SHEETS})]),
+    # (0.744) what they take and what it costs
+    ("orcamento_redes", ("Medições e orçamento das redes", "The networks' measurements and budget"),
+     ("Mede no modelo os tubos, condutas, registos, equipamentos, tomadas e luminárias de todas as redes, e estima a partir daí os suportes, os fios, "
+      "o isolamento, as valas, as passagens, os ensaios e a manutenção. O custo sai dos preços que escrever em Tabelas ▸ «Redes: medições e "
+      "orçamento»: o programa não traz nenhum, e diz quantos faltam. Não muda nada no projeto.",
+      "Measures on the model the pipes, ducts, valves, equipment, outlets and lights of every network, and estimates from them the supports, wires, "
+      "insulation, trenches, holes, tests and maintenance. The cost comes from the prices you write in Tables ▸ «Networks: measurements and "
+      "budget»: the program brings none, and says how many are missing. It changes nothing in the project."),
+     "mep", {}, [("orcamento", "doc.mep.budget", {})]),
     ("aspeto_redes", ("Aspeto das redes no papel", "How the networks are drawn"),
      ("Escolha se os desenhos das redes saem a cores ou só a preto, a espessura das linhas e, para uma rede de cada vez, a cor, o tipo de "
       "linha e as letras das prumadas. Fica guardado no projeto e as folhas seguem-no logo. O que não disser fica como está.",

@@ -87,6 +87,11 @@ CATEGORIES = {
     # (0.739) the networks' pieces: a line a bend, tee or reducer of each size; a line a valve, a cleanout
     "pipe_fittings": ((), ("system_name", "piece", "dn", "joint_name", "count")),
     "pipe_pieces": ((), ("name", "piece", "system_name", "storey", "dn", "closes_names")),
+    # (0.744) the networks' measurements: a line an article of a chapter (its quantity, where it is from, the architect's prices, its cost);
+    # and their budget: a line a chapter, what is added to them, the total
+    "mep_quantities": ((), ("chapter_name", "article", "designation", "unit_name", "quantity", "price_material", "price_labour", "line_cost",
+                            "yearly_cost", "basis")),
+    "mep_budget": ((), ("designation", "percent", "sum_material", "sum_labour", "sum_cost", "unpriced")),
     # (0.627) the thermal sheet: the envelope's elements with their areas and U's
     "thermal": ((), ("name", "element", "type", "envelope", "area", "facing", "u", "u_max", "protection", "gt", "fo", "gt_value", "gt_max",
                     "status")),                                               # (0.639: the solar factor)
@@ -97,18 +102,19 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "pipe_fittings", "pipe_pieces", "thermal", "sound", "fire_equipment", "keynotes", "phases", "rcd",
+         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "pipe_fittings", "pipe_pieces", "mep_quantities", "mep_budget", "thermal", "sound", "fire_equipment", "keynotes", "phases", "rcd",
          "options", "other")
 ROOMS = ("rooms", "finishes")
 # (0.633) the tables read from the rooms and the Verifier's settings (a zone, a region, a pressure), not only from the
 # elements listed: brought up to date at any change of the document
 READ_FROM_SETTINGS = ("thermal", "sound", "rain", "water_pressure", "hot_water",        # (0.638: its dwelling)
-                      "fire_equipment")                                                 # (0.641: the rooms outside them)
+                      "fire_equipment",                                                 # (0.641: the rooms outside them)
+                      "mep_quantities", "mep_budget")                                   # (0.744: the prices)
 EDGES = ("eaves", "ridges", "hips", "valleys", "gables", "tops")         # (0.265) a roof's edges, by kind
 NUMBERS = {"length", "height", "thickness", "width", "area", "volume", "perimeter", "projected", "cut_length", *EDGES}
 SUMMED = {"length", "area", "volume", "power", "conduit", "metres", "projected", "pieces", "tiles", "cut", "caps",
           "panels", "holes",                                                                   # (0.544)
-          "weight", "paint", "tonnes", *EDGES}
+          "weight", "paint", "tonnes", "line_cost", "yearly_cost", *EDGES}
 UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "section": "{:g} mm²",   # (0.144)
          "conduit": "{:.2f} m", "metres": "{:.2f} m",                                        # (its conduits, 0.146)
          "weight": "{:.0f} kg",                                                              # (tiles, 0.279)
@@ -128,6 +134,8 @@ UNITS = {"power": "{:.0f} W", "current": "{:.2f} A", "breaker": "{:.0f} A", "sec
          "head_loss_m": "{:.2f} m", "rise_m": "{:.2f} m", "pressure": "{:.0f} kPa",          # (0.633)
          "daily_l": "{:.0f} l/dia", "energy_kwh": "{:.0f} kWh/ano", "run_m": "{:.1f} m", "volume_l": "{:.1f} l",
          "wait_s": "{:.0f} s",                                                               # (0.638)
+         "quantity": "{:.2f}", "price_material": "{:.2f}", "price_labour": "{:.2f}", "line_cost": "{:.2f}", "yearly_cost": "{:.2f}",
+         "percent": "{:g} %", "sum_material": "{:.2f}", "sum_labour": "{:.2f}", "sum_cost": "{:.2f}", "unpriced": "{:.0f}",      # (0.744)
          "qa_min": "{:.0f} l/min", "qc_min": "{:.0f} l/min", "slope_pct": "{:.1f} %", "fill": "{:.0f} %"}   # (0.637)
 COUNTS = ("count", "points", "pieces", "tiles", "cut", "caps", "panels", "holes")
 # column -> (Properties panel action, element kinds it applies to) for the cells one can edit
@@ -138,6 +146,7 @@ ROOM_EDITABLE = {"number": "room_number", "name": "room_name", "floor": "room_fi
                  "walls": "room_finish:WallCovering", "ceiling": "room_finish:CeilingCovering"}
 TEXT_ACTIONS = ("name", "room_name", "room_number", "room_finish", "circuit_name")   # (typed as text, not a length)
 # a circuit's cells (0.144): its name, its breaker (A), its cable's section (mm²)
+PRICES = {"price_material": "mep_price:material", "price_labour": "mep_price:labour"}       # (0.744) the networks' articles': as they are typed
 CIRCUIT_EDITABLE = {"name": "circuit_name", "breaker": "circuit_breaker", "section": "circuit_section"}
 
 
@@ -206,6 +215,13 @@ def module_rows(doc):
     return out
 
 
+def budget_counts(doc):
+    """(0.744) {the networks' measurements, their budget's summary: how many lines}; None: not measured yet — never only to be counted."""
+    from . import mep_budget
+    n = mep_budget.count(doc)
+    return {"mep_quantities": n, "mep_budget": len(mep_budget.summary_rows(doc)) if n else n}
+
+
 def counts(doc):
     """{category: number of elements} (for the category list)."""
     out = dict.fromkeys(ORDER, 0)
@@ -252,7 +268,13 @@ def counts(doc):
     from . import mep_pieces                           # (0.739)
     out["pipe_fittings"] = len(mep_pieces.fitting_rows(doc))
     out["pipe_pieces"] = len(mep_pieces.piece_rows(doc))
+    out.update(budget_counts(doc))                     # (0.744)
     return out
+
+
+def counted_name(name, n):
+    """(0.744) A table's name with how many lines it has; its name alone when that is not known (None)."""
+    return "{} ({})".format(name, n) if n is not None else name
 
 
 def keynote_rows(doc):
@@ -674,6 +696,9 @@ def rows(doc, category, all_options=False):
     if category in ("pipe_fittings", "pipe_pieces"):   # (0.739)
         from . import mep_pieces
         return mep_pieces.fitting_rows(doc) if category == "pipe_fittings" else mep_pieces.piece_rows(doc)
+    if category in ("mep_quantities", "mep_budget"):   # (0.744)
+        from . import mep_budget
+        return mep_budget.rows(doc) if category == "mep_quantities" else mep_budget.summary_rows(doc)
     if category == "rain":                             # (0.631)
         from . import rain_calc
         return rain_calc.rows(doc)
@@ -739,6 +764,10 @@ def editable(category, column, row):
         return ROOM_EDITABLE.get(column)
     if category == "circuits":
         return CIRCUIT_EDITABLE.get(column)
+    if category == "mep_quantities":                   # (0.744)
+        return PRICES.get(column)
+    if category == "mep_budget":
+        return "mep_rate" if column == "percent" and row.get("percent") is not None else None
     action, kinds = COLUMN_HEIGHT if (category == "columns" and column == "height") else \
         EDITABLE.get(column, (None, None))
     if action is None or (kinds is not None and row.get("kind") not in kinds):
@@ -756,6 +785,8 @@ def by_type(rows_, category):
         for c in columns:
             if r.get(c) is not None:
                 g[c] = (g[c] or 0.0) + r[c]
+    if category == "mep_quantities":                   # (0.744: the chapters in the budget's order)
+        return list(groups.values())
     return sorted(groups.values(), key=lambda g: _natural(g["type"]))
 
 
@@ -1029,8 +1060,10 @@ def text_of(column, value, decimal=","):
         return ""
     if column.startswith("formula:"):
         return "{:.2f}".format(value).replace(".", decimal)
-    if column in COUNTS:
+    if column in COUNTS or column == "quantity" and isinstance(value, int):     # (0.744: pieces are whole, metres are not)
         return str(value)
+    if column in PRICES and round(value, 2) != round(value, 3):             # (0.744: 0,125 a metre is not 0,13)
+        return "{:.3f}".format(value).replace(".", decimal)
     if column in UNITS and isinstance(value, (int, float)):                 # (a circuit's: W, A, mm², 0.144)
         return UNITS[column].format(value).replace(".", decimal)
     if column in NUMBERS and isinstance(value, (int, float)):

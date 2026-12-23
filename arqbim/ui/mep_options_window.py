@@ -17,6 +17,7 @@ from ..ifc.systems import SYSTEMS
 from ..model import commands
 from ..model import mep_options as mo
 from ..model import mep_options_commands as words
+from ..model.mep_budget import written
 from ..model.mep_commands import _n, _system
 from . import theme
 
@@ -29,6 +30,7 @@ VIEW = (math.radians(-60.0), math.radians(28.0))        # where the drawings are
 ROWS = (
     ("pipe", lambda a: a.made.pipe, 1),
     ("joints", lambda a: a.made.pieces, 0),
+    ("cost", lambda a: a.made.cost, 2),          # (0.744: only when the pipes have their prices)
     ("stacks", lambda a: a.made.stacks, 0),
     ("walls", lambda a: a.made.clashes.get("partition", 0) + a.made.clashes.get("bearing_wall", 0), 0),
     ("slabs", lambda a: a.made.clashes.get("slab_passage", 0), 0),
@@ -232,7 +234,7 @@ class CompareNetworks(QtWidgets.QDialog):
                     continue
                 v = value(one)
                 good = best.get(name) is not None and v is not None and round(v, digits) == best[name]
-                values[name] = _label("—" if v is None else t("mep.opt.ui.unit." + name, v=_n(v, digits)), bold=good)
+                values[name] = _label("—" if v is None else t("mep.opt.ui.unit." + name, v=written(v, one.made.coin) if name == "cost" else _n(v, digits)), bold=good)
             sizes = {}
             for by in one.made.lengths.values():
                 for mm, m in by.items():
