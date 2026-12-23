@@ -100,6 +100,7 @@ STRINGS = {
     "mep.dr.riser.air": ("{code}: tubo de queda, que também ventila", "{code}: soil stack, ventilated by itself"),
     "mep.dr.riser.rain": ("{code}: tubo de queda de águas pluviais", "{code}: rainwater downpipe"),
     "mep.dr.chamber": ("CVn: caixa de visita", "ICn: inspection chamber"),
+    "mep.dr.chamber_deep": ("CVn: caixa de visita; h: profundidade (m)", "ICn: inspection chamber; h: its depth (m)"),
     "mep.dr.code.chamber": ("CV", "IC"),
     "mep.dr.code.last": ("CRL", "LIC"),
     "mep.dr.arrow.in": ("Entrada da rede", "Where the network starts"),
