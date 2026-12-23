@@ -276,7 +276,7 @@ def _dimensions(doc):
             rows.append(lv.Row("dimensions", lv.REVIEW if p.lost else lv.SAFE, p.kind,
                                t("coord.dimensions." + what, n=p.rooms)
                                + (t("coord.dimensions.by_hand", n=p.lost) if p.lost else ""),
-                               _storey_name(doc, p.storey), [], "cotar_" + what))
+                               _storey_name(doc, p.storey), [], "cotar_" + what, view=("plan", p.storey)))
         unknown = unknown or p.state == dims_now.UNKNOWN
     by_view = {}
     for pieces in lost:
@@ -284,7 +284,7 @@ def _dimensions(doc):
     for view, strings in by_view.items():
         place = next((n for g, n, _z in doc.storeys() if g == view[1]), "") if view[0] == "plan" else \
             getattr(doc.detail(view[-1]), "name", "") if view[0] == "detail" else str(view[-1])
-        rows.append(lv.Row("dimensions", lv.REVIEW, "lost", t("coord.dimensions.lost", n=len(strings)), place))
+        rows.append(lv.Row("dimensions", lv.REVIEW, "lost", t("coord.dimensions.lost", n=len(strings)), place, view=view))
     if unknown:
         rows.append(lv.Row("dimensions", lv.UNKNOWN, "older", t("coord.dimensions.unknown"), "", [], "cotar_plantas"))
     return rows
@@ -398,7 +398,7 @@ def _there(doc, view):
 def _sheets(doc):
     if not doc.sheets:
         return None
-    return [lv.Row("sheets", lv.REVIEW, "lost", t("coord.sheets.lost"), s.name) for s in doc.sheets
+    return [lv.Row("sheets", lv.REVIEW, "lost", t("coord.sheets.lost"), s.name, view=("sheet", s.uid)) for s in doc.sheets
             if any(not _there(doc, v) for v in s.views)]
 
 

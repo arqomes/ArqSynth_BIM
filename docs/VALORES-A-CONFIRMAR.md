@@ -852,3 +852,5 @@ prática portuguesa. **Nenhum regulamento de gás está carregado**, nem o portu
 | Diferença entre duas medidas | uma cota automática ainda mostra o modelo | 2 mm |
 | Linhas de um tipo ditas uma a uma | o resto fica numa linha só | 12 |
 | Casos de mobiliário ditos por compartimento | o resto é contado | 3 |
+| Tempo sem mexer no rato nem no teclado | o painel «Coordenação» começa a verificar sozinho (A166) | 1 s |
+| Tempo de leitura de um módulo | até aqui é lido sozinho; acima, espera por um clique (A166) | 0,4 s |

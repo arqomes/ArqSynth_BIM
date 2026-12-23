@@ -11,6 +11,7 @@ anew but left where it is (`_still`). Nothing here is a calculation by an engine
 import hashlib
 import json
 import math
+import weakref
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -19,6 +20,7 @@ from shapely.ops import unary_union
 
 from ..core.appliances import HEATERS
 from ..core.mep import electrical as el
+from ..core.mesh import TriMesh
 from ..i18n import lang, t
 from ..ifc import catalog
 from ..ifc.circuits import POWERS, TYPES, VOLTAGE
@@ -230,12 +232,18 @@ def _bounds(o):
     return None if box is None else tuple(np.asarray(c, float) for c in box)
 
 
+_HULLS = weakref.WeakKeyDictionary()    # (0.740) mesh -> its outline: an element's shape never changes, it gets another one
+
+
 def _hull(o):
+    if type(o.mesh) is TriMesh and o.mesh in _HULLS:
+        return _HULLS[o.mesh]
     verts = np.asarray(o.mesh.verts, dtype=float)
-    if len(verts) < 3:
-        return None
-    hull = MultiPoint([(float(x), float(y)) for x, y in verts[:, :2]]).convex_hull
-    return hull if hull.geom_type == "Polygon" else None
+    hull = MultiPoint([(float(x), float(y)) for x, y in verts[:, :2]]).convex_hull if len(verts) >= 3 else None
+    hull = hull if hull is not None and hull.geom_type == "Polygon" else None
+    if type(o.mesh) is TriMesh:
+        _HULLS[o.mesh] = hull
+    return hull
 
 
 class _Solid:

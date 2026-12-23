@@ -110,16 +110,43 @@ cotas automáticas de versões anteriores; um módulo que falhe.
 É a pedido, por isso aceitável; para verificar sozinho (passo 2) é preciso ler só os módulos tocados.
 
 **O que não faz:** o texto aparece na caixa de resultado do painel, que num ecrã baixo mostra poucas linhas de cada vez
-(passo 2); a lista não inclui o Verificador nem a janela de colisões; clicar numa linha ainda não leva ao elemento
-(passo 2); os pormenores novos ficam na lista por desenhar («Desenhar pormenores»); as memórias e o caderno nunca são gerados
+(resolvido na 0.740, com o painel); a lista não inclui o Verificador nem a janela de colisões; clicar numa linha ainda não leva ao elemento
+(resolvido na 0.740); os pormenores novos ficam na lista por desenhar («Desenhar pormenores»); as memórias e o caderno nunca são gerados
 sozinhos; as cotas de alçados e cortes só são verificadas quanto a referências perdidas.
+
+## 4-B. Como ficou o passo 2 (0.740) — **Testada**
+
+Painel «Coordenação», ao fundo da janela (`ui/coordination_panel.py`), com a lista do passo 1. Não calcula nada: pergunta a
+`model/coordination_watch.py`, que toma nota de cada alteração e diz o que voltar a ler.
+
+**O que uma alteração toca** (`core/coordination/watch.py`): só fica de fora o que de certeza nada tem a ver com ela. Uma parede
+toca em tudo; um móvel não toca na estrutura nem nas cotas; um tubo não toca nos acabamentos; uma folha ou um corte só tocam em cotas,
+pormenores, documentos, mapas e folhas. O que o programa não reconhece toca em tudo. Uma prova altera uma casa com quase tudo
+gerado e confirma que os módulos deixados de fora dizem o mesmo antes e depois.
+
+**Quando lê:** com o painel à vista e 1 s sem ninguém mexer no rato nem no teclado, um módulo de cada vez. O aviso «mudou e ainda
+não foi verificado» aparece logo, antes de ler.
+
+**O que demora não é lido sozinho.** Um módulo que leve mais de 0,4 s fica à espera de dois cliques ou de «Verificar», e as linhas
+antigas dele ficam a cinzento. Nunca é dado por em dia. A primeira leitura de um projeto é sempre a pedido.
+
+**Medido** numa casa pequena com quase tudo gerado (312 elementos), depois de mover uma parede: 1,9 s a 2,7 s ao todo, em leituras
+curtas, quase todas até 0,4 s. Ficam à espera de um clique as instalações automáticas (1 s) e, com redes de águas e esgotos, também as
+«Águas e esgotos» (1 s). «Verificar» tudo: 4,7 s.
+
+**As folhas que mostram o que mudou:** contam-se desde que se abriu o painel ou se carregou em «Contar a partir de agora». A planta
+do piso e a tabela dos elementos mudados mostram-no de certeza; cortes, alçados, vistas 3D e pormenores só «podem mostrar». Só
+contam alterações de elementos: uma cota ou um texto posto numa vista não conta.
+
+**O que não faz:** a contagem das folhas perde-se ao fechar o projeto; a lista continua sem o Verificador e sem a janela de colisões; não
+há aviso nenhum com o painel fechado, a não ser o das louças afastadas dos tubos, que já existia.
 
 ## 5. Os passos
 
 | Passo | Conteúdo | Pedido |
 |---|---|---|
 | ~~1~~ **Testada (0.738)** | A lista única; «O que está desatualizado» e «Atualizar o que é seguro» (só nível 2, um passo de desfazer) na aba Automação | §3, §7, §22, §28, §29 |
-| 2 | Painel «Coordenação» com a lista sempre à mão: verifica sozinho depois de uma alteração, só os módulos tocados e com o programa parado; clicar aproxima do elemento; filtros; que folhas a alteração tocou | §24, §25, §30 |
+| ~~2~~ **Testada (0.740)** | Painel «Coordenação» (§4-B) | §24, §25, §30 |
 | 3 | Dependências do elemento escolhido e impacto antes de mudar (ensaio) | §5, §31, §32 |
 | 4 | Modos (automático, assistido, manual) e bloqueio por aspeto (posição, material, tipo…) | §20, §21, §37 |
 | 5 | Histórico das alterações e comparação de dois momentos do projeto | §27 |
@@ -132,7 +159,8 @@ sozinhos; as cotas de alçados e cortes só são verificadas quanto a referênci
 
 | Risco | Como se trata |
 |---|---|
-| Verificar tudo a cada edição torna o programa lento | Passo 1 só a pedido; no passo 2, medir primeiro, só os módulos tocados e nunca durante a edição |
+| Verificar tudo a cada edição torna o programa lento | Só com o painel à vista, só os módulos tocados, um de cada vez e com o programa parado; o que demora fica à espera de um clique |
+| Deixar de verificar um módulo que a alteração tocou | Só fica de fora o que está numa lista fechada; o desconhecido toca em tudo; prova com uma casa completa |
 | Dizer «desatualizado» sem ser verdade | Cada módulo responde por si; cotas automáticas comparadas com as referências possíveis (faces, núcleo, eixo) antes de serem dadas por diferentes |
 | Duas sessões no mesmo código | Ficheiros próprios; nos partilhados, acrescentos pequenos |
 | «Em dia» lido como «aprovado» | Dito em todos os resultados |
@@ -147,3 +175,6 @@ sozinhos; as cotas de alçados e cortes só são verificadas quanto a referênci
 | A163 | Uma cota automática só está desatualizada pelo que mede; a apagada à mão não volta sozinha; a posta com um clique é do arquiteto | Não desfazer o que ele arrumou |
 | A164 | Se um pormenor revisto ou aprovado foi atingido, a lista de pormenores não se atualiza sozinha | Atualizá-la tirava-lhe a aprovação |
 | A165 | Mobiliário que tapa uma porta ou uma janela conta como conflito, mesmo que sempre lá tenha estado | É o que «Verificar circulação e colisões» já diz |
+| A166 | O painel verifica sozinho ao fim de 1 s sem mexer no rato nem no teclado, e só módulos que se leiam em 0,4 s ou menos; os outros esperam por um clique | Não interromper o trabalho |
+| A167 | A primeira verificação de um projeto é sempre a pedido | Num edifício grande pode demorar |
+| A168 | As folhas que mostram o que mudou contam-se desde que se abre o painel, e não ficam guardadas no projeto | O histórico das alterações é o passo 5 |

@@ -84,6 +84,15 @@ class Host:
         return mep_watch.update(self.window)
 
 
+def corners(window, on, panel):
+    """Between the side columns while a panel of the foot is open, not under them: the Automation keeps its height. (0.740)
+    Closed: unless the other one is still open."""
+    others = [getattr(window, name, None) for name in ("mep_center", "coordination_panel")]
+    on = on or any(p is not None and p is not panel and p.toggleViewAction().isChecked() for p in others)
+    for corner, side in CORNERS:
+        window.setCorner(corner, side if on else QtCore.Qt.DockWidgetArea.BottomDockWidgetArea)
+
+
 class MepCenter(QtWidgets.QDockWidget):
     def __init__(self, parent, host):
         super().__init__(t("mep.ce.title"), parent)
@@ -347,10 +356,7 @@ class MepCenter(QtWidgets.QDockWidget):
         self.host.paint(picture)
 
     def take_corners(self, on):
-        """Between the side columns while it is open, not under them: the Automation keeps its height."""
-        window = self.host.window
-        for corner, side in CORNERS:
-            window.setCorner(corner, side if on else QtCore.Qt.DockWidgetArea.BottomDockWidgetArea)
+        corners(self.host.window, on, self)
 
     def closeEvent(self, event):
         self.show_all(mine=True)

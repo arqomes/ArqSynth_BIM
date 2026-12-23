@@ -263,9 +263,14 @@ def _flat_area(outline, holes):
     return float(Polygon(tl.to_plane(outline, frame), [tl.to_plane(h, frame) for h in holes]).buffer(0).area)
 
 
+_STARTS, STARTS_MOST = {}, 4000      # (0.740) the starts already worked out: trying the sixteen is most of the time a check of
+#                                     the finishes takes, and a change leaves nearly all the walls as they were
+
+
 def auto_start(points, finish_key):
     """(0.688) Where a finish's pattern starts best over a polygon [(x, y)…] (its plane): the start «auto» picks —
-    no narrow strips. None: a continuous finish (paint, render), or not one that can be laid there."""
+    no narrow strips. None: a continuous finish (paint, render), or not one that can be laid there. (0.740) The same polygon
+    and the same pattern: the answer it had."""
     try:
         f = cf.finish(finish_key)
     except (KeyError, ValueError):
@@ -273,10 +278,16 @@ def auto_start(points, finish_key):
     if f.pattern == "continuo":
         return None
     d = dict(f.layout(), origin="auto")
-    try:
-        return tuple(float(v) for v in tl.lay(list(points), d).origin)
-    except (tl.LayoutError, ValueError):
-        return None
+    key = (tuple((float(p[0]), float(p[1])) for p in points), repr(sorted(d.items())))
+    if key not in _STARTS:
+        try:
+            start = tuple(float(v) for v in tl.lay(list(points), d).origin)
+        except (tl.LayoutError, ValueError):
+            start = None
+        if len(_STARTS) >= STARTS_MOST:
+            _STARTS.clear()
+        _STARTS[key] = start
+    return _STARTS[key]
 
 
 class FloorDatums:

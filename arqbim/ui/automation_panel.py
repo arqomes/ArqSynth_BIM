@@ -30,6 +30,8 @@ COMPARE_NETWORKS = "native:comparar_redes"      # (0.729)
 COUNT = QtCore.Qt.ItemDataRole.UserRole + 1     # (0.681) a room of the alternatives' list: (which one, of how many)
 RESULT_LEAST = 60               # px: the result's least height
 ALT_ROW = 30                    # px: the row of the alternatives with its spacing — taken from the result's least
+FOOT_PANELS = {"mep": ("mep.ce.open", "mep.ce.tip.open"),                  # (0.726, 0.740) the automations with a panel of their
+               "coordination": ("coord.pn.open", "coord.pn.tip.open")}     # own at the foot: its button's words, its tip
 OPTIONS_ROOMS = 2               # (0.681) a room's arrangements are listed one by one when this few rooms were furnished
 OPTION_PIECES = 4               # …each with where this many of its pieces stand
 
@@ -775,7 +777,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.center_button.setToolTip(t("mep.ce.tip.open"))
         self.center_button.setMinimumWidth(40)
         self.center_button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
-        self.center_button.clicked.connect(lambda _on=False: self.show_mep_center())
+        self.center_button.clicked.connect(lambda _on=False: self.show_foot_panel())
         self.center_button.setVisible(False)
         column.addWidget(self.center_button)
         self.steps_label = QtWidgets.QLabel()
@@ -995,7 +997,11 @@ class AutomationPanel(QtWidgets.QDockWidget):
         while self.inputs.rowCount():
             self.inputs.removeRow(0)
         one = flow is not None
-        self.center_button.setVisible(one and flow.category == "mep")
+        of = FOOT_PANELS.get(flow.category) if one else None      # (0.740: AutoCoordination's has its own)
+        self.center_button.setVisible(of is not None)
+        if of is not None:
+            self.center_button.setText(t(of[0]))
+            self.center_button.setToolTip(t(of[1]))
         for w in (self.about_area, self.steps_label, self.inputs_area, self.where):
             w.setVisible(one)
         if self._alt is not None and self._alt[0] != key:   # (0.681: the arrows are of the automation that ran)
@@ -1048,6 +1054,18 @@ class AutomationPanel(QtWidgets.QDockWidget):
         from . import mep_watch
         if getattr(self.parent(), "doc", None) is not None:
             self.mep_watch = mep_watch.Watch(self.parent())
+
+    def show_foot_panel(self):
+        """(0.740) The panel at the foot of the window of the automation chosen: AutoCoordination's list, or AutoMEP's."""
+        flow = self._flows.get(self.current())
+        if flow is not None and flow.category == "coordination":
+            return self.show_coordination()
+        return self.show_mep_center()
+
+    def show_coordination(self):
+        """(0.740) The list of what is out of date, always at hand (ui/coordination_panel.py)."""
+        from . import coordination_panel
+        return coordination_panel.show(self.parent())
 
     def show_mep_center(self):
         """(0.726) AutoMEP's panel, at the foot of the window (ui/mep_center.py)."""

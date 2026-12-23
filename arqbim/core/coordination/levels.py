@@ -32,11 +32,12 @@ class Row:
     elements: list = field(default_factory=list)
     solve: str = ""             # the automation (its key) that solves it, "" none: the architect's decision
     counts: dict = field(default_factory=dict)      # the numbers its text tells
+    view: tuple = ()            # (0.740) where it is seen when it is not an element: ("plan", storey), ("sheet", uid)…
 
     def to_dict(self):
         return {"module": self.module, "level": NAMES[self.level], "code": self.code, "text": self.text,
                 "place": self.place, "elements": list(self.elements), "solve": self.solve,
-                "counts": dict(self.counts)}
+                "counts": dict(self.counts), "view": [str(x) for x in self.view]}
 
 
 def count(rows):

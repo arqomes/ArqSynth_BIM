@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.740.0 — 2026-12-23
+
+- **Painel «Coordenação».** A lista do que ficou desatualizado passa a estar sempre à mão, ao fundo da janela, ao lado do
+  Verificador. Abre-se com o botão «Abrir o painel Coordenação», na aba Automação, quando está escolhida uma automação do grupo
+  «AutoCoordination — Coordenação».
+  - **Verifica sozinho depois de uma alteração**, só o que essa alteração pode ter tocado e só quando para de mexer no rato e no
+    teclado. O que demora a verificar não o interrompe: fica dito que mudou e que ainda não foi verificado, e verifica-se com
+    dois cliques.
+  - **Um clique numa linha escolhe os elementos. Dois cliques aproximam a vista**, ou abrem a planta ou a folha de que a linha fala.
+  - **Filtros** por peso, por módulo e por piso.
+  - **«Atualizar o que é seguro»** e **«Ver como se resolve»**, que mostra a automação indicada sem a executar.
+  - **As folhas que mostram o que mudou:** as que de certeza o mostram (a planta do piso, a tabela dos elementos) e as que o podem
+    mostrar (cortes, alçados, vistas 3D). Desfazer tira-as da lista; «Contar a partir de agora» começa de novo.
+- **Verificar os acabamentos ficou cerca de quatro vezes mais rápido** (de 1,1 s para 0,3 s numa casa pequena).
+
 ## 0.738.0 — 2026-12-23
 
 - **AutoCoordination, primeiro passo: «O que está desatualizado».** Uma automação nova junta numa só lista o que já não
