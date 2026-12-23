@@ -1008,6 +1008,59 @@ duas peças: mesmas respostas em 261 pares, 7,2 s para 1,3 s.
 **Por fazer deste ponto.** Catálogo de produtos reais (marca, referência, perda de carga); purgadores, juntas de dilatação e abraçadeiras; forquilhas de 45° nos tês dos esgotos
 (A149); porta de visita ou caixa para as peças embutidas; torneiras de esquadria nas louças.
 
+## 7-P. Águas pluviais: caleiras, ralos e tubos de queda (0.741)
+
+Pedido §4 e §23. Até à 0.740 as caleiras eram verificadas; quem as punha era o arquitecto.
+
+**O que faz.** «Gerar águas pluviais» lê as coberturas e faz, num passo de desfazer: uma caleira em cada beiral que ainda não a tem, unida nas esquinas; os bocais; os tubos de queda
+até ao chão; e, nas coberturas planas, os ralos junto à fachada com o tubo por fora. Se nenhuma cobertura estiver desenhada, conta a laje que cobre o último piso.
+
+**Dados de entrada**
+
+- Do local: a intensidade da chuva, em mm/h, escrita no próprio comando ou em «Configurar instalações»; ou a região escolhida no Verificador (5 minutos, 5 anos). **Não há uma chuva por
+  omissão.** Sem ela, as peças são postas só pelas distâncias, com os tamanhos mais pequenos, e tudo fica «por dimensionar».
+- Do modelo: as águas das coberturas, as caleiras e os ralos que já lá estão, paredes, pilares, portas, janelas, envidraçados, lajes, terreno e o que estiver no caminho.
+
+**Por onde escorre a água** (`core/mep/rain.py`, `trace`). Cada água é cortada em tiras ao longo da pendente, e cada tira sai pela aresta a que desce: um beiral, outra água mais abaixo, ou um
+rincão, que a leva até onde acaba. A área é a medida em planta. O que vai ter a uma linha baixa de nível, ou contra uma parede, é dito e não é feito: precisa de uma caleira interior.
+
+**Método** (DR 23/95, lido na fonte: <https://files.dre.pt/1s/1995/08/194b00/52845319.pdf>)
+
+| Passo | Fórmula |
+|---|---|
+| Chuva por região | I = a · t^b, com t = 5 min e retorno de 5 anos (art. 210.º, Anexo IX) |
+| Caudal | Q (l/s) = I (mm/h) × área em planta (m²) / 3600; coeficiente de escoamento 1 (art. 211.º) |
+| Caleira de nível | Q = 0,9 × 3,48·10⁻⁵ × A^1,25, A em mm² (meia-cana: 2,78·10⁻⁵; EN 12056-3), com a água até 0,7 da altura (art. 227.º) |
+| Tubo de queda | Q = 2,5·10⁻⁴ × k^(−1/6) × d^(8/3) × f^(5/3), k = 0,25 mm, f = 0,33, d interior em mm |
+| Entrada no tubo | Q = (0,453 + 0,350 · H/D) × π · D · H · √(2gH) (art. 231.º, Anexo XIX); conta o menor dos dois |
+
+**O que se escolhe, por esta ordem:** o menor número de tubos que leva a água e deixa cada ponto da caleira a 12 m ou menos de um; os lugares junto às esquinas ou aos pilares; a caleira mais pequena; o
+tubo mais fino. As caleiras de um conjunto ficam todas com a mesma secção. Uma caleira do arquitecto mantém a sua: se for pequena para a chuva, é dito.
+
+**Regras dos lugares** (`model/mep_rain_places.py`)
+
+- **Tubo de queda:** encostado à parede (3 cm), a 12 cm ou mais dos vãos e nunca em frente deles. Recua sob o beiral com duas curvas de 45°. Não atravessa uma cobertura mais baixa. Só passa por uma laje
+  saliente, em frente de um vidro ou sem parede atrás quando não há outro sítio, e é dito.
+- **Ralos:** a 25 cm ou mais da borda e a 18 cm ou mais da platibanda. O tubo sai para a fachada com 2 % e desce por fora. A abertura na borda ou na platibanda é só uma proposta: precisa de aprovação.
+  Com platibanda e 25 m² ou mais, são dois ralos no mínimo.
+- **Um ralo do arquitecto** é ligado se estiver a 3 m ou menos da borda. Mais para dentro, o tubo teria de descer pelo interior: fica por fazer, e é dito.
+- **Os tubos param no chão.** Nenhum é ligado aos esgotos domésticos (arts. 198.º e 206.º) nem levado para fora do lote.
+
+**No projecto** (`ifc/rain.py`, `model/mep_rain.py`). As caleiras são as do programa; os bocais e os ralos são `IfcWasteTerminal`; os tubos, os das outras redes, no sistema de águas pluviais. Mover, trancar, apagar
+e repetir são iguais aos outros sistemas. Mudar a secção de uma caleira refaz os bocais e os tubos do seu conjunto. Apagar uma caleira leva os bocais e os tubos que dela dependiam.
+
+**«Estado das águas pluviais»** lê o que está desenhado, tenha-o feito quem o fez: a área e a água de cada tubo face à que leva; beiral sem caleira; caleira sem tubo; peça pequena; tubo que
+estreita para baixo; tubo que acaba no ar; ligação aos esgotos. **Não verifica**, e di-lo: o destino da água, as pendentes das coberturas planas, varandas e pavimentos exteriores, limpeza e protecção
+contra folhas, fixação e ruído, e as regras do sítio da obra fora de Portugal continental.
+
+**Também em:** Propriedades, Centro MEP, «Atualizar instalações», «Folhas das redes» (planta por piso, esquema e isometria), «Tirar outras instalações automáticas», «Trancar as redes selecionadas» e
+AutoCoordination.
+
+**Medido.** Casa de teste do dono: 6 caleiras novas, mais as que já lá estavam, e 5 tubos de queda em cerca de 4 s, nenhum em conflito com vãos. Outra vez, nada muda, em cerca de 1 s.
+
+**Por fazer deste ponto (§23 e §24 do pedido).** O destino da água: caixas, colectores enterrados, valetas e descarga; reservatório de aproveitamento e a sua rede não potável; varandas, pátios, estacionamentos e
+terreno; caleiras interiores e rufos; saídas de emergência nas platibandas; tubos por dentro do edifício.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1045,6 +1098,8 @@ duas peças: mesmas respostas em 261 pares, 7,2 s para 1,3 s.
 | Detalhar as peças das redes (0.739) | `doc.mep.pieces.generate` (com ensaio); também no fim de «Gerar águas e esgotos», se ligado | **Testada (0.739)** |
 | Pôr um registo no tubo (0.739) | `doc.mep.pieces.add`; também nas Propriedades de um tubo | **Testada (0.739)** |
 | Estado das peças (0.739) | `doc.mep.pieces.state` (só leitura) | **Testada (0.739)** |
+| Gerar águas pluviais (0.741) | `doc.mep.rain.generate` (com ensaio); `doc.mep.rain.gutter` nas Propriedades | **Testada (0.741)** |
+| Estado das águas pluviais (0.741) | `doc.mep.rain.state` (só leitura) | **Testada (0.741)** |
 | O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
@@ -1067,6 +1122,7 @@ duas peças: mesmas respostas em 261 pares, 7,2 s para 1,3 s.
 | — | 0.737 (feito) | Esgotos sem curvas de 90°: duas de 45° (pedido do dono, §7-A) | §39 |
 | — | 0.739 (feito) | Peças com a forma das verdadeiras; registos, válvulas, bocas de limpeza e chapéus (pedido do dono, §7-O) | §38, §39 |
 | 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
+| 12 | 0.741 (feito) | Águas pluviais: caleiras, bocais, ralos e tubos de queda até ao chão, pela água de cada beiral (§7-P). O destino da água fica por fazer | §4, §23 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1074,7 +1130,8 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 
 | Falta | Pedido | O que já há |
 |---|---|---|
-| Gerar as redes pluviais: caleiras e tubos de queda | §4, §23 | São verificados e dimensionados; quem os põe é o arquitecto |
+| ~~Gerar as redes pluviais: caleiras e tubos de queda~~ | §4, §23 | Feito na 0.741 (§7-P) |
+| Destino das águas pluviais: caixas, colectores enterrados, descarga e reservatório de aproveitamento | §23, §24 | Os tubos param no chão; as caixas e os reservatórios das outras redes |
 | Medições e orçamento das redes | §4, §46, §50 | Comprimentos, acessórios e peças no Centro MEP e nas comparações; o projecto não tem preços |
 | Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
 | Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
@@ -1082,8 +1139,11 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.739)
+## 10. Limitações conhecidas (0.741)
 
+- **Águas pluviais:** os tubos param no chão e o destino da água não é tratado. Não há caleiras interiores, rufos, funis nem tubos por dentro do edifício. Uma cobertura de forma livre não recebe
+  caleiras. Numa cobertura plana a água vai para o ralo mais próximo, em linha recta: as pendentes não são desenhadas. A caleira conta sempre de nível, e as curvas não lhe tiram caudal.
+  Varandas, terraços e pavimentos exteriores não são contados.
 - **Peças das redes:** as medidas são de desenho, sem marca nem catálogo. O registo assenta no tubo, que não é cortado: o comprimento do tubo conta inteiro nas tabelas. A perda
   de pressão nos registos e nas válvulas não entra no cálculo. Não há purgadores, juntas de dilatação, abraçadeiras, sifões de pavimento nem tampões de ponta. Uma peça embutida
   não abre roço nem porta de visita.
@@ -1101,7 +1161,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 - A maior medida de água é Ø63. Num prédio que peça mais, a rede aparece com troços acima de 2,0 m/s.
 - Um tubo que engrossa pode passar a tocar noutro ao lado: o resultado manda correr outra vez «Verificar
   incompatibilidades». No prédio de ensaio aconteceu num ponto, com pressão a menos e tubos de Ø63.
-- As caleiras são verificadas, não mudadas: a sua medida e os tubos de queda são do arquitecto.
+- «Pré-dimensionar redes» verifica as caleiras e não as muda. Quem lhes escolhe a medida é «Gerar águas pluviais», e só às que ele próprio põe.
 - Só as louças que estão num ambiente entram na rede; as outras são ditas.
 - O topo de cada prumada de esgoto é a ventilação e fica aberto. (A ponta tapada que ficava junto ao aparelho que produz a água quente
   acabou na 0.732; nas redes já feitas desaparece ao gerar ou actualizar.)
@@ -1314,3 +1374,15 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A157 | O registo assenta no tubo sem o cortar | A rede, os comprimentos e os cálculos ficam iguais com e sem registos |
 | A158 | «Gerar águas e esgotos» põe os registos, se não se desligar | Uma rede sem eles não fica completa (pedido §39) |
 | A159 | Um projeto anterior fica detalhado com a primeira peça que mudar, e não ao abrir | Abrir um ficheiro não o altera; e não ficam umas peças detalhadas e outras não |
+| A169 | Sem a chuva do local nem a região, as caleiras e os tubos são postos pelas distâncias e ficam «por dimensionar» | O pedido: não usar uma intensidade de chuva universal |
+| A170 | Primeiro o menor número de tubos, depois a caleira mais pequena, depois o tubo mais fino | Cada tubo é uma descida na fachada; a caleira e o diâmetro vêem-se menos |
+| A171 | A água não corre mais de 12 m até ao tubo, na caleira ou numa cobertura plana | Valor corrente, por confirmar; acima disso é dito |
+| A172 | Caleiras de 15 × 10, 20 × 12,5, 25 × 15 ou 30 × 20 cm; tubos Ø75 a Ø160 | São as do programa; o catálogo do fornecedor é que manda |
+| A173 | Tubos de queda por fora, junto às esquinas ou aos pilares, a 12 cm ou mais dos vãos | Ficam discretos na fachada; o regulamento prefere-os por fora (art. 234.º) |
+| A174 | Um tubo que só cabe a atravessar uma laje saliente é feito, e dito como dependente de aprovação | Pedido §40; a alternativa era deixar a caleira sem tubo |
+| A175 | Nas coberturas planas, ralos junto à fachada e tubos por fora, nunca pelo interior | O percurso por dentro é uma decisão de arquitectura |
+| A176 | Com platibanda e 25 m² ou mais, dois ralos no mínimo, e a saída de emergência é pedida | Se um entupir, há o outro; o programa não abre a platibanda |
+| A177 | Sobre o ralo de uma cobertura plana contam 35 mm de água | Valor corrente, por confirmar |
+| A178 | Os tubos param no chão, junto à parede; nunca são ligados aos esgotos nem saem do lote | Pedido §23; o destino é o passo seguinte |
+| A179 | As caleiras e os ralos do arquitecto não mudam de medida; recebem os tubos que lhes faltam | O que ele desenhou fica |
+| A180 | Mudar a secção de uma caleira à mão refaz os bocais e os tubos do conjunto | «As ligações nunca se partem» |

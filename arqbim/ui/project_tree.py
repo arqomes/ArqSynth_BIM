@@ -140,7 +140,7 @@ CATEGORIES = ("IfcWall", "IfcCurtainWall", "IfcColumn", "IfcBeam", "IfcFooting",
               "IfcStair",
               "IfcRailing", "IfcDoor", "IfcWindow", "IfcCovering", "IfcLightFixture", "IfcFurniture",
               "IfcSanitaryTerminal",
-              "IfcPipeSegment", "IfcPipeFitting", "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal",
+              "IfcPipeSegment", "IfcPipeFitting", "IfcWasteTerminal", "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal",
               "IfcUnitaryEquipment", "IfcTank", "IfcPump", "IfcFlowMeter", "IfcValve", "IfcStackTerminal", "IfcDistributionChamberElement", "IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard",
               "IfcJunctionBox", "IfcCommunicationsAppliance", "IfcSolarDevice", "IfcTransformer", "IfcElectricFlowStorageDevice",
               "IfcCableCarrierSegment", "IfcCableCarrierFitting", "IfcBuildingElementProxy")          # their order in a storey; others follow by name

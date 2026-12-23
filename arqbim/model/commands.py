@@ -151,6 +151,7 @@ def _load():
     from . import mep_hvac_commands  # noqa: F401  (0.734: …its air conditioning)
     from . import mep_solar_commands  # noqa: F401  (0.735: …its solar energy)
     from . import mep_gas_commands  # noqa: F401  (0.736: …its gas)
+    from . import mep_rain_commands  # noqa: F401  (0.741: …its rainwater)
     from . import mep_pieces_commands  # noqa: F401  (0.739: …the networks' pieces)
     from . import mep_update_commands  # noqa: F401  (0.728: …what changed, and only that)
     from . import mep_options_commands  # noqa: F401  (0.729: …the networks' alternatives)

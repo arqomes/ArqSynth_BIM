@@ -31,6 +31,7 @@ class System:
     apply: object = None            # (doc, plan, label) -> what was made
     more: object = None             # (doc, everything) -> [other elements of its own that go with them], None: it has none
     tidy: object = None             # (ifc) -> what is left to be put right when its elements went
+    as_made: object = None          # (0.741) (ifc, element, stamp) -> whether what can be changed in place is as it was made
 
 
 @dataclass
@@ -97,7 +98,7 @@ def state(doc, o, e, system, stamp):
         level = next((float(v) for g, _n, v in ifc.storeys() if g == ifc.storey_of(o.id)), stamp["z"])
         z -= level - stamp["z"]
     fine = system.kind_of(ifc, e) == stamp.get("k") and math.dist((x, y, z), stamp.get("at") or (1e9, 0, 0)) <= MOVED \
-        and turned(angle, stamp.get("a") or 0.0) <= TURNED
+        and turned(angle, stamp.get("a") or 0.0) <= TURNED and (system.as_made is None or system.as_made(ifc, e, stamp))
     return "free" if fine else "by_hand"
 
 

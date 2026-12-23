@@ -136,7 +136,9 @@ def _node(ifc, e):
     segment, fitting = e.is_a("IfcFlowSegment"), e.is_a("IfcFlowFitting")
     if segment or fitting:
         medium = _medium(e)
-        if medium is None or fitting and ifc.kind_of(e.GlobalId) == "pipe_piece":      # (0.739: a cleanout stands on its pipe)
+        if medium is None or fitting and ifc.kind_of(e.GlobalId) == "pipe_piece" \
+                or segment and ifc.kind_of(e.GlobalId) in ("gutter", "downpipe"):       # (0.739: a cleanout stands on its pipe; 0.741: a
+            #                                             gutter is no pipe: what is joined to it is its outlet)
             return None, []
         ports, system = _ports(e), ifc.system_of(e.GlobalId)
         radius = 0.0
@@ -218,8 +220,8 @@ def _equipment(doc, o, e, read):
         group = "sanitary"
     elif cls == "IfcOutlet":
         group = "data" if (getattr(e, "PredefinedType", None) or "") in DATA_OUTLETS else "outlet"
-    elif cls == "IfcCommunicationsAppliance" or params.get("Gas"):      # (0.733: joined to its cabinet, model/mep_telecom.py; 0.736: what
-        return None                                     #  the gas goes through)
+    elif cls in ("IfcCommunicationsAppliance", "IfcWasteTerminal") or params.get("Gas"):      # (0.733: joined to its cabinet,
+        return None                                     # model/mep_telecom.py; 0.736: what the gas goes through; 0.741: the rain's: model/mep_rain.py)
     elif cls == "IfcLightFixture":
         group = "light"
     elif cls in ("IfcElectricAppliance", "IfcBurner"):

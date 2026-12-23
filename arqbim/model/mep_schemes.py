@@ -134,6 +134,8 @@ def _thing(reads, guid, rooms):
         return sc.Leaf("stop")
     if one.kind in md.BOXED:
         return sc.Leaf("thing", mark=md.BOXED[one.kind], room=rooms.get(guid, "") if one.storey != md.ROOF else "")
+    if one.kind == "gutter_outlet":                         # (0.741)
+        return sc.Leaf("thing", t("mep.dr.line.gutter"))
     return sc.Leaf("thing", one.sigla or (one.name[:6] or "?"), room=rooms.get(guid, ""))
 
 
@@ -165,7 +167,7 @@ def scheme(doc, which, title):
         if net.source is not None:
             kind = reads.things[net.source].kind if net.source in reads.things else ""
             mark, text = md.BOXED.get(kind, ("dot", "")), ""
-        elif which == md.DRAINS:
+        elif which in (md.DRAINS, md.RAIN):
             mark, text = ("out", ""), md.end_words(net)
         else:
             mark, text = ("in", ""), md.end_words(net)

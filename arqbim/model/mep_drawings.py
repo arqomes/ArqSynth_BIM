@@ -26,7 +26,7 @@ from ..core.mep.pieces import COWL
 from ..i18n import decimal_sep, t
 from ..ifc.electrical import DATA
 from ..ifc.systems import SYSTEMS
-from . import drain_calc, drawings, mep, mep_gas, mep_sewer, mep_size, water_calc
+from . import drain_calc, drawings, mep, mep_gas, mep_rain, mep_sewer, mep_size, water_calc
 from . import mep_center as mc
 from . import mep_electric as me
 from .graphic_rules import PALETTE
@@ -57,7 +57,8 @@ LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P", GAS: "G"}
 SIGLAS = {"wc": "Br", "bath": "Ba", "bidet": "Bd", "shower": "Ch", "kitchen_sink": "Ll", "basin": "Lv", "hand_basin": "Lv",
           "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq", "gas_hob": "Pg"}
 BOXED = {"gas_water_heater": ("box", "E"), "water_heater": ("disc", "TE"), "heat_pump_water_heater": ("disc", "BC"),
-         TANK: ("box", "RES"), PUMP: ("pump", ""), "gas_bottles": ("box", "GB"), "gas_box": ("box", "CG"), "gas_meter": ("disc", "CT")}
+         TANK: ("box", "RES"), PUMP: ("pump", ""), "gas_bottles": ("box", "GB"), "gas_box": ("box", "CG"), "gas_meter": ("disc", "CT"),
+         "roof_drain": ("disc", "R")}       # (0.741)
 LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS",
           "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO", SOLAR: "ENERGIA_SOLAR", GAS: "GAS"}
 WEIGHTS = (0.7, 1.0, 1.4)                   # thin, usual, thick
@@ -240,6 +241,8 @@ def _read(doc):
     gas = mep_gas.report(doc)                                # (0.736)
     rows.update((g, {"qc": pipe.flow}) for g, pipe in gas.pipes.items())
     out.taps = [(g, tuple(ifc.gas_params(g)["at"]), doc.get(g).storey) for g in gas.cocks]
+    rain = mep_rain.report(doc)                              # (0.741)
+    rows.update((g, {"qc": flow}) for g, flow in rain.pipes.items())
     for e in ifc.pipe_pieces():
         g = e.GlobalId
         p, which = ifc.piece_params(g), SET_OF.get(ifc.system_of(g))
@@ -256,7 +259,7 @@ def _read(doc):
         calc, start = next((follow[g] for g in one.members if g in follow), (None, None))
         net = Net(which, tuple(one.members), start, calc, next((states[g] for g in one.members if g in states), st.NONE),
                   calc.get("source") if calc else None)
-        net.state = gas.state if which == GAS else net.state
+        net.state = gas.state if which == GAS else rain.state if which == RAIN else net.state
         net.said = calc is None or which not in (COLD, HOT) or bool(net.source) or which == COLD and mep_size.entry_said(doc, calc)
         out.nets.append(net)
         for g in one.members:
@@ -285,8 +288,10 @@ def _read(doc):
                 continue
             if g not in out.things:
                 middle = _middle(o) or found.nodes[g].ports[port].at
-                over = roof is not None and float(o.mesh.bounds()[0][2]) > roof[1] - ON_ROOF if _middle(o) else False
-                out.things[g] = Thing(g, o.name or "", _fixture_kind(ifc, g) or (ifc.gas_params(g) or {}).get("kind") or "", middle[:2], ROOF if over else o.storey)
+                over = roof is not None and which != RAIN and float(o.mesh.bounds()[0][2]) > roof[1] - ON_ROOF if _middle(o) else False
+                kind = _fixture_kind(ifc, g) or (ifc.gas_params(g) or {}).get("kind") or {
+                    mep_rain.DRAIN: "roof_drain", mep_rain.OUTLET: "gutter_outlet"}.get((ifc.rain_params(g) or {}).get("kind")) or ""
+                out.things[g] = Thing(g, o.name or "", kind, middle[:2], ROOF if over else o.storey)
             out.things[g].ports[(k, member)] = tuple(map(float, found.nodes[g].ports[port].at))
     if roof is not None and ROOF in {p.storey for p in out.pipes.values()} | {x.storey for x in out.things.values()}:
         out.storeys, out.roof = [*out.storeys, (ROOF, t("mep.dr.roof"), roof[1])], roof[0]
@@ -313,15 +318,14 @@ def _rain(doc, out):
         found = doc.ifc.gutter_lines()
     except Exception:                                       # noqa: BLE001 (a file with none, or still being read)
         return
+    from .rain_calc import gutters
+    out.dry = {r["guid"] for r in gutters(doc) if not r["run_downpipes"]}       # (0.741: those of a run with none, its outlets counted)
     for g, a, b, *_cuts in found:
         o = doc.get(g)
         if o is None:
             continue
         out.gutters.append((g, tuple(map(float, a)), tuple(map(float, b)), o.storey))
-        down = doc.ifc.downpipes_of(g)
-        if not down:
-            out.dry.add(g)
-        for _end, e in down:
+        for _end, e in doc.ifc.downpipes_of(g):
             box = doc.get(e.GlobalId).mesh.bounds() if doc.get(e.GlobalId) is not None else None
             if box is None or e.GlobalId in out.pipes:
                 continue
@@ -356,7 +360,11 @@ def _columns(doc, out):
                 if top.top is not None:
                     open_at[top.top] = top
     named = []
-    for pieces in _stacked([p for p in out.pipes.values() if p.upright]):
+    stacks, tallest = _stacked([p for p in out.pipes.values() if p.upright]), {}
+    for pieces in stacks:                                   # (0.741: the piece under a gutter's outlet is no downpipe: the network's tallest is)
+        tall = max(pieces[-1].a[2], pieces[-1].b[2]) - min(pieces[0].a[2], pieces[0].b[2])
+        tallest[pieces[0].net] = max(tallest.get(pieces[0].net, 0.0), tall)
+    for pieces in stacks:
         first = pieces[0]
         one = Column(first.set, tuple(first.a[:2]), min(first.a[2], first.b[2]), max(pieces[-1].a[2], pieces[-1].b[2]), [p.id for p in pieces],
                      max(p.mm for p in pieces))
@@ -372,7 +380,7 @@ def _columns(doc, out):
             if top is not None:
                 named.append((one, top.stack))
         else:
-            keep = first.set == RAIN or crosses and (one.z1 - one.z0 >= LONG or max(len(p.fixtures) for p in pieces) > 1)
+            keep = first.set == RAIN and one.z1 - one.z0 >= min(LONG, tallest[first.net]) or crosses and (one.z1 - one.z0 >= LONG or max(len(p.fixtures) for p in pieces) > 1)
         if keep and not any(c is one for c, _k in named):
             named.append((one, None))
     signs = letters(doc)
@@ -665,7 +673,7 @@ def _things(reads, which, storey, pic):
     for one in sorted(reads.things.values(), key=lambda x: x.id):
         if one.storey != storey or not nets & {k for k, _m in one.ports}:
             continue
-        if one.kind in BOXED and which in (COLD, HOT, GAS):
+        if one.kind in BOXED and which in (COLD, HOT, GAS, RAIN):
             sign, words = BOXED[one.kind]
             pic.marks.append(dw.Mark(sign, one.at, which, text=words))
             used.add("thing_" + one.kind)
@@ -806,6 +814,8 @@ def tap_mark(at):
 
 
 def _thing_words(kind):
+    if kind == "roof_drain":                                # (0.741)
+        return t("mep.rw.name.drain")
     return t("mep.gs.name." + kind) if kind.startswith(("gas_bottles", "gas_box", "gas_meter")) else t("appliance." + kind)
 
 

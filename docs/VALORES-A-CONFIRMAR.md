@@ -872,3 +872,30 @@ de água e bocas de limpeza nos tubos de queda) foram citados de memória: confi
 | Altura da boca de limpeza | acima do chão | 0,60 m |
 | Bocas de limpeza numa prumada | primeiro piso, último e de tantos em tantos | 3 pisos |
 | Entre duas peças no mesmo tubo | folga | 12 mm |
+
+## 33. AutoMEP — águas pluviais (`arqbim/core/mep/rain.py`, `arqbim/model/mep_rain.py`, `arqbim/model/mep_rain_places.py`)
+
+Os valores com artigo foram lidos no DR 23/95 (<https://files.dre.pt/1s/1995/08/194b00/52845319.pdf>): falta confirmar o que se aplica em Cabo Verde. Os outros são prática corrente ou regras do programa. As
+curvas da chuva e as fórmulas da caleira e do tubo estão no quadro «Águas pluviais (0.631)».
+
+| Valor | Para quê | Agora | Fonte |
+|---|---|---|---|
+| Altura da água na caleira | da altura dela, no máximo | 0,7 | DR 23/95, art. 227.º |
+| Diâmetro mínimo de um tubo de queda | — | 50 mm (o programa usa 75 ou mais) | art. 232.º |
+| Desvio de um tubo de queda | acima disso, conta como colector | 10 diâmetros | art. 233.º |
+| Entrada no tubo | α (aresta viva) · β | 0,453 · 0,350 | Anexo XIX |
+| Secções das caleiras novas | largura × altura; meia-cana: só a largura | 15 × 10 · 20 × 12,5 · 25 × 15 · 30 × 20 cm | programa |
+| Tubos | diâmetros exteriores; por dentro, 0,92 | 75 · 90 · 110 · 125 · 160 mm | programa |
+| Água a correr até ao tubo | na caleira · numa cobertura plana | 12 m · 12 m | corrente |
+| Água sobre o ralo | cobertura plana | 35 mm | corrente |
+| Ralos no mínimo | com platibanda, a partir de | 2 · 25 m² | corrente |
+| Pendente do tubo do ralo até à fachada | — | 2 % (o regulamento pede 0,5 % ou mais, art. 214.º) | programa |
+| Cobertura plana | pendente abaixo de | 2 % | programa |
+| Beiral que recebe caleira | comprimento, desnível | 0,50 m ou mais · até 2 % | programa |
+| Tubo à parede | folga | 3 cm | programa |
+| Tubo aos vãos | ao lado · em frente · à volta, em paredes curvas | 12 · 45 · 30 cm | programa |
+| Junto a uma esquina | até | 35 cm | programa |
+| Beiral saliente | o tubo ainda recua até à parede | 2,50 m | programa |
+| Ralo | à borda · à platibanda · no máximo para dentro | 25 · 18 · 120 cm | programa |
+| Ralo do arquitecto | distância à borda até à qual é ligado | 3 m | programa |
+| Tubo que acaba no ar | altura sobre o chão | 0,30 m | programa |

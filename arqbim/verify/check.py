@@ -337,7 +337,7 @@ def subjects(ctx):
             "gutter", g["guid"], obj.name or t("verify.kind.gutter"), [g["guid"]], obj.storey,
             props={"building_use": building_use, "a_demolir": ctx.doc.status_of(g["guid"]) == "DEMOLISH",
                    "tem_agua": g["run_flow"] > 1e-9,
-                   "uso_caleira": 100.0 * g["flow"] / g["capacity"] if g["capacity"] > 0 else None,
+                   "uso_caleira": 100.0 * g["side"] / g["capacity"] if g["capacity"] > 0 else None,
                    "tubos_queda": float(g["run_downpipes"]), "tubos_necessarios": float(g["run_needed"])}))
     return out
 

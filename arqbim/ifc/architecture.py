@@ -100,10 +100,10 @@ class ArchitectureMixin:
         return x, out, a, length, False
 
     @staticmethod
-    def _gutter_ring(shape):
+    def _gutter_ring(shape, size=None):
         """(0.438) A gutter's section (out from the eave, up from its top): a U (caixa), or a half-round (meia_cana)
-        as wide, open at the top."""
-        w, h, s = GUTTER
+        as wide, open at the top. size (0.741): (its width, its depth) — a half-round one's is half its width."""
+        w, h, s = *(size or GUTTER[:2]), GUTTER[2]
         if shape != "meia_cana":
             return [(0.0, -h), (w, -h), (w, 0.0), (w - s, 0.0), (w - s, -h + s), (s, -h + s), (s, 0.0), (0.0, 0.0)]
         r = w / 2.0
@@ -111,15 +111,15 @@ class ArchitectureMixin:
         inner = [(r + (r - s) * np.cos(a), (r - s) * np.sin(a)) for a in np.linspace(2 * np.pi, np.pi, ARC_STEPS + 1)]
         return [(float(y), float(z)) for y, z in outer + inner]
 
-    def _gutter_items(self, a, b, outward, cut_a=None, cut_b=None, shape="caixa"):
+    def _gutter_items(self, a, b, outward, cut_a=None, cut_b=None, shape="caixa", size=None):
         """(its placement, its body's items, the body's kind): a U section swept from a to b, its top GUTTER_DROP under
         the eave line, outside it; (0.384) an end meeting another gutter at a corner (cut_a / cut_b: that gutter's
         outward way) carried on to the corner's outer point and mitred there, as the two halves of one gutter; (0.438)
         a half-round section (shape «meia_cana»)."""
         f, u = self.file, 1.0 / self.unit_scale
         x, out, start, length, flipped = self._gutter_frame(a, b, outward)
-        w, h, s = GUTTER
-        ring = self._gutter_ring(shape)
+        w, _h = size or GUTTER[:2]
+        ring = self._gutter_ring(shape, size)
         cuts = (cut_b, cut_a) if flipped else (cut_a, cut_b)    # (at its own start, at its own end)
         reach, planes = [0.0, 0.0], []
         for k, cut in enumerate(cuts):
@@ -156,10 +156,11 @@ class ArchitectureMixin:
         return m, [solid], ("Clipping" if planes else "SweptSolid")
 
     def add_gutter(self, a, b, outward, name, storey=None, lang="pt", cut_a=None, cut_b=None, shape="caixa",
-                   downpipes="nenhum"):
+                   downpipes="nenhum", size=None):
         """A gutter from a to b (world, the eave's line — (0.384) its upper edge), hanging outside it towards `outward`
         (horizontal); cut_a / cut_b: the outward way of a gutter its end meets at a corner (mitred to it); (0.438) its
-        section's shape (caixa / meia_cana) and its downpipes (nenhum / inicio / fim / ambos)."""
+        section's shape (caixa / meia_cana) and its downpipes (nenhum / inicio / fim / ambos); (0.741) size: (its width,
+        its depth), None: the usual."""
         f = self.file
         if shape not in GUTTER_SHAPES or downpipes not in DOWNPIPES:
             raise EditRefused("not_editable")
@@ -167,14 +168,14 @@ class ArchitectureMixin:
         ifc_class = "IfcFlowSegment" if f.schema == "IFC2X3" else "IfcPipeSegment"
         gutter = api.root.create_entity(f, ifc_class=ifc_class, name=name,
                                         **({} if ifc_class == "IfcFlowSegment" else {"predefined_type": "GUTTER"}))
-        m, items, kind = self._gutter_items(a, b, outward, cut_a, cut_b, shape)
+        m, items, kind = self._gutter_items(a, b, outward, cut_a, cut_b, shape, size)
         self._place(gutter, m)
         self._body(gutter, items, kind)
         self._contain(gutter, storey, a[2])
         api.material.assign_material(f, products=[gutter], type="IfcMaterial", material=self._material("aluminio",
                                                                                                           lang))
         self._mark(gutter, "gutter")
-        w, h, _s = GUTTER
+        w, h = size or GUTTER[:2]
         self._set_params(gutter, {"Inicio": "{:.6f},{:.6f},{:.6f}".format(*a),
                                   "Fim": "{:.6f},{:.6f},{:.6f}".format(*b), "Largura": w, "Altura": h,
                                   "Fora": _xy_text(outward), "CorteInicio": _xy_text(cut_a),
@@ -190,6 +191,24 @@ class ArchitectureMixin:
         shape = self._params(e).get("Forma") if e is not None else None
         return shape if shape in GUTTER_SHAPES else "caixa"
 
+    def gutter_size(self, guid):
+        """(0.741) (a gutter's width, its depth), m."""
+        e = self.by_guid(guid)
+        p = self._params(e) if e is not None else {}
+        out = []
+        for key, usual in (("Largura", GUTTER[0]), ("Altura", GUTTER[1])):
+            try:
+                value = float(p.get(key) or usual)
+            except (TypeError, ValueError):
+                value = usual
+            out.append(value if 0.03 <= value <= 1.0 else usual)
+        return tuple(out)
+
+    def gutter_depth(self, guid):
+        """(0.741) m from a gutter's top to its bottom: a half-round one's is half its width."""
+        w, h = self.gutter_size(guid)
+        return w / 2.0 if self.gutter_shape(guid) == "meia_cana" else h
+
     def downpipes_of(self, guid):
         """The downpipes of a gutter: [(its end "inicio" / "fim", the IfcPipeSegment)]."""
         out = []
@@ -204,24 +223,29 @@ class ArchitectureMixin:
         ends = {end for end, _e in self.downpipes_of(guid)}
         return "ambos" if ends == {"inicio", "fim"} else (ends.pop() if ends else "nenhum")
 
-    def set_gutter(self, guid, shape=None, downpipes=None, lang="pt"):
+    def set_gutter(self, guid, shape=None, downpipes=None, lang="pt", size=None):
         """(0.438) A gutter's section (caixa / meia_cana) and its downpipes (nenhum / inicio / fim / ambos) changed:
         its body made again; its downpipes — round, DOWNPIPE wide, DOWNPIPE_IN in from its ends, under its middle —
-        from its bottom down to the ground (its lowest storey's level), aluminium (IfcPipeSegment RIGIDSEGMENT)."""
+        from its bottom down to the ground (its lowest storey's level), aluminium (IfcPipeSegment RIGIDSEGMENT).
+        (0.741) size: (its width, its depth), m."""
         line = next((g for g in self.gutter_lines() if g[0] == guid), None)
         if line is None:
             raise EditRefused("not_editable")
         gutter = self.by_guid(guid)
         _g, a, b, out, cut_a, cut_b = line
-        if shape is not None:
-            if shape not in GUTTER_SHAPES:
+        if shape is not None or size is not None:
+            shape, size = shape or self.gutter_shape(guid), tuple(map(float, size or self.gutter_size(guid)))
+            if shape not in GUTTER_SHAPES or not all(0.05 <= v <= 1.0 for v in size):
                 raise EditRefused("not_editable")
-            _m, items, kind = self._gutter_items(a, b, out, cut_a, cut_b, shape)
+            was = self.gutter_size(guid), self.gutter_depth(guid)
+            _m, items, kind = self._gutter_items(a, b, out, cut_a, cut_b, shape, size)
             for rep in list(gutter.Representation.Representations if gutter.Representation else ()):
                 api.geometry.unassign_representation(self.file, product=gutter, representation=rep)
                 api.geometry.remove_representation(self.file, representation=rep)
             self._body(gutter, items, kind)
-            self._set_params(gutter, {"Forma": shape})
+            self._set_params(gutter, {"Forma": shape, "Largura": size[0], "Altura": size[1]})
+            if downpipes is None and was != (self.gutter_size(guid), self.gutter_depth(guid)) and self.gutter_downpipes(guid) != "nenhum":
+                downpipes = self.gutter_downpipes(guid)     # (0.741: they come from its new bottom)
         if downpipes is None:
             return
         if downpipes not in DOWNPIPES:
@@ -238,7 +262,7 @@ class ArchitectureMixin:
         o[2] = 0.0
         o = o - float(o @ x) * x
         o /= np.linalg.norm(o)
-        w, h, _s = GUTTER
+        w, h = self.gutter_size(guid)[0], self.gutter_depth(guid)
         levels = [z for _g2, _n, z in self.storeys()]
         ground = min(levels) if levels else 0.0
         storey = self.storey_of(guid)
@@ -292,8 +316,23 @@ class ArchitectureMixin:
             if out is None:                                     # (before 0.384: its placement's y)
                 y = self.placement(e.GlobalId)[:3, 1]
                 out = np.array((y[0], y[1], 0.0))
-            found.append((e.GlobalId, a, b, out, _xy_of(p.get("CorteInicio")), _xy_of(p.get("CorteFim"))))
+            line = (e.GlobalId, a, b, out, _xy_of(p.get("CorteInicio")), _xy_of(p.get("CorteFim")))
+            found.append(self._gutter_now(e, line) if np.linalg.norm((b - a)[:2]) > 1e-6 else line)
         return found
+
+    def _gutter_now(self, e, line):
+        """(0.741) A gutter's line where it is now: it may have been moved, turned or mirrored since it was made."""
+        guid, a, b, out, cut_a, cut_b = line
+        x, y, start, _length, _flipped = self._gutter_frame(a, b, out)
+        made = _axes(x, y, np.cross(x, y))
+        made[:3, 3] = np.asarray(start, dtype=float) - np.array((0.0, 0.0, GUTTER_DROP))
+        now = self._placement_si(e)
+        if np.allclose(now, made, atol=1e-4):
+            return line
+        go = now @ np.linalg.inv(made)
+        spot = lambda p: (go @ np.append(p, 1.0))[:3]                                      # noqa: E731
+        way = lambda v: None if v is None else go[:3, :3] @ np.asarray(v, dtype=float)      # noqa: E731
+        return guid, spot(a), spot(b), way(out), way(cut_a), way(cut_b)
 
     def set_gutter_cuts(self, guid, cut_a=None, cut_b=None):
         """(0.384) A gutter's ends mitred to the gutters they meet (None: a plain end) — its body made again."""
@@ -302,12 +341,13 @@ class ArchitectureMixin:
             return
         gutter = self.by_guid(guid)
         _g, a, b, out, _ca, _cb = line
-        _m, items, kind = self._gutter_items(a, b, out, cut_a, cut_b, self.gutter_shape(guid))
+        _m, items, kind = self._gutter_items(a, b, out, cut_a, cut_b, self.gutter_shape(guid), self.gutter_size(guid))
         for rep in list(gutter.Representation.Representations if gutter.Representation else ()):
             api.geometry.unassign_representation(self.file, product=gutter, representation=rep)
             api.geometry.remove_representation(self.file, representation=rep)
         self._body(gutter, items, kind)
-        self._set_params(gutter, {"CorteInicio": _xy_text(cut_a), "CorteFim": _xy_text(cut_b)})
+        self._set_params(gutter, {"CorteInicio": _xy_text(cut_a), "CorteFim": _xy_text(cut_b), "Fora": _xy_text(out),
+                                  "Inicio": "{:.6f},{:.6f},{:.6f}".format(*a), "Fim": "{:.6f},{:.6f},{:.6f}".format(*b)})
 
     # ------------------------------------------------------------ elevator
 

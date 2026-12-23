@@ -184,15 +184,17 @@ STATES = {
     "hvac": ("doc.mep.hvac.state", ("units",), {"faults": "unit", "stuffy": ""}, "estado_climatizacao"),
     "solar": ("doc.mep.solar.state", ("panels", "others"), {"faults": "panel"}, "estado_solar"),
     # (an appliance that burns gas is not a gas network yet: it is there once there are pipes, taps or a source)
-    "gas": ("doc.mep.gas.state", ("lengths", "taps", "sources"), {"faults": "element"}, "estado_gas")}
-ONLY_SAID = ("dry",)            # a unit whose drain is to be studied: true of nearly all, its own report says it
+    "gas": ("doc.mep.gas.state", ("lengths", "taps", "sources"), {"faults": "element"}, "estado_gas"),
+    "rain": ("doc.mep.rain.state", ("gutters", "downpipes"), {"faults": "element"}, "estado_pluviais")}         # (0.741)
+# a unit whose drain is to be studied: true of nearly all, its own report says it; (0.741) an eave with no gutter, a long run: his to choose
+ONLY_SAID = ("dry", "bare", "far")
 
 
 def _state_of(module):
     command, there, wrong, solve = STATES[module]
 
     def read_it(doc):
-        from . import mep_gas, mep_hvac, mep_made, mep_solar, mep_telecom  # noqa: F401  (each registers its system)
+        from . import mep_gas, mep_hvac, mep_made, mep_rain, mep_solar, mep_telecom  # noqa: F401  (each registers its system)
         # (none of its pieces: not asked — its state reads every room first. The gas may be pipes alone: its data says)
         if module != "gas" and not mep_made.elements(doc, mep_made.SYSTEMS[module]):
             return None

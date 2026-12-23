@@ -5049,11 +5049,15 @@ def set_loose(doc, guid, **changes):
     _edit(doc, lambda ifc: [ifc.set_loose(g, lang=language, **changes) for g in gs], gs, "cmd.loose_edit")
 
 
-def set_gutter(doc, guid, shape=None, downpipes=None):
-    """(0.438) A gutter's section (caixa / meia_cana) or its downpipes (nenhum / inicio / fim / ambos) changed. One undo
-    step."""
-    language = lang()
-    _edit(doc, lambda ifc: ifc.set_gutter(guid, shape, downpipes, language), [guid], "cmd.gutter_edit")
+def set_gutter(doc, guid, shape=None, downpipes=None, size=None):
+    """(0.438) A gutter's section (caixa / meia_cana) or its downpipes (nenhum / inicio / fim / ambos) changed; (0.741) size: (its width,
+    its depth), m. One undo step."""
+    from . import mep_made, mep_rain
+    language, mark = lang(), doc.undo_mark()
+    _edit(doc, lambda ifc: ifc.set_gutter(guid, shape, downpipes, language, size), [guid], "cmd.gutter_edit")
+    if (shape is not None or size is not None) and mep_rain.in_a_run_of_ours(doc, guid):       # (0.741: its run's gutters, outlets and pipes go with it)
+        mep_made.follow(doc, "rain", t("cmd.gutter_edit"))
+        doc.join_since(mark, t("cmd.gutter_edit"))
 
 
 def paint_face(doc, guid, normal, point, key):
@@ -6358,6 +6362,10 @@ def delete(doc, obj_ids):
     guids = [o.id for o in objs if o.is_bim]
     for g in _alone_in_group(doc, guids):
         guids += [c for c in doc.ifc.counterparts(g) if c not in guids]
+    gutters = [g for g in guids if doc.ifc.kind_of(g) == "gutter"]
+    if gutters:                                         # (0.741: a gutter takes the outlets and downpipes the program gave it)
+        from . import mep_rain
+        guids += [g for g in mep_rain.goes_with(doc, gutters) if g not in guids]
     caps = [g for g in guids if doc.ifc.kind_of(g) == "footing"]          # (a pile cap takes its piles, 0.94)
     for under in doc.ifc.supports_of(caps).values():
         guids += [p for p in under if p not in guids and doc.ifc.kind_of(p) == "pile"]

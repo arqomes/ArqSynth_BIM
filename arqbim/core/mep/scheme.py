@@ -187,9 +187,9 @@ class _Layout:
                 self.marks.append(((x + BOX * (k + 1), row, level + 1, 0.0), "chamber", name, leg.style))
         self.run(leg, row, there, level + 1, "up" if there == x else None)
 
-    def riser(self, legs, row, level, at_least, came=None):
+    def riser(self, legs, row, level, at_least, came=None, first=False):
         """A riser from (row, level): its pieces up and down, what leaves it on each storey. Its x: at_least — a little on when what
-        `came` there did it on the side the riser takes."""
+        `came` there did it on the side the riser takes. first: the network starts at its foot, its words are under it."""
         if legs[0].column is None:                      # (a way straight on to another storey)
             leg = legs[0]
             rows = range(min(row, leg.row), max(row, leg.row) + 1)
@@ -228,7 +228,8 @@ class _Layout:
         name = self.names.get(legs[0].column)
         if name:                                        # (in the first band it goes up through)
             home = max(rows[0], 1) if len(rows) > 1 else rows[0]
-            self.words.append(((x + 1.6, home, 0, -FOOT + 2.2), name[0], None, name[1], True))
+            place = (x + 1.6, row, level, 2.5) if first else (x + 1.6, home, 0, -FOOT + 2.2)
+            self.words.append((place, name[0], None, name[1], True))
         return x
 
     def stand(self, x, row, level, stops, pieces):
@@ -324,7 +325,7 @@ def lay(roots, rows, names, pens):
         if root.leg.column is not None:                 # (it goes up straight from where it starts)
             out.marks.append((start, root.mark[0], root.mark[1], root.leg.style))
             _root_words(out, root, start)
-            out.riser([root.leg], row, 0, x + 1e-6)
+            out.riser([root.leg], row, 0, x + 1e-6, first=True)
             continue
         first = max(first, x + dw.width_of(root.text, dw.WORD) + 2.0)
         if min(_reach(root.leg)) < row:                 # (it goes down: clear of the words under where it starts)

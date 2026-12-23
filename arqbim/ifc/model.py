@@ -69,6 +69,7 @@ from .conduits import ConduitMixin  # noqa: E402
 from .telecom import TelecomMixin  # noqa: E402
 from .solar import SolarMixin  # noqa: E402
 from .gas import GasMixin  # noqa: E402
+from .rain import RainMixin  # noqa: E402  (0.741)
 from .pieces import KIND as PIPE_PIECE, PiecesMixin  # noqa: E402  (0.739)
 from .swept_mesh import swept_mesh  # noqa: E402
 from .terrain import TerrainMixin  # noqa: E402
@@ -412,7 +413,7 @@ def _rot_z_180():
 class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, SlabMixin, RampMixin,
                CurvedWallMixin, WallEditMixin, MirrorMixin, RoofMixin, StairMixin, RailingMixin, CurtainWallMixin,
                CoveringMixin, TerminalMixin, EquipmentMixin, SanitaryMixin, SystemMixin, BranchMixin,
-               ElectricalMixin, CircuitMixin, ConduitMixin, TelecomMixin, SolarMixin, GasMixin, PiecesMixin, TerrainMixin, StructuralMixin, RebarMixin,
+               ElectricalMixin, CircuitMixin, ConduitMixin, TelecomMixin, SolarMixin, GasMixin, RainMixin, PiecesMixin, TerrainMixin, StructuralMixin, RebarMixin,
                CabinetMixin, ApplianceMixin, ProfileMixin, KeynoteMixin, IfcDataMixin, CarpentryMixin,
                RoofTilesMixin, JoineryMixin, ArchitectureMixin, OrganicRoofMixin, ParamSurfaceMixin,
                ElementTypeMixin, DwellingMixin, LotMixin, WallFramingMixin,
@@ -3051,7 +3052,11 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                                       cut=int(pg.get("PecasCortadas") or 0), narrow=int(pg.get("CortesEstreitos") or 0),
                                       narrowest=float(pg.get("CorteMaisEstreito") or 0.0))
             elif kind == "gutter":                                      # (0.438) its section, its downpipes
-                info["params"] = {"shape": self.gutter_shape(guid), "downpipes": self.gutter_downpipes(guid)}
+                w, h = self.gutter_size(guid)
+                info["params"] = {"shape": self.gutter_shape(guid), "downpipes": self.gutter_downpipes(guid), "width": w, "depth": h}
+            elif kind in ("rain", "drain") and self.rain_params(guid) is not None:              # (0.741) a gutter's outlet, a roof's drain
+                info["params"] = dict(self.rain_params(guid))
+                info["system"] = self.system_of(guid)
             elif kind == "flooring":                                    # (0.415) a floor finish: its finish
                 pp = self._params(e)
                 q = ifcopenshell.util.element.get_psets(e).get("Qto_CoveringBaseQuantities", {})

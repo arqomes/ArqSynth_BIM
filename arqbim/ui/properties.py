@@ -309,7 +309,7 @@ class _Editors(dict):
         found = super().get(action, default)
         return self._put(found) if found is not default else found
 # (0.185) the header's icon: an element's kind (or IFC class) -> the tool that draws it
-_KIND_ICONS = {"curved_wall": "wall", "pile": "footing", "cladding": "wall_finish", "fitting": "pipe",
+_KIND_ICONS = {"curved_wall": "wall", "pile": "footing", "cladding": "wall_finish", "fitting": "pipe", "rain": "drain",
                "space": "room", "sketch": "rectangle", "IfcWall": "wall", "IfcSlab": "slab", "IfcColumn": "column",
                "IfcBeam": "beam", "IfcDoor": "door", "IfcWindow": "window", "IfcRoof": "roof", "IfcStair": "stair",
                "IfcRailing": "railing", "IfcCovering": "wall_finish", "IfcFurniture": "cabinet",
@@ -2486,6 +2486,50 @@ class PropertiesPanel(QtWidgets.QDockWidget):
         if row is not None and row["closes_names"]:
             self._row(t("mep.pc.closes_all"), row["closes_names"])
 
+    def _gutter_size_row(self, guid, p):
+        """(0.741) A gutter's section, among those the rainwater is laid with — and its own, when it is another."""
+        from ..core.mep.rain import SECTIONS
+        half = p["shape"] == "meia_cana"
+        cm = lambda v: "{:.1f}".format(100.0 * v).replace(".0", "").replace(".", decimal_sep())           # noqa: E731
+        now = (p["width"], p["depth"])
+        same = next((s for s in SECTIONS if all(abs(a - b) < 1e-4 for a, b in zip(s, now)) or half and abs(s[0] - now[0]) < 1e-4), None)
+        sizes = sorted([*SECTIONS] + ([] if same else [now]))
+        value = lambda s: ("doc.mep.rain.gutter", {"width": round(100.0 * s[0], 3), "depth": round(100.0 * s[1], 3)})         # noqa: E731
+        self.editors["gutter_size"] = self._choice_combo(t("mep.props.gutter_half" if half else "mep.props.gutter_size"), "command", guid, [
+            (cm(s[0]) if half else "{} × {}".format(cm(s[0]), cm(s[1])), value(s)) for s in sizes], value(same or now))
+
+    def _gutter_rows(self, doc, guid):
+        """(0.741) What a gutter gets of what it carries."""
+        from ..model import rain_calc
+        row = next((r for r in rain_calc.gutters(doc) if r["guid"] == guid), None)
+        if row is None:
+            return
+        n = lambda v, d=2: "{:.{}f}".format(v, d).replace(".", decimal_sep())                  # noqa: E731
+        self._row(t("mep.props.roof_area"), n(row["area"], 0) + " m²")
+        if rain_calc.intensity_of(doc)[1] == "assumed":
+            self._row(t("mep.props.rain_flow"), t("mep.props.no_rain"))
+        else:
+            self._row(t("mep.props.rain_flow"), t("mep.props.of", flow=n(row["side"]), most=n(row["capacity"])))
+
+    def _rain_rows(self, doc, guid, p):
+        """(0.741) A gutter's outlet, a roof's drain: the roof it serves, what goes down it, the pipe it goes into (model/mep_rain.py)."""
+        from ..model import mep_rain, mep_rain_commands as words
+        r = mep_rain.report(doc)
+        one = next((s for s in r.downs if s.guid == guid), None)
+        host = doc.get(p["host"]) if p["host"] else None
+        n = lambda v, d=2: "{:.{}f}".format(v, d).replace(".", decimal_sep())                  # noqa: E731
+        self._row(t("mep.props.piece"), t("mep.rw.name." + p["kind"]))
+        if host is not None:
+            self._row(t("mep.rw.name.gutter") if p["kind"] == "outlet" else t("mep.props.roof"), host.name or "")
+        if p["d"]:
+            self._row(t("mep.props.pipe_d"), "Ø{:.0f}".format(1000.0 * p["d"]))
+        if one is not None:
+            self._row(t("mep.props.roof_area"), n(one.area, 0) + " m²")
+            self._row(t("mep.props.rain_flow"), t("mep.props.no_rain") if one.flow is None else t("mep.props.of", flow=n(one.flow), most=n(one.carries)))
+        for f in r.faults:
+            if f[1] == guid:
+                self._note(words.fault_words(doc, *f), theme.C["note"])
+
     def _put_piece_row(self, system, guid):
         """(0.739) On a pipe of water or a drain: a valve, a cleanout to put on it (`doc.mep.pieces.add`)."""
         from ..model.mep_pieces import for_system
@@ -2900,8 +2944,12 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             from ..ifc.architecture import DOWNPIPES, GUTTER_SHAPES
             self._choice_combo(t("ctx.gutter_shape"), "gutter_shape", guid,
                                [(t("guttershape." + s), s) for s in GUTTER_SHAPES], p["shape"])
+            self._gutter_size_row(guid, p)                  # (0.741)
             self._choice_combo(t("ctx.downpipes"), "gutter_downpipes", guid,
                                [(t("downpipes." + d), d) for d in DOWNPIPES], p["downpipes"])
+            self._gutter_rows(doc, guid)
+        elif kind in ("rain", "drain") and p:              # (0.741) a gutter's outlet, a roof's drain: the roof it serves, its pipe
+            self._rain_rows(doc, guid, p)
         elif kind == "flooring":                           # (0.415) a floor finish: its finish (material, thickness)
             from ..ifc.coverings import FLOORINGS
             self._choice_combo(t("ctx.flooring"), "flooring_finish", guid,

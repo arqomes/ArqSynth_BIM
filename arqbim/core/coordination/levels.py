@@ -15,7 +15,7 @@ NAMES = {CONFLICT: "conflict", REVIEW: "review", SAFE: "safe", UNKNOWN: "unknown
 
 # the modules asked, in the order they are brought up to date: what is laid on the building first, then what is drawn,
 # listed and written from it
-MODULES = ("finishes", "furniture", "structure", "services", "networks", "electricity", "telecom", "hvac", "solar", "gas",
+MODULES = ("finishes", "furniture", "structure", "services", "networks", "electricity", "telecom", "hvac", "solar", "gas", "rain",
            "dimensions", "details", "documents", "maps", "sheets")
 # a module's state in one word, for whoever asks only that
 FRESH, PENDING, UNREAD = "current", "pending", "unread"

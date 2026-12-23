@@ -24,7 +24,7 @@ for _classes, _spared in (
         (POINTS, ("finishes", "furniture", "structure", "dimensions", "sheets")),
         (DUCTS, ("finishes", "furniture", "structure", "dimensions", "sheets")),
         (STEEL_IN, ("finishes", "furniture", "services", "networks", "electricity", "telecom", "hvac", "solar", "gas",
-                    "dimensions", "sheets"))):
+                    "rain", "dimensions", "sheets"))):
     for _class in _classes:
         SPARED[_class] = frozenset(_spared)
 

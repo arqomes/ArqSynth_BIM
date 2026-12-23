@@ -308,6 +308,6 @@ def report(doc, what="all", own=False):
 def gutter_faults(gutters):
     """[(code, [gutters])]: too small for their water, their run short of downpipes."""
     out = []
-    _add(out, "small_gutter", [g["guid"] for g in gutters if g["flow"] > g["capacity"] + 1e-9])
+    _add(out, "small_gutter", [g["guid"] for g in gutters if g["side"] > g["capacity"] + 1e-9])
     _add(out, "few_pipes", [g["guid"] for g in gutters if g["run_flow"] > 1e-9 and g["run_downpipes"] < g["run_needed"]])
     return out

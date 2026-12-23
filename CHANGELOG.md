@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.741.0 — 2026-12-23
+
+- **Águas pluviais: «Gerar águas pluviais»** (aba Automação, grupo AutoMEP). Com um clique, o edifício fica com:
+  - uma caleira em cada beiral que ainda não tem, unida nas esquinas;
+  - os bocais e os tubos de queda até ao chão, encostados às paredes ou aos pilares, junto às esquinas e longe de portas, janelas e envidraçados;
+  - nas coberturas planas, os ralos junto à fachada, com o tubo a descer por fora do edifício.
+- **A água segue a forma da cobertura:** o programa vê para que beiral escorre cada água, passa os rincões e conta a área que cada tubo serve. Escolhe o menor número de tubos,
+  depois a caleira mais pequena e o tubo mais fino que chegam.
+- **A chuva é um dado seu** (mm/h), ou a da região escolhida no Verificador. Sem ela, as peças são postas só pelas distâncias e o resultado diz «Por dimensionar».
+- **As suas caleiras e ralos ficam como estão** e recebem os tubos que lhes faltam. O que mover, alterar, trancar ou apagar é respeitado. Um Ctrl+Z desfaz tudo.
+- **Propriedades de uma caleira:** a secção muda-se na lista «Secção (cm)», e os bocais e os tubos vão com ela. Vê-se a cobertura servida e a água que recebe, face à que leva. O mesmo
+  num bocal e num ralo.
+- **«Estado das águas pluviais»** diz o que não está bem: um beiral sem caleira, uma caleira sem tubo, uma peça pequena para a chuva, um tubo que acaba no ar ou ligado aos esgotos.
+- As pluviais entram também no Centro MEP, em «Atualizar instalações», «Folhas das redes», «Trancar as redes selecionadas», «Tirar outras instalações automáticas» e na Coordenação.
+- **Os tubos param no chão e nunca são ligados aos esgotos.** Para onde vai a água (caixas, coletores, reservatório) fica por decidir, e o resultado diz isso.
+- **Fica dito, mas não é feito:** beirais inclinados ou encostados a uma parede, linhas baixas de nível entre duas águas, coberturas de forma livre, saídas de emergência nas platibandas,
+  varandas e pavimentos exteriores.
+- **Cálculo das caleiras corrigido:** a área de cada caleira passa a ser a das águas que escorrem para ela, com a água até 0,7 da altura da caleira. Antes a caleira contava cheia. Uma
+  caleira que passava pode agora aparecer como pequena.
+- **Corrigido:** os tubos de queda de uma caleira de meia-cana, postos nas Propriedades, começavam um pouco abaixo dela.
+
 ## 0.740.0 — 2026-12-23
 
 - **Painel «Coordenação».** A lista do que ficou desatualizado passa a estar sempre à mão, ao fundo da janela, ao lado do

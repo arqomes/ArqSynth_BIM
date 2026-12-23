@@ -26,11 +26,12 @@ from . import mep
 from . import mep_electric as me
 from . import mep_made as mm
 from . import mep_patch as mp
-from . import mep_gas, mep_hvac, mep_pieces, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the gas's, the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
+from . import mep_gas, mep_hvac, mep_pieces, mep_rain, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the gas's, the rain's, the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
 from . import mep_water as mw
 
-MADE = ("hvac", "telecom", "solar", "gas", "pieces")                 # (0.733; 0.739: the networks' valves, after the networks) mep_made.SYSTEMS' keys, in the order they are looked at
+MADE = ("hvac", "telecom", "solar", "gas", "rain", "pieces")                 # (0.733; 0.739: the networks' valves, after the networks) mep_made.SYSTEMS' keys, in the order they are looked at
 WHAT = {"all": ("water", "electric", *MADE), "water": ("water", "pieces"), "electric": ("electric",), **{key: (key,) for key in MADE}}
+WHOLE = ("gas", "rain")                                 # the networks made again whole, by their own system (0.736, 0.741)
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them
 ROUNDS = 3                                              # …times the electrical points and what goes by them are looked at, at the most
@@ -100,7 +101,7 @@ def chain(ifc, port):
 
 def _state(doc, port, joined, states, own, levels):
     ifc, state = doc.ifc, states.get(joined)
-    if ifc.port_system(port) == "gas":                      # (0.736: its network is made again whole, or it is told)
+    if ifc.port_system(port) in WHOLE:                      # (0.736: its network is made again whole, or it is told)
         return {"free": REMADE, "locked": LOCKED}.get(state, OTHER)
     if ifc.port_system(port) not in mw.SYSTEMS or not ifc.by_guid(joined).is_a("IfcPipeSegment"):
         return OTHER
@@ -183,8 +184,8 @@ def look(doc, what="all", own=False):
     out = Found()
     if "water" in WHAT[what]:
         out.moved, out.joints = moved(doc, own)
-        if "gas" not in WHAT[what]:                         # (0.736: what is not to be looked at now is not told as done)
-            out.moved = [m for m in out.moved if m.system != "gas"]
+        # (0.736: what is not to be looked at now is not told as done)
+        out.moved = [m for m in out.moved if m.system not in WHOLE or m.system in WHAT[what]]
         out.off_wall = off_wall(doc)
         for each in mw._kept_settings(doc):
             if each in mw.WHAT:
@@ -436,7 +437,7 @@ def left_behind(doc, ids):
             continue
         for port in ifc.ports(g):
             other = ifc.connected(port)
-            if other is not None and ifc.port_system(port) in (*mw.SYSTEMS, "gas") and float(np.linalg.norm(
+            if other is not None and ifc.port_system(port) in (*mw.SYSTEMS, *WHOLE) and float(np.linalg.norm(
                     ifc._placement_si(port)[:3, 3] - ifc._placement_si(other)[:3, 3])) > GAP:
                 out.append(g)
                 break

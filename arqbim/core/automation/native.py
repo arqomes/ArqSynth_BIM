@@ -565,10 +565,15 @@ _MEP_GAS = {
     "heater": {"type": "number", "default": 0.0, "minimum": -1.0, "maximum": 60.0, "title": ("Potência do esquentador (kW)", "Power of the water heater (kW)"),
                "help": ("O consumo de gás à potência máxima, na ficha do fabricante. 0: a que já indicou antes. -1: apaga.",
                         "The gas it takes at full power, on the maker's sheet. 0: the one you gave before. -1: clears it.")}}
-_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar", "gas", "pieces"], "default": "all", "title": ("O que tirar", "What to remove"),
+_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar", "gas", "rain", "pieces"], "default": "all", "title": ("O que tirar", "What to remove"),
                       "labels": {"all": ("Todas estas", "All of these"), "hvac": ("Climatização e extração", "Air conditioning and extraction"),
                                  "telecom": ("Telecomunicações", "Telecommunications"), "solar": ("Energia solar", "Solar energy"), "gas": ("Gás", "Gas"),
-                                 "pieces": ("Registos e acessórios", "Valves and accessories")}}}
+                                 "rain": ("Águas pluviais", "Rainwater"), "pieces": ("Registos e acessórios", "Valves and accessories")}}}
+# (0.741) the rainwater
+_MEP_RAIN = {
+    "rain": _MEP_INPUTS["rain"],
+    "shape": {"type": "string", "enum": ["", "caixa", "meia_cana"], "default": "", "title": ("Caleiras novas", "New gutters"),
+              "labels": {"": ("Como as que já há, ou caixa", "As those there are, or box"), "caixa": ("Caixa", "Box"), "meia_cana": ("Meia-cana", "Half-round")}}}
 # (0.739) the networks' pieces
 _MEP_PIECES = {
     "sockets": {"type": "boolean", "default": True, "title": ("Uniões nas curvas e tês", "Joints on the bends and tees"),
@@ -1244,9 +1249,9 @@ _FLOWS = (
       "changed, the network shows as «to be sized» again. It changes nothing."),
      "mep", {}, [("estado", "doc.mep.state", {})]),
     ("trancar_redes", ("Trancar as redes selecionadas", "Lock the selected networks"),
-     ("Selecione um tubo de uma rede gerada (águas, esgotos ou gás): a rede inteira fica trancada, e nem gerar outra vez nem «Tirar as redes "
+     ("Selecione um tubo de uma rede gerada (águas, esgotos, pluviais ou gás): a rede inteira fica trancada, e nem gerar outra vez nem «Tirar as redes "
       "automáticas» lhe tocam. Os seus tubos não precisam de cadeado: ficam sempre.",
-      "Select a pipe of a generated network (water, drains or gas): the whole network is locked, and neither generating again nor «Remove the "
+      "Select a pipe of a generated network (water, drains, rainwater or gas): the whole network is locked, and neither generating again nor «Remove the "
       "automatic networks» touches it. Your own pipes need no lock: they always stay."),
      "mep", {},
      [("trancar_redes", "doc.mep.water.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True})]),
@@ -1374,6 +1379,23 @@ _FLOWS = (
       "Tells how the panels are now: how many on each roof, the way they face, what they are expected to give in a year against the use, those in the shade or on "
       "no roof, the weight for the structural engineer and what is still to be checked. Changes nothing."),
      "mep", {}, [("estado", "doc.mep.solar.state", {})]),
+    # (0.741) the rainwater
+    ("gerar_pluviais", ("Gerar águas pluviais", "Generate the rainwater"),
+     ("Põe uma caleira em cada beiral que ainda não tem, unida nas esquinas, os bocais e os tubos de queda até ao chão, encostados às paredes ou aos pilares, junto às esquinas e "
+      "longe de portas e janelas. Nas coberturas planas põe os ralos junto à fachada, com o tubo a descer por fora. As caleiras e os ralos que desenhou ficam, e recebem os tubos "
+      "que lhes faltam. A chuva do local é um dado seu: escreva-a, ou escolha a região no Verificador; sem ela, nada é dimensionado, e é dito. Os tubos param no chão: para onde "
+      "vai a água fica por decidir, e nenhum é ligado aos esgotos. O que moveu, alterou, trancou ou apagou é respeitado. Um só Ctrl+Z desfaz.",
+      "Puts a gutter along each eave that has none yet, joined round the corners, the outlets, and the downpipes to the ground against the walls or the columns, by the corners "
+      "and clear of doors and windows. On flat roofs it puts the drains by the front, their pipe going down outside. The gutters and drains you drew stay, and get the pipes they "
+      "have not. The rain of the place is yours to give: write it, or choose the region in the Verifier; without it nothing is sized, and it is told. The pipes stop at the ground: "
+      "where the water goes is still to be decided, and none is joined to the drains. What you moved, changed, locked or deleted is respected. One Ctrl+Z undoes it."),
+     "mep", dict(_MEP_RAIN), [("pluviais", "doc.mep.rain.generate", {k: {"$input": k} for k in _MEP_RAIN})]),
+    ("estado_pluviais", ("Estado das águas pluviais", "State of the rainwater"),
+     ("Diz como estão as águas pluviais neste momento, tenha-as feito quem as fez: a cobertura que cada tubo de queda serve, a água que recebe e a que leva, e o que não está bem — "
+      "um beiral sem caleira, uma caleira sem tubo, uma caleira ou um tubo pequenos para a chuva do local. No fim diz o que falta verificar. Não muda nada.",
+      "Tells how the rainwater is now, whoever made it: the roof each downpipe serves, the water it gets and what it carries, and what is not right — an eave with no gutter, a "
+      "gutter with no pipe, a gutter or a pipe too small for the rain of the place. At the end it says what is still to be checked. Changes nothing."),
+     "mep", {}, [("estado", "doc.mep.rain.state", {})]),
     ("gerar_gas", ("Gerar rede de gás", "Generate the gas pipes"),
      ("Leva o gás às placas e aos esquentadores a gás do projeto: as garrafas, ou a caixa de corte, no exterior e longe de portas e janelas; os tubos junto às paredes, sem "
       "passar por garagens nem elevadores; uma torneira em cada aparelho; um contador por fogo, se houver vários; e os diâmetros calculados. A forma como o gás chega, o tipo, "
@@ -1391,8 +1413,8 @@ _FLOWS = (
       "kitchen with no window, a pipe where it should not go. At the end it says what is still to be checked. Changes nothing."),
      "mep", {}, [("estado", "doc.mep.gas.state", {})]),
     ("tirar_outras", ("Tirar outras instalações automáticas", "Remove the other automatic services"),
-     ("Tira o que a automação fez da climatização, das telecomunicações, da energia solar ou do gás, e os registos e acessórios das águas e esgotos. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
-      "Takes away what the automation made of the air conditioning, the telecommunications, the solar energy or the gas, and the water's and drains' valves and accessories. What you locked, moved or changed stays; what is yours is "
+     ("Tira o que a automação fez da climatização, das telecomunicações, da energia solar, do gás ou das águas pluviais, e os registos e acessórios das águas e esgotos. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
+      "Takes away what the automation made of the air conditioning, the telecommunications, the solar energy, the gas or the rainwater, and the water's and drains' valves and accessories. What you locked, moved or changed stays; what is yours is "
       "never touched."),
      "mep", dict(_MEP_MADE), [("tirar_outras", "doc.mep.made.clear", {"what": {"$input": "what"}})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),

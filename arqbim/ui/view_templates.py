@@ -16,7 +16,7 @@ from .project_tree import category_label
 
 COMMON = ("IfcWall", "IfcSlab", "IfcColumn", "IfcBeam", "IfcFooting", "IfcReinforcingBar", "IfcDoor", "IfcWindow",
           "IfcStair", "IfcRailing",
-          "IfcRoof", "IfcCovering", "IfcFurniture", "IfcSanitaryTerminal", "IfcPipeSegment", "IfcPipeFitting",
+          "IfcRoof", "IfcCovering", "IfcFurniture", "IfcSanitaryTerminal", "IfcPipeSegment", "IfcPipeFitting", "IfcWasteTerminal",
           "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal", "IfcUnitaryEquipment", "IfcTank", "IfcPump",
           "IfcFlowMeter", "IfcValve", "IfcStackTerminal", "IfcDistributionChamberElement",
           "IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox", "IfcCommunicationsAppliance",

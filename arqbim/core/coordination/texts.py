@@ -14,6 +14,7 @@ STRINGS = {
     "coord.mod.hvac": ("Climatização", "Air conditioning"),
     "coord.mod.solar": ("Energia solar", "Solar energy"),
     "coord.mod.gas": ("Gás", "Gas"),
+    "coord.mod.rain": ("Águas pluviais", "Rainwater"),
     "coord.mod.dimensions": ("Cotas", "Dimensions"),
     "coord.mod.details": ("Pormenores", "Details"),
     "coord.mod.documents": ("Memórias e caderno de encargos", "Reports and specification book"),

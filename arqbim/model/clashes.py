@@ -69,6 +69,21 @@ def _neighbours(doc, guid):
         return set()
 
 
+def _of_the_gutters(doc):
+    """(0.741) {a gutter: what hangs from it}: its outlets, the pipes they go into — they go through its bottom —, its own downpipes."""
+    out = {}
+    for o in doc.objects.values():
+        if not getattr(o, "is_bim", False):
+            continue
+        if o.ifc_class == "IfcWasteTerminal":
+            host = (doc.ifc.rain_params(o.id) or {}).get("host")
+            if host:
+                out.setdefault(host, set()).update({o.id} | _neighbours(doc, o.id))
+        elif o.ifc_class == "IfcPipeSegment" and doc.ifc.kind_of(o.id) == "gutter":
+            out.setdefault(o.id, set()).update(e.GlobalId for _end, e in doc.ifc.downpipes_of(o.id))
+    return out
+
+
 def _of_the_drains(doc, o):
     return o.ifc_class in ("IfcPipeSegment", "IfcPipeFitting") and doc.ifc.system_of(o.id) in ("sewage", "waste")
 
@@ -81,7 +96,7 @@ def _in_a_chamber(boxes, point):
 def find(doc, pairs=DEFAULT_PAIRS, storey=None):
     """The clashes of these pairs of disciplines (of a storey, or all): [Clash], in the order found (by pair)."""
     out, seen = [], set()
-    cache = {}
+    cache, hung = {}, _of_the_gutters(doc) if ("services", "services") in pairs else {}
     boxes = [o.mesh.bounds() for o in doc.objects.values() if getattr(o, "is_bim", False) and o.ifc_class == CHAMBER
              and o.mesh.bounds() is not None]
     for x, y in pairs:
@@ -105,7 +120,7 @@ def find(doc, pairs=DEFAULT_PAIRS, storey=None):
                         continue
                     if ga not in cache:
                         cache[ga] = _neighbours(doc, ga)
-                    if gb in cache[ga]:
+                    if gb in cache[ga] or gb in hung.get(ga, ()) or ga in hung.get(gb, ()):
                         continue
                 point = core_clash.clash((oa.mesh.verts, oa.mesh.tris), (ob.mesh.verts, ob.mesh.tris))
                 if point is not None:
