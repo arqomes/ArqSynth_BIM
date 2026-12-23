@@ -84,6 +84,9 @@ CATEGORIES = {
     "water_pressure": ((), ("name", "system_name", "head_loss_m", "rise_m", "pressure", "status")),
     # (0.631) the rainwater: a line a gutter (the roof it drains, its flow, what it carries, its downpipes)
     "rain": ((), ("name", "roof_area", "rain_flow", "gutter_cap", "pipes", "status")),
+    # (0.739) the networks' pieces: a line a bend, tee or reducer of each size; a line a valve, a cleanout
+    "pipe_fittings": ((), ("system_name", "piece", "dn", "joint_name", "count")),
+    "pipe_pieces": ((), ("name", "piece", "system_name", "storey", "dn", "closes_names")),
     # (0.627) the thermal sheet: the envelope's elements with their areas and U's
     "thermal": ((), ("name", "element", "type", "envelope", "area", "facing", "u", "u_max", "protection", "gt", "fo", "gt_value", "gt_max",
                     "status")),                                               # (0.639: the solar factor)
@@ -94,7 +97,7 @@ CATEGORIES = {
 ORDER = ("walls", "slabs", "roofs", "carpentry", "tiles", "perforated", "coverings", "gv_modules", "columns", "steel",
          "bolts", "cutting", "erection",
          "steel_check", "steel_joints", "doors", "windows",
-         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "thermal", "sound", "fire_equipment", "keynotes", "phases", "rcd",
+         "rooms", "finishes", "circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "pipe_fittings", "pipe_pieces", "thermal", "sound", "fire_equipment", "keynotes", "phases", "rcd",
          "options", "other")
 ROOMS = ("rooms", "finishes")
 # (0.633) the tables read from the rooms and the Verifier's settings (a zone, a region, a pressure), not only from the
@@ -246,6 +249,9 @@ def counts(doc):
                           if net["system"] == "hot" and not net["why"])
     from . import drain_calc                           # (0.637)
     out["drains"] = sum(1 for net in drain_calc.networks(doc) for r in net["pipes"].values() if r["qa"] > 0)
+    from . import mep_pieces                           # (0.739)
+    out["pipe_fittings"] = len(mep_pieces.fitting_rows(doc))
+    out["pipe_pieces"] = len(mep_pieces.piece_rows(doc))
     return out
 
 
@@ -665,6 +671,9 @@ def rows(doc, category, all_options=False):
     if category == "drains":                           # (0.637)
         from . import drain_calc
         return drain_calc.rows(doc)
+    if category in ("pipe_fittings", "pipe_pieces"):   # (0.739)
+        from . import mep_pieces
+        return mep_pieces.fitting_rows(doc) if category == "pipe_fittings" else mep_pieces.piece_rows(doc)
     if category == "rain":                             # (0.631)
         from . import rain_calc
         return rain_calc.rows(doc)

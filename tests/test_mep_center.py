@@ -418,6 +418,7 @@ class Panel(unittest.TestCase):
     def test_another_project_in_the_window_leaves_nothing_of_the_first(self):
         self.show_on_view("flow")
         self.panel.buttons["fade"].click()
+        self.panel.took = 60.0                                             # (however slow the first was to read)
         self.host.document = Document()
         self.panel.changed()
         self.assertEqual((self.host.last("paint"), self.host.last("fade")), (None, set()))

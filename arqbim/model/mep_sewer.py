@@ -421,6 +421,7 @@ class Checked:
     missing: list = field(default_factory=list)         # codes
     notes: list = field(default_factory=list)           # [(code, [guids])]
     tops: list = field(default_factory=list)            # [Top]
+    vents: list = field(default_factory=list)           # [Top] (0.739) the open ends of ventilating pipes that are no stack's
     chambers: list = field(default_factory=list)        # [Chamber]
     ends: float = None                  # m under the ground floor where what is drawn of them ends
     depth: float = 0.0                  # m the network they go to is at there, as was said; 0: nobody said
@@ -430,8 +431,9 @@ class Checked:
 
 
 def _tops(doc, net, there, terrace):
-    """[Top] of a network's stacks — an upright pipe of one fixture's is one too, when it rises more than a branch may."""
-    ifc, rows, parent, out = doc.ifc, net["pipes"], net["parent"], []
+    """([Top] of a network's stacks, [Top] of its other open pipes) — an upright pipe of one fixture's is a stack too, when it rises more than
+    a branch may."""
+    ifc, rows, parent, out, others = doc.ifc, net["pipes"], net["parent"], [], []
     ends = {g: sorted((tuple(map(float, p)) for p in ifc.segment_params(g)[:2]), key=lambda p: p[2])
             for g, r in rows.items() if r["upright"]}
     groups = []                                         # the pieces one over another, from the foot up
@@ -457,9 +459,10 @@ def _tops(doc, net, there, terrace):
     levels = [v.z for v in there.levels]
     for pieces in groups:
         low, high = min(ends[g][0][2] for g in pieces), max(ends[g][1][2] for g in pieces)
-        if not any(rows[g]["role"] == "stack" for g in pieces) and high - low <= vents.RISE_MOST:
-            continue
         first = pieces[0]
+        stack = any(rows[g]["role"] == "stack" for g in pieces) or high - low > vents.RISE_MOST
+        if not stack and first not in open_:
+            continue
         fed = {doc.get(f).storey for f in rows[first]["fixtures"] if doc.get(f) is not None}
         at = tuple(ends[first][0][:2])
         one = Top(first, at, low, rows[first]["qc"], max(len(fed), 1))
@@ -469,11 +472,14 @@ def _tops(doc, net, there, terrace):
         storey = max((k for k, z in enumerate(levels) if z <= high + 0.05), default=0)
         asked, one.why = mw.open_at(there, at, storey, terrace)
         one.asked = None if one.why == "none" else asked
+        if not stack:
+            others.append(one)
+            continue
         height = (one.open_z if one.open_z is not None else high) - low
         if vents.needs_column(height, one.flow):
             one.column = vents.column(height, 1000.0 * (rows[first]["inner"] or 0.0))
         out.append(one)
-    return out
+    return out, others
 
 
 def _pipe_under(rows, parent, g):
@@ -522,7 +528,7 @@ def _check(doc, net):
         if guids:
             into.append((code, guids))
     # its air
-    out.tops = _tops(doc, net, there, place["terrace"] != "no")
+    out.tops, out.vents = _tops(doc, net, there, place["terrace"] != "no")
     add(out.problems, "no_top", [s.stack for s in out.tops if s.open_z is None])
     add(out.problems, "low_top", [s.top for s in out.tops if s.open_z is not None and s.asked is not None
                                   and s.open_z < s.asked - sw.UNDER])

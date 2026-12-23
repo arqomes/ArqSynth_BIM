@@ -209,7 +209,7 @@ class Sizing(unittest.TestCase):
         self.assertEqual(self.nets()["sewage"]["calculation"], st.PENDING)      # (0.731: nobody said where the drains go)
         for lang in ("pt", "en"):
             flow = native.get("gerar_aguas_esgotos", lang)
-            self.assertEqual([s.command for s in flow.steps], ["doc.mep.water.generate", "doc.mep.size"])
+            self.assertEqual([s.command for s in flow.steps], ["doc.mep.water.generate", "doc.mep.size", "doc.mep.pieces.generate"])
 
     def test_generating_and_sizing_in_one(self):
         doc, flow = self.doc, native.get("gerar_aguas_esgotos", "pt")
@@ -302,7 +302,7 @@ class Bends(unittest.TestCase):
         self.assertAlmostEqual(float(s2[0]), 2.0, 6)
         self.assertAlmostEqual(2.0 - float(e1[0]), 0.063, 6)        # (a radius of one diameter, as when it is drawn)
         lo, hi = doc.get(bend).mesh.bounds()
-        self.assertAlmostEqual(float(hi[2] - lo[2]), 0.063, 2)
+        self.assertAlmostEqual(float(hi[2] - lo[2]), 0.063 + 2 * 1.8 * 0.05 * 0.063, delta=0.001)       # (0.739: as wide as the collars of its sleeves)
         self.assertEqual({ifc.owner_of(ifc.connected(p)).GlobalId for p in ifc.ports(bend)}, {first, second})
         self.assertEqual(ifc.validate(express_rules=True), [])
         doc.undo()

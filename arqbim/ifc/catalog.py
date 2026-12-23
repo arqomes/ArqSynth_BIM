@@ -163,6 +163,7 @@ MATERIALS = {m.key: m for m in (
     MaterialSpec("carvalho", "Folheado de carvalho", "Oak veneer", "wood", (0.76, 0.60, 0.42)),
     MaterialSpec("nogueira", "Folheado de nogueira", "Walnut veneer", "wood", (0.42, 0.29, 0.20)),
     MaterialSpec("cobre", "Cobre isolado", "Insulated copper", "copper", (0.72, 0.45, 0.20)),               # (0.196)
+    MaterialSpec("latao", "Latão", "Brass", "metal", (0.80, 0.67, 0.38)),                                    # (0.739: the valves)
     MaterialSpec("telha", "Telha cerâmica", "Clay roof tile", "ceramic", (0.71, 0.36, 0.24)),               # (0.278)
     MaterialSpec("fibrocimento", "Fibrocimento", "Fibre cement", "concrete", (0.74, 0.75, 0.73)),          # (0.280)
     MaterialSpec("rede", "Rede mosquiteira", "Insect mesh", "plastic", (0.30, 0.31, 0.33)),                # (0.291)
@@ -196,7 +197,7 @@ THERMAL = {"reboco": (1900.0, 1.30), "bloco": (900.0, 0.38), "gesso": (750.0, 0.
            "microcimento": (2000.0, 1.40), "hpl": (1350.0, 0.30), "solo": (1800.0, 2.00), "a400": (7850.0, 50.0),
            "a500": (7850.0, 50.0), "melamina": (650.0, 0.14), "bancada": (2700.0, 2.80),
            "lacado_branco": (750.0, 0.14), "lacado_cinza": (750.0, 0.14), "lacado_preto": (750.0, 0.14),
-           "carvalho": (700.0, 0.18), "nogueira": (650.0, 0.18), "cobre": (8900.0, 380.0), "telha": (1900.0, 1.00),
+           "carvalho": (700.0, 0.18), "nogueira": (650.0, 0.18), "cobre": (8900.0, 380.0), "latao": (8400.0, 120.0), "telha": (1900.0, 1.00),
            "fibrocimento": (1800.0, 0.60)}
 for _key, (_rho, _lam) in THERMAL.items():
     if _key in MATERIALS:

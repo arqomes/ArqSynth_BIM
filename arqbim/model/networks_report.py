@@ -57,7 +57,7 @@ def quantities(doc):
             continue
         if o.ifc_class in ("IfcPipeSegment", "IfcPipeFitting"):
             system = ifc.system_of(o.id)
-            if system not in PIPE_SYSTEMS:
+            if system not in PIPE_SYSTEMS or ifc.kind_of(o.id) == "pipe_piece":          # (0.739: a cleanout: told with the valves)
                 continue
             label = names[system][2][language]
             if o.ifc_class == "IfcPipeFitting":
@@ -93,8 +93,19 @@ def summary(doc):
         region, rain = "A", (0.0, "assumed")
     return {"tables": tables, "lines": sum(len(rows) for _h, rows, _b in tables.values()),
             "bad": sum(bad for _h, _r, bad in tables.values()), "pipes": pipes, "fittings": fittings,
-            "fixtures": fixtures, "metres": sum(m for _l, _d, m, _n in pipes), "supply": water_calc.supply_of(doc),
+            "valves": _valves(doc), "fixtures": fixtures, "metres": sum(m for _l, _d, m, _n in pipes), "supply": water_calc.supply_of(doc),
             "region": region, "rain": rain, "storage": _storage(doc), **_way_out(doc)}
+
+
+def _valves(doc):
+    """(0.739) [(what, its diameter, how many)] of the valves and the other pieces on the pipes."""
+    from ..core.mep import pieces as pc
+    from .mep_pieces import piece_rows
+    count = {}
+    for r in piece_rows(doc):
+        key = (pc.KINDS.index(r["kind"]), r["piece"], r["dn"])
+        count[key] = count.get(key, 0) + 1
+    return [(what, dn, n) for (_k, what, dn), n in sorted(count.items())]
 
 
 def _way_out(doc):
@@ -196,6 +207,8 @@ def report_html(doc, version=""):
                     esc(label), esc(size), n, esc(_number(metres, 2))))
             parts.append("<tr><th colspan='3'>{}</th><th>{} m</th></tr></table>".format(
                 esc(t("nrep.total")), esc(_number(found["metres"], 2))))
+        if found["valves"]:
+            parts.append("<p>{}</p>".format(esc(t("nrep.valves", list=", ".join("{} {} — {}".format(*v) for v in found["valves"])))))
         if found["fittings"]:
             parts.append("<p>{}</p>".format(esc(t("nrep.fittings", list=", ".join(
                 "{} — {}".format(label, n) for label, n in found["fittings"])))))

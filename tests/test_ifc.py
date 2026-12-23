@@ -698,6 +698,13 @@ class BrandRename(unittest.TestCase):
             self.assertEqual(paths.user_dir(tmp), os.path.join(tmp, "ArqSynth BIM"))
 
 
+def bare_pieces():
+    """(0.739) A project whose bends, tees and reducers are plain — their own shape measured, not their sockets' (tests/test_mep_pieces.py)."""
+    doc = Document()
+    doc.ifc.detail_pieces(False)
+    return doc
+
+
 class Connectors(unittest.TestCase):
     """0.74 (the owner: "the ducts and pipes have no connectors"): ports at both ends, a bend where a run turns,
     connected port to port."""
@@ -706,7 +713,7 @@ class Connectors(unittest.TestCase):
         return [doc.ifc.connected(p) is not None for p in doc.ifc.ports(guid)]
 
     def test_a_pipe_run_with_a_bend(self):
-        doc = Document()
+        doc = bare_pieces()
         spec = catalog.BY_KEY["tubo_50"]
         a = bim.add_segment(doc, np.array((0.0, 0.0, 0.3)), np.array((4.0, 0.0, 0.3)), spec, 0.3)
         self.assertEqual(len(doc.ifc.ports(a)), 2)
@@ -753,7 +760,7 @@ class Connectors(unittest.TestCase):
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
 
     def test_a_duct_turning_right(self):
-        doc = Document()
+        doc = bare_pieces()
         spec = catalog.BY_KEY["conduta_30x20"]
         a = bim.add_segment(doc, np.array((0.0, 0.0, 2.5)), np.array((0.0, 4.0, 2.5)), spec, 2.5)
         b = bim.add_segment(doc, np.array((0.0, 4.0, 2.5)), np.array((3.0, 4.0, 2.5)), spec, 2.5, after=a)
@@ -6267,7 +6274,7 @@ class SlopesStacksAndRisers(unittest.TestCase):
                 self.assertIn("1 %", f.read())
 
     def test_a_stack_and_its_collector(self):
-        doc = Document()
+        doc = bare_pieces()
         spec = catalog.BY_KEY["tubo_100"]
         stack = bim.add_segment(doc, np.array((2.0, 2.0)), np.array((2.0, 2.0)), spec, 6.10,
                                 storey=doc.active_storey, end_z=-0.30)        # from the roof down under the floor
@@ -6299,7 +6306,7 @@ class SlopesStacksAndRisers(unittest.TestCase):
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
 
     def test_a_riser(self):
-        doc = Document()
+        doc = bare_pieces()
         spec = catalog.BY_KEY["tubo_50"]
         a = bim.add_segment(doc, np.array((0.0, 0.0)), np.array((3.0, 0.0)), spec, 0.30, storey=doc.active_storey)
         b = bim.add_segment(doc, np.array((3.0, 0.0)), np.array((3.0, 0.0)), spec, 0.30, storey=doc.active_storey,
@@ -6335,7 +6342,7 @@ class SlopesStacksAndRisers(unittest.TestCase):
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
 
     def test_a_duct_riser_keeps_its_section(self):
-        doc = Document()
+        doc = bare_pieces()
         spec = catalog.BY_KEY["conduta_30x20"]
         a = bim.add_segment(doc, np.array((0.0, 0.0)), np.array((4.0, 0.0)), spec, 2.50, storey=doc.active_storey)
         up = bim.add_segment(doc, np.array((4.0, 0.0)), np.array((4.0, 0.0)), spec, 2.50, storey=doc.active_storey,
@@ -6367,7 +6374,7 @@ class TeesAndReducers(unittest.TestCase):
                 if ifcopenshell.util.element.get_predefined_type(e) == kind]
 
     def test_a_branch_into_a_main(self):
-        doc = Document()
+        doc = bare_pieces()
         main = bim.add_segment(doc, np.array((0.0, 0.0)), np.array((6.0, 0.0)), catalog.BY_KEY["tubo_100"], 0.30,
                                storey=doc.active_storey, end_z=0.24)                # 1 %
         bim.set_status(doc, [main], "EXISTING")
@@ -6430,7 +6437,7 @@ class TeesAndReducers(unittest.TestCase):
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
 
     def test_reducers(self):
-        doc = Document()
+        doc = bare_pieces()
         a = bim.add_segment(doc, np.array((0.0, 0.0)), np.array((3.0, 0.0)), catalog.BY_KEY["tubo_100"], 0.30,
                             storey=doc.active_storey)
         b = bim.add_segment(doc, np.array((3.0, 0.0)), np.array((6.0, 0.0)), catalog.BY_KEY["tubo_50"], 0.30,

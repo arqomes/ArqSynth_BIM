@@ -80,9 +80,16 @@ def clash(mesh_a, mesh_b):
     if not len(ta) or not len(tb):
         return None
     tris_a, tris_b = va[ta], vb[tb]
+    # (0.739) only what of each is where both are can meet: a fitting with its sockets has a thousand faces, two of them side by side a few
+    # there; an edge and a face are looked at together when their boxes meet
+    lo = np.maximum(tris_a.min(axis=(0, 1)), tris_b.min(axis=(0, 1))) - 1e-9
+    hi = np.minimum(tris_a.max(axis=(0, 1)), tris_b.max(axis=(0, 1))) + 1e-9
     for verts, tris, other in ((va, ta, tris_b), (vb, tb, tris_a)):
         pairs = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
-        hit, where = edges_through(verts[pairs[:, 0]], verts[pairs[:, 1]], other)
+        p, q = verts[pairs[:, 0]], verts[pairs[:, 1]]
+        there = np.all(np.minimum(p, q) <= hi, axis=1) & np.all(np.maximum(p, q) >= lo, axis=1)
+        faces = other[np.all(other.min(axis=1) <= hi, axis=1) & np.all(other.max(axis=1) >= lo, axis=1)]
+        hit, where = edges_through(p[there], q[there], faces)
         if hit.any():
             return where[np.argmax(hit)]
     # (one wholly in the other: its middle inside it)

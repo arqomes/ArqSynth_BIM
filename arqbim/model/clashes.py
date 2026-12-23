@@ -43,7 +43,8 @@ def _members(doc, discipline, storey):
     for o in doc.objects.values():
         if o.is_bim and o.ifc_class in DISCIPLINES[discipline] and (storey is None or o.storey == storey):
             box = o.mesh.bounds()
-            if box is not None and len(o.mesh.tris):
+            if box is not None and len(o.mesh.tris) and not (o.ifc_class == "IfcPipeFitting" and doc.ifc.kind_of(o.id) == "pipe_piece"):
+                # (0.739: a cleanout stands on its pipe)
                 out.append((o.id, np.asarray(box[0], float), np.asarray(box[1], float), o))
     return out
 

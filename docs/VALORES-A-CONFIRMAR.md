@@ -852,3 +852,21 @@ prática portuguesa. **Nenhum regulamento de gás está carregado**, nem o portu
 | Diferença entre duas medidas | uma cota automática ainda mostra o modelo | 2 mm |
 | Linhas de um tipo ditas uma a uma | o resto fica numa linha só | 12 |
 | Casos de mobiliário ditos por compartimento | o resto é contado | 3 |
+
+## 32. AutoMEP — peças das redes (`arqbim/core/mep/pieces.py`, `arqbim/model/mep_pieces.py`)
+
+As medidas são de desenho: próximas das correntes, sem marca nem catálogo. Os lugares são prática corrente. Os artigos do regulamento português (DR 23/95, instalação de válvulas nas redes
+de água e bocas de limpeza nos tubos de queda) foram citados de memória: confirmar o texto, e o que se aplica em Cabo Verde. *d* é o diâmetro exterior do tubo.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Quanto a união cobre o tubo | anel ou colada · prensada · soldada · roscada · conduta redonda | 14 mm + 0,32 d · 12 mm + 0,65 d · 1 mm + 0,65 d · 5 mm + 0,50 d · 50 mm |
+| Flange de conduta retangular | largura · espessura de cada lado | 30 · 10 mm |
+| Comprimento de um registo | ao longo do tubo | 40 mm + 1,8 d |
+| Comprimento de uma válvula de retenção ou de segurança | ao longo do tubo | 36 mm + 1,7 d |
+| Comprimento de um contador | ao longo do tubo | 160 mm + d |
+| Comprimento de uma boca de limpeza | ao longo do tubo | 60 mm + 1,6 d |
+| Altura dos registos | à mão · ao alcance | 0,30 a 1,80 m · 0,10 a 2,10 m |
+| Altura da boca de limpeza | acima do chão | 0,60 m |
+| Bocas de limpeza numa prumada | primeiro piso, último e de tantos em tantos | 3 pisos |
+| Entre duas peças no mesmo tubo | folga | 12 mm |

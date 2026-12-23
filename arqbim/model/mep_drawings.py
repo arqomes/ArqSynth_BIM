@@ -22,6 +22,7 @@ from ..core.appliances import PUMP, TANK
 from ..core.mep import drawn as dw
 from ..core.mep import graph as gr
 from ..core.mep import states as st
+from ..core.mep.pieces import COWL
 from ..i18n import decimal_sep, t
 from ..ifc.electrical import DATA
 from ..ifc.systems import SYSTEMS
@@ -66,7 +67,7 @@ PASSES = 0.05                               # m over and under a floor's level: 
 LONG = 1.80                                 # m: a riser with one appliance is named when it is this long
 ON_ROOF = 0.05                              # m: what stands no lower than this under the flat roof's top is on it
 FLAT = 0.01                                 # m in plan: shorter, a pipe is only seen from above
-HIDDEN = drawings.SERVICES + drawings.ELECTRICAL + ("IfcDistributionChamberElement", "IfcFlowMeter", "IfcValve", drawings.TERRAIN_CLASS)
+HIDDEN = drawings.SERVICES + drawings.ELECTRICAL + ("IfcDistributionChamberElement", "IfcFlowMeter", "IfcValve", "IfcStackTerminal", drawings.TERRAIN_CLASS)
 AIRED = ("refrigerant_liquid", "refrigerant_gas", "supply_air", "return_air", "exhaust", "fresh_air")
 _KEPT, _BASES, _WIRES, _AIRS = Kept(), Kept(), Kept(), Kept()
 
@@ -182,6 +183,19 @@ class Net:
 
 
 @dataclass
+class Valve:
+    """(0.739) A piece that stands on a pipe (model/mep_pieces.py)."""
+    id: str
+    kind: str                           # core/mep/pieces.KINDS
+    set: str
+    pipe: str
+    at: tuple
+    way: tuple                          # the way the water goes in it
+    side: tuple                         # …its handle looks, in plan
+    storey: str
+
+
+@dataclass
 class Read:
     pipes: dict = field(default_factory=dict)           # id -> Pipe
     columns: list = field(default_factory=list)
@@ -191,6 +205,7 @@ class Read:
     middles: dict = field(default_factory=dict)         # {fitting: its middle}
     chambers: list = field(default_factory=list)
     taps: list = field(default_factory=list)            # (0.736) [(id, (x, y, z), storey)] of the gas
+    valves: list = field(default_factory=list)          # (0.739) [Valve] of the water, and the stacks' cleanouts
     gutters: list = field(default_factory=list)         # [(id, a, b, storey)]
     dry: set = field(default_factory=set)               # {id} of the gutters with no downpipe
     storeys: list = field(default_factory=list)         # [(guid, name, z)] from the lowest up — (ROOF, …) the last, if there is any on it
@@ -225,6 +240,12 @@ def _read(doc):
     gas = mep_gas.report(doc)                                # (0.736)
     rows.update((g, {"qc": pipe.flow}) for g, pipe in gas.pipes.items())
     out.taps = [(g, tuple(ifc.gas_params(g)["at"]), doc.get(g).storey) for g in gas.cocks]
+    for e in ifc.pipe_pieces():
+        g = e.GlobalId
+        p, which = ifc.piece_params(g), SET_OF.get(ifc.system_of(g))
+        if p["pipe"] is not None and which is not None and p["kind"] != COWL and doc.get(g) is not None:
+            out.valves.append(Valve(g, p["kind"], which, p["pipe"], tuple(map(float, p["at"])), tuple(map(float, p["way"])), tuple(map(float, p["handle"])),
+                                    doc.get(g).storey))
     levels = {g: z for g, _n, z in out.storeys}
     roof = _roof(doc, found, out.storeys)
     for one in found.networks:
@@ -555,6 +576,7 @@ def _piped_plan(doc, which, storey, title):
     if which != VENTS:
         used |= _ends(reads, which, storey, pic)
         used |= _things(reads, which, storey, pic)
+        used |= _valves(reads, which, storey, pic)          # (0.739)
     for p in sorted(pipes, key=lambda p: (-math.dist(p.a[:2], p.b[:2]), p.id)):
         words = pipe_words(p)
         if words and parts.get(p.id):
@@ -657,6 +679,123 @@ def _things(reads, which, storey, pic):
     return used
 
 
+# (0.739) a valve's sign, in mm, along its pipe: (its lines, what is filled)
+_TIPS = [[(0.0, 0.0), (s * 1.7, 1.0), (s * 1.7, -1.0)] for s in (-1.0, 1.0)]
+_RING = [(1.6 * math.cos(k * math.pi / 10), 1.6 * math.sin(k * math.pi / 10)) for k in range(21)]
+_SQUARE = [(-1.3, -1.3), (1.3, -1.3), (1.3, 1.3), (-1.3, 1.3), (-1.3, -1.3)]
+SIGNS = {"shutoff": ([], _TIPS),
+         "room_valve": ([((0.0, 0.0), (0.0, 1.9)), ((-0.9, 1.9), (0.9, 1.9))], _TIPS),
+         "check": ([((1.3, -1.2), (1.3, 1.2))], [[(-1.4, 1.1), (-1.4, -1.1), (1.3, 0.0)]]),
+         "safety": ([(a, b) for ring in _TIPS for a, b in zip(ring, ring[1:] + ring[:1])] +
+                    [((0.0, 0.0), (0.0, 1.0)), ((0.0, 1.0), (0.6, 1.25)), ((0.6, 1.25), (-0.6, 1.65)), ((-0.6, 1.65), (0.6, 2.05)), ((0.6, 2.05), (0.0, 2.3))], []),
+         "meter": (list(zip(_RING, _RING[1:])), [[(-0.35, 0.0), (0.35, 0.0), (0.0, 1.3)]]),
+         "cleanout": (list(zip(_SQUARE, _SQUARE[1:])) + [((-1.3, -1.3), (1.3, 1.3)), ((-1.3, 1.3), (1.3, -1.3))], [])}
+BESIDE, NEXT = 3.6, 4.2                     # mm: a sign beside an upright pipe's circle; from one sign to the next
+OFF_END, BOX = 2.4, 2.6                     # mm: from a pipe's end to the middle of a sign on it; half an appliance's sign
+
+
+def valve_mark(kind, which, places=None, angle=0.0, stub=None):
+    """The sign of a valve. places: mm -> where its middle is (None: the legend's sample); stub: where a thin line to it starts (or mm -> where)."""
+    turn = math.radians(angle)
+    c, s = math.cos(turn), math.sin(turn)
+    if s < -1e-6 and abs(c) < 0.5 or c < 0.0 and kind != "check":        # (its handle up, or to the left)
+        flip = -1.0
+    else:
+        flip = 1.0
+
+    def draw(mm):
+        x, y = places(mm) if places is not None else (0.0, 0.0)
+
+        def p(q):
+            u, v = q[0], q[1] * flip
+            return x + (u * c - v * s) * mm, y + (u * s + v * c) * mm
+        lines, solids = SIGNS[kind]
+        start = stub(mm) if callable(stub) else stub
+        return [(p(a), p(b)) for a, b in lines] + ([(start, (x, y))] if start is not None else []), [[p(q) for q in ring] for ring in solids]
+    return dw.Mark("symbol", places(0.0) if places is not None else (0.0, 0.0), which, draw=draw)
+
+
+def _apart(ons, gap):
+    """Places along a line, no two nearer than `gap`, moved as little as that takes."""
+    order = sorted(range(len(ons)), key=lambda k: ons[k])
+    out, last = list(ons), None
+    for k in order:
+        out[k] = ons[k] if last is None else max(ons[k], last + gap)
+        last = out[k]
+    back = (sum(out) - sum(ons)) / len(ons) if ons else 0.0
+    return [v - back for v in out]
+
+
+def _by_line(signs, a, way):
+    """[(how far along a line, how far off it)] of the appliances' signs."""
+    return [((x - a[0]) * way[0] + (y - a[1]) * way[1], abs((x - a[0]) * way[1] - (y - a[1]) * way[0])) for x, y in signs]
+
+
+def _on_line(ons, length, mm, signs=()):
+    """Where on a pipe this long (m) its signs go: each where its valve is, no two over one another, clear of the pipe's ends — of the arrow
+    the water comes in by — and of the appliances' signs (_by_line's); in its middle when there is no room for that."""
+    low, high = OFF_END * mm, length - OFF_END * mm
+    for on, off in signs:
+        if off < (BOX + 1.1) * mm and -BOX * mm < on < length + BOX * mm:
+            low, high = (max(low, on + (BOX + 2.1) * mm), high) if on < length / 2.0 else (low, min(high, on - (BOX + 2.1) * mm))
+    out = _apart(ons, NEXT * mm)
+    if high - low < max(out) - min(out):
+        shift = (low + high) / 2.0 - (min(out) + max(out)) / 2.0
+    else:
+        shift = max(low - min(out), 0.0) or min(high - max(out), 0.0)
+    return [v + shift for v in out]
+
+
+def _past(signs, at, way, mm):
+    """(where the first sign beside an upright pipe goes, where the line to it starts): m from the pipe, past the signs of the appliances that
+    are in the way."""
+    first, start = BESIDE * mm, 0.0
+    for sign in signs:
+        dx, dy = sign[0] - at[0], sign[1] - at[1]
+        on, off = dx * way[0] + dy * way[1], abs(dx * way[1] - dy * way[0])
+        if off < (BOX + 1.1) * mm and on + BOX * mm > 0.0 and on - BOX * mm < first + 1.7 * mm:
+            first, start = max(first, on + (BOX + 2.1) * mm), max(start, on + BOX * mm if off < BOX * mm else 0.0)
+    return first, start
+
+
+def _valves(reads, which, storey, pic):
+    """The valves of a plan: on the pipes that lie; beside those that go up, one after another the way their handles look."""
+    used, upright, lying = set(), {}, {}
+    signs = sorted((m.at for m in pic.marks if m.kind in ("box", "disc", "pump")), key=lambda p: (round(p[0], 3), round(p[1], 3)))
+    for one in reads.valves:
+        if one.set != which or one.storey != storey:
+            continue
+        used.add("valve_" + one.kind)
+        if math.hypot(*one.way[:2]) > 0.5:
+            lying.setdefault(one.pipe, []).append(one)
+        else:
+            upright.setdefault((round(one.at[0], 1), round(one.at[1], 1)), []).append(one)
+    for g, these in lying.items():
+        p = reads.pipes.get(g)
+        a, b = (p.a[:2], p.b[:2]) if p is not None else (these[0].at[:2], these[0].at[:2])
+        length = math.dist(a, b)
+        way = ((b[0] - a[0]) / length, (b[1] - a[1]) / length) if length > FLAT else (0.0, 0.0)
+        ons = [(v.at[0] - a[0]) * way[0] + (v.at[1] - a[1]) * way[1] for v in these]
+        near = _by_line(signs, a, way)
+        for k, one in enumerate(these):
+            pic.marks.append(valve_mark(one.kind, which, lambda mm, k=k, a=a, way=way, ons=ons, length=length, near=near: tuple(
+                a[j] + way[j] * _on_line(ons, length, mm, near)[k] for j in (0, 1)), math.degrees(math.atan2(one.way[1], one.way[0]))))
+    for these in upright.values():
+        for k, one in enumerate(sorted(these, key=lambda v: (v.at[2], v.id))):
+            size = math.hypot(*one.side[:2]) or 1.0
+            way = (one.side[0] / size, one.side[1] / size) if math.hypot(*one.side[:2]) > 0.1 else (1.0, 0.0)
+
+            def beside(mm, at=one.at, way=way, k=k):
+                far = _past(signs, at, way, mm)[0] + k * NEXT * mm
+                return at[0] + way[0] * far, at[1] + way[1] * far
+
+            def start(mm, at=one.at, way=way):
+                far = _past(signs, at, way, mm)[1]
+                return at[0] + way[0] * far, at[1] + way[1] * far
+            pic.marks.append(valve_mark(one.kind, which, beside, math.degrees(math.atan2(way[1], way[0])), start))
+    return used
+
+
 def tap_mark(at):
     """(0.736) A tap on a pipe: two triangles, tip to tip."""
     def draw(mm):
@@ -696,6 +835,9 @@ def _piped_legend(doc, reads, which, used, plan=True):
             out.append(dw.Legend(("mark", dw.Mark(sign, (0.0, 0.0), which, text=words)), _thing_words(kind)))
     if "tap" in used:
         out.append(dw.Legend(("mark", tap_mark(None)), t("mep.gs.name.gas_cock")))
+    for kind in SIGNS:                                      # (0.739)
+        if "valve_" + kind in used:
+            out.append(dw.Legend(("mark", valve_mark(kind, which)), t("mep.pc.kind." + kind)))
     for sigla in sorted(x[6:] for x in used if x.startswith("sigla_")):
         out.append(dw.Legend(("word", sigla, which), t("mep.dr.sigla." + sigla)))
     return out

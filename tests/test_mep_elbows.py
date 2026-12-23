@@ -17,7 +17,7 @@ from arqbim import i18n
 from arqbim.ifc import catalog, services
 from arqbim.ifc.services import elbow, elbow_most, elbow_round, elbow_takes
 from arqbim.model import bim, drain_calc, mep_drawings, mep_size
-from arqbim.model.document import Document
+from arqbim.model.document import Document, IfcCommand
 from test_mep_water import SIDES, house, run
 
 DRAINS = ("sewage", "waste", "rain")
@@ -128,9 +128,11 @@ class ByHand(unittest.TestCase):
         np.testing.assert_allclose(doc.ifc.segment_params(b)[0], (3, elbow_takes(0.1), 0.5), atol=1e-6)
         self.assertEqual(faults(doc), [])
         self.assertEqual({doc.ifc.system_of(g) for g in [a, b, piece, *bends(doc)]}, {"sewage"})
+        doc.execute(IfcCommand("simples", lambda ifc: ifc.detail_pieces(False) and None, changed=bends(doc)))      # (0.739: without its sockets)
         for g in bends(doc):
             self.assertAlmostEqual(doc.get(g).mesh.volume(), math.pi * 0.05 ** 2 * 0.1 * math.pi / 4, delta=2e-5)       # Pappus
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
+        doc.undo()
         doc.undo()
         self.assertEqual((len(bends(doc)), elbows(doc)), (0, []))
 

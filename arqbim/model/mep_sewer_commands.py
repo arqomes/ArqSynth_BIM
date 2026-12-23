@@ -221,7 +221,8 @@ def _state(doc, p, context):
         mine += [t("mep.size.bad." + code, n=len(guids), names=_names(doc, guids, 3)) for code, guids in found.problems]
         mine += [t("mep.size.note." + code, n=len(guids)) for code, guids in found.notes]
         if found.cleanouts:
-            mine.append(t("mep.out.cleanouts", n=found.cleanouts))
+            mine.append(t("mep.out.cleanouts", n=found.cleanouts, there=sum(        # (0.739: they are drawn)
+                1 for e in doc.ifc.pipe_pieces() if e.is_a("IfcPipeFitting") and doc.ifc.piece_params(e.GlobalId)["pipe"] in net["pipes"])))
         if found.missing:
             mine.append(t("mep.size.pending", what=", ".join(t("mep.size.miss." + m) for m in found.missing)))
         lines += ["  " + line for line in mine]

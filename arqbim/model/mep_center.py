@@ -23,6 +23,7 @@ from . import drain_calc, mep, water_calc
 from . import mep_electric as me
 from . import mep_gas as mg
 from . import mep_hvac as mh
+from . import mep_pieces as mp
 from . import mep_solar as mo
 from . import mep_size as ms
 from . import mep_telecom as mt
@@ -81,6 +82,7 @@ class Center:
     air: mh.Report = None               # (0.734)
     solar: mo.Report = None             # (0.735)
     gas: mg.Report = None               # (0.736)
+    valves: mp.Report = None            # (0.739) the pieces that stand on the pipes
     read: mep.Read = None
     loose: list = field(default_factory=list)           # [(id, (the systems it waits for))]
     clashes: list = field(default_factory=list)         # [mep.Crossing]
@@ -302,6 +304,9 @@ def read(doc):
         out.pieces[x.guid] = _piece(doc, x.guid, ("solar",))
     for g in out.gas.cocks + [g for g in out.gas.sources + out.gas.meters if g not in out.pieces]:      # (0.736)
         out.pieces[g] = _piece(doc, g, ("gas",), state=JOINED if g in out.gas.cocks else LOOSE)
+    out.valves = mp.report(doc, fittings=False)             # (0.739)
+    for x in out.valves.pieces:
+        out.pieces[x["guid"]] = _piece(doc, x["guid"], tuple(filter(None, (doc.ifc.system_of(x["guid"]),))), state=JOINED if x["pipe"] else LOOSE)
     for g, piece in out.pieces.items():
         if piece.room is None and doc.get(g) is not None and doc.get(g).mesh is not None:
             box = doc.get(g).mesh.bounds()
@@ -499,6 +504,19 @@ def _gas_rows(doc, center):
     return out
 
 
+def _valve_rows(doc, center):
+    """(0.739) What is missing of the valves; then the pieces that stand on the pipes, by kind, each with what it shuts the water to."""
+    from . import mep_pieces_commands as words
+    r = center.valves
+    out = [Row("pieces|" + code, words.fault_words(doc, code, guids), tuple(guids), len(guids), level=gr.WARNING) for code, guids in r.faults]
+    for kind in dict.fromkeys(x["kind"] for x in r.pieces):
+        these = [x for x in r.pieces if x["kind"] == kind]
+        out.append(Row("pieces|" + kind, these[0]["piece"], tuple(x["guid"] for x in these), len(these), rows=[
+            Row("pieces|{}|{}".format(kind, x["guid"]), x["name"] + (": " + t("mep.pc.closes", names=_names(doc, x["closes"])) if x["closes"] else ""),
+                (x["guid"],), storey=x["storey"]) for x in these]))
+    return out
+
+
 def _clash_rows(doc, center):
     def name(guid):
         o = doc.get(guid)
@@ -539,6 +557,9 @@ def _pending_rows(center):
         out += [Row("pending|gas|miss|" + c, t("mep.ce.gas.miss." + c)) for c in center.gas.missing]
         out += [Row("pending|gas|" + c, line[:1].upper() + line[1:]) for c in words.NOT_CHECKED
                 if c != "flue" or any(s.a.kind != "gas_hob" for s in center.gas.appliances) for line in (t("mep.gs.pending." + c),)]
+    if center.valves.pieces:                                # (0.739)
+        from . import mep_pieces_commands as words
+        out += [Row("pending|pieces|" + c, line[:1].upper() + line[1:]) for c in words.NOT_CHECKED for line in (t("mep.pc.pending." + c),)]
     if center.pieces:
         out += [Row("pending|walls", t("mep.ce.no_walls")), Row("pending|cost", t("mep.ce.no_cost")),
                 Row("pending|approval", t("mep.ce.approval"))]
@@ -568,7 +589,8 @@ def _sections(doc, center):
     boards, faults, clashes = _board_rows(doc, center), _fault_rows(center), _clash_rows(doc, center)
     kept, told, air, solar = _supply_rows(doc, center), _telecom_rows(center), _air_rows(doc, center), _solar_rows(doc, center)
     pending, burnt, out = _pending_rows(center), _gas_rows(doc, center), []
-    for key, rows, n in (("nets", nets, len(nets)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
+    valves = _valve_rows(doc, center)
+    for key, rows, n in (("nets", nets, len(nets)), ("pieces", valves, len(center.valves.pieces)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
                          ("telecom", told, len(told)), ("air", air, len(center.air.units)),
                          ("solar", solar, len(center.solar.panels) + len(center.solar.others)),
                          ("gas", burnt, len(center.gas.appliances)),

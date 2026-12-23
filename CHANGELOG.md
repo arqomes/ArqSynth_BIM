@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.739.0 — 2026-12-23
+
+- **As peças das instalações têm a forma das verdadeiras.** Cada curva, tê e redução mostra o que segura os tubos, conforme o material: bolsa com anel nos esgotos, manga
+  prensada no multicamada, bolsa soldada no cobre, bolsa colada, roscada, ou flange nas condutas retangulares. Seguem o tubo quando ele muda de diâmetro ou de sítio.
+- **Registos e válvulas nas águas.** «Gerar águas e esgotos» passa a pôr:
+  - um registo geral à entrada da água e um registo em cada compartimento com louças, à altura da mão (0,30 a 1,80 m) sempre que o tubo lá passa;
+  - um registo antes de cada autoclismo, máquina de lavar e aparelho de água quente, e junto aos reservatórios;
+  - uma válvula de retenção e uma de segurança no termoacumulador; retenção e registo nas bombas.
+- **Bocas de limpeza e chapéus nos esgotos:** a boca de limpeza na prumada, a cerca de 60 cm do chão, e um chapéu em cada ventilação aberta.
+- **«Detalhar as peças das redes»** faz o mesmo num projeto que já tem redes. Permite deixar as curvas simples, ou não pôr registos ou bocas de limpeza.
+- **«Pôr um registo no tubo»**, na Automação e nas Propriedades de um tubo de água ou de esgoto (linha «Pôr neste tubo»). A peça corre ao longo do tubo e vai com ele.
+- **«Estado das peças»** diz o que cada registo corta e o que falta: um aparelho sem registo, um termoacumulador sem válvula de segurança, uma prumada sem boca de limpeza.
+- **Dados:** Propriedades de cada peça, duas tabelas novas («Redes: curvas, tês e reduções» e «Redes: registos e acessórios»), Centro MEP, memória das redes, e símbolos nas
+  plantas e na isometria das folhas.
+- O que mover, trancar ou apagar à mão fica como deixou. As medidas das peças são de desenho, não de um fabricante, e os lugares são prática corrente: ambos por confirmar.
+- **Corrigido:** com o Centro MEP aberto, abrir outro projeto podia deixar o aviso «O modelo mudou desde esta leitura» em vez de ler o projeto novo.
+- **Procurar conflitos ficou mais rápido** (cerca de cinco vezes nas peças das redes), com os mesmos resultados.
+
 ## 0.738.0 — 2026-12-23
 
 - **AutoCoordination, primeiro passo: «O que está desatualizado».** Uma automação nova junta numa só lista o que já não

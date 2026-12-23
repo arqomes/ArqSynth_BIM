@@ -182,6 +182,8 @@ def scheme(doc, which, title):
     used |= {"thing_" + x.kind for x in reads.things.values() if x.kind in md.BOXED and any(reads.nets[k].set == which for k, _m in x.ports)}
     pic.legend = md._piped_legend(doc, reads, which, used, plan=False)
     pic.notes = [t("mep.dr.note.scheme")] + md._state_note(reads, which)
+    if any(v.set == which for v in reads.valves):           # (0.739)
+        pic.notes.append(t("mep.dr.note.valves"))
     lost = sum(1 for net in reads.nets if net.set == which and net.start is None)
     if lost:
         pic.notes.insert(1, t("mep.dr.note.lost", n=lost))
@@ -319,6 +321,25 @@ def _iso_ends(reads, which, seen, pic):
     for _g, at, _home in reads.taps if which == md.GAS else ():
         pic.marks.append(md.tap_mark(seen(at)[0]))
         used.add("tap")
+    on = {}
+    for one in reads.valves:                                # (0.739) on their pipe, no two over one another
+        if one.set == which and one.pipe in reads.pipes:
+            on.setdefault(one.pipe, []).append(one)
+            used.add("valve_" + one.kind)
+    signs = [m.at for m in pic.marks if m.kind in ("box", "disc", "pump")]
+    for pipe, these in sorted(on.items()):
+        a, b = seen(reads.pipes[pipe].a)[0], seen(reads.pipes[pipe].b)[0]
+        long = math.dist(a, b)
+        if long < md.FLAT:
+            continue
+        way = ((b[0] - a[0]) / long, (b[1] - a[1]) / long)
+        ons = [(seen(v.at)[0][0] - a[0]) * way[0] + (seen(v.at)[0][1] - a[1]) * way[1] for v in these]
+        near = md._by_line(signs, a, way)
+        for k, one in enumerate(these):
+            ahead = seen(tuple(p + q for p, q in zip(one.at, one.way)))[0]
+            turn = math.degrees(math.atan2(ahead[1] - seen(one.at)[0][1], ahead[0] - seen(one.at)[0][0]))
+            pic.marks.append(md.valve_mark(one.kind, which, lambda mm, k=k, a=a, way=way, ons=ons, long=long, near=near: tuple(
+                a[j] + way[j] * md._on_line(ons, long, mm, near)[k] for j in (0, 1)), turn))
     for net in reads.nets:
         p = reads.pipes.get(net.start[0]) if net.set == which and net.start is not None and net.source is None else None
         if p is None:

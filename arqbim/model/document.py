@@ -528,6 +528,8 @@ class IfcCommand(Command):
                 self.changed += [g for g in framed if g not in self.changed]
                 # (0.497) the steel connections on the pieces it changed made again on them
                 self.changed += [g for g in doc.ifc.follow_connections(self.changed) if g not in self.changed]
+                # (0.739) the sockets of the networks' fittings made again for the pipes it changed, the valves on them
+                self.changed += [g for g in doc.ifc.follow_pieces(list(self.changed)) if g not in self.changed]
                 # the reinforcement of the members it changed laid out again on them (0.166)
                 doc.ifc.follow_rebars(self.changed)
                 # (0.522) …and the welded meshes of the slabs it changed
@@ -1849,9 +1851,8 @@ class Document:
                 kind = self.ifc.kind_of(obj.id)
                 if kind == "param_surface" and hasattr(obj.mesh, "soften"):
                     obj.mesh.soften(FREEFORM_SOFT_DEG)
-                elif kind == "fitting" and obj.ifc_class == "IfcPipeFitting" and hasattr(obj.mesh, "soften"):
-                    if len(self.ifc.ports(obj.id)) == 2:                            # (a bend or a reducer: a tee's meeting line stays)
-                        obj.mesh.soften(BEND_SOFT_DEG)
+                elif kind in ("fitting", "pipe_piece") and hasattr(obj.mesh, "soften"):     # (0.739: a tee, a valve too)
+                    obj.mesh.soften(BEND_SOFT_DEG)
                 elif kind == "gv_modules" and hasattr(obj.mesh, "soften"):          # (0.581) on a free form: its
                     host = self.ifc._params(self.ifc.by_guid(obj.id)).get("Parede")  # small folds soft
                     if host and self.ifc.kind_of(host) == "param_surface":

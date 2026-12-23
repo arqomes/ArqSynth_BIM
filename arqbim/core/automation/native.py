@@ -565,9 +565,29 @@ _MEP_GAS = {
     "heater": {"type": "number", "default": 0.0, "minimum": -1.0, "maximum": 60.0, "title": ("Potência do esquentador (kW)", "Power of the water heater (kW)"),
                "help": ("O consumo de gás à potência máxima, na ficha do fabricante. 0: a que já indicou antes. -1: apaga.",
                         "The gas it takes at full power, on the maker's sheet. 0: the one you gave before. -1: clears it.")}}
-_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar", "gas"], "default": "all", "title": ("O que tirar", "What to remove"),
+_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar", "gas", "pieces"], "default": "all", "title": ("O que tirar", "What to remove"),
                       "labels": {"all": ("Todas estas", "All of these"), "hvac": ("Climatização e extração", "Air conditioning and extraction"),
-                                 "telecom": ("Telecomunicações", "Telecommunications"), "solar": ("Energia solar", "Solar energy"), "gas": ("Gás", "Gas")}}}
+                                 "telecom": ("Telecomunicações", "Telecommunications"), "solar": ("Energia solar", "Solar energy"), "gas": ("Gás", "Gas"),
+                                 "pieces": ("Registos e acessórios", "Valves and accessories")}}}
+# (0.739) the networks' pieces
+_MEP_PIECES = {
+    "sockets": {"type": "boolean", "default": True, "title": ("Uniões nas curvas e tês", "Joints on the bends and tees"),
+                "help": ("Desenha em cada curva, tê, forquilha e redução o que segura os tubos: bolsa com anel, manga prensada, bolsa soldada ou flange, conforme o "
+                         "material. Desligado, ficam lisas.",
+                         "Draws on every bend, tee, wye and reducer what holds the pipes: a socket with its ring, a pressed sleeve, a soldered cup or a flange, by the "
+                         "material. Off, they are plain.")},
+    "valves": {"type": "boolean", "default": True, "title": ("Registos e válvulas", "Valves"),
+               "help": ("Desligado, tira os que a automação pôs.", "Off, takes away those the automation put.")},
+    "cleanouts": {"type": "boolean", "default": True, "title": ("Bocas de limpeza e chapéus", "Cleanouts and cowls"),
+                  "help": ("Nas prumadas de esgoto. Desligado, tira os que a automação pôs.", "On the drains' stacks. Off, takes away those the automation put.")}}
+_MEP_WITH_PIECES = {"type": "boolean", "default": True, "title": ("Com registos e acessórios", "With valves and accessories"),
+                    "help": ("Põe os registos, as válvulas, as bocas de limpeza e os chapéus das prumadas.", "Puts the valves, the cleanouts and the stacks' cowls.")}
+_MEP_PIECE = {"kind": {"type": "string", "enum": ["shutoff", "room_valve", "check", "safety", "meter", "cleanout", "cowl"], "default": "shutoff",
+                       "title": ("Peça", "Piece"),
+                       "labels": {"shutoff": ("Registo de corte", "Shut-off valve"), "room_valve": ("Registo de compartimento", "Room valve"),
+                                  "check": ("Válvula de retenção", "Check valve"), "safety": ("Válvula de segurança", "Safety valve"),
+                                  "meter": ("Contador de água", "Water meter"), "cleanout": ("Boca de limpeza (esgotos)", "Cleanout (drains)"),
+                                  "cowl": ("Chapéu de ventilação (esgotos)", "Vent cowl (drains)")}}}
 
 
 # (0.731) the drains to the street, in one
@@ -1111,10 +1131,33 @@ _FLOWS = (
       "it again makes it again without doubling; a network you locked, moved or "
       "completed by hand stays as it is. At the end it works out the diameters, if you leave that on. It is a conceptual "
       "proposal: nothing is drilled."),
-     "mep", dict(_MEP_WATER, **_MEP_CHOSEN, size=_MEP_THEN_SIZE),
+     "mep", dict(_MEP_WATER, **_MEP_CHOSEN, size=_MEP_THEN_SIZE, pieces=_MEP_WITH_PIECES),
      [("aguas", "doc.mep.water.generate", {k: {"$input": k} for k in [*_MEP_WATER, *_MEP_CHOSEN]}),
       ("diametros", "doc.mep.size", {"what": {"$input": "what"}},
-       {"when": {"input": "size", "op": "eq", "value": True}})]),
+       {"when": {"input": "size", "op": "eq", "value": True}}),
+      ("pecas", "doc.mep.pieces.generate", {}, {"when": {"input": "pieces", "op": "eq", "value": True}})]),
+    # (0.739) the pieces with the shape of real ones
+    ("detalhar_pecas", ("Detalhar as peças das redes", "Detail the networks' pieces"),
+     ("Dá forma real às peças de todas as redes. As curvas, os tês, as forquilhas e as reduções ganham as uniões aos tubos. Nas águas põe os registos: à entrada, em "
+      "cada compartimento, antes dos autoclismos, das máquinas e do aparelho de água quente, com as válvulas de retenção e de segurança do termoacumulador. Nas prumadas "
+      "põe as bocas de limpeza e os chapéus. As peças seguem o tubo quando ele muda. O que moveu, apagou ou trancou fica. Os diâmetros e os cálculos não mudam. Os lugares "
+      "seguem a prática corrente e as medidas não são de nenhum fabricante: ambos a confirmar pelo projetista. Um só Ctrl+Z desfaz.",
+      "Gives every network's pieces their real shape. The bends, tees, wyes and reducers get their joints to the pipes. On the water it puts the valves: where it comes in, in "
+      "each room, before the cisterns, the machines and the water heater, with the storage heater's check and safety valves. On the stacks it puts the cleanouts and the "
+      "cowls. The pieces go with the pipe when it changes. What you moved, deleted or locked stays. The diameters and the calculations do not change. The places are the "
+      "usual practice and the measures are of no maker: both to be confirmed by the engineer. One Ctrl+Z undoes it."),
+     "mep", dict(_MEP_PIECES), [("pecas", "doc.mep.pieces.generate", {k: {"$input": k} for k in _MEP_PIECES})]),
+    ("por_peca", ("Pôr um registo no tubo", "Put a valve on the pipe"),
+     ("Selecione um ou mais tubos e escolha a peça: fica a meio de cada um. Depois mova-a ao longo do tubo com o rato. É sua: a automação conta com ela e nunca a tira.",
+      "Select one or more pipes and choose the piece: it goes half way along each. Then move it along the pipe with the mouse. It is yours: the automation counts on it and never "
+      "takes it away."),
+     "mep", dict(_MEP_PIECE), [("por_peca", "doc.mep.pieces.add", {"pipe": {"$context": "selection"}, "kind": {"$input": "kind"}, "selected": True})]),
+    ("estado_pecas", ("Estado das peças", "State of the pieces"),
+     ("Conta as curvas, os tês, as forquilhas e as reduções de cada rede por diâmetro. Diz que registos há e a que louças cada um corta a água. No fim diz o que falta: um "
+      "aparelho sem registo, um termoacumulador sem válvula de segurança, uma prumada sem boca de limpeza. Não muda nada.",
+      "Counts each network's bends, tees, wyes and reducers by diameter. Tells the valves there are and the fixtures each shuts the water to. At the end it says what is missing: a "
+      "fixture with no valve, a storage heater with no safety valve, a stack with no cleanout. Changes nothing."),
+     "mep", {}, [("estado", "doc.mep.pieces.state", {})]),
     ("comparar_redes", ("Comparar alternativas das redes", "Compare the networks' alternatives"),
      ("Estuda as maneiras de organizar as águas e os esgotos deste edifício e mostra, lado a lado, a que cada prioridade "
       "prefere: economia, equilibrada, fácil de executar, fácil de manter e elevado desempenho. Cada uma é feita e "
@@ -1348,8 +1391,8 @@ _FLOWS = (
       "kitchen with no window, a pipe where it should not go. At the end it says what is still to be checked. Changes nothing."),
      "mep", {}, [("estado", "doc.mep.gas.state", {})]),
     ("tirar_outras", ("Tirar outras instalações automáticas", "Remove the other automatic services"),
-     ("Tira o que a automação fez da climatização, das telecomunicações, da energia solar ou do gás. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
-      "Takes away what the automation made of the air conditioning, the telecommunications, the solar energy or the gas. What you locked, moved or changed stays; what is yours is "
+     ("Tira o que a automação fez da climatização, das telecomunicações, da energia solar ou do gás, e os registos e acessórios das águas e esgotos. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
+      "Takes away what the automation made of the air conditioning, the telecommunications, the solar energy or the gas, and the water's and drains' valves and accessories. What you locked, moved or changed stays; what is yours is "
       "never touched."),
      "mep", dict(_MEP_MADE), [("tirar_outras", "doc.mep.made.clear", {"what": {"$input": "what"}})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),
