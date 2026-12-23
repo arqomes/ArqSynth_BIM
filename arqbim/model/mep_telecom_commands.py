@@ -14,7 +14,7 @@ SHOWN = ("data_outlet", "tv_outlet", "wifi_point", "intercom", "door_station", "
 NOTES = ("no_cabinet_place", "cabinet_dropped", "many", "no_wifi", "no_entry", "no_intercom", "no_gate", "no_station", "no_wall", "no_place", "no_use")
 FAULTS = ("off", "wet", "hidden", "power")
 NOT_CHECKED = ("operator", "coverage", "rules", "tests")
-WHICH = ("hvac", "telecom", "solar")
+WHICH = ("hvac", "telecom", "solar", "gas")
 
 
 def _counted(kinds):

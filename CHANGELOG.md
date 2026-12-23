@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.736.0 — 2026-12-23
+
+- **AutoMEP: gás.**
+  - **«Gerar rede de gás»** leva o gás às placas e aos esquentadores a gás do projeto. Põe as garrafas, ou a caixa de corte, no exterior e longe de portas e janelas; os
+    tubos à vista, encostados às paredes; uma torneira em cada aparelho; um contador à porta de cada fogo, se houver vários; e calcula os diâmetros.
+  - **«Estado da rede de gás»** diz a que aparelhos chega, quanta pressão perde cada um e o que não está bem: um esquentador num quarto, uma cozinha sem janela, um aparelho sem
+    torneira, garrafas perto de uma porta.
+- **Dados novos em «Configurar instalações»**: como chega o gás, o tipo, a pressão e o lado por onde entra. A potência dos aparelhos escreve-se no comando. Sem eles os tubos são
+  desenhados mas não dimensionados, e o programa diz o que falta.
+- **A segurança manda sobre o comprimento.** Se num lado da casa não houver 1 m livre de portas e janelas, as garrafas vão para outro lado.
+- **O que é seu fica.** O que moveu, alterou ou trancou não muda, e a parte nova sai do que já lá está.
+- **Planta, esquema e isometria do gás** em «Folhas das redes»; o gás também no Centro MEP e em «Atualizar instalações».
+- **Corrigido: trancar ou apagar uma peça já não mexe nas outras.** Ao gerar de novo depois de trancar, mover ou apagar uma só peça:
+  - na **eletricidade** (desde a 0.725), as outras luzes do mesmo ambiente desapareciam, tal como o outro interruptor de um ambiente com duas portas, e algumas tomadas mudavam de lugar;
+  - na **energia solar** (0.735), os painéis ao lado saíam da fila;
+  - na **climatização** (0.734), outra unidade exterior mudava de lugar ou desaparecia; e, num ambiente com duas unidades, a segunda desaparecia.
+  Agora a peça trancada conta como uma das que o programa poria ali, e as outras ficam onde estavam. Uma luz **sua**, posta à mão, continua a mandar no ambiente: aí o
+  programa não junta nenhuma. E uma tomada deslocada ao longo da parede continua a repartir as outras a partir dela, para nenhuma ficar longe de mais.
+- **Acaba o passo 11 do plano do AutoMEP.** O que o pedido ainda tem por fazer está em `docs/ARQSYNTH_AUTOMEP.md`, §9-A.
+- É uma proposta de concepção: não é um projeto de gás aprovado nem diz que a instalação é segura.
+
 ## 0.735.0 — 2026-12-23
 
 - **AutoMEP: energia solar.**

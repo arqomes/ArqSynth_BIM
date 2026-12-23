@@ -68,6 +68,7 @@ from .circuits import CircuitMixin  # noqa: E402
 from .conduits import ConduitMixin  # noqa: E402
 from .telecom import TelecomMixin  # noqa: E402
 from .solar import SolarMixin  # noqa: E402
+from .gas import GasMixin  # noqa: E402
 from .terrain import TerrainMixin  # noqa: E402
 from .structural import StructuralMixin  # noqa: E402
 from .rebar import RebarMixin  # noqa: E402
@@ -409,7 +410,7 @@ def _rot_z_180():
 class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, SlabMixin, RampMixin,
                CurvedWallMixin, WallEditMixin, MirrorMixin, RoofMixin, StairMixin, RailingMixin, CurtainWallMixin,
                CoveringMixin, TerminalMixin, EquipmentMixin, SanitaryMixin, SystemMixin, BranchMixin,
-               ElectricalMixin, CircuitMixin, ConduitMixin, TelecomMixin, SolarMixin, TerrainMixin, StructuralMixin, RebarMixin,
+               ElectricalMixin, CircuitMixin, ConduitMixin, TelecomMixin, SolarMixin, GasMixin, TerrainMixin, StructuralMixin, RebarMixin,
                CabinetMixin, ApplianceMixin, ProfileMixin, KeynoteMixin, IfcDataMixin, CarpentryMixin,
                RoofTilesMixin, JoineryMixin, ArchitectureMixin, OrganicRoofMixin, ParamSurfaceMixin,
                ElementTypeMixin, DwellingMixin, LotMixin, WallFramingMixin,

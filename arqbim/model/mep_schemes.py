@@ -141,6 +141,8 @@ def _flow(net, reads):
     p = reads.pipes.get(net.start[0])
     if p is None or not p.flow:
         return ""
+    if net.set == md.GAS:                               # (0.736)
+        return t("mep.dr.flow_gas", q=md._n(p.flow, 2))
     return t("mep.dr.flow_min" if net.set == md.DRAINS else "mep.dr.flow", q=md._n(p.flow, 0 if net.set == md.DRAINS else 2))
 
 
@@ -313,6 +315,9 @@ def _iso_ends(reads, which, seen, pic):
         elif one.sigla:
             pic.labels.append(dw.Label((one.sigla,), which, at, off=0.9, must=True, bold=True))
             used.add("sigla_" + one.sigla)
+    for _g, at, _home in reads.taps if which == md.GAS else ():
+        pic.marks.append(md.tap_mark(seen(at)[0]))
+        used.add("tap")
     for net in reads.nets:
         p = reads.pipes.get(net.start[0]) if net.set == which and net.start is not None and net.source is None else None
         if p is None:

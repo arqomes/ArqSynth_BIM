@@ -218,8 +218,8 @@ def _equipment(doc, o, e, read):
         group = "sanitary"
     elif cls == "IfcOutlet":
         group = "data" if (getattr(e, "PredefinedType", None) or "") in DATA_OUTLETS else "outlet"
-    elif cls == "IfcCommunicationsAppliance":           # (0.733: joined to its cabinet, model/mep_telecom.py)
-        return None
+    elif cls == "IfcCommunicationsAppliance" or params.get("Gas"):      # (0.733: joined to its cabinet, model/mep_telecom.py; 0.736: what
+        return None                                     #  the gas goes through)
     elif cls == "IfcLightFixture":
         group = "light"
     elif cls in ("IfcElectricAppliance", "IfcBurner"):

@@ -11,7 +11,7 @@ from . import mep_sheets as ms
 from .commands import CommandError, command
 
 INKS, WEIGHTS = ("colour", "black"), ("thin", "usual", "thick")
-NETWORKS = (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, "power", md.TELECOM, md.HVAC, md.SOLAR)
+NETWORKS = (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, "power", md.TELECOM, md.HVAC, md.SOLAR, md.GAS)
 COLOURS = {"blue": "#0b63b0", "red": "#c62828", "brown": "#7b3f00", "green": "#2e7d32", "teal": "#00838f", "purple": "#6a1b9a",
            "orange": "#d35400", "grey": "#555555", "black": "#000000"}
 LINES = ("solid", "dashed", "dashdot", "dashdotdot", "hidden")

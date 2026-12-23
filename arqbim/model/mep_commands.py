@@ -29,7 +29,7 @@ _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0},
                   **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.SEWER.items()},
                   **{key: {"type": "number", "minimum": cx.CLEAR, "maximum": most, "default": 0.0} for key, (_least, most) in cx.CLIMATE.items()},
-                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.ENERGY.items()})
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.ENERGY.items(), *cx.GAS.items())})
 
 
 def _n(value, digits=1):
@@ -94,6 +94,11 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
             line(key, "{} {}".format(_n(found[key], 0), unit))
     if found["grid"]:
         line("grid", t("mep.grid." + found["grid"]))
+    for key, words in (("gas", "mep.gas."), ("gas_kind", "mep.gas_kind."), ("gas_side", "mep.side.")):       # (0.736)
+        if found[key]:
+            line(key, t(words + found[key]))
+    if found["gas_pressure"]:
+        line("gas_pressure", "{} mbar".format(_n(found["gas_pressure"], 0)))
     from . import mep_supply_commands as tanks
     for key in cx.STORAGE:                              # (0.730: what was said of the water to be kept, when it was)
         if found[key]:
@@ -117,7 +122,7 @@ def _missing(doc, found, asked=("water", "sewer", "power")):
 def consequences(doc, found, asked):
     """What the place's data asks to be studied (core/mep/context.consequences); (0.730) the tank there is not asked for again."""
     codes = cx.consequences(found, asked)
-    if not any(o.ifc_class == "IfcTank" for o in doc.objects.values() if getattr(o, "is_bim", False)):
+    if not any(o.ifc_class == "IfcTank" and doc.ifc.is_supply(o.id) for o in doc.objects.values() if getattr(o, "is_bim", False)):
         return codes
     return [{"own_water": "own_quality"}.get(code, code) for code in codes if code != "storage"]
 
@@ -140,7 +145,7 @@ def _configure(doc, p, context):
     is there; terrace: whether people go on the flat roof. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
     humidity_out: the humidity (%) with the summer's; shades: "open" | "shut", the windows' protections when the sun is on them. (0.735) power_year: the
     electricity the building uses in a year (kWh); sun_year: the sun its place gets in a year on the flat (kWh/m²); grid: whether the network
-    takes what is left over. "" leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
+    takes what is left over. (0.736) gas: how it gets here; gas_kind; gas_pressure (mbar, after the regulator); gas_side. "" leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
     undo step; with nothing new, only says what is there."""
     values = {}
     for key in cx.CHOICES:
@@ -158,10 +163,10 @@ def _configure(doc, p, context):
                 raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least) + " m",
                                                        most=_n(most) + " m"))
             values[key] = max(0.0, float(p[key]))
-    for key, (least, most) in cx.ENERGY.items():
+    for key, (least, most) in (*cx.ENERGY.items(), *cx.GAS.items()):
         if p.get(key):
             if 0 <= p[key] < least:
-                unit = " kWh/m²" if key == "sun_year" else " kWh"
+                unit = {"sun_year": " kWh/m²", "gas_pressure": " mbar"}.get(key, " kWh")
                 raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least, 0) + unit, most=_n(most, 0) + unit))
             values[key] = max(0.0, float(p[key]))
     for key, (least, most) in cx.CLIMATE.items():

@@ -50,7 +50,7 @@ Nada é dado por concluído só porque o botão existe ou porque o desenho parec
 
 **Falta de raiz:** o grafo comum das redes, a leitura das necessidades do edifício, as prumadas entre pisos, o
 percurso desde a entrada da água até às louças, zonas técnicas, alternativas, estados por rede, telecomunicações,
-bombagem, reservatórios, solar. (Feito até à 0.735.)
+bombagem, reservatórios, solar. (Feito até à 0.736.)
 
 ## 3. Nomes do pedido e onde ficam no programa
 
@@ -76,6 +76,7 @@ bombagem, reservatórios, solar. (Feito até à 0.735.)
 | `TelecomLayoutEngine` (nome nosso; o pedido §34 chama-lhe AutoTelecom) | `core/mep/telecom.py`, `model/mep_telecom.py`, `model/mep_made.py`, `ifc/telecom.py` | **Testada (0.733)**; ver o que falta na §7-J |
 | `HVACLoadEngine`, `HVACLayoutEngine` (nomes nossos; o pedido §35 chama-lhe AutoHVAC) | `core/mep/sky.py`, `core/mep/loads.py`, `core/mep/hvac.py`, `model/mep_loads.py`, `model/mep_hvac.py` | **Testada (0.734)**; ver o que falta na §7-K |
 | `SolarYearEngine`, `SolarLayoutEngine` (nomes nossos; o pedido §37 chama-lhe AutoSolar) | `core/mep/sky.py`, `core/mep/panels.py`, `ifc/solar.py`, `model/mep_solar.py` | **Testada (0.735)**; ver o que falta na §7-L |
+| `GasSizingEngine`, `GasLayoutEngine` (nomes nossos; o pedido chama-lhe AutoGas) | `core/mep/gas.py`, `ifc/gas.py`, `model/mep_gas.py` | **Testada (0.736)**; ver o que falta na §7-M |
 | Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
@@ -108,6 +109,10 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 | Electricidade por ano (0.735) | por indicar · 50 a 50 000 000 kWh | Quantos painéis são precisos. Sem ela não há número |
 | Sol por ano (0.735) | por indicar · 600 a 2800 kWh/m² no plano horizontal | A produção. Conferido com a latitude |
 | A rede aceita a energia a mais (0.735) | por indicar · sim · não | Só o que se diz do que sobra. Por indicar é dito como em falta |
+| Como chega o gás (0.736) | por indicar · garrafas · depósito no terreno · rede da rua | Sem isto não há rede de gás |
+| Tipo de gás (0.736) | por indicar · butano · propano · natural | O poder calorífico e a densidade. Sem ele não há diâmetros |
+| Pressão do gás (0.736) | por indicar · 10 a 4000 mbar, depois do redutor | A fórmula e os limites. Sem ela não há diâmetros |
+| Lado por onde o gás entra (0.736) | por indicar · cima · baixo · esquerda · direita da planta | Onde ficam as garrafas ou a caixa. Por indicar, o programa escolhe e di-lo |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
 | Lado por onde os esgotos saem (0.723) | por indicar · os mesmos | Onde acabam os coletores |
 
@@ -394,6 +399,12 @@ rede fica «sem cálculo» com a razão escrita, e o Centro MEP mostra-a. O avis
 acabaram de mudar, e não repete uma peça já dita.
 
 **Dois ambientes no mesmo espaço** (sem parede entre eles) são tratados como um só na electricidade, e são ditos.
+
+**O que fica não mexe no resto** (0.736). Vale para pontos eléctricos, telecomunicações, climatização, energia solar e gás. Uma peça da automação que o arquitecto trancou ou moveu
+conta como uma das que o programa ali poria: toma o lugar mais próximo e as outras não saem do sítio. O lugar de uma peça apagada fica vazio e reservado, para nenhuma outra o tomar. Uma peça que ele próprio desenhou é outra coisa: na iluminação, um ambiente com
+uma luz sua fica como ele o quis. Há uma excepção: uma tomada das que se repartem ao longo das paredes, deslocada para outro ponto da parede, faz repartir as outras a partir dela,
+porque a regra é a distância máxima entre duas. As garrafas de gás apagadas
+voltam, noutro lugar, porque sem elas não há rede. Ensaiado trancando, subindo e apagando cada peça, uma a uma, e gerando outra vez.
 
 ## 7-F. Perfis de concepção e alternativas (0.729)
 
@@ -686,7 +697,7 @@ no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as
 - O esquema unifilar de muitos quadros põe-nos lado a lado.
 - No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
 
-**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 as de climatização na 0.734 e as de energia solar na 0.735; depende de
+**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 as de climatização na 0.734 e as de energia solar na 0.735, as do gás na 0.736; depende de
 preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
 circuitos já existiam (§2) e continuam onde estavam.
 
@@ -841,6 +852,8 @@ ano, W e kW, arredondados.
 - 30 cm do que estiver em cima da cobertura. Uma guarda ou platibanda a toda a volta não tapa o meio.
 - Primeiro os planos que dão mais. Os que dão menos de 80 % do melhor ficam para o fim, e é dito. Os lugares que perdem mais de 20 % do sol directo não
   são usados. Os colectores escolhem antes dos painéis.
+- **O que fica** (0.736): um painel trancado, movido ou posto à mão que esteja num lugar das filas conta como parte delas, e os outros não saem do sítio. Fora das filas, elas
+  continuam a partir dele, à mesma distância que entre si. Virado para outro lado, é tratado como o que está na cobertura (30 cm).
 - Uma cobertura plana que seja terraço fica de fora. Uma cobertura orgânica também.
 
 **No projecto** (`ifc/solar.py`, `model/mep_solar.py`). `IfcSolarDevice` (SOLARPANEL, SOLARCOLLECTOR), `IfcTransformer` (INVERTER) e
@@ -861,6 +874,70 @@ coberturas e a do piso do inversor), «Aspeto das redes no papel», «Tirar outr
 
 **Por fazer deste ponto do pedido.** Cabos e tubos desenhados, quadro e protecções próprios, estrutura de suporte dimensionada, balanço hora a hora com a
 bateria, depósito solar, ligação ao AutoStructure.
+
+## 7-M. Gás (0.736)
+
+O pedido só dá o nome («AutoGas — Redes de gás», §3 e §57, fase 6). As regras abaixo são a proposta do programa.
+
+**O que faz.** «Gerar rede de gás» lê as placas e os esquentadores a gás que estão no projecto e faz, num passo de desfazer: as garrafas, ou a
+caixa de corte quando o gás vem de um depósito ou da rua, no exterior e encostadas à parede; os tubos de cobre; uma torneira em cada aparelho;
+um contador por fogo, quando há vários; e os diâmetros.
+
+**Nada disto é um projecto de gás.** O projecto, o ensaio de estanquidade e a aprovação são de técnico e entidade habilitados. É dito em cada resultado. O estado nunca passa de
+«verificações pendentes».
+
+**Dados de entrada**
+
+- Do local, em «Configurar instalações» ou no próprio comando: como chega o gás (garrafas, depósito, rede da rua), o tipo (butano, propano, natural), a pressão depois
+  do redutor (mbar) e o lado por onde entra.
+- Do fabricante: a potência da placa e a do esquentador, em kW.
+- Do modelo: os aparelhos com ligação de gás e os seus ambientes; paredes, portas, janelas, pilares, vigas, escadas e elevadores; os tubos das outras redes.
+
+Sem saber como chega o gás não faz nada. Sem o resto desenha os tubos, **não os dimensiona** e diz o que falta. Um tipo de gás que não existe na forma escolhida (natural em garrafas) conta como em falta.
+
+**Método** (`core/mep/gas.py`; Luís Mesquita, *Redes de Gás*, cap. 5, Instituto Politécnico de Bragança, 2005,
+<https://pages.unipb.pt/~lmesquita/nova/redesdegas/Cap5.PDF>)
+
+| Passo | Fórmula |
+|---|---|
+| Caudal | Q (m³/h) = potência / poder calorífico inferior; todos os aparelhos ao mesmo tempo |
+| Perda, abaixo de 50 mbar | Δp (mbar) = 23200 · dc · L · Q^1,82 / D^4,82 (Renouard) |
+| Perda, de 50 mbar para cima | (P₁ + 1,01325)² − (P₂ + 1,01325)² = 48,6 · dc · L · Q^1,82 / D^4,82, em bar |
+| Curvas e tês | L = 1,2 × o comprimento desenhado |
+| Subir ou descer | 0,1293 · (dr − 1) · h mbar: butano e propano perdem a subir, o natural ganha |
+| Velocidade | v = 354 · Q / (D² · P absoluta) |
+| Diâmetro | o menor da série de cobre (Ø15 a Ø54) que cumpre a perda e a velocidade; nenhum tubo é mais fino do que os que alimenta |
+
+Limites: 1,5 mbar e 10 m/s em baixa pressão; 30 mbar e 15 m/s em média. **Unidades:** mbar, m³/h, m/s, kW, mm. **Limitações:** não aplica
+simultaneidade, o que dá tubos por excesso; não conta o que o contador e as torneiras perdem; em média pressão o redutor de cada fogo não é
+posto, e é dito.
+
+**Regras dos lugares**
+
+- **Garrafas e caixa de corte:** no piso da rua, dentro do lote, sem nada à frente e a 1 m ou mais de portas e janelas, contando os aros. A distância manda sobre o comprimento
+  do tubo: se num lado não há 1 m, vai para outro. Se não houver em nenhum, fica no melhor sítio e é dito.
+- **Tubos:** à vista, a 4 cm das paredes, por cima das portas (2,30 m; 2,22 m dentro de cada fogo). Atravessam paredes a direito e nunca correm por dentro delas, nem
+  pelo meio dos ambientes. Não passam por garagens, casas do lixo, caixas de elevador nem por outro fogo.
+- **Descida:** ao lado do aparelho, com a torneira entre 1,00 e 1,40 m do chão.
+- **Vários fogos:** o contador fica nas partes comuns, à porta de cada um. Há uma só coluna para os pisos.
+- **Um aparelho numa ilha** fica sem tubo, e é dito: levá-lo pelo pavimento é decisão do projectista. O mesmo para um piso enterrado com um gás mais pesado do que o ar.
+
+**No projecto** (`ifc/gas.py`, `model/mep_gas.py`). `IfcTank` (garrafas), `IfcValve` (caixa de corte e GASCOCK), `IfcFlowMeter` (GASMETER) e os tubos do
+programa, num sistema GAS. Os tubos são feitos pelos mesmos serviços das redes de água. Mover, trancar, apagar e repetir são iguais aos outros sistemas; uma rede trancada, ou com
+um tubo do arquitecto, fica inteira e a parte nova sai dela.
+
+**«Estado da rede de gás»** diz a que aparelhos chega o gás, quanto perde cada um e o que não está bem: por ligar; ligado a um tubo que não vem de lado nenhum; abaixo do solo;
+esquentador num quarto ou numa instalação sanitária; ambiente sem janela nem porta para o exterior; sem torneira à mão; tubo onde não deve passar; garrafas perto de
+um vão; potência a menos para os litros do esquentador; perda ou velocidade a mais. **Não verifica**, e di-lo: licença, ensaio, aberturas de ventilação, saída de fumos, redutor, distância
+à electricidade, ligação à terra, protecção nas travessias.
+
+**Também em:** Centro MEP, «Atualizar instalações», «Folhas das redes» (planta por piso, esquema e isometria), «Aspeto das redes no papel», «Tirar outras instalações automáticas»,
+«Trancar as redes selecionadas» (tubos) e «Trancar pontos e equipamentos» (garrafas, contadores, torneiras).
+
+**Medido.** Uma habitação: 1 s. Dois pisos com quatro habitações e oito aparelhos: 122 elementos em 3 a 4 s; perda máxima abaixo de 1,5 mbar, conferida por contas à mão.
+Casa de teste do dono: cerca de 3 s na janela, 25 elementos, perda máxima de 0,91 mbar; as garrafas vão para o lado esquerdo, porque em baixo não há 1 m livre de portas e janelas.
+
+**Por fazer deste ponto.** Aberturas de ventilação e chaminés como elementos; redutores; simultaneidade nos prédios; depósito enterrado e o seu afastamento; tubo pelo pavimento.
 
 ## 8. Automações do grupo
 
@@ -894,7 +971,9 @@ bateria, depósito solar, ligação ao AutoStructure.
 | Estado da climatização (0.734) | `doc.mep.hvac.state` (só leitura) | **Testada (0.734)** |
 | Gerar energia solar (0.735) | `doc.mep.solar.generate` (com ensaio) | **Testada (0.735)** |
 | Estado da energia solar (0.735) | `doc.mep.solar.state` (só leitura) | **Testada (0.735)** |
-| Os outros comandos do pedido §4 | — | Passo 11 |
+| Gerar rede de gás (0.736) | `doc.mep.gas.generate` (com ensaio) | **Testada (0.736)** |
+| Estado da rede de gás (0.736) | `doc.mep.gas.state` (só leitura) | **Testada (0.736)** |
+| O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
 
@@ -913,9 +992,23 @@ bateria, depósito solar, ligação ao AutoStructure.
 | 11a | 0.733 (feito) | Telecomunicações: dados, televisão, Wi-Fi, intercomunicadores, bastidores; planta própria | §34 |
 | 11b | 0.734 (feito) | Climatização: cargas térmicas, unidades interiores e exteriores, extração; plantas próprias. Sem tubos nem condutas | §35 |
 | 11c | 0.735 (feito) | Energia solar: painéis e colectores pelo consumo, sombra e produção do ano, inversor e bateria; plantas próprias. Sem cabos nem protecções | §37 |
-| 11d | — | Gás | §3, §57 |
+| 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
 
-## 10. Limitações conhecidas (0.735)
+### 9-A. O que o pedido tem e o programa ainda não faz
+
+Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
+
+| Falta | Pedido | O que já há |
+|---|---|---|
+| Gerar as redes pluviais: caleiras e tubos de queda | §4, §23 | São verificados e dimensionados; quem os põe é o arquitecto |
+| Medições e orçamento das redes | §4, §46, §50 | Comprimentos, acessórios e peças no Centro MEP e nas comparações; o projecto não tem preços |
+| Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
+| Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
+| Tubos de refrigerante, condutas, cabos dos painéis | §35, §37 | São ditos como pendentes |
+| Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
+| Sistemas inteligentes e outras | §57, fase 6 | Nada |
+
+## 10. Limitações conhecidas (0.736)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -953,6 +1046,8 @@ bateria, depósito solar, ligação ao AutoStructure.
 - Os tubos de telecomunicações vão a direito do bastidor ao ponto. Num edifício grande podem cruzar-se com outras instalações:
   «Verificar incompatibilidades» diz onde. O tamanho do bastidor não é calculado: acima de 24 pontos, é dito.
 - Um ambiente chamado só «Ambiente» não tem uso conhecido: recebe tomadas de dados só onde há secretária ou televisão, e é dito.
+- **Gás:** nenhum regulamento está carregado; os limites são da prática portuguesa e não valem por si noutro país. Um tubo que desce atrás de móveis altos é possível: a
+  automação só foge de louças e aparelhos. Não verifica a distância a tomadas e quadros. A ventilação só é vista por haver ou não janela ou porta para fora.
 - **Energia solar:** a produção é uma estimativa para um ano médio. Das lajes planas só conta a mais alta do edifício; outras zonas planas têm de ser
   desenhadas como cobertura. A capacidade da bateria e a potência do inversor não são calculadas. O peso não entra no cálculo estrutural.
 - **Climatização:** a carga é uma estimativa de concepção, em geral por excesso, por não contar a inércia. Uma porta opaca para o exterior conta como
@@ -1114,3 +1209,14 @@ bateria, depósito solar, ligação ao AutoStructure.
 | A134 | Bateria só quando é pedida, com a capacidade que for escrita | Calculá-la pede o consumo hora a hora, que o programa não tem |
 | A135 | O peso é dito (12 a 20 kg/m²), não somado ao cálculo estrutural | A fixação e o lastro são do engenheiro |
 | A136 | Painéis já postos não saem por faltar um dado | Um dado apagado não é uma ordem para tirar |
+| A137 | Conta-se com todos os aparelhos acesos ao mesmo tempo | É o caso mais exigente; os factores de simultaneidade são portugueses e só contam em prédios |
+| A138 | 1,5 mbar e 10 m/s abaixo de 50 mbar; 30 mbar e 15 m/s acima | Prática portuguesa, do texto citado; a confirmar para Cabo Verde |
+| A139 | Poder calorífico: natural 10, propano 24,5, butano 32 kWh/m³ | Valores correntes, por baixo; dá caudais por excesso. Quem fornece o gás diz os certos |
+| A140 | Garrafas e caixa a 1 m ou mais de portas e janelas | Valor prudente; a distância exigida depende do regulamento e da quantidade de gás |
+| A141 | A distância aos vãos manda sobre o comprimento do tubo | Uma regra de segurança não cede ao custo (pedido §45) |
+| A142 | Tubos de cobre à vista, junto às paredes, a 2,30 m | Vêem-se, reparam-se e não ficam gás dentro de paredes |
+| A143 | Um contador por fogo, nas partes comuns, à porta; havendo mais de um fogo | Uso corrente; pode ser pedido um armário único à entrada |
+| A144 | O gás não passa por garagens, casas do lixo, elevadores nem por outro fogo | Do texto citado |
+| A145 | Esquentador num quarto ou instalação sanitária é dito como problema; o tubo é feito na mesma | Quem muda o aparelho é o arquitecto |
+| A146 | Um aparelho numa ilha fica por ligar | O tubo pelo pavimento é decisão do projectista |
+| A147 | Sem a potência de um aparelho, nenhum tubo é dado como dimensionado | «Não classificar uma rede como dimensionada quando faltarem dados essenciais» |

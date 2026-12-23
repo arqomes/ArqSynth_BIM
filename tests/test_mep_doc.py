@@ -25,7 +25,7 @@ KEYS = ("configurar_instalacoes", "analisar_necessidades", "gerar_aguas_esgotos"
         "esgotos_rua", "reservatorio_bomba", "atualizar_instalacoes", "pre_dimensionar", "estado_redes",
         "trancar_redes", "destrancar_redes", "tirar_redes", "gerar_eletricidade", "estado_eletricidade", "trancar_pontos",
         "destrancar_pontos", "tirar_eletricidade", "gerar_telecom", "estado_telecom", "cargas_termicas", "gerar_climatizacao",
-        "estado_climatizacao", "gerar_solar", "estado_solar", "tirar_outras", "verificar_conectividade", "verificar_incompatibilidades", "folhas_redes", "aspeto_redes")
+        "estado_climatizacao", "gerar_solar", "estado_solar", "gerar_gas", "estado_gas", "tirar_outras", "verificar_conectividade", "verificar_incompatibilidades", "folhas_redes", "aspeto_redes")
 SELECTED = ("trancar_redes", "destrancar_redes", "trancar_pontos", "destrancar_pontos")
 
 

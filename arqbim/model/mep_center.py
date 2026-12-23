@@ -21,6 +21,7 @@ from ..i18n import t
 from ..ifc.systems import SYSTEMS
 from . import drain_calc, mep, water_calc
 from . import mep_electric as me
+from . import mep_gas as mg
 from . import mep_hvac as mh
 from . import mep_solar as mo
 from . import mep_size as ms
@@ -79,6 +80,7 @@ class Center:
     telecom: mt.Report = None
     air: mh.Report = None               # (0.734)
     solar: mo.Report = None             # (0.735)
+    gas: mg.Report = None               # (0.736)
     read: mep.Read = None
     loose: list = field(default_factory=list)           # [(id, (the systems it waits for))]
     clashes: list = field(default_factory=list)         # [mep.Crossing]
@@ -165,13 +167,14 @@ def _pipes(doc, out, room_at):
     """The pipes, ducts and what joins them, network by network, with its state."""
     ifc, nodes = doc.ifc, out.read.nodes
     by_pipe = {g: net for net in out.sizing.nets for g in net.pipes}
+    out.gas = mg.report(doc)
     for net in out.read.networks:
         sized = next((by_pipe[g] for g in net.members if g in by_pipe), None)
         out.nets.append((sized, net))
         for g in net.members:
             e, node = ifc.by_guid(g), nodes[g]
             piece = _piece(doc, g, (node.system,) if node.system else (), material=_material(e),
-                           state=sized.calc if sized is not None else st.NONE)
+                           state=sized.calc if sized is not None else out.gas.state if net.system == "gas" else st.NONE)
             if node.kind == "segment":
                 piece.width, piece.size = _width(ifc, e, node)
                 if len(node.ports) == 2:
@@ -297,6 +300,8 @@ def read(doc):
     out.solar = mo.report(doc)
     for x in out.solar.panels + out.solar.others:
         out.pieces[x.guid] = _piece(doc, x.guid, ("solar",))
+    for g in out.gas.cocks + [g for g in out.gas.sources + out.gas.meters if g not in out.pieces]:      # (0.736)
+        out.pieces[g] = _piece(doc, g, ("gas",), state=JOINED if g in out.gas.cocks else LOOSE)
     for g, piece in out.pieces.items():
         if piece.room is None and doc.get(g) is not None and doc.get(g).mesh is not None:
             box = doc.get(g).mesh.bounds()
@@ -346,6 +351,9 @@ def _net_row(doc, center, k, net, joined):
     served = len({g for g, _p, _m in joined.equipment})
     row = Row("net|{}".format(ids[0]), t("mep.ce.net", system=names, n=served), ids, len(ids), joined.length,
               net.calc if net is not None else st.NONE, _storey_name(center, ids))
+    if net is None and joined.system == "gas":              # (0.736: told in its own section)
+        row.state, row.rows = center.gas.state, _by_name(center, row.key, ids)
+        return row
     if net is None:
         row.rows = [Row(row.key + "|why", t("mep.ce.no_calc"), ids)] + _by_name(center, row.key, ids)
         return row
@@ -472,6 +480,25 @@ def _solar_rows(doc, center):
     return out
 
 
+def _gas_rows(doc, center):
+    """(0.736) Each appliance that burns gas with what it loses, its tap and what is wrong with it; then what else is not as it should be."""
+    from . import mep_gas_commands as words
+    r, out, told = center.gas, [], set()
+    for s in r.appliances:
+        head, mine = "gas|" + s.a.guid, [f for f in r.faults if f[1] in (s.a.guid, s.cock)]
+        told |= {id(f) for f in mine}
+        rows = [Row("{}|{}".format(head, code), words.fault_words(doc, code, g, d), (g,), level=gr.WARNING) for code, g, d in mine]
+        rows += [Row(head + "|tap", doc.get(s.cock).name, (s.cock,))] if s.cock else []
+        said = [s.a.name, "{} kW".format(_n(s.kw)) if s.kw else "", t("mep.gs.fed" if s.fed else "mep.gs.not_fed"),
+                t("mep.gs.loses", mbar=_n(s.lost, 2 if s.lost < 1 else 1)) if s.lost is not None else ""]
+        out.append(Row(head, " — ".join([said[0], ", ".join(x for x in said[1:] if x)]), (s.a.guid,) + ((s.cock,) if s.cock else ()),
+                       storey=" · ".join(x for x in (_place(center, s.a.guid), _storey_name(center, (s.a.guid,))) if x),
+                       level=gr.WARNING if mine else "", rows=rows))
+    out += [Row("gas|{}|{}".format(code, g), words.fault_words(doc, code, g, d), (g,), level=gr.WARNING, storey=_storey_name(center, (g,)))
+            for f in r.faults if id(f) not in told for code, g, d in (f,)]
+    return out
+
+
 def _clash_rows(doc, center):
     def name(guid):
         o = doc.get(guid)
@@ -507,6 +534,11 @@ def _pending_rows(center):
         codes = (words.NOT_CHECKED if mo.pn.PANEL in kinds else words.NOT_CHECKED[3:]) + (words.WATER_OPEN if mo.pn.COLLECTOR in kinds else ())
         out += [Row("pending|solar|" + c, t("mep.ce.solar.miss." + c)) for c in center.solar.missing]
         out += [Row("pending|solar|" + c, line[:1].upper() + line[1:]) for c in codes for line in (t("mep.sl.pending." + c),)]
+    if center.gas.any:                                      # (0.736)
+        from . import mep_gas_commands as words
+        out += [Row("pending|gas|miss|" + c, t("mep.ce.gas.miss." + c)) for c in center.gas.missing]
+        out += [Row("pending|gas|" + c, line[:1].upper() + line[1:]) for c in words.NOT_CHECKED
+                if c != "flue" or any(s.a.kind != "gas_hob" for s in center.gas.appliances) for line in (t("mep.gs.pending." + c),)]
     if center.pieces:
         out += [Row("pending|walls", t("mep.ce.no_walls")), Row("pending|cost", t("mep.ce.no_cost")),
                 Row("pending|approval", t("mep.ce.approval"))]
@@ -535,10 +567,11 @@ def _sections(doc, center):
                  level=gr.WARNING) for g, systems in center.loose]
     boards, faults, clashes = _board_rows(doc, center), _fault_rows(center), _clash_rows(doc, center)
     kept, told, air, solar = _supply_rows(doc, center), _telecom_rows(center), _air_rows(doc, center), _solar_rows(doc, center)
-    pending, out = _pending_rows(center), []
+    pending, burnt, out = _pending_rows(center), _gas_rows(doc, center), []
     for key, rows, n in (("nets", nets, len(nets)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
                          ("telecom", told, len(told)), ("air", air, len(center.air.units)),
                          ("solar", solar, len(center.solar.panels) + len(center.solar.others)),
+                         ("gas", burnt, len(center.gas.appliances)),
                          ("loose", loose, len(loose)), ("faults", faults, len(faults)),
                          ("clashes", clashes, len(center.clashes)), ("pending", pending, len(pending))):
         if rows:
@@ -631,7 +664,7 @@ def starts(doc, nodes):
             else:
                 start = guid, _start(doc, net, nodes[guid])
         out.append((net, start))
-    return out
+    return out + [({"system": "gas", "source": source, "why": "", "pipes": {}, "fixtures": {}}, start) for source, start in mg.starts(doc, nodes)]      # (0.736)
 
 
 def _runs(doc, center):

@@ -172,7 +172,9 @@ text = run("estado_solar", 1200)
 check("o estado diz cada cobertura, o peso e o que falta", "Cobertura 1" in text and "kg" in text and "Falta verificar" in text, text[:600])
 
 # ---- one locked, one deleted
-mine = panels()
+mine = sorted(panels(), key=lambda g: doc.get(g).name)       # (the project's own order changes from one opening to another)
+at = {g: tuple(doc.ifc.solar_params(g)["at"]) for g in mine}
+mine = [mine[4], *mine[:4], *mine[5:]]                       # (one in the middle of a row)
 choose(mine[0])
 shot("5_escolhido")
 text = run("trancar_pontos")
@@ -182,7 +184,9 @@ win.act_delete.trigger() if hasattr(win, "act_delete") else QtTest.QTest.keyClic
 pump(500)
 check("apagar um painel", doc.get(mine[-1]) is None)
 run("gerar_solar", 1800)
-check("o trancado fica, o apagado não volta ao mesmo sítio", mine[0] in panels() and len(panels()) in (6, 7), len(panels()))
+now = [tuple(doc.ifc.solar_params(g)["at"]) for g in panels()]
+check("o trancado fica, o apagado não volta, e os outros não saem do sítio", mine[0] in panels() and len(now) == 6
+      and all(min(sum(abs(a - b) for a, b in zip(p, q)) for q in at.values()) < 0.005 for p in now), (len(now), now, at))
 
 # ---- the Centro MEP
 panel = auto.show_mep_center()

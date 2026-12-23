@@ -122,11 +122,11 @@ def _planes(o):
 
 
 def _things(doc, skip=()):
-    """[(whether it is a panel, its vertices (N, 3), its triangles)] of what may stand on a roof or shade it."""
+    """[(its GlobalId if it is a panel or goes with them, its vertices (N, 3), its triangles)] of what may stand on a roof or shade it."""
     out = []
     for o in doc.objects.values():
         if getattr(o, "is_bim", False) and o.id not in skip and o.ifc_class not in UNSEEN and getattr(o, "mesh", None) is not None and me._bounds(o) is not None:
-            out.append((o.ifc_class in CLASSES, np.asarray(o.mesh.verts, float).reshape(-1, 3), np.asarray(o.mesh.tris, int).reshape(-1, 3)))
+            out.append((o.id if o.ifc_class in CLASSES else "", np.asarray(o.mesh.verts, float).reshape(-1, 3), np.asarray(o.mesh.tris, int).reshape(-1, 3)))
     return out
 
 
@@ -175,6 +175,10 @@ def faces(doc, latitude, turn, skip=()):
             if verts[:, 0].max() < x0 or verts[:, 0].min() > x1 or verts[:, 1].max() < y0 or verts[:, 1].min() > y1:
                 continue
             high = _height(face, verts)
+            p = doc.ifc.solar_params(ours) if ours and high.max() > SKIN else None
+            if p is not None and p["kind"] in (pn.PANEL, pn.COLLECTOR) and _on(face, p):
+                face.stay.append(pn.Spot(p["kind"], -1, tuple(p["at"]), 0.0, p["tilt"], p["azimuth"], tuple(p["size"])))
+                continue
             if high.max() > (SKIN if ours else OVER):       # (a panel lies lower than anything else)
                 there = _print(verts, tris, high > SKIN)
                 if there.intersects(face.ring):
@@ -299,12 +303,12 @@ def plan(doc, **options):
         if collectors and (options["collectors"] or sun and out.water):
             n = max(options["collectors"] - len(stay[pn.COLLECTOR]), 0) if options["collectors"] else None
             target = None if n is not None else max(pn.FRACTION * out.water - out.kept_energy[pn.COLLECTOR], 0.0)
-            asked.append((pn.COLLECTOR, pn.SIZES[pn.COLLECTOR], pn.collector_energy, target, n))
+            asked.append((pn.COLLECTOR, pn.SIZES[pn.COLLECTOR], pn.collector_energy, target, n, out.kept_energy[pn.COLLECTOR]))
         size = tuple(sorted((options["width"], options["length"])))
         if panels and (options["panels"] or sun and use and options["power"]):
             n = max(options["panels"] - len(stay[pn.PANEL]), 0) if options["panels"] else None
             target = None if n is not None else max(use * options["cover"] / 100.0 - out.kept_energy[pn.PANEL], 0.0)
-            asked.append((pn.PANEL, size, lambda _size, s: pn.panel_energy(options["power"], s), target, n))
+            asked.append((pn.PANEL, size, lambda _size, s: pn.panel_energy(options["power"], s), target, n, out.kept_energy[pn.PANEL]))
         if out.faces and asked:
             dropped = [(k, (x, y)) for k, _s, x, y in there.dropped]
             out.layout = pn.layout(out.faces, lat, sun, asked, shade, dropped)
@@ -488,14 +492,16 @@ def _walked(doc, planes):
     return [pn.Face("terrace", slab[0], (p.x, p.y, float(slab[1])), 0.0, 180.0, True)]
 
 
+def _on(face, p):
+    """Whether a panel as it is (solar_params) lies on a roof's plane."""
+    at = np.asarray(p["at"], float)
+    high = float(_height(face, at[None, :])[0])
+    most = pn.LIFT + p["size"][1] * math.sin(math.radians(p["tilt"])) + NEAR if face.flat else NEAR
+    return face.ring.buffer(0.05).contains(Point(*at[:2])) and -0.05 <= high <= most
+
+
 def _roof_under(x, planes):
-    at = np.asarray(x.p["at"], float)
-    for f in planes:
-        high = float(_height(f, at[None, :])[0])
-        most = pn.LIFT + x.p["size"][1] * math.sin(math.radians(x.p["tilt"])) + NEAR if f.flat else NEAR
-        if f.ring.buffer(0.05).contains(Point(*at[:2])) and -0.05 <= high <= most:
-            return f.id or "roof"
-    return ""
+    return next((f.id or "roof" for f in planes if _on(f, x.p)), "")
 
 
 def _tail(name):

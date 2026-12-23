@@ -102,7 +102,7 @@ def _update(doc, p, context):
     was; nothing of a locked one.
 
     what: "all" | "water" (water and drainage) | "electric" | "telecom" (0.733) | "hvac" (0.734: the loads worked out again) |
-    "solar" (0.735: the roofs, their shade and the number of panels looked at again).
+    "solar" (0.735: the roofs, their shade and the number of panels looked at again) | "gas" (0.736: its pipes, taps and diameters).
     own: a fixture moved away from a branch the architect drew is given a new one too (without it, it is told). Only what the program generated in this project is looked at again: with
     nothing generated, nothing is. One undo step; nothing behind: none. The result says what was made again, what stayed,
     what is left to the architect and why, and what is still to be checked. It sizes nothing: `doc.mep.size` does. With

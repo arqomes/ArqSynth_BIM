@@ -198,9 +198,10 @@ def line_length(indoor, outdoor, rise, axis):
     return abs(float(np.dot(d, ax))) + abs(float(d[0] * ax[1] - d[1] * ax[0])) + abs(rise)
 
 
-def _outdoor(plan, k, levels, place, where, axis, spots):
-    """The outdoor unit of plan.units[k], or None: there is no room for one, or the architect took it away."""
-    inside, best = plan.units[k], {}
+def _outdoor(inside, first, levels, place, where, axis, spots):
+    """(its spot, on the roof, the room it takes) of the outdoor unit of an indoor one (Unit), or None: there is no room for one. first: whether
+    the room's other one is on the roof, or None. The place it takes is taken from then on."""
+    best = {}
     for roof in (False, True):
         for spot in spots[roof] if where in ("auto", "roof" if roof else "ground") else ():
             p, way = np.asarray(spot[0], float), np.asarray(spot[1], float)
@@ -217,18 +218,46 @@ def _outdoor(plan, k, levels, place, where, axis, spots):
                 best[roof] = (key, spot, box, line)
     order = [r for r in ((False, True) if place.terrace else (True, False)) if r in best]
     if not order:
-        plan.notes.append(("no_outside", {"room": inside.room}))
         return None
-    first = next((plan.units[u.mate].roof for u in plan.units[:k] if u.room == inside.room and u.mate is not None), None)
     order.sort(key=lambda r: r is not first if first is not None else False)        # (a room's units together)
     roof = next((r for r in order if best[r][3] <= LINE_MOST), min(order, key=lambda r: best[r][3]))
     _key, spot, box, _line = best[roof]
-    if any(kind == "outdoor_unit" and math.dist(at, spot[0]) <= 0.60 for kind, _storey, at in plan.dropped):
-        return None
     spots["taken"][roof].append(box.buffer(-0.01))
     if not roof:
         spots["ground"].append(spot[0])
-    return Unit("outdoor_unit", inside.room, len(levels) - 2 if roof else 0, spot[0], spot[1], inside.unit, inside.size, inside.load, roof=roof)
+    return spot, roof, box
+
+
+def _outdoors(plan, line, levels, place, where, axis, taken, held):
+    """The outdoor units. line: [(Unit, its place in plan.units, or None: it is there already, or the architect took it away)] every indoor one
+    asked for, in the order they always go. Each gets its place as if none were there, and then those that are missing are put: so one that
+    stays or was taken away moves none of the others. taken, held: footprints [(polygon, on the roof)] of the architect's, and of the program's
+    that stay."""
+    spots = {False: ground_places(place), True: roof_places(place), "taken": {r: [p for p, roof in taken if roof == r] for r in (False, True)}}
+    spots["ground"] = [tuple(p.centroid.coords[0]) for p in spots["taken"][False]]
+    found, roofs = [], {}
+    for u, _k in line:
+        got = _outdoor(u, roofs.get(u.room), levels, place, where, axis, spots)
+        found.append(got)
+        if got is not None:
+            roofs.setdefault(u.room, got[1])
+    for p, roof in held:
+        spots["taken"][roof].append(p)
+        spots["ground"] += [] if roof else [tuple(p.centroid.coords[0])]
+    for (u, k), got in zip(line, found):
+        if k is None:
+            continue
+        if got is not None and any(kind == "outdoor_unit" and math.dist(at, got[0][0]) <= 0.60 for kind, _storey, at in plan.dropped):
+            continue
+        if got is not None and any(roof == got[1] and p.intersects(got[2]) for p, roof in held):        # (one was moved to where this one goes)
+            got = _outdoor(u, got[1], levels, place, where, axis, spots)
+        if got is None:
+            plan.notes.append(("no_outside", {"room": u.room}))
+            continue
+        (at, way, *_more), roof, _box_ = got
+        inside = plan.units[k]
+        inside.mate = len(plan.units)
+        plan.units.append(Unit("outdoor_unit", u.room, len(levels) - 2 if roof else 0, at, way, inside.unit, inside.size, inside.load, roof=roof))
 
 
 # ---------------------------------------------------------------- the extractors
@@ -257,55 +286,67 @@ def extract_place(room, over=()):
 
 # ---------------------------------------------------------------- all of it
 
-def _gone(plan, room, kind):
-    return any(k == kind and storey == room.storey and room.polygon.distance(Point(at)) <= 0.40 for k, storey, at in plan.dropped)
+def _gone(plan, room, kind, rooms):
+    """[where] the architect took away one of this kind in a room (and not in the one behind the wall)."""
+    out = []
+    for k, storey, at in plan.dropped:
+        if k == kind and storey == room.storey:
+            far = room.polygon.distance(Point(at))
+            if far <= 0.40 and all(r.storey != storey or r.polygon.distance(Point(at)) >= far - 1e-9 for r in rooms):
+                out.append(at)
+    return out
 
 
 def layout(rooms, loads, levels, place, serve=(), outside=None, heights=None, served=(), taken=(), busy=None, where="auto", extract=True,
-           extracted=(), axis=(1.0, 0.0), dropped=(), over=None):
+           extracted=(), axis=(1.0, 0.0), dropped=(), over=None, stay=None, held=()):
     """The Plan of a building's air conditioning.
 
     rooms: every el.Room; loads: {room: W, or None when it could not be worked out}; levels: each storey's, and the roof's last; place:
     the Outside; serve: the rooms' uses that get a unit; outside: {room: [(side, from, to)]}; heights: {room: m under its ceiling};
-    served: rooms with a unit that stays; taken: footprints of the outdoor units that stay [(polygon, on the roof)]; busy: {room: what
-    hangs in it}; where: WHERE; extracted: rooms with an extractor that stays; dropped: Plan.dropped; over: {room: what is in its ceiling}."""
-    plan = Plan(dropped=list(dropped))
+    served: rooms with a unit of the architect's; taken: footprints of his outdoor units [(polygon, on the roof)]; busy: {room: what
+    hangs in it}; where: WHERE; extracted: rooms with an extractor that stays; dropped: Plan.dropped; over: {room: what is in its ceiling};
+    stay, held: (0.736) those of the program's that stay, each one of those asked for — {room: [(x, y) the middle of its back]} of the indoor
+    ones, and the footprints of the outdoor ones as in `taken`."""
+    plan, line = Plan(dropped=list(dropped)), []
     plan.left_out = len(plan.dropped)
-    outside, heights, busy = outside or {}, heights or {}, busy or {}
+    outside, heights, busy, stay = outside or {}, heights or {}, busy or {}, stay or {}
     for room in rooms:
         if room.use not in serve or room.id in served or el.left_alone(room):
             continue
-        if _gone(plan, room, "split_wall"):
-            continue
+        gone, here = _gone(plan, room, "split_wall", rooms), list(stay.get(room.id, ()))
+        there = len(gone) + len(here)
         watts = loads.get(room.id)
         found = choose(watts) if watts is not None else (1, 0.0)
         if found is None:
-            plan.notes.append(("central", {"room": room.id, "watts": watts}))
+            if not there:
+                plan.notes.append(("central", {"room": room.id, "watts": watts}))
             continue
         n, size = found
-        if heights.get(room.id, 9.0) < BASE + INDOOR[2] + OVER:
+        if there < n and heights.get(room.id, 9.0) < BASE + INDOOR[2] + OVER:
             plan.notes.append(("low", {"room": room.id}))
             continue
-        places, put = indoor_places(room, outside.get(room.id, ()), busy.get(room.id, ())), []
+        places, asked = indoor_places(room, outside.get(room.id, ()), busy.get(room.id, ())), []
         for _price, at, inward, outer in places:
-            if len(put) < n and all(math.dist(at, q[0]) >= APART for q in put):
-                put.append((at, inward, outer))
-        if len(put) < n:
+            if len(asked) < n and all(math.dist(at, q[0]) >= APART for q in asked):
+                asked.append((at, inward, outer))
+        new = el.still([*here, *gone], [q[0] for q in asked])
+        put = [asked[k] for k in new]
+        if any(math.dist(q[0], p) < APART - 0.01 for q in put for p in here):           # (one was moved to near where another goes)
+            put = []
+            for _price, at, inward, outer in places:
+                if len(put) < len(new) and all(math.dist(at, p) >= APART for p in [*here, *(q[0] for q in put)]):
+                    put.append((at, inward, outer))
+        if len(put) + there < n:
             plan.notes.append(("no_place", {"room": room.id, "n": n}))
             continue
+        for k, (at, inward, _outer) in enumerate(asked):
+            line.append((Unit("split_wall", room.id, room.storey, at, inward), len(plan.units) + new.index(k) if k in new else None))
         for at, inward, outer in put:
             plan.units.append(Unit("split_wall", room.id, room.storey, at, inward, room.unit, size, (watts or 0.0) / n, outer=outer))
     if where != "none":
-        spots = {False: ground_places(place), True: roof_places(place), "taken": {False: [p for p, roof in taken if not roof],
-                                                                                 True: [p for p, roof in taken if roof]}}
-        spots["ground"] = [tuple(p.centroid.coords[0]) for p in spots["taken"][False]]
-        for k in range(len(plan.units)):
-            got = _outdoor(plan, k, levels, place, where, axis, spots)
-            if got is not None:
-                plan.units[k].mate = len(plan.units)
-                plan.units.append(got)
+        _outdoors(plan, line, levels, place, where, axis, taken, held)
     for room in rooms if extract else ():
-        if room.use not in EXTRACTED or room.windows or room.id in extracted or el.left_alone(room) or _gone(plan, room, "extractor"):
+        if room.use not in EXTRACTED or room.windows or room.id in extracted or el.left_alone(room) or _gone(plan, room, "extractor", rooms):
             continue
         spot = extract_place(room, (over or {}).get(room.id, ()))
         if spot is None:

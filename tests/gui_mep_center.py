@@ -98,6 +98,11 @@ run("doc.mep.size")
 run("doc.mep.electric.generate")
 pump(500)
 
+# (a project read slowly is not read again by itself, by the panel's own rule: how fast this computer is now is not what is looked at here)
+from arqbim.ui import mep_center as centre_ui  # noqa: E402
+
+centre_ui.QUICK = 60.0
+
 # ---- opened as the owner does
 win.set_module("automation")
 pump(300)
@@ -180,7 +185,7 @@ def move(dx):
 
 
 def quiet():
-    for _k in range(80):
+    for _k in range(200):
         pump(100)
         if not panel.stale:
             break
@@ -227,7 +232,7 @@ picture("clashes")
 before = panel.center
 run("doc.mep.water.clear")
 check("uma alteração fica por ler", panel.stale)
-for _k in range(60):
+for _k in range(200):
     pump(100)
     if not panel.stale:
         break

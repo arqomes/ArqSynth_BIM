@@ -16,6 +16,7 @@ import json
 import math
 from dataclasses import dataclass, field, replace
 
+import ifcopenshell.util.element as ue
 import numpy as np
 import shapely
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
@@ -156,6 +157,13 @@ def _moved(ifc, guid, stamp, levels=None):
     return math.dist(now[:3], d) > MOVED or math.dist(now[3:], foot) > MOVED
 
 
+def _resized(ifc, guid, stamp):
+    """(0.736) Whether a pipe whose diameter the program worked out as it made it (the gas's) was given another by hand."""
+    type_ = ue.get_type(ifc.by_guid(guid)) if stamp.get("s") else None
+    spec = catalog.BY_KEY.get(stamp.get("s"))
+    return type_ is not None and spec is not None and type_.Name not in (spec.name_pt, spec.name_en)
+
+
 def _kept_settings(doc):
     building = mep._building(doc.ifc)
     raw = doc.ifc._params(building).get(STAMP) if building is not None else None
@@ -178,7 +186,7 @@ def made(doc):
         pipes = [g for g in net.members if nodes.nodes[g].kind == "segment"]
         if any(ifc._params(ifc.by_guid(g)).get(LOCK) for g in net.members):
             state = "locked"
-        elif any(stamps[g] is None or _moved(ifc, g, stamps[g], levels) for g in pipes):
+        elif any(stamps[g] is None or _moved(ifc, g, stamps[g], levels) or _resized(ifc, g, stamps[g]) for g in pipes):
             state = "by_hand"
         else:
             state = "free"
@@ -365,6 +373,27 @@ def read(doc, what="all"):
     storeys = building.storeys
     if not storeys:
         return out
+    index = shell(doc, out, building)
+    ground = storeys[0]
+    # a buried pipe: round the pad footings, out of the building by the shortest way
+    low = ground.level - pl.FOOT
+    for corners in ifc._branch_obstacles(low - 1.0, ground.level, 0.06):       # (a stack beside a footing, not in it)
+        out.levels[0].solids.append((Polygon(corners), FOOTING))
+    out.ground = _ground(doc, ground, out.footprint, out.angle, low)
+    if "drains" in WHAT[what]:
+        out.cover = _cover(doc, out.levels, out.footprint)
+        out.taken, out.under = _standing(doc, ground.level, out.footprint)
+    _place_fixtures(doc, out, wanted, removed, index)
+    if "cold" in wanted:
+        from . import mep_supply
+        out.chain = mep_supply.chain(doc, out, storeys, removed)
+    return out
+
+
+def shell(doc, out, building):
+    """(0.736: the gas reads it too) The building itself put into a Read: its storeys as the layout finds them, its rooms, the ground
+    floor's plan, doors, windows and lot. {a storey's GlobalId: its place}."""
+    ifc, storeys = doc.ifc, building.storeys
     index = {s.key: k for k, s in enumerate(storeys)}
     out.angle = rt.axis_of([[tuple(w.a), tuple(w.b)] for s in storeys for w in s.walls])
     beams, prints = _beams(doc), []
@@ -378,20 +407,8 @@ def read(doc, what="all"):
     out.doorways = [_strip(w, x0, x1, w.thickness / 2) for w in ground.walls for x0, x1 in w.openings]
     out.closed = [_polygon(ring) for v in building.voids for ring in v.rings] + \
                  [Polygon(c) for c in ifc._branch_obstacles(ground.level, ground.level + pl.COLD_Z, 0.05)]
-    # a buried pipe: round the pad footings, out of the building by the shortest way
-    low = ground.level - pl.FOOT
-    for corners in ifc._branch_obstacles(low - 1.0, ground.level, 0.06):       # (a stack beside a footing, not in it)
-        out.levels[0].solids.append((Polygon(corners), FOOTING))
-    out.ground = _ground(doc, ground, prints[0], out.angle, low)
     out.lot = _lot(doc, prints[0])
-    if "drains" in WHAT[what]:
-        out.cover = _cover(doc, out.levels, prints[0])
-        out.taken, out.under = _standing(doc, ground.level, prints[0])
-    _place_fixtures(doc, out, wanted, removed, index)
-    if "cold" in wanted:
-        from . import mep_supply
-        out.chain = mep_supply.chain(doc, out, storeys, removed)
-    return out
+    return index
 
 
 def _ground(doc, storey, footprint, angle, low):
@@ -820,11 +837,14 @@ class _Maker:
             self.changed.append(main)
         return True
 
+    def spec_of_run(self, run):
+        return STACK if run.kind in ("collector", "link") else PIPE
+
     def run(self, index, run):
         """A run's pipes, joined to each other. The first one's id."""
         levels = self.found.read.levels
         storey = levels[run.storey].key
-        spec = STACK if run.kind in ("collector", "link") else PIPE
+        spec = self.spec_of_run(run)
         points = [np.asarray(p, float) for p in run.points]
         pieces = [(a, b) for a, b in zip(points, points[1:]) if float(np.linalg.norm(b - a)) > 1e-6]
         guids = []
@@ -1222,11 +1242,13 @@ def _name_apart(ifc, before):
 
 
 def clear(doc, label, everything=False):
-    """The networks the program made taken away — those locked, changed or drawn on by hand stay (everything: those too,
-    but never a pipe of the architect's). One undo step; nothing to take: none. (removed, networks kept)."""
+    """The networks of water and drainage the program made taken away — those locked, changed or drawn on by hand stay (everything:
+    those too, but never a pipe of the architect's). One undo step; nothing to take: none. (removed, networks kept)."""
     from .document import IfcCommand
-    remove, kept = [], 0
+    remove, kept, nodes = [], 0, mep.graph(doc).nodes
     for members, state in made(doc):
+        if not any(nodes[g].system in SYSTEMS for g in members):       # (0.736: the gas goes with its taps: model/mep_gas.py)
+            continue
         if state != "free" and not everything:
             kept += 1
             continue

@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 
 import numpy as np
 from shapely.geometry import Polygon, box
@@ -25,6 +26,7 @@ from arqbim.ifc import catalog  # noqa: E402
 from arqbim.model import automation, bim, commands, drawings, mep  # noqa: E402
 from arqbim.model import mep_center as mc  # noqa: E402
 from arqbim.model import mep_drawings as md  # noqa: E402
+from arqbim.model import mep_electric as me  # noqa: E402
 from arqbim.model import mep_solar as ms  # noqa: E402
 from arqbim.model.document import AddObject, Document, SketchObject  # noqa: E402
 from test_mep_electric import _lift, ready  # noqa: E402
@@ -190,6 +192,33 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(pn.facing(38.7, math.radians(20.0)), 160.0)
         got = lay([level([(0, 0), (10, 0), (10, 8), (0, 8)], 0.0)], n=6, lat=-33.0)
         self.assertEqual({s.azimuth for s in got.spots}, {0.0})
+
+    def test_one_that_stays_keeps_the_others_where_they_are(self):
+        steep = slope([(0, 0), (12, 0), (12, 6), (0, 6)], blocked=[box(5.0, 2.0, 5.8, 2.8)])
+        for face, n, use in ((steep, 9, None), (steep, 100, None), (steep, None, 3000.0), (level([(0, 0), (12, 0), (12, 9), (0, 9)]), 7, None),
+                             (level([(0, 0), (12, 0), (12, 9), (0, 9)]), None, 3000.0)):
+            first = lay([face], n=n, use=use).spots
+            self.assertGreaterEqual(len(first), 5)
+            for k in range(0, len(first), 3):
+                kept = replace(first[k], face=-1)
+                got = pn.layout([replace(face, stay=[kept])], LISBON[0], SUN, [
+                    (pn.PANEL, pn.SIZES[pn.PANEL], lambda _s, y: pn.panel_energy(WATTS, y), None if use is None else use - pn.panel_energy(WATTS, kept.sun),
+                     None if n is None else min(n, len(first)) - 1, pn.panel_energy(WATTS, kept.sun))]).spots
+                self.assertEqual(sorted(s.at for s in got), sorted(s.at for s in first if s is not first[k]))
+
+    def test_the_rows_go_on_from_one_that_was_moved(self):
+        face = slope([(0, 0), (12, 0), (12, 6), (0, 6)])
+        first = lay([face], n=100).spots
+        for dx, dy, turned in ((0.40, 0.0, False), (0.37, 0.25, False), (0.0, 0.0, True)):
+            old = first[len(first) // 2]
+            mine = replace(old, face=-1, at=(old.at[0] + dx, old.at[1] + dy, old.at[2] + dy * math.tan(math.radians(30))), size=old.size[::-1] if turned else old.size)
+            got = lay([replace(face, stay=[mine])], n=100).spots
+            for s in got:
+                self.assertGreaterEqual(pn.outline(s).distance(pn.outline(mine)), pn.JOINT - 0.005)
+            self.assertGreaterEqual(len(got), len(first) - (3 if not turned else 5))
+        other = replace(first[0], face=-1, azimuth=90.0)                           # (turned another way: as anything that stands there)
+        for s in lay([replace(face, stay=[other])], n=100).spots:
+            self.assertGreaterEqual(pn.outline(s).distance(pn.outline(other)), pn.CLEAR - 1e-6)
 
     def test_what_was_taken_away_is_not_put_again(self):
         face = slope([(0, 0), (10, 0), (10, 4), (0, 4)])
@@ -427,6 +456,19 @@ class Changed(unittest.TestCase):
                  for p in (doc.ifc.solar_params(g) for g in things(doc, pn.PANEL))]
         self.assertFalse([1 for k, a in enumerate(rings) for b in rings[k + 1:] if a.intersection(b).area > 1e-4])
 
+    def test_one_locked_the_others_stay_where_they_are(self):
+        doc = self.doc
+        run(doc, GENERATE, power=WATTS)
+        before = places(doc)
+        for g in sorted(things(doc, pn.PANEL), key=lambda g: doc.get(g).name)[::4]:
+            run(doc, LOCK, elements=[g], locked=True)
+            run(doc, GENERATE, power=WATTS)
+            self.assertEqual(places(doc), before)
+        bim.delete(doc, [next(g for g in sorted(things(doc, pn.PANEL)) if not me.is_locked(doc.ifc, g))])
+        left = places(doc)
+        run(doc, GENERATE, power=WATTS)
+        self.assertEqual(places(doc), left)                 # (nor does one deleted move the others)
+
     def test_the_architect_s_own_count(self):
         doc = self.doc
         mine = bim_panel(doc, (4.5, 4.5, 3.35))
@@ -472,6 +514,10 @@ class Changed(unittest.TestCase):
             low, high = doc.get(x.guid).mesh.bounds()
             self.assertAlmostEqual(high[2] - low[2], x.p["size"][1] * math.sin(math.radians(30)), delta=0.10)
         self.assertEqual(run(doc, STATE)["faults"], [])
+        before = places(doc)
+        run(doc, LOCK, elements=[sorted(panels, key=lambda x: tuple(x.p["at"]))[2].guid], locked=True)
+        run(doc, GENERATE, power=WATTS, panels=6)
+        self.assertEqual(places(doc), before)
         bim.delete(doc, [roof])
         self.assertEqual({f["code"] for f in run(doc, STATE)["faults"]}, {"loose"})
 

@@ -219,23 +219,28 @@ def plan(doc, rooms="all", where="auto", extract=True):
             winter.add(r.room.id)
     index = {g: k for k, (g, _n, _z) in enumerate(read.storeys)}
     by_id = {r.id: r for r in read.rooms}
-    served, extracted, taken = set(), set(), []
+    served, extracted, taken, held, stay, inside, outdoors = set(), set(), [], [], {}, set(), set()
+    ours = {*there.locked, *there.by_hand}                  # (0.736: the program's that stay: each is one of those asked for)
     for o, e, kind in mm.elements(doc, SYSTEM):
         if o.id in there.free:
             continue
         x, y, _z, angle = place(doc, o, e)
         if kind == OUTDOOR:
             back, way = back_of(kind, (x, y), angle)
-            taken.append((hv._box(back, np.array((way[1], -way[0])), way, hv.OUTDOOR[0] + hv.BESIDE, 0.0, hv.OUTDOOR[1] + hv.FRONT),
-                          float(me._bounds(o)[0][2]) > read.storeys[0][2] + 2.0))
+            (held if o.id in ours else taken).append((hv._box(back, np.array((way[1], -way[0])), way, hv.OUTDOOR[0] + hv.BESIDE, 0.0, hv.OUTDOOR[1] + hv.FRONT).buffer(-0.01),
+                                                      float(me._bounds(o)[0][2]) > read.storeys[0][2] + 2.0))
+            outdoors |= {o.id} & ours
             continue
         room = _room_at(read, index.get(o.storey), x, y)
-        if room is not None:
+        if room is not None and kind == INDOOR and o.id in ours:
+            stay.setdefault(room.id, []).append(tuple(map(float, back_of(kind, (x, y), angle)[0])))
+            inside.add(o.id)
+        elif room is not None:
             (extracted if kind == EXTRACTOR else served).add(room.id)
     supplied, taken_out = _by_terminals(doc, read, index)
     served, extracted = served | supplied, extracted | taken_out
     skip = set(there.free)
-    site, roof = _outside(doc, read, skip)
+    site, roof = _outside(doc, read, skip | outdoors)
     levels = [z for _g, _n, z in read.storeys]
     serve, sides = ROOMS[rooms], ml.read(doc, shut, read).sides
     made = {r.room.id: r.made.height for r in out.loads}
@@ -245,9 +250,9 @@ def plan(doc, rooms="all", where="auto", extract=True):
     heights.update({g: high for g, (high, _hidden) in valves.items()})
     dropped = [(k, index[s], (x, y)) for k, s, x, y in there.dropped if s in index]
     out.layout = hv.layout(asked, watts, levels + [roof if roof is not None else levels[-1] + 3.0], site, serve, sides, heights, served, taken,
-                           {r.id: _busy(doc, r, levels[r.storey] + UP[0], levels[r.storey] + UP[1], skip) for r in asked if r.use in serve},
+                           {r.id: _busy(doc, r, levels[r.storey] + UP[0], levels[r.storey] + UP[1], skip | inside) for r in asked if r.use in serve},
                            where, options["extract"], extracted, el.axis_of(read.rooms), dropped,
-                           {r.id: _over(doc, r, levels[r.storey] + heights[r.id], skip) for r in asked if r.use in hv.EXTRACTED})
+                           {r.id: _over(doc, r, levels[r.storey] + heights[r.id], skip) for r in asked if r.use in hv.EXTRACTED}, stay, held)
     out.by_heat = sum(1 for u in out.layout.units if u.kind == INDOOR and u.room in winter)
     out.uncovered = [by_id[u.room] for u in out.layout.units if u.kind == EXTRACTOR and not valves[u.room][1]]
     out.items = [_item(doc, out, u, by_id[u.room], roof, heights) for u in out.layout.units]

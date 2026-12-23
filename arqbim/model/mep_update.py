@@ -26,10 +26,10 @@ from . import mep
 from . import mep_electric as me
 from . import mep_made as mm
 from . import mep_patch as mp
-from . import mep_hvac, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
+from . import mep_gas, mep_hvac, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the gas's, the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
 from . import mep_water as mw
 
-MADE = ("hvac", "telecom", "solar")                           # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
+MADE = ("hvac", "telecom", "solar", "gas")                           # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
 WHAT = {"all": ("water", "electric", *MADE), "water": ("water",), "electric": ("electric",), **{key: (key,) for key in MADE}}
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them
@@ -100,6 +100,8 @@ def chain(ifc, port):
 
 def _state(doc, port, joined, states, own, levels):
     ifc, state = doc.ifc, states.get(joined)
+    if ifc.port_system(port) == "gas":                      # (0.736: its network is made again whole, or it is told)
+        return {"free": REMADE, "locked": LOCKED}.get(state, OTHER)
     if ifc.port_system(port) not in mw.SYSTEMS or not ifc.by_guid(joined).is_a("IfcPipeSegment"):
         return OTHER
     if state == "free":
@@ -181,6 +183,8 @@ def look(doc, what="all", own=False):
     out = Found()
     if "water" in WHAT[what]:
         out.moved, out.joints = moved(doc, own)
+        if "gas" not in WHAT[what]:                         # (0.736: what is not to be looked at now is not told as done)
+            out.moved = [m for m in out.moved if m.system != "gas"]
         out.off_wall = off_wall(doc)
         for each in mw._kept_settings(doc):
             if each in mw.WHAT:
@@ -422,7 +426,7 @@ def settle(doc, label):
 
 
 def left_behind(doc, ids):
-    """Of these elements, the equipment a water or drainage pipe no longer reaches (their own connections looked at alone)."""
+    """Of these elements, the equipment a water, drainage or gas pipe no longer reaches (their own connections looked at alone)."""
     ifc, out = doc.ifc, []
     for g in sorted(ids):
         o, e = doc.get(g), ifc.by_guid(g) if doc.get(g) is not None and getattr(doc.get(g), "is_bim", False) else None
@@ -430,7 +434,7 @@ def left_behind(doc, ids):
             continue
         for port in ifc.ports(g):
             other = ifc.connected(port)
-            if other is not None and ifc.port_system(port) in mw.SYSTEMS and float(np.linalg.norm(
+            if other is not None and ifc.port_system(port) in (*mw.SYSTEMS, "gas") and float(np.linalg.norm(
                     ifc._placement_si(port)[:3, 3] - ifc._placement_si(other)[:3, 3])) > GAP:
                 out.append(g)
                 break

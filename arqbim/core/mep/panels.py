@@ -26,6 +26,7 @@ SIZES = {PANEL: (1.13, 1.76), COLLECTOR: (1.10, 2.00)}      # m: the short side,
 EDGE = {False: 0.30, True: 0.80}    # m kept from the edge: of a pitched roof's plane, of a flat roof (one walks there)
 CLEAR = 0.30                        # …from what stands on it
 JOINT = 0.02                        # …between two panels side by side
+SAME = 0.03                         # m: a panel that stays this near a place of the rows is in it
 UP = 0.12                           # m: a pitched roof's panels over its plane (the tiles, the rails)
 LIFT = 0.15                         # m: a flat roof's lower edge over it
 WALK = 0.50                         # m clear between two rows on a flat roof, at the least
@@ -51,6 +52,7 @@ class Face:
     azimuth: float = 180.0          # the way it falls: from the north by the east
     flat: bool = False
     blocked: list = field(default_factory=list)     # [polygon] of what stands on it, over it
+    stay: list = field(default_factory=list)        # [Spot] (0.736) of the panels on it that are not to be touched: locked, moved, put by hand
 
 
 @dataclass
@@ -65,6 +67,7 @@ class Spot:
     row: int = 0
     lit: float = 1.0                # the share of the straight light it gets
     sun: float = 0.0                # kWh/m² in a year
+    taken: bool = False             # (0.736: a panel that stays is there already)
 
 
 @dataclass
@@ -127,8 +130,9 @@ def _spans(allowed, low, high, width):
     return out
 
 
-def _columns(rows, width):
-    """The rows' places on one set of columns — the one that holds the most: {row: [the middles]}."""
+def _columns(rows, width, line=()):
+    """The rows' places on one set of columns — the one that holds the most, those of the panels that stay (`line`, their middles) before
+    others as good: {row: [the middles]}."""
     step, best = width + JOINT, None
     whole = [(hi - lo, lo, hi) for spans in rows for lo, hi in spans]
     phases = []
@@ -137,6 +141,9 @@ def _columns(rows, width):
         phase = ((lo + hi) / 2.0 - (n - 1) * step / 2.0) % step
         if not any(min(abs(phase - p), step - abs(phase - p)) < 0.01 for p in phases):
             phases.append(phase)
+    near = lambda a, b: min(abs(a - b), step - abs(a - b)) < 0.01       # noqa: E731
+    first = [next((p for p in phases if near(p, at % step)), at % step) for at in line]
+    phases = list(dict.fromkeys(first + phases))
     for phase in phases[:12]:
         found = []
         for spans in rows:
@@ -152,28 +159,62 @@ def _columns(rows, width):
     return best or [[] for _ in rows]
 
 
-def cells(face, size, latitude, tilt=None, azimuth=None):
-    """[row: [(the middle in plan (2,))]] of the places for a panel (along, up the slope) on a face, the highest row first."""
+def _grid(allowed, size, deep, step, line=()):
+    """([each row's lower edge], [its places' middles]) of the rows that hold the most in what is allowed (the red axis along the rows).
+    line: [(along, up)] the middles of the panels that stay, to go on from."""
+    _a0, b0, _a1, b1 = allowed.bounds
+    if b1 - b0 < deep:
+        return [], []
+    best, spare = None, (b1 - b0 - deep) % step
+    starts = [0.0, spare / 2.0, spare, spare / 4.0, 3.0 * spare / 4.0]          # (from the top, in the middle, from the eave)
+    near = lambda a, b: min(abs(a - b), step - abs(a - b)) < 0.005      # noqa: E731
+    wanted = [(b1 - deep / 2.0 - up) % step for _along, up in line]
+    for start in dict.fromkeys([next((s for s in starts if near(s, w)), w) for w in wanted] + starts):
+        lows = np.arange(b1 - start - deep, b0 - 1e-6, -step)
+        found = _columns([_spans(allowed, float(low), float(low) + deep, size[0]) for low in lows], size[0], [a for a, _up in line])
+        if best is None or sum(map(len, found)) > sum(map(len, best[1])):
+            best = (lows, found)
+    return best
+
+
+def cells(face, size, latitude, tilt=None, azimuth=None, kind=None):
+    """[row: [(the middle in plan (2,), whether a panel that stays is there)]] of the places for a panel (along, up the slope) on a face, the
+    highest row first. (0.736) A panel that stays keeps its place in the rows when it is in one, so that the others keep theirs; out of
+    them, the rows go on from it, as near to it as to each other."""
     tilt, azimuth = face.tilt if tilt is None else tilt, face.azimuth if azimuth is None else azimuth
     along, up = frame(azimuth)
     inside = face.ring.buffer(-EDGE[face.flat], join_style=2)
     for b in face.blocked:
         inside = inside.difference(b.buffer(CLEAR, join_style=2))
+    stay = []                                               # [(along, up, half its width, half its depth, whether of this very size)]
+    for s in face.stay:
+        if s.kind == kind and abs((s.azimuth - azimuth + 180.0) % 360.0 - 180.0) < 1.0 and abs(s.tilt - tilt) < 1.0:
+            p = seat(face, s)
+            stay.append((float(p @ along), float(p @ up), s.size[0] / 2.0, s.size[1] / 2.0 * math.cos(math.radians(s.tilt)),
+                         max(abs(a - b) for a, b in zip(s.size, size)) < 0.01))
+        else:                                               # (turned another way, or of another kind: as anything that stands there)
+            inside = inside.difference(outline(s, seat(face, s)).buffer(CLEAR, join_style=2))
     if inside.is_empty:
         return []
     allowed = affine_transform(inside, (along[0], along[1], up[0], up[1], 0.0, 0.0))
     deep = size[1] * math.cos(math.radians(tilt))
     step = pitch(latitude, azimuth, tilt, size[1]) if face.flat else deep + JOINT
-    _a0, b0, _a1, b1 = allowed.bounds
-    if b1 - b0 < deep:
-        return []
-    best, spare = None, (b1 - b0 - deep) % step
-    for start in (0.0, spare / 2.0, spare, spare / 4.0, 3.0 * spare / 4.0):     # (from the top, in the middle, from the eave)
-        lows = np.arange(b1 - start - deep, b0 - 1e-6, -step)
-        found = _columns([_spans(allowed, float(low), float(low) + deep, size[0]) for low in lows], size[0])
-        if best is None or sum(map(len, found)) > sum(map(len, best[1])):
-            best = (lows, found)
-    return [[along * a + up * (low + deep / 2.0) for a in row] for low, row in zip(*best) if row]
+    line = []
+    while True:
+        lows, found = _grid(allowed, size, deep, step, line)
+        places = [(low + deep / 2.0, a) for low, row in zip(lows, found) for a in row]
+        out = [s for s in stay if not (s[4] and any(math.hypot(s[0] - a, s[1] - b) < SAME for b, a in places))]
+        if not out:
+            break
+        stay = [s for s in stay if s not in out]
+        line += [s[:2] for s in out if s[4]]
+        for a, b, w, d, _same in out:                       # (out of the rows: they keep off it as off each other)
+            w, d = w + JOINT - 0.002, d + step - deep - 0.002
+            allowed = allowed.difference(box(a - w, b - d, a + w, b + d))
+        if allowed.is_empty:
+            return []
+    return [[(along * a + up * (low + deep / 2.0), any(math.hypot(s[0] - a, s[1] - low - deep / 2.0) < SAME for s in stay)) for a in row]
+            for low, row in zip(lows, found) if row]
 
 
 def _spots(k, face, kind, size, latitude, yearly):
@@ -183,26 +224,28 @@ def _spots(k, face, kind, size, latitude, yearly):
     if face.flat:
         azimuth = face.azimuth
         tilt, ways = sky.best_tilt(latitude, yearly, azimuth, TILTS), [size[::-1]]          # (lying: lower, less wind)
-    best = max(((way, cells(face, way, latitude, tilt, azimuth)) for way in ways), key=lambda x: sum(map(len, x[1])))
-    way, rows = best
+    free = lambda rows: sum(not taken for row in rows for _p, taken in row)             # noqa: E731
+    way, rows = max(((way, cells(face, way, latitude, tilt, azimuth, kind)) for way in ways),
+                    key=lambda x: (any(taken for row in x[1] for _p, taken in row), free(x[1])))        # (as those that stay in the rows)
     along, up = frame(azimuth)
     slope, out = math.radians(tilt), []
     normal = np.array((*(-up * math.sin(slope)), math.cos(slope)))
     for row, places in enumerate(rows):
-        for p in places:
+        for p, taken in places:
             if face.flat:
                 at = np.array((*p, face.at[2] + LIFT + way[1] / 2.0 * math.sin(slope)))
             else:
                 at = np.array((*p, face.at[2] + float(np.dot(p - np.asarray(face.at[:2]), up)) * math.tan(slope))) + normal * UP
-            out.append(Spot(kind, k, tuple(map(float, at)), math.degrees(math.atan2(along[1], along[0])) + 0.0, float(tilt), float(azimuth), way, row))
+            out.append(Spot(kind, k, tuple(map(float, at)), math.degrees(math.atan2(along[1], along[0])) + 0.0, float(tilt), float(azimuth), way, row, taken=taken))
     return out
 
 
 # ---------------------------------------------------------------- which of them
 
 def pick(spots, n):
-    """n of a face's places: as few rows as hold them, the panels shared by the rows and in the middle of them."""
-    rows = {}
+    """n of a face's free places: as few rows as hold them, the panels shared by the rows and in the middle of them — those that stay in
+    the rows counted among them."""
+    rows, ask, n = {}, n, n + sum(s.taken for s in spots)
     for s in spots:
         rows.setdefault(s.row, []).append(s)
     order, chosen, room = sorted(rows), [], 0
@@ -225,42 +268,49 @@ def pick(spots, n):
     out = []
     for r in chosen:
         out += sorted(sorted(rows[r], key=lambda s: (round(abs(at(s) - middle), 3), at(s)))[:quota[r]], key=at)
+    out = [s for s in out if not s.taken]
+    if len(out) > ask:                                      # (one that stays is not among them: the farthest from the middle is too many)
+        some = sorted(out, key=lambda s: (s.row, round(abs(at(s) - middle), 3), at(s)))[:ask]
+        out = [s for s in out if s in some]
     return out
 
 
-def _fill(plan, faces, kind, size, latitude, yearly, shade, energy, target, count, dropped):
-    """The panels of a kind on the faces: as many as `count`, or as give `target` kWh a year (None both: none)."""
+def _fill(plan, faces, kind, size, latitude, yearly, shade, energy, target, count, dropped, there=0.0):
+    """The panels of a kind on the faces: as many as `count`, or as give `target` kWh a year (None both: none) besides the `there` kWh of
+    those that stay."""
     by_face, best, dark = [], 0.0, {}
     places = [(k, face, _spots(k, face, kind, size, latitude, yearly)) for k, face in enumerate(faces)]
-    every = [s.at for _k, _face, spots in places for s in spots]
+    every = [s.at for _k, _face, spots in places for s in spots if not s.taken]
+    slack = (1.0 - ENOUGH) * ((target or 0.0) + there) + 1e-6
     light = iter(shade(every) if shade is not None and every else [None] * len(every))         # (all of them at once: it is what takes long)
     for k, face, spots in places:
-        if not spots:
+        if all(s.taken for s in spots):
             continue
         year = sky.Year(latitude, yearly, spots[0].tilt, spots[0].azimuth)
-        lit = [next(light) for _s in spots]
         straight = sum(year.beam.values()) or 1.0
-        for s, there in zip(spots, lit):
-            s.sun = year.total(there)
-            s.lit = 1.0 if there is None else sum(v * there.get(key, 1.0) for key, v in year.beam.items()) / straight
+        for s in spots:
+            seen = None if s.taken else next(light)
+            s.sun = year.total(seen)
+            s.lit = 1.0 if seen is None else sum(v * seen.get(key, 1.0) for key, v in year.beam.items()) / straight
         good = [s for s in spots if s.lit >= LIT]
         if len(good) < len(spots):
             dark[k] = len(spots) - len(good)
-        if good:
-            by_face.append((float(np.mean([s.sun for s in good])), k, good))
+        if not all(s.taken for s in good):
+            by_face.append((float(np.mean([s.sun for s in good if not s.taken])), k, good))
     way = 180.0 if latitude >= 0 else 0.0
     top = sky.Year(latitude, yearly, sky.best_tilt(latitude, yearly, way, TILTS), way).total()
     by_face.sort(key=lambda x: (x[0] < POOR * top, len(x[2]) < 2, -round(x[0] / 50.0), -len(x[2]), x[1]))    # (as good as each other: the one with more room)
-    plan.room[kind] = sum(len(x[2]) for x in by_face)
+    plan.room[kind] = sum(not s.taken for x in by_face for s in x[2])
     left, wanted, made = target, count, []
     for sun, _k, good in by_face:
         best = max(best, sun)
         if count is not None:
             got = pick(good, count - len(made))
-        elif target is not None and left > (1.0 - ENOUGH) * target + 1e-6:
-            n = max(1, min(len(good), math.ceil(left / max(energy(size, max(s.sun for s in good)), 1e-6) - 1e-9)))
+        elif target is not None and left > slack:
+            free = sum(not s.taken for s in good)
+            n = max(1, min(free, math.ceil(left / max(energy(size, max(s.sun for s in good)), 1e-6) - 1e-9)))
             got = pick(good, n)
-            while sum(energy(size, s.sun) for s in got) < left - 1e-6 and n < len(good):
+            while sum(energy(size, s.sun) for s in got) < left - 1e-6 and n < free:
                 n += 1
                 got = pick(good, n)
             left -= sum(energy(size, s.sun) for s in got)
@@ -268,7 +318,7 @@ def _fill(plan, faces, kind, size, latitude, yearly, shade, energy, target, coun
             break
         made += got
     if count is None and target is not None:
-        short = left > (1.0 - ENOUGH) * target + 1e-6
+        short = left > slack
         wanted = len(made) + (math.ceil(left / max(energy(size, best), 1e-6) - 1e-6) if short and best else 0)
         if short and not best:
             wanted = None
@@ -293,23 +343,29 @@ def _fill(plan, faces, kind, size, latitude, yearly, shade, energy, target, coun
 
 
 def layout(faces, latitude, yearly, asked, shade=None, dropped=()):
-    """The Plan of the roofs. asked: [(kind, size, energy: (size, sun) -> kWh a year, target kWh or None, count or None)] in the order they
-    choose; shade: ([(x, y, z)]) -> [{(month, hour): the share of the light}]; dropped: [(kind, (x, y))] the architect took away.
+    """The Plan of the roofs. asked: [(kind, size, energy: (size, sun) -> kWh a year, target kWh or None, count or None[, the kWh of those that
+    stay])] in the order they choose; shade: ([(x, y, z)]) -> [{(month, hour): the share of the light}]; dropped: [(kind, (x, y))] the architect took away.
     yearly: kWh/m² on the flat, or None — then the planes are chosen as under an even sky of the place's own clearness."""
     plan, faces = Plan(), [replace(f, blocked=list(f.blocked)) for f in faces]
     even = yearly if yearly else 0.55 * sum(h * n for h, n in zip(sky.above(latitude), sky.LONG))
-    for kind, size, energy, target, count in asked:
-        made = _fill(plan, faces, kind, size, latitude, even, shade, energy, target, count, dropped)
+    for kind, size, energy, target, count, *there in asked:
+        made = _fill(plan, faces, kind, size, latitude, even, shade, energy, target, count, dropped, *there)
         for s in made:                                      # (the next kind keeps off these)
-            faces[s.face].blocked.append(outline(s))
+            faces[s.face].blocked.append(outline(s, seat(faces[s.face], s)))
     return plan
 
 
-def outline(spot):
-    """A panel's outline in plan (shapely)."""
+def seat(face, spot):
+    """Where a panel is on its plane, in plan: on a pitched roof it stands over it, square to it, and so a little down the slope."""
+    p = np.asarray(spot.at[:2], float)
+    return p if face.flat else p + frame(spot.azimuth)[1] * UP * math.sin(math.radians(spot.tilt))
+
+
+def outline(spot, at=None):
+    """A panel's outline in plan (shapely); at: its middle, where it is unless told."""
     along, up = frame(spot.azimuth)
     w, d = spot.size[0] / 2.0, spot.size[1] / 2.0 * math.cos(math.radians(spot.tilt))
-    p = np.asarray(spot.at[:2], float)
+    p = np.asarray(spot.at[:2] if at is None else at, float)
     return Polygon([tuple(p + along * a * w + up * b * d) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
 

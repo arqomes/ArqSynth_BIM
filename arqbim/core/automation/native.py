@@ -390,6 +390,18 @@ _MEP_INPUTS.update(
               "help": ("O sol que o local recebe num ano no plano horizontal (radiação global): um atlas solar di-lo. 0: fica o do projeto. -1: apaga.",
                        "The sun the place gets in a year on the flat (global radiation): a solar atlas says it. 0: the project's stays. -1: clears it.")},
     grid=_mep_choice(("A rede aceita a energia a mais", "The network takes the electricity left over"), {"yes": ("Sim", "Yes"), "no": ("Não", "No")}))
+# (0.736) …and the gas: how it gets here, which it is, its pressure
+_MEP_GAS_PLACE = {
+    "gas": _mep_choice(("Como chega o gás", "How the gas gets here"), {
+        "bottles": ("Garrafas", "Bottles"), "tank": ("Depósito no terreno", "A tank on the ground"), "network": ("Rede da rua", "The street's network")}),
+    "gas_kind": _mep_choice(("Tipo de gás", "Kind of gas"), {
+        "butane": ("Butano", "Butane"), "propane": ("Propano", "Propane"), "natural": ("Gás natural", "Natural gas")}),
+    "gas_pressure": {"type": "integer", "default": 0, "minimum": -1, "maximum": 4000, "title": ("Pressão do gás (mbar)", "Gas pressure (mbar)"),
+                     "help": ("A pressão depois do redutor: diz-a quem fornece o gás. 0: fica a do projeto. -1: apaga. Sem ela os tubos são desenhados, mas ficam por "
+                              "dimensionar.",
+                              "The pressure after the regulator: who supplies the gas says it. 0: the project's stays. -1: clears it. Without it the pipes are drawn "
+                              "but not sized.")}}
+_MEP_INPUTS.update(_MEP_GAS_PLACE)
 _MEP_SIDES = {"up": ("Lado de cima da planta", "Top of the plan"), "down": ("Lado de baixo da planta", "Bottom of the plan"),
               "left": ("Lado esquerdo da planta", "Left of the plan"),
               "right": ("Lado direito da planta", "Right of the plan")}
@@ -544,9 +556,18 @@ _MEP_SOLAR = {
                             "0: as many as the project's hot water asks for. Or write how many you want. It only counts when you choose collectors.")},
     "battery": {"type": "number", "default": 0.0, "minimum": -1.0, "maximum": 5000.0, "title": ("Bateria (kWh)", "Battery (kWh)"),
                 "help": ("0: sem bateria, ou a que já indicou antes. -1: tira-a. A capacidade é a que escrever: o programa não a calcula.", "0: no battery, or the one you gave before. -1: takes it away. The capacity is what you write: the program does not work it out.")}}
-_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar"], "default": "all", "title": ("O que tirar", "What to remove"),
+# (0.736) the gas
+_MEP_GAS = {
+    **_MEP_GAS_PLACE, "gas_side": _mep_choice(("O gás entra pelo", "The gas comes in at the"), _MEP_SIDES),
+    "hob": {"type": "number", "default": 0.0, "minimum": -1.0, "maximum": 30.0, "title": ("Potência da placa a gás (kW)", "Power of the gas hob (kW)"),
+            "help": ("A soma dos queimadores, na ficha do fabricante. 0: a que já indicou antes. -1: apaga.",
+                     "All its burners together, on the maker's sheet. 0: the one you gave before. -1: clears it.")},
+    "heater": {"type": "number", "default": 0.0, "minimum": -1.0, "maximum": 60.0, "title": ("Potência do esquentador (kW)", "Power of the water heater (kW)"),
+               "help": ("O consumo de gás à potência máxima, na ficha do fabricante. 0: a que já indicou antes. -1: apaga.",
+                        "The gas it takes at full power, on the maker's sheet. 0: the one you gave before. -1: clears it.")}}
+_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar", "gas"], "default": "all", "title": ("O que tirar", "What to remove"),
                       "labels": {"all": ("Todas estas", "All of these"), "hvac": ("Climatização e extração", "Air conditioning and extraction"),
-                                 "telecom": ("Telecomunicações", "Telecommunications"), "solar": ("Energia solar", "Solar energy")}}}
+                                 "telecom": ("Telecomunicações", "Telecommunications"), "solar": ("Energia solar", "Solar energy"), "gas": ("Gás", "Gas")}}}
 
 
 # (0.731) the drains to the street, in one
@@ -560,10 +581,11 @@ _MEP_OUT = {
 
 # (0.732) the drawings
 _MEP_SHEETS = {
-    "what": {"type": "string", "enum": ["all", "water", "drains", "power", "telecom", "hvac", "solar"], "default": "all", "title": ("Redes", "Networks"),
+    "what": {"type": "string", "enum": ["all", "water", "drains", "power", "telecom", "hvac", "solar", "gas"], "default": "all", "title": ("Redes", "Networks"),
              "labels": {"all": ("Todas as que há", "All there are"), "water": ("Águas", "Water"),
                         "drains": ("Esgotos e pluviais", "Drains and rainwater"), "power": ("Eletricidade", "Electricity"),
-                        "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy")}},
+                        "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy"),
+                        "gas": ("Gás", "Gas")}},
     "drawings": {"type": "string", "enum": ["all", "plans", "diagrams"], "default": "all", "title": ("Desenhos", "Drawings"),
                  "labels": {"all": ("Plantas, esquemas e isometrias", "Plans, schemes and isometrics"), "plans": ("Só plantas", "Plans only"),
                             "diagrams": ("Só esquemas e isometrias", "Schemes and isometrics only")}},
@@ -590,12 +612,13 @@ _MEP_LOOK = {
             "labels": {"": _MEP_AS_IT_IS, "colour": ("A cores", "In colours"), "black": ("Só a preto", "Black only")}},
     "weight": {"type": "string", "enum": ["", "thin", "usual", "thick"], "default": "", "title": ("Espessura das linhas", "Line width"),
                "labels": {"": _MEP_AS_IT_IS, "thin": ("Finas", "Thin"), "usual": ("Habituais", "As usual"), "thick": ("Grossas", "Thick")}},
-    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power", "telecom", "hvac", "solar"], "default": "",
+    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power", "telecom", "hvac", "solar", "gas"], "default": "",
                 "title": ("Rede a mudar", "Network to change"),
                 "labels": {"": ("Nenhuma", "None"), "cold": ("Água fria", "Cold water"), "hot": ("Água quente", "Hot water"),
                            "drains": ("Águas residuais", "Waste water"), "vents": ("Ventilação", "Ventilation"),
                            "rain": ("Águas pluviais", "Rainwater"), "power": ("Eletricidade", "Electricity"),
-                           "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy")},
+                           "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy"),
+                           "gas": ("Gás", "Gas")},
                 "help": ("A cor, a linha e as letras seguintes são desta rede.", "The colour, the line and the letters below are this network's.")},
     "colour": {"type": "string", "enum": ["", "blue", "red", "brown", "green", "teal", "purple", "orange", "grey", "black"], "default": "",
                "title": ("Cor", "Colour"),
@@ -1052,10 +1075,10 @@ _FLOWS = (
     # (0.722) AutoMEP: docs/ARQSYNTH_AUTOMEP.md
     ("configurar_instalacoes", ("Configurar instalações", "Set up the services"),
      ("Guarda no projeto o que se sabe do local: de onde vem a água, com que pressão, para onde vão os esgotos, a "
-      "alimentação elétrica, quantas pessoas, a chuva, o calor e o frio lá fora, o sol e a eletricidade de um ano, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
+      "alimentação elétrica, quantas pessoas, a chuva, o calor e o frio lá fora, o sol e a eletricidade de um ano, o gás, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
       "dito: nenhum valor é presumido. O resultado diz o que esses dados obrigam a estudar. Não gera nenhuma rede.",
       "Keeps in the project what is known of the place: where the water comes from and at what pressure, where the "
-      "drains go, the electrical supply, how many people, the rain, the heat and the cold outside, the sun and the electricity of a year, the exposure to the sea. Everything starts «not said» and "
+      "drains go, the electrical supply, how many people, the rain, the heat and the cold outside, the sun and the electricity of a year, the gas, the exposure to the sea. Everything starts «not said» and "
       "what is missing is always told: no value is taken for granted. The result says what the data asks to be "
       "studied. It generates no network."),
      "mep", dict(_MEP_INPUTS),
@@ -1178,9 +1201,9 @@ _FLOWS = (
       "changed, the network shows as «to be sized» again. It changes nothing."),
      "mep", {}, [("estado", "doc.mep.state", {})]),
     ("trancar_redes", ("Trancar as redes selecionadas", "Lock the selected networks"),
-     ("Selecione um tubo de uma rede gerada: a rede inteira fica trancada, e nem gerar outra vez nem «Tirar as redes "
+     ("Selecione um tubo de uma rede gerada (águas, esgotos ou gás): a rede inteira fica trancada, e nem gerar outra vez nem «Tirar as redes "
       "automáticas» lhe tocam. Os seus tubos não precisam de cadeado: ficam sempre.",
-      "Select a pipe of a generated network: the whole network is locked, and neither generating again nor «Remove the "
+      "Select a pipe of a generated network (water, drains or gas): the whole network is locked, and neither generating again nor «Remove the "
       "automatic networks» touches it. Your own pipes need no lock: they always stay."),
      "mep", {},
      [("trancar_redes", "doc.mep.water.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True})]),
@@ -1225,9 +1248,9 @@ _FLOWS = (
      "mep", {}, [("estado", "doc.mep.electric.state", {})]),
     ("trancar_pontos", ("Trancar pontos e equipamentos", "Lock points and equipment"),
      ("Os pontos, as luzes e os equipamentos selecionados que a automação fez ficam como estão, mesmo que gere outra vez. "
-      "Serve para a eletricidade, a climatização e as telecomunicações. Com «Circuito inteiro», fica também o circuito de cada ponto elétrico.",
+      "Serve para a eletricidade, a climatização, as telecomunicações, a energia solar e as peças do gás. Com «Circuito inteiro», fica também o circuito de cada ponto elétrico.",
       "The selected points, lights and equipment the automation made stay as they are, even if you generate again. It does for the "
-      "electricity, the air conditioning and the telecommunications. With «The whole circuit», each electrical point's circuit stays too."),
+      "electricity, the air conditioning, the telecommunications, the solar energy and the gas's pieces. With «The whole circuit», each electrical point's circuit stays too."),
      "mep", {"whole": _MEP_WHOLE},
      [("trancar_pontos", "doc.mep.electric.lock", {"elements": {"$context": "selection"}, "locked": True, "selected": True,
                                                    "whole": {"$input": "whole"}})]),
@@ -1308,9 +1331,25 @@ _FLOWS = (
       "Tells how the panels are now: how many on each roof, the way they face, what they are expected to give in a year against the use, those in the shade or on "
       "no roof, the weight for the structural engineer and what is still to be checked. Changes nothing."),
      "mep", {}, [("estado", "doc.mep.solar.state", {})]),
+    ("gerar_gas", ("Gerar rede de gás", "Generate the gas pipes"),
+     ("Leva o gás às placas e aos esquentadores a gás do projeto: as garrafas, ou a caixa de corte, no exterior e longe de portas e janelas; os tubos junto às paredes, sem "
+      "passar por garagens nem elevadores; uma torneira em cada aparelho; um contador por fogo, se houver vários; e os diâmetros calculados. A forma como o gás chega, o tipo, "
+      "a pressão e as potências são dados seus: o que faltar é dito. O que moveu, alterou ou trancou fica. O projeto de gás, o ensaio e a aprovação são de técnico habilitado. "
+      "Um só Ctrl+Z desfaz.",
+      "Takes gas to the project's gas hobs and water heaters: the bottles, or the cut-off box, outside and clear of doors and windows; the pipes along the walls, not through "
+      "garages or lifts; a tap at each appliance; a meter for each dwelling, when there are several; and the diameters worked out. How the gas gets here, its kind, its pressure and "
+      "the powers are yours to give: what is missing is told. What you moved, changed or locked stays. The gas project, the test and the approval are for those entitled to them. "
+      "One Ctrl+Z undoes it."),
+     "mep", dict(_MEP_GAS), [("gas", "doc.mep.gas.generate", {k: {"$input": k} for k in _MEP_GAS})]),
+    ("estado_gas", ("Estado da rede de gás", "State of the gas pipes"),
+     ("Diz como está o gás neste momento: a que aparelhos chega, quanta pressão perde cada um, as torneiras, e o que não está bem — um esquentador num quarto ou numa "
+      "instalação sanitária, uma cozinha sem janela, um tubo onde não deve passar. No fim diz o que falta verificar. Não muda nada.",
+      "Tells how the gas is now: the appliances it gets to, the pressure each loses, the taps, and what is not right — a water heater in a bedroom or a bathroom, a "
+      "kitchen with no window, a pipe where it should not go. At the end it says what is still to be checked. Changes nothing."),
+     "mep", {}, [("estado", "doc.mep.gas.state", {})]),
     ("tirar_outras", ("Tirar outras instalações automáticas", "Remove the other automatic services"),
-     ("Tira o que a automação fez da climatização, das telecomunicações ou da energia solar. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
-      "Takes away what the automation made of the air conditioning, the telecommunications or the solar energy. What you locked, moved or changed stays; what is yours is "
+     ("Tira o que a automação fez da climatização, das telecomunicações, da energia solar ou do gás. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
+      "Takes away what the automation made of the air conditioning, the telecommunications, the solar energy or the gas. What you locked, moved or changed stays; what is yours is "
       "never touched."),
      "mep", dict(_MEP_MADE), [("tirar_outras", "doc.mep.made.clear", {"what": {"$input": "what"}})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),
@@ -1334,12 +1373,12 @@ _FLOWS = (
      "mep", {"walls": _MEP_WALLS}, [("incompatibilidades", "doc.mep.clashes", {"walls": {"$input": "walls"}})]),
     # (0.732) the networks' drawings
     ("folhas_redes", ("Folhas das redes", "The networks' sheets"),
-     ("Põe em folhas os desenhos das redes que o edifício tem: uma planta por rede e por piso, com diâmetros, pendentes, prumadas e "
-      "legenda; o esquema vertical; a isometria; as plantas de tomadas, iluminação, circuitos, telecomunicações e climatização; o esquema unifilar e "
+     ("Põe em folhas os desenhos das redes que o edifício tem (águas, esgotos, gás): uma planta por rede e por piso, com diâmetros, pendentes, prumadas e "
+      "legenda; o esquema vertical; a isometria; as plantas de tomadas, iluminação, circuitos, telecomunicações, climatização e energia solar; o esquema unifilar e "
       "os quadros de cálculo. Os desenhos saem sempre do modelo: se mudar uma louça ou um diâmetro, as folhas mudam sozinhas. Correr outra vez só "
       "acrescenta o que falta. São desenhos de uma proposta conceptual, e cada um di-lo.",
-      "Puts on sheets the drawings of the networks the building has: a plan for each network and storey, with diameters, slopes, risers "
-      "and legend; the vertical scheme; the isometric; the outlets', lighting's, circuits', telecommunications' and air conditioning's plans; the single-line diagram and the "
+      "Puts on sheets the drawings of the networks the building has (water, drains, gas): a plan for each network and storey, with diameters, slopes, risers "
+      "and legend; the vertical scheme; the isometric; the outlets', lighting's, circuits', telecommunications', air conditioning's and solar energy's plans; the single-line diagram and the "
       "calculation tables. The drawings always come from the model: change a fixture or a diameter and the sheets change by "
       "themselves. Running it again only adds what is missing. They are the drawings of a conceptual proposal, and each says so."),
      "mep", dict(_MEP_SHEETS), [("folhas", "doc.mep.sheets", {k: {"$input": k} for k in _MEP_SHEETS})]),

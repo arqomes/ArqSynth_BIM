@@ -58,6 +58,9 @@ PRICES = {
               "bend": 2.0},
     "away": {"partition": 4.0, "bearing": 14.0, "beam": 10.0, "stair": 6.0, "outside": 3.0, "core": 2.0, "living": 6.0,
              "bend": rt.BEND},
+    # (0.736) the gas (core/mep/gas.py): along the walls where it is seen, never inside them, better not through a bedroom
+    "gas": {"partition": 16.0, "bearing": 30.0, "beam": 14.0, "stair": 6.0, "outside": 3.0, "core": 0.0, "living": 1.0,
+            "bend": rt.BEND},
 }
 
 
@@ -178,7 +181,7 @@ def _sides(outline):
 
 # ---------------------------------------------------------------- a room's own pipes
 
-def main_line(outline, fixtures, inset):
+def main_line(outline, fixtures, inset, corner=CORNER):
     """(the pipe along the walls the fixtures are against — [(x, y)] —, the corners of the room it goes round), or
     (None, []) for a room with no wall long enough. Of the two ways round, the one that leaves out the longest stretch
     with no fixture."""
@@ -204,7 +207,7 @@ def main_line(outline, fixtures, inset):
 
     def clamp(k, s):
         length = sides[k][2]
-        return min(max(s, min(CORNER, length / 2)), max(length - CORNER, length / 2))
+        return min(max(s, min(corner, length / 2)), max(length - corner, length / 2))
     s0, s1 = clamp(first[1], first[2] - PAST), clamp(last[1], last[2] + PAST)
     chain = [first[1]]
     while chain[-1] != last[1]:
@@ -450,18 +453,19 @@ def rt_blocked(a, b, storey):
     return blocked(a, b, storey.boxes)
 
 
-def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), choice=USUAL):
+def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), choice=USUAL, line=None):
     """The tree of one system over the storeys. rooms: those it has to get to (the heater's, for the hot, first: `root` its
     id); root None and an `entry` ({"points": [(x, y, z)…], "storey"}): from there; neither: it starts, open, at the
     first room of the lowest storey. groups: ([Stack], {room id: index}) which rooms stand one over another; own: [Own]
-    pipes of the system there are: it goes on from them (no root, no entry)."""
+    pipes of the system there are: it goes on from them (no root, no entry). line (0.736): how far from the wall its pipes run, how
+    high, and how far from a corner they stop; None: as this system's."""
     over, group_of = groups or (plan.stacks, plan.stack_of)
-    inset, height = (COLD_IN, COLD_Z) if system == "cold" else (HOT_IN, HOT_Z)
+    inset, height, corner = line or ((COLD_IN, COLD_Z) if system == "cold" else (HOT_IN, HOT_Z)) + (CORNER,)
     tree = _Water(plan, system, levels, inset, height, own, PRICES[choice.ways or "usual"]["bend"])
     lines = {}
     for room in rooms:
         wanted = [f for f in room.fixtures if system in f.systems]
-        line, _corners = main_line(room.outline, wanted, inset)
+        line, _corners = main_line(room.outline, wanted, inset, corner)
         if line is None:
             plan.notes.append(("no_line", {"room": room.id, "system": system}))
         else:
@@ -548,6 +552,7 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
                 begin = None
         else:
             points[-1] = (*origin, tree.z(ground))
+            points = [p for k, p in enumerate(points) if not k or math.dist(p, points[k - 1]) > 1e-6]     # (0.736: in at that height already)
             plan.runs.append(Run(system, points, entry.get("start", ("open",)), ground, [], "entry"))
             begin = (len(plan.runs) - 1, origin, "join")
     else:                                           # (no entry said: the ground's biggest room starts it)
@@ -574,6 +579,11 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
             begin = None
         if up is not None:
             _riser(tree, plan, lines, ("join", index), up, ground)
+
+
+def tree(plan, system, rooms, levels, entry, groups, own=(), choice=USUAL, line=None):
+    """(0.736) One more tree of pipes in a Plan, as the water's, for another system (the gas: core/mep/gas.py): the storeys `priced` already."""
+    _water(plan, system, rooms, levels, None, entry, groups, own, choice, line)
 
 
 def _where(room):

@@ -441,7 +441,7 @@ def read(doc, what="all", facts=None):
         level = out.storeys[room.storey][2]
         soft = kind in DATA and what is not None and mm.is_free(doc, o, e)      # (0.733: they follow the electrical points)
         room.there.append(el.There(o.id, kind, (x, y), z - level,
-                                   o.id in wired or (what is not None and not el.asked(kind, what)), way, soft))
+                                   o.id in wired or (what is not None and not el.asked(kind, what)), way, soft, stamp is not None))
         if kind == "board":
             out.boards.setdefault(room.unit, []).append((o.id, (x, y), room.storey))
         elif kind == "wifi_point" and what is not None and not soft:

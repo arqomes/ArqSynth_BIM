@@ -39,8 +39,9 @@ def place(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wat
     return next(iter(places(side, angle, footprint, towards, rooms, openings, closed, water, out, lot)), None)
 
 
-def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), water=True, out=OUT_DRAIN, lot=None):
-    """(0.730) Every such place on that side, the best first."""
+def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), water=True, out=OUT_DRAIN, lot=None, into=INSIDE, clear=OUT_WATER):
+    """(0.730) Every such place on that side, the best first. into, clear (0.736): how far from the wall's inner face what comes in rises, and
+    from its outer face it is left."""
     if footprint is None or footprint.is_empty or not towards:
         return []
     n = outward(side, angle)
@@ -86,7 +87,7 @@ def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wa
             inner = far - depth
             if outer - inner > THICK:
                 continue
-            at = t * s + n * (inner - INSIDE)
+            at = t * s + n * (inner - into)
             passage = rt.rectangle(t * s + n * outer, at, OPEN)
             if not polygon.contains(Point(at)) or any(passage.intersects(o) for o in openings) \
                     or any(passage.intersects(c) for c in closed):
@@ -94,7 +95,7 @@ def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wa
             price = min(_square(at, p, n, t) for p in towards) + (2.0 if use in pl.LIVING else 0.0)
             if all(polygon.contains(Point(at + t * d)) for d in (-CORNER, CORNER)):
                 price += 1.0                        # (in the middle of a wall)
-            found = {"outside": tuple(map(float, t * s + n * (outer + OUT_WATER))), "inside": tuple(map(float, at)),
+            found = {"outside": tuple(map(float, t * s + n * (outer + clear))), "inside": tuple(map(float, at)),
                      "room": room}
         good.append((round(price, 9), len(good), found))
     return [found for _price, _k, found in sorted(good, key=lambda f: f[:2])]

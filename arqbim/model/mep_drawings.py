@@ -25,7 +25,7 @@ from ..core.mep import states as st
 from ..i18n import decimal_sep, t
 from ..ifc.electrical import DATA
 from ..ifc.systems import SYSTEMS
-from . import drain_calc, drawings, mep, mep_sewer, mep_size, water_calc
+from . import drain_calc, drawings, mep, mep_gas, mep_sewer, mep_size, water_calc
 from . import mep_center as mc
 from . import mep_electric as me
 from .graphic_rules import PALETTE
@@ -38,26 +38,27 @@ PLAN, SCHEME, ISO = "mep_plan", "mep_scheme", "mep_iso"
 ROOF = "roof"                                   # the flat roof as a storey of its own, when something of a network of water is on it
 KINDS = (PLAN, SCHEME, ISO)                 # a detail view's parent: (kind, the network, "|" and the storey for a plan)
 COLD, HOT, DRAINS, VENTS, RAIN, OUTLETS, LIGHTS, CIRCUITS = "cold", "hot", "drains", "vents", "rain", "outlets", "lights", "circuits"
-PIPED = (COLD, HOT, DRAINS, VENTS, RAIN)
+GAS = "gas"                                 # (0.736) its pipes, taps, meters and what gives it: a plan, a scheme and an isometric, as the water
+PIPED = (COLD, HOT, DRAINS, VENTS, RAIN, GAS)
 WIRED = (OUTLETS, LIGHTS, CIRCUITS)
 TELECOM = "telecom"                         # (0.733) the telecommunications' star: plans only
 HVAC = "hvac"                               # (0.734) the air conditioning's units, extracts, ducts and refrigerant pipes: plans only
 SOLAR = "solar"                             # (0.735) the solar panels and collectors on the roofs, the inverter and the battery: plans only
 SETS = PIPED + WIRED + (TELECOM, HVAC, SOLAR)
-SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN}
+SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN, "gas": GAS}
 SCALE = 100
 STAMP = "AutoMEPDesenho"                    # the building's: how the networks are drawn (JSON)
 # (annexes II and XIII of DR 23/95: the lines and the stacks' letters; the colours are the program's)
 STYLES = {COLD: ("#0b63b0", ""), HOT: ("#c62828", "dashdot"), DRAINS: ("#7b3f00", ""), VENTS: ("#2e7d32", "dashed"),
           RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", ""),
-          HVAC: ("#d35400", ""), SOLAR: ("#b7791f", "")}
-LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P"}
+          HVAC: ("#d35400", ""), SOLAR: ("#b7791f", ""), GAS: ("#8f7a00", "dashdotdot")}
+LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P", GAS: "G"}
 SIGLAS = {"wc": "Br", "bath": "Ba", "bidet": "Bd", "shower": "Ch", "kitchen_sink": "Ll", "basin": "Lv", "hand_basin": "Lv",
-          "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq"}
+          "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq", "gas_hob": "Pg"}
 BOXED = {"gas_water_heater": ("box", "E"), "water_heater": ("disc", "TE"), "heat_pump_water_heater": ("disc", "BC"),
-         TANK: ("box", "RES"), PUMP: ("pump", "")}
+         TANK: ("box", "RES"), PUMP: ("pump", ""), "gas_bottles": ("box", "GB"), "gas_box": ("box", "CG"), "gas_meter": ("disc", "CT")}
 LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS",
-          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO", SOLAR: "ENERGIA_SOLAR"}
+          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO", SOLAR: "ENERGIA_SOLAR", GAS: "GAS"}
 WEIGHTS = (0.7, 1.0, 1.4)                   # thin, usual, thick
 SAME_LINE = 0.03                            # m: two upright pipes this near in plan are one over the other
 GAP = 0.45                                  # m of height between them, their fittings
@@ -65,7 +66,7 @@ PASSES = 0.05                               # m over and under a floor's level: 
 LONG = 1.80                                 # m: a riser with one appliance is named when it is this long
 ON_ROOF = 0.05                              # m: what stands no lower than this under the flat roof's top is on it
 FLAT = 0.01                                 # m in plan: shorter, a pipe is only seen from above
-HIDDEN = drawings.SERVICES + drawings.ELECTRICAL + ("IfcDistributionChamberElement", drawings.TERRAIN_CLASS)
+HIDDEN = drawings.SERVICES + drawings.ELECTRICAL + ("IfcDistributionChamberElement", "IfcFlowMeter", "IfcValve", drawings.TERRAIN_CLASS)
 AIRED = ("refrigerant_liquid", "refrigerant_gas", "supply_air", "return_air", "exhaust", "fresh_air")
 _KEPT, _BASES, _WIRES, _AIRS = Kept(), Kept(), Kept(), Kept()
 
@@ -188,6 +189,7 @@ class Read:
     nodes: dict = field(default_factory=dict)           # core/mep/graph's
     middles: dict = field(default_factory=dict)         # {fitting: its middle}
     chambers: list = field(default_factory=list)
+    taps: list = field(default_factory=list)            # (0.736) [(id, (x, y, z), storey)] of the gas
     gutters: list = field(default_factory=list)         # [(id, a, b, storey)]
     dry: set = field(default_factory=set)               # {id} of the gutters with no downpipe
     storeys: list = field(default_factory=list)         # [(guid, name, z)] from the lowest up — (ROOF, …) the last, if there is any on it
@@ -217,6 +219,9 @@ def _read(doc):
     ways, _left = mc._runs(doc, SimpleNamespace(read=found))
     rows = {g: row for net in water_calc.networks(doc) + drain_calc.networks(doc) for g, row in net["pipes"].items()}
     states = {g: net.calc for net in mep_size.report(doc).nets for g in net.pipes}
+    gas = mep_gas.report(doc)                                # (0.736)
+    rows.update((g, {"qc": pipe.flow}) for g, pipe in gas.pipes.items())
+    out.taps = [(g, tuple(ifc.gas_params(g)["at"]), doc.get(g).storey) for g in gas.cocks]
     levels = {g: z for g, _n, z in out.storeys}
     roof = _roof(doc, found, out.storeys)
     for one in found.networks:
@@ -227,6 +232,7 @@ def _read(doc):
         calc, start = next((follow[g] for g in one.members if g in follow), (None, None))
         net = Net(which, tuple(one.members), start, calc, next((states[g] for g in one.members if g in states), st.NONE),
                   calc.get("source") if calc else None)
+        net.state = gas.state if which == GAS else net.state
         net.said = calc is None or which not in (COLD, HOT) or bool(net.source) or which == COLD and mep_size.entry_said(doc, calc)
         out.nets.append(net)
         for g in one.members:
@@ -255,7 +261,7 @@ def _read(doc):
             if g not in out.things:
                 middle = _middle(o) or found.nodes[g].ports[port].at
                 over = roof is not None and float(o.mesh.bounds()[0][2]) > roof[1] - ON_ROOF if _middle(o) else False
-                out.things[g] = Thing(g, o.name or "", _fixture_kind(ifc, g) or "", middle[:2], ROOF if over else o.storey)
+                out.things[g] = Thing(g, o.name or "", _fixture_kind(ifc, g) or (ifc.gas_params(g) or {}).get("kind") or "", middle[:2], ROOF if over else o.storey)
             out.things[g].ports[(k, member)] = tuple(map(float, found.nodes[g].ports[port].at))
     if roof is not None and ROOF in {p.storey for p in out.pipes.values()} | {x.storey for x in out.things.values()}:
         out.storeys, out.roof = [*out.storeys, (ROOF, t("mep.dr.roof"), roof[1])], roof[0]
@@ -345,7 +351,7 @@ def _columns(doc, out):
         if keep and not any(c is one for c, _k in named):
             named.append((one, None))
     signs = letters(doc)
-    for which in (COLD, HOT, DRAINS, VENTS, RAIN):
+    for which in PIPED:
         mine = [(c, key) for c, key in named if (VENTS if c.vent else c.set) == which]
         mine.sort(key=lambda x: (-round(x[0].at[1], 1), round(x[0].at[0], 1), x[0].z0, x[0].pipes[0]))
         names = {}
@@ -632,21 +638,38 @@ def _things(reads, which, storey, pic):
     for one in sorted(reads.things.values(), key=lambda x: x.id):
         if one.storey != storey or not nets & {k for k, _m in one.ports}:
             continue
-        if one.kind in BOXED and which in (COLD, HOT):
+        if one.kind in BOXED and which in (COLD, HOT, GAS):
             sign, words = BOXED[one.kind]
             pic.marks.append(dw.Mark(sign, one.at, which, text=words))
             used.add("thing_" + one.kind)
         elif one.sigla:
             pic.labels.append(dw.Label((one.sigla,), which, one.at, centre=True, must=True, bold=True))
             used.add("sigla_" + one.sigla)
+    for _g, at, home in reads.taps if which == GAS else ():
+        if home == storey:
+            pic.marks.append(tap_mark(at))
+            used.add("tap")
     return used
+
+
+def tap_mark(at):
+    """(0.736) A tap on a pipe: two triangles, tip to tip."""
+    def draw(mm):
+        x, y = (0.0, 0.0) if at is None else at[:2]
+        w, h = 1.7 * mm, 1.0 * mm
+        return [], [[(x, y), (x + s * w, y + h), (x + s * w, y - h)] for s in (-1.0, 1.0)]
+    return dw.Mark("symbol", (0.0, 0.0) if at is None else tuple(map(float, at[:2])), GAS, draw=draw)
+
+
+def _thing_words(kind):
+    return t("mep.gs.name." + kind) if kind.startswith(("gas_bottles", "gas_box", "gas_meter")) else t("appliance." + kind)
 
 
 def _piped_legend(doc, reads, which, used, plan=True):
     """The legend of what was drawn. plan: seen from above — a riser is a circle there, a line with its name elsewhere."""
     signs, out = letters(doc), []
-    middle = {COLD: 25, HOT: 25, DRAINS: 75, VENTS: 75, RAIN: 75}
-    for key in (COLD, HOT, DRAINS, VENTS, RAIN):
+    middle = {COLD: 25, HOT: 25, DRAINS: 75, VENTS: 75, RAIN: 75, GAS: 22}
+    for key in PIPED:
         if key in used:
             out.append(dw.Legend(("line", key, pen(doc, middle[key]), None), t("mep.dr.line." + key + ("_way" if plan and key == DRAINS else ""))))
         if "riser_" + key in used:
@@ -663,7 +686,9 @@ def _piped_legend(doc, reads, which, used, plan=True):
             out.append(dw.Legend(("mark", dw.Mark(key, (0.0, 0.0), which)), t("mep.dr.arrow." + key)))
     for kind, (sign, words) in BOXED.items():
         if "thing_" + kind in used:
-            out.append(dw.Legend(("mark", dw.Mark(sign, (0.0, 0.0), which, text=words)), t("appliance." + kind)))
+            out.append(dw.Legend(("mark", dw.Mark(sign, (0.0, 0.0), which, text=words)), _thing_words(kind)))
+    if "tap" in used:
+        out.append(dw.Legend(("mark", tap_mark(None)), t("mep.gs.name.gas_cock")))
     for sigla in sorted(x[6:] for x in used if x.startswith("sigla_")):
         out.append(dw.Legend(("word", sigla, which), t("mep.dr.sigla." + sigla)))
     return out

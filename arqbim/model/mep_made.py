@@ -170,10 +170,11 @@ def match(found, items):
     return out
 
 
-def make(doc, system, found, items, options, label, build, after=None, drop=(), touched=()):
+def make(doc, system, found, items, options, label, build, after=None, drop=(), touched=(), changed=()):
     """The items made in one undo step: what the program had made and is not asked for any more goes, what is the same stays.
     build(ifc, item, k) -> the IFC element; after(ifc, [every item's GlobalId]) — what joins them —; drop: other elements to go;
-    touched: elements whose data changes. ([every item's GlobalId], those made now, those removed)."""
+    touched: elements whose data changes; changed (0.736): a list `after` adds those whose shape does to.
+    ([every item's GlobalId], those made now, those removed)."""
     from .document import IfcCommand
     same, out, fresh = match(found, items), [], []
     gone = [g for g in found.free if g not in same.values()] + [g for g in drop if doc.ifc.by_guid(g) is not None]
@@ -194,8 +195,10 @@ def make(doc, system, found, items, options, label, build, after=None, drop=(), 
             fresh.append(e.GlobalId)
         if after is not None:
             after(ifc, out)
+            cmd.changed += [g for g in changed if g not in cmd.changed]
         remember(ifc, system, found, items, out, options)
-    doc.execute(IfcCommand(label, action, touched=list(dict.fromkeys([*same.values(), *touched])), plan=False))
+    cmd = IfcCommand(label, action, touched=list(dict.fromkeys([*same.values(), *touched])), plan=False)
+    doc.execute(cmd)
     doc.schedules_changed()
     return out, fresh, gone
 

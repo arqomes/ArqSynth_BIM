@@ -29,7 +29,7 @@ from arqbim.model import mep_center as mc  # noqa: E402
 from arqbim.model import mep_drawings as md  # noqa: E402
 from arqbim.model import mep_hvac as mh  # noqa: E402
 from arqbim.model import mep_loads as ml  # noqa: E402
-from arqbim.model.document import Document  # noqa: E402
+from arqbim.model.document import Document, IfcCommand  # noqa: E402
 from test_mep_electric import _lift, bathroom, bedroom, ready, rect, room, thing  # noqa: E402
 
 LOADS, GENERATE, STATE = "doc.mep.hvac.loads", "doc.mep.hvac.generate", "doc.mep.hvac.state"
@@ -222,11 +222,8 @@ class Rules(unittest.TestCase):
         place = hv.Outside(ring=box(-1, -1, 6, 3), roof=box(13, -2, 20, 2))        # (a roof too far for the first, near enough for the other)
         for other, expected in (("sala", [False, False]), ("quarto", [False, True])):
             plan = hv.Plan(units=[hv.Unit("split_wall", "sala", 0, (0.0, 0.0), (0.0, 1.0), size=7.1), hv.Unit("split_wall", other, 0, (4.0, 0.0), (0.0, 1.0), size=7.1)])
-            spots = {False: hv.ground_places(place), True: hv.roof_places(place), "taken": {False: [], True: []}, "ground": []}
-            for k in range(2):
-                plan.units.append(hv._outdoor(plan, k, [0.0, 3.0], place, "auto", (1.0, 0.0), spots))
-                plan.units[k].mate = 2 + k
-            self.assertEqual([u.roof for u in plan.units[2:]], expected)
+            hv._outdoors(plan, [(u, k) for k, u in enumerate(plan.units)], [0.0, 3.0], place, "auto", (1.0, 0.0), [], [])
+            self.assertEqual(sorted(plan.units[2 + k].roof for k in range(2)), sorted(expected))
 
     def test_no_room_for_it_is_told(self):
         plan = lay([bedroom()], {"quarto": 1800.0}, hv.Outside())
@@ -240,6 +237,20 @@ class Rules(unittest.TestCase):
         self.assertEqual((only(again, "outdoor_unit"), len(only(again, "split_wall"))), ([], 1))
         inside = only(first, "split_wall")[0]
         self.assertEqual(lay([bedroom()], {"quarto": 1800.0}, dropped=[("split_wall", 0, inside.at)]).units, [])
+
+    def test_one_of_two_that_stays_is_one_of_the_two(self):
+        big = room("sala", "estar", rect(0, 0, 9, 7), [el.Door((0.1, 0), (0.9, 0), (0.9, 0), "in", 2.0, "hall")])
+        inside = lambda **more: only(lay([big], {"sala": 9000.0}, **more), "split_wall")       # noqa: E731
+        two = inside()
+        self.assertEqual(len(two), 2)
+        for k in (0, 1):
+            self.assertEqual([u.at for u in inside(stay={"sala": [two[k].at]})], [two[1 - k].at])
+            self.assertEqual([u.at for u in inside(dropped=[("split_wall", 0, two[k].at)])], [two[1 - k].at])     # (nor does one deleted take the other)
+        self.assertEqual(inside(stay={"sala": [u.at for u in two]}), [])
+        near = (two[1].at[0] + two[1].out[1] * 0.6, two[1].at[1] - two[1].out[0] * 0.6)
+        got = inside(stay={"sala": [near]})                                # (one moved: the other keeps off it)
+        self.assertEqual(len(got), 1)
+        self.assertGreaterEqual(math.dist(got[0].at, near), hv.APART - 0.01)
 
     def test_the_bathroom_s_extract(self):
         got, = lay([bathroom()], {}).units
@@ -278,6 +289,39 @@ def units(doc, kind=None):
 
 def spots(doc):
     return sorted((k,) + tuple(round(v, 3) for v in mh.place(doc, o, e)) for o, e, k in mh.mm.elements(doc, mh.SYSTEM))
+
+
+class Stays(unittest.TestCase):
+
+    def test_one_locked_the_others_stay_where_they_are(self):
+        doc = flat(m=2)
+        run(doc, GENERATE)
+        before, mark = spots(doc), len(doc._undo)
+        for g in units(doc):
+            run(doc, LOCK, elements=[g], locked=True)
+            run(doc, GENERATE)
+            self.assertEqual(spots(doc), before, doc.get(g).name)
+            while len(doc._undo) > mark:
+                doc.undo()
+
+    def test_one_deleted_takes_no_other_away(self):
+        doc = flat(m=2)
+        run(doc, GENERATE)
+        before, mark = {g: mh.place(doc, doc.get(g), doc.ifc.by_guid(g)) for g in units(doc)}, len(doc._undo)
+        near = lambda p, ps: min(math.dist(p[:3], q[:3]) for q in ps) < 0.01       # noqa: E731
+        for lock, gone in [(units(doc, mh.INDOOR)[0], g) for g in units(doc, mh.OUTDOOR)] + [(units(doc, mh.OUTDOOR)[0], g) for g in units(doc, mh.INDOOR)]:
+            mate = mh.mate_of(doc.ifc, gone)
+            if lock == mate:
+                continue
+            run(doc, LOCK, elements=[lock], locked=True)
+            doc.execute(IfcCommand("apagar", lambda ifc: ifc.remove([gone]), touched=[], plan=False))    # noqa: B023
+            run(doc, GENERATE)
+            now = [mh.place(doc, doc.get(g), doc.ifc.by_guid(g)) for g in units(doc)]
+            left = [p for g, p in before.items() if g != gone and (g != mate or doc.get(gone) is None and g in units(doc, mh.INDOOR))]
+            self.assertTrue(all(near(p, now) for p in left))
+            self.assertFalse(near(before[gone], now))
+            while len(doc._undo) > mark:
+                doc.undo()
 
 
 class OnProject(unittest.TestCase):

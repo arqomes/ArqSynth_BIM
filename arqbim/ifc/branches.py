@@ -81,7 +81,7 @@ class BranchMixin:
         pipe it was part of; drop: _branch_target's. Returns [(outlet's name, its system's key, the
         GlobalId of the pipe joined, or None: no network for it)]."""
         report = []
-        if self.is_supply(guid):                       # (0.730: the water goes through a tank or a pump, in and out:
+        if self.is_supply(guid) or self.gas_params(guid) is not None:      # (0.730: the water goes through a tank or a pump, in and out:
             return report                              #  it is no fixture to be hung on the nearest pipe)
         storey = self.storey_of(guid)
         for port in list(self.ports(guid)):

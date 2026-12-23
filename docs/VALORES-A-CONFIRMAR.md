@@ -816,3 +816,28 @@ As fórmulas são as correntes da energia solar; os valores abaixo são do progr
 | Peso dito ao engenheiro | por m² de painel, sem lastro | 12 a 20 kg |
 | Limpidez do ar possível | para recusar um valor de sol impossível | 0,25 a 0,80 |
 | Inversor · bateria | a parede que ocupam | 45 × 55 cm · 65 × 75 cm |
+
+## 30. AutoMEP — gás (`arqbim/core/mep/gas.py`)
+
+As fórmulas são as de Renouard, tal como as dá Luís Mesquita (*Redes de Gás*, cap. 5, Instituto Politécnico de Bragança, 2005). Os limites e as distâncias são da
+prática portuguesa. **Nenhum regulamento de gás está carregado**, nem o português nem o de Cabo Verde: confirmar com técnico habilitado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Poder calorífico inferior | natural · propano · butano | 10 · 24,5 · 32 kWh/m³ |
+| Densidade em relação ao ar | natural · propano · butano | 0,65 · 1,55 · 2,00 |
+| Densidade corrigida das fórmulas | natural · propano · butano | 0,62 · 1,16 · 1,44 |
+| Baixa · média pressão | que fórmula e que limites | abaixo de 50 mbar · daí para cima |
+| Perda máxima até um aparelho | baixa · média pressão | 1,5 · 30 mbar |
+| Velocidade máxima | baixa · média pressão | 10 · 15 m/s |
+| Curvas e tês | comprimento a mais | 20 % |
+| Simultaneidade | todos os aparelhos ao mesmo tempo | não se aplica |
+| Potência mínima de um esquentador | litros por minuto · 25 °C de aumento | 1,74 kW por l/min |
+| Tubo de cobre (por fora / por dentro) | diâmetros | 15/13, 18/16, 22/20, 28/25, 35/32, 42/39, 54/50 mm |
+| Garrafas e caixa a portas e janelas | no mínimo | 1,00 m |
+| Torneira | altura · distância ao aparelho | 1,00 a 1,40 m (posta a 1,20) · até 80 cm |
+| Tubos | altura · à parede | 2,30 m (2,22 dentro do fogo) · 4 cm |
+| Contador | altura da base · distância à porta do fogo | 1,20 m · até 2,50 m |
+| Base da caixa de corte | acima do chão | 60 cm |
+| Abertura de ventilação | dita, não verificada | 100 cm² |
+| Piso enterrado | abaixo da rua | 50 cm |

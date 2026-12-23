@@ -221,6 +221,51 @@ class Rules(unittest.TestCase):
         there[0].circuit = there[1].circuit = True
         self.assertFalse(any({"S", "L"} & set(map(str, c.points)) for c in lay([bedroom(there=there)]).circuits))
 
+    def test_one_of_the_program_s_that_stays_moves_no_other(self):
+        rooms = lambda: [room("sala", "estar", rect(0, 0, 9, 7), [el.Door((0.1, 0), (0.9, 0), (0.9, 0), "in", 2.0, "hall"),    # noqa: E731
+                                                                 el.Door((9, 5.0), (9, 5.8), (9, 5.0), "in", 2.0, "hall")]), hall(), kitchen(), bathroom(), bedroom()]
+        for density in ("usual", "generous"):
+            first = lay(rooms(), density=density)
+            self.assertGreater(len(first.points), 25)
+            self.assertEqual(len([p for p in first.points if p.kind == "switch_two_way" and p.room == "sala"]), 2)
+            for p in first.points:
+                if p.kind == "board":
+                    continue
+                here = rooms()
+                next(r for r in here if r.id == p.room).there.append(el.There("x", p.kind, p.at, p.height or 2.5, inward=p.inward, ours=True))
+                self.assertEqual(sorted((q.kind, q.at) for q in lay(here, density=density).points), sorted((q.kind, q.at) for q in first.points if q is not p))
+
+    def test_one_taken_away_moves_no_other(self):
+        lounge = lambda: room("sala", "estar", rect(0, 0, 9, 7), [el.Door((0.1, 0), (0.9, 0), (0.9, 0), "in", 2.0, "hall")])       # noqa: E731
+        tried = 0
+        for make in (lounge, hall, kitchen, bathroom, bedroom):
+            first = lay([make()], density="generous")
+            for p in first.points:
+                if p.kind.startswith("outlet") or p.kind == "light" and len(of(first, "light")) > 1:
+                    got = lay([make()], density="generous", dropped=[(p.kind, p.storey, p.at)])
+                    self.assertEqual(sorted((q.kind, q.at) for q in got.points), sorted((q.kind, q.at) for q in first.points if q is not p), (p.kind, p.why, p.at))
+                    tried += p.why == "wall"
+        self.assertGreater(tried, 6)
+
+    def test_one_put_higher_is_still_that_one(self):
+        first = lay([bedroom()])
+        for p in of(first, "outlet"):
+            if p.why == "wall":
+                there = [el.There("x", p.kind, p.at, p.height + 0.2, inward=p.inward, ours=True)]
+                self.assertEqual(sorted(q.at for q in of(lay([bedroom(there=there)]), "outlet")), sorted(q.at for q in of(first, "outlet") if q is not p))
+
+    def test_one_moved_takes_the_place_of_one(self):
+        first = lay([bedroom()])
+        lamp = room("s", "estar", rect(0, 0, 9, 7), [el.Door((0.1, 0), (0.9, 0), (0.9, 0), "in", 2.0, "hall")])
+        lights = [p.at for p in of(lay([lamp]), "light")]
+        lamp.there = [el.There("L", "light", (lights[0][0] + 0.7, lights[0][1] + 0.3), 2.5, ours=True)]
+        self.assertEqual(sorted(p.at for p in of(lay([lamp]), "light")), sorted(lights[1:]))
+        lamp.there[0].ours = False                                         # (the architect's own: the room is lit as he wants it)
+        self.assertEqual(of(lay([lamp]), "light"), [])
+        switch = of(first, "switch")[0]
+        there = [el.There("S", "switch", (switch.at[0] + 0.5, switch.at[1]), 1.1, inward=switch.inward, ours=True)]
+        self.assertEqual(of(lay([bedroom(there=there)]), "switch"), [])
+
     def test_what_was_taken_away_is_not_made_again(self):
         first = lay([bedroom()])
         gone = next(p for p in first.points if p.why == "bed")
@@ -408,6 +453,17 @@ class OnProject(unittest.TestCase):
             self.assertIsNotNone(doc.ifc.circuit_of(g))
         run(doc, "generate")
         self.assertEqual(len(points_of(doc)), n - 1)
+
+    def test_one_locked_the_others_stay_where_they_are(self):
+        doc = ready(m=1)
+        run(doc, "generate")
+        where = lambda: sorted((k, *(round(v, 3) for v in place(doc, g))) for k in ("light", "switch", "switch_two_way", "outlet", "outlet_double")     # noqa: E731
+                               for g in points_of(doc, k))
+        before = where()
+        for g in [points_of(doc, "light")[-1], points_of(doc, "outlet")[0], points_of(doc, "outlet")[-1]]:
+            run(doc, "lock", elements=[g], locked=True)
+            run(doc, "generate")
+            self.assertEqual(where(), before)
 
     def test_a_board_taken_away_is_told(self):
         doc = ready(m=1)
