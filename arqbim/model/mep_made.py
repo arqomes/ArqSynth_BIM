@@ -106,6 +106,11 @@ def any_of(found):
     return bool(found.free or found.locked or found.by_hand)
 
 
+def wanted(doc, system):
+    """Whether the program's are there to be kept up to date — (0.739) or went away with what they stood on, deleted by nobody."""
+    return any_of(there(doc, system)) or bool(kept(doc, system).get("away"))
+
+
 def is_free(doc, o, e):
     """Whether an element is one the program made for one of the systems and may make again."""
     system = system_of(doc.ifc, o.id)
@@ -117,7 +122,7 @@ def follow(doc, key, label):
     the program's, or nothing changed."""
     system = SYSTEMS[key]
     options, found = kept(doc, system).get("o"), None
-    if options is not None and any_of(there(doc, system)):
+    if options is not None and wanted(doc, system):
         found = system.plan(doc, options)
     return None if found is None or found.idle or found.nothing else (found, system.apply(doc, found, label))
 

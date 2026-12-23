@@ -21,12 +21,12 @@ from arqbim.i18n import t  # noqa: E402
 from arqbim.model import automation, bim, commands, mep, water_calc  # noqa: E402
 from arqbim.model.document import Document  # noqa: E402
 
-KEYS = ("configurar_instalacoes", "analisar_necessidades", "gerar_aguas_esgotos", "comparar_redes",
+KEYS = ("configurar_instalacoes", "analisar_necessidades", "gerar_aguas_esgotos", "detalhar_pecas", "por_peca", "estado_pecas", "comparar_redes",
         "esgotos_rua", "reservatorio_bomba", "atualizar_instalacoes", "pre_dimensionar", "estado_redes",
         "trancar_redes", "destrancar_redes", "tirar_redes", "gerar_eletricidade", "estado_eletricidade", "trancar_pontos",
         "destrancar_pontos", "tirar_eletricidade", "gerar_telecom", "estado_telecom", "cargas_termicas", "gerar_climatizacao",
         "estado_climatizacao", "gerar_solar", "estado_solar", "gerar_gas", "estado_gas", "tirar_outras", "verificar_conectividade", "verificar_incompatibilidades", "folhas_redes", "aspeto_redes")
-SELECTED = ("trancar_redes", "destrancar_redes", "trancar_pontos", "destrancar_pontos")
+SELECTED = ("por_peca", "trancar_redes", "destrancar_redes", "trancar_pontos", "destrancar_pontos")
 
 
 def bathroom(piped=True):

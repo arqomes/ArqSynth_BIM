@@ -10,7 +10,7 @@ import math
 from ..core.mep import context as cx
 from ..core.mep import plumbing as pl
 from ..i18n import t
-from . import mep_sewer, mep_sewer_commands
+from . import mep_pieces, mep_sewer, mep_sewer_commands
 from . import mep_water as mw
 from .commands import CommandError, command
 from .mep_commands import CLEAR, KEEP, _n, _names, _short, _storeys, _system
@@ -218,8 +218,11 @@ def _generate(doc, p, context):
     made, put, boxes, gone = mw.apply(doc, found, values, t("mep.cmd.water")), None, [], []
     if "drains" in mw.WHAT[p["what"]]:                  # (0.731)
         put, boxes, gone = mep_sewer.follow(doc, t("mep.cmd.water"))
+    valves, off = mep_pieces.follow(doc, t("mep.cmd.water"))         # (0.739: on the pipes as they are now)
     out = _summary(doc, found, made, studied, put)
-    out.update(created=made.pipes + made.fittings + boxes, removed=made.removed + gone, chambers=boxes, unjoined=[
+    if valves or off:
+        out["lines"].append(t("mep.pc.followed", n=len(valves), gone=len(off)))
+    out.update(created=made.pipes + made.fittings + boxes + valves, removed=made.removed + gone + off, chambers=boxes, unjoined=[
         {"fixture": g, "port": name, "system": s} for g, name, s in made.unjoined], loose=made.loose)
     n = out["fixtures"]
     short = len({g for g, _p, _s in made.unjoined})

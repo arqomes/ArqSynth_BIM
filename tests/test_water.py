@@ -209,7 +209,7 @@ class Fittings(unittest.TestCase):
         self.assertTrue(all(body == pipe for body, pipe in before.values()), before)
         water = [g for g, (body, _pipe) in before.items() if body == 25.0]   # (the drains' are Ø50 and Ø100)
         self.assertGreater(len(water), 3)
-        widths = {g: float(np.ptp(doc.get(g).mesh.verts, axis=0).min()) for g in before}
+        volumes = {g: doc.get(g).mesh.volume() for g in before}
         changed, _unknown = bim.size_water(doc)
         self.assertGreater(changed, 5)
         after = self._sizes(doc)
@@ -218,7 +218,7 @@ class Fittings(unittest.TestCase):
         smaller = [g for g in water if after[g][0] < 25.0]
         self.assertGreater(len(smaller), 2)
         for g in smaller:                                                   # (its shape on screen made again)
-            self.assertLess(float(np.ptp(doc.get(g).mesh.verts, axis=0).min()), widths[g] - 0.003)
+            self.assertLess(doc.get(g).mesh.volume(), 0.95 * volumes[g])
             import ifcopenshell.util.element as ue
             name = ue.get_type(doc.ifc.by_guid(g)).Name
             self.assertIn("Ø{:.0f}".format(after[g][0]), name)              # («Curva — Tubo multicamada Ø16»)

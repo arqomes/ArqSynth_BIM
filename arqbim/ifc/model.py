@@ -69,6 +69,8 @@ from .conduits import ConduitMixin  # noqa: E402
 from .telecom import TelecomMixin  # noqa: E402
 from .solar import SolarMixin  # noqa: E402
 from .gas import GasMixin  # noqa: E402
+from .pieces import KIND as PIPE_PIECE, PiecesMixin  # noqa: E402  (0.739)
+from .swept_mesh import swept_mesh  # noqa: E402
 from .terrain import TerrainMixin  # noqa: E402
 from .structural import StructuralMixin  # noqa: E402
 from .rebar import RebarMixin  # noqa: E402
@@ -410,7 +412,7 @@ def _rot_z_180():
 class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, SlabMixin, RampMixin,
                CurvedWallMixin, WallEditMixin, MirrorMixin, RoofMixin, StairMixin, RailingMixin, CurtainWallMixin,
                CoveringMixin, TerminalMixin, EquipmentMixin, SanitaryMixin, SystemMixin, BranchMixin,
-               ElectricalMixin, CircuitMixin, ConduitMixin, TelecomMixin, SolarMixin, GasMixin, TerrainMixin, StructuralMixin, RebarMixin,
+               ElectricalMixin, CircuitMixin, ConduitMixin, TelecomMixin, SolarMixin, GasMixin, PiecesMixin, TerrainMixin, StructuralMixin, RebarMixin,
                CabinetMixin, ApplianceMixin, ProfileMixin, KeynoteMixin, IfcDataMixin, CarpentryMixin,
                RoofTilesMixin, JoineryMixin, ArchitectureMixin, OrganicRoofMixin, ParamSurfaceMixin,
                ElementTypeMixin, DwellingMixin, LotMixin, WallFramingMixin,
@@ -1940,7 +1942,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         # kernel — which makes a face of each triangle (45 s for 150 000)
         kernel = []
         for e in elements:
-            mesh = self._direct_mesh(e)
+            mesh = self._direct_mesh(e) or self._network_mesh(e, colours)
             if mesh is None:
                 kernel.append(e)
             elif len(mesh[1]):
@@ -2260,6 +2262,21 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             tris.append(idx + count)
             count += len(pts)
         return np.concatenate(verts), np.concatenate(tris)
+
+    def _network_mesh(self, e, colours):
+        """(0.739) (vertices, triangles) of one of the networks' pieces — a bend, a tee, a reducer with their sockets, a valve — made here
+        (ifc/swept_mesh.py), a valve's parts each in its colour; None for any other element."""
+        if not QUICK_SHAPES or not e.is_a("IfcDistributionFlowElement"):
+            return None
+        kind = self.kind_of(e.GlobalId)
+        made = swept_mesh(e, self._placement_si(e), self.unit_scale) if kind in ("fitting", PIPE_PIECE) else None
+        if made is None:
+            return None
+        if colours is not None and kind == PIPE_PIECE and e.is_a() in ("IfcValve", "IfcFlowMeter"):     # (a drain's: as its pipe)
+            items = self._body_of(e).Items
+            colours[e.GlobalId] = np.concatenate([np.tile(np.asarray(_item_colour(i) or UNSTYLED, dtype=float), (n, 1))
+                                                  for i, n in zip(items, made[2])])
+        return made[:2]
 
     def _styled_colours(self, e, n):
         """(0.288) Each triangle's colour (n, 3) of a body of IfcTriangulatedFaceSets read as it is (_direct_mesh)
@@ -3160,6 +3177,10 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                 info["system"] = self.system_of(guid)                   # (0.141)
             elif kind == "fitting":
                 info["connections"] = self.connections(guid)
+                info["system"] = self.system_of(guid)
+                info["params"] = self.fitting_params(guid) or {}         # (0.739) what it is, its sizes, how it holds its pipes
+            elif kind == PIPE_PIECE:
+                info["params"] = self.piece_params(guid)
                 info["system"] = self.system_of(guid)
             elif kind == "air_terminal":                                # (0.138) a diffuser, a grille
                 tp = self.terminal_params(guid)

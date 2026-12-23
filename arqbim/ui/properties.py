@@ -2472,6 +2472,28 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             for line in words.facts_lines(found):
                 self._note(line, theme.C["note"])
 
+    def _pipe_piece_rows(self, doc, guid, p):
+        """(0.739) A piece that stands on a pipe (model/mep_pieces.py): what it is, its pipe, how high, what has no water when it is shut."""
+        from ..model import mep_pieces
+        row = next((r for r in mep_pieces.piece_rows(doc) if r["guid"] == guid), None)
+        self._row(t("mep.props.piece"), t("mep.pc.kind." + p["kind"]))
+        pipe = doc.get(p["pipe"]) if p["pipe"] else None
+        self._row(t("mep.props.on_pipe"), "{} (Ø{:.0f})".format(pipe.name, p["size"]) if pipe is not None else t("mep.props.off_pipe"))
+        level = next((z for g, _n, z in doc.storeys() if g == doc.get(guid).storey), 0.0)
+        self._row(t("props.height"), _len(float(p["at"][2]) - level))
+        if row is not None and row["system_name"]:
+            self._row(t("sched.col.system_name"), row["system_name"])
+        if row is not None and row["closes_names"]:
+            self._row(t("mep.pc.closes_all"), row["closes_names"])
+
+    def _put_piece_row(self, system, guid):
+        """(0.739) On a pipe of water or a drain: a valve, a cleanout to put on it (`doc.mep.pieces.add`)."""
+        from ..model.mep_pieces import for_system
+        kinds = for_system(system)
+        if kinds:
+            self.editors["put_piece"] = self._choice_combo(t("mep.props.put_piece"), "command", guid, [("—", None)] + [
+                (t("mep.pc.kind." + k), ("doc.mep.pieces.add", {"kind": k})) for k in kinds], None)
+
     def _drain_rows(self, doc, guid):
         """(0.637) A sewage / waste water pipe's sizing (model/drain_calc.py): what it is (a fixture's branch, a
         stack, a collector…), the fixtures that drain through it, its accumulated and design flows, its slope, how
@@ -3039,6 +3061,14 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             self._row(t("props.height"), _len(p["height"]))
         elif kind == "fitting":                            # (0.141) a bend's, a tee's system: its run's
             self._system_combo(info, guid, "duct" if info["class"] == "IfcDuctFitting" else "pipe")
+            if p:                                           # (0.739) what it is, its sizes, how it holds the pipes
+                from ..model.mep_pieces import fitting_words
+                what, sizes = fitting_words(p)
+                self._row(t("mep.props.piece"), what)
+                self._row(t("mep.props.sizes"), sizes)
+                self._row(t("mep.props.joint"), t("mep.pc.joint." + p["joint"]) if p["joint"] else t("mep.props.no_joint"))
+        elif kind == "pipe_piece":                          # (0.739) a valve, a cleanout: on which pipe, what it shuts
+            self._pipe_piece_rows(doc, guid, p)
         elif kind == "terrain":                            # (0.155) its points, extent, heights; contours, base
             self._row(t("props.terrain_points"), str(p["points"]))
             self._row(t("props.area"), "{:.2f} m²".format(p["area"]).replace(".", decimal_sep()))
@@ -3262,6 +3292,7 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             if kind == "pipe":                              # (0.617) a water pipe: its flows and its velocity
                 self._water_rows(doc, guid, info["connections"])
                 self._drain_rows(doc, guid)                 # (0.637) a drain pipe: what it is, its flow, its slope
+                self._put_piece_row(info.get("system"), guid)       # (0.739) a valve put on it by hand
         if info.get("size"):
             self._row(t("props.size"), "{} × {}".format(_len(info["size"][0]), _len(info["size"][1])))
         if info.get("host"):

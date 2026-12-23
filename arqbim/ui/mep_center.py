@@ -183,6 +183,7 @@ class MepCenter(QtWidgets.QDockWidget):
         self.stale = True
         if self._uid is not None and getattr(self.host.doc(), "uid", None) != self._uid:
             self._uid = self.center = None
+            self.took = 0.0                     # (how long the other one took says nothing of this one: read, not «changed since»)
             self._isolates = False
             self.show_all(mine=True)
             self.tree.clear()

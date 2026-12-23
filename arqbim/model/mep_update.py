@@ -26,11 +26,11 @@ from . import mep
 from . import mep_electric as me
 from . import mep_made as mm
 from . import mep_patch as mp
-from . import mep_gas, mep_hvac, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the gas's, the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
+from . import mep_gas, mep_hvac, mep_pieces, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the gas's, the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
 from . import mep_water as mw
 
-MADE = ("hvac", "telecom", "solar", "gas")                           # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
-WHAT = {"all": ("water", "electric", *MADE), "water": ("water",), "electric": ("electric",), **{key: (key,) for key in MADE}}
+MADE = ("hvac", "telecom", "solar", "gas", "pieces")                 # (0.733; 0.739: the networks' valves, after the networks) mep_made.SYSTEMS' keys, in the order they are looked at
+WHAT = {"all": ("water", "electric", *MADE), "water": ("water", "pieces"), "electric": ("electric",), **{key: (key,) for key in MADE}}
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them
 ROUNDS = 3                                              # …times the electrical points and what goes by them are looked at, at the most
@@ -212,7 +212,7 @@ def look(doc, what="all", own=False):
         options = mm.kept(doc, system).get("o") if system is not None else None
         if options is None:
             continue
-        if mm.any_of(mm.there(doc, system)):                # (all of it deleted: he does not want it)
+        if mm.wanted(doc, system):                          # (all of it deleted: he does not want it)
             out.made, plan = True, system.plan(doc, options)
             if not plan.idle and not plan.nothing:
                 out.others.append((system, plan))
@@ -392,6 +392,8 @@ def _points(doc, found, what, out, label):
     changes any more."""
     electric = [(plan.what, plan.options) for plan in found.electric]
     others, ready = [system.key for system, _plan in found.others], not (out.water or out.branches)
+    if not ready and "pieces" not in others:                # (0.739: on the pipes just made)
+        others.append("pieces")
     for turn in range(ROUNDS):
         done = False
         for k, (each, options) in enumerate(electric):

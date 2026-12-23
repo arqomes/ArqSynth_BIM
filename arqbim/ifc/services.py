@@ -798,8 +798,7 @@ class ServicesMixin:
             found = [beside[n] for n in names if n in beside]
             return max(found, key=lambda e: max(self._size(e))) if found else None
 
-        items = [i for rep in fitting.Representation.Representations if rep.RepresentationIdentifier == "Body"
-                 for i in rep.Items]
+        items = self.fitting_items(fitting)                 # (0.739: its own, not its sockets)
         predefined = ifcopenshell.util.element.get_predefined_type(fitting)
         wanted = []                                         # (the item, its attribute, the segment whose section)
         lead = larger("1", "2")

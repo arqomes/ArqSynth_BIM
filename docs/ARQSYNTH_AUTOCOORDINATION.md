@@ -138,7 +138,8 @@ curtas, quase todas até 0,4 s. Ficam à espera de um clique as instalações au
 do piso e a tabela dos elementos mudados mostram-no de certeza; cortes, alçados, vistas 3D e pormenores só «podem mostrar». Só
 contam alterações de elementos: uma cota ou um texto posto numa vista não conta.
 
-**O que não faz:** a contagem das folhas perde-se ao fechar o projeto; a lista continua sem o Verificador e sem a janela de colisões; não
+**O que não faz:** a contagem das folhas perde-se ao fechar o projeto; a lista continua sem o Verificador e sem a janela de colisões; o que
+«Estado das peças» (0.739) diz faltar — um registo, uma boca de limpeza — ainda não entra na lista; não
 há aviso nenhum com o painel fechado, a não ser o das louças afastadas dos tubos, que já existia.
 
 ## 5. Os passos

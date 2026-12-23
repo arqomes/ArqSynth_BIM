@@ -18,7 +18,7 @@ COMMON = ("IfcWall", "IfcSlab", "IfcColumn", "IfcBeam", "IfcFooting", "IfcReinfo
           "IfcStair", "IfcRailing",
           "IfcRoof", "IfcCovering", "IfcFurniture", "IfcSanitaryTerminal", "IfcPipeSegment", "IfcPipeFitting",
           "IfcDuctSegment", "IfcDuctFitting", "IfcAirTerminal", "IfcUnitaryEquipment", "IfcTank", "IfcPump",
-          "IfcFlowMeter", "IfcValve", "IfcDistributionChamberElement",
+          "IfcFlowMeter", "IfcValve", "IfcStackTerminal", "IfcDistributionChamberElement",
           "IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox", "IfcCommunicationsAppliance",
           "IfcSolarDevice", "IfcTransformer", "IfcElectricFlowStorageDevice", "IfcCableCarrierSegment",
           "IfcCableCarrierFitting", "IfcBuildingElementProxy")

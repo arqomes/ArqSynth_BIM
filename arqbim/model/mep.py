@@ -136,7 +136,7 @@ def _node(ifc, e):
     segment, fitting = e.is_a("IfcFlowSegment"), e.is_a("IfcFlowFitting")
     if segment or fitting:
         medium = _medium(e)
-        if medium is None:
+        if medium is None or fitting and ifc.kind_of(e.GlobalId) == "pipe_piece":      # (0.739: a cleanout stands on its pipe)
             return None, []
         ports, system = _ports(e), ifc.system_of(e.GlobalId)
         radius = 0.0

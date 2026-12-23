@@ -9,7 +9,7 @@ an engineer."""
 from ..core.mep import states as st
 from ..core import water_supply as ws
 from ..i18n import t
-from . import hot_water, mep, mep_size as ms
+from . import hot_water, mep, mep_pieces, mep_size as ms
 from .water_calc import KPA_PER_METRE as KPA
 from .commands import command
 from .mep_commands import _n, _names, _short, _system, consequences
@@ -218,6 +218,7 @@ def _size(doc, p, context):
     todo = ms.plan(doc, p["what"], p["own"], p["heaters"])
     if not todo.idle:
         ms.apply(doc, todo)
+        mep_pieces.follow(doc, t("mep.cmd.size"))           # (0.739: the valves where they go with these diameters)
         found = ms.report(doc, p["what"], p["own"])
     lines = []
     for net in found.nets:

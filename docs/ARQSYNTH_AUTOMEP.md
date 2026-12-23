@@ -78,7 +78,8 @@ bombagem, reservatórios, solar. (Feito até à 0.736.)
 | `SolarYearEngine`, `SolarLayoutEngine` (nomes nossos; o pedido §37 chama-lhe AutoSolar) | `core/mep/sky.py`, `core/mep/panels.py`, `ifc/solar.py`, `model/mep_solar.py` | **Testada (0.735)**; ver o que falta na §7-L |
 | `GasSizingEngine`, `GasLayoutEngine` (nomes nossos; o pedido chama-lhe AutoGas) | `core/mep/gas.py`, `ifc/gas.py`, `model/mep_gas.py` | **Testada (0.736)**; ver o que falta na §7-M |
 | Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
-| `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
+| `ElectricalCircuitEngine` | já existia (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizado |
+| `MEPFittingGenerator` | `ifc/services.py` (já existia), `core/mep/pieces.py`, `ifc/pieces.py`, `ifc/swept_mesh.py`, `model/mep_pieces.py` | **Testada (0.739)**; ver o que falta na §7-O |
 | Os outros | — | Planeados; sem botão até existirem |
 
 ## 4. Dados do local (`core/mep/context.py`)
@@ -958,6 +959,55 @@ Casa de teste do dono: cerca de 3 s na janela, 25 elementos, perda máxima de 0,
 
 **Por fazer deste ponto.** Aberturas de ventilação e chaminés como elementos; redutores; simultaneidade nos prédios; depósito enterrado e o seu afastamento; tubo pelo pavimento.
 
+## 7-O. Peças com a forma das verdadeiras (0.739)
+
+Pedido do dono (2026-12-23): «detalhar as peças. curvas, Tês, registos, entre outro com detalhes». Pedido do AutoMEP: §38 e §39 («não representar as redes apenas através de
+linhas ou cilindros»; «não gerar acessórios inexistentes na biblioteca como produtos efectivamente disponíveis»).
+
+**As uniões aos tubos** (`core/mep/pieces.py`, `ifc/pieces.py`). Cada curva, tê, forquilha e redução leva, em cada boca, o que segura o tubo:
+
+| O tubo | A união |
+|---|---|
+| Plástico, esgotos e pluviais | Bolsa com anel de vedação |
+| Plástico, água; tubo de eletricidade | Bolsa colada |
+| Multicamada, PEX | Manga prensada |
+| Cobre | Bolsa soldada |
+| Aço, ferro | Roscada |
+| Conduta redonda · retangular | Encaixe com nervura · flange |
+
+São sólidos IFC dentro da própria peça, a seguir aos que já lá estavam. O corpo da peça não mudou, e por isso o diâmetro, o ângulo e as ligações lêem-se como antes. A peça guarda o que
+a sua união segura; quando um tubo ao lado muda, é refeita no mesmo passo de desfazer. Um projeto anterior abre como estava e fica todo detalhado com a primeira peça que mudar.
+«Uniões nas curvas e tês» desligado deixa-as simples.
+
+**O que assenta nos tubos** (`model/mep_pieces.py`). As peças do pedido e onde o programa as põe:
+
+| Peça (IFC) | Onde |
+|---|---|
+| Registo de corte (`IfcValve ISOLATING`) | À entrada da água; antes de cada autoclismo, máquina, aparelho de água quente e reservatório; no compartimento com uma só louça |
+| Registo de compartimento (`IfcValve STOPCOCK`) | No primeiro tubo que só serve esse compartimento, quando tem mais de uma louça |
+| Válvula de retenção (`IfcValve CHECK`) | Antes do termoacumulador; à saída da bomba. Olha o sentido da água |
+| Válvula de segurança (`IfcValve PRESSURERELIEF`) | Encostada ao termoacumulador, sem registo entre os dois |
+| Contador (`IfcFlowMeter WATERMETER`) | Só à mão |
+| Boca de limpeza (`IfcPipeFitting`, «CLEANOUT») | Na prumada: no primeiro piso servido, no último e de três em três, ao alcance da mão |
+| Chapéu (`IfcStackTerminal COWL`) | Em cada ventilação que abre ao ar livre à altura pedida |
+
+O lugar procura-se ao longo do tubo, no sentido da água: primeiro dentro do compartimento e entre 0,30 e 1,80 m do chão; depois entre 0,10 e 2,10 m; depois onde houver tubo a
+direito, e então é dito que a peça fica alta. Não assenta numa união nem noutra peça. Quando não há lugar, diz-se de quem é o registo que falta; nunca se encurta nem desvia um tubo.
+
+**Uma peça vai com o seu tubo.** Movido, cortado por um ramal, engrossado ou refeito o tubo, a peça fica no eixo dele e com o tamanho dele. Apagado o tubo, vai com ele. Movida à mão,
+corre ao longo do eixo; tirada para longe, fica solta e o estado diz isso. Depois de gerar, dimensionar ou atualizar, os registos do programa voltam aos seus lugares no mesmo passo
+de desfazer. O que o arquitecto pôs, moveu, trancou ou apagou não é refeito.
+
+**Onde se vê.** Propriedades (peça, tubo, altura, rede, o que fica sem água), tabelas «Redes: curvas, tês e reduções» e «Redes: registos e acessórios», Centro MEP, memória das redes,
+plantas e isometria (com legenda). O grafo das redes salta estas peças: não têm portas e não partem uma rede ao meio.
+
+**Medido.** Casa de ensaio com dois pisos: 18 peças, postas em meio segundo. Casa de exemplo do dono: 25 curvas e tês, 8 peças; com um termoacumulador a mais, gerar e dimensionar passou de 8,8 para 10,6 s.
+As malhas são feitas pelo programa (0,05 ms por sólido, contra 5 ms no núcleo de geometria) e conferidas contra o núcleo. A procura de conflitos olha só para a zona comum às
+duas peças: mesmas respostas em 261 pares, 7,2 s para 1,3 s.
+
+**Por fazer deste ponto.** Catálogo de produtos reais (marca, referência, perda de carga); purgadores, juntas de dilatação e abraçadeiras; forquilhas de 45° nos tês dos esgotos
+(A149); porta de visita ou caixa para as peças embutidas; torneiras de esquadria nas louças.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -992,6 +1042,9 @@ Casa de teste do dono: cerca de 3 s na janela, 25 elementos, perda máxima de 0,
 | Estado da energia solar (0.735) | `doc.mep.solar.state` (só leitura) | **Testada (0.735)** |
 | Gerar rede de gás (0.736) | `doc.mep.gas.generate` (com ensaio) | **Testada (0.736)** |
 | Estado da rede de gás (0.736) | `doc.mep.gas.state` (só leitura) | **Testada (0.736)** |
+| Detalhar as peças das redes (0.739) | `doc.mep.pieces.generate` (com ensaio); também no fim de «Gerar águas e esgotos», se ligado | **Testada (0.739)** |
+| Pôr um registo no tubo (0.739) | `doc.mep.pieces.add`; também nas Propriedades de um tubo | **Testada (0.739)** |
+| Estado das peças (0.739) | `doc.mep.pieces.state` (só leitura) | **Testada (0.739)** |
 | O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
@@ -1012,6 +1065,7 @@ Casa de teste do dono: cerca de 3 s na janela, 25 elementos, perda máxima de 0,
 | 11b | 0.734 (feito) | Climatização: cargas térmicas, unidades interiores e exteriores, extração; plantas próprias. Sem tubos nem condutas | §35 |
 | 11c | 0.735 (feito) | Energia solar: painéis e colectores pelo consumo, sombra e produção do ano, inversor e bateria; plantas próprias. Sem cabos nem protecções | §37 |
 | — | 0.737 (feito) | Esgotos sem curvas de 90°: duas de 45° (pedido do dono, §7-A) | §39 |
+| — | 0.739 (feito) | Peças com a forma das verdadeiras; registos, válvulas, bocas de limpeza e chapéus (pedido do dono, §7-O) | §38, §39 |
 | 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
@@ -1028,7 +1082,11 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.737)
+## 10. Limitações conhecidas (0.739)
+
+- **Peças das redes:** as medidas são de desenho, sem marca nem catálogo. O registo assenta no tubo, que não é cortado: o comprimento do tubo conta inteiro nas tabelas. A perda
+  de pressão nos registos e nas válvulas não entra no cálculo. Não há purgadores, juntas de dilatação, abraçadeiras, sifões de pavimento nem tampões de ponta. Uma peça embutida
+  não abre roço nem porta de visita.
 
 - **Curvas duplas nos esgotos:** uma louça que tem a prumada à sua frente, e não atrás ou ao lado, pode ficar com um canto por fazer junto à saída. Numa prova com 462
   ramais ao acaso ficaram assim 6, e 1 com uma curva de 90° (na 0.736 eram 85 e 309). Mudar o sistema de um tubo já desenhado para esgoto não lhe troca as curvas.
@@ -1049,7 +1107,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
   acabou na 0.732; nas redes já feitas desaparece ao gerar ou actualizar.)
 - As sapatas isoladas são contornadas pelos coletores; as contínuas (vigas de fundação) não: «Verificar
   incompatibilidades» diz a passagem.
-- Sem retorno de água quente, sem válvulas de seccionamento.
+- Sem retorno de água quente.
 - Uma rede trancada, ou um tubo do arquitecto, a outra altura que não a corrente não recebe a parte nova: é dito, e ficam
   duas redes.
 - Fazer os tubos leva cerca de 0,4 s por louça (uma moradia, 2 a 5 s; 85 louças em quatro pisos, 35 s). O traçado leva
@@ -1247,3 +1305,12 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A148 | Esgotos e pluviais viram com duas curvas de 45°, com 1,5 diâmetros de tubo entre elas | Pedido do dono (2026-12-23): um ângulo mais suave. O comprimento do troço está por confirmar |
 | A149 | Os tês dos ramais na prumada e as junções de coletores ficam direitos | São junções, não curvas; passar a forquilhas de 45° é decisão do dono |
 | A150 | O pé da prumada desce de 50 para 60 cm | Para o ramal de uma base de duche caber por cima da curva dupla |
+| A151 | As uniões e os registos têm medidas de desenho, próximas das correntes e sem marca | «Não inventar características de produtos comerciais» (pedido §38) |
+| A152 | Um registo por compartimento, e um próprio nos autoclismos, máquinas e aparelhos de água quente | Prática corrente; fecha-se uma louça sem cortar a casa. O regulamento do local está por confirmar |
+| A153 | Registos entre 0,30 e 1,80 m do chão, sempre que o tubo lá passa | À altura da mão |
+| A154 | No termoacumulador: registo, retenção e segurança por esta ordem, sem registo entre a de segurança e o aparelho | Uma válvula de segurança que se pudesse isolar não protegia |
+| A155 | Boca de limpeza no primeiro piso servido, no último e de três em três, a 60 cm do chão | O número de pisos é o que o programa já usava (0.731); a altura está por confirmar |
+| A156 | Chapéu só na ventilação que já abre à altura pedida | Um chapéu numa ponta baixa daria por boa uma saída que não o é |
+| A157 | O registo assenta no tubo sem o cortar | A rede, os comprimentos e os cálculos ficam iguais com e sem registos |
+| A158 | «Gerar águas e esgotos» põe os registos, se não se desligar | Uma rede sem eles não fica completa (pedido §39) |
+| A159 | Um projeto anterior fica detalhado com a primeira peça que mudar, e não ao abrir | Abrir um ficheiro não o altera; e não ficam umas peças detalhadas e outras não |

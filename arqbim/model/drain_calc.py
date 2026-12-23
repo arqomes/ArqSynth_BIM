@@ -63,7 +63,7 @@ def networks(doc):
         for start in pipes:
             if start in seen:
                 continue
-            if ifc.system_of(start) not in SYSTEMS:
+            if ifc.system_of(start) not in SYSTEMS or ifc.kind_of(start) == "pipe_piece":      # (0.739: a cleanout stands on one)
                 seen.add(start)
                 continue
             members = _run(ifc, start)

@@ -14684,7 +14684,8 @@ def systems_flow():
     pump(100)
     pipes = [o.id for o in objects() if o.is_bim and o.ifc_class == "IfcPipeSegment"]
     bends = [o.id for o in objects() if o.is_bim and o.ifc_class == "IfcPipeFitting"]
-    inside = len(pipes) == 2 and all(doc.system_of(g) == "sewage" for g in pipes + bends)
+    inside = len(pipes) == 3 and len(bends) == 2 and all(     # (0.737: two of 45°, a straight piece between them)
+        doc.system_of(g) == "sewage" for g in pipes + bends)
     coloured = bool(pipes) and vp._system_colour(doc.get(pipes[0])) == SYSTEMS["sewage"][3]
     win.set_tool("select")
     pump(100)
@@ -15742,7 +15743,7 @@ def drains_flow():
     shower's floor drain reaches the stack too). The Tables panel's «Esgotos: dimensionamento»: a line a stretch —
     ramal individual, tubo de queda —, l/min, all «OK»; the WC's branch chosen: «Esgoto», its flow in the Properties;
     made a Ø50 by hand: «fino para o que serve» and the Verifier's rule failing; Instalações ▸ Dimensionar esgotos:
-    all OK again, the stack one Ø90 foot to top. Captured: 637_esgotos.png."""
+    all OK again, the stack one Ø90 foot to top; (0.731) the shower's branch, too far from the stack to run full, a Ø50. Captured: 637_esgotos.png."""
     from arqbim.ifc import catalog
     from arqbim.model import bim as B
     from arqbim.model import drain_calc
@@ -15776,7 +15777,7 @@ def drains_flow():
                 if table.item(r, c) is not None]
 
     cells = table_cells()
-    listed = cells.count("OK") == 9 and cells.count("tubo de queda") == 3 and cells.count("ramal individual") == 6 \
+    listed = cells.count("OK") == 10 and cells.count("tubo de queda") == 3 and cells.count("ramal individual") == 7 \
         and any(x.endswith(" l/min") for x in cells) and "Ø100" in cells and "Ø50" in cells
     branch = [g for g, r in net["pipes"].items() if r["role"] == "single" and r["fixtures"] == [wc]]
     laid = next(g for g in branch if not net["pipes"][g]["tail"])
@@ -15806,9 +15807,9 @@ def drains_flow():
     roles = {}
     for r in drain_calc.networks(doc)[0]["pipes"].values():
         roles.setdefault(r["role"], set()).add(round(r["outer"] * 1000.0))
-    again = after.count("OK") == 9 and roles.get("stack") == {90} and roles.get("vent") == {90} \
-        and roles.get("single") == {40, 90}
-    check("esgotos_dimensionados", drained == {wc, _basin, shower} and listed and shown and thin == 2
+    again = after.count("OK") == 10 and roles.get("stack") == {90} and roles.get("vent") == {90} \
+        and roles.get("single") == {40, 50, 90}
+    check("esgotos_dimensionados", drained == {wc, _basin, shower} and listed and shown and thin == 3     # (0.737: the WC's elbow is two)
           and failing == set(branch) and again and len(button) == 1,
           "aparelhos={} tabela={} propriedades={} finos={} verificador={} de_novo={} botao={} {}".format(
               len(drained), listed, shown, thin, len(failing), again, len(button), roles))
