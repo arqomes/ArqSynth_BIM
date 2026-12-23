@@ -22,6 +22,7 @@ BRANCH = 1.1                    # m: a branch, from the bar down to its texts
 BAR_PEN, WIRE_PEN, SIGN_PEN = 0.5, 0.25, 0.25
 # (to confirm) how much of the power installed is taken at once, and the supply's steps (kVA, single-phase 230 V)
 SIMULTANEITY = 0.5
+LEFT, BETWEEN = 2.1, 1.0        # m: the way in, left of a board's bar; between two boards side by side (0.732)
 STEPS = (1.15, 2.3, 3.45, 4.6, 5.75, 6.9, 10.35, 13.8, 17.25, 20.7)
 
 
@@ -79,6 +80,28 @@ def _lines(report):
     return out
 
 
+def _side_by_side(ann, parts):
+    """(0.732) The boards — drawn one under the other, parts: [(its first annotation, its top, its bottom, its width)] — in as many
+    columns as take them to the smallest sheet: one when they go on it as they are."""
+    from ..core.mep.drawn import SHEETS
+    mm = 1000.0 / SCALE
+    wide = LEFT + max(w for _k, _top, _low, w in parts)
+
+    def size(n):
+        rows = -(-len(parts) // n)
+        tall = max(parts[k][1] - parts[min(k + rows, len(parts)) - 1][2] for k in range(0, len(parts), rows))
+        return (n * wide + (n - 1) * BETWEEN) * mm, tall * mm
+    n = next((n for most, high in SHEETS for n in range(1, len(parts) + 1) if size(n)[0] <= most and size(n)[1] <= high), 1)
+    rows = -(-len(parts) // n)
+    ends = [first for first, *_rest in parts[1:]] + [len(ann)]
+    for k, ((first, _top, _low, _w), last) in enumerate(zip(parts, ends)):
+        if k < rows:
+            continue
+        way = np.array(((k // rows) * (wide + BETWEEN), parts[0][1] - parts[k // rows * rows][1]))
+        ann[first:last] = [(kind, [(np.asarray(p, dtype=float) + way, closed) for p, closed in shapes], hatch, words, where + way, *rest)
+                           for kind, shapes, hatch, words, where, *rest in ann[first:last]]
+
+
 def unifilar(doc, title):
     """The boards' single-line diagram, or None when the project has no circuits."""
     found = boards(doc)
@@ -88,9 +111,9 @@ def unifilar(doc, title):
     drawing = Drawing(title)
     ann = []
     char = 0.55 * TEXT * SCALE / 1000.0                 # m: about a letter of its texts
-    top = 0.0
+    top, parts = 0.0, []
     for _guid, name, circuits in found:
-        columns = []
+        columns, first = [], len(ann)
         for r in circuits:
             lines = _lines(r)
             columns.append((lines, max(COLUMN, max(len(words) for words in lines) * char + 0.25)))
@@ -118,7 +141,9 @@ def unifilar(doc, title):
             x += w
         note = bar - BRANCH - 0.28 - longest * LINE - 0.15
         ann.append(_text((0.0, note), t("unifilar.note")))
+        parts.append((first, top, note, max(width, *(len(words) * char for words in heading), len(t("unifilar.note")) * char)))
         top = note - 0.9
+    _side_by_side(ann, parts)
     drawing.lines = np.zeros((0, 2, 2))
     drawing.annotations = ann
     _room_for_texts(drawing, SCALE)

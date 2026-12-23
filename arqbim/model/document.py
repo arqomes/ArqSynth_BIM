@@ -692,6 +692,8 @@ class Document:
         # (0.254) set by the window: fn(call) runs `call` in its own thread — a change made in a worker thread
         # (run_busy) is told to the listeners (the window, the 3D view) there, never from the worker
         self.relay = None
+        # (0.729) while a trial nobody is to see runs (trial(unseen=True)): what it touched — (changed, removed)
+        self._unseen = None
         self._changed, self._removed = set(), set()
         self._counter = 0
         self._sync_ifc()
@@ -848,17 +850,32 @@ class Document:
         return len(done)
 
     @contextlib.contextmanager
-    def trial(self):
+    def trial(self, unseen=False):
         """(0.674) What is executed inside is undone when it ends, whatever happened — the document, its redo list
         and its «changed» mark as they were before: a trial run, to see what a group of commands would do
-        (model/automation.run with trial=True)."""
+        (model/automation.run with trial=True).
+
+        unseen (0.729): the view and the panels are not told of it while it lasts — hundreds of pipes made to be
+        measured are not drawn and taken away —; when it ends they are told, once, of what was there and was touched,
+        now again as it was. Trials inside it are unseen too."""
         mark, redo, modified = len(self._undo), list(self._redo), self.modified
+        hides = unseen and self._unseen is None
+        if hides:
+            self._unseen = (set(), set())
         try:
             yield mark
         finally:
-            self.rollback_to(mark)
-            self._redo[:] = redo
-            self.modified = modified
+            try:
+                self.rollback_to(mark)
+            finally:
+                self._redo[:] = redo
+                self.modified = modified
+                if hides:
+                    changed, removed = self._unseen
+                    self._unseen = None
+                    touched = changed | removed
+                    self._changed |= {g for g in touched if g in self.objects or g in ALL_MARKERS}
+                    self._notify()
 
     def can_undo(self):
         return bool(self._undo)
@@ -1990,6 +2007,13 @@ class Document:
         self.revision = next_revision(self.revision)    # (0.225: what is worked out is kept until then)
         changed, removed = self._changed, self._removed
         self._changed, self._removed = set(), set()
+        if self._unseen is not None:                    # (0.729: only what the model itself keeps is told)
+            self._unseen[0].update(changed)
+            self._unseen[1].update(removed)
+            for fn in self._listeners:
+                if getattr(getattr(fn, "__self__", None), "of_the_model", False):
+                    fn(changed, removed)
+            return
         if self.relay is not None and threading.current_thread() is not threading.main_thread():
             self.relay(lambda: self._tell(changed, removed))
             return

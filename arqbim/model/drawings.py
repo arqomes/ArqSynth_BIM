@@ -4,7 +4,7 @@ and the edges seen beyond it — ready to be printed to a vector PDF (ui/pdf.py)
 Made from the shapes on screen, so a drawing is always the model as it is.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -92,6 +92,11 @@ class Drawing:
     # (0.320) the outline round all that is cut, joined (cut_joins.outline: outer rings counter-clockwise, holes
     # clockwise) — its thick line; None: the union of `cut` (a drawing made otherwise)
     outline: list = None
+    # (0.732) an installation's network drawn over it (core/mep/drawn.Picture): its signs and words take their places at the scale
+    # it is drawn at; net_place: where they and its legend go (drawn.Place). faded: the building under it in light grey
+    net: object = None
+    net_place: object = None
+    faded: bool = False
 
     def bounds(self, with_levels=True):
         """(lowest, highest) corner of everything drawn, or None (a detail view's: its rectangle). (0.464) with_levels
@@ -150,6 +155,11 @@ class TableDrawing:
         cols = len(self.header)
         return [max([len(str(self.header[c]))] + [len(str(r[c])) for r in self.rows if c < len(r)]) * TABLE_CHAR + 3.0
                 for c in range(cols)]
+
+    @property
+    def row_height(self):
+        """(0.732) mm of a row when the table may go on in columns side by side on a sheet (sheets.folded), else 0."""
+        return 0.0 if self.cells or not self.rows else TABLE_ROW
 
     def paper_size(self):
         """(w, h) mm: its columns, its heading row and its rows (and its totals' row)."""
@@ -837,14 +847,17 @@ def _add_dimensions(doc, drawing, view, origin, u, v):
     return drawing
 
 
-def plan(doc, storey, title, cut_height=None, underlay=True, links=True):
+def plan(doc, storey, title, cut_height=None, underlay=True, links=True, hide=()):
     """The plan of `storey` (GlobalId), cut `cut_height` (default: its view's) above its level: its
     elements only — and those of the storeys down to its view depth (0.65) — but those of the
     classes its view hides. Doors with a plan symbol in the IFC (linings, the leaf open, the swing
     arc) are drawn by it, not by their cut. With the dimensions drawn in that plan; its underlay
     storey in grey; only its crop region; what is cut as its detail level says. (0.669) links: the set's linked
-    blocks on that storey drawn too, each cut at its own plan's height (model/link_drawings.py)."""
+    blocks on that storey drawn too, each cut at its own plan's height (model/link_drawings.py). (0.732) hide: classes left out
+    besides those — the plan is then the ground another drawing is made on: whole, in lines, whatever its view's crop and look."""
     settings = doc.view_settings(("plan", storey))
+    if hide:
+        settings = replace(settings, hidden=tuple(settings.hidden) + tuple(hide), crop=None, drawn_style="")
     cut_height = settings.cut_height if cut_height is None else cut_height
     levels = [(g, z) for g, _n, z in doc.storeys()]
     level = next((z for g, z in levels if g == storey), 0.0)
@@ -1115,7 +1128,8 @@ def platform_text(platform):
 
 # (0.641: the fire equipment too — extinguishers, call points, detectors, emergency lights, signs: points as they)
 ELECTRICAL = ("IfcOutlet", "IfcSwitchingDevice", "IfcElectricDistributionBoard", "IfcJunctionBox",
-              "IfcFireSuppressionTerminal", "IfcAlarm", "IfcSensor", "IfcLightFixture", "IfcDiscreteAccessory")
+              "IfcFireSuppressionTerminal", "IfcAlarm", "IfcSensor", "IfcLightFixture", "IfcDiscreteAccessory",
+              "IfcCommunicationsAppliance")             # (0.733: the telecommunications')
 
 
 def electrical_points(doc, storey, settings=None):
@@ -1277,6 +1291,9 @@ def detail_drawing(doc, uid, title):
     base = of_view(doc, kind, ref, title)
     if base is None or isinstance(base, TableDrawing):
         return None
+    if getattr(base, "net", None) is not None:              # (0.732: an installation's drawing: whole, as the model is now)
+        from .mep_drawings import framed
+        return framed(base, detail.scale, title)
     x0, y0, x1, y1 = detail.rect
     out = crop(base, (x0, y0, x1, y1))
     inside = lambda p: x0 - 1e-6 <= p[0] <= x1 + 1e-6 and y0 - 1e-6 <= p[1] <= y1 + 1e-6      # noqa: E731
@@ -1504,6 +1521,9 @@ def of_view(doc, kind, ref, title):
     if kind == "unifilar":                                          # (0.629: the boards' single-line diagram)
         from .unifilar import unifilar
         return unifilar(doc, title)
+    if str(kind).startswith("mep_"):                                # (0.732: an installation's plan, its scheme, its isometric)
+        from . import mep_drawings
+        return mep_drawings.of_view(doc, kind, ref, title)
     if kind == "steel_parts":                                       # (0.502: the steel pieces' fabrication drawing)
         from .steel_drawings import parts_drawing
         return parts_drawing(doc, title)

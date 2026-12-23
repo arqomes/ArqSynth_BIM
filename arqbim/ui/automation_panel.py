@@ -26,6 +26,7 @@ from . import theme
 KEY = QtCore.Qt.ItemDataRole.UserRole
 
 
+COMPARE_NETWORKS = "native:comparar_redes"      # (0.729)
 COUNT = QtCore.Qt.ItemDataRole.UserRole + 1     # (0.681) a room of the alternatives' list: (which one, of how many)
 RESULT_LEAST = 60               # px: the result's least height
 ALT_ROW = 30                    # px: the row of the alternatives with its spacing — taken from the result's least
@@ -178,7 +179,7 @@ def step_words(step_run):
 TECHDOC = ("doc.details.", "doc.spec.", "doc.techdoc.",
            "doc.visual.",                               # (0.713: AutoVisualSchedule — its own words and lines too)
            "doc.mep.",                                  # (0.722: AutoMEP, the same)
-           "doc.coord.")                                # (0.727: AutoCoordination, the same)
+           "doc.coord.")                                # (0.737: AutoCoordination, the same)
 
 
 def techdoc_lines(step_run):
@@ -769,6 +770,14 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.about_area = _Described(self.about)
         self.about_area.setObjectName("automation_about")
         column.addWidget(self.about_area)
+        self.center_button = QtWidgets.QPushButton(t("mep.ce.open"))       # (0.726: with AutoMEP's automations)
+        self.center_button.setObjectName("automation_mep_center")
+        self.center_button.setToolTip(t("mep.ce.tip.open"))
+        self.center_button.setMinimumWidth(40)
+        self.center_button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+        self.center_button.clicked.connect(lambda _on=False: self.show_mep_center())
+        self.center_button.setVisible(False)
+        column.addWidget(self.center_button)
         self.steps_label = QtWidgets.QLabel()
         self.steps_label.setWordWrap(True)
         column.addWidget(self.steps_label)
@@ -878,6 +887,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.setWidget(page)
         self.visibilityChanged.connect(lambda shown: self.reload() if shown else None)
         self.restyle()
+        self.watch()
 
     def restyle(self):
         muted = "color: %s;" % theme.qcolor(theme.C["muted"]).name()
@@ -985,6 +995,7 @@ class AutomationPanel(QtWidgets.QDockWidget):
         while self.inputs.rowCount():
             self.inputs.removeRow(0)
         one = flow is not None
+        self.center_button.setVisible(one and flow.category == "mep")
         for w in (self.about_area, self.steps_label, self.inputs_area, self.where):
             w.setVisible(one)
         if self._alt is not None and self._alt[0] != key:   # (0.681: the arrows are of the automation that ran)
@@ -1032,6 +1043,17 @@ class AutomationPanel(QtWidgets.QDockWidget):
         self.act_rename.setEnabled(not flow.native)
         self.act_delete.setEnabled(not flow.native)
 
+    def watch(self):
+        """(0.728) A fixture moved away from its pipes said at once (ui/mep_watch.py)."""
+        from . import mep_watch
+        if getattr(self.parent(), "doc", None) is not None:
+            self.mep_watch = mep_watch.Watch(self.parent())
+
+    def show_mep_center(self):
+        """(0.726) AutoMEP's panel, at the foot of the window (ui/mep_center.py)."""
+        from . import mep_center
+        return mep_center.show(self.parent())
+
     def _show_where(self):
         ctx = self.context() or {}
         n = len(ctx.get("storeys") or ())
@@ -1076,6 +1098,10 @@ class AutomationPanel(QtWidgets.QDockWidget):
     # ---- running
     def run_chosen(self, trial=False):
         """The chosen automation run on the document (trial: tried, nothing changed). Returns the Run, or None."""
+        if self.current() == COMPARE_NETWORKS:              # (0.729: side by side, in a window of its own; tried: told)
+            from . import mep_options_window
+            self.compared = mep_options_window.show(self, self.input_values(), window=not trial)
+            return None
         return self._run(self.current(), self.input_values(), self.context(), trial)
 
     def other_alternative(self, how):

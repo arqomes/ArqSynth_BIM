@@ -108,9 +108,19 @@ def _issue(read, conflict):
                       under=under, **{k: v for k, v in data.items() if k not in ("under", "storey_under")})}
 
 
-def _summary(found, made=((), (), (), ())):
+def _tank_issues(doc):
+    """(0.730) The water tanks that stand on the building (model/mep_supply.loads): what each weighs, for whoever sizes it."""
+    if not any(getattr(o, "is_bim", False) and o.ifc_class == "IfcTank" for o in doc.objects.values()):
+        return []
+    from .mep_supply import loads
+    return [{"code": "tank", "level": "warning", "element": guid, "data": {"kn": round(weight, 2), "kn_m2": round(load, 2)},
+             "text": t("mep.supply.for_structure", name=name, where=t("mep.supply.at." + where), kn=_n(weight, 1), load=_n(load, 1))}
+            for guid, name, _litres, weight, load, where in loads(doc) if where != "ground"]
+
+
+def _summary(doc, found, made=((), (), (), ())):
     layout, read = found.layout, found.read
-    issues = [_issue(read, c) for c in layout.conflicts]
+    issues = _tank_issues(doc) + [_issue(read, c) for c in layout.conflicts]
     counts = {level: sum(1 for i in issues if i["level"] == level) for level in ("error", "warning", "note")}
     storeys = []
     for k, storey in enumerate(read.storeys):
@@ -228,7 +238,7 @@ def _zone(doc, p, context):
 
 def _preview(doc, p):
     _found, _values, planned = _plan(doc, p)
-    return dict(_summary(planned), would_change=not planned.idle, strategy=_strategy_data(_found))
+    return dict(_summary(doc, planned), would_change=not planned.idle, strategy=_strategy_data(_found))
 
 
 @command("doc.structure.generate", ("Gerar a estrutura automática", "Generate the structure"), "structure",
@@ -255,7 +265,7 @@ def _generate(doc, p, context):
     nothing is sized, nothing verified. With preview: what would be made, nothing made."""
     found, values, planned = _plan(doc, p)
     made = au.apply(doc, planned, values, t("struct.cmd_generate"))
-    return dict(_summary(planned, made), strategy=_strategy_data(au.settings(doc)))
+    return dict(_summary(doc, planned, made), strategy=_strategy_data(au.settings(doc)))
 
 
 # ---------------------------------------------------------------- check
@@ -289,7 +299,7 @@ def _check(doc, p, context):
         raise CommandError("precondition", t("struct.no_walls"))
     made = planned.read.made
     state = "none" if not made else ("current" if planned.idle else "stale")
-    out = dict(_summary(planned), state_of_model=state, strategy=_strategy_data(found),
+    out = dict(_summary(doc, planned), state_of_model=state, strategy=_strategy_data(found),
                made={"columns": sum(1 for m in made if m.kind == "column"),
                      "beams": sum(1 for m in made if m.kind == "beam"),
                      "slabs": sum(1 for m in made if m.kind == "slab"),

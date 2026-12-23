@@ -144,8 +144,17 @@ def _load():
     from . import mep_commands       # noqa: F401  (0.722: AutoMEP)
     from . import mep_water_commands  # noqa: F401  (0.723: …its water and drainage)
     from . import mep_size_commands  # noqa: F401  (0.724: …their sizing and state)
-    from . import mep_electric_commands  # noqa: F401  (0.725: …its electricity and lighting)
-    from . import coordination_commands  # noqa: F401  (0.727: AutoCoordination)
+    from . import mep_supply_commands  # noqa: F401  (0.730: …its tanks and pumps)
+    from . import mep_sewer_commands  # noqa: F401  (0.731: …the drains' way out)
+    from . import mep_electric_commands, mep_center  # noqa: F401  (0.725: …its electricity and lighting)
+    from . import mep_telecom_commands  # noqa: F401  (0.733: …its telecommunications)
+    from . import mep_hvac_commands  # noqa: F401  (0.734: …its air conditioning)
+    from . import mep_solar_commands  # noqa: F401  (0.735: …its solar energy)
+    from . import mep_gas_commands  # noqa: F401  (0.736: …its gas)
+    from . import mep_update_commands  # noqa: F401  (0.728: …what changed, and only that)
+    from . import mep_options_commands  # noqa: F401  (0.729: …the networks' alternatives)
+    from . import mep_sheets_commands  # noqa: F401  (0.732: …their drawings on sheets)
+    from . import coordination_commands  # noqa: F401  (0.737: AutoCoordination)
 
 
 # ---------------------------------------------------------------- parameters

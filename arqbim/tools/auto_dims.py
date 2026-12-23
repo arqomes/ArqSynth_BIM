@@ -243,10 +243,10 @@ class InteriorDimsTool(_AutoDims):
             _remove, _add, told = dims_again.place(
                 self.doc, old, dims, t("cmd.dim_interior"), auto_dims.names_now(self.doc, view[1], old),
                 (view[1], "interior:" + self.mode, {"preference": self.preference, "openings": self.openings,
-                                                    "directions": self.directions, "style": self.style}))    # (0.727)
+                                                    "directions": self.directions, "style": self.style}))    # (0.737)
             words += _kept_words(told)
         else:                                           # (one room's, through the point clicked: placed there)
-            for d in dims:                              # (0.727: the architect's choice of place — never said outdated)
+            for d in dims:                              # (0.737: the architect's choice of place — never said outdated)
                 if d.auto:
                     d.auto["one"] = True
             if self.mode == "run" or (adding and self.mode == "size"):
@@ -346,12 +346,12 @@ class ExteriorDimsTool(_AutoDims):
         fresh = [dims_model.Dimension(**{k: getattr(d, k) for k in d.__dataclass_fields__}) for d in dims]
         for d in fresh:                                 # (their own, not the preview's: what is carried is written)
             d.auto = dict(d.auto) if d.auto else None
-            if d.auto and self.which == "near":         # (0.727: one side, chosen by the architect)
+            if d.auto and self.which == "near":         # (0.737: one side, chosen by the architect)
                 d.auto["one"] = True
         # (0.676) those the program would make the same are left, what was done to the others by hand is kept
         _remove, _add, told = dims_again.place(
             self.doc, old, fresh, t("cmd.dim_exterior"),
-            asked=None if self.which == "near" else (view[1], "exterior", {     # (0.727: how it was asked)
+            asked=None if self.which == "near" else (view[1], "exterior", {     # (0.737: how it was asked)
                 "preference": self.preference, "openings": self.openings, "rows": list(self._rows()),
                 "style": self.style}))
         self._cache = None

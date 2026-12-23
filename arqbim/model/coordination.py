@@ -1,4 +1,4 @@
-"""(0.727) AutoCoordination on a project, step 1 (docs/ARQSYNTH_AUTOCOORDINATION.md §4): one list of what no longer goes with
+"""(0.737) AutoCoordination on a project, step 1 (docs/ARQSYNTH_AUTOCOORDINATION.md §4): one list of what no longer goes with
 the model, and the bringing up to date of what can be without touching a decision.
 
 There is no second engine here. Each module already knows how to look at what it made — its own check, its own state —
@@ -151,6 +151,64 @@ def _structure(doc):
     return rows + _capped(errors, "structure", lv.CONFLICT, "more", "verificar_estrutura")
 
 
+def _services(doc):
+    """What the program generated of the installations and the building as it is now asks to be otherwise — what
+    «Atualizar instalações» would make again, looked at by it —, and what it would leave to the architect."""
+    from . import mep_update as mu
+    from .mep_commands import _names
+    found = mu.look(doc)
+    if not found.made and not found.moved:
+        return None
+    mine = [m.guid for m in found.moved if m.state == mu.BRANCH]
+    behind = (["networks"] if found.water or found.chambers is not None or mine else []) \
+        + (["electricity"] if found.electric else []) + [system.key for system, _plan in found.others]
+    rows = [lv.Row("services", lv.REVIEW, "stale", t("coord.services.stale", names=", ".join(map(module_name, behind))), "",
+                   list(mu.far(found.moved)), "atualizar_instalacoes")] if behind else []
+    for state in (mu.MINE, mu.LOCKED, mu.ALONE, mu.OTHER):
+        these = list(dict.fromkeys(m.guid for m in found.moved if m.state == state))
+        if these:
+            rows.append(lv.Row("services", lv.REVIEW, state, t("mep.up." + state, names=_names(doc, these)).rstrip("."), "", these,
+                               "atualizar_instalacoes" if state == mu.MINE else ""))
+    if found.off_wall:
+        rows.append(lv.Row("services", lv.REVIEW, "off_wall", t("mep.up.off_wall", names=_names(doc, found.off_wall)), "",
+                           list(found.off_wall)))
+    if found.old:                                       # (how it was asked is not known: nothing says it is right)
+        rows.append(lv.Row("services", lv.UNKNOWN, "older", t("mep.up.old").rstrip("."), "", [], "gerar_eletricidade"))
+    return rows
+
+
+# the installations that tell their own state the same way: {module: (its command, what says there is something of it,
+# what is wrong in it — {a list in the data: the name of the element in each} —, the automation that shows it)}
+STATES = {
+    "telecom": ("doc.mep.telecom.state", ("count",), {"faults": "point", "far": "", "unfed": "", "loose": ""}, "estado_telecom"),
+    "hvac": ("doc.mep.hvac.state", ("units",), {"faults": "unit", "stuffy": ""}, "estado_climatizacao"),
+    "solar": ("doc.mep.solar.state", ("panels", "others"), {"faults": "panel"}, "estado_solar"),
+    # (an appliance that burns gas is not a gas network yet: it is there once there are pipes, taps or a source)
+    "gas": ("doc.mep.gas.state", ("lengths", "taps", "sources"), {"faults": "element"}, "estado_gas")}
+ONLY_SAID = ("dry",)            # a unit whose drain is to be studied: true of nearly all, its own report says it
+
+
+def _state_of(module):
+    command, there, wrong, solve = STATES[module]
+
+    def read_it(doc):
+        from . import mep_gas, mep_hvac, mep_made, mep_solar, mep_telecom  # noqa: F401  (each registers its system)
+        # (none of its pieces: not asked — its state reads every room first. The gas may be pipes alone: its data says)
+        if module != "gas" and not mep_made.elements(doc, mep_made.SYSTEMS[module]):
+            return None
+        data = _ask(doc, command)
+        if not any(data.get(k) for k in there):
+            return None
+        bad = [x if not name else x[name] for key, name in wrong.items() for x in data.get(key) or ()
+               if not name or x["code"] not in ONLY_SAID]
+        rows = [lv.Row(module, lv.REVIEW, "faults", t("coord.service.faults", n=len(bad)), "",
+                       list(dict.fromkeys(g for g in bad if g)), solve)] if bad else []
+        if data.get("missing"):                         # (not calculated: never told as up to date)
+            rows.append(lv.Row(module, lv.UNKNOWN, "pending", t("coord.service.missing"), "", [], solve))
+        return rows
+    return read_it
+
+
 def _networks(doc):
     from . import mep
     if not any(n.medium == "pipe" for n in mep.graph(doc).networks):
@@ -160,7 +218,8 @@ def _networks(doc):
     # (the wiring's are the electricity's own, below)
     found = [f for f in data["findings"] if f["code"] not in ("electrical", "unread")]
     errors = [lv.Row("networks", lv.CONFLICT, f["code"], f["text"], _place(doc, (f["elements"] or [""])[0]), f["elements"],
-                     "verificar_conectividade") for f in found if f["level"] == "error"]
+                     "atualizar_instalacoes" if f["code"] == "apart" else "verificar_conectividade")
+              for f in found if f["level"] == "error"]
     rows = _capped(errors, "networks", lv.CONFLICT, "more", "verificar_conectividade")
     warnings = [f for f in found if f["level"] == "warning"]
     if warnings:
@@ -343,9 +402,9 @@ def _sheets(doc):
             if any(not _there(doc, v) for v in s.views)]
 
 
-READERS = {"finishes": _finishes, "furniture": _furniture, "structure": _structure, "networks": _networks,
-           "electricity": _electricity, "dimensions": _dimensions, "details": _details, "documents": _documents,
-           "maps": _maps, "sheets": _sheets}
+READERS = {"finishes": _finishes, "furniture": _furniture, "structure": _structure, "services": _services,
+           "networks": _networks, "electricity": _electricity, **{module: _state_of(module) for module in STATES},
+           "dimensions": _dimensions, "details": _details, "documents": _documents, "maps": _maps, "sheets": _sheets}
 
 
 def read(doc, modules=None, known=None):

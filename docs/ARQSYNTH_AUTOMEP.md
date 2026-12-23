@@ -45,11 +45,12 @@ Nada é dado por concluído só porque o botão existe ou porque o desenho parec
 | §36 Incêndio | Equipamentos propostos e ficha | `model/fire_equipment.py` | Ligação futura |
 | §41–42 Colisões | Instalações × estrutura, × instalações, × paredes, com estado e relatório | `model/clashes.py` | «Verificar incompatibilidades» classifica o que ele encontra |
 | §44 Quantidades | Tabelas de águas, esgotos, circuitos; memória descritiva das redes | `model/schedules.py`, `model/networks_report.py` | Idem |
+| §50 Folhas e desenhos | Folhas com vistas, escalas e carimbo; plantas, quadros e esquema unifilar; saída em PDF, DXF, SVG e PNG | `model/sheets.py`, `model/drawings.py`, `ui/pdf.py`, `model/dxf.py`, `model/unifilar.py` | Os desenhos das redes são mais três tipos de vista; não há outro motor de folhas (passo 10) |
 | §8 Equipamentos | O AutoFurnishing põe louças, bancadas e aparelhos já com as ligações | `core/furnish` | É daí que vêm as necessidades |
 
 **Falta de raiz:** o grafo comum das redes, a leitura das necessidades do edifício, as prumadas entre pisos, o
 percurso desde a entrada da água até às louças, zonas técnicas, alternativas, estados por rede, telecomunicações,
-bombagem, reservatórios, solar.
+bombagem, reservatórios, solar. (Feito até à 0.736.)
 
 ## 3. Nomes do pedido e onde ficam no programa
 
@@ -59,13 +60,24 @@ bombagem, reservatórios, solar.
 | `MEPNetworkGraph`, `MEPValidationEngine` (conectividade) | `core/mep/graph.py` | **Testada (0.722)** |
 | `MEPBuildingAnalyzer` | `core/mep/needs.py`, `model/mep.py` | **Testada (0.722)** |
 | `MEPClashIntegration` | `core/mep/crossings.py` sobre `model/clashes.py` | **Testada (0.722)** |
-| `MEPIntentEngine` | `core/mep/context.py` (dados do local — 0.722; perfis de concepção quando houver o que mudem) | Em desenvolvimento |
+| `MEPIntentEngine` | `core/mep/context.py` (dados do local — 0.722; perfis de concepção — 0.729) | **Testada (0.729)**, sem o perfil Sustentabilidade |
+| `MEPAlternativeEngine` | `core/mep/options.py`, `model/mep_options.py`, `ui/mep_options_window.py` | **Testada (0.729)**; só águas e esgotos |
 | `MEPRoutingEngine`, `TechnicalZoneMapper` | `core/mep/routes.py` (o custo de cada metro conforme a zona) | **Testada (0.723)** |
 | `GravityRoutingEngine`, `VerticalShaftOptimizer` | `core/mep/plumbing.py` (coletores e prumadas) | **Testada (0.723)** |
 | `WaterSupplyEngine`, `WastewaterEngine` (geração) | `core/mep/plumbing.py`, `core/mep/entries.py`, `model/mep_water.py` | **Testada (0.723)**; o cálculo num botão é o de baixo |
 | `HydraulicCalculationEngine`, `StormwaterEngine` (num só comando) | `model/mep_size.py` sobre `model/water_calc.py`, `drain_calc.py`, `hot_water.py`, `rain_calc.py`, que já existiam | **Testada (0.724)** |
 | `MEPValidationEngine` (estados) | `core/mep/states.py` | **Testada (0.724)** |
 | `ElectricalLayoutEngine`, `LightingLayoutEngine` | `core/mep/electrical.py`, `model/mep_electric.py` | **Testada (0.725)** |
+| `MEPCenterPanel` | `model/mep_center.py`, `ui/mep_center.py` | **Testada (0.726)** |
+| Atualização parcial (§43; o pedido não lhe dá nome) | `model/mep_update.py`, `model/mep_patch.py`, `ui/mep_watch.py` | **Testada (0.728)** |
+| `WaterStorageEngine` (nome nosso; o pedido §16 chama-lhe assistente) | `core/mep/storage.py`, `core/mep/supply.py`, `model/mep_supply.py` | **Testada (0.730)** |
+| `PumpingEngine` | `core/mep/pumping.py`, `model/mep_supply.py` | **Testada (0.730)** |
+| `SanitaryVentilationEngine` | `core/mep/vents.py`, `core/mep/sewer.py`, `model/mep_sewer.py` | **Testada (0.731)**: verifica tudo, mas só gera a ventilação primária |
+| `TelecomLayoutEngine` (nome nosso; o pedido §34 chama-lhe AutoTelecom) | `core/mep/telecom.py`, `model/mep_telecom.py`, `model/mep_made.py`, `ifc/telecom.py` | **Testada (0.733)**; ver o que falta na §7-J |
+| `HVACLoadEngine`, `HVACLayoutEngine` (nomes nossos; o pedido §35 chama-lhe AutoHVAC) | `core/mep/sky.py`, `core/mep/loads.py`, `core/mep/hvac.py`, `model/mep_loads.py`, `model/mep_hvac.py` | **Testada (0.734)**; ver o que falta na §7-K |
+| `SolarYearEngine`, `SolarLayoutEngine` (nomes nossos; o pedido §37 chama-lhe AutoSolar) | `core/mep/sky.py`, `core/mep/panels.py`, `ifc/solar.py`, `model/mep_solar.py` | **Testada (0.735)**; ver o que falta na §7-L |
+| `GasSizingEngine`, `GasLayoutEngine` (nomes nossos; o pedido chama-lhe AutoGas) | `core/mep/gas.py`, `ifc/gas.py`, `model/mep_gas.py` | **Testada (0.736)**; ver o que falta na §7-M |
+| Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
 
@@ -78,11 +90,29 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 |---|---|---|
 | Abastecimento de água | por indicar · rede pública contínua · rede pública intermitente · reservatório próprio (autotanque, furo) | Diz se é preciso armazenar e bombar |
 | Pressão na entrada (kPa) | por indicar · o valor | É a que o cálculo da água usa; sem ela o cálculo usa 300 kPa **e isso é dito** |
-| Esgotos | por indicar · rede pública · sistema próprio · existente | Diz que falta a solução de tratamento |
+| Esgotos | por indicar · rede pública · sistema próprio · sistema colectivo privado (0.731) · existente | Para onde vão, o que se desenha depois da última caixa e o que falta saber |
+| Distância da última caixa (0.731) | por indicar · 0,5 a 300 m da parede | Sem ela, junto ao limite do lote ou a 1 m da parede |
+| Profundidade da rede (0.731) | por indicar · 0,2 a 8 m abaixo do piso térreo | Diz se os esgotos lá chegam por gravidade. Sem ela a rede fica com verificações pendentes |
+| Cobertura visitável (0.731) | por indicar · sim · não | A altura a que as prumadas abrem. Por indicar, uma cobertura plana conta como terraço |
 | Alimentação eléctrica | por indicar · monofásica · trifásica | Dito em falta |
-| Ocupantes | por indicar · número | Água quente, reservas |
+| Ocupantes | por indicar · número | Água quente, reservatório |
+| Dias de autonomia (0.730) | por indicar · até 60 | Volume do reservatório. Sem ele não há volume |
+| Litros por pessoa e dia (0.730) | por indicar · 20 a 500 | Idem. Sem ele contam 125, **e isso é dito** |
+| Reserva específica, margem para crescer (0.730) | por indicar · litros · % | Somam-se ao volume. A água para incêndio é o técnico de segurança que a diz |
+| Horas para encher (0.730) | por indicar · até 24 | Caudal da rede que enche o reservatório. Sem ele contam 8, ou 2 quando é uma bomba que o enche |
 | Exposição marítima | por indicar · sim · não | Aviso de corrosão |
 | Intensidade da chuva (0.724) | por indicar · 10 a 1000 mm/h, dos 5 minutos mais fortes | Caleiras e tubos de queda. Sem ela vale a da região escolhida no Verificador; sem nenhuma das duas, não se verificam. Só é pedida se houver caleiras |
+| Temperatura exterior de verão (0.734) | por indicar · 15 a 55 °C | Carga de arrefecimento. Sem ela não há carga |
+| Humidade de verão (0.734) | por indicar · 10 a 100 % | Humidade do ar novo. Sem ela não é contada, **e isso é dito** |
+| Temperatura exterior de inverno (0.734) | por indicar · −40 a 24 °C | Carga de aquecimento. Sem ela só há a de arrefecimento |
+| Estores e portadas com sol (0.734) | por indicar (abertos) · abertos · fechados | O factor solar com que as janelas entram na carga |
+| Electricidade por ano (0.735) | por indicar · 50 a 50 000 000 kWh | Quantos painéis são precisos. Sem ela não há número |
+| Sol por ano (0.735) | por indicar · 600 a 2800 kWh/m² no plano horizontal | A produção. Conferido com a latitude |
+| A rede aceita a energia a mais (0.735) | por indicar · sim · não | Só o que se diz do que sobra. Por indicar é dito como em falta |
+| Como chega o gás (0.736) | por indicar · garrafas · depósito no terreno · rede da rua | Sem isto não há rede de gás |
+| Tipo de gás (0.736) | por indicar · butano · propano · natural | O poder calorífico e a densidade. Sem ele não há diâmetros |
+| Pressão do gás (0.736) | por indicar · 10 a 4000 mbar, depois do redutor | A fórmula e os limites. Sem ela não há diâmetros |
+| Lado por onde o gás entra (0.736) | por indicar · cima · baixo · esquerda · direita da planta | Onde ficam as garrafas ou a caixa. Por indicar, o programa escolhe e di-lo |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
 | Lado por onde os esgotos saem (0.723) | por indicar · os mesmos | Onde acabam os coletores |
 
@@ -285,6 +315,630 @@ gerar só tomadas ou só luzes sem tocar nas outras.
 **O estado nunca é «dimensionada».** Diz-se sempre o que falta verificar e que a aprovação cabe ao técnico responsável. Não há
 valor presumido de resistência de terra.
 
+## 7-D. Centro MEP (0.726)
+
+Um painel no fundo da janela, ao lado do Verificador, com tudo o que as instalações são. Abre-se na aba Automação: escolhe-se
+uma automação do grupo AutoMEP e carrega-se em «Abrir o Centro MEP». Não calcula nada de seu e não altera o projecto: lê as
+ligações (`model/mep.py`), os estados (`model/mep_size.py`), os circuitos (`model/mep_electric.py`) e as colisões
+(`model/clashes.py`).
+
+| O que o pedido §53 quer ver | Onde está |
+|---|---|
+| Redes existentes, trajectos gerados, comprimentos | Secção «Redes»: cada rede com o traçado, as ligações, os diâmetros e as peças |
+| Equipamentos ligados e por ligar | O número em cada rede; secção «Por ligar», com o que falta a cada um |
+| Quadros e circuitos | Secção «Quadros e circuitos» |
+| Conflitos | Secção «Conflitos», pelo que cada um pede |
+| Verificações pendentes | Secção própria: dados por indicar, o que o programa não calcula, paredes por comparar |
+| Resultados de cálculo | Linhas de cada rede e de cada circuito; mapas na vista |
+| Custos | Dito como pendente: o projecto não tem preços de tubos, cabos nem equipamentos |
+| Estado de desenvolvimento | Coluna «Estado», nunca «aprovado» |
+
+**Ver por** redes e circuitos, disciplina, tipo de rede, piso, compartimento, circuito, diâmetro, material ou estado. Um
+elemento que serve dois sistemas aparece nos dois.
+
+**Na vista.** Um clique numa linha escolhe os seus elementos; dois cliques levam lá (numa planta, muda de piso se for preciso).
+«Isolar», «Ocultar» e «Transparente» actuam sobre o que está escolhido. Sem nada escolhido, «Transparente» deixa ver as
+instalações através do edifício. «Mostrar tudo» desfaz os três. Fechar o painel também.
+
+**Mapas** (caixa «Na vista»): estado do cálculo, o que está ligado a quê, por ligar, sentido da água, caudais, pressões,
+pendentes, quedas de tensão, cargas, conflitos.
+
+| Mapa | De onde vem | Quando não aparece |
+|---|---|---|
+| Sentido da água, caudais | `water_calc`, `drain_calc` | Rede que não se consegue seguir: é dito quantas |
+| Pressões | `water_calc.pressures` | Sem a pressão à entrada, ou com a rede por dimensionar |
+| Pendentes | `drain_calc` (troços deitados) | Sem esgotos |
+| Quedas de tensão | `mep_electric.report` | Sem a alimentação eléctrica indicada |
+| Cargas | Potências dos circuitos, sem simultaneidade | Sem circuitos |
+| Conflitos | `model/clashes.py` | Nunca diz «sem conflitos» sobre as paredes, que não foram comparadas |
+
+Num mapa que não pode aparecer, o painel diz porquê e a vista fica como estava. Os números escrevem-se só onde cabem. Nos
+cortes e alçados há só as cores: as linhas ver-se-iam através das paredes. Só têm marcas os elementos que a vista mostra.
+
+**Actualizar.** Depois de uma alteração, o painel volta a ler o projecto se a última leitura demorou menos de 1,2 s. Num projecto
+maior, retira o mapa e pede para carregar em «Atualizar».
+
+O comando `doc.mep.overview` dá a mesma lista por texto.
+
+## 7-E. Atualizar só o que mudou (0.728)
+
+`doc.mep.update` («Atualizar instalações», com ensaio). Só olha para o que o programa gerou neste projecto. Nunca corre sozinho: o
+arquitecto manda, pela automação, pelo aviso na vista ou pelo botão do Centro MEP.
+
+**Como sabe o que mudou.** Volta a fazer o plano com o edifício como está e compara-o com o que lá está, unidade a unidade: uma
+prumada, o tubo de um compartimento, o ramal de uma louça, uma tomada, um circuito. O que é igual fica: o mesmo elemento, o mesmo
+diâmetro, o que lá foi escrito. O que já não consta do plano sai; o que falta é feito e ligado ao que ficou.
+
+| Rede | O que é refeito |
+|---|---|
+| Gerada e intacta | Só as unidades que mudaram |
+| Com um tubo mudado ou acrescentado à mão | Só o ramal da louça que saiu do sítio, até ao mesmo tubo e com o diâmetro que tinha |
+| Ramal desenhado pelo arquitecto | Nada, e é dito. Com «Incluir os meus ramais», como a anterior |
+| Trancada | Nada, e é dito |
+
+**Se não couber.** Quando as peças novas não encaixam nas que ficaram, a rede é refeita inteira, como até à 0.727. O ramal de uma louça
+que não caiba fica como estava, e a louça é dita. Tudo num só passo de desfazer.
+
+**Um piso que sobe ou desce** leva os seus tubos e pontos consigo: não contam como mudados à mão. Refazem-se as prumadas e as subidas.
+
+**O pedido §43, ponto por ponto**
+
+| Mudou | O pedido | Onde está |
+|---|---|---|
+| Uma louça | Conector, abastecimento, descarga, pendente | O ramal é refeito com a pendente da geração |
+| | Incompatibilidades, cálculos | «Pré-dimensionar no fim» e «Ver cruzamentos no fim», ligados de origem |
+| | Quantidades | As tabelas lêem o modelo: mudam sozinhas |
+| Uma parede | Equipamentos, tomadas e interruptores | Os pontos do programa vão para a parede nova. As louças e os pontos do arquitecto não andam: são ditos |
+| | Elementos bloqueados | Ficam |
+| A altura de um piso | Prumadas, pendentes, comprimentos, pressões | Prumadas refeitas; o resto no cálculo do fim |
+| Um aparelho eléctrico | Potência, circuito | O circuito fica; o disjuntor e a secção são calculados outra vez se a corrente ou o comprimento mudaram. São ditos |
+| | Orçamento | Pendente: o projecto não tem preços |
+
+**Uma louça fora do sítio** (mais de 1 cm entre a sua ligação e o tubo) conta como por ligar: na conectividade é um erro, a
+rede fica «sem cálculo» com a razão escrita, e o Centro MEP mostra-a. O aviso na vista só olha para as peças que
+acabaram de mudar, e não repete uma peça já dita.
+
+**Dois ambientes no mesmo espaço** (sem parede entre eles) são tratados como um só na electricidade, e são ditos.
+
+**O que fica não mexe no resto** (0.736). Vale para pontos eléctricos, telecomunicações, climatização, energia solar e gás. Uma peça da automação que o arquitecto trancou ou moveu
+conta como uma das que o programa ali poria: toma o lugar mais próximo e as outras não saem do sítio. O lugar de uma peça apagada fica vazio e reservado, para nenhuma outra o tomar. Uma peça que ele próprio desenhou é outra coisa: na iluminação, um ambiente com
+uma luz sua fica como ele o quis. Há uma excepção: uma tomada das que se repartem ao longo das paredes, deslocada para outro ponto da parede, faz repartir as outras a partir dela,
+porque a regra é a distância máxima entre duas. As garrafas de gás apagadas
+voltam, noutro lugar, porque sem elas não há rede. Ensaiado trancando, subindo e apagando cada peça, uma a uma, e gerando outra vez.
+
+## 7-F. Perfis de concepção e alternativas (0.729)
+
+`doc.mep.alternatives` («Comparar alternativas das redes», só leitura) e a escolha «Prioridade» de «Gerar águas e esgotos».
+Aplica-se às águas e aos esgotos; a electricidade não tem alternativas.
+
+**O que pode mudar num traçado.** Só o que muda mesmo as redes, e só o que o programa já sabe fazer:
+
+| Escolha | Valores |
+|---|---|
+| Prumadas | partilhadas por ambientes vizinhos (habitual) · uma por cada coluna de ambientes |
+| Caminho da água | pelos corredores e paredes (habitual) · o mais curto · poucas paredes · longe de quartos e salas |
+| Velocidade para que a água é calculada | 2,0 m/s (a da regra) · 1,5 m/s (menos ruído e menos perda de pressão, tubos mais grossos) |
+
+**Como se compara**
+
+1. Todos os traçados possíveis (até 8) são feitos no papel, a partir de uma só leitura do edifício, e medidos.
+2. **Primeiro as restrições, depois as preferências.** É posto de lado o traçado que deixa por servir uma louça que outro serve,
+   ou que atravessa mais paredes resistentes do que o habitual. Quantos foram, é dito.
+3. Dos que ficam, marcam-se os que nenhum outro bate em tudo (fronteira de Pareto).
+4. Cada prioridade escolhe o traçado que lhe custa menos, em metros de tubo: cada coisa vale tantos metros (tabela abaixo). Em
+   empate, o mais parecido com o habitual.
+5. Os escolhidos são feitos com tubos, calculados e medidos num ensaio que se desfaz. A vista não chega a desenhá-los.
+
+| Metros de tubo que vale | Economia | Equilibrada | Fácil de executar | Fácil de manter | Elevado desempenho |
+|---|---|---|---|---|---|
+| 1 m de tubo | 1 | 1 | 0,4 | 0,2 | 0,2 |
+| Uma curva ou um tê | 0,5 | 0,5 | 1,5 | 1 | 0,5 |
+| Atravessar uma parede | 0,5 | 1 | 3 | 0,5 | 0,2 |
+| Atravessar uma parede resistente | 6 | 8 | 15 | 6 | 6 |
+| Atravessar uma laje | 1 | 1,5 | 3 | 0,5 | 0,2 |
+| 1 m por cima de um quarto ou sala | — | 1 | — | 3 | 2 |
+| Uma prumada dentro de um quarto ou sala | — | 3 | — | 6 | 6 |
+| 1 m entre o aparelho de água quente e a louça mais distante | — | 0,25 | — | — | 2 |
+| Velocidade da água | 2,0 m/s | 2,0 m/s | 2,0 m/s | 2,0 m/s | 1,5 m/s |
+
+São preferências do programa, não preços (A74). «A minha prioridade» junta quatro, de 0 a 10 cada: menos tubo, menos furos, fora
+dos quartos, água quente depressa. Só escolhe entre traçados já estudados, e por isso responde logo.
+
+**O que se mostra de cada uma (§46)**
+
+| O pedido | Onde está |
+|---|---|
+| Modelo tridimensional | Um desenho por alternativa, com os tubos na cor do sistema; rodam todos juntos |
+| Comprimentos, acessórios | Por sistema e por diâmetro; curvas e tês; prumadas |
+| Equipamentos | Os mesmos em todas: é dito |
+| Quantidades | Os comprimentos por diâmetro e as peças. Depois de aplicada, as tabelas do projecto |
+| Custos | **Por avaliar:** o projecto não tem preços de tubos |
+| Espaço ocupado | Metros por cima de quartos e salas; prumadas |
+| Conflitos | Vigas, pilares, tubos dentro da laje, outros tubos; círculo vermelho no desenho. Paredes e lajes atravessadas à parte |
+| Verificações realizadas e pendentes | O estado do cálculo de cada rede, com o que falta indicar |
+| Vantagens e desvantagens | Só onde a diferença entre elas se nota, com o seu número e o da melhor ou pior |
+| Guardar sem modificar o modelo | «Guardar…»: o traçado e os números, com um nome, no edifício do IFC (até 12). Diz se ainda vale ou se o projecto mudou |
+| Aceitar uma rede completa ou componentes | «Aplicar a»: águas e esgotos, só as águas ou só os esgotos |
+
+**Critérios do §45 sem classificação**, por falta de dados, e é dito na janela: custo, consumo energético, durabilidade e
+disponibilidade de materiais. «Complexidade» e «facilidade de execução» são medidas pelos furos e pelas curvas; «facilidade de
+manutenção», pelo tubo fora de quartos e salas. **A simplicidade não substitui a fiscalização nem os ensaios:** é dito junto dessa
+alternativa.
+
+**O que nenhuma prioridade muda:** a pendente, os diâmetros mínimos, os 2,0 m/s de limite, contornar vigas e pilares, e as paredes
+resistentes. Uma rede trancada ou alterada à mão fica como está em todas, e é dito.
+
+**Os lados da entrada e da saída** podem ser ditos na própria comparação, sem mudar o projecto; ficam nele com a alternativa aceite. Sem
+eles, as redes não têm entrada nem colector, e a janela diz que isso falta em todas.
+
+**Aplicar.** Corre «Gerar águas e esgotos» com o traçado escolhido e o cálculo no fim, num só passo de desfazer. A escolha fica nos
+dados do local: «Atualizar instalações» e gerar outra vez respeitam-na. «Nenhuma (traçado habitual)» volta ao de sempre.
+
+**Edifícios simples.** Muitas moradias só têm um traçado possível: é dito, e entre prioridades só mudam os diâmetros.
+
+**Medido** (moradia de dois pisos, 21 louças, três instalações sanitárias afastadas por piso): Economia 217 m de tubo, com 27 m por cima de quartos
+e salas; Fácil de manter 229 m, com 5 m. Elevado desempenho pede 129 kPa em vez de 171, mas a água quente demora 97 s em vez de 68.
+
+## 7-G. Reservatórios e bombas (0.730)
+
+`doc.mep.supply.options` (comparar os esquemas, só leitura), `doc.mep.supply.place` (pôr, com ensaio), `doc.mep.supply.data` (os
+dados de um reservatório ou de uma bomba) e `doc.mep.supply.state` (só leitura). Na aba Automação é uma só automação, «Reservatório e
+bomba». Os valores estão em `docs/VALORES-A-CONFIRMAR.md` §24.
+
+**Nada é posto por ser costume.** O programa sugere um esquema só pelo que foi dito da rede, e di-lo com a razão. Sem isso, não sugere.
+
+| O que foi dito | Sugestão |
+|---|---|
+| Rede contínua, com pressão que chega | Nenhum: não é preciso |
+| Rede contínua, com pressão a menos | Só bomba |
+| Rede com cortes, ou sem rede | Reservatório em baixo e bomba |
+| Por indicar | Sem sugestão; diz o que falta |
+
+**Os esquemas**
+
+| Esquema | O caminho da água |
+|---|---|
+| Reservatório em baixo e bomba | rua → reservatório → bomba → casa |
+| Reservatório elevado | rua → reservatório na cobertura → casa, pela altura |
+| Reservatório elevado e bomba | rua → reservatório na cobertura → bomba → casa |
+| Em baixo, bomba e elevado | rua → reservatório → bomba → reservatório na cobertura → casa |
+| Só bomba | rua → bomba → casa (confirmar com a entidade gestora se o permite) |
+
+O reservatório de baixo fica no exterior, enterrado ou num compartimento técnico, garagem, arrumos ou lavandaria do piso térreo.
+
+**O volume**
+
+> volume = pessoas × litros por pessoa e dia × dias × (1 + margem para crescer) + reserva específica
+
+Com dois reservatórios, o de cima guarda no máximo um dia de consumo e nunca mais de metade: o peso fica no terreno. A partir de
+3000 l há dois compartimentos, para limpar um enquanto o outro serve. As medidas são o espaço a prever, não um produto.
+
+**O peso.** Cada reservatório diz quanto pesa a água, cheio, e quanto carrega por m². Sobre a estrutura do edifício é sempre dito que
+precisa de verificação por um engenheiro de estruturas. O aviso aparece ao pôr, nas Propriedades, no AutoStructure e no modelo de
+cálculo estrutural. O peso próprio do reservatório é do fabricante.
+
+**Onde ficam.** Em baixo: no lado por onde a água entra, encostados à parede com 40 cm para os tubos, sem tapar portas nem janelas, com
+60 cm livres à frente e dentro do lote. Um reservatório enterrado fica tão longe da parede quanto desce. Na cobertura: só numa laje
+plana, a mais de 60 cm da beira, o mais perto possível das paredes e vigas que a suportam. Se não há lugar, não se força: diz-se quanto
+espaço falta e a alternativa.
+
+**As redes.** «Gerar águas e esgotos» lê os reservatórios e as bombas onde estiverem, também os que o arquitecto pôs ou moveu, e faz os
+tubos da rua até eles, de um para o outro e daí para a casa. O enchimento entra por cima do nível da água, para nunca voltar à rede
+pública.
+
+**O cálculo.** Uma rede que sai de um reservatório parte da altura da água quase no fundo; uma que sai de uma bomba, da pressão que a
+bomba tem de dar. O tubo que enche é calculado para encher nas horas indicadas.
+
+| | Reservatório | Bomba |
+|---|---|---|
+| Dados de entrada | Pessoas, dias, litros, reserva, margem | Rede dimensionada; altura de cada equipamento; pressão ou nível à entrada |
+| Método | A fórmula de cima | Altura = (pressão pedida à saída − pressão à entrada) ÷ 9,81 + desnível |
+| Potência | — | Da água = 9,81 × caudal × altura. No veio, a dividir pelo rendimento da curva |
+| Resultados | Litros, compartimentos, medidas, peso, autonomia, caudal de enchimento | Caudal, altura, NPSH disponível; com curva, o ponto de funcionamento e se serve |
+| Unidades | l, m, kN, kN/m² | l/s e m³/h, m, kPa, W, kWh |
+| Limitações | Sem perdas por evaporação nem fugas | Sem contador nem válvulas; NPSH ao nível do mar e a 20 °C |
+| Verificações pendentes | Estrutura, entidade gestora, qualidade da água, limpeza | Curva, circuito, protecção contra falta de água, ruído |
+
+**Sem curva não há escolha.** Uma bomba sem a curva do fabricante só tem a especificação do que lhe é pedido. A potência nominal nunca
+serve para dizer que chega. Com a curva escrita nas Propriedades (caudal em m³/h, altura em m e, se a ficha os der, rendimento e NPSH):
+
+| O que se compara | Se falha |
+|---|---|
+| A altura que dá ao caudal pedido | Não chega |
+| O caudal pedido está na curva | Fora da curva |
+| NPSH disponível, com 0,50 m de folga | A aspiração não chega |
+| Pressão sem consumo, até 600 kPa | Precisa de regulação ou redutor (aviso) |
+
+O que a curva não traz fica dito como por saber.
+
+**Duas bombas** são iguais e trabalham à vez: a segunda serve quando a primeira avaria. Com uma só, é dito que a casa fica sem água.
+
+**Eletricidade.** Uma bomba tem circuito próprio, com a potência indicada ou, sem ela, 1000 W como ponto de partida.
+
+**O que o arquitecto pôs, moveu ou trancou fica** e conta para o esquema. Mudar de esquema só troca o que o programa pôs. «Tirar os
+automáticos» faz o mesmo.
+
+**Regulamento português (DR 23/95).** Pede autorização da entidade gestora para um reservatório predial e deixa-lhe a construção, o
+dimensionamento e a localização (art. 108.º); não dá regra de volume. Os 125 l são o meio dos valores de consumo doméstico que indica
+para as redes públicas (art. 13.º, de 80 a 175 l). Não se conhece regra de Cabo Verde, e nenhuma é assumida.
+
+## 7-H. Ventilação, caixas de visita e saída dos esgotos (0.731)
+
+`doc.mep.sewer.chambers` (pôr as caixas), `doc.mep.sewer.chamber` (os dados de uma) e `doc.mep.sewer.state` (só leitura). As redes fazem-se
+com o comando que já existia, «Gerar águas e esgotos», que passa a pôr as caixas e a subir as prumadas à altura certa. Na aba Automação há
+uma automação nova, «Esgotos até à rua», que corre tudo de seguida. Código: `core/mep/sewer.py` (caixas, alturas, saída), `core/mep/vents.py`
+(ventilação), `model/mep_sewer.py`. Os valores estão em `docs/VALORES-A-CONFIRMAR.md` §25.
+
+**Ligada não é completa.** Uma rede com todas as louças ligadas só passa a «pré-dimensionada» quando também se sabe que as prumadas abrem
+ao ar, que as caixas estão no sítio e para onde vão os esgotos. O que falta é dito pelo nome.
+
+**A altura das prumadas.** Lida na cobertura do modelo, no ponto por onde a prumada passa:
+
+| O que está por cima ou perto | Abre a |
+|---|---|
+| Cobertura inclinada, ou plana onde ninguém vai | 0,50 m acima dela |
+| Cobertura plana (até 6 % de pendente), se não for dito que ninguém lá vai | 2,00 m acima dela |
+| Porta ou janela a menos de 4 m | pelo menos 1,00 m acima da verga |
+| Sem cobertura no modelo | 0,50 m acima do último piso, **e a altura fica por confirmar** |
+
+**As caixas de visita**, na rede enterrada:
+
+- onde o coletor muda de direcção, onde dois se juntam, à saída, e de forma a nunca haver mais de 15 m sem uma;
+- junto ao pé de uma prumada dentro de casa, quando a primeira caixa ficaria a mais de 10 diâmetros. Só onde a tampa se possa abrir;
+- dentro de casa, só em zonas de serviço e de passagem, com tampa vedada. Nunca num quarto, numa sala ou sob uma parede: isso é dito;
+- nunca sob o que está pousado no terreno, nem a bater numa sapata, num pilar ou no poço de um elevador.
+
+| Profundidade | Lado interior mínimo |
+|---|---|
+| Menos de 1,00 m | 0,8 × a profundidade, e nunca menos de 40 cm |
+| De 1,00 a 2,50 m | 1,00 m |
+| 2,50 m ou mais | 1,25 m |
+
+Duas caixas a menos de 80 cm, ou quase encostadas, passam a ser uma, que apanha as duas curvas.
+
+**O traçado conta com elas.** O coletor escolhe entre vários sítios para a última caixa e, no melhor, entre troços mais curtos ou mais
+compridos. O que se compara, em metros de tubo:
+
+> comprimento e curvas (§7-A) + 2 por caixa + 12 por cada metro que uma caixa passe de 1,25 m + 12 por cada caixa sem lugar
+
+**A saída.**
+
+| Destino dos esgotos | Onde fica a última caixa | O que se desenha depois |
+|---|---|---|
+| Rede pública | A 90 cm do limite do lote, se estiver desenhado; senão a 1 m da parede | Ramal de ligação, até ao limite do lote ou 1 m |
+| Sistema colectivo privado, ou rede que já existe no local | Igual | Nada |
+| Sistema próprio, ou por decidir | A 1 m da parede | Nada |
+
+A distância à parede pode ser dita, e manda. Se entre a parede e o limite do lote não couber uma caixa (menos de 1,50 m), é dito.
+
+**Chega por gravidade?** Com a profundidade da rede no ponto de ligação, compara-se com a cota a que os esgotos saem. Se não chegarem, diz-se
+quanto falta e o que estudar: louças mais perto da saída, outro lado, um coletor mais curto, ou uma estação elevatória projectada por um
+técnico. **A pendente nunca é reduzida.** As louças abaixo do nível da rua são assinaladas: esses esgotos têm de ser elevados.
+
+**Sistema próprio.** O programa lista as soluções a estudar e os dados que faltam (infiltração, nível da água no solo, distância a poços,
+pessoas, entidade competente). **Não gera nem dimensiona fossas**, e a rede nunca aparece como pré-dimensionada.
+
+| | Ventilação | Caixas e saída |
+|---|---|---|
+| Dados de entrada | Cobertura, portas e janelas, caudal e altura de cada prumada | Rede enterrada, terreno, lote, profundidade da rede |
+| Método | Alturas de cima; coluna de ventilação pedida acima de 35 m **e** 700 l/min | Regras de cima, medidas nos próprios tubos |
+| Fórmulas | Diâmetro da coluna = 0,3901 × altura^0,187 × diâmetro da prumada | Profundidade = tampa − eixo do tubo mais baixo + 10 cm |
+| Resultados | Altura a que abre cada prumada e a que devia abrir; mm da coluna | Lado e profundidade de cada caixa; metros que faltam à saída |
+| Unidades | m, l/min, mm | m, mm |
+| Limitações | A coluna de ventilação não é desenhada; a pressão do ar nos tubos não é calculada | Sem o solo, sem o nível da água, sem outras redes enterradas |
+| Verificações pendentes | Sifões e bocas de limpeza | Entidade gestora: ponto de ligação, cota e diâmetro |
+
+**Os ramais compridos.** Um ramal de uma só louça pode correr cheio até uma certa distância da ventilação (Anexo XVI, conforme a louça e a
+pendente). Mais longe, passa a ser calculado a meia secção, para o sifão não perder a água.
+
+**O que o arquitecto pôs, mudou ou trancou fica.** Uma caixa sua onde faz falta uma conta como posta. O lado, a profundidade e a tampa
+mudam-se nas Propriedades, que dizem se servem para os tubos que a caixa recebe. Nos esgotos desenhados à mão só se põem caixas com «Incluir os meus tubos»
+ligado.
+
+**Regulamento português (DR 23/95).** Usados: ventilação e altura das prumadas (art. 203.º, 231.º e 233.º), caixas (155.º a 159.º, 236.º,
+246.º a 250.º e 261.º), ramal de ligação (146.º a 152.º), ramais (214.º e 217.º, Anexo XVI) e coluna de ventilação (Anexo XXI). Fora de
+Portugal são valores de partida, e é dito. Não se conhece regra de Cabo Verde, e nenhuma é assumida.
+
+## 7-I. Plantas por rede, esquemas verticais, isometrias e folhas (0.732)
+
+**Módulos.** `core/mep/drawn.py` (o desenho no papel: linhas, sinais, palavras com lugar, legenda) e `core/mep/scheme.py` (a disposição do
+esquema vertical), puros e sem IFC; `model/mep_drawings.py` (a leitura das redes e as plantas), `model/mep_schemes.py` (esquemas e
+isometrias), `model/mep_sheets.py` e `model/mep_sheets_commands.py` (`doc.mep.sheets`, `doc.mep.look`).
+
+**Nada fica guardado além do nome, da escala e do lugar na folha.** Cada desenho é feito do modelo de cada vez que se vê ou se imprime. Se um
+diâmetro muda, a planta, o esquema e a isometria mudam com ele. Com a folha aberta, «Atualizar desenhos» mostra a mudança.
+
+**O que se desenha de cada rede**
+
+| Rede | Planta de cada piso | Esquema vertical | Isometria |
+|---|---|---|---|
+| Água fria, água quente | sim, e da cobertura plana se lá houver reservatório ou tubos | sim | sim |
+| Águas residuais (com a ventilação) | sim, com as caixas de visita no piso mais baixo | sim | sim |
+| Ventilação, à parte | só se for pedida | na das águas residuais | na das águas residuais |
+| Águas pluviais | caleiras e tubos de queda; diz as caleiras sem tubo de queda | não: os tubos de queda não estão ligados a uma rede | não |
+| Tomadas, iluminação, circuitos | sim | o esquema unifilar, que já existia | — |
+
+**De onde vem cada coisa.** Diâmetros, pendentes e caudais são os do cálculo (§7-B); as alturas de abertura ao ar são as da §7-H. O desenho não
+calcula nada. Uma rede sem cálculo é desenhada, e a nota por baixo da legenda diz em que estado está. Todos os desenhos dizem que são uma
+proposta conceptual.
+
+**Entrada de água por confirmar.** Se ninguém disse por onde a água entra, o programa segue a rede a partir de uma ponta livre e escreve
+«Entrada de água, por confirmar».
+
+**Regras do desenho no papel** (valores em VALORES §26)
+
+| | |
+|---|---|
+| Dados de entrada | Redes, diâmetros, pendentes, caudais, aparelhos, prumadas, caixas, compartimentos, escala |
+| Lugar das palavras | O diâmetro vai ao longo do tubo e lê-se de baixo ou da direita. A etiqueta de uma prumada procura lugar livre à volta, primeiro longe dos tubos e das paredes. Duas palavras nunca ficam uma sobre a outra |
+| Sem lugar | A palavra não é escrita e a legenda diz quantas faltam: numa escala maior cabem |
+| Prumadas | Tubos a prumo a menos de 3 cm em planta são a mesma. Têm nome as que atravessam um piso. O nome é o mesmo na planta, no esquema, no estado da saída e na memória («Prumada D1») |
+| Esquema vertical | Os pisos são faixas. Cada ramal tem a sua linha e cada aparelho aparece uma vez, no seu piso. Nenhuma linha fica sobre outra |
+| Isometria | Eixos a 30°; os comprimentos medem-se à escala ao longo dos três eixos; um tubo que passa atrás de outro é interrompido |
+| Unidades | mm (diâmetros), % (pendentes), l/s ou l/min (caudais), m (cotas) |
+| Limitações | O esquema não tem escala. Não há símbolos de válvulas, sifões ou bocas de limpeza, porque não estão no modelo |
+
+**Símbolos.** As linhas e as letras seguem os anexos II e XIII do DR 23/95. Fora de Portugal são um ponto de partida. As cores são do programa.
+
+**Folhas.** Uma folha para as plantas de cada rede e outra para o esquema e a isometria, os quadros de cálculo do que já foi calculado e o
+esquema unifilar. A escala é 1:100, ou a que couber (1:200, 1:500), e o papel é o mais pequeno que serve, de A3 a A0. O que já está numa
+folha não volta a ser posto noutra. O que deixou de existir sai, e a folha vazia também. Uma folha que o arquitecto mudou de nome, ou a que
+juntou alguma coisa, não é refeita.
+
+**Aspeto.** Tinta (cores ou só preto) e espessura das linhas, para todas. De cada rede, a cor, o tipo de linha e as letras das prumadas. Fica
+no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as mesmas letras.
+
+**Corrigido pelo caminho** (vale para todo o programa)
+
+- A água quente já não deixa uma ponta tapada junto ao aparelho que a produz.
+- O tubo de entrada de um prédio, por baixo do terreno, ficava registado no piso de cima. As redes que já existem ficam certas ao serem
+  geradas ou actualizadas.
+- Um quadro mais alto do que a folha continua em colunas ao lado, em vez de sair do papel.
+- O esquema unifilar de muitos quadros põe-nos lado a lado.
+- No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
+
+**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 as de climatização na 0.734 e as de energia solar na 0.735, as do gás na 0.736; depende de
+preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
+circuitos já existiam (§2) e continuam onde estavam.
+
+## 7-J. Telecomunicações (0.733)
+
+**O que faz.** «Gerar telecomunicações» põe em todos os pisos, num só passo de desfazer: tomadas de dados e de televisão, pontos de
+acesso Wi-Fi no tecto, intercomunicadores, a botoneira do lado de fora da porta da rua, e os bastidores. Cada ponto fica ligado
+ao bastidor da sua habitação. É uma estrela, sem pontos em série.
+
+**Regras** (`core/mep/telecom.py`, sem projecto nem interface; os valores estão em `VALORES-A-CONFIRMAR.md` §27)
+
+- **Tomadas de dados:** uma sobre cada secretária e atrás de cada televisão. Conforme a escolha, mais uma em cada quarto, sala, gabinete,
+  sala de aula ou loja, e ainda outra para o futuro. Ficam ao lado da tomada eléctrica, com 5 cm livres entre as caixas.
+- **Televisão:** ao lado da tomada de dados. Sem televisão no modelo, uma por sala.
+- **Wi-Fi:** um ponto por habitação e por piso, ao centro da área, de preferência no corredor ou na sala; nunca numa instalação sanitária,
+  num arrumo ou numa garagem. Afasta-se das luzes. **Não é um cálculo de cobertura**, e isso é dito no resultado, no estado e no desenho.
+- **Intercomunicadores:** junto ao puxador da porta por onde se entra em cada habitação. A botoneira fica na face de fora da parede. Num prédio
+  com várias habitações só há uma, na porta das partes comuns.
+- **Bastidor:** no ambiente do quadro eléctrico e perto dele, com 30 cm livres. Sem quadro, junto à entrada. Num prédio há mais um nas partes
+  comuns, a que os outros ligam; prefere um ambiente técnico.
+- **Tubos**, só quando pedidos: do bastidor a cada ponto, abaixo dos tubos eléctricos, em leque e a alturas diferentes, para não se
+  cruzarem. O da botoneira sobe por dentro da parede.
+
+**No projecto** (`model/mep_telecom.py`, `ifc/telecom.py`). Cada bastidor é um `IfcDistributionSystem` do tipo DATA com os seus pontos; o
+bastidor de cada ponto fica guardado nele. As tomadas são `IfcOutlet` (DATAOUTLET, AUDIOVISUALOUTLET), os outros são
+`IfcCommunicationsAppliance`. As tomadas de dados que já existem são aproveitadas e ligadas.
+
+**O que é comum aos sistemas do passo 11** (`model/mep_made.py`). Saber o que a automação fez, o que o arquitecto moveu, trancou ou apagou;
+repetir sem duplicar; tirar. Cada sistema só diz o que quer pôr e onde. «Trancar» e «Destrancar pontos e equipamentos» servem para a
+electricidade e para estes; «Tirar outras instalações automáticas» tira-os.
+
+**Com a electricidade.** As telecomunicações seguem os pontos eléctricos, e a electricidade não se desvia do que vai ser refeito a seguir.
+Um bastidor sem tomada ao pé recebe uma quando a electricidade for gerada ou actualizada. «Atualizar instalações» trata das duas até nada
+mudar, no máximo três voltas. Se gerar a electricidade outra vez, as telecomunicações acompanham no mesmo passo.
+
+**«Estado das telecomunicações»** diz, por bastidor, os pontos e o cabo mais comprido; pontos sem bastidor; cabos com mais de 90 m; pontos
+fora de um ambiente, em zona de água, atrás de móveis ou colados a caixas eléctricas; bastidores sem tomada; ambientes sem tomada de dados.
+No fim diz o que o programa **não** verifica: a entrada do operador, a cobertura Wi-Fi, as regras do país e os ensaios. O estado nunca passa de
+«verificações pendentes».
+
+**Também em:** Centro MEP (cada bastidor com os seus pontos), «Folhas das redes» (planta de telecomunicações por piso, com símbolos e
+legenda), «Aspeto das redes no papel», Navegador, quantidades.
+
+**Medido.** Prédio de ensaio de dois pisos e quatro habitações: 26 elementos em 1,3 s, 3 s com os tubos; nenhum cruzamento entre tubos num
+piso com duas habitações. Casa de teste do dono: 0,9 s.
+
+**Por fazer deste ponto do pedido (§34).** Controlo de acessos, caixas de passagem, calhas técnicas, fibra desenhada até à rua, câmaras e
+outros equipamentos: não são gerados.
+
+## 7-K. Climatização e extração (0.734)
+
+**O que faz.** «Calcular cargas térmicas» diz quanto frio e quanto calor pede cada ambiente de permanência. «Gerar climatização e
+extração» põe em cada um uma unidade de parede com a classe de potência que essa carga pede, a sua unidade exterior e, nas instalações
+sanitárias sem janela, uma boca de extração. Tudo num passo de desfazer, com os circuitos eléctricos das unidades.
+
+**Nunca só pela área** (pedido §35). A carga vem do que cada ambiente é. Sem os dados do local ou o U de um elemento, não há carga: a unidade
+é posta com a «potência por calcular», e o resultado diz o que falta.
+
+**Dados de entrada**
+
+- Do local, em «Configurar instalações»: temperatura exterior de verão e de inverno, humidade de verão, estores com sol. Da localização do
+  terreno: a latitude. Nenhum é presumido.
+- Do modelo: janelas (área, U, factor solar, orientação, palas e corpos do próprio edifício, estores), fachadas de vidro, paredes,
+  cobertura e pavimento com o seu U, o que está do outro lado de cada parede (exterior, espaço não aquecido, outro ambiente), as camas, o uso.
+
+**Método** (`core/mep/loads.py`, `core/mep/sky.py`; regime permanente, hora a hora das 7 às 19 h do dia 21 dos três meses mais quentes)
+
+| Parcela | Fórmula |
+|---|---|
+| Sol pelos vidros | A · fracção de vidro · g · (directa · F + difusa) |
+| Calor pelos vidros | A · Uw · (Te − Ti) |
+| Paredes, cobertura | A · U · (Te − Ti + α · I / he) |
+| Espaço não aquecido | A · U · b · (Te − Ti) |
+| Pessoas | n · (sensível + latente) |
+| Luzes, aparelhos | W/m² · área, pelo uso |
+| Ar novo | 0,34 · V · (Te − Ti), mais 1,2 · 2501 · V / 3,6 · (we − wi) quando a humidade é conhecida |
+| Aquecimento | (Σ A · U + 0,34 · V) · (20 − Te), sem descontar o sol nem as pessoas |
+
+O sol é o de céu limpo do modelo da ASHRAE (coeficientes A, B e C do dia 21 de cada mês). Fica a pior hora de cada ambiente. **Limitações:** não
+conta a inércia, as pontes térmicas nem os edifícios vizinhos. **Unidades:** W, e kW no resultado, arredondados por cima aos 50 W.
+
+**Regras dos lugares** (`core/mep/hvac.py`)
+
+- **Classe:** 2,0 · 2,5 · 3,5 · 5,0 · 7,1 kW, pela maior das duas cargas. Acima de 7,1 kW, duas ou três unidades iguais; mais do que isso pede um sistema
+  central, e é dito. São classes correntes do mercado, não um produto.
+- **Unidade interior:** a 2,10 m, fora de janelas, portas, roupeiros e do que estiver pendurado, longe da cama, com ar livre pela frente e, sempre que
+  se possa, numa parede exterior, por causa dos condensados.
+- **Unidade exterior:** «O programa escolhe» prefere a cobertura plana, se não for terraço e os tubos não passarem de 15 m; senão, o chão, a
+  60 cm de portas e janelas, dentro do lote e fora da fachada da entrada. As de um mesmo ambiente ficam juntas, sempre que caibam.
+- **Extração:** no tecto, sobre a banheira ou o duche, ou no canto mais longe da porta. Caudal para 4 renovações por hora, no mínimo 45 m³/h. Sem tecto
+  falso fica pendurada sob a laje, sem entrar nela, e é dito que a conduta precisa de um tecto falso.
+
+**No projecto** (`model/mep_hvac.py`). `IfcUnitaryEquipment` e `IfcAirTerminal`. Cada elemento guarda a potência, as duas cargas e o seu par. O que
+o arquitecto já tem num ambiente (unidade, difusor) conta, e esse ambiente não recebe outra. Mover, trancar, apagar e repetir são iguais às
+telecomunicações (`model/mep_made.py`). Trancar uma unidade guarda também o seu par.
+
+**Com a electricidade.** O par tem um só circuito, na unidade interior, com 0,40 W eléctricos por cada W de frio até haver produto. Se a electricidade
+automática existir, refaz-se no mesmo passo.
+
+**«Estado da climatização»** diz cada unidade com a potência face ao que hoje é pedido, e as que estão aquém, sem par, sem circuito, longe de mais
+ou numa parede interior; ambientes sem unidade; instalações sanitárias sem janela nem extração. **Não verifica**, e di-lo: o equipamento, os
+tubos de cobre, os condensados, o ar novo, as condutas e o ventilador, o ruído e os apoios. O estado nunca passa de «verificações pendentes».
+
+**Também em:** Centro MEP, «Atualizar instalações» (se a carga mudar, a classe muda), «Folhas das redes» (planta por piso e da cobertura, com as
+cargas de cada ambiente), «Aspeto das redes no papel», «Tirar outras instalações automáticas».
+
+**Medido.** Dois pisos, quatro habitações: cargas em 0,5 s, 20 elementos em 0,2 s, 2,7 s com os circuitos. Casa de teste do dono: 2,1 s.
+
+**Por fazer deste ponto do pedido.** Tubos de refrigerante e condensados desenhados pela automação (há a ferramenta de desenho à mão), condutas,
+grelhas de insuflação, tratamento de ar, sistemas centrais; escrever nas Propriedades a potência de uma unidade posta à mão; ligação a
+um motor de análise energética.
+
+## 7-L. Energia solar (0.735)
+
+**O que faz.** «Gerar energia solar» põe nas coberturas painéis fotovoltaicos, colectores para água quente ou os dois; e, numa parede
+perto do quadro, o inversor e, se for pedida, uma bateria. Tudo num passo de desfazer.
+
+**Nunca só pela área** (pedido §37). O número de painéis vem da electricidade que o edifício gasta num ano; o de colectores, da água quente
+que o projecto pede. A cobertura só diz se cabem todos. Sem os dados, o programa não põe nenhum e diz o que falta; ou então o arquitecto escreve quantos quer.
+
+**Dados de entrada**
+
+- Do local: a latitude (localização do terreno) e o sol que recebe num ano no plano horizontal, em kWh/m² (um atlas solar di-lo). Um valor impossível
+  a essa latitude é recusado, com aviso.
+- Do edifício, em «Configurar instalações»: a electricidade de um ano, e se a rede aceita a energia a mais.
+- Do fabricante: a potência de cada painel, em W. O tamanho é 1,13 × 1,76 m enquanto ninguém disser outro.
+- Do modelo: os planos das coberturas (inclinação, orientação, contorno), o que está em cima deles e o que lhes faz sombra. Os vizinhos contam se
+  estiverem desenhados, nem que seja como volume de esboço.
+
+**Método** (`core/mep/sky.py`, classe `Year`; Duffie e Beckman, *Solar Engineering of Thermal Processes*)
+
+| Passo | Fórmula |
+|---|---|
+| Sol fora da atmosfera | H₀ do dia médio de cada mês, pela latitude e declinação |
+| Limpidez do ar | Kt = sol do ano indicado / soma de H₀ no ano; a mesma em todos os meses |
+| Luz difusa | correlação de Erbs: Kd em função de Kt |
+| Hora a hora | repartição de Collares-Pereira e Rabl (global) e de Liu e Jordan (difusa) |
+| No plano do painel | I = Ib · Rb · s + Id · (1 + cos β)/2 + 0,20 · I · (1 − cos β)/2, com s = 0 quando o sol directo está tapado |
+| Painel | E = P/1000 · H · 0,75 |
+| Colector | E = A · H · 0,40; pede-se-lhes 70 % da água quente do ano |
+
+**Conferido:** Lisboa, com 1750 kWh/m² no plano, dá cerca de 2010 a 35° virado a sul; a melhor inclinação na Praia sai 15°. São os
+valores correntes dos atlas. **Limitações:** a limpidez é igual todo o ano, por isso o programa não diz valores por mês; o balanço é de um ano
+inteiro e não de cada hora; o efeito da temperatura está nos 75 %. A sombra tapa o painel todo ou nada, vista do seu meio. **Unidades:** kWh por
+ano, W e kW, arredondados.
+
+**Regras dos lugares** (`core/mep/panels.py`)
+
+- **Cobertura inclinada:** deitados sobre a água, em filas, ao alto ou ao baixo conforme caibam mais. 30 cm do bordo, dos rincões e da cumeeira.
+- **Cobertura plana:** com a inclinação que dá mais nesse local (10° a 35°), virados ao equador tanto quanto as direcções do edifício deixem.
+  80 cm do bordo. Filas afastadas para que nenhuma faça sombra à outra das 10 às 14 h do dia mais curto, com 50 cm livres no mínimo.
+- 30 cm do que estiver em cima da cobertura. Uma guarda ou platibanda a toda a volta não tapa o meio.
+- Primeiro os planos que dão mais. Os que dão menos de 80 % do melhor ficam para o fim, e é dito. Os lugares que perdem mais de 20 % do sol directo não
+  são usados. Os colectores escolhem antes dos painéis.
+- **O que fica** (0.736): um painel trancado, movido ou posto à mão que esteja num lugar das filas conta como parte delas, e os outros não saem do sítio. Fora das filas, elas
+  continuam a partir dele, à mesma distância que entre si. Virado para outro lado, é tratado como o que está na cobertura (30 cm).
+- Uma cobertura plana que seja terraço fica de fora. Uma cobertura orgânica também.
+
+**No projecto** (`ifc/solar.py`, `model/mep_solar.py`). `IfcSolarDevice` (SOLARPANEL, SOLARCOLLECTOR), `IfcTransformer` (INVERTER) e
+`IfcElectricFlowStorageDevice` (BATTERY), num sistema POWERGENERATION. Mover, trancar, apagar e repetir são iguais aos outros sistemas. Os painéis que o
+arquitecto põe ou move contam para o total. Se faltar um dado para saber quantos são precisos, os que lá estão ficam.
+
+**Para a estrutura** (pedido §37). O resultado diz o peso em cada cobertura: 12 a 20 kg por m² de painel, sem lastro. O programa **não** soma esse
+peso ao cálculo estrutural nem avalia o vento ou a fixação: é dito em cada resultado.
+
+**«Estado da energia solar»** diz os painéis de cada cobertura e o que se espera que dêem face ao consumo; os que têm sombra ou não estão
+sobre nenhuma cobertura; a falta de inversor. **Não verifica**, e di-lo: fiadas e inversor, protecções, terra e cabos, licença da rede, estrutura,
+fixação e impermeabilização, acesso; dos colectores, o depósito, a bomba e os tubos. O estado nunca passa de «verificações pendentes».
+
+**Também em:** Centro MEP (cada painel com a parte do sol directo que recebe), «Atualizar instalações», «Folhas das redes» (planta de todas as
+coberturas e a do piso do inversor), «Aspeto das redes no papel», «Tirar outras instalações automáticas», «Trancar».
+
+**Medido.** Dois pisos, quatro habitações: 27 painéis em 1,0 s; repetir sem mudanças, 0,6 s. Casa de teste do dono: 1,4 s na conta; 3,4 s com o desenho na janela.
+
+**Por fazer deste ponto do pedido.** Cabos e tubos desenhados, quadro e protecções próprios, estrutura de suporte dimensionada, balanço hora a hora com a
+bateria, depósito solar, ligação ao AutoStructure.
+
+## 7-M. Gás (0.736)
+
+O pedido só dá o nome («AutoGas — Redes de gás», §3 e §57, fase 6). As regras abaixo são a proposta do programa.
+
+**O que faz.** «Gerar rede de gás» lê as placas e os esquentadores a gás que estão no projecto e faz, num passo de desfazer: as garrafas, ou a
+caixa de corte quando o gás vem de um depósito ou da rua, no exterior e encostadas à parede; os tubos de cobre; uma torneira em cada aparelho;
+um contador por fogo, quando há vários; e os diâmetros.
+
+**Nada disto é um projecto de gás.** O projecto, o ensaio de estanquidade e a aprovação são de técnico e entidade habilitados. É dito em cada resultado. O estado nunca passa de
+«verificações pendentes».
+
+**Dados de entrada**
+
+- Do local, em «Configurar instalações» ou no próprio comando: como chega o gás (garrafas, depósito, rede da rua), o tipo (butano, propano, natural), a pressão depois
+  do redutor (mbar) e o lado por onde entra.
+- Do fabricante: a potência da placa e a do esquentador, em kW.
+- Do modelo: os aparelhos com ligação de gás e os seus ambientes; paredes, portas, janelas, pilares, vigas, escadas e elevadores; os tubos das outras redes.
+
+Sem saber como chega o gás não faz nada. Sem o resto desenha os tubos, **não os dimensiona** e diz o que falta. Um tipo de gás que não existe na forma escolhida (natural em garrafas) conta como em falta.
+
+**Método** (`core/mep/gas.py`; Luís Mesquita, *Redes de Gás*, cap. 5, Instituto Politécnico de Bragança, 2005,
+<https://pages.unipb.pt/~lmesquita/nova/redesdegas/Cap5.PDF>)
+
+| Passo | Fórmula |
+|---|---|
+| Caudal | Q (m³/h) = potência / poder calorífico inferior; todos os aparelhos ao mesmo tempo |
+| Perda, abaixo de 50 mbar | Δp (mbar) = 23200 · dc · L · Q^1,82 / D^4,82 (Renouard) |
+| Perda, de 50 mbar para cima | (P₁ + 1,01325)² − (P₂ + 1,01325)² = 48,6 · dc · L · Q^1,82 / D^4,82, em bar |
+| Curvas e tês | L = 1,2 × o comprimento desenhado |
+| Subir ou descer | 0,1293 · (dr − 1) · h mbar: butano e propano perdem a subir, o natural ganha |
+| Velocidade | v = 354 · Q / (D² · P absoluta) |
+| Diâmetro | o menor da série de cobre (Ø15 a Ø54) que cumpre a perda e a velocidade; nenhum tubo é mais fino do que os que alimenta |
+
+Limites: 1,5 mbar e 10 m/s em baixa pressão; 30 mbar e 15 m/s em média. **Unidades:** mbar, m³/h, m/s, kW, mm. **Limitações:** não aplica
+simultaneidade, o que dá tubos por excesso; não conta o que o contador e as torneiras perdem; em média pressão o redutor de cada fogo não é
+posto, e é dito.
+
+**Regras dos lugares**
+
+- **Garrafas e caixa de corte:** no piso da rua, dentro do lote, sem nada à frente e a 1 m ou mais de portas e janelas, contando os aros. A distância manda sobre o comprimento
+  do tubo: se num lado não há 1 m, vai para outro. Se não houver em nenhum, fica no melhor sítio e é dito.
+- **Tubos:** à vista, a 4 cm das paredes, por cima das portas (2,30 m; 2,22 m dentro de cada fogo). Atravessam paredes a direito e nunca correm por dentro delas, nem
+  pelo meio dos ambientes. Não passam por garagens, casas do lixo, caixas de elevador nem por outro fogo.
+- **Descida:** ao lado do aparelho, com a torneira entre 1,00 e 1,40 m do chão.
+- **Vários fogos:** o contador fica nas partes comuns, à porta de cada um. Há uma só coluna para os pisos.
+- **Um aparelho numa ilha** fica sem tubo, e é dito: levá-lo pelo pavimento é decisão do projectista. O mesmo para um piso enterrado com um gás mais pesado do que o ar.
+
+**No projecto** (`ifc/gas.py`, `model/mep_gas.py`). `IfcTank` (garrafas), `IfcValve` (caixa de corte e GASCOCK), `IfcFlowMeter` (GASMETER) e os tubos do
+programa, num sistema GAS. Os tubos são feitos pelos mesmos serviços das redes de água. Mover, trancar, apagar e repetir são iguais aos outros sistemas; uma rede trancada, ou com
+um tubo do arquitecto, fica inteira e a parte nova sai dela.
+
+**«Estado da rede de gás»** diz a que aparelhos chega o gás, quanto perde cada um e o que não está bem: por ligar; ligado a um tubo que não vem de lado nenhum; abaixo do solo;
+esquentador num quarto ou numa instalação sanitária; ambiente sem janela nem porta para o exterior; sem torneira à mão; tubo onde não deve passar; garrafas perto de
+um vão; potência a menos para os litros do esquentador; perda ou velocidade a mais. **Não verifica**, e di-lo: licença, ensaio, aberturas de ventilação, saída de fumos, redutor, distância
+à electricidade, ligação à terra, protecção nas travessias.
+
+**Também em:** Centro MEP, «Atualizar instalações», «Folhas das redes» (planta por piso, esquema e isometria), «Aspeto das redes no papel», «Tirar outras instalações automáticas»,
+«Trancar as redes selecionadas» (tubos) e «Trancar pontos e equipamentos» (garrafas, contadores, torneiras).
+
+**Medido.** Uma habitação: 1 s. Dois pisos com quatro habitações e oito aparelhos: 122 elementos em 3 a 4 s; perda máxima abaixo de 1,5 mbar, conferida por contas à mão.
+Casa de teste do dono: cerca de 3 s na janela, 25 elementos, perda máxima de 0,91 mbar; as garrafas vão para o lado esquerdo, porque em baixo não há 1 m livre de portas e janelas.
+
+**Por fazer deste ponto.** Aberturas de ventilação e chaminés como elementos; redutores; simultaneidade nos prédios; depósito enterrado e o seu afastamento; tubo pelo pavimento.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -300,9 +954,26 @@ valor presumido de resistência de terra.
 | Estado das redes | `doc.mep.state` (só leitura) | **Testada (0.724)** |
 | Gerar eletricidade e luz (todos os pisos) | `doc.mep.electric.generate` (com ensaio) | **Testada (0.725)** |
 | Estado da eletricidade | `doc.mep.electric.state` (só leitura) | **Testada (0.725)** |
-| Trancar · Destrancar pontos elétricos | `doc.mep.electric.lock` | **Testada (0.725)** |
+| Trancar · Destrancar pontos e equipamentos (até à 0.732, «pontos elétricos») | `doc.mep.electric.lock` | **Testada (0.725, 0.733)** |
 | Tirar a eletricidade automática | `doc.mep.electric.clear` | **Testada (0.725)** |
-| Os outros comandos do pedido §4 | — | Passos 5 em diante |
+| Botão «Abrir o Centro MEP» (com qualquer automação do grupo) | painel; `doc.mep.overview` (só leitura) | **Testada (0.726)** |
+| Atualizar instalações (0.728) | `doc.mep.update` (com ensaio), `doc.mep.size`, `doc.mep.clashes`; também no aviso da vista e no Centro MEP | **Testada (0.728)** |
+| Comparar alternativas das redes (0.729) | `doc.mep.alternatives` (só leitura), com janela própria; `.keep` e `.forget`; «Prioridade» em «Gerar águas e esgotos» | **Testada (0.729)** |
+| Reservatório e bomba (0.730) | `doc.mep.supply.options` ou `doc.mep.supply.place` seguido de `doc.mep.water.generate`, `doc.mep.size` e `doc.mep.supply.state` (com ensaio); `doc.mep.supply.data` nas Propriedades | **Testada (0.730)** |
+| Esgotos até à rua (0.731) | `doc.mep.configure`, `doc.mep.water.generate`, `doc.mep.sewer.chambers` (só com «Incluir os meus tubos»), `doc.mep.size` e `doc.mep.sewer.state` (com ensaio); `doc.mep.sewer.chamber` nas Propriedades | **Testada (0.731)** |
+| Folhas das redes (0.732) | `doc.mep.sheets` (com ensaio) | **Testada (0.732)** |
+| Aspeto das redes no papel (0.732) | `doc.mep.look` (com ensaio) | **Testada (0.732)** |
+| Gerar telecomunicações (0.733) | `doc.mep.telecom.generate` (com ensaio) | **Testada (0.733)** |
+| Estado das telecomunicações (0.733) | `doc.mep.telecom.state` (só leitura) | **Testada (0.733)** |
+| Tirar outras instalações automáticas (0.733) | `doc.mep.made.clear` | **Testada (0.733)** |
+| Calcular cargas térmicas (0.734) | `doc.mep.hvac.loads` (só leitura) | **Testada (0.734)** |
+| Gerar climatização e extração (0.734) | `doc.mep.hvac.generate` (com ensaio) | **Testada (0.734)** |
+| Estado da climatização (0.734) | `doc.mep.hvac.state` (só leitura) | **Testada (0.734)** |
+| Gerar energia solar (0.735) | `doc.mep.solar.generate` (com ensaio) | **Testada (0.735)** |
+| Estado da energia solar (0.735) | `doc.mep.solar.state` (só leitura) | **Testada (0.735)** |
+| Gerar rede de gás (0.736) | `doc.mep.gas.generate` (com ensaio) | **Testada (0.736)** |
+| Estado da rede de gás (0.736) | `doc.mep.gas.state` (só leitura) | **Testada (0.736)** |
+| O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
 
@@ -312,32 +983,49 @@ valor presumido de resistência de terra.
 | ~~2~~ | 0.723 (feito) | Prumadas partilhadas entre pisos e geração das redes de água e esgotos do edifício inteiro, da entrada às louças e das louças à descarga; pendentes; regenerar, trancar, tirar | §11–14, §19, §20, §49 |
 | ~~3~~ | 0.724 (feito) | Pré-dimensionar tudo num botão (água, água quente, esgotos, pluviais) com os dados em falta ditos; estados por rede | §15, §18, §23, §52 |
 | ~~4~~ | 0.725 (feito) | Tomadas pelo mobiliário, interruptores pela porta, luzes; circuitos por utilização; todos os pisos | §25–28, §32 |
-| 5 | 0.726 | Painel «Centro MEP»: redes, por ligar, conflitos, estado, ver por sistema e por piso | §53 |
-| 6 | — | Actualizar só o que mudou quando uma louça ou uma parede muda | §43 |
-| 7 | — | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos; custo só com preços do projecto) | §5, §45, §46 |
-| 8 | — | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
-| 9 | — | Ventilação sanitária, caixas de visita, colector até à rua | §21, §22 |
-| 10 | — | Plantas por rede, esquemas verticais e isometrias em folhas | §50 |
-| 11 | — | Telecomunicações, climatização, solar, gás | §34–37 |
+| ~~5~~ | 0.726 (feito) | Painel «Centro MEP»: redes, circuitos, por ligar, conflitos, pendentes; isolar, ocultar, transparente; mapas dos resultados | §53 |
+| ~~6~~ | 0.728 (feito) | Actualizar só o que mudou quando uma louça, uma parede, um piso ou um aparelho muda | §43 |
+| ~~7~~ | 0.729 (feito) | Perfis de concepção e alternativas comparadas (comprimentos, acessórios, conflitos, pressão, espera); custo por avaliar enquanto o projecto não tiver preços; Sustentabilidade com os passos 8 e 11 | §5, §45, §46 |
+| ~~8~~ | 0.730 (feito) | Reservatórios e autonomia; bombagem (requisitos; escolha só com curvas do fabricante) | §16, §17 |
+| ~~9~~ | 0.731 (feito) | Ventilação sanitária, caixas de visita, colector até à rua; coluna de ventilação verificada mas não desenhada | §21, §22 |
+| ~~10~~ | 0.732 (feito) | Plantas por rede, esquemas verticais e isometrias em folhas; cor, linha e letras de cada rede. Ficam por fazer os cortes técnicos, os pormenores e o orçamento | §50 |
+| 11a | 0.733 (feito) | Telecomunicações: dados, televisão, Wi-Fi, intercomunicadores, bastidores; planta própria | §34 |
+| 11b | 0.734 (feito) | Climatização: cargas térmicas, unidades interiores e exteriores, extração; plantas próprias. Sem tubos nem condutas | §35 |
+| 11c | 0.735 (feito) | Energia solar: painéis e colectores pelo consumo, sombra e produção do ano, inversor e bateria; plantas próprias. Sem cabos nem protecções | §37 |
+| 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
 
-## 10. Limitações conhecidas (0.725)
+### 9-A. O que o pedido tem e o programa ainda não faz
+
+Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
+
+| Falta | Pedido | O que já há |
+|---|---|---|
+| Gerar as redes pluviais: caleiras e tubos de queda | §4, §23 | São verificados e dimensionados; quem os põe é o arquitecto |
+| Medições e orçamento das redes | §4, §46, §50 | Comprimentos, acessórios e peças no Centro MEP e nas comparações; o projecto não tem preços |
+| Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
+| Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
+| Tubos de refrigerante, condutas, cabos dos painéis | §35, §37 | São ditos como pendentes |
+| Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
+| Sistemas inteligentes e outras | §57, fase 6 | Nada |
+
+## 10. Limitações conhecidas (0.736)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
 - O pré-dimensionamento usa os números do regulamento português (DR 23/95), em qualquer país: isso é dito quando o país do
   projeto não é Portugal. Não há outro regulamento carregado.
 - O cálculo da pressão não conta o contador, as válvulas nem o que se perde dentro do aparelho de água quente, e não faz
-  redes em anel. Não escolhe bombas nem redutores de pressão: diz que são precisos (passo 8).
+  redes em anel. Não escolhe redutores de pressão: diz que são precisos.
 - A maior medida de água é Ø63. Num prédio que peça mais, a rede aparece com troços acima de 2,0 m/s.
 - Um tubo que engrossa pode passar a tocar noutro ao lado: o resultado manda correr outra vez «Verificar
   incompatibilidades». No prédio de ensaio aconteceu num ponto, com pressão a menos e tubos de Ø63.
 - As caleiras são verificadas, não mudadas: a sua medida e os tubos de queda são do arquitecto.
 - Só as louças que estão num ambiente entram na rede; as outras são ditas.
-- Fica uma ponta tapada por fazer junto ao aparelho que produz a água quente, e a do topo de cada prumada (ventilação).
+- O topo de cada prumada de esgoto é a ventilação e fica aberto. (A ponta tapada que ficava junto ao aparelho que produz a água quente
+  acabou na 0.732; nas redes já feitas desaparece ao gerar ou actualizar.)
 - As sapatas isoladas são contornadas pelos coletores; as contínuas (vigas de fundação) não: «Verificar
   incompatibilidades» diz a passagem.
-- Sem caixas de visita, sem coletor até à rua, sem ventilação secundária (passo 9); sem retorno de água quente, sem
-  válvulas de seccionamento.
+- Sem retorno de água quente, sem válvulas de seccionamento.
 - Uma rede trancada, ou um tubo do arquitecto, a outra altura que não a corrente não recebe a parte nova: é dito, e ficam
   duas redes.
 - Fazer os tubos leva cerca de 0,4 s por louça (uma moradia, 2 a 5 s; 85 louças em quatro pisos, 35 s). O traçado leva
@@ -352,12 +1040,72 @@ valor presumido de resistência de terra.
 - O ângulo de abertura da porta conta como 90°; portas de correr não tapam a parede ao lado.
 - Os tubos, quando pedidos, vão a direito entre os pontos. Demoram cerca de 1 min num prédio de 20 habitações; sem eles, a
   geração leva menos de 1 s numa casa e cerca de 8 s nesse prédio.
-- Telecomunicações: só as tomadas de dados junto à secretária e à televisão, sem rede (passo 11). Exterior, emergência e
-  comandos por presença, regulação ou horário: não gerados; se lá estiverem, contam.
+- Exterior, emergência e comandos por presença, regulação ou horário: não gerados; se lá estiverem, contam.
+- **Telecomunicações:** as quantidades, as alturas e os afastamentos são regras do programa. Nenhum regulamento de infraestruturas de
+  telecomunicações está carregado. O comprimento dos cabos é estimado em linhas paralelas às paredes.
+- Os tubos de telecomunicações vão a direito do bastidor ao ponto. Num edifício grande podem cruzar-se com outras instalações:
+  «Verificar incompatibilidades» diz onde. O tamanho do bastidor não é calculado: acima de 24 pontos, é dito.
+- Um ambiente chamado só «Ambiente» não tem uso conhecido: recebe tomadas de dados só onde há secretária ou televisão, e é dito.
+- **Gás:** nenhum regulamento está carregado; os limites são da prática portuguesa e não valem por si noutro país. Um tubo que desce atrás de móveis altos é possível: a
+  automação só foge de louças e aparelhos. Não verifica a distância a tomadas e quadros. A ventilação só é vista por haver ou não janela ou porta para fora.
+- **Energia solar:** a produção é uma estimativa para um ano médio. Das lajes planas só conta a mais alta do edifício; outras zonas planas têm de ser
+  desenhadas como cobertura. A capacidade da bateria e a potência do inversor não são calculadas. O peso não entra no cálculo estrutural.
+- **Climatização:** a carga é uma estimativa de concepção, em geral por excesso, por não contar a inércia. Uma porta opaca para o exterior conta como
+  parede. A sombra de edifícios vizinhos não é contada. A classe de potência é a nominal: a que o aparelho dá à temperatura do local
+  é do fabricante.
+- O comprimento dos tubos é estimado em linhas paralelas às paredes. O peso das unidades na cobertura não entra no cálculo estrutural.
 - Os circuitos eléctricos são verificados pelas regras que já existiam (`model/electrical_check.py`); os cabos não têm
   grafo próprio.
 - «Tubos um sobre o outro» só vê tubos rectos; condutas rectangulares são comparadas pelo eixo.
 - A posição de um equipamento num compartimento é a do seu centro em planta.
+- **Centro MEP:** a leitura leva cerca de 0,5 s numa moradia e 4 a 5 s num prédio de 20 habitações. «Por ligar» de um circuito
+  mostra o pior estado dos seus elementos (uma unidade de ar condicionado com circuito, mas sem os tubos do refrigerante,
+  conta como por ligar).
+- **Atualizar:** as louças e as tomadas do arquitecto não andam com a parede; é dito quais ficaram para trás. Um tubo do
+  arquitecto que só serve uma louça não é refeito: não há rede a que voltar.
+- Um tubo que fica e passa a curvar para um tubo novo mais grosso toma a medida deste até ao cálculo seguinte.
+- Atualizar demora cerca de 1 a 2 s numa moradia e 11 s num prédio de 9 habitações (gerar tudo de novo, mais do dobro). Só
+  verificar que está tudo em dia, 1 s e 8 s.
+- Num prédio, a água quente e a fria podem cruzar-se num ponto junto ao termoacumulador. Acontece também ao gerar de novo, e
+  «Verificar incompatibilidades» diz onde (medido em 9 habitações: 1 ponto).
+- A electricidade feita na 0.725 ou na 0.726 não guardou as opções com que foi pedida: é dito, e basta gerá-la outra vez.
+- **Alternativas:** só para águas e esgotos. O perfil Sustentabilidade do pedido não aparece: depende de pluviais, reutilização e
+  solar (passos 8 e 11). Válvulas de seccionamento, colectores por ambiente e ductos visitáveis, que o pedido associa à manutenção,
+  ainda não são gerados. As caixas de visita são postas em cada alternativa (0.731), mas não pesam na classificação: os problemas que tiverem são ditos.
+- Comparar demora 2 a 5 s numa casa com um só traçado, cerca de 40 s numa moradia de dois pisos com 21 louças e cerca de 1 min
+  a 1 min e meio num prédio de quatro a nove habitações. Pode ser interrompido.
+- A lista «Traçados estudados» usa contas feitas antes dos tubos, com os ramais de esgoto a direito: servem para comparar entre
+  si, não como quantidades. As colunas são medidas nos tubos.
+- Com prumadas separadas, ou com a água a 1,5 m/s, um prédio pode ficar com cruzamentos entre água quente e fria junto à última
+  louça de uma linha (medido: 3 e 9 em nove habitações). Contam como conflitos na comparação.
+- **Reservatórios e bombas:** o cálculo estrutural do programa **não soma** o peso do reservatório às cargas: diz que falta. O peso
+  próprio do reservatório e o da bomba também não são contados.
+- Um esquema tem no máximo um reservatório em baixo, uma bomba e um reservatório em cima. Um segundo no mesmo nível fica de fora da
+  rede, e é dito.
+- Num telhado inclinado não há reservatório na cobertura: precisa de uma base própria, que o programa não faz.
+- Não há reservatórios para incêndio, para água da chuva nem para água quente solar. A reserva específica é só um volume a mais.
+- As válvulas, a boia, a descarga de superfície e a de fundo, o desvio e o vaso de expansão são ditos como coisas a prever: não são
+  desenhados nem ligados ao esgoto.
+- O NPSH conta com o nível do mar: a 1000 m de altitude há cerca de 1 m a menos.
+- Pôr um reservatório e refazer as redes demora 6 a 11 s numa moradia e 18 s num prédio de nove habitações.
+- **Ventilação e saída dos esgotos:** só há ventilação primária. A coluna de ventilação é pedida, com o diâmetro, e não é desenhada;
+  os ramais de ventilação também não.
+- Sifões e bocas de limpeza são ditos, não desenhados.
+- Fossas, poços de infiltração e estações elevatórias não são geradas nem dimensionadas: o programa diz o que estudar e o que falta.
+- Quando vários coletores chegam à última caixa, ela pode ter até 1,6 m de lado, para apanhar todos. No prédio de 9 habitações uma
+  caixa de união ficou com 1,8 m.
+- O ramal de ligação é um começo: a rede pública não está no modelo. O ponto, a cota e o diâmetro são da entidade gestora.
+- A pressão do ar nas prumadas e a protecção dos sifões não são calculadas; aplicam-se as distâncias e os diâmetros do regulamento.
+- Decidir o traçado dos esgotos, agora com as caixas, demora até 2 s nos edifícios de ensaio.
+- Redes geradas antes da 0.731 ficam como estão até serem geradas ou actualizadas: até lá aparecem sem caixas.
+- Isolar, ocultar, transparente e os mapas são temporários: não ficam na vista guardada nem saem nas folhas.
+- Um tubo isolado numa casa vista de longe mal se vê: dois cliques na linha aproximam a vista.
+- **Desenhos das redes:** a 1:100, numa casa de banho pequena, uma ou outra palavra pode não ter lugar (medido em quatro edifícios: no
+  máximo 4 numa isometria de uma moradia com 21 louças). A legenda diz quantas; a 1:50 cabem.
+- Os desenhos das redes só se vêem em folhas. Não são vistas onde se possa desenhar ou cotar por cima.
+- A cobertura só tem planta própria quando é plana e tem tubos de água ou um reservatório.
+- Fazer as folhas demora 1 a 4 s nos edifícios de ensaio. Mudar a cor com uma folha aberta volta a desenhá-la, em cerca de 1,5 s.
+- Os ficheiros DXF, SVG e PDF foram gerados e lidos nos testes, mas não foram abertos noutro programa.
 
 ## 11. Decisões a confirmar com o dono
 
@@ -388,3 +1136,87 @@ valor presumido de resistência de terra.
 | A59 | Uma tomada apagada não volta, nem outra ao lado dela | O arquitecto decidiu |
 | A60 | As luzes do teto passam a ver-se em todas as plantas, com símbolo | Os interruptores e tomadas já se viam; esconde-se pela categoria Luminárias |
 | A61 | «Circulação comum» é parte comum do prédio, também no Verificador | Separa as habitações umas das outras |
+| A62 | O Centro MEP abre-se por um botão na aba Automação e fica no fundo da janela, entre as colunas laterais | O pedido: painel permanente, sem aplicação à parte; a lista precisa de largura |
+| A63 | Isolar, ocultar, transparente e mapas são só do momento; fechar o painel repõe a vista | «Representações temporárias», no pedido |
+| A64 | Um mapa sem o seu cálculo não aparece, e o painel diz o que falta | O pedido §53 |
+| A65 | As cores dos mapas: verde dentro dos limites, laranja a rever, vermelho fora ou por ligar | Leitura imediata, com a legenda escrita |
+| A68 | O programa avisa que uma louça saiu do sítio, mas só actualiza quando o arquitecto manda | Está a meio de um desenho; os tubos não devem mudar sozinhos |
+| A69 | Numa rede alterada à mão, só o ramal da louça que se mexeu; os ramais do arquitecto só com a opção ligada | «Preservar decisões e alterações manuais» |
+| A70 | Um esgoto pode entrar na prumada até 40 cm mais abaixo do que o habitual | Sem isso, um duche afastado ficava por ligar; a pendente nunca é reduzida |
+| A71 | As louças e as tomadas do arquitecto não andam com a parede: são ditas | O programa não muda a arquitectura sozinho |
+| A72 | Dois ambientes no mesmo espaço recebem electricidade como um só | Se não, tudo ficava a dobrar |
+| A73 | Os tubos novos vêm com a medida corrente e são calculados no fim, por omissão ligado | O mesmo que ao gerar (A50) |
+| A74 | Cada prioridade é uma tabela de quanto vale cada coisa em metros de tubo (§7-F) | Sem preços no projecto, é a única maneira de comparar sem inventar custos; a tabela está à vista |
+| A75 | «Elevado desempenho» calcula a água para 1,5 m/s | Menos ruído e menos perda de pressão; a regra continua a ser 2,0 |
+| A76 | Sem prioridade escolhida, a recomendada é a Equilibrada | É a que não sacrifica nada por completo |
+| A77 | Uma alternativa guardada é a receita e os números, não os tubos | Leve, e não se confunde com o projecto; volta a ser feita quando se aplica |
+| A78 | O mesmo edifício dá o mesmo traçado, seja qual for a ordem em que foi desenhado; em empate decide a posição | Resultado reprodutível; nalguns edifícios muda redes geradas antes |
+| A79 | Sem pessoas e sem dias não há reservatório: são sempre pedidos | O pedido: não assumir a autonomia |
+| A80 | Sem os litros por pessoa, contam 125 por dia, e é dito | O meio dos valores do DR 23/95 para redes públicas; é um ponto de partida |
+| A81 | Com cortes de água, a sugestão é reservatório em baixo e bomba | Guarda água sem pôr peso na estrutura; os outros esquemas estão sempre à escolha |
+| A82 | Com dois reservatórios, o de cima guarda no máximo um dia | O que está em cima pesa na estrutura |
+| A83 | A partir de 3000 l, dois compartimentos | Limpa-se um enquanto o outro serve |
+| A84 | Enche em 8 horas pela rede e em 2 horas por uma bomba | Pontos de partida: a rede pode só ter água parte do dia; a bomba não deve trabalhar o dia todo |
+| A85 | Um reservatório enterrado afasta-se da parede tanto quanto desce | Para não descalçar a fundação; o engenheiro confirma |
+| A86 | Uma bomba só é dada como boa ou má com a curva do fabricante | O pedido: não escolher pela potência nominal |
+| A87 | Sem a potência indicada, a bomba conta 1000 W no seu circuito | Só para haver circuito; muda ao escrever a potência |
+| A88 | O reservatório é desenhado oco, com paredes, tampa, acesso e respiro | Lê-se em planta e em corte |
+| A89 | Uma cobertura plana conta como terraço, com as prumadas a abrir 2 m acima, até ser dito que ninguém lá vai | É o lado seguro: o cheiro longe das pessoas |
+| A90 | A última caixa fica junto ao limite do lote, ou a 1 m da parede se não houver lote desenhado | Perto da rede pública e de fácil acesso; a distância pode ser dita |
+| A91 | Dentro de casa, caixas só em zonas de serviço e de passagem, com tampa vedada | Ninguém quer uma caixa de esgoto no quarto ou na sala |
+| A92 | Uma caixa junto ao pé da prumada quando a primeira ficaria a mais de 10 diâmetros | DR 23/95, art. 236.º; a alternativa é ventilação secundária, que o programa não desenha |
+| A93 | O coletor pode ser um pouco mais comprido para ter caixas normais e em bom sítio | Uma caixa enorme ou sob uma parede custa mais do que uns metros de tubo |
+| A94 | Sem o destino e a profundidade da rede, os esgotos ficam com «verificações pendentes» | O pedido §21 e §22: ligada não é completa |
+| A95 | Com sistema próprio, a rede nunca aparece como pré-dimensionada | O tratamento e a infiltração são projecto de um técnico |
+| A96 | A coluna de ventilação é pedida e calculada, mas não desenhada | Só é obrigatória acima de 35 m e 700 l/min, raro em moradias e em prédios baixos |
+| A97 | O ramal de ligação tem 125 mm no mínimo | DR 23/95, art. 146.º a 152.º; a entidade gestora pode pedir mais |
+| A98 | Uma caixa mudada à mão fica como está, mesmo pequena demais, e é dito | O que o arquitecto decidiu fica |
+| A99 | A ventilação sai na planta das águas residuais; à parte só se for pedida | São os mesmos tubos; menos folhas |
+| A100 | O nome de uma prumada é o do desenho («D1», «AF2») em todo o lado, também nos relatórios | Uma prumada com dois nomes engana na obra |
+| A101 | Só têm nome as prumadas que atravessam um piso, ou com mais de 1,80 m e mais do que um aparelho | A descida a um lavatório não é uma prumada |
+| A102 | Quando uma palavra não cabe, não é escrita e a legenda diz quantas faltam | Melhor do que letras umas sobre as outras; uma escala maior resolve |
+| A103 | Plantas a 1:100 em A3 se couberem; se não, papel maior, e só depois escala menor | É a escala de uma especialidade; muda-se no painel |
+| A104 | Uma folha das redes que o arquitecto mudou de nome, ou a que juntou alguma coisa, já não é refeita | O trabalho dele fica |
+| A105 | Sem se dizer por onde a água entra, os desenhos dizem «por confirmar» | O pedido: distinguir o que é confirmado do que é suposto |
+| A106 | As letras são AF, AQ, D, V e P; as das prumadas de esgoto e as linhas são as do DR 23/95 | Conhecidas em Portugal; mudam-se em «Aspeto das redes no papel» |
+| A107 | «Repor o habitual» ligado manda no resto do quadro | Se não, repunha e voltava a pôr o que estava escolhido antes |
+| A108 | Os desenhos das redes têm grupo próprio no Navegador, «Desenhos das redes» | Não são pormenores construtivos |
+| A109 | Uma tomada de dados por quarto, sala, gabinete, sala de aula e loja, além das que o mobiliário pede | Uso corrente; muda-se em «Tomadas de dados» |
+| A110 | Um ponto Wi-Fi por habitação e por piso, ao centro | O pedido proíbe dar estimativas por simulação; o número confirma-se na obra |
+| A111 | O bastidor perto do quadro eléctrico, com 30 cm livres | Partilham a entrada das infraestruturas |
+| A112 | Num prédio, uma só botoneira de porta, na entrada comum | Uma por porta de habitação só nas moradias |
+| A113 | 5 cm livres entre caixas de telecomunicações e eléctricas | O pedido pede afastamentos «conforme as regras aplicáveis»; não há regulamento carregado |
+| A114 | O que apagar não volta noutro sítio do mesmo ambiente | Apagar quer dizer «não quero», não «muda de lugar» |
+| A115 | Gerar a electricidade outra vez refaz também as telecomunicações da automação, no mesmo passo | Seguem as tomadas eléctricas |
+| A116 | Os tubos de telecomunicações só se pedidos | Como os eléctricos: demoram mais e enchem o modelo |
+| A117 | Classes de 2,0 a 7,1 kW; acima, até três unidades iguais no mesmo ambiente | As correntes em unidades de parede; mais do que isso é um sistema central |
+| A118 | A classe é dada pela maior das duas cargas, frio ou calor | A mesma unidade aquece |
+| A119 | Unidades exteriores na cobertura plana quando ninguém lá vai e os tubos não passam de 15 m; senão no chão | Menos ruído e menos impacto na fachada; muda-se em «Unidades exteriores» |
+| A120 | O par tem um só circuito, na unidade interior, com 0,40 W eléctricos por W de frio | Até haver produto; o fabricante diz por onde se alimenta |
+| A121 | Extração só onde não há janela, com 4 renovações por hora e 45 m³/h no mínimo | Uso corrente; nenhum regulamento de ventilação está carregado |
+| A122 | 25 °C no verão e 20 °C no inverno dentro de casa | Conforto corrente |
+| A123 | Pessoas pelas camas desenhadas; sem cama, duas por quarto; na sala, as que dormem na habitação | Nunca pela área nas habitações |
+| A124 | Estores contados como abertos, salvo indicação | É o caso mais desfavorável |
+| A125 | Os tubos de refrigerante e os condensados não são desenhados pela automação | Dependem do fabricante e do sifão; ditos como pendentes |
+| A126 | O número de painéis cobre 100 % da electricidade de um ano, salvo indicação | O pedido manda ir pelo consumo; muda-se em «Cobrir do consumo» |
+| A127 | 75 % da potência chega ao quadro | Valor corrente para calor, cabos, inversor e pó; o projectista confirma |
+| A128 | Colectores com 40 % de rendimento no ano, para 70 % da água quente | Mais do que isso dá calor a mais no verão |
+| A129 | 1,13 × 1,76 m e 1,10 × 2,00 m enquanto não houver produto | Tamanhos correntes de painel e de colector |
+| A130 | 30 cm do bordo nas águas, 80 cm nas coberturas planas, 30 cm do que lá estiver | Vento e passagem; nenhum regulamento está carregado |
+| A131 | Filas sem sombra das 10 às 14 h do dia mais curto; 50 cm livres no mínimo | Uso corrente |
+| A132 | Um lugar que perde mais de 20 % do sol directo não é usado | A sombra num painel prejudica a fiada toda |
+| A133 | A energia que sobra não é contada como poupança | Depende do que a rede aceita e paga |
+| A134 | Bateria só quando é pedida, com a capacidade que for escrita | Calculá-la pede o consumo hora a hora, que o programa não tem |
+| A135 | O peso é dito (12 a 20 kg/m²), não somado ao cálculo estrutural | A fixação e o lastro são do engenheiro |
+| A136 | Painéis já postos não saem por faltar um dado | Um dado apagado não é uma ordem para tirar |
+| A137 | Conta-se com todos os aparelhos acesos ao mesmo tempo | É o caso mais exigente; os factores de simultaneidade são portugueses e só contam em prédios |
+| A138 | 1,5 mbar e 10 m/s abaixo de 50 mbar; 30 mbar e 15 m/s acima | Prática portuguesa, do texto citado; a confirmar para Cabo Verde |
+| A139 | Poder calorífico: natural 10, propano 24,5, butano 32 kWh/m³ | Valores correntes, por baixo; dá caudais por excesso. Quem fornece o gás diz os certos |
+| A140 | Garrafas e caixa a 1 m ou mais de portas e janelas | Valor prudente; a distância exigida depende do regulamento e da quantidade de gás |
+| A141 | A distância aos vãos manda sobre o comprimento do tubo | Uma regra de segurança não cede ao custo (pedido §45) |
+| A142 | Tubos de cobre à vista, junto às paredes, a 2,30 m | Vêem-se, reparam-se e não ficam gás dentro de paredes |
+| A143 | Um contador por fogo, nas partes comuns, à porta; havendo mais de um fogo | Uso corrente; pode ser pedido um armário único à entrada |
+| A144 | O gás não passa por garagens, casas do lixo, elevadores nem por outro fogo | Do texto citado |
+| A145 | Esquentador num quarto ou instalação sanitária é dito como problema; o tubo é feito na mesma | Quem muda o aparelho é o arquitecto |
+| A146 | Um aparelho numa ilha fica por ligar | O tubo pelo pavimento é decisão do projectista |
+| A147 | Sem a potência de um aparelho, nenhum tubo é dado como dimensionado | «Não classificar uma rede como dimensionada quando faltarem dados essenciais» |

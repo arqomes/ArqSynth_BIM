@@ -29536,7 +29536,7 @@ def automation_flow():
     pump(600)
     check("automacao_repetir_nao_duplica", len(doc.dimensions) == placed and panel.last_run.state == "done",
           "cotas={}→{}".format(placed, len(doc.dimensions)))
-    # (0.727) AutoCoordination: the list says the dimensions are up to date; one more window, it says they are not;
+    # (0.737) AutoCoordination: the list says the dimensions are up to date; one more window, it says they are not;
     # «Atualizar o que é seguro» makes them again in one step; the window does not grow with the longer text
     told = []
     outside = max((o for o in doc.objects.values() if o.is_bim and o.ifc_class == "IfcWall"),
@@ -29573,7 +29573,7 @@ def automation_flow():
     pump(400)
     check("automacao_perfil_do_projeto",
           first == default and kept.get("profile") == "native:execucao" and doc.undo_mark() == mark
-          and "profile" not in doc.automation and set(kept) <= {"profile", "dims"}     # (0.727: how it dimensioned)
+          and "profile" not in doc.automation and set(kept) <= {"profile", "dims"}     # (0.737: how it dimensioned)
           and box.currentData() == default and box.count() >= 7,
           "primeiro={} guardado={} depois_de_Ctrl+Z={} painel={} perfis={}".format(
               first, kept, doc.automation, box.currentData(), box.count()))

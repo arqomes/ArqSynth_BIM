@@ -26,7 +26,10 @@ def _choice(values):
 _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   occupants={"type": "integer", "minimum": -1, "maximum": cx.OCCUPANTS_MOST, "default": 0},
                   pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0},
-                  rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0})
+                  rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0},
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.SEWER.items()},
+                  **{key: {"type": "number", "minimum": cx.CLEAR, "maximum": most, "default": 0.0} for key, (_least, most) in cx.CLIMATE.items()},
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.ENERGY.items(), *cx.GAS.items())})
 
 
 def _n(value, digits=1):
@@ -71,11 +74,40 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
     line("water_side", found["water_side"] and t("mep.side." + found["water_side"]))
     line("sewer", found["sewer"] and t("mep.sewer." + found["sewer"]))
     line("sewer_side", found["sewer_side"] and t("mep.side." + found["sewer_side"]))
+    for key in cx.SEWER:                                # (0.731: told when it was said, or is asked for)
+        if found[key] or key == "sewer_depth" and found["sewer"] in ("public", "shared", "existing"):
+            line(key, found[key] and "{} m".format(_n(found[key], 2)))
+    if found["terrace"]:
+        line("terrace", t("mep.terrace." + found["terrace"]))
     line("power", found["power"] and t("mep.power." + found["power"]))
     line("occupants", found["occupants"] and str(found["occupants"]))
     rain = mep.rain_of(doc)
     line("rain", rain and "{} mm/h{}".format(_n(rain[0], 0), t("mep.rain.region") if rain[1] == "region" else ""))
     line("marine", found["marine"] and t("mep.marine." + found["marine"]))
+    for key, unit in (("summer_out", "°C"), ("humidity_out", "%"), ("winter_out", "°C")):       # (0.734: told when it was said)
+        if found[key]:
+            line(key, "{} {}".format(_n(found[key], 0 if abs(found[key] - round(found[key])) < 0.05 else 1), unit))
+    if found["shades"]:
+        line("shades", t("mep.shades." + found["shades"]))
+    for key, unit in (("power_year", "kWh"), ("sun_year", "kWh/m²")):       # (0.735)
+        if found[key]:
+            line(key, "{} {}".format(_n(found[key], 0), unit))
+    if found["grid"]:
+        line("grid", t("mep.grid." + found["grid"]))
+    for key, words in (("gas", "mep.gas."), ("gas_kind", "mep.gas_kind."), ("gas_side", "mep.side.")):       # (0.736)
+        if found[key]:
+            line(key, t(words + found[key]))
+    if found["gas_pressure"]:
+        line("gas_pressure", "{} mbar".format(_n(found["gas_pressure"], 0)))
+    from . import mep_supply_commands as tanks
+    for key in cx.STORAGE:                              # (0.730: what was said of the water to be kept, when it was)
+        if found[key]:
+            line(key, tanks.said(key, found[key]))
+    from . import mep_options as mo
+    recipe = mo.recipe_of(found)
+    if found["profile"] or recipe != mo.Recipe():       # (0.729: how the networks are organised, when it was chosen)
+        from . import mep_options_commands as words
+        line("layout", (words.profile_name(found["profile"]) + ": " if found["profile"] else "") + words.brief(recipe))
     return lines + _asks_lines(doc, found, asked)
 
 
@@ -87,11 +119,19 @@ def _missing(doc, found, asked=("water", "sewer", "power")):
     return cx.missing(found, mep.pressure_of(doc), asked, mep.rain_of(doc) is not None)
 
 
+def consequences(doc, found, asked):
+    """What the place's data asks to be studied (core/mep/context.consequences); (0.730) the tank there is not asked for again."""
+    codes = cx.consequences(found, asked)
+    if not any(o.ifc_class == "IfcTank" and doc.ifc.is_supply(o.id) for o in doc.objects.values() if getattr(o, "is_bim", False)):
+        return codes
+    return [{"own_water": "own_quality"}.get(code, code) for code in codes if code != "storage"]
+
+
 def _asks_lines(doc, found, asked):
     lines, missing = [], _missing(doc, found, asked)
     if missing:
         lines.append(t("mep.need_data", what=", ".join(t("mep.field." + m).lower() for m in missing)))
-    lines += [t("mep.so." + code) for code in cx.consequences(found, asked)]
+    lines += [t("mep.so." + code) for code in consequences(doc, found, asked)]
     if mep.country_of(doc) != "PT" and ("water" in asked or "sewer" in asked):
         lines.append(t("mep.so.portuguese"))
     return lines
@@ -100,9 +140,13 @@ def _asks_lines(doc, found, asked):
 @command("doc.mep.configure", ("Configurar instalações", "Set up the services"), "mep", params=_CONFIGURE)
 def _configure(doc, p, context):
     """The place's data (§4): the water supply, the drainage, the electrical supply, the occupants, the sea, the
-    supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). ""
-    leaves a field as it is, "unknown" takes it away; for the three numbers 0 and -1. One undo step; with nothing new,
-    only says what is there."""
+    supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). (0.731) sewer_out:
+    how far (m) from the wall the drains' last chamber is; sewer_depth: how deep (m, under the ground floor) the network they go to
+    is there; terrace: whether people go on the flat roof. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
+    humidity_out: the humidity (%) with the summer's; shades: "open" | "shut", the windows' protections when the sun is on them. (0.735) power_year: the
+    electricity the building uses in a year (kWh); sun_year: the sun its place gets in a year on the flat (kWh/m²); grid: whether the network
+    takes what is left over. (0.736) gas: how it gets here; gas_kind; gas_pressure (mbar, after the regulator); gas_side. "" leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
+    undo step; with nothing new, only says what is there."""
     values = {}
     for key in cx.CHOICES:
         if p.get(key):
@@ -113,6 +157,27 @@ def _configure(doc, p, context):
         if 0 <= p["rain"] < cx.RAIN[0]:
             raise CommandError("invalid_params", t("mep.err.rain", least=_n(cx.RAIN[0], 0), most=_n(cx.RAIN[1], 0)))
         values["rain"] = max(0.0, float(p["rain"]))
+    for key, (least, most) in cx.SEWER.items():
+        if p.get(key):
+            if 0 <= p[key] < least:
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least) + " m",
+                                                       most=_n(most) + " m"))
+            values[key] = max(0.0, float(p[key]))
+    for key, (least, most) in (*cx.ENERGY.items(), *cx.GAS.items()):
+        if p.get(key):
+            if 0 <= p[key] < least:
+                unit = {"sun_year": " kWh/m²", "gas_pressure": " mbar"}.get(key, " kWh")
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least, 0) + unit, most=_n(most, 0) + unit))
+            values[key] = max(0.0, float(p[key]))
+    for key, (least, most) in cx.CLIMATE.items():
+        if p.get(key):
+            if p[key] <= cx.CLEAR + 1e-6:
+                values[key] = 0.0
+            elif not least <= p[key] <= most:
+                unit = " %" if key == "humidity_out" else " °C"
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least, 0) + unit, most=_n(most, 0) + unit))
+            else:
+                values[key] = float(p[key])
     pressure = False
     if p.get("pressure"):
         least, most = mep.PRESSURE
@@ -225,8 +290,9 @@ def _place_of(doc, guids, storeys, rooms):
 
 def _finding_words(f):
     d = f.data
-    return t("mep.find." + f.code, systems=_systems(d.get("systems") or ()), n=d.get("n", 0),
-             asked=_system(d.get("asked")), system=_system(d.get("system")), cm=_n(100.0 * d.get("rise", 0.0)),
+    code = "apart_pipes" if f.code == "apart" and not d.get("equipment") else f.code
+    return t("mep.find." + code, systems=_systems(d.get("systems") or ()), n=d.get("n", 0),
+             asked=_system(d.get("asked")), system=_system(d.get("system")), cm=_n(100.0 * d.get("rise", d.get("gap", 0.0))),
              m=_n(d.get("length", 0.0), 2), text=d.get("text", ""))
 
 
@@ -247,7 +313,8 @@ def _finding_line(doc, f, nets, storeys, rooms):
     elif f.code in ("unread", "electrical"):
         what = ""
     else:
-        what = " × ".join((doc.get(g).name if doc.get(g) is not None else "") or g for g in f.elements)
+        named = f.elements[:1] if f.data.get("equipment") else f.elements       # (moved away from its pipes: it alone)
+        what = " × ".join((doc.get(g).name if doc.get(g) is not None else "") or g for g in named)
     where = _place_of(doc, f.elements, storeys, rooms) if f.code != "unread" else ""
     return "  " + " — ".join(x for x in (words, what, where) if x)
 

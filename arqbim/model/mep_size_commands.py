@@ -6,19 +6,20 @@ A network is only told as pre-sized when nothing it needs is missing: with the p
 rain not said, its diameters are worked out and that is what it says — with checks pending. Nothing here is a check by
 an engineer."""
 
-from ..core.mep import context as cx
 from ..core.mep import states as st
 from ..core import water_supply as ws
 from ..i18n import t
 from . import hot_water, mep, mep_size as ms
 from .water_calc import KPA_PER_METRE as KPA
 from .commands import command
-from .mep_commands import _n, _names, _short, _system
+from .mep_commands import _n, _names, _short, _system, consequences
 
 WHAT = {"type": "string", "enum": list(ms.WHAT), "default": "all"}
 
 
-def _title(net):
+def _title(doc, net):
+    if net.stations and not net.fixtures:               # (0.730: it only takes the water to a tank or a pump)
+        return t("mep.size.net_to", system=_system(net.system), names=_names(doc, net.stations, 3), state=t("mep.calc." + net.calc))
     return t("mep.size.net", system=_system(net.system), n=len(net.fixtures), state=t("mep.calc." + net.calc))
 
 
@@ -39,18 +40,27 @@ def _number_lines(doc, net, supply):
     if d.get("worst"):
         out.append(t("mep.size.worst", name=_names(doc, [d["worst"]]), loss=_n(KPA * d["loss_m"], 0),
                      rise=_n(d["rise_m"])))
-        if supply is None:
+        start = d.get("start", "mains")
+        if start != "mains" and "least_kpa" not in d:   # (0.730: a pump whose curve nobody gave)
+            out.append(t("mep.size.asked", kpa=_n(d["needed_kpa"], 0), least=_n(ws.P_MIN, 0)))
+        elif start != "mains" and d["least_kpa"] <= 0:
+            out.append(t("mep.size.unreached_" + start, m=_n((ws.P_MIN - d["least_kpa"]) / KPA)))
+        elif start != "mains":
+            out.append(t("mep.size.least_" + start, kpa=_n(d["least_kpa"], 0), least=_n(ws.P_MIN, 0)))
+        elif supply is None:
             out.append(t("mep.size.needed", kpa=_n(d["needed_kpa"], 0), least=_n(ws.P_MIN, 0)))
         elif d["least_kpa"] <= 0:
             out.append(t("mep.size.unreached", supply=_n(supply, 0), kpa=_n(d["needed_kpa"], 0)))
         else:
             out.append(t("mep.size.least", kpa=_n(d["least_kpa"], 0), supply=_n(supply, 0), least=_n(ws.P_MIN, 0)))
+    if d.get("fill_kpa"):                               # (0.730)
+        out.append(t("mep.size.to_fill", kpa=_n(max(d["fill_kpa"], 0.0), 0)))
     return out
 
 
 def _net_lines(doc, net, supply, states=False):
     """states: where it runs and its joints too."""
-    out = [_title(net)]
+    out = [_title(doc, net)]
     if states:
         out.append(t("mep.size.geometry", state=t("mep.geo." + net.geometry)
                      + (t("mep.geo.locked") if net.locked else "")))
@@ -60,6 +70,9 @@ def _net_lines(doc, net, supply, states=False):
         out.append(t("mep.size.why." + net.why))
     else:
         out += _number_lines(doc, net, supply)
+        if net.drains is not None:                      # (0.731: its air, its chambers, its way out)
+            from . import mep_sewer_commands as sewer
+            out += sewer.net_lines(doc, *net.drains) if states else sewer.exit_lines(doc, *net.drains)
     if net.changes and states:
         out.append(t("mep.size.changes", n=net.changes))
     out += [t("mep.size.bad." + code, n=len(guids), names=_names(doc, guids, 3)) for code, guids in net.problems]
@@ -67,6 +80,14 @@ def _net_lines(doc, net, supply, states=False):
     if net.missing:
         out.append(t("mep.size.pending", what=", ".join(t("mep.size.miss." + m) for m in net.missing)))
     return out[:1] + ["  " + line for line in out[1:]]
+
+
+def _storage_lines(doc, found):
+    """(0.730) The tanks and pumps, what is wrong with them or missing; the rest is `doc.mep.supply.state`'s."""
+    if found.storage is None or not (found.storage.tanks or found.storage.pumps):
+        return []
+    from . import mep_supply_commands as words
+    return words.brief_lines(doc, found.storage)
 
 
 def _heater_lines(found):
@@ -98,7 +119,7 @@ def _rain_lines(found):
 def _data(found):
     return {"networks": [{"system": n.system, "calculation": n.calc, "geometry": n.geometry, "joints": n.joints,
                           "locked": n.locked, "own_pipes": n.own, "why": n.why, "pipes": n.pipes, "fixtures": n.fixtures,
-                          "changes": n.changes, "missing": n.missing,
+                          "stations": n.stations, "changes": n.changes, "missing": n.missing,
                           "problems": [{"code": c, "elements": g} for c, g in n.problems],
                           "notes": [{"code": c, "elements": g} for c, g in n.notes],
                           "numbers": {k: round(v, 3) if isinstance(v, float) else v for k, v in n.numbers.items()}}
@@ -121,10 +142,13 @@ def _closing(doc, found):
     """What holds for them all: the regulation the numbers are of, what the program does not count, whose word is
     missing."""
     asked = tuple(dict.fromkeys("water" if n.system in ("cold", "hot") else "sewer" for n in found.nets))
-    out = [t("mep.so." + code) for code in cx.consequences(mep.settings(doc), asked)] if asked else []
+    out = [t("mep.so." + code) for code in consequences(doc, mep.settings(doc), asked)] if asked else []
     if asked and mep.country_of(doc) != "PT":
         out.append(t("mep.so.portuguese"))
     if "water" in asked:
+        velocity = mep.settings(doc)["velocity"]
+        if velocity:                                    # (0.729: the alternative chosen asks for less than the rule's)
+            out.append(t("mep.size.quiet", v=_n(velocity), most=_n(ws.V_MAX)))
         out.append(t("mep.size.not_counted"))
     return out + [t("mep.size.approval")]
 
@@ -165,7 +189,7 @@ def _preview(doc, p):
     for net in found.nets:
         mine = {g: todo.pipes[g] for g in net.pipes if g in todo.pipes}
         lines.append(t("mep.size.would_net", system=_system(net.system), n=len(mine), sizes=_by_size(mine)) if mine else
-                     _title(net))
+                     _title(doc, net))
         if net.missing:
             lines.append("  " + t("mep.size.pending", what=", ".join(t("mep.size.miss." + m) for m in net.missing)))
     lines += _set_lines(doc, found, todo, "mep.size.would_heater")
@@ -199,7 +223,7 @@ def _size(doc, p, context):
     for net in found.nets:
         lines += _net_lines(doc, net, found.supply)
     lines += _set_lines(doc, found, todo, "mep.size.heater_set")
-    lines += _heater_lines(found) + _rain_lines(found) + _left_lines(todo.left)
+    lines += _storage_lines(doc, found) + _heater_lines(found) + _rain_lines(found) + _left_lines(todo.left)
     if todo.pipes:
         lines.append(t("mep.size.recheck"))
     lines += _closing(doc, found)
@@ -221,5 +245,5 @@ def _state(doc, p, context):
     lines = []
     for net in found.nets:
         lines += _net_lines(doc, net, found.supply, states=True)
-    lines += _heater_lines(found) + _rain_lines(found) + _closing(doc, found)
+    lines += _storage_lines(doc, found) + _heater_lines(found) + _rain_lines(found) + _closing(doc, found)
     return dict(_data(found), words=t("mep.data.state", **_count(found)), lines=lines)

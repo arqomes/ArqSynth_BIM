@@ -6,10 +6,12 @@ fittings joined by their ports; a waste water branch may join a sewage stack: on
   it; the other free ends are ventilation;
 - for each pipe: the fixtures that drain through it (those on its far side from the outlet), their accumulated
   discharge Qa, the design flow Qc (core/drainage.py: DR 23/95), and what it is:
-  · "single" — one fixture's own branch (ramal de descarga individual): no thinner than that fixture asks;
+  · "single" — one fixture's own branch (ramal de descarga individual): no thinner than that fixture asks; (0.731) when its trap is
+    farther from the ventilated section than the regulation lets a full pipe be (core/mep/vents.reach), half full at the most;
   · "branch" — a branch of several fixtures, laid to a fall: half full at the most;
   · "stack" — upright, with several fixtures (tubo de queda): by its occupation rate, 50 mm at the least;
   · "collector" — laid to a fall, with a stack's water (coletor predial): half full, 100 mm at the least;
+  · "link" — (0.731) the pipe from the last chamber to the public network (ramal de ligação: RamalLigacao): 125 mm at the least;
   · "vent" — no fixture drains through it (the stack above its last branch): not checked;
   none thinner than a pipe that drains into it; the ones laid to a fall, between 1 % and 4 % towards the outlet (the
   short piece out of a fixture apart: its trap's tail).
@@ -22,10 +24,12 @@ import math
 import ifcopenshell.util.element as ue
 
 from ..core import drainage as dr
+from ..core.mep import vents
 from .kept import Kept
 from .water_calc import _fixture_kind, _outer, _ports, _run
 
 SYSTEMS = ("sewage", "waste")
+LINK = "RamalLigacao"               # (0.731) a pipe's: from the last chamber to the public network (ramal de ligação)
 # a PVC drain pipe's inner diameter (mm) by its outer one (mm) — else 94 % of it (VALUES TO CONFIRM: EN 1329)
 INNER = {32: 26.0, 40: 34.0, 50: 44.0, 75: 69.0, 90: 84.0, 100: 93.6, 110: 103.6, 125: 118.6, 160: 153.6, 200: 192.2,
          250: 240.2}
@@ -144,7 +148,7 @@ def _network(doc, members):
                    "slope": None if upright else fall / run, "category": category,
                    "tail": any(what == "fixture" for _o, what, _at in links[g]),
                    "length": math.dist(up, down), "at": (down[0], down[1]), "role": "vent", "stack": None,
-                   "own_least": 0.0, "least": 0.0, "above": 0.0, "capacity": None, "status": ""}
+                   "own_least": 0.0, "least": 0.0, "above": 0.0, "capacity": None, "status": "", "long": False}
     # from the fixtures down to the outlet: what each pipe is, the thickest that drains into it
     has_stack, above = {}, {}
     children = {g: [] for g in members}
@@ -163,6 +167,8 @@ def _network(doc, members):
             role = "vent"
         elif row["upright"]:
             role = "stack" if n > 1 or stack_up else "single"
+        elif ifc._params(ifc.by_guid(g)).get(LINK):
+            role = "link"
         elif stack_up:
             role = "collector"
         else:
@@ -192,6 +198,7 @@ def _network(doc, members):
         for g in pieces:
             if rows[g]["fixtures"]:
                 rows[g].update(role="stack", stack=f, above=max(rows[g]["above"], thick))
+    _far_from_air(ifc, net, rows, links, children, fixtures)
     for g in order:
         row = rows.get(g)
         if row is None:
@@ -199,22 +206,50 @@ def _network(doc, members):
         role = row["role"]
         # (mm) the least its role asks: its fixture's, a stack's, a collector's — and no thinner than what drains in
         row["own_least"] = asked[row["fixtures"][0]][1] if role == "single" else \
-            dr.MIN_STACK if role == "stack" else dr.MIN_COLLECTOR if role == "collector" else 0.0
+            dr.MIN_STACK if role == "stack" else dr.MIN_COLLECTOR if role == "collector" else dr.MIN_LINK if role == "link" else 0.0
         row["least"] = max(row["above"] * 1000.0, row["own_least"])
         row["capacity"] = capacity(row, row["inner"])
         row["status"] = _status(row)
         net["pipes"][g] = row                           # (from the outlet upstream)
     return net
 
+
+def _far_from_air(ifc, net, rows, links, children, fixtures):
+    """(0.731) The fixtures' own branches that are too long to run full (row["long"]): from the trap to the ventilated section —
+    where they meet others' water, or an upright pipe that is open at its top."""
+    airy, parent = {}, net["parent"]
+    for g in reversed(net["order"]):
+        row = rows.get(g)
+        airy[g] = any(airy.get(k) for k in children[g]) or row is not None and row["role"] == "vent" and row["upright"] and any(
+            what == "free" for _o, what, _at in links[g])
+    for fixture, g in fixtures.items():
+        mine, length, slopes = [], 0.0, []
+        while g is not None:
+            row = rows.get(g)
+            if row is not None:
+                if row["role"] != "single" or row["upright"] and airy[g]:
+                    break
+                if not row["upright"]:
+                    mine.append(row)
+                    length += row["length"]
+                    slopes += [] if row["tail"] else [row["slope"]]
+            g = parent.get(g)
+        kind = _fixture_kind(ifc, fixture)
+        if mine and length > vents.reach(kind, max(slopes, default=dr.SLOPE_MIN)) + 1e-6:
+            for row in mine:                        # (the end at the fixture is as wide as its trap's outlet)
+                row["long"] = not row["tail"]
+
+
 def capacity(row, inner):
     """What a pipe (its row: role, slope, material) of inner diameter `inner` (m) carries (l/min) — a stack by its
-    occupation rate, a branch of several fixtures and a collector half full at their slope (no less than 1 %: the
-    slope is said apart) —, or None: a fixture's own branch and a vent have no such limit here."""
+    occupation rate, a branch of several fixtures, a collector and (0.731) a fixture's own branch too long to run full
+    (row["long"]) half full at their slope (no less than 1 %: the slope is said apart) —, or None: a fixture's own branch
+    of the usual length and a vent have no such limit here."""
     if not inner:
         return None
     if row["role"] == "stack":
         return dr.stack_capacity(inner * 1000.0)
-    if row["role"] in ("branch", "collector"):
+    if row["role"] in ("branch", "collector", "link") or row["role"] == "single" and row.get("long") and not row["upright"]:
         slope = min(max(row["slope"] or 0.0, dr.SLOPE_MIN), dr.SLOPE_MAX)
         return dr.capacity(inner, slope, row["category"])
     return None

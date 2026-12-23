@@ -134,16 +134,20 @@ class Network(unittest.TestCase):
         doc, _fixtures = bathroom()
         steps = len(doc._undo)
         changed, unknown = bim.size_drains(doc)
-        self.assertEqual((changed, unknown), (10, 0))                       # (every pipe: the vent with its stack)
+        # (every pipe, the vent with its stack — but the shower's branch: 2,2 m from the stack's air, over the 1,75 m of Annex XVI
+        # at 2 %, it runs half full (0.731) and asks for the Ø50 it has)
+        self.assertEqual((changed, unknown), (9, 0))
         self.assertEqual(len(doc._undo), steps + 1)                         # (one undo step)
         net = drain_calc.networks(doc)[0]
         sizes = {}
         for r in net["pipes"].values():
             sizes.setdefault(r["role"], set()).add(round(r["outer"] * 1000.0))
-        # (the WC's branch Ø90, the stack no thinner — one diameter foot to top, its vent with it —, the others Ø40)
+        # (the WC's branch Ø90, the stack no thinner — one diameter foot to top, its vent with it —, the basin's Ø40)
         self.assertEqual(sizes["stack"], {90})
         self.assertEqual(sizes["vent"], {90})
-        self.assertEqual(sizes["single"], {40, 90})
+        self.assertEqual(sizes["single"], {40, 50, 90})
+        long = [r for r in net["pipes"].values() if r["long"]]
+        self.assertEqual([(round(1000.0 * r["outer"]), r["capacity"] > r["qc"]) for r in long], [(50, True)])
         self.assertTrue(all(r["status"] == "" for r in net["pipes"].values()))
         self.assertEqual(bim.size_drains(doc), (0, 0))                      # (again: nothing to change)
         self.assertEqual(doc.ifc.validate(express_rules=True), [])

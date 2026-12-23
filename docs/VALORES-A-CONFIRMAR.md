@@ -641,11 +641,11 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Prumada partilhada | até onde fica do compartimento; até onde fica da sanita | 60 cm; 6 m |
 | Prumada nova | quanto tem de aproximar para valer a pena | 2 m |
 | Vão que pára um ramal de esgoto | peitoril acima do piso | menos de 60 cm (portas e janelas até ao chão) |
-| Topo da prumada | acima do nível da cobertura | 50 cm |
+| Topo da prumada | acima do último piso, sem cobertura no modelo (com ela, §25) | 50 cm |
 | Pé da prumada | abaixo do piso mais baixo, no ponto mais alto da rede enterrada | 50 cm |
 | Pendente dos coletores | todos os troços | 2 % |
 | Entrada da água | altura acima do piso térreo; saída do tubo para fora da parede | 60 cm; 50 cm |
-| Saída dos esgotos | para fora da parede | 1 m |
+| Saída dos esgotos | para fora da parede (com lote desenhado, §25) | 1 m |
 | Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
 | Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |
 
@@ -658,6 +658,8 @@ Os valores do cálculo são os de cima (águas, esgotos, água quente, pluviais)
 | Crescer pela pressão | quantas medidas um tubo de água pode subir acima da que a velocidade pede | 2 |
 | Folga para não mudar | tubo a mais que se aceita para deixar os diâmetros que já servem | 2 % |
 | Intensidade da chuva que se pode indicar | limites do campo | 10 a 1000 mm/h |
+| Velocidade da água com «Elevado desempenho» (0.729) | diâmetros mais folgados; o limite da regra continua 2,0 m/s | 1,5 m/s |
+| O que vale cada coisa para cada prioridade (0.729) | escolher entre traçados (`arqbim/core/mep/options.py`) | tabela em `ARQSYNTH_AUTOMEP.md` §7-F |
 
 ## 23. AutoMEP — eletricidade e iluminação (`arqbim/core/mep/electrical.py`)
 
@@ -686,7 +688,161 @@ pontos por circuito, os disjuntores, as secções e o limite da queda de tensão
 O comprimento previsto de um circuito, sem tubos desenhados, vai de ponto em ponto pelo mais próximo: sobe a 2,75 m do piso,
 segue as direcções do edifício e desce. É sempre igual ou maior do que a direito.
 
-## 24. AutoCoordination — o que conta como desatualizado (`arqbim/model/dims_now.py`, `arqbim/model/coordination.py`)
+## 24. AutoMEP — reservatórios e bombas (`arqbim/core/mep/storage.py`, `pumping.py`, `supply.py`)
+
+Regras de concepção do programa, a confirmar pelo dono e pelo técnico responsável. Nenhuma é de regulamento: o DR 23/95 não dá volume
+para um reservatório predial (art. 108.º), e o de Cabo Verde não é conhecido.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Água por pessoa e dia, sem outra indicação | volume do reservatório (DR 23/95, art. 13.º: 80 a 175 l para redes públicas) | 125 l |
+| Tempo para encher | caudal do tubo que enche | 8 h pela rede · 2 h por uma bomba |
+| Volume mais pequeno · maior | abaixo ou acima, não se propõe | 200 l · 200 000 l |
+| Dois compartimentos | a partir de | 3000 l |
+| Reservatório de cima, quando há dois | no máximo | 1 dia de consumo, e nunca mais de metade |
+| Altura de água | enterrado · no exterior · dentro · na cobertura | 1,80 · 1,50 · 1,30 · 1,00 m |
+| Paredes, fundo e tampa | enterrado · os outros | 20 cm · 6 cm |
+| Água que fica no fundo · folga por cima | não sai, para o que assenta · ar, descarga e entrada | 14 cm · 20 cm |
+| Afastamento da parede | reservatório e bomba | 40 cm; enterrado, tanto quanto desce |
+| Livre à frente · a uma porta ou janela · à beira da cobertura | usar e limpar · abrir · trabalhar em segurança | 60 cm · 90 cm · 60 cm |
+| Tubos no exterior | abaixo do terreno | 40 cm |
+| Folga do NPSH | aspiração da bomba, além do que a curva pede | 0,50 m |
+| Pressão do ar · vapor da água | NPSH disponível (nível do mar, 20 °C) | 10,33 m · 0,24 m |
+| Potência da bomba, sem outra indicação | circuito eléctrico | 1000 W |
+
+## 25. AutoMEP — ventilação, caixas de visita e saída dos esgotos (`arqbim/core/mep/sewer.py`, `vents.py`)
+
+Os primeiros são do regulamento português (DR 23/95); fora de Portugal são pontos de partida. Os outros são regras do programa, a
+confirmar pelo dono e pelo técnico responsável.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Topo da prumada (art. 233.º) | acima da cobertura · do terraço · da verga de portas e janelas a menos de 4 m | 0,50 · 2,00 · 1,00 m |
+| Distância entre caixas (art. 246.º) | no máximo | 15 m |
+| Lado da caixa (art. 158.º e 261.º) | menos de 1 m de profundidade · de 1 a 2,5 m · mais | 0,8 × a profundidade · 1,00 m · 1,25 m |
+| Do pé da prumada à primeira caixa (art. 236.º) | no máximo; além disso, caixa mais perto ou ventilação | 10 diâmetros |
+| Ramal de ligação (art. 146.º a 152.º) | diâmetro mínimo | 125 mm |
+| Coluna de ventilação (art. 231.º, Anexo XXI) | pedida acima de altura **e** caudal · diâmetro | 35 m e 700 l/min · 0,3901 × altura^0,187 × diâmetro |
+| Distância do sifão à ventilação (Anexo XVI) | ramal de uma louça que pode correr cheio | 1,5 a 3,2 m, lidos no gráfico |
+| Troço vertical de um ramal (art. 217.º) | mais do que isto conta como prumada | 2,00 m |
+| Bocas de limpeza (art. 235.º) | no pé, no ramal mais alto e, no máximo, de tantos em tantos pisos | 3 |
+| Cobertura plana | pendente até à qual conta como terraço | 6 % |
+| Tubo enterrado | eixo abaixo do terreno, no mínimo | 40 cm |
+| Última caixa | ao limite do lote · à parede, sem lote · mais longe, se ajudar as caixas | 90 cm · 1,00 m · mais 60 cm |
+| Espaço para uma caixa entre a parede e o limite do lote | menos do que isto, não cabe | 1,50 m |
+| Ramal de ligação desenhado, sem lote | comprimento | 1,00 m |
+| Caixa mais pequena | lado interior | 40 cm |
+| Fundo da caixa · folga à volta das curvas | abaixo do eixo do tubo · de cada lado | 10 cm · 15 cm |
+| Paredes da caixa | menos de 1 m de profundidade · mais | 10 cm · 15 cm |
+| Duas caixas numa só | centros a menos de · paredes a menos de | 80 cm · 20 cm |
+| Escolha do traçado | cada caixa · cada metro acima de 1,25 m de lado, e cada caixa sem lugar | 2 m · 12 m de tubo |
+| Afastamento ao poço de um elevador | tubos enterrados | 30 cm |
+
+## 26. AutoMEP — desenhos das redes (`arqbim/core/mep/drawn.py`, `arqbim/model/mep_drawings.py`)
+
+As linhas e as letras partem dos anexos II e XIII do DR 23/95; o resto são regras do programa. Mudam-se em «Aspeto das redes no papel» as que
+têm asterisco.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Espessura da linha* | até Ø16 · Ø25 · Ø50 · Ø75 · Ø110 · mais | 0,25 · 0,35 · 0,45 · 0,60 · 0,80 · 1,00 mm |
+| Linhas finas · grossas* | sobre as habituais | × 0,7 · × 1,4 |
+| Letras | diâmetros e aparelhos · prumadas, caixas e circuitos | 2,2 · 2,4 mm |
+| Letras das prumadas* | água fria · água quente · residuais · ventilação · pluviais | AF · AQ · D · V · P |
+| Tipo de linha* | água fria, residuais · água quente, pluviais · ventilação | contínua · traço e ponto · tracejada |
+| A mesma prumada | tubos a prumo a menos de, em planta | 3 cm |
+| Prumada com nome | comprimento mínimo, se não atravessar um piso | 1,80 m |
+| O mesmo diâmetro escrito outra vez | distância mínima no papel, em troços seguidos | 45 mm |
+| Escala | a primeira que couber | 1:100 · 1:200 · 1:500 |
+| Largura do esquema vertical | mais do que isto, as redes continuam por baixo | 360 mm |
+
+## 27. AutoMEP — telecomunicações (`arqbim/core/mep/telecom.py`, `arqbim/model/mep_telecom.py`)
+
+Tudo regras do programa: nenhum regulamento de telecomunicações está carregado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Tomada de dados | ao centro da tomada eléctrica com que vai | 20 cm |
+| Tomada de televisão | à tomada de dados | 40 cm |
+| Afastamento entre caixas | telecomunicações a eléctricas · bastidor a quadro | 5 cm · 30 cm |
+| Tomada eléctrica do bastidor | no máximo | 1,50 m |
+| Cabo de cobre | do bastidor à tomada, no máximo | 90 m |
+| Pontos num bastidor | acima disto, o tamanho dele é para decidir | 24 |
+| Alturas do eixo | bastidor · intercomunicador · botoneira | 1,50 · 1,40 · 1,40 m |
+| Ponto Wi-Fi | a uma luz · mais longe, para ficar num corredor ou numa sala | 60 cm · 3 m |
+| Tubos | diâmetro · altura sobre o piso · entre bastidores | 20 mm · 2,60 m · 2,50 m |
+
+## 28. AutoMEP — climatização (`arqbim/core/mep/loads.py`, `sky.py`, `hvac.py`)
+
+As fórmulas são as correntes da física dos edifícios; os valores abaixo são do programa. Nenhum regulamento de climatização está carregado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Temperatura interior | verão · inverno | 25 °C · 20 °C |
+| Humidade interior | verão | 50 % |
+| Absorção do sol α · troca exterior he | paredes e coberturas de cor média | 0,60 · 25 W/m²K |
+| Redução b | espaço não aquecido · terreno, no inverno | 0,60 · 0,45 |
+| Reflexão do terreno | luz que volta do chão | 20 % |
+| Pessoa sentada | sensível · latente | 70 W · 50 W |
+| Quarto | luz · aparelhos | 5 · 3 W/m² |
+| Sala | luz · aparelhos | 6 · 5 W/m² |
+| Escritório | m² por pessoa · luz · aparelhos · ar novo | 10 · 8 · 12 W/m² · 30 m³/h |
+| Outros usos | reuniões, atendimento, sala de aula, loja, biblioteca | tabela `USES` |
+| Ar novo na habitação | renovações por hora | 0,6 |
+| Classes das unidades | kW de frio | 2,0 · 2,5 · 3,5 · 5,0 · 7,1 |
+| Tubos de refrigerante | no máximo | 15 m |
+| Unidade exterior | à parede · livre à frente · a portas e janelas · ao bordo da cobertura | 10 · 60 · 60 · 80 cm |
+| Peso dito ao engenheiro | por unidade exterior | 25 a 60 kg |
+| Extração | renovações por hora · mínimo | 4 · 45 m³/h |
+
+## 29. AutoMEP — energia solar (`arqbim/core/mep/panels.py`, `sky.py`)
+
+As fórmulas são as correntes da energia solar; os valores abaixo são do programa. Nenhum regulamento de produção de energia está carregado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Parte da potência que chega ao quadro | painéis | 75 % |
+| Rendimento do colector | média do ano | 40 % |
+| Parte da água quente pedida aos colectores | no ano | 70 % |
+| Reflexão do terreno | luz que volta do chão | 20 % |
+| Tamanho | painel · colector | 1,13 × 1,76 m · 1,10 × 2,00 m |
+| Ao bordo | água inclinada · cobertura plana | 30 · 80 cm |
+| Ao que está na cobertura | chaminés, clarabóias, guardas | 30 cm |
+| Passagem entre filas | cobertura plana, no mínimo | 50 cm |
+| Inclinações possíveis | cobertura plana | 10° a 35° |
+| Sombra entre filas | nenhuma, no dia mais curto | das 10 às 14 h |
+| Sombra que se aceita num lugar | sol directo do ano | até 20 % |
+| Plano que dá pouco | face ao melhor do local | menos de 80 % |
+| Peso dito ao engenheiro | por m² de painel, sem lastro | 12 a 20 kg |
+| Limpidez do ar possível | para recusar um valor de sol impossível | 0,25 a 0,80 |
+| Inversor · bateria | a parede que ocupam | 45 × 55 cm · 65 × 75 cm |
+
+## 30. AutoMEP — gás (`arqbim/core/mep/gas.py`)
+
+As fórmulas são as de Renouard, tal como as dá Luís Mesquita (*Redes de Gás*, cap. 5, Instituto Politécnico de Bragança, 2005). Os limites e as distâncias são da
+prática portuguesa. **Nenhum regulamento de gás está carregado**, nem o português nem o de Cabo Verde: confirmar com técnico habilitado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Poder calorífico inferior | natural · propano · butano | 10 · 24,5 · 32 kWh/m³ |
+| Densidade em relação ao ar | natural · propano · butano | 0,65 · 1,55 · 2,00 |
+| Densidade corrigida das fórmulas | natural · propano · butano | 0,62 · 1,16 · 1,44 |
+| Baixa · média pressão | que fórmula e que limites | abaixo de 50 mbar · daí para cima |
+| Perda máxima até um aparelho | baixa · média pressão | 1,5 · 30 mbar |
+| Velocidade máxima | baixa · média pressão | 10 · 15 m/s |
+| Curvas e tês | comprimento a mais | 20 % |
+| Simultaneidade | todos os aparelhos ao mesmo tempo | não se aplica |
+| Potência mínima de um esquentador | litros por minuto · 25 °C de aumento | 1,74 kW por l/min |
+| Tubo de cobre (por fora / por dentro) | diâmetros | 15/13, 18/16, 22/20, 28/25, 35/32, 42/39, 54/50 mm |
+| Garrafas e caixa a portas e janelas | no mínimo | 1,00 m |
+| Torneira | altura · distância ao aparelho | 1,00 a 1,40 m (posta a 1,20) · até 80 cm |
+| Tubos | altura · à parede | 2,30 m (2,22 dentro do fogo) · 4 cm |
+| Contador | altura da base · distância à porta do fogo | 1,20 m · até 2,50 m |
+| Base da caixa de corte | acima do chão | 60 cm |
+| Abertura de ventilação | dita, não verificada | 100 cm² |
+| Piso enterrado | abaixo da rua | 50 cm |
+
+## 31. AutoCoordination — o que conta como desatualizado (`arqbim/model/dims_now.py`, `arqbim/model/coordination.py`)
 
 | Valor | Para quê | Agora |
 |---|---|---|

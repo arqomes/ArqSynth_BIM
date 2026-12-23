@@ -2230,13 +2230,22 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 2~~ (0.723.0: redes de água e esgotos do edifício inteiro com prumadas partilhadas, trancar, refazer, tirar);
    ~~passo 3~~ (0.724.0: pré-dimensionar todas as redes de uma vez, estado de cada rede, chuva do local);
    ~~passo 4~~ (0.725.0: tomadas, interruptores, luzes, quadros e circuitos do edifício inteiro, estado da eletricidade);
-   depois 5 Centro MEP, 6 a 11 no plano. Só «proposta conceptual»: o técnico responsável
+   ~~passo 5~~ (0.726.0: painel «Centro MEP», com isolar, ocultar, transparente e mapas dos resultados na vista);
+   ~~passo 6~~ (0.728.0: «Atualizar instalações» refaz só o que mudou, com aviso na vista quando uma louça sai do sítio);
+   ~~passo 7~~ (0.729.0: prioridades de concepção e «Comparar alternativas das redes», lado a lado, com números medidos);
+   ~~passo 8~~ (0.730.0: «Reservatório e bomba», com volume pela autonomia, peso para a estrutura e curva do fabricante);
+   ~~passo 9~~ (0.731.0: «Esgotos até à rua», com prumadas à altura certa, caixas de visita e verificação da saída por gravidade);
+   ~~passo 10~~ (0.732.0: «Folhas das redes», com plantas por rede, esquemas verticais e isometrias, e «Aspeto das redes no papel»);
+   passo 11, um sistema por versão: ~~telecomunicações~~ (0.733.0: dados, televisão, Wi-Fi, intercomunicadores e bastidores); ~~climatização~~ (0.734.0:
+   cargas térmicas, unidades e extração); ~~energia solar~~ (0.735.0: painéis, coletores, inversor e bateria); ~~gás~~ (0.736.0: garrafas ou caixa de corte, tubos,
+   torneiras, contadores e diâmetros). Os onze passos estão feitos; o que falta do pedido está em `docs/ARQSYNTH_AUTOMEP.md` §9-A. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 
 10. **Módulo AutoCoordination — coordenação do projeto** (em curso; escolhido pelo dono a 2026-12-22; plano por passos em
-   **docs/ARQSYNTH_AUTOCOORDINATION.md**): ~~passo 1~~ (0.727.0: «O que está desatualizado», uma só lista de todos os
+   **docs/ARQSYNTH_AUTOCOORDINATION.md**): ~~passo 1~~ (0.737.0: «O que está desatualizado», uma só lista de todos os
    módulos, e «Atualizar o que é seguro», num passo de desfazer); depois 2 painel «Coordenação» que verifica sozinho e
    leva ao elemento, 3 a 9 no plano. «Em dia» nunca quer dizer calculado, verificado nem aprovado.
+
 ## 5. Como se trabalha cada passo
 
 1. Uma versão por passo, com testes automáticos (núcleo e janela real) e uma captura do que o dono do projeto deve

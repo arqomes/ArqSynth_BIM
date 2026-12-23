@@ -66,8 +66,10 @@ Cada linha: módulo, nível, o que está mal, onde (piso, compartimento), elemen
 | Acabamentos | `doc.finish.check` | «Atualizar os acabamentos» |
 | Mobiliário | `doc.furnish.check`: os casos graves, uma linha por compartimento | rever; «Verificar circulação e colisões» |
 | Estrutura | `doc.structure.check` | «Gerar a estrutura automática» |
+| Instalações automáticas | o que «Atualizar instalações» refaria agora (`mep_update.look`), e o que deixaria para o arquiteto | «Atualizar instalações» |
 | Redes | `doc.mep.connectivity`, `doc.mep.state`, `doc.mep.clashes` | «Pré-dimensionar redes», «Verificar conectividade», «Verificar incompatibilidades» |
 | Eletricidade | `doc.mep.electric.state` | rever; «Estado da eletricidade» |
+| Telecomunicações, climatização, energia solar, gás | o estado de cada uma (`doc.mep.*.state`): casos a rever; sem os dados do projeto, «por verificar» | rever; o «Estado…» de cada uma |
 | Pormenores | a lista que o modelo pede agora contra a que está registada | «Gerar a lista de pormenores» |
 | Memórias e caderno de encargos | `doc.spec.check` (as medições do caderno incluídas) | gerar de novo; um emitido pede nova emissão |
 | Mapas visuais | `visual_schedule.outdated` | «Atualizar mapas»; um emitido pede nova emissão |
@@ -75,7 +77,7 @@ Cada linha: módulo, nível, o que está mal, onde (piso, compartimento), elemen
 
 Um módulo sem nada no projeto não aparece. As tabelas e os desenhos leem o modelo: não ficam desatualizados, e isso é dito.
 
-## 4-A. Como ficou o passo 1 (0.727) — **Testada**
+## 4-A. Como ficou o passo 1 (0.737) — **Testada**
 
 | Peça | Onde |
 |---|---|
@@ -90,7 +92,7 @@ Um módulo sem nada no projeto não aparece. As tabelas e os desenhos leem o mod
 Compara-se só o que medem, com 2 mm de tolerância: uma linha arrastada, outra escala ou outro texto não as torna
 desatualizadas. Uma linha apagada ou mudada à mão é do arquiteto e não volta por «Atualizar o que é seguro»; volta se ele
 pedir a cotagem outra vez. As postas com um clique, num só compartimento ou num só lado, também são dele. As de uma versão
-anterior à 0.727 que não coincidam com o que o programa faria são ditas «por verificar» até serem refeitas uma vez. Se
+anterior à 0.737 que não coincidam com o que o programa faria são ditas «por verificar» até serem refeitas uma vez. Se
 refazer perdesse um ajuste dele, não se refaz: passa a «rever».
 
 **Ordem de atualizar:** acabamentos, cotas, lista de pormenores, mapas visuais; cada um é lido outra vez depois do anterior.
@@ -116,12 +118,12 @@ sozinhos; as cotas de alçados e cortes só são verificadas quanto a referênci
 
 | Passo | Conteúdo | Pedido |
 |---|---|---|
-| ~~1~~ **Testada (0.727)** | A lista única; «O que está desatualizado» e «Atualizar o que é seguro» (só nível 2, um passo de desfazer) na aba Automação | §3, §7, §22, §28, §29 |
+| ~~1~~ **Testada (0.737)** | A lista única; «O que está desatualizado» e «Atualizar o que é seguro» (só nível 2, um passo de desfazer) na aba Automação | §3, §7, §22, §28, §29 |
 | 2 | Painel «Coordenação» com a lista sempre à mão: verifica sozinho depois de uma alteração, só os módulos tocados e com o programa parado; clicar aproxima do elemento; filtros; que folhas a alteração tocou | §24, §25, §30 |
 | 3 | Dependências do elemento escolhido e impacto antes de mudar (ensaio) | §5, §31, §32 |
 | 4 | Modos (automático, assistido, manual) e bloqueio por aspeto (posição, material, tipo…) | §20, §21, §37 |
 | 5 | Histórico das alterações e comparação de dois momentos do projeto | §27 |
-| 6 | Estrutura e instalações: invalidar as verificações cujos pressupostos mudaram | §14, §15 |
+| 6 | Estrutura: invalidar as verificações cujos pressupostos mudaram (as instalações já o fazem desde a 0.728) | §14, §15 |
 | 7 | Ficheiros externos (IFC, DXF/DWG): o que mudou entre versões | §35, §36 |
 | 8 | Medições e custo de uma alteração (com o módulo de medições e orçamento) | §18 |
 | 9 | Regras configuráveis, sem código dentro | §19, §33 |
@@ -139,9 +141,9 @@ sozinhos; as cotas de alçados e cortes só são verificadas quanto a referênci
 
 | N.º | Decisão | Porquê |
 |---|---|---|
-| A62 | O mobiliário, a estrutura e as redes nunca são refeitos por «Atualizar o que é seguro» | Mexem em decisões do arquiteto ou do técnico |
-| A63 | Uma cota com a referência perdida é dita, não apagada | Pode ter sido posta à mão |
-| A64 | Um documento ou mapa emitido pede nova emissão; o emitido fica como está. As memórias e o caderno, mesmo por emitir, só se geram a pedido | §17, §37; têm texto do projetista |
-| A65 | Uma cota automática só está desatualizada pelo que mede; a apagada à mão não volta sozinha; a posta com um clique é do arquiteto | Não desfazer o que ele arrumou |
-| A66 | Se um pormenor revisto ou aprovado foi atingido, a lista de pormenores não se atualiza sozinha | Atualizá-la tirava-lhe a aprovação |
-| A67 | Mobiliário que tapa uma porta ou uma janela conta como conflito, mesmo que sempre lá tenha estado | É o que «Verificar circulação e colisões» já diz |
+| A160 | O mobiliário, a estrutura e as redes nunca são refeitos por «Atualizar o que é seguro» | Mexem em decisões do arquiteto ou do técnico |
+| A161 | Uma cota com a referência perdida é dita, não apagada | Pode ter sido posta à mão |
+| A162 | Um documento ou mapa emitido pede nova emissão; o emitido fica como está. As memórias e o caderno, mesmo por emitir, só se geram a pedido | §17, §37; têm texto do projetista |
+| A163 | Uma cota automática só está desatualizada pelo que mede; a apagada à mão não volta sozinha; a posta com um clique é do arquiteto | Não desfazer o que ele arrumou |
+| A164 | Se um pormenor revisto ou aprovado foi atingido, a lista de pormenores não se atualiza sozinha | Atualizá-la tirava-lhe a aprovação |
+| A165 | Mobiliário que tapa uma porta ou uma janela conta como conflito, mesmo que sempre lá tenha estado | É o que «Verificar circulação e colisões» já diz |

@@ -18,7 +18,8 @@ HEIGHT = 2.25                               # m above the floor: the volumes' to
 WET = ("bath", "shower")                    # the reader's kinds of fixture the volumes are round
 NEAR = 0.06                                 # m: a point on the wall's face counts as in the room's volume
 # the electrical points that may not be in them (ifc/electrical.POINTS' kinds): sockets, switches, boxes
-RESTRICTED = ("outlet", "outlet_double", "outlet_counter", "data_outlet", "switch", "switch_two_way", "junction_box")
+RESTRICTED = ("outlet", "outlet_double", "outlet_counter", "data_outlet", "switch", "switch_two_way", "junction_box",
+              "tv_outlet", "telecom_cabinet")           # (0.733)
 
 
 def _footprint(obj):

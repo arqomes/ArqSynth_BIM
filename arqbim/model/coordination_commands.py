@@ -1,4 +1,4 @@
-"""(0.727) AutoCoordination's commands in the one registry (docs/ARQSYNTH_AUTOCOORDINATION.md): `doc.coord.pending` (one list
+"""(0.737) AutoCoordination's commands in the one registry (docs/ARQSYNTH_AUTOCOORDINATION.md): `doc.coord.pending` (one list
 of what no longer goes with the model; changes nothing) and `doc.coord.update` (what can be brought up to date without
 touching a decision, in one undo step).
 
@@ -20,9 +20,10 @@ def _data(asked):
 @command("doc.coord.pending", ("O que está desatualizado", "What is out of date"), "coordination", read_only=True,
          params={"modules": dict(_MODULES)})
 def _pending(doc, p, context):
-    """Everything in the project that no longer goes with the model, in one list: finishes, furniture, structure, water
-    and drainage, electricity, automatic dimensions and dimensions whose element is gone, the list of details, the
-    written documents, the visual maps, sheets with a view that is gone. Each module is asked by its own check; one with
+    """Everything in the project that no longer goes with the model, in one list: finishes, furniture, structure, the
+    installations («services»: what `doc.mep.update` would make again; then water and drainage, electricity,
+    telecommunications, air conditioning, solar energy and gas, each by its own state), automatic dimensions and
+    dimensions whose element is gone, the list of details, the written documents, the visual maps, sheets with a view that is gone. Each module is asked by its own check; one with
     nothing in the project is not asked, and one that cannot answer is told as not checked.
 
     Each row has a level: "conflict" (it cannot be as it is), "review" (a decision or a calculation to look at),

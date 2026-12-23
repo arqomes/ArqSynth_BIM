@@ -1,4 +1,4 @@
-"""(0.727) AutoCoordination's texts, Portuguese and English (joined to the Automation's, core/automation/texts.py)."""
+"""(0.737) AutoCoordination's texts, Portuguese and English (joined to the Automation's, core/automation/texts.py)."""
 
 STRINGS = {
     "auto.group.coordination": ("AutoCoordination — Coordenação", "AutoCoordination — Coordination"),
@@ -8,7 +8,12 @@ STRINGS = {
     "coord.mod.furniture": ("Mobiliário", "Furniture"),
     "coord.mod.structure": ("Estrutura", "Structure"),
     "coord.mod.networks": ("Águas e esgotos", "Water and drainage"),
+    "coord.mod.services": ("Instalações automáticas", "Automatic installations"),
     "coord.mod.electricity": ("Eletricidade", "Electricity"),
+    "coord.mod.telecom": ("Telecomunicações", "Telecommunications"),
+    "coord.mod.hvac": ("Climatização", "Air conditioning"),
+    "coord.mod.solar": ("Energia solar", "Solar energy"),
+    "coord.mod.gas": ("Gás", "Gas"),
     "coord.mod.dimensions": ("Cotas", "Dimensions"),
     "coord.mod.details": ("Pormenores", "Details"),
     "coord.mod.documents": ("Memórias e caderno de encargos", "Reports and specification book"),
@@ -67,6 +72,11 @@ STRINGS = {
     "coord.networks.warning": ("avisos de ligação das redes: {n}", "warnings on the networks' joints: {n}"),
     "coord.networks.clash": ("tubos que cruzam vigas, pilares ou outras redes: {n}",
                              "pipes crossing beams, columns or other networks: {n}"),
+    "coord.services.stale": ("já não correspondem ao edifício como está: {names}",
+                             "they no longer match the building as it is: {names}"),
+    "coord.service.faults": ("casos a rever: {n}", "cases to look at: {n}"),
+    "coord.service.missing": ("cálculo por fazer, por faltarem dados do projeto",
+                              "not calculated, for want of the project's data"),
     "coord.electricity.faults": ("tomadas ou interruptores onde não devem estar: {names}",
                                  "outlets or switches where they should not be: {names}"),
     "coord.electricity.unfed": ("equipamento ou pontos sem circuito: {names}", "equipment or points in no circuit: {names}"),

@@ -12,8 +12,10 @@ import numpy as np
 
 import ifcopenshell.api as api
 import ifcopenshell.api.system  # noqa: F401
+import ifcopenshell.util.element as ue
 
 from ..core import appliances as core_app
+from ..core.mep import sewer
 
 
 def appliance_frame(back, angle):
@@ -25,23 +27,59 @@ def appliance_frame(back, angle):
 
 
 class ApplianceMixin:
-    def add_appliance(self, back, angle, kind, name, lang="pt", storey=None):
+    def add_appliance(self, back, angle, kind, name, lang="pt", storey=None, data=None):
         """An appliance of this kind (core/appliances.APPLIANCES), the middle of its back at `back` (3,: at its
-        floor), its width along `angle` degrees. Returns it."""
-        f, u = self.file, 1.0 / self.unit_scale
-        ifc_class, predefined, object_type, (w, _d, _h), _z0, _cut, ports = core_app.APPLIANCES[kind]
+        floor), its width along `angle` degrees; data (0.730): what is kept of a tank or a pump. Returns it."""
+        f = self.file
+        ifc_class, predefined, object_type, _size, _z0, _cut, _ports = core_app.APPLIANCES[kind]
         element = api.root.create_entity(f, ifc_class=ifc_class, name=name, predefined_type=predefined)
         if object_type:
             element.ObjectType = object_type
         m = appliance_frame(np.asarray(back, dtype=float), angle)
         self._place(element, m)
+        self._appliance_body(element, kind, data)
+        container = self.storey(storey) if storey is not None else self.storey_at(float(back[2]))
+        api.spatial.assign_container(f, products=[element], relating_structure=container)
+        made_of = "betao_armado" if kind == core_app.TANK and (data or {}).get("place") == "buried" or \
+            kind == core_app.CHAMBER else "aco"
+        api.material.assign_material(f, products=[element], type="IfcMaterial", material=self._material(made_of, lang))
+        self._mark(element, "appliance")
+        self._set_params(element, {"Aparelho": kind, "Angulo": float(angle)})
+        heater = kind in core_app.HEATERS                # (0.638) a water heater: its capacity, the hot water OUT of it
+        if heater:
+            self._set_params(element, {"Capacidade": float(core_app.HEATERS[kind][2])})
+        if kind in core_app.OWN_DATA:
+            self._keep_supply(element, kind, data)
+        for port_name, at, system in core_app.ports(kind, data):
+            port = api.system.add_port(f, element=element)
+            port.Name, port.PredefinedType, port.SystemType = port_name, "PIPE", system
+            port.FlowDirection = "SOURCE" if port_name in ("drain", "outlet") or (heater and port_name == "hot") else "SINK"
+            self._place_appliance_port(port, m, kind, data, at)
+        if ifc_class in ("IfcElectricAppliance", "IfcPump"):     # (0.198) its supply: a conduit and its circuit come to it
+            port = api.system.add_port(f, element=element)
+            port.Name, port.PredefinedType, port.SystemType, port.FlowDirection = "power", "CABLE", "ELECTRICAL", "SINK"
+            p = m[:3, 3] + m[:3, :3] @ np.array((0.0, 0.0, _z0 + core_app.POWER_PORT_UP))
+            self._place(port, self._port_frame(p, m[:3, :3] @ np.array((0.0, -1.0, 0.0)), None))
+        return element
+
+    def _place_appliance_port(self, port, m, kind, data, at):
+        """A connection put where it is on its appliance's back, pointing out of it."""
+        p = m[:3, 3] + m[:3, :3] @ (np.asarray(at, dtype=float) - np.array((core_app.size(kind, data)[0] / 2, 0.0, 0.0)))
+        self._place(port, self._port_frame(p, m[:3, :3] @ np.array((0.0, -1.0, 0.0)), None))
+
+    def _appliance_body(self, element, kind, data=None):
+        f, u, w = self.file, 1.0 / self.unit_scale, core_app.size(kind, data)[0]
         items = []
-        for box in core_app.boxes(kind):
+        for box in core_app.boxes(kind, data):
             x0, y0, z0, x1, y1, z1 = box[:6]
             x0, x1 = x0 - w / 2, x1 - w / 2                      # (its frame at its back's middle)
             centre = f.createIfcAxis2Placement2D(
                 f.createIfcCartesianPoint((float((x0 + x1) / 2 * u), float((y0 + y1) / 2 * u))), None)
-            if len(box) > 6:                                     # (0.638) "round": a tank, a flue
+            if len(box) > 6 and box[6] != "round":              # (0.730) hollow: a water tank's walls
+                def ring(a, b, c, d):
+                    return self._ring_curve([(a - w / 2, b), (c - w / 2, b), (c - w / 2, d), (a - w / 2, d)])
+                profile = f.createIfcArbitraryProfileDefWithVoids("AREA", None, ring(box[0], y0, box[3], y1), [ring(*hole) for hole in box[6]])
+            elif len(box) > 6:                                   # (0.638) "round": a tank, a flue
                 profile = f.createIfcCircleProfileDef("AREA", None, centre, float(min(x1 - x0, y1 - y0) / 2 * u))
             else:
                 profile = f.createIfcRectangleProfileDef("AREA", None, centre, float((x1 - x0) * u),
@@ -51,26 +89,80 @@ class ApplianceMixin:
                 f.createIfcDirection((0.0, 0.0, 1.0)), float((z1 - z0) * u)))
         api.geometry.assign_representation(f, product=element, representation=f.createIfcShapeRepresentation(
             self.body, self.body.ContextIdentifier, "SweptSolid", items))
-        container = self.storey(storey) if storey is not None else self.storey_at(float(back[2]))
-        api.spatial.assign_container(f, products=[element], relating_structure=container)
-        api.material.assign_material(f, products=[element], type="IfcMaterial", material=self._material("aco", lang))
-        self._mark(element, "appliance")
-        self._set_params(element, {"Aparelho": kind, "Angulo": float(angle)})
-        heater = kind in core_app.HEATERS                # (0.638) a water heater: its capacity, the hot water OUT of it
-        if heater:
-            self._set_params(element, {"Capacidade": float(core_app.HEATERS[kind][2])})
-        for port_name, at, system in ports:
-            port = api.system.add_port(f, element=element)
-            port.Name, port.PredefinedType, port.SystemType = port_name, "PIPE", system
-            port.FlowDirection = "SOURCE" if port_name == "drain" or (heater and port_name == "hot") else "SINK"
-            p = m[:3, 3] + m[:3, :3] @ (np.asarray(at, dtype=float) - np.array((w / 2, 0.0, 0.0)))
-            self._place(port, self._port_frame(p, m[:3, :3] @ np.array((0.0, -1.0, 0.0)), None))
-        if ifc_class == "IfcElectricAppliance":         # (0.198) its supply: a conduit and its circuit come to it
-            port = api.system.add_port(f, element=element)
-            port.Name, port.PredefinedType, port.SystemType, port.FlowDirection = "power", "CABLE", "ELECTRICAL", "SINK"
-            p = m[:3, 3] + m[:3, :3] @ np.array((0.0, 0.0, _z0 + core_app.POWER_PORT_UP))
-            self._place(port, self._port_frame(p, m[:3, :3] @ np.array((0.0, -1.0, 0.0)), None))
-        return element
+
+    # ------------------------------------------------------------ (0.730) tanks and pumps, (0.731) chambers
+
+    def _keep_supply(self, element, kind, data):
+        """What is kept of a tank, a pump or a chamber, and what of it other programs look for."""
+        if kind == core_app.CHAMBER:
+            data = dict(core_app.CHAMBER_FIRST, **(data or {}))
+            side, deep = float(data["side"]), float(data["deep"])
+            self._set_params(element, {"Lado": side, "Profundidade": deep, "TampaVedada": "1" if data["sealed"] else ""})
+
+            def length(m):
+                return self.file.createIfcPositiveLengthMeasure(round(m / self.unit_scale, 6))
+            self._edit_pset(element, "Pset_DistributionChamberElementTypeInspectionChamber", {
+                "ChamberLengthOrRadius": length(side), "ChamberWidth": length(side), "WallThickness": length(sewer.wall_of(deep)),
+                "BaseThickness": length(sewer.BASE)})
+        elif kind == core_app.TANK:
+            data = dict(core_app.TANK_FIRST, **(data or {}))
+            shape = core_app.tank_shape(data)
+            self._set_params(element, {"Litros": float(data["litres"]), "Lugar": shape.place, "Compartimentos": int(shape.cells)})
+            self._edit_pset(element, "Pset_TankTypeCommon", {
+                "NominalCapacity": self.file.createIfcVolumeMeasure(round(shape.full / 1000.0, 3)),
+                "EffectiveCapacity": self.file.createIfcVolumeMeasure(round(shape.litres / 1000.0, 3))})
+        else:
+            data = dict(core_app.PUMP_FIRST, **(data or {}))
+            self._set_params(element, {"Bombas": int(data["units"]), "Fabricante": data["maker"], "Referencia": data["model"],
+                                       "Curva": data["curve"], "Potencia": float(data["power"])})
+            if data["maker"] or data["model"] or "Pset_ManufacturerTypeInformation" in ue.get_psets(element):
+                self._edit_pset(element, "Pset_ManufacturerTypeInformation", {"Manufacturer": data["maker"] or None,
+                                                                              "ModelReference": data["model"] or None})
+
+    def _edit_pset(self, element, name, values):
+        there = ue.get_psets(element).get(name)
+        pset = self.file.by_id(there["id"]) if there else api.pset.add_pset(self.file, product=element, name=name)
+        api.pset.edit_pset(self.file, pset=pset, properties=values)
+
+    def is_supply(self, guid):
+        """(0.730) Whether it is a water tank or a pump of the program's."""
+        element = self.by_guid(guid)
+        return element is not None and element.is_a() in ("IfcTank", "IfcPump") and \
+            self._params(element).get("Aparelho") in core_app.SUPPLY
+
+    def supply_data(self, guid):
+        """What is kept of a tank ({litres, place, cells}), a pump ({units, maker, model, curve, power}) or (0.731) a chamber
+        ({side, deep, sealed})."""
+        p = self._params(self.by_guid(guid))
+        if p.get("Aparelho") == core_app.CHAMBER:
+            first = core_app.CHAMBER_FIRST
+            return {"side": float(p.get("Lado") or first["side"]), "deep": float(p.get("Profundidade") or first["deep"]),
+                    "sealed": bool(p.get("TampaVedada"))}
+        if p.get("Aparelho") == core_app.TANK:
+            return {"litres": float(p.get("Litros") or core_app.TANK_FIRST["litres"]), "place": p.get("Lugar") or "inside",
+                    "cells": int(p.get("Compartimentos") or 1)}
+        return {"units": int(p.get("Bombas") or 1), "maker": p.get("Fabricante") or "", "model": p.get("Referencia") or "",
+                "curve": p.get("Curva") or "", "power": float(p.get("Potencia") or 0.0)}
+
+    def set_supply(self, guid, values, back=None, angle=None):
+        """A tank, a pump or a chamber given other data — its body and its connections are made again to its measures — and, when they
+        are given, another place (back) and angle. What is joined to it stays joined: the pipes are not moved."""
+        element, p = self.by_guid(guid), self.appliance_params(guid)
+        data = dict(p["supply"], **values)
+        back, angle = p["back"] if back is None else back, p["angle"] if angle is None else float(angle)
+        m = appliance_frame(np.asarray(back, dtype=float), angle)
+        self._place(element, m)
+        self._clear_representations(element)
+        self._appliance_body(element, p["kind"], data)
+        self._set_params(element, {"Angulo": angle})
+        self._keep_supply(element, p["kind"], data)
+        ports = {port.Name: port for port in self.ports(guid)}
+        for name, at, _system in core_app.ports(p["kind"], data):
+            if name in ports:
+                self._place_appliance_port(ports[name], m, p["kind"], data, at)
+        if "power" in ports:
+            at = m[:3, 3] + m[:3, :3] @ np.array((0.0, 0.0, core_app.POWER_PORT_UP))
+            self._place(ports["power"], self._port_frame(at, m[:3, :3] @ np.array((0.0, -1.0, 0.0)), None))
 
     def appliance_params(self, guid):
         """{kind, the middle of its back (3,), its angle} of an appliance made by this program."""
@@ -80,6 +172,8 @@ class ApplianceMixin:
         out = {"kind": p.get("Aparelho") or "hob", "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0)}
         if out["kind"] in core_app.HEATERS:              # (0.638) litres (a tank) or litres a minute (as it runs)
             out["capacity"] = float(p.get("Capacidade") or core_app.HEATERS[out["kind"]][2])
+        if out["kind"] in core_app.OWN_DATA:             # (0.730) a tank's or a pump's own data; (0.731) a chamber's
+            out["supply"] = self.supply_data(guid)
         return out
 
     def set_heater_capacity(self, guid, capacity):

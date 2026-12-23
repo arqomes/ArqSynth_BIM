@@ -16,7 +16,8 @@ class Equipment:
     id: str
     name: str
     kind: str = ""                          # the program's own kind ("wc", "washing_machine"…), or ""
-    group: str = "equipment"                # "sanitary" | "appliance" | "heater" | "equipment" | "outlet" | "light"
+    group: str = "equipment"                # "sanitary" | "appliance" | "heater" | "equipment" | "outlet" | "light" |
+    #                                         "supply" (0.730: a tank, a pump)
     room: str = None                        # a room's id
     storey: str = None
     ports: list = field(default_factory=list)       # [(system, joined)] — the electrical ones apart

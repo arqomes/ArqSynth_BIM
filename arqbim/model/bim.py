@@ -84,6 +84,7 @@ def classify(doc, obj_ids, spec):
 class _WallAxes:
     """(0.225) The walls' axes kept with a document: those it says changed (its notices, as the view hears them)
     worked out again, all of them when a storey changed or the file is another."""
+    of_the_model = True                 # (0.729: told also of a trial nobody sees)
 
     def __init__(self, doc):
         self.model = id(doc.ifc)
@@ -1403,7 +1404,7 @@ def remove_water_proposal(doc, storey=None):
 
 
 CIRCUIT_LOADS = ("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcJunctionBox", "IfcUnitaryEquipment",
-                 "IfcElectricAppliance")                                            # (appliances: 0.198)
+                 "IfcElectricAppliance", "IfcPump")                                 # (appliances: 0.198; pumps: 0.730)
 
 
 def circuit_kind(doc, points):
@@ -1416,7 +1417,7 @@ def circuit_kind(doc, points):
         return "lighting"
     if "IfcUnitaryEquipment" in classes:
         return "hvac"
-    if "IfcElectricAppliance" in classes:              # (0.198) an oven, a hob…: a circuit of its own
+    if classes & {"IfcElectricAppliance", "IfcPump"}:  # (0.198) an oven, a hob…: a circuit of its own
         return "appliance"
     if "outlet_counter" in kinds:
         return "kitchen"
@@ -1598,7 +1599,8 @@ def add_appliance(doc, back, kind="hob", angle=0.0, storey=None):
     language, prefix = lang(), t("appliance." + kind)
 
     def action(ifc):
-        n = sum(1 for cls in ("IfcElectricAppliance", "IfcBurner") for e in ifc.file.by_type(cls)
+        n = sum(1 for cls in ("IfcElectricAppliance", "IfcBurner", "IfcTank", "IfcPump", "IfcDistributionChamberElement")
+                for e in ifc.file.by_type(cls)
                 if ifc._params(e).get("Aparelho") == kind)
         return ifc.add_appliance(np.array((float(back[0]), float(back[1]), level)), angle, kind,
                                  "{} {}".format(prefix, n + 1), language, storey=storey).GlobalId
@@ -2700,8 +2702,19 @@ def analytical_model(doc):
     from ..core import structural as st
     columns, beams, footings, panels, levels = structural_elements(doc)
     model = st.build(columns, beams, footings, panels, levels, structural_walls(doc))
+    _tank_loads(doc, model)
     doc.execute(IfcCommand(t("cmd.analytical"), lambda ifc: ifc.write_analysis_model(model, t("elem.analytical"))))
     return model
+
+
+def _tank_loads(doc, model):
+    """(0.730) The water tanks that stand on the building told in the model's issues: their weight is not among its loads."""
+    from ..core import structural as st
+    if any(o.is_bim and o.ifc_class == "IfcTank" for o in doc.objects.values()):
+        from . import mep_supply
+        found = tuple(load[0] for load in mep_supply.loads(doc) if load[5] != "ground")
+        if found:
+            model.issues.append(st.Issue("tank_load", st.WARNING, found))
 
 
 def actions_of(doc, settings, elements=None):
@@ -2711,6 +2724,7 @@ def actions_of(doc, settings, elements=None):
     from . import structure_loads
     columns, beams, footings, panels, levels = elements or structural_elements(doc)
     model = st.build(columns, beams, footings, panels, levels, structural_walls(doc))      # (0.335: its walls)
+    _tank_loads(doc, model)
     walls = []
     for obj in doc.objects.values():
         if obj.is_bim and obj.ifc_class in ("IfcWall", "IfcWallStandardCase") and obj.mesh.bounds() is not None:
@@ -3790,11 +3804,13 @@ def set_pipe_types(doc, specs):
 
 def water_sizes(doc, keep=()):
     """(0.724) {pipe: the spec «Dimensionar» would give it} of the cold and hot water pipes that need another one
-    (model/water_calc.sizes) — by the pressure at the entry too, when the project says it. keep: pipes left as they are."""
+    (model/water_calc.sizes) — by the pressure at the entry too, when the project says it; (0.729) for the velocity the
+    networks' alternative chosen asks for, when it is less than the rule's. keep: pipes left as they are."""
     from . import mep, water_calc
     specs = [(catalog.BY_KEY[k].profile[0], catalog.BY_KEY[k]) for k in WATER_SIZES if k in catalog.BY_KEY]
     rows = {g: row for net in water_calc.networks(doc) if not net["why"] for g, row in net["pipes"].items()}
-    return {g: spec for g, spec in water_calc.sizes(doc, specs, mep.pressure_of(doc), keep).items()
+    fastest = mep.settings(doc)["velocity"]
+    return {g: spec for g, spec in water_calc.sizes(doc, specs, mep.pressure_of(doc), keep, fastest).items()
             if doc.get(g) is not None and not (
                 rows[g]["outer"] is not None and abs(rows[g]["outer"] - spec.profile[0]) < 1e-6
                 and _type_name_is(doc, g, spec))}

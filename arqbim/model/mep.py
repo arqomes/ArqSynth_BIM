@@ -14,13 +14,12 @@ import numpy as np
 
 import ifcopenshell.util.element as ue
 
-from ..core.appliances import HEATERS, POWERS as APPLIANCE_POWERS
+from ..core.appliances import HEATERS, POWERS as APPLIANCE_POWERS, PUMP, SUPPLY
 from ..core.mep import context as cx
 from ..core.mep import crossings as cr
 from ..core.mep import graph as gr
 from ..core.mep import needs as nd
 from ..ifc import branches, electrical, systems
-from ..ifc.circuits import POWERS as CIRCUIT_POWERS
 from .kept import Kept
 from .water_calc import _fixture_kind, _ports
 
@@ -180,19 +179,23 @@ def graph(doc):
             places[port.id()] = (o.id, k)
     for guid, ports in held.items():
         node = out.nodes[guid]
+        heats = node.kind == "equipment" and (_fixture_kind(ifc, guid) or "") in HEATERS
         for port in ports:
             at = tuple(float(x) for x in ifc._placement_si(port)[:3, 3])
             other = ifc.connected(port)
-            flow = getattr(port, "FlowDirection", None) or ""
-            node.ports.append(gr.Port(
-                at, _port_system(ifc, port) if node.kind == "equipment" else node.system,
-                {"SOURCE": "out", "SINK": "in"}.get(flow, "") if node.kind == "equipment" else "",
+            system = _port_system(ifc, port) if node.kind == "equipment" else node.system
+            flow = {"SOURCE": "out", "SINK": "in"}.get(getattr(port, "FlowDirection", None) or "", "")
+            node.ports.append(gr.Port(                  # (what heats the water gives the hot, as in water_calc._gather)
+                at, system, "out" if heats and system == "hot" else flow if node.kind == "equipment" else "",
                 places.get(other.id()) if other is not None else None, _port_what(port)))
     out.networks, out.findings = gr.check(out.nodes, DRAINS, branches.NETWORKS)
     return _KEPT.put(doc, out)
 
 
 # ---------------------------------------------------------------- the needs
+
+DATA_OUTLETS = ("DATAOUTLET", "COMMUNICATIONSOUTLET", "TELEPHONEOUTLET", "AUDIOVISUALOUTLET")     # (0.733: on no circuit)
+
 
 @dataclass
 class Needs:
@@ -214,28 +217,51 @@ def _equipment(doc, o, e, read):
         kind = kind or SANITARY.get(getattr(e, "PredefinedType", None) or "", "")
         group = "sanitary"
     elif cls == "IfcOutlet":
-        group = "outlet" if (getattr(e, "PredefinedType", None) or "") != "DATAOUTLET" else "data"
+        group = "data" if (getattr(e, "PredefinedType", None) or "") in DATA_OUTLETS else "outlet"
+    elif cls == "IfcCommunicationsAppliance" or params.get("Gas"):      # (0.733: joined to its cabinet, model/mep_telecom.py; 0.736: what
+        return None                                     #  the gas goes through)
     elif cls == "IfcLightFixture":
         group = "light"
     elif cls in ("IfcElectricAppliance", "IfcBurner"):
         group = "heater" if kind in HEATERS else "appliance"
         electric, power = cls == "IfcElectricAppliance", APPLIANCE_POWERS.get(kind, 0.0)
+    elif kind in SUPPLY:                                # (0.730: a tank or a pump: the water goes through it)
+        return nd.Equipment(o.id, o.name or cls, kind, "supply", None, o.storey, [], ifc.point_power(o.id), kind == PUMP,
+                            kind == PUMP and ifc.circuit_of(o.id) is not None)
     elif cls == "IfcUnitaryEquipment":
-        group, electric, power = "equipment", True, CIRCUIT_POWERS["equipment"]
+        if ifc.fed_by_its_pair(o.id):                   # (0.734: an outdoor unit: the indoor one's circuit is its)
+            return None
+        group, electric, power = "equipment", True, ifc.point_power(o.id)
     elif o.id in read.nodes:
         group = "equipment"
     else:
         return None
     node = read.nodes.get(o.id)
-    ports = [(p.system, bool(p.to)) for p in node.ports] if node is not None else []
+    ports = [(p.system, bool(p.to) and not p.apart) for p in node.ports] if node is not None else []
     return nd.Equipment(o.id, o.name or cls, kind, group, None, o.storey, ports, float(power), electric,
                         electric and ifc.circuit_of(o.id) is not None)
 
 
-def needs(doc):
-    """What the building asks of its installations: Needs."""
+def room_finder(doc, facts=None):
+    """(storey, x, y) -> the room there (the smallest that holds the place), or None. (0.726: needs' own, for all)"""
     from shapely.geometry import Point, Polygon
     from shapely.prepared import prep
+    from ..verify import reader
+    plans = {}
+    for guid, info in (facts or reader.read(doc)).infos.items():
+        poly = Polygon(info["outline"], info["holes"])
+        poly = poly if poly.is_valid else poly.buffer(0)
+        plans.setdefault(info["storey"], []).append((poly.area, guid, prep(poly.buffer(0.02))))
+
+    def at(storey, x, y):
+        here = Point(float(x), float(y))
+        holding = [(area, g) for area, g, plan in plans.get(storey, ()) if plan.contains(here)]
+        return min(holding)[1] if holding else None
+    return at
+
+
+def needs(doc):
+    """What the building asks of its installations: Needs."""
     from ..verify import reader
     from . import program_rules
     facts, read, out = reader.read(doc), graph(doc), Needs()
@@ -245,11 +271,8 @@ def needs(doc):
         for one, other in (sides, sides[::-1]):
             if one in facts.rooms and (other is None or getattr(facts.rooms.get(other), "external", False)):
                 windows[one] = windows.get(one, 0) + 1
-    plans = {}
+    room_at = room_finder(doc, facts)
     for guid, info in facts.infos.items():
-        poly = Polygon(info["outline"], info["holes"])
-        poly = poly if poly.is_valid else poly.buffer(0)
-        plans.setdefault(info["storey"], []).append((poly.area, guid, prep(poly.buffer(0.02))))
         name = " ".join(x for x in (info.get("number") or "", info.get("name") or "") if x) or "?"
         out.rooms[guid] = nd.Room(guid, name, uses.get(guid, "outro"), info["storey"], float(info["area"]),
                                   bool(info.get("external")), windows.get(guid, 0))
@@ -268,9 +291,7 @@ def needs(doc):
         box = o.mesh.bounds() if getattr(o, "mesh", None) is not None else None
         if box is not None:
             middle = (np.asarray(box[0], float) + np.asarray(box[1], float)) / 2.0
-            here = Point(float(middle[0]), float(middle[1]))
-            holding = [(area, g) for area, g, plan in plans.get(o.storey, ()) if plan.contains(here)]
-            found.room = min(holding)[1] if holding else None
+            found.room = room_at(o.storey, middle[0], middle[1])
         out.equipment.append(found)
     rooms = list(out.rooms.values())
     out.rows = nd.rows(rooms, out.equipment)
@@ -294,6 +315,9 @@ def _ways(doc, guid, nodes):
     """[(rise, run)] of a segment, or — a fitting — of the segments joined to it."""
     node = nodes.get(guid)
     if node is None:
+        o = doc.get(guid)
+        if o is not None and o.ifc_class == "IfcDistributionChamberElement":
+            return [(1.0, 0.0)]                         # (0.731: it goes down through the floor it is in)
         try:
             a, b, _z = doc.ifc.segment_params(guid)     # (an electrical conduit: not in the graph)
         except Exception:                               # noqa: BLE001

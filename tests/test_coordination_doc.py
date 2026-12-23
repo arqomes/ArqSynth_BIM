@@ -1,4 +1,4 @@
-"""0.727 — AutoCoordination (docs/ARQSYNTH_AUTOCOORDINATION.md, step 1): one list of what no longer goes with the model, and
+"""0.737 — AutoCoordination (docs/ARQSYNTH_AUTOCOORDINATION.md, step 1): one list of what no longer goes with the model, and
 «Atualizar o que é seguro». Each module is asked by its own check; one with nothing in the project is not there; one that
 cannot be read is said so, never «em dia». What is brought up to date is one undo step, run twice it does nothing, and the
 furniture, the structure, the networks, what is locked, approved or issued stay as they are."""
@@ -177,6 +177,71 @@ class Said(Base):
         self.assertIn(("networks", "unknown", "pending"), rows(data))
         self.assertIn("Não foi possível verificar", "\n".join(data["lines"]))
         self.assertEqual(run(doc, "doc.coord.update").data["updated"], [])
+
+
+class Services(Base):
+    """The installations the program generated: a change in the building says which are behind and what updates them."""
+
+    def test_a_wc_moved(self):
+        from test_mep_update import SIDES, fixture, move, pipes
+        from test_mep_water import house
+        doc = house()
+        self.assertNotIn("services", pending(doc)["modules"])           # (nothing generated: not asked)
+        run(doc, "doc.mep.configure", {"pressure": 300, "power": "single"})
+        run(doc, "doc.mep.water.generate", dict(SIDES))
+        self.assertEqual(pending(doc, "services")["modules"], {"services": "current"})
+        wc = fixture(doc, "wc")
+        move(doc, [wc], 0.3)
+        data = pending(doc, "services", "networks")
+        row = next(r for r in data["rows"] if r["module"] == "services")
+        self.assertEqual((row["level"], row["code"], row["solve"]), ("review", "stale", "atualizar_instalacoes"))
+        self.assertIn(wc, row["elements"])
+        self.assertIn("Águas e esgotos", row["text"])
+        self.assertEqual({r["solve"] for r in data["rows"] if r["code"] == "apart"}, {"atualizar_instalacoes"})
+        mark = doc.undo_mark()
+        self.assertEqual(run(doc, "doc.coord.update").data["updated"], [])      # (said, never done)
+        self.assertEqual(doc.undo_mark(), mark)
+        run(doc, "doc.mep.update")
+        self.assertEqual(pending(doc, "services")["modules"], {"services": "current"})
+        # (on a locked network it is the architect's: said why)
+        run(doc, "doc.mep.water.lock", {"elements": sorted(pipes(doc))})
+        move(doc, [wc], -0.3)
+        codes = [r[2] for r in rows(pending(doc), "services")]
+        self.assertIn("locked", codes)
+
+    def test_the_gas(self):
+        from test_mep_gas import SAID, house
+        doc = house()
+        self.assertNotIn("gas", pending(doc)["modules"])                 # (an appliance alone is not a gas network)
+        run(doc, "doc.mep.gas.generate", {"gas": "bottles"})
+        self.assertIn(("gas", "unknown", "pending"), rows(pending(doc, "gas")))
+        run(doc, "doc.mep.gas.generate", dict(SAID))
+        data = pending(doc, "gas")
+        self.assertNotIn("unknown", [r[1] for r in rows(data)])
+        faults = run(doc, "doc.mep.gas.state").data["faults"]
+        self.assertTrue(faults)                                         # (the kitchens of the example have no window)
+        self.assertEqual(rows(data), [("gas", "review", "faults")])
+        self.assertIn(str(len(faults)), data["rows"][0]["text"])
+        self.assertEqual(data["rows"][0]["solve"], "estado_gas")
+
+    def test_the_air_and_the_telecommunications(self):
+        from test_mep_hvac import flat
+        doc = flat()
+        for command in ("doc.mep.electric.generate", "doc.mep.telecom.generate", "doc.mep.hvac.generate"):
+            run(doc, command)
+        data = pending(doc)
+        for module in ("services", "electricity", "telecom", "hvac"):
+            self.assertIn(module, data["modules"])
+        self.assertNotIn("solar", data["modules"])
+        self.assertNotIn("failed", [r["code"] for r in data["rows"]])
+
+    def test_the_sun(self):
+        from test_mep_solar import flat
+        doc = flat()
+        run(doc, "doc.mep.solar.generate", {"panels": 4})
+        data = pending(doc, "solar")
+        self.assertIn("solar", data["modules"])
+        self.assertNotIn("failed", [r["code"] for r in data["rows"]])
 
 
 class Documents(Base):

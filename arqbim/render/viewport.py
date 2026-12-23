@@ -284,6 +284,8 @@ ORTHO_MIN, ORTHO_MAX = 0.05, 1e5   # m: the least / most a plan or section shows
 CUT_HEIGHT = 1.20                  # m above the storey level: where a plan cuts (walls, doors, windows)
 SYMBOL = "symbol"                  # batch key mark: doors drawn in a plan by their symbol, not their cut
 SYMBOL_DEPTH = 0.05                # m under the cut: where plan symbols are drawn (over all that is below)
+FADED, FADED_EDGE = 0.10, 0.12     # (0.726) how much is left of the faces and the edges of an element seen through
+ARROW = 0.14                       # (0.726) m: the arrow's head on a pipe, the way its water goes
 HIDDEN = "hidden"                  # (0.479) batch key mark: elements hidden one by one (Viewport.set_hidden_elements)
 SYMBOL_PICK_PX = 6                 # clicking this near a door's symbol picks the door
 DIM_DEPTH = 0.04                   # m towards the viewer from the cut: where dimensions are drawn
@@ -347,6 +349,25 @@ def _frozen(x):
     if isinstance(x, (set, frozenset)):
         return ("s", tuple(sorted(repr(v) for v in x)))
     return ("r", repr(x))
+
+
+def _ink(colour):
+    """(0.726) A mark's colour, darker: to be read as words on the paper."""
+    return "#" + "".join("{:02x}".format(int(int(colour[k:k + 2], 16) * 0.62)) for k in (1, 3, 5))
+
+
+def _arrow_head(a, b):
+    """(0.726) The two strokes of an arrow's head at the middle of a -> b, as segments' ends [4 points]; none on a pipe too
+    short to have one."""
+    d = b - a
+    long = float(np.linalg.norm(d))
+    if long < ARROW:
+        return []
+    d /= long
+    side = np.cross(d, (0.0, 0.0, 1.0)) if abs(d[2]) < 0.9 else np.array((1.0, 0.0, 0.0))
+    side /= float(np.linalg.norm(side))
+    tip, half = (a + b) / 2.0 + d * ARROW / 2.0, ARROW * 0.55
+    return [tip, tip - d * ARROW + side * half, tip, tip - d * ARROW - side * half]
 
 
 def _state_of(*parts):
@@ -517,6 +538,8 @@ class Viewport:
         self.hidden_phases = set()  # phases it hides ("NEW"…; "" for the elements without one)
         self._layers_hidden, self._flag_hidden, self._no_render, self.locked_ids = set(), set(), set(), set()  # 0.524
         self.hidden_ids = set()     # (0.479) elements hidden one by one (the Presentation tab's layers: their eyes)
+        self.faded_ids = set()      # (0.726) elements seen through, for now (set_faded)
+        self.service_marks = None   # (0.726) a result of the installations over the model (set_service_marks)
         self.view_hide = set()      # (0.585) hidden in the view shown (H): GlobalIds and its symbols (mark_key)
         self.reveal_hidden = False  # (0.585) «Revelar elementos ocultos»: what is hidden drawn, in magenta
         self.revealed = set()       # (0.585) …the elements so drawn
@@ -1786,7 +1809,7 @@ class Viewport:
         dwelling_lines = self._dwelling_lines(infos) if infos else {}   # (0.416) «Fogo A · T2» on its largest room
         lights = []                                                  # (0.725: the tags go off the ceiling lights' symbols)
         for o in self.doc.objects.values() if infos else ():
-            # (0.727: `is_bim` first — a free 3D sketch has no class, and opening a plan of its project failed)
+            # (0.737: `is_bim` first — a free 3D sketch has no class, and opening a plan of its project failed)
             if o.is_bim and o.ifc_class == "IfcLightFixture" and o.storey == self.doc.active_storey \
                     and o.mesh.bounds() is not None:
                 lo, hi = o.mesh.bounds()
@@ -1933,6 +1956,77 @@ class Viewport:
                 self._escape_objects.append(gfx.Points(gfx.Geometry(positions=_f32(starts[colour])),
                                                        _mat(gfx.PointsMaterial, size=8, color=colour, **overlay)))
         for wobj in self._escape_objects:
+            self.scene.add(wobj)
+
+    def set_service_marks(self, picture):
+        """(0.726) A result of the installations drawn over the model, for now (model/mep_center.Picture; None: taken
+        away): lines along the pipes — an arrow where the water's way is known —, marks and words. The elements'
+        colours are set_colours'."""
+        self.service_marks = picture
+        self._show_service_marks()
+        self.redraw()
+
+    def _show_service_marks(self):
+        """(0.726) …a plan's: its storey's; in 3D every storey's; of the elements the view shows. A section or an elevation
+        has the colours alone (the lines would be seen through every wall)."""
+        picture = self.service_marks
+        only = self.doc.active_storey if (self.plan or self.only_active_storey) else None
+        try:
+            mm = (self.doc.view_settings(self.current_view()).scale or 100) / 1000.0
+        except Exception:                                   # noqa: BLE001
+            mm = 0.1
+        away = frozenset() if picture is None else frozenset(
+            g for g in {m[1] for m in (*picture.lines, *picture.points, *picture.labels)}
+            if self.doc.get(g) is None or not self.is_shown(self.doc.get(g)))
+        state = (id(picture), only, self.plan, mm, away, self.section is not None, getattr(self.doc, "uid", None))
+        if state == getattr(self, "_service_state", None) and \
+                all(w.parent is not None for w in getattr(self, "_service_objects", ())):
+            return
+        self._service_state = state
+        for wobj in getattr(self, "_service_objects", ()):
+            self.scene.remove(wobj)
+        self._service_objects = []
+        if picture is None or self.section is not None:
+            return
+        overlay = dict(depth_test=False, depth_write=False, render_queue=OVERLAY_QUEUE)
+        segs, dots = {}, {}
+        for storey, g, a, b, colour, arrow in picture.lines:
+            if g in away or (only is not None and storey != only):
+                continue
+            a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+            segs.setdefault(colour, []).extend((a, b))
+            if arrow:
+                segs[colour].extend(_arrow_head(a, b))
+        for storey, g, at, colour in picture.points:
+            if g not in away and (only is None or storey == only):
+                dots.setdefault(colour, []).append(at)
+        for colour, pts in segs.items():
+            self._service_objects.append(gfx.Line(gfx.Geometry(positions=_f32(pts)), _mat(
+                gfx.LineSegmentMaterial, thickness=3.0, color=colour, aa=True, **overlay)))
+        for colour, pts in dots.items():
+            self._service_objects.append(gfx.Points(gfx.Geometry(positions=_f32(pts)), _mat(
+                gfx.PointsMaterial, size=11, color=colour, **overlay)))
+        for storey, g, at, words, colour, side in picture.labels:
+            if g in away or (only is not None and storey != only):
+                continue
+            at = np.asarray(at, dtype=float)
+            ink = _mat(gfx.TextMaterial, color=_ink(colour), weight_offset=200, **overlay)
+            if not self.plan:
+                label = gfx.Text(text=words, font_size=13, screen_space=True, material=ink, anchor_offset=5,
+                                 anchor="bottom-center" if side == "above" else "middle-left")
+            else:           # (in a plan its height is on the paper, as the rooms' tags': it goes with the zoom; on a light plate)
+                font = 1.9 * mm
+                wide, high = label_width_px(words, 100) / 100.0 * font + 0.8 * mm, 1.35 * font
+                at = at + ((0.0, high / 2.0 + 0.8 * mm, 0.0) if side == "above" else (wide / 2.0 + 0.8 * mm, 0.0, 0.0))
+                plate = gfx.Mesh(gfx.plane_geometry(wide, high), _mat(
+                    gfx.MeshBasicMaterial, color="#ffffff", opacity=0.82, alpha_mode="blend", side="both", **overlay))
+                plate.local.position, plate.render_order = tuple(at), 1
+                self._service_objects.append(plate)
+                label = gfx.Text(text=words, font_size=font, screen_space=False, material=ink, anchor="middle-center",
+                                 render_order=2)
+            label.local.position = tuple(at)
+            self._service_objects.append(label)
+        for wobj in self._service_objects:
             self.scene.add(wobj)
 
     def set_verify_marks(self, marks):
@@ -3326,7 +3420,7 @@ class Viewport:
 
     def _no_textures(self, obj_id):
         """(0.469) An element shown without its textures: selected (its highlight seen), coloured by a graphic rule."""
-        return obj_id in self.selection or obj_id in self.colours
+        return obj_id in self.selection or obj_id in self.colours or obj_id in self.faded_ids
 
     def _picture_texture(self, path, inverted=False, colorspace="srgb"):
         """(0.469) A picture file as a texture (made at most TEXTURE_SIZE px wide; kept), or None."""
@@ -3866,6 +3960,7 @@ class Viewport:
         self._show_lot()
         self._show_rooms()
         self._show_escape_routes()                 # (0.624)
+        self._show_service_marks()                 # (0.726)
         self._show_images()
         self._show_cad()
         self._show_clouds()
@@ -3889,6 +3984,19 @@ class Viewport:
         rest of the model is not built again. Returns how many changed."""
         self._layers_hidden = {i for i in ids if isinstance(i, str)}
         return self._apply_hidden()
+
+    def set_faded(self, ids):
+        """(0.726) These elements seen through, for now — the others as they are: to see the pipes in the walls and under
+        the floors. Returns how many changed."""
+        ids = {i for i in ids if isinstance(i, str)}
+        changed, self.faded_ids = ids ^ self.faded_ids, ids
+        for obj_id in changed:
+            obj = self.doc.get(obj_id)
+            if obj is not None and obj.is_bim and obj_id in self.bim and obj.mesh is not None:
+                self.show_object(obj_id, obj.mesh)
+        if changed:
+            self.apply_storey_view()
+        return len(changed)
 
     def _show_revealed(self):
         """(0.585) The elements hidden, in «Revelar elementos ocultos»: their edges in magenta over everything — in a
@@ -3998,7 +4106,8 @@ class Viewport:
         if obj.id in self.hidden_ids:                   # (0.479: hidden one by one — a batch of their own, not drawn)
             mark = HIDDEN
         dressed = self._dress(obj) if self._dressing[2] else None
-        if dressed is not None and dressed[2]:          # (0.315: with glass, drawn after the others)
+        if (dressed is not None and dressed[2]) or obj.id in self.faded_ids:     # (0.315: with glass, drawn after the others;
+            #                                              0.726: seen through)
             return (obj.storey, cls, mark, phase, CLEAR)
         return (obj.storey, cls, mark, phase)
 
@@ -4969,6 +5078,18 @@ class Viewport:
         return SYSTEMS[key][3] if key in SYSTEMS else None
 
     def _bim_colors(self, obj):
+        """An element's (faces' colours, edges' colour) — (0.726) nearly clear when it is seen through (set_faded)."""
+        face, edge = self._full_colors(obj)
+        if obj.id not in self.faded_ids or obj.id in self.selection:
+            return face, edge
+        if face is None:                              # (its parts in their own colours)
+            face = _physical_in(BIM_COLORS.get(obj.ifc_class, BIM_DEFAULT), self._model_dark())
+        face, edge = np.array(face, dtype=np.float32), np.array(edge, dtype=np.float32)
+        face[..., 3] *= FADED
+        edge[..., 3] *= FADED_EDGE
+        return face, edge
+
+    def _full_colors(self, obj):
         """Per-vertex colours for the batches. They are used as physical (linear) values,
         unlike a material's colour, which pygfx converts from sRGB: convert them the same way."""
         selected = obj.id in self.selection
@@ -5255,6 +5376,7 @@ class Viewport:
             seams = self._seams.get(obj_id)                                # (0.320: its seams left out)
             seams = seams[1] if seams is not None and seams[0] is mesh else None
             if piece is None or piece.source is not mesh or obj_id in self.selection or obj_id in self.colours \
+                    or obj_id in self.faded_ids \
                     or self._own_colour(obj) is not None or dressed is not None or seams is not None \
                     or piece.seams is not None or self._model_dark():     # (a system's colour, 0.141…; 0.341)
                 face, edge = self._bim_colors(obj)

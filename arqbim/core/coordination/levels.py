@@ -1,4 +1,4 @@
-"""(0.727) What is out of date, by how much it weighs (docs/ARQSYNTH_AUTOCOORDINATION.md §3). Pure rules, no model.
+"""(0.737) What is out of date, by how much it weighs (docs/ARQSYNTH_AUTOCOORDINATION.md §3). Pure rules, no model.
 
     SAFE (2)       a command brings it up to date without touching a decision
     REVIEW (3)     there is a decision or a calculation to look at again: said, never done
@@ -15,8 +15,8 @@ NAMES = {CONFLICT: "conflict", REVIEW: "review", SAFE: "safe", UNKNOWN: "unknown
 
 # the modules asked, in the order they are brought up to date: what is laid on the building first, then what is drawn,
 # listed and written from it
-MODULES = ("finishes", "furniture", "structure", "networks", "electricity", "dimensions", "details", "documents",
-           "maps", "sheets")
+MODULES = ("finishes", "furniture", "structure", "services", "networks", "electricity", "telecom", "hvac", "solar", "gas",
+           "dimensions", "details", "documents", "maps", "sheets")
 # a module's state in one word, for whoever asks only that
 FRESH, PENDING, UNREAD = "current", "pending", "unread"
 

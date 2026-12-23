@@ -5533,6 +5533,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self._enter_section(ref)
         elif kind == "elevation":
             self.show_elevation(ref)
+        elif kind == "detail":                    # (0.732: a drawing that is only on paper: its sheet)
+            index = next((k for k, s in enumerate(self.doc.sheets) if any((v.kind, v.ref) == ("detail", ref) for v in s.views)), None)
+            if index is not None:
+                self.open_sheet(index)
+            else:
+                self.message(t("mep.sh.on_none", name=self.view_label("detail", ref)))
 
     # ------------------------------------------------------------ team work (shared folder)
 
@@ -9323,6 +9329,12 @@ class MainWindow(QtWidgets.QMainWindow):
                                          value)
             elif action == "heater_capacity":               # (0.638) a water heater's litres / litres a minute
                 bim.set_heater_capacity(doc, guid, float(value))
+            elif action == "command":                       # (0.730) a command of the registry: (its id, its params)
+                from ..model import commands as registry
+                done = registry.run(doc, value[0], dict(value[1], element=guid))
+                self.message((done.message if not done.ok else done.data.get("words", "").lstrip(": ")) or "")
+                if not done.ok:                             # (what was typed is not kept: the panel tells what there is)
+                    self._refresh_properties()
             elif action == "heater_size":                   # (0.638) «Dar a capacidade pedida»
                 from ..model import hot_water
                 best = bim.size_heater(doc, guid)
@@ -11555,6 +11567,9 @@ class MainWindow(QtWidgets.QMainWindow):
                  settings.escape, getattr(self.doc, "revision", 0) if settings.escape else 0,   # (0.625: its ways out)
                  settings.pipe_sizes,                                          # (0.635: its pipes' diameters)
                  tuple(sorted((k, tuple(v)) for k, v in (settings.labels or {}).items())))   # (moved by hand, 0.238)
+        if str(kind).startswith("mep_"):                  # (0.732: the networks' colours, lines and letters)
+            from ..model import mep_drawings
+            extra += (repr(mep_drawings.look(self.doc)),)
         if kind == "section":
             s = next((s for s in self.doc.sections if s.name == ref), None)
             return ("section", None) if s is None else ("section", tuple(np.round(s.point, 6)),
@@ -11929,7 +11944,8 @@ class MainWindow(QtWidgets.QMainWindow):
                  "assigned": dict(self.doc.view_templates),
                  "views3d": [(v.uid, v.name) for v in self.doc.views3d],
                  "grids": [a.tag for a in self.doc.grids],
-                 "details": [(d.uid, d.name) for d in self.doc.details],                   # (0.133)
+                 "details": [(d.uid, d.name) for d in self.doc.details if not str(d.parent[0]).startswith("mep_")],   # (0.133)
+                 "networks": [(d.uid, d.name) for d in self.doc.details if str(d.parent[0]).startswith("mep_")],      # (0.732)
                  "rebars": self._reinforced(), "structure": self._structural_storeys(),  # (0.168)
                  "openings": any(o.is_bim and o.ifc_class in ("IfcDoor", "IfcWindow")              # (0.293: of
                                  for o in self.doc.objects.values()),                                # the model's)

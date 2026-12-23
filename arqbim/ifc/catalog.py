@@ -138,6 +138,7 @@ MATERIALS = {m.key: m for m in (
     MaterialSpec("madeira", "Madeira", "Wood", "wood", (0.66, 0.47, 0.31)),         # doors (0.70)
     MaterialSpec("aluminio", "Alumínio", "Aluminium", "aluminium", (0.80, 0.82, 0.84)),   # windows (0.70)
     MaterialSpec("vidro", "Vidro", "Glass", "glass", (0.62, 0.78, 0.88)),            # curtain walls (0.117)
+    MaterialSpec("celulas_solares", "Células solares", "Solar cells", "steel", (0.07, 0.11, 0.22)),    # (0.735)
     MaterialSpec("azulejo", "Azulejo cerâmico", "Ceramic tile", "ceramic", (0.90, 0.92, 0.93)),   # (0.119)
     MaterialSpec("pedra", "Pedra natural", "Natural stone", "stone", (0.80, 0.76, 0.68)),         # (0.119)
     MaterialSpec("argamassa_junta", "Argamassa de juntas", "Tile grout", "plaster", (0.70, 0.69, 0.66),   # (0.563)
@@ -511,10 +512,20 @@ TYPES = (
              material="cobre"),
     TypeSpec("cobre_58", "pipe", "Tubo de cobre 5/8\" isolado", "Insulated copper pipe 5/8\"", profile=(0.035, 0.035),
              material="cobre"),
-    # (0.198) gas: copper Ø15 and Ø22
+    # (0.198) gas: copper Ø15 and Ø22 (0.736: and those between and over them, for a network sized by what it feeds)
     TypeSpec("gas_cobre_15", "pipe", "Tubo de cobre Ø15 (gás)", "Copper pipe Ø15 (gas)", profile=(0.015, 0.015),
              material="cobre"),
+    TypeSpec("gas_cobre_18", "pipe", "Tubo de cobre Ø18 (gás)", "Copper pipe Ø18 (gas)", profile=(0.018, 0.018),
+             material="cobre"),
     TypeSpec("gas_cobre_22", "pipe", "Tubo de cobre Ø22 (gás)", "Copper pipe Ø22 (gas)", profile=(0.022, 0.022),
+             material="cobre"),
+    TypeSpec("gas_cobre_28", "pipe", "Tubo de cobre Ø28 (gás)", "Copper pipe Ø28 (gas)", profile=(0.028, 0.028),
+             material="cobre"),
+    TypeSpec("gas_cobre_35", "pipe", "Tubo de cobre Ø35 (gás)", "Copper pipe Ø35 (gas)", profile=(0.035, 0.035),
+             material="cobre"),
+    TypeSpec("gas_cobre_42", "pipe", "Tubo de cobre Ø42 (gás)", "Copper pipe Ø42 (gas)", profile=(0.042, 0.042),
+             material="cobre"),
+    TypeSpec("gas_cobre_54", "pipe", "Tubo de cobre Ø54 (gás)", "Copper pipe Ø54 (gas)", profile=(0.054, 0.054),
              material="cobre"),
     TypeSpec("conduta_30x20", "duct", "Conduta 30×20", "Duct 30×20", profile=(0.30, 0.20), material="aco"),
     TypeSpec("conduta_50x30", "duct", "Conduta 50×30", "Duct 50×30", profile=(0.50, 0.30), material="aco"),

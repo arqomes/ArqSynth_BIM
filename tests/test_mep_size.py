@@ -100,7 +100,8 @@ class Sizing(unittest.TestCase):
         data = run(self.doc, "doc.mep.size").data
         nets = {n["system"]: n for n in data["networks"]}
         self.assertEqual({s: n["calculation"] for s, n in nets.items()},
-                         {"cold": st.PENDING, "hot": st.PENDING, "sewage": st.SIZED})
+                         {"cold": st.PENDING, "hot": st.PENDING, "sewage": st.PENDING})
+        self.assertEqual(sorted(nets["sewage"]["missing"]), ["roof", "sewer"])  # (0.731: joined and sized is not all there is)
         self.assertEqual((nets["cold"]["missing"], data["supply_kpa"], data["state"]), (["pressure"], None, st.PENDING))
         self.assertIn("needed_kpa", nets["cold"]["numbers"])            # (the least it would have to be, said instead)
         self.assertNotIn("least_kpa", nets["cold"]["numbers"])
@@ -205,7 +206,7 @@ class Sizing(unittest.TestCase):
         for key in ("pre_dimensionar", "estado_redes"):
             report = automation.run(doc, native.get(key, "pt"), inputs={})
             self.assertTrue(report.ok, getattr(report, "message", ""))
-        self.assertEqual(self.nets()["sewage"]["calculation"], st.SIZED)
+        self.assertEqual(self.nets()["sewage"]["calculation"], st.PENDING)      # (0.731: nobody said where the drains go)
         for lang in ("pt", "en"):
             flow = native.get("gerar_aguas_esgotos", lang)
             self.assertEqual([s.command for s in flow.steps], ["doc.mep.water.generate", "doc.mep.size"])

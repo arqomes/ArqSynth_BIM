@@ -26,6 +26,7 @@ TITLE_W, TITLE_H = 120.0, 40.0     # mm: the title block, bottom right inside th
 TITLE_FIELDS = ("project", "client", "site", "author", "stage")    # the project's, the same on every sheet
 GAP = 12.0                     # mm between two views laid out
 LABEL_H = 8.0                  # mm under a view: its name and scale
+BLOCK_GAP = 4.0                # mm between the columns of rows of a table taller than its sheet (0.732)
 KINDS = ("plan", "section", "elevation", "schedule", "detail", "3d",       # (0.132–0.134)
          "rebar", "structure", "rebar_cut",    # (0.234: kept in the file too — a member's reinforcement, its section)
          "structure_below",                    # (0.235: a storey's formwork seen from below)
@@ -510,6 +511,7 @@ class Frame:
     centre: tuple
     width: float
     height: float
+    blocks: int = 1                         # (0.732) a table taller than its sheet: the columns of rows it goes on in, side by side
 
     def rect(self):
         """(left, top, width, height) in mm: the drawing and its label below."""
@@ -523,10 +525,12 @@ class Frame:
 
 def extent(drawing):
     """(w, h) in metres of what a drawing (model/drawings.Drawing) shows, None if nothing — a schedule's table
-    (0.132): ("mm", w, h), its size on paper whatever the scale."""
+    (0.132): ("mm", w, h), its size on paper whatever the scale — (0.732) and the height of a row, when it can go on in columns
+    side by side (`folded`)."""
     if drawing is not None and hasattr(drawing, "paper_size"):
         w, h = drawing.paper_size()
-        return ("mm", float(w), float(h))
+        row = float(getattr(drawing, "row_height", 0.0) or 0.0)
+        return ("mm", float(w), float(h), row) if row else ("mm", float(w), float(h))
     box = drawing.bounds() if drawing is not None else None
     if box is None:
         return None
@@ -539,6 +543,22 @@ def _size_at(extent, scale):
     if extent[0] == "mm":
         return extent[1], extent[2] + LABEL_H
     return extent[0] * 1000.0 / scale, extent[1] * 1000.0 / scale + LABEL_H
+
+
+def folded(size, width, height):
+    """(0.732) (blocks, the size it takes) of a drawing's `extent` on a sheet with (width, height) mm for its views: a table taller than
+    that goes on in columns of rows side by side, each under the headings again — as few as take it, one when none does."""
+    if size is None or size[0] != "mm" or len(size) < 4 or size[2] + LABEL_H <= height:
+        return 1, size
+    w, h, row = size[1:4]
+    lines = round(h / row) - 1                          # (without its headings)
+    blocks = 2
+    while blocks * w + (blocks - 1) * BLOCK_GAP <= width:
+        tall = (math.ceil(lines / blocks) + 1) * row
+        if tall + LABEL_H <= height:
+            return blocks, ("mm", blocks * w + (blocks - 1) * BLOCK_GAP, tall, row)
+        blocks += 1
+    return 1, size
 
 
 def _shelves(sizes, width):
@@ -681,6 +701,8 @@ def layout(sheet, extents, defaults=None, extra_rows=0):
         return _box_layout(sheet, extents, fixed, (left, top, width, height), frames)
     if any(v.kind in COLUMN_KINDS for v in sheet.views):         # (0.713: a ficha — its table in a column)
         return _column_layout(sheet, extents, fixed, (left, top, width, height), frames)
+    found = [folded(size, width, height) for size in extents]    # (0.732: a table taller than the sheet, in columns)
+    extents = [size for _n, size in found]
     free = [k for k, v in enumerate(sheet.views) if extents[k] is not None and v.at is None]
     # (0.588) the automatic scale is chosen with every view drawn, the ones moved by hand too: moving a view only
     # changes its place (before, a sheet whose views were all moved had no free view and got 1:20 — too big)
@@ -708,6 +730,9 @@ def layout(sheet, extents, defaults=None, extra_rows=0):
             scale = fixed[k] or chosen
             w, h = _size_at(extents[k], scale)
             frames[k] = Frame(scale, tuple(view.at), w, h)
+    for frame, (blocks, _size) in zip(frames, found):
+        if frame is not None:
+            frame.blocks = blocks
     return frames
 
 

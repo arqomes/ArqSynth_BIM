@@ -16,10 +16,10 @@ import numpy as np
 ERROR, WARNING, NOTE = "error", "warning", "note"
 LEVELS = (ERROR, WARNING, NOTE)
 # what can be found, in the order it is told
-CODES = ("mixed_potable", "mixed_cold_hot", "mixed", "wrong_port", "rising", "ring_drain", "overlap", "touching",
+CODES = ("mixed_potable", "mixed_cold_hot", "mixed", "wrong_port", "apart", "rising", "ring_drain", "overlap", "touching",
          "not_joined", "no_discharge", "no_entry", "orphan", "no_slope", "open_ends", "ring_water", "no_system")
 POTABLE = ("cold", "hot")
-GAP = 0.010                 # m: two free ends this near are meant to be joined
+GAP = 0.010                 # m: two free ends this near are meant to be joined; two joined ones farther are apart
 RISE = 0.002                # m: a drain higher than this at its lower end rises (less: rounding)
 FLAT = 0.001                # a drain falling less than this (1 mm a metre) has no slope
 LEVEL_LEAST = 0.30          # m: a level piece shorter than this is not said to have no slope
@@ -35,6 +35,7 @@ class Port:
     flow: str = ""                      # "in" | "out" | "" — of the element
     to: tuple = None                    # (node id, its port's index) it is joined to
     what: str = None                    # "air" | "condensate": what it is for, when no system of the program is it
+    apart: float = 0.0                  # m from the end it is joined to (0.728: one of the two moved away), 0: together
 
 
 @dataclass
@@ -121,21 +122,30 @@ def _discharge(nodes, net):
     return min(net.free, key=lambda e: (_z(nodes[e[0]].ports[e[1]]), e))
 
 
-def _falls(nodes, net, start):
-    """[(segment id, the height of its end towards the discharge, that of the other, its run in plan)] of a drain that
-    is a tree, followed up from its discharge."""
+def ways(nodes, start):
+    """[(segment id, the index of its port towards `start`)] of a network that is a tree, followed from `start` (a member,
+    its port's index): (0.726) the way its water goes, from an entry, or against it, from a discharge."""
     out, seen, stack = [], {start[0]}, [start]
     while stack:
-        g, down = stack.pop()
+        g, near = stack.pop()
         node = nodes[g]
         if node.kind == "segment" and len(node.ports) == 2:
-            a, b = node.ports[down], node.ports[1 - down]
-            out.append((g, _z(a), _z(b), math.dist(a.at[:2], b.at[:2])))
+            out.append((g, near))
         for k, port in enumerate(node.ports):
-            other = nodes.get(port.to[0]) if port.to and k != down else None
+            other = nodes.get(port.to[0]) if port.to and k != near else None
             if other is not None and other.kind != "equipment" and other.id not in seen:
                 seen.add(other.id)
                 stack.append((other.id, port.to[1]))
+    return out
+
+
+def _falls(nodes, net, start):
+    """[(segment id, the height of its end towards the discharge, that of the other, its run in plan)] of a drain that
+    is a tree, followed up from its discharge."""
+    out = []
+    for g, down in ways(nodes, start):
+        a, b = nodes[g].ports[down], nodes[g].ports[1 - down]
+        out.append((g, _z(a), _z(b), math.dist(a.at[:2], b.at[:2])))
     return out
 
 
@@ -290,6 +300,29 @@ def _overlaps(nodes):
     return out
 
 
+def _apart(nodes):
+    """(0.728) The joints whose two ends are no longer in one place: what was moved, and left its pipes where they were.
+    One finding for each piece of equipment, one for each joint between pipes; the ports are told how far (Port.apart)."""
+    moved, out = {}, []
+    for g, node in nodes.items():
+        for k, port in enumerate(node.ports):
+            other = nodes.get(port.to[0]) if port.to else None
+            gap = math.dist(port.at, other.ports[port.to[1]].at) if other is not None else 0.0
+            port.apart = gap if gap > GAP else 0.0
+            if not port.apart:
+                continue
+            if node.kind == "equipment":
+                moved.setdefault(g, []).append(port)
+            elif other.kind != "equipment" and (g, k) < tuple(port.to):
+                out.append(Finding("apart", ERROR, (g, other.id), {"systems": [node.system] if node.system else [], "gap": gap},
+                                   tuple(float(x) for x in port.at)))
+    for g, ports in moved.items():
+        out.append(Finding("apart", ERROR, tuple(dict.fromkeys([g] + [p.to[0] for p in ports])), {
+            "systems": list(dict.fromkeys(p.system or p.what for p in ports if p.system or p.what)),
+            "gap": max(p.apart for p in ports), "equipment": g}, tuple(float(x) for x in ports[0].at)))
+    return out
+
+
 def check(nodes, drains=("sewage", "waste", "rain"), joins=None):
     """(the networks, [Finding] — errors first): `nodes` {id: Node}; `drains`: the systems that fall; `joins`: {system:
     the systems one of it may run into}."""
@@ -304,5 +337,5 @@ def check(nodes, drains=("sewage", "waste", "rain"), joins=None):
             if loose:
                 found.append(Finding("not_joined", WARNING, (node.id,),
                                      {"systems": list(dict.fromkeys(p.system or p.what for p in loose))}, loose[0].at))
-    found += _touching(nodes, joins) + _overlaps(nodes)
+    found += _apart(nodes) + _touching(nodes, joins) + _overlaps(nodes)
     return nets, sorted(found, key=lambda f: (LEVELS.index(f.level), CODES.index(f.code)))

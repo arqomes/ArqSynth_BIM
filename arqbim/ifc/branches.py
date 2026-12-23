@@ -16,6 +16,7 @@ from .systems import SYSTEMS
 DRAIN_SLOPE = 0.02          # a drain branch falls this much towards the network
 OUT = 0.10                  # m: out of the outlet the way it points, before turning
 CLEAR = 0.05                # m (0.199): between a branch and a column it goes round
+BESIDE = 0.08               # m (0.729): a water pipe nearer than this to an inlet leaves no room to come down and turn in to it
 SPECS = {"sewage": "tubo_100", "waste": "tubo_50", "rain": "tubo_100", "cold": "tubo_25", "hot": "tubo_25",
          "gas": "gas_cobre_15"}                                            # (gas: 0.198, a gas hob's)
 NETWORKS = {"sewage": ("sewage", "waste"), "waste": ("waste", "sewage"), "rain": ("rain",), "cold": ("cold",),
@@ -23,15 +24,20 @@ NETWORKS = {"sewage": ("sewage", "waste"), "waste": ("waste", "sewage"), "rain":
 
 
 class BranchMixin:
-    def _branch_target(self, key, start, storey, leave=(), only=None):
+    keep_off = ()               # (0.728) [(the axis of an upright pipe (2,), its radius)] a branch being made goes round
+
+    def _branch_target(self, key, start, storey, leave=(), only=None, drop=0.0, inlet=None):
         """The nearest point, with room for a tee, on a pipe of a network a branch of system `key` may join, from
         `start` (3,): (its GlobalId, the point (3,)) — a drain only to a point lower than it can fall to — or None.
-        only (0.148): the pipes it may join (None: any)."""
+        only (0.148): the pipes it may join (None: any). drop (0.728): how much lower than its own fall takes it a drain
+        may come into a stack, where another one is in its way there: with just the room its tee needs. inlet (0.729): where
+        a water branch goes in — not from a pipe BESIDE it, whose drop would stop short of it (one right over it does)."""
         drain = SYSTEMS[key][4]
-        best = None
+        tight = max(catalog.BY_KEY[SPECS[key]].profile[:2]) / 2 + COLLAR + MIN_PIECE + 0.005 if drop else None
+        best, lower = None, 0.0
         for rank, system in enumerate(NETWORKS.get(key, ())):
             for e in self.file.by_type("IfcPipeSegment"):
-                g = e.GlobalId
+                g, lower = e.GlobalId, 0.0
                 if g in leave or (only is not None and g not in only) or self.kind_of(g) != "pipe" \
                         or self.system_of(g) != system:
                     continue
@@ -43,6 +49,10 @@ class BranchMixin:
                     gap = float(np.linalg.norm(s[:2] - start[:2]))
                     z = float(start[2]) - (DRAIN_SLOPE * gap if drain else 0.0)
                     lo, hi = sorted((float(s[2]), float(end[2])))
+                    margin = tight or margin
+                    if drain and hi - margin < z <= hi - margin + drop:
+                        lower = z - (hi - margin)
+                        z = hi - margin
                     if not lo + margin <= z <= hi - margin:
                         continue
                     point = np.array((s[0], s[1], z))
@@ -57,18 +67,22 @@ class BranchMixin:
                     gap = float(np.linalg.norm(point[:2] - start[:2]))
                     if drain and float(point[2]) > float(start[2]) - 0.005:
                         continue                                   # (higher than the outlet: it cannot fall to it)
-                key_ = (rank, gap)
+                    if inlet is not None and not drain and 0.005 < float(np.linalg.norm((point - inlet)[:2])) < BESIDE:
+                        continue
+                key_ = (rank, round(gap, 6), lower)
                 if best is None or key_ < best[0]:
                     best = (key_, g, point)
         return None if best is None else (best[1], best[2])
 
-    def connect_fixture(self, guid, lang="pt", changed=None, only=None, split=None):
+    def connect_fixture(self, guid, lang="pt", changed=None, only=None, split=None, drop=0.0):
         """Each free outlet of the fixture `guid` with a system (drain, cold, hot) gets its branch to the network
         (see the module). changed: a list the pipes split by a tee are added to; only (0.148): a set of the pipes it
         may join (the pieces a tee splits off them join it); split (0.723): a dict told each piece split off -> the
-        pipe it was part of. Returns [(outlet's name, its system's key, the
+        pipe it was part of; drop: _branch_target's. Returns [(outlet's name, its system's key, the
         GlobalId of the pipe joined, or None: no network for it)]."""
         report = []
+        if self.is_supply(guid) or self.gas_params(guid) is not None:      # (0.730: the water goes through a tank or a pump, in and out:
+            return report                              #  it is no fixture to be hung on the nearest pipe)
         storey = self.storey_of(guid)
         for port in list(self.ports(guid)):
             if self.connected(port) is not None or (port.PredefinedType or "") != "PIPE":
@@ -79,7 +93,7 @@ class BranchMixin:
             at = self._placement_si(port)[:3, 3].copy()
             way = self.port_way(port)
             out = at + way * OUT
-            target = self._branch_target(key, out, storey, only=only)
+            target = self._branch_target(key, out, storey, only=only, drop=drop, inlet=at)
             if target is None:
                 report.append((port.Name, key, None))
                 continue
@@ -89,6 +103,9 @@ class BranchMixin:
             spec = catalog.BY_KEY[SPECS[key]]
             self._last_rest = None
             made = self._make_branch(spec, port, at, out, main, point, SYSTEMS[key][4], storey, lang)
+            if made is None:                       # (0.728: no room for its tee: none is left loose, and it is told)
+                report.append((port.Name, key, None))
+                continue
             self.set_system(made, key, lang)
             if only is not None and getattr(self, "_last_rest", None):
                 only.add(self._last_rest)              # (the piece its tee split off the main: still a main)
@@ -107,7 +124,7 @@ class BranchMixin:
     def _make_branch(self, spec, port, at, out, main, point, drain, storey, lang):
         """The pieces of one branch, joined, its outlet's end connected, its network's end on `main` by a tee.
         A drain runs from the outlet to the network; water from the network to the outlet. Returns their ids
-        (and their fittings')."""
+        (and their fittings'), or None: there was no room for the tee, and nothing of it is left."""
         made = []
         join = lambda a, b: made.append(self.join_segments(a, b, lang))          # noqa: E731
         if drain:
@@ -154,9 +171,13 @@ class BranchMixin:
                     join(last, g)
                 last = g
             tee = self.add_tee(main, made[0], lang)
-            self.connect_to_port(last, port)
-        made.append(tee)
-        return [g for g in made if g]
+            if tee is not None:
+                self.connect_to_port(last, port)
+        made = [g for g in made if g]
+        if tee is None:
+            self.remove(made)
+            return None
+        return made + [tee]
 
     def _branch_way(self, spec, a, b, lo, hi, first_along=False, last_along=False):
         """The way in plan (0.199) of a branch's level run a → b, between the heights lo and hi: round the columns
@@ -202,8 +223,8 @@ class BranchMixin:
 
     def _branch_obstacles(self, lo, hi, grow):
         """The boxes in plan (4 corners each, grown by `grow`) of the columns and pad footings between the heights
-        lo and hi: what a branch goes round (0.199)."""
-        out = []
+        lo and hi: what a branch goes round (0.199); (0.728) and the stacks it is told to keep off (keep_off)."""
+        out = [_box(at, (1.0, 0.0), half + grow, half + grow) for at, half in getattr(self, "keep_off", None) or ()]
         for e in self.file.by_type("IfcColumn"):
             try:
                 centre, x, (ha, hb), base, top = self.column_box(e.GlobalId)

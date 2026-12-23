@@ -1,10 +1,12 @@
 # Changelog
 
-## 0.727.0 — 2026-12-22
+## 0.737.0 — 2026-12-23
 
 - **AutoCoordination, primeiro passo: «O que está desatualizado».** Uma automação nova junta numa só lista o que já não
-  corresponde ao modelo: acabamentos, mobiliário, estrutura, águas e esgotos, eletricidade, cotas, pormenores, memórias e
-  caderno de encargos, mapas visuais e folhas. Cada linha diz onde está e com que automação se resolve. Não muda nada.
+  corresponde ao modelo: acabamentos, mobiliário, estrutura, instalações, cotas, pormenores, memórias e caderno de
+  encargos, mapas visuais e folhas. Cada linha diz onde está e com que automação se resolve. Não muda nada.
+  - **Todas as instalações:** águas, esgotos, eletricidade, telecomunicações, climatização, energia solar e gás. O que mudou no
+    edifício e deixou uma rede para trás aponta para «Atualizar instalações».
   - Vem por ordem: conflitos, o que tem de rever, o que se atualiza em segurança, o que não se conseguiu verificar e o que
     está em dia. O que não foi lido nunca é dado como estando em dia.
 - **«Atualizar o que é seguro».** Refaz de uma vez os acabamentos dos compartimentos já acabados, as cotas automáticas, a
@@ -15,10 +17,220 @@
   verificar, até as refazer uma vez.
 - **Cotar por dentro outra vez, depois de mover uma parede**, já não perde os ajustes que tinha feito à mão nas cotas desse
   compartimento.
-- **Corrigido:** num projeto com um desenho livre em 3D, a estrutura automática, a lista de pormenores e as memórias davam
-  erro.
-- **Corrigido (defeito da 0.725):** num projeto com ambientes e um desenho livre em 3D, abrir uma planta dava erro.
+- **Corrigido:** num projeto com um desenho livre em 3D, a lista de pormenores e as memórias davam erro.
 - **Mapas visuais mais rápidos:** o contorno de uma peça que não mudou já não é calculado outra vez.
+
+## 0.736.0 — 2026-12-23
+
+- **AutoMEP: gás.**
+  - **«Gerar rede de gás»** leva o gás às placas e aos esquentadores a gás do projeto. Põe as garrafas, ou a caixa de corte, no exterior e longe de portas e janelas; os
+    tubos à vista, encostados às paredes; uma torneira em cada aparelho; um contador à porta de cada fogo, se houver vários; e calcula os diâmetros.
+  - **«Estado da rede de gás»** diz a que aparelhos chega, quanta pressão perde cada um e o que não está bem: um esquentador num quarto, uma cozinha sem janela, um aparelho sem
+    torneira, garrafas perto de uma porta.
+- **Dados novos em «Configurar instalações»**: como chega o gás, o tipo, a pressão e o lado por onde entra. A potência dos aparelhos escreve-se no comando. Sem eles os tubos são
+  desenhados mas não dimensionados, e o programa diz o que falta.
+- **A segurança manda sobre o comprimento.** Se num lado da casa não houver 1 m livre de portas e janelas, as garrafas vão para outro lado.
+- **O que é seu fica.** O que moveu, alterou ou trancou não muda, e a parte nova sai do que já lá está.
+- **Planta, esquema e isometria do gás** em «Folhas das redes»; o gás também no Centro MEP e em «Atualizar instalações».
+- **Corrigido: trancar ou apagar uma peça já não mexe nas outras.** Ao gerar de novo depois de trancar, mover ou apagar uma só peça:
+  - na **eletricidade** (desde a 0.725), as outras luzes do mesmo ambiente desapareciam, tal como o outro interruptor de um ambiente com duas portas, e algumas tomadas mudavam de lugar;
+  - na **energia solar** (0.735), os painéis ao lado saíam da fila;
+  - na **climatização** (0.734), outra unidade exterior mudava de lugar ou desaparecia; e, num ambiente com duas unidades, a segunda desaparecia.
+  Agora a peça trancada conta como uma das que o programa poria ali, e as outras ficam onde estavam. Uma luz **sua**, posta à mão, continua a mandar no ambiente: aí o
+  programa não junta nenhuma. E uma tomada deslocada ao longo da parede continua a repartir as outras a partir dela, para nenhuma ficar longe de mais.
+- **Acaba o passo 11 do plano do AutoMEP.** O que o pedido ainda tem por fazer está em `docs/ARQSYNTH_AUTOMEP.md`, §9-A.
+- É uma proposta de concepção: não é um projeto de gás aprovado nem diz que a instalação é segura.
+
+## 0.735.0 — 2026-12-23
+
+- **AutoMEP: energia solar.**
+  - **«Gerar energia solar»** põe painéis nas coberturas: tantos quantos o consumo do edifício num ano pede, nunca pela área que há. Escolhe
+    as águas que dão mais, fica fora das bordas, das chaminés e da sombra, e nas coberturas planas inclina-os e afasta as filas. Põe também o
+    inversor perto do quadro e, se pedir, uma bateria e coletores para a água quente.
+  - **«Estado da energia solar»** diz quantos há em cada cobertura, para onde estão virados, quanto se espera que deem num ano face ao
+    consumo, os que têm sombra, o peso para o engenheiro de estruturas e o que falta verificar.
+- **Dados novos em «Configurar instalações»**: eletricidade por ano, sol por ano, e se a rede aceita a energia a mais. Sem eles o programa não inventa um
+  número de painéis: diz o que falta, ou põe os que escrever.
+- **A sombra é a do que está desenhado.** Um vizinho desenhado como volume de esboço também conta.
+- **O que é seu fica.** Os painéis que moveu ou trancou contam para o total, os que apagou não voltam ao mesmo sítio.
+- **Planta das coberturas** com os painéis em «Folhas das redes». O Centro MEP mostra cada painel com o sol que recebe.
+- É uma proposta de concepção: não escolhe produtos nem dimensiona cabos, proteções ou fixações.
+
+## 0.734.0 — 2026-12-23
+
+- **AutoMEP: climatização e extração.**
+  - **«Calcular cargas térmicas»** diz quanto frio e quanto calor pede cada quarto, sala ou escritório: janelas e orientação, sombra das palas,
+    paredes, cobertura, pessoas, luzes e ar novo. Nunca só pela área. Diz a pior hora, de onde vem o calor e como fez a conta.
+  - **«Gerar climatização e extração»** põe em cada um uma unidade de parede com a potência que a carga pede, a unidade exterior
+    (na cobertura plana ou no chão) e, nas instalações sanitárias sem janela, uma boca de extração. Os circuitos elétricos acompanham.
+  - **«Estado da climatização»** diz as unidades aquém da carga, sem par ou sem circuito, os ambientes sem unidade e o que falta verificar.
+- **Dados do clima** em «Configurar instalações»: calor e humidade no verão, frio no inverno, estores com sol. Sem eles, as unidades são postas com a
+  potência por calcular, e o programa diz o que falta.
+- **O que é seu fica.** Um ambiente que já tem unidade ou difusor não recebe outra. O que moveu ou trancou não muda e o que apagou não volta.
+- **Plantas de climatização** por piso e da cobertura em «Folhas das redes», com a carga de cada ambiente. O Centro MEP mostra cada unidade com o seu par.
+- É uma proposta de concepção: não escolhe equipamentos nem desenha tubos de cobre, condensados ou condutas.
+
+## 0.733.0 — 2026-12-23
+
+- **AutoMEP: telecomunicações.** A automação nova «Gerar telecomunicações» põe em todos os pisos, num só passo de desfazer:
+  - **Tomadas de dados** sobre as secretárias, atrás das televisões e uma em cada quarto e sala, ao lado da tomada elétrica.
+  - **Tomadas de televisão**, ao lado das de dados.
+  - **Um ponto Wi-Fi** no teto por habitação e por piso, ao centro e afastado das luzes. O programa não calcula a cobertura, e di-lo.
+  - **Intercomunicadores** junto à porta de cada habitação, e a **botoneira** do lado de fora da porta da rua.
+  - **Um bastidor por habitação**, perto do quadro elétrico. Num prédio, mais um nas partes comuns, a que os outros ligam.
+  - Os **tubos** do bastidor a cada ponto, se os pedir.
+- **O que é seu fica.** O que moveu ou trancou não muda, o que apagou não volta, e as tomadas de dados que já tinha são aproveitadas.
+- **A eletricidade e as telecomunicações acompanham-se.** Se gerar a eletricidade outra vez, ou usar «Atualizar instalações», as duas ficam
+  certas uma com a outra. Um bastidor sem tomada ao pé recebe uma.
+- **«Estado das telecomunicações»** diz cada bastidor com os seus pontos e o cabo mais comprido, o que está mal e o que falta verificar.
+- **Planta de telecomunicações** por piso em «Folhas das redes», com símbolos e legenda. O Centro MEP mostra cada bastidor com os seus pontos.
+- **À mão**, há pontos elétricos novos: tomada de televisão, ponto Wi-Fi, intercomunicador, botoneira de porta e bastidor.
+- «Trancar» e «Destrancar pontos elétricos» chamam-se agora «Trancar» e «Destrancar pontos e equipamentos», e servem para tudo isto.
+- «Tirar outras instalações automáticas» tira o que esta automação fez.
+
+## 0.732.0 — 2026-12-23
+
+- **AutoMEP: as redes em folhas.** A automação nova «Folhas das redes» desenha as instalações do projeto e arruma-as em folhas com carimbo,
+  num só passo de desfazer.
+  - **Uma planta de cada rede em cada piso:** água fria, água quente, águas residuais com a ventilação, pluviais, tomadas, iluminação e
+    circuitos. Trazem os diâmetros, as pendentes, os nomes das prumadas, as caixas de visita e a legenda. A cobertura tem planta
+    própria quando lá há um reservatório ou tubos de água.
+  - **Esquema vertical** da água fria, da água quente e das águas residuais, piso a piso.
+  - **Isometria** das mesmas redes, com os comprimentos à escala ao longo dos três eixos.
+  - **Quadros de cálculo** das redes já calculadas e o esquema unifilar, também em folhas.
+  - A escala e o papel são escolhidos pelo que cabe, ou por si. O que já está numa folha não se repete.
+- **Os desenhos seguem o modelo.** Se um tubo muda, a planta, o esquema e a isometria mudam com ele. O que deixou de existir sai das
+  folhas quando voltar a correr a automação. Uma folha a que deu outro nome, ou a que juntou alguma coisa, fica como a deixou.
+- **«Aspeto das redes no papel»** muda a cor, o tipo de linha e as letras das prumadas de cada rede, a espessura das linhas, ou põe tudo a
+  preto.
+- **Os desenhos dizem o que falta:** em que estado está o cálculo, uma entrada de água por confirmar, caleiras sem tubo de queda, palavras que
+  não couberam nessa escala.
+- **No Navegador**, os desenhos das redes têm grupo próprio. O duplo clique abre a folha onde estão, também nos pormenores.
+- **Corrigido:** a água quente deixava uma ponta tapada junto ao termoacumulador, e a entrada de água de um prédio ficava registada no piso
+  de cima. As redes que já tem ficam certas ao gerar ou atualizar.
+- **Um quadro mais alto do que a folha** continua em colunas ao lado, em vez de sair do papel. Vale para todos os quadros. O esquema unifilar
+  com muitos quadros põe-nos lado a lado.
+- As prumadas têm o mesmo nome nos desenhos e nos relatórios: «Prumada D1».
+- Ainda não se fazem: cortes técnicos e pormenores das instalações, plantas de telecomunicações e de climatização, e orçamento.
+
+## 0.731.0 — 2026-12-23
+
+- **AutoMEP: os esgotos até à rua.** A automação nova «Esgotos até à rua» leva os esgotos das louças ao ponto de ligação, num só passo de
+  desfazer.
+  - **Prumadas abertas ao ar, à altura certa.** Sobem 0,5 m acima do telhado, 2 m acima de um terraço, e 1 m acima das janelas próximas.
+    Diga se alguém vai à cobertura.
+  - **Caixas de visita** nas curvas, nas uniões, à saída e de 15 em 15 m, com o tamanho que a profundidade pede. Dentro de casa só
+    em zonas de serviço e de passagem, com tampa vedada.
+  - **Última caixa junto ao limite do lote** e o começo do ramal de ligação à rede pública, com 125 mm.
+  - **Diz se os esgotos chegam à rede por gravidade.** Escreva a profundidade da rede no ponto de ligação. Se não chegarem, diz quanto falta e
+    o que estudar. A pendente nunca é reduzida.
+- **Cinco destinos à escolha:** rede pública, sistema próprio, sistema coletivo privado, rede que já existe no local, ou por decidir. Num
+  sistema próprio o programa diz o que estudar e o que falta saber, mas não desenha nem dimensiona fossas.
+- **«Estado das redes» ficou mais exigente.** Uma rede de esgotos só aparece como pré-dimensionada quando as prumadas abrem ao ar, as caixas
+  estão no sítio e se sabe para onde ela vai. As redes que já tinha podem passar a «verificações pendentes».
+- **Nas Propriedades** de uma caixa mudam-se o lado, a profundidade e a tampa, e lê-se se serve para os tubos que recebe. O Centro MEP mostra as
+  caixas de cada rede, e a memória descritiva das redes tem um capítulo novo e diz logo no início se falta alguma
+  coisa nos esgotos.
+- «Gerar águas e esgotos», «Atualizar instalações», «Tirar as redes automáticas» e «Trancar» tratam também das caixas. As que mudar ou
+  puser à mão ficam.
+- Um ramal comprido de uma só louça passa a ser calculado a meia secção, para o sifão não perder a água. Alguns ramais sobem de 40 para
+  50 mm.
+- Os coletores contornam o poço de um elevador, e nenhuma caixa fica debaixo do que está pousado no terreno.
+- Ainda não se desenham: coluna de ventilação (é dito quando faz falta), sifões e bocas de limpeza.
+
+## 0.730.0 — 2026-12-22
+
+- **AutoMEP: reservatório e bomba.** A automação nova «Reservatório e bomba» serve para casas com cortes de água, com pouca
+  pressão ou sem rede pública. Diga quantas pessoas são e para quantos dias tem de haver água.
+  - **Compara cinco esquemas** sem mexer no projeto: reservatório em baixo e bomba, reservatório na cobertura, na cobertura com
+    bomba, em baixo e em cima com bomba, ou só bomba. De cada um diz os litros, as medidas, o peso, a pressão e onde cabe.
+  - **Sugere um pelo que o projeto diz da rede** e explica porquê. Se nada foi dito, não sugere: diz o que falta.
+  - **Põe o reservatório e a bomba no sítio** junto à entrada da água, no exterior, enterrados, num compartimento técnico ou na
+    cobertura, sem tapar portas nem janelas. Depois faz os tubos da rua até à casa e calcula os diâmetros, num só passo de
+    desfazer.
+  - Um reservatório ou uma bomba que mude de sítio, tranque ou edite fica como o deixou.
+- **O peso é sempre dito.** Um reservatório sobre uma laje avisa que a estrutura tem de ser verificada por um engenheiro. O aviso
+  aparece também no AutoStructure e no modelo de cálculo estrutural. O cálculo do programa ainda não soma esse peso.
+- **Uma bomba só é aprovada com a curva do fabricante.** Sem curva, o programa diz o que pedir ao fornecedor: caudal, altura e
+  aspiração. Com a curva escrita nas Propriedades, diz se a bomba serve, onde trabalha e quanta energia gasta.
+- **Nas Propriedades** de um reservatório vê-se a capacidade, o peso e quantos dias dura; nas de uma bomba, o que se lhe pede. O
+  Centro MEP tem uma secção «Reservatórios e bombas», e a memória descritiva das redes, um capítulo.
+- As pressões e os diâmetros da casa passam a contar a partir do reservatório ou da bomba, quando existem. O estado das redes
+  deixa de pedir a pressão da rua para o que sai deles.
+- A bomba recebe um circuito próprio em «Gerar eletricidade e luz».
+- **O que falta indicar é pedido:** sem pessoas e sem dias não há reservatório. Sem os litros por pessoa contam 125 por dia, e isso
+  é dito.
+
+## 0.729.0 — 2026-12-22
+
+- **AutoMEP: comparar alternativas das redes.** A automação nova «Comparar alternativas das redes» estuda as maneiras de
+  organizar as águas e os esgotos do edifício e mostra, lado a lado, a que cada prioridade prefere: Economia, Equilibrada,
+  Fácil de executar, Fácil de manter e Elevado desempenho.
+  - **Números medidos nos próprios tubos.** Cada alternativa é feita e calculada à parte: comprimentos e diâmetros, curvas e
+    tês, prumadas, paredes e lajes atravessadas, conflitos, pressão pedida à entrada e espera pela água quente. As redes que
+    o projeto já tem aparecem numa coluna própria.
+  - **Um desenho em 3D por alternativa.** Arraste um e rodam todos. Um círculo vermelho marca cada conflito.
+  - **Diz qual recomenda, o que se ganha e o que se perde.**
+  - **A minha prioridade.** Quatro cursores (menos tubo, menos furos, fora dos quartos, água quente depressa) escolhem logo
+    entre todos os traçados estudados.
+  - «Aplicar esta» faz as redes tal como foram mostradas, num só passo; pode aceitar só as águas ou só os esgotos.
+    «Guardar…» fica com a alternativa no projeto, com um nome, sem mexer nas redes.
+  - Diz-se ali mesmo por que lado entra a água e por que lado saem os esgotos, se o projeto ainda não o souber.
+  - O projeto fica como está até aceitar uma. A comparação demora de alguns segundos a um ou dois minutos e pode ser
+    interrompida.
+- **«Gerar águas e esgotos» tem uma escolha nova, «Prioridade».** Fica guardada com o projeto, e «Atualizar instalações»
+  respeita-a. Com «Elevado desempenho», a água é calculada para 1,5 m/s em vez de 2,0: menos ruído e menos pressão pedida,
+  com tubos mais grossos e água quente mais demorada.
+- **Nenhuma prioridade mexe na segurança.** Um traçado que deixe louças por servir ou atravesse mais paredes resistentes é
+  posto de lado antes de se comparar. A pendente dos esgotos e o limite de 2,0 m/s são iguais em todas.
+- **O que não se pode avaliar é dito:** o custo (os tubos não têm preço no projeto), a energia, a durabilidade e o que há à
+  venda no local não entram na classificação.
+- Num edifício simples pode haver um só traçado possível. O programa diz isso, e entre prioridades só mudam os diâmetros.
+- Corrigido (vinha de antes do AutoMEP): um ramal que saía de um tubo a poucos centímetros da torneira parava antes de lhe
+  chegar, e a rede aparecia com peças fora do sítio. O ramal passa a sair de um tubo com espaço para a descida.
+- Entre dois traçados iguais em tudo, o programa escolhe agora sempre o mesmo, seja qual for a ordem em que o edifício foi
+  desenhado. Por isso, nalguns edifícios, correr outra vez a automação pode refazer parte de redes feitas com uma versão
+  anterior.
+
+## 0.728.0 — 2026-12-22
+
+- **AutoMEP: atualizar só o que mudou.** Mudou uma louça, uma parede, a altura de um piso ou um aparelho? A automação nova
+  «Atualizar instalações» refaz só os tubos, tomadas e circuitos que deixaram de servir. O resto fica como estava, com os
+  mesmos elementos e os mesmos diâmetros.
+  - **Aviso na vista.** Quando uma louça sai do sítio dos seus tubos, aparece um aviso com o botão «Atualizar instalações». O
+    Centro MEP mostra o mesmo botão enquanto houver peças fora do sítio.
+  - **O que alterou à mão é respeitado.** Numa rede que mudou ou desenhou, só é refeito o ramal da louça que saiu do sítio, até
+    ao mesmo tubo e com o diâmetro que tinha. Os ramais que desenhou só mudam se ligar «Incluir os meus ramais».
+  - **O que trancou não muda.** O programa diz quais são as peças e porquê.
+  - No fim volta a calcular os diâmetros e procura cruzamentos; pode desligar as duas coisas. Um só Ctrl+Z desfaz tudo.
+  - «Ensaiar» diz quantos tubos e pontos seriam refeitos, sem tocar em nada.
+- **«Gerar águas e esgotos» e «Gerar eletricidade e luz» também só refazem o que mudou** quando se correm outra vez. Num
+  prédio de 9 habitações, mudar uma sanita refaz 26 tubos em vez de 462.
+- **O programa diz quando uma parede deixou as peças para trás:** louças que já não encostam à parede e tomadas ou
+  interruptores sem parede por trás. As peças não andam com a parede.
+- Corrigido (vinha da 0.725): num projeto com ambientes e um desenho livre em 3D, a planta não abria. A geração de águas e
+  esgotos e a estrutura automática também davam erro.
+- Corrigido (vinha da 0.722): uma louça mudada de sítio continuava a aparecer como ligada, com os tubos no sítio antigo. Agora
+  conta como por ligar no Centro MEP, e o estado da rede diz porquê.
+- Corrigido (vinha da 0.723): um duche afastado da prumada podia ficar sem esgoto. O ramal passa a poder entrar na prumada até
+  40 cm mais abaixo. Um ramal que não cabe já não deixa um tubo solto.
+- Corrigido: dois ambientes marcados no mesmo espaço (falta uma parede entre eles) recebiam luzes e tomadas a dobrar. São
+  tratados como um só, e isso é dito.
+
+## 0.726.0 — 2026-12-22
+
+- **AutoMEP: Centro MEP.** Um painel novo mostra, numa só lista, todas as redes e circuitos do projeto: equipamentos ligados
+  e por ligar, comprimentos, resultados do cálculo, conflitos e o que falta verificar. Abre-se na aba Automação: escolha uma
+  automação do grupo «AutoMEP — Instalações técnicas» e carregue em «Abrir o Centro MEP».
+  - **Ver por** redes, disciplina, tipo de rede, piso, compartimento, circuito, diâmetro, material ou estado.
+  - Um clique numa linha escolhe os elementos na vista; dois cliques levam lá.
+  - **Isolar, Ocultar e Transparente.** Sem nada escolhido, «Transparente» deixa ver as instalações através do edifício.
+    «Mostrar tudo» repõe a vista; fechar o painel também.
+  - **Mapas na vista:** estado do cálculo, o que está ligado a quê, equipamentos por ligar, sentido da água, caudais, pressões,
+    pendentes, quedas de tensão, cargas e conflitos, com legenda e números junto dos tubos.
+  - Um mapa só aparece quando o seu cálculo foi feito. Senão, o painel diz o que falta indicar ou correr.
+  - Os custos aparecem como pendentes: o projeto não tem preços de tubos, cabos nem equipamentos.
+  - Depois de uma alteração, a lista atualiza-se sozinha; num projeto grande, pede para carregar em «Atualizar».
 
 ## 0.725.0 — 2026-12-22
 

@@ -6,47 +6,69 @@ doubling.
 
 What the program made carries a mark (ArqSynth_Parametros.AutoMEPRede). A network the architect locked, changed or
 drew on stays whole, and the fixtures that already have a pipe of their system in their room are joined to it. Nothing
-is sized here: the pipes come with the program's usual diameters until «Dimensionar»."""
+is sized here: the pipes come with the program's usual diameters until «Dimensionar».
+
+(0.728) A network is made of units — each run, each stack, the drains' branches of a storey on a stack —, each with a key
+made from where it goes and what it serves. Made again, only the units whose key changed are (model/mep_patch.py)."""
 
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+import ifcopenshell.util.element as ue
 import numpy as np
-from shapely.geometry import LineString, Point, Polygon, box
+import shapely
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
-from ..core.appliances import HEATERS
+from ..core.appliances import HEATERS, SUPPLY
 from ..core.mep import entries
 from ..core.mep import plumbing as pl
 from ..core.mep import routes as rt
+from ..core.mep import sewer as sw
 from ..i18n import lang, t
 from ..ifc import branches, catalog
 from ..ifc.sanitary import fixture_frame
 from . import autostructure as au
 from . import mep
+from .drain_calc import LINK
+from .water_calc import _fixture_kind
 
-STAMP = "AutoMEPRede"               # a pipe's / fitting's: that the program made it, and a pipe's axis (JSON); the
-#                                     building's: the layout last made (its signature, how many pipes)
+STAMP = "AutoMEPRede"               # a pipe's / fitting's: that the program made it, and a pipe's axis (JSON), (0.728)
+#                                     the key of the unit it is in ("u"), whether it is a fixture's branch ("b"); the
+#                                     building's: the layout last made (its signature, how many pipes, its units)
 LOCK = "AutoMEPTrancado"            # a pipe / fitting of a network the architect locked
 STATE = "conceptual"                # (the request's §52: nothing here is sized or verified)
 SYSTEMS = ("cold", "hot") + pl.DRAINS
 WHAT = {"all": ("cold", "hot", "drains"), "water": ("cold", "hot"), "drains": ("drains",)}
 CLASSES = ("IfcPipeSegment", "IfcPipeFitting")
 MOVED = 0.01                        # m: a pipe whose axis is this far from where it was made was moved by hand
-VENT = 0.50                         # m: a stack goes this much over the top level (its ventilation)
+VENT = 0.50                         # m: a stack goes this much over the top level (its ventilation), with no roof in the model
+STREET = 0.50                       # m: (0.731) a storey no lower than this is at the street's level, or over it
+YARD_UNDER = 1.50                   # m: a slab outside, this much under it at the most, is the yard's ground
 SILL = 0.60                         # m: an opening that starts lower than this over the floor stops a drain
 OPENING = 0.12                      # m: a stack is kept this far from a door or window
 ON_FLOOR = 0.10                     # m: a stack is in two at a floor with this much of it on each side
 IN_ROOM = 0.10                      # m: a level pipe of the architect's this near a room is that room's
+UNDER_ITS = 1.0                     # m: a pipe wholly this much under a storey's floor is on the one it is in (0.732)
 THROUGH = 0.9                       # an upright pipe this much of a storey's height is a stack or a riser
+LOWER = 0.40                        # m: a drain may go down this much more to find room on its stack (0.728)
 SAME_HEIGHT = 0.03                  # m: …and this near the height of the program's own, a network goes on from it
 STACK, PIPE = "tubo_100", "tubo_25"
-# what a metre of pipe costs where it goes (core/mep/routes)
-PARTITION, BEARING, BEAM, STAIR, OUTSIDE = 4.0, 14.0, 10.0, 6.0, 3.0
-FOOTING = 5.0                       # …and a stack that comes down on a pad footing
-ROOM_CORE, IN_LIVING = 0.6, 1.0
+FOOTING = 5.0                       # what a stack that comes down on a pad footing costs (a water pipe's: pl.PRICES)
+# (0.731) a buried pipe, what a metre costs more: under the building, under a room people live in, along its walls — and a bend
+# or a tee under it: each asks for a chamber, and a chamber inside a house is only where there is no other way
+UNDER, UNDER_LIVING, ALONG, CORNER = 1.0, 1.0, 1.0, 4.0
+BESIDE_WALL, YARD_WAY = 0.80, 1.00  # m from the wall: nearer than the first a pipe costs ALONG more, and there is no room for a
+#                                     chamber; the second is a good line
+FARTHER, OTHERS = 0.60, 4           # m: the last chamber this much farther, or along the wall, when the first place is not good
+FROM_TANK = 1.00                    # m: a drain from a tank under the ground: what it leaks must not get to the water
+FROM_PIT = 0.30                     # m: …and from a lift's shaft, that goes down into the ground (TO CONFIRM)
+# what stands on the ground, or on a floor, and stays: no chamber opens under it; and what of it goes into the ground
+STANDS = ("IfcWall", "IfcWallStandardCase", "IfcCurtainWall", "IfcColumn", "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight",
+          "IfcTransportElement")
+DUG = ("IfcFooting", "IfcPile", "IfcColumn", "IfcTransportElement")
 CORE = 0.35                         # m from the walls: the middle of a room
 WAYS = ("circulacao", "entrada")
 WET = ("sanitario", "cozinha", "copa", "lavandaria", "tecnica", "arrumos", "garagem", "vestiario")
@@ -58,7 +80,9 @@ class Read:
     rooms: list = field(default_factory=list)           # [pl.Room] with the fixtures to be joined by the layout
     joins: list = field(default_factory=list)           # [(fixture, {pipes of the architect's in its room})]
     remove: list = field(default_factory=list)          # what the program made and may make again
-    segments: int = 0                                   # …the pipes among it
+    pipes: list = field(default_factory=list)           # …the pipes among it
+    unended: list = field(default_factory=list)         # …its fittings with an end joined to nothing
+    free: set = field(default_factory=set)              # {(fixture, system)} the connections that were joined to nothing
     locked: list = field(default_factory=list)          # [members] of each network of its that stays: locked…
     by_hand: list = field(default_factory=list)         # …changed or drawn on by hand
     ground: rt.Storey = field(default_factory=rt.Storey)
@@ -71,6 +95,12 @@ class Read:
     own: list = field(default_factory=list)             # [pl.Own] the water pipes that stay and a network can go on from
     apart: set = field(default_factory=set)             # systems with pipes that stay, none of them to go on from
     old: int = 0                                        # pipes of the one-storey proposal there was before
+    chain: object = None                                # (0.730) the tanks and pumps on the way in (core/mep/supply.Chain)
+    cover: sw.Cover = field(default_factory=sw.Cover)   # (0.731) what is over the building and round it
+    lot: object = None                                  # …the lot (shapely), None: not drawn, or the building goes out of it
+    prints: list = field(default_factory=list)          # …each storey in plan (shapely)
+    taken: list = field(default_factory=list)           # …what stands on the lowest one and round it (shapely), to stay
+    under: list = field(default_factory=list)           # …and what of it goes down into the ground
 
 
 @dataclass
@@ -84,6 +114,11 @@ class Plan:
     idle: bool = False
     values: dict = field(default_factory=dict)          # the place's data asked with it
     read_own: set = field(default_factory=set)          # the pipes there are and stay
+    keys: dict = field(default_factory=dict)            # (0.728) {unit: its key}, a unit ("run", index) | ("stack", index) |
+    #                                                     ("drain", stack's index, storey)
+    there: dict = None                                  # {key: [(pipe, whether a fixture's branch)]} of the units there are
+    #                                                     and are whole; None: made before there were any
+    terrace: bool = True                                # (0.731) people may go on the flat roof, as far as is known
 
 
 # ---------------------------------------------------------------- the marks
@@ -105,7 +140,9 @@ def _axis(ifc, guid):
     return [round(float(v), 4) + 0.0 for v in (*d, *foot)]
 
 
-def _moved(ifc, guid, stamp):
+def _moved(ifc, guid, stamp, levels=None):
+    """Whether a pipe is no longer where it was made: by hand — not (0.728) when its whole storey went up or down with
+    it. levels: {storey: its level}."""
     was = stamp.get("ax")
     if not isinstance(was, list) or len(was) != 6:
         return False
@@ -113,7 +150,18 @@ def _moved(ifc, guid, stamp):
         now = _axis(ifc, guid)
     except Exception:                                   # noqa: BLE001 (its section changed for one we cannot read)
         return True
-    return math.dist(now[:3], was[:3]) > MOVED or math.dist(now[3:], was[3:]) > MOVED
+    rise = (levels or {}).get(ifc.storey_of(guid), 0.0) - stamp["z"] if levels and "z" in stamp else 0.0
+    d, foot = np.array(was[:3]), np.array(was[3:])
+    foot[2] += rise
+    foot = foot - d * float(np.dot(foot, d))            # (the line's own foot again)
+    return math.dist(now[:3], d) > MOVED or math.dist(now[3:], foot) > MOVED
+
+
+def _resized(ifc, guid, stamp):
+    """(0.736) Whether a pipe whose diameter the program worked out as it made it (the gas's) was given another by hand."""
+    type_ = ue.get_type(ifc.by_guid(guid)) if stamp.get("s") else None
+    spec = catalog.BY_KEY.get(stamp.get("s"))
+    return type_ is not None and spec is not None and type_.Name not in (spec.name_pt, spec.name_en)
 
 
 def _kept_settings(doc):
@@ -129,7 +177,7 @@ def _kept_settings(doc):
 def made(doc):
     """[(members, "locked" | "by_hand" | "free")] of each network with something the program made in it."""
     ifc, out, seen = doc.ifc, [], set()
-    nodes = mep.graph(doc)
+    nodes, levels = mep.graph(doc), {g: float(z) for g, _n, z in doc.ifc.storeys()}
     for net in nodes.networks:
         stamps = {g: stamp_of(ifc, ifc.by_guid(g)) for g in net.members}
         if not any(stamps.values()):
@@ -138,7 +186,7 @@ def made(doc):
         pipes = [g for g in net.members if nodes.nodes[g].kind == "segment"]
         if any(ifc._params(ifc.by_guid(g)).get(LOCK) for g in net.members):
             state = "locked"
-        elif any(stamps[g] is None or _moved(ifc, g, stamps[g]) for g in pipes):
+        elif any(stamps[g] is None or _moved(ifc, g, stamps[g], levels) or _resized(ifc, g, stamps[g]) for g in pipes):
             state = "by_hand"
         else:
             state = "free"
@@ -190,17 +238,20 @@ def _fixture_at(doc, o, e, ports):
     return tuple(map(float, at)), tuple(map(float, d / length)) if length > 0.02 else (0.0, 1.0), ""
 
 
-def _fixtures(doc, wanted, removed):
-    """[(object, its IFC element, its node, its ports' systems still to be joined, how many are joined to what stays)]."""
+def _fixtures(doc, wanted, removed, free=None):
+    """[(object, its IFC element, its node, its ports' systems still to be joined, how many are joined to what stays)].
+    free: a set the connections joined to nothing now are added to."""
     ifc, read, out = doc.ifc, mep.graph(doc), []
     for guid, node in read.nodes.items():
-        if node.kind != "equipment":
+        if node.kind != "equipment" or _fixture_kind(ifc, guid) in SUPPLY:       # (0.730: not where water is used)
             continue
         todo, done = set(), 0
         for port in node.ports:
             if port.system in wanted:
                 if port.to is None or port.to[0] in removed:
                     todo.add(port.system)
+                    if free is not None and port.to is None:
+                        free.add((guid, port.system))
                 else:
                     done += 1
         if any(port.system in SYSTEMS for port in node.ports):
@@ -241,20 +292,20 @@ def _level(doc, storey, rooms, beams, voids, angle, footprint):
     level = pl.Level(storey.key, float(storey.level), float(storey.height))
     z = level.z + min(pl.COLD_Z, max(level.height, 2.0) - pl.UNDER_NEXT)
     radius = max(catalog.BY_KEY[PIPE].profile[:2]) / 2
-    water, solids = level.water, level.solids
+    water, solids, zones = level.water, level.solids, level.zones
     water.angle = angle
     water.boxes = [np.asarray(b) for b in ifc._branch_obstacles(z - radius, z + 0.10 + radius, radius + branches.CLEAR)]
     for wall in storey.walls:
         whole = _strip(wall, 0.0, math.dist(wall.a, wall.b), wall.thickness / 2)
         bearing = mep._bearing(doc, wall.key)
-        water.zones.append((whole.buffer(0.04), BEARING if bearing else PARTITION))
+        zones.append((whole.buffer(0.04), "bearing" if bearing else "partition"))
         solids.append((whole, rt.FORBIDDEN if bearing else 4.0))
         for x0, x1 in wall.openings:
             solids.append((_strip(wall, x0 - OPENING, x1 + OPENING, wall.thickness / 2 + 0.30), 4.0))
         level.doors += [_strip(wall, x0, x1, wall.thickness / 2 + 0.30) for x0, x1 in _to_the_floor(ifc, wall, level.z)]
     for strip, bottom, top in beams:
         if bottom < z + 0.10 + radius and top > z - radius:
-            water.zones.append((strip, BEAM))
+            zones.append((strip, "beam"))
         if bottom < level.z + level.height and top > level.z:
             solids.append((strip.buffer(0.06), rt.FORBIDDEN))
     for corners in ifc._branch_obstacles(level.z, level.z + level.height, 0.06):
@@ -267,14 +318,14 @@ def _level(doc, storey, rooms, beams, voids, angle, footprint):
                 if void.kind == "elevator":
                     water.boxes.append(np.asarray(ring, float))
                 else:
-                    water.zones.append((poly, STAIR))
+                    zones.append((poly, "stair"))
     for room in rooms:
         poly = _polygon(room.outline)
         if room.use in pl.LIVING:
-            water.zones.append((poly, IN_LIVING))
+            zones.append((poly, "living"))
         core = poly.buffer(-CORE)
         if room.use not in WAYS + WET and not core.is_empty:
-            water.zones.append((core, ROOM_CORE))
+            zones.append((core, "core"))
         x0, y0, x1, y1 = _turned(poly, angle).bounds
         turned = [(x0 + 0.12, y0 + 0.12), (x1 - 0.12, y1 - 0.12)]
         if room.use in WAYS:
@@ -282,7 +333,7 @@ def _level(doc, storey, rooms, beams, voids, angle, footprint):
         water.lines += [tuple(p) for p in rt._turn(turned, -angle)]
     if footprint is not None and not footprint.is_empty:
         x0, y0, x1, y1 = footprint.bounds
-        water.zones.append((box(x0 - 10, y0 - 10, x1 + 10, y1 + 10).difference(footprint), OUTSIDE))
+        zones.append((box(x0 - 10, y0 - 10, x1 + 10, y1 + 10).difference(footprint), "outside"))
     return level
 
 
@@ -310,7 +361,8 @@ def read(doc, what="all"):
             continue
         if state == "free":
             out.remove += members
-            out.segments += sum(1 for g in members if nodes[g].kind == "segment")
+            out.pipes += [g for g in members if nodes[g].kind == "segment"]
+            out.unended += [g for g in members if nodes[g].kind == "fitting" and any(p.to is None for p in nodes[g].ports)]
         else:
             (out.locked if state == "locked" else out.by_hand).append(members)
     removed = set(out.remove)
@@ -321,6 +373,27 @@ def read(doc, what="all"):
     storeys = building.storeys
     if not storeys:
         return out
+    index = shell(doc, out, building)
+    ground = storeys[0]
+    # a buried pipe: round the pad footings, out of the building by the shortest way
+    low = ground.level - pl.FOOT
+    for corners in ifc._branch_obstacles(low - 1.0, ground.level, 0.06):       # (a stack beside a footing, not in it)
+        out.levels[0].solids.append((Polygon(corners), FOOTING))
+    out.ground = _ground(doc, ground, out.footprint, out.angle, low)
+    if "drains" in WHAT[what]:
+        out.cover = _cover(doc, out.levels, out.footprint)
+        out.taken, out.under = _standing(doc, ground.level, out.footprint)
+    _place_fixtures(doc, out, wanted, removed, index)
+    if "cold" in wanted:
+        from . import mep_supply
+        out.chain = mep_supply.chain(doc, out, storeys, removed)
+    return out
+
+
+def shell(doc, out, building):
+    """(0.736: the gas reads it too) The building itself put into a Read: its storeys as the layout finds them, its rooms, the ground
+    floor's plan, doors, windows and lot. {a storey's GlobalId: its place}."""
+    ifc, storeys = doc.ifc, building.storeys
     index = {s.key: k for k, s in enumerate(storeys)}
     out.angle = rt.axis_of([[tuple(w.a), tuple(w.b)] for s in storeys for w in s.walls])
     beams, prints = _beams(doc), []
@@ -330,18 +403,98 @@ def read(doc, what="all"):
         out.levels.append(_level(doc, s, s.rooms, beams, building.voids, out.angle, prints[-1]))
         out.rooms += [pl.Room(r.key, _room_name(doc, r), index[s.key], [tuple(p) for p in r.outline], r.use) for r in s.rooms]
     ground = storeys[0]
-    out.footprint = prints[0]
+    out.footprint, out.prints = prints[0], prints
     out.doorways = [_strip(w, x0, x1, w.thickness / 2) for w in ground.walls for x0, x1 in w.openings]
     out.closed = [_polygon(ring) for v in building.voids for ring in v.rings] + \
                  [Polygon(c) for c in ifc._branch_obstacles(ground.level, ground.level + pl.COLD_Z, 0.05)]
-    # a buried pipe: round the pad footings, out of the building by the shortest way
-    low = ground.level - pl.FOOT
-    for corners in ifc._branch_obstacles(low - 1.0, ground.level, 0.06):       # (a stack beside a footing, not in it)
-        out.levels[0].solids.append((Polygon(corners), FOOTING))
-    out.ground = rt.Storey([np.asarray(c) for c in ifc._branch_obstacles(low - 1.0, low + 0.06, 0.12)],
-                           [(prints[0], 0.5)], out.angle, [])
-    _place_fixtures(doc, out, wanted, removed, index)
-    return out
+    out.lot = _lot(doc, prints[0])
+    return index
+
+
+def _ground(doc, storey, footprint, angle, low):
+    """What a buried pipe finds, `low` its height: out of the building by a short way, straight, then round it."""
+    boxes = [np.asarray(c) for c in doc.ifc._branch_obstacles(low - 1.0, low + 0.06, 0.12)]
+    for o in doc.objects.values():                      # (0.731: a tank under the ground, a lift's pit)
+        if getattr(o, "is_bim", False) and o.ifc_class in ("IfcTank", "IfcTransportElement") and o.mesh.bounds() is not None:
+            lo, hi = o.mesh.bounds()
+            pit = o.ifc_class == "IfcTransportElement"
+            if (lo[2] < low + 0.06 or pit and lo[2] < storey.level + 0.5) and hi[2] > low - 1.0:
+                hull = MultiPoint(np.asarray(o.mesh.verts, float)[:, :2]).convex_hull.buffer(FROM_PIT if pit else FROM_TANK, join_style=2)
+                boxes.append(np.asarray(hull.minimum_rotated_rectangle.exterior.coords[:-1], float))
+    if footprint is None or footprint.is_empty:
+        return rt.Storey(boxes, [], angle, [])
+    footprint = footprint.simplify(1e-4)                # (points in a line give the corners of what is round it nothing to turn on)
+    beside = footprint.buffer(BESIDE_WALL, join_style=2)
+    zones = [(footprint, UNDER), (beside.difference(footprint), ALONG)]
+    zones += [(_polygon(r.outline), UNDER_LIVING) for r in storey.rooms if r.use in pl.LIVING]
+    round_ = footprint.buffer(YARD_WAY, join_style=2)
+    lines = [tuple(p[:2]) for g in getattr(round_, "geoms", [round_]) for p in g.exterior.coords[:-1]]
+    return rt.Storey(boxes, zones, angle, lines, [(beside, CORNER)])
+
+
+def _standing(doc, z, footprint):
+    """(0.731) ([polygon] of what stands on a floor and round the building to stay: no chamber opens under it — a chair is moved,
+    these are not —, [polygon] of what of it goes into the ground). The walls of the building itself are in its plan."""
+    taken, under = [], []
+    for o in sorted(doc.objects.values(), key=lambda o: str(o.id)):
+        if not getattr(o, "is_bim", False) or getattr(o, "mesh", None) is None or o.mesh.bounds() is None or not len(o.mesh.tris):
+            continue
+        lo, hi = o.mesh.bounds()
+        stands = o.ifc_class in STANDS and lo[2] < z + 1.0 and hi[2] > z + 0.05
+        if stands and "Wall" in o.ifc_class and footprint is not None and footprint.covers(box(lo[0], lo[1], hi[0], hi[1])):
+            stands = False
+        if o.ifc_class in DUG and lo[2] < z + 0.5 and hi[2] > z - 1.5:
+            under.append(_shadow(o.mesh))
+        if stands:
+            taken.append(_shadow(o.mesh))
+        elif lo[2] < z + 1.0 and hi[2] > z + 0.05 and o.ifc_class != "IfcDistributionChamberElement" \
+                and doc.ifc.kind_of(o.id) in ("fixture", "appliance", "cabinet"):
+            taken.append(MultiPoint(np.asarray(o.mesh.verts, float)[:, :2]).convex_hull)
+    return taken, under
+
+
+def _shadow(mesh):
+    """What a mesh covers in plan (shapely)."""
+    triangles = shapely.polygons(np.asarray(mesh.verts, float)[np.asarray(mesh.tris, int)][:, :, :2])
+    return unary_union(triangles[shapely.area(triangles) > 1e-6])
+
+
+def _lot(doc, footprint):
+    """The lot (shapely), when one is drawn and the building is in it."""
+    try:
+        info = doc.ifc.lot()
+        lot = _polygon(info["outline"]) if info else None
+    except Exception:                                   # noqa: BLE001 (no lot that can be read)
+        return None
+    if lot is None or lot.is_empty or lot.geom_type != "Polygon" or footprint is None or footprint.is_empty:
+        return None
+    return lot if footprint.difference(lot).area < 0.05 * footprint.area else None
+
+
+def _cover(doc, levels, footprint):
+    """(0.731) The sw.Cover of a building: its slabs and roofs, the ground outside, the doors' and windows' lintels."""
+    roofs, ground, heads = [], [], []
+    street = next((v.z for v in levels if v.z >= -STREET), levels[0].z)
+    around = footprint.buffer(0.02) if footprint is not None and not footprint.is_empty else None
+    for o in sorted(doc.objects.values(), key=lambda o: str(o.id)):
+        if not getattr(o, "is_bim", False) or getattr(o, "mesh", None) is None:
+            continue
+        box_ = o.mesh.bounds()
+        if box_ is None or not len(o.mesh.tris):
+            continue
+        lo, hi = box_
+        if o.ifc_class in ("IfcSlab", "IfcRoof"):
+            triangles = np.asarray(o.mesh.verts, float)[np.asarray(o.mesh.tris, int)]
+            roofs.append(triangles)
+            if street - YARD_UNDER < hi[2] < street + 0.10 and around is not None \
+                    and not around.contains(box(lo[0], lo[1], hi[0], hi[1])):
+                ground.append(triangles)
+        elif o.ifc_class == "IfcGeographicElement":
+            ground.append(np.asarray(o.mesh.verts, float)[np.asarray(o.mesh.tris, int)])
+        elif o.ifc_class in ("IfcDoor", "IfcWindow"):
+            heads.append((float(lo[0] + hi[0]) / 2, float(lo[1] + hi[1]) / 2, float(math.dist(lo[:2], hi[:2])) / 2, float(hi[2])))
+    none = np.zeros((0, 3, 3))
+    return sw.Cover(np.concatenate(roofs) if roofs else none, np.concatenate(ground) if ground else none, heads, street)
 
 
 def _place_fixtures(doc, out, wanted, removed, index):
@@ -349,7 +502,8 @@ def _place_fixtures(doc, out, wanted, removed, index):
     plans = {}
     for room in out.rooms:
         plans.setdefault(room.storey, []).append((_polygon(room.outline), room))
-    own, spans = _own_pipes(doc, removed), {}
+    from . import mep_supply
+    own, spans, feeding = _own_pipes(doc, removed), {}, mep_supply.feeding(doc)
     for _g, _system, on, line, low, high in own:        # (a stack, a riser: in pieces, one over another)
         if on is None:
             at = (round(line.x, 2), round(line.y, 2))
@@ -359,14 +513,15 @@ def _place_fixtures(doc, out, wanted, removed, index):
             for level in out.levels:
                 if low < level.z + level.height and high > level.z:
                     level.water.boxes.append(np.array(rt.square((line.x, line.y), pl.STACK_BOX, level.water.angle)))
-        elif on in index and system in ("cold", "hot") and system in wanted:
+        elif guid not in feeding and on in index and system in ("cold", "hot") and system in wanted:
             level = out.levels[index[on]]
             z = level.z + min(pl.COLD_Z, max(level.height, 2.0) - pl.UNDER_NEXT) + (pl.HOT_Z - pl.COLD_Z) * (system == "hot")
             if abs(low - z) < SAME_HEIGHT and abs(high - z) < SAME_HEIGHT:
                 a, b = line.coords
                 out.own.append(pl.Own(system, index[on], tuple(a), tuple(b), guid))
+    own = [pipe for pipe in own if pipe[0] not in feeding]          # (0.730: what fills a tank is no pipe to take from)
     out.apart = {system for _g, system, _s, _l, _a, _b in own if system in wanted} - {o.system for o in out.own}
-    for o, e, node, todo, done in _fixtures(doc, wanted, removed):
+    for o, e, node, todo, done in _fixtures(doc, wanted, removed, out.free):
         out.joined += done
         ports = [p for p in doc.ifc.ports(o.id)]
         at, way, kind = _fixture_at(doc, o, e, ports)
@@ -412,10 +567,34 @@ def _sides(doc, values):
     return found
 
 
+def choice_of(place):
+    """(0.729) How the networks are to be organised, by the place's data."""
+    return pl.Choice(place.get("stacks") or "", place.get("ways") or "")
+
+
 def plan(doc, what="all", values=None):
     """What generating the networks would do now. values: the place's data to be kept with it."""
-    there = read(doc, what)
-    place, out = _sides(doc, values), Plan(pl.Plan(), there, what, values=dict(values or {}))
+    return settle(doc, lay(read(doc, what), what, _sides(doc, values), values))
+
+
+def settle(doc, out):
+    """A Plan laid (lay) against what the project has now: its units, whether it is what is there already."""
+    there, what = out.read, out.what
+    if not there.levels:
+        return out
+    out.sign = _sign(out)
+    out.read_own = {g for g, *_rest in _own_pipes(doc, set(there.remove))}
+    kept = _kept_settings(doc).get(what) or {}
+    out.keys, out.there = unit_keys(doc, out), units_there(doc, there.pipes, kept.get("units"))
+    out.idle = not there.joins and kept.get("sign") == out.sign and kept.get("pipes") == len(there.pipes) \
+        and not _apart(doc, there.remove) and (out.there is None or set(out.there) == set(out.keys.values()))
+    return out
+
+
+def lay(there, what, place, values=None):
+    """The Plan of a building already read, with the place's data (0.729: apart, for one reading and many layouts). It reads
+    nothing of the project: whether it is what there is already is not known here."""
+    out, choice = Plan(pl.Plan(), there, what, values=dict(values or {})), choice_of(place)
     if not there.levels:
         return out
     wanted = WHAT[what]
@@ -434,26 +613,169 @@ def plan(doc, what="all", values=None):
         if found is not None:
             z = level.z + entries.HEIGHT
             out.entry = {"points": [(*found["outside"], z), (*found["inside"], z), (*found["inside"], z)], "storey": 0}
+    out.terrace, told, ground = place.get("terrace") != "no", [], there.ground
     if "drains" in wanted and place.get("sewer_side"):
-        stacks, _of = pl.stacks(there.rooms, there.levels)
+        stacks, _of = pl.stacks(there.rooms, there.levels, choice=choice)
         if stacks:
-            found = entries.place(place["sewer_side"], there.angle, there.footprint, [s.at for s in stacks], water=False)
-            if found is not None:
-                out.discharge = {"at": found["outside"]}
-    if any(o.system == "cold" for o in there.own):      # (it goes on from the pipes that are there)
+            out.discharge, ground, told = _way_out(there, place, [s.at for s in stacks])
+    if there.chain is not None and "cold" in wanted:    # (0.730: what it goes through first)
+        there.chain.side = place.get("water_side") or ""
+    elif any(o.system == "cold" for o in there.own):    # (it goes on from the pipes that are there)
         out.entry = None
-    out.layout = pl.layout(there.rooms, there.levels, wanted, out.entry, out.discharge, there.ground, level.z, there.own)
-    out.sign = _sign(out)
-    out.read_own = {g for g, *_rest in _own_pipes(doc, set(there.remove))}
-    kept = _kept_settings(doc).get(what) or {}
-    out.idle = not there.joins and kept.get("sign") == out.sign and kept.get("pipes") == there.segments
+    out.layout = pl.layout(there.rooms, there.levels, wanted, out.entry, out.discharge, ground, level.z, there.own,
+                           choice, there.chain if "cold" in wanted else None, site_of(there))
+    out.discharge = out.layout.discharge or out.discharge
+    if out.layout.stacks and "drains" in wanted:
+        out.layout.notes += told + _drain_notes(out, place)
     return out
+
+
+def site_of(there):
+    """(0.731) The sw.Site of a building read."""
+    return sw.Site(there.cover, there.levels[0].z if there.levels else 0.0, there.footprint,
+                   [(_polygon(r.outline), r.use) for r in there.rooms if r.storey == 0], there.taken, there.under)
+
+
+def _way_out(there, place, stacks):
+    """(0.731) ({"at": where the last chamber stands, "link": where what is drawn of the pipe to the public network ends, or
+    None, "others": others it may be}, what a buried pipe finds, the notes): on the side that was said, as far as was said — or,
+    when they go to what is at the limit of the lot and one is drawn, up to it; else beside the building."""
+    far, goes, told, lot = place.get("sewer_out") or 0.0, place.get("sewer") or "", [], there.lot
+    out = far or (None if lot is not None and goes in sw.TO_THE_LIMIT else entries.OUT_DRAIN)
+    side = (place["sewer_side"], there.angle, there.footprint, stacks)
+    places = entries.places(*side, water=False, out=out, lot=lot) if lot is not None else []
+    if not places:
+        if lot is not None:                             # (the building is at its limit there: no yard for a chamber)
+            told.append(("no_yard", {}))
+        places, lot = entries.places(*side, water=False, out=far or entries.OUT_DRAIN), None
+    if not places:
+        return None, there.ground, told
+
+    def one(found, more=0.0):
+        a, way = np.asarray(found["outside"], float), np.asarray(found["way"], float)
+        limit = found["limit"] and np.asarray(found["limit"], float)
+        a = a + way * (more if limit is None else min(more, max(math.dist(a, limit) - sw.TO_LIMIT, 0.0)))
+        link = (limit if limit is not None else a + way * sw.LINK) if goes == "public" else None
+        return {"at": tuple(map(float, a)), "link": link if link is None else tuple(map(float, link)), "way": tuple(map(float, way))}
+    first, others = places[0], []
+    if out is not None and not far:                     # (nobody said how far: a little more, when it makes good chambers)
+        others.append(one(first, FARTHER))
+    for found in places[1:]:
+        if len(others) < OTHERS and all(math.dist(found["outside"], p["at"]) > FARTHER for p in [one(first)] + others):
+            others.append(one(found))
+    if far and math.dist(first["outside"], first["wall"]) < far - 0.05:
+        told.append(("nearer", {"m": math.dist(first["outside"], first["wall"]), "asked": far}))
+    ground = there.ground
+    if lot is not None:
+        area = box(*lot.union(there.footprint).buffer(20.0).bounds).difference(lot.union(there.footprint.buffer(0.01)))
+        ground = replace(ground, zones=list(ground.zones) + [(area, rt.FORBIDDEN)])
+    return dict(one(first), others=[p for p in others if p["at"] != one(first)["at"]]), ground, told
+
+
+def _drain_notes(found, place):
+    """(0.731) What the drains laid do not do by their own weight, or in the open air."""
+    layout, there, out = found.layout, found.read, []
+    street, rooms = there.cover.street, {r.id: r for r in there.rooms}
+    below = [r for s in layout.stacks for r in s.rooms if r in rooms and there.levels[rooms[r].storey].z < street - sw.UNDER]
+    if below:
+        out.append(("below_street", {"rooms": below}))
+    if layout.ends_z is not None and place.get("sewer_depth"):
+        short = sw.fits(layout.ends_z, street, place["sewer_depth"])
+        if short:
+            length = (there.levels[0].z - pl.FOOT - layout.ends_z) / pl.SLOPE
+            out.append(("too_deep", {"short": short, "at": street - layout.ends_z, "depth": place["sewer_depth"], "length": length}))
+    return out
+
+
+def _apart(doc, members):
+    """Whether something joined to these pipes was moved away from them."""
+    members = set(members)
+    return any(f.code == "apart" and members & set(f.elements) for f in mep.graph(doc).findings)
+
+
+# ---------------------------------------------------------------- the units (0.728)
+
+def stack_top(found, k):
+    """(0.731) (the height the plan's stack `k` opens at, why: core/mep/sewer.opens_at)."""
+    stack = found.layout.stacks[k]
+    return open_at(found.read, stack.at, stack.top, found.terrace)
+
+
+def open_at(there, at, storey, terrace):
+    """(0.731) stack_top's, of a stack anywhere in the building: `storey` the highest it serves."""
+    last = max([storey] + [i for i, p in enumerate(there.prints) if p.distance(Point(at[:2])) < 0.05])
+    return sw.opens_at(there.cover, at, there.levels[last].z + sw.ROOF_LEAST,
+                       there.levels[-1].z + there.levels[-1].height + VENT, terrace)
+
+
+def _stack_ends(found, k):
+    """(its pipes' system, the height of its top, of its foot) of the plan's stack `k`."""
+    layout, levels = found.layout, found.read.levels
+    stack, run = layout.stacks[k], next((r for r in layout.runs if r.kind == "collector" and r.start[1] == k), None)
+    return (run.system if run is not None and stack.system == "sewage" else stack.system,
+            stack_top(found, k)[0], run.points[0][2] if run is not None else levels[0].z - pl.FOOT)
+
+
+def unit_keys(doc, found):
+    """{unit: its key}: two units with the same key are the same pipes, serving the same things in the same places."""
+    layout, levels, nodes = found.layout, found.read.levels, mep.graph(doc).nodes
+    rooms, out = {r.id: r for r in found.read.rooms}, {}
+
+    def at(p):
+        return [round(float(v), 3) + 0.0 for v in p]
+
+    def served(ids, systems):
+        return sorted([f.id, at(f.out), sorted([p.system] + at(p.at) for p in nodes[f.id].ports
+                                               if p.system in systems and p.system in f.systems)]
+                      for i in ids if i in rooms for f in rooms[i].fixtures if f.systems & set(systems))
+
+    def key(*body):
+        return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:10]
+    for index, run in enumerate(layout.runs):           # (0.730: with the tank or the pump at each end)
+        out["run", index] = key(run.kind, run.system, levels[run.storey].key, [at(p) for p in run.points],
+                                served(run.rooms, (run.system,)), *([_ports_of(run)] if _ports_of(run) else []))
+    for k, stack in enumerate(layout.stacks):
+        system, top, foot = _stack_ends(found, k)
+        out["stack", k] = key("stack", system, at(stack.at), at((top, foot)))
+        for storey in sorted({rooms[r].storey for r in stack.rooms if r in rooms}):
+            ids = [r for r in stack.rooms if r in rooms and rooms[r].storey == storey]
+            out["drain", k, storey] = key("drain", at(stack.at), levels[storey].key, served(ids, pl.DRAINS))
+    return out
+
+
+def _count_units(pipes):
+    """{key: [how many pipes, how many of their ends are joined]} of [(key, joined ends)]."""
+    out = {}
+    for key, joined in pipes:
+        n = out.setdefault(key, [0, 0])
+        n[0] += 1
+        n[1] += joined
+    return out
+
+
+def units_there(doc, pipes, counted):
+    """{key: [(pipe, whether it is a fixture's branch)]} of the units among these pipes that are whole — as many pipes,
+    joined as they were made (counted) —, or None: some pipe has no unit (made by an earlier version)."""
+    ifc, nodes, out, ends = doc.ifc, mep.graph(doc).nodes, {}, []
+    for g in pipes:
+        stamp = stamp_of(ifc, ifc.by_guid(g)) or {}
+        if not stamp.get("u"):
+            return None
+        out.setdefault(stamp["u"], []).append((g, bool(stamp.get("b"))))
+        ends.append((stamp["u"], sum(p.to is not None for p in nodes[g].ports)))
+    now = _count_units(ends)
+    return {key: these for key, these in out.items() if (counted or {}).get(key) == now[key]}
+
+
+def _ports_of(run):
+    """The tanks' and pumps' connections at a run's ends (0.730)."""
+    return [list(end) for end in (run.start, run.to) if end is not None and end[0] == "port"]
 
 
 def _sign(found):
     """The layout in one word: the same layout, the same word."""
-    body = [[r.system, r.kind, r.storey, list(map(str, r.start)), r.into, [[round(v, 3) for v in p] for p in r.points]]
-            for r in found.layout.runs]
+    body = [[r.system, r.kind, r.storey, list(map(str, r.start)), r.into, [[round(v, 3) for v in p] for p in r.points],
+             *([list(r.to)] if r.to else [])] for r in found.layout.runs]
     body.append([[s.system, s.top, [round(v, 3) for v in s.at]] for s in found.layout.stacks])
     body.append(sorted([f.id, sorted(f.systems)] for r in found.read.rooms for f in r.fixtures if f.systems))
     return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -467,7 +789,6 @@ class _Maker:
     def __init__(self, ifc, found, language, changed):
         self.ifc, self.found, self.language, self.changed = ifc, found, language, changed
         self.groups, self.stacks = {}, {}       # a run's / a stack's index -> the pipes it is now
-        self.ends = {}                          # a run's index -> its last pipe
         self.loose = []                         # [(run index)] a run that could not be joined to where it leaves from
         self.unjoined = []                      # [(fixture, port's name, system)]
         self.theirs = 0                         # fixtures joined to the architect's own pipes
@@ -516,38 +837,87 @@ class _Maker:
             self.changed.append(main)
         return True
 
+    def spec_of_run(self, run):
+        return STACK if run.kind in ("collector", "link") else PIPE
+
     def run(self, index, run):
         """A run's pipes, joined to each other. The first one's id."""
         levels = self.found.read.levels
         storey = levels[run.storey].key
-        spec = STACK if run.kind == "collector" else PIPE
+        spec = self.spec_of_run(run)
         points = [np.asarray(p, float) for p in run.points]
         pieces = [(a, b) for a, b in zip(points, points[1:]) if float(np.linalg.norm(b - a)) > 1e-6]
         guids = []
-        for a, b in pieces:
-            guids.append(self.pipe(spec, a, b, storey, run.system))
+        for a, b in pieces:                             # (0.732: what comes in far under the storey its run goes on in is not on it)
+            low = [v for v in levels if v.z <= max(a[2], b[2]) + 1e-6] or levels[:1]
+            under = max(a[2], b[2]) < levels[run.storey].z - UNDER_ITS
+            guids.append(self.pipe(spec, a, b, low[-1].key if under else storey, run.system))
         for first, second in zip(guids, guids[1:]):
             self.system(self.ifc.join_segments(first, second, self.language), run.system)
         self.groups[index] = set(guids)
-        self.ends[index] = guids[-1]
         return guids[0]
 
+    def end_pipe(self, group, a, b, last=True):
+        """Of a group's pipes along the line a → b, the last one (last False: the first)."""
+        a, b, best = np.asarray(a, float), np.asarray(b, float), None
+        way = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
+        for g in sorted(group):
+            s, e, _z = self.ifc.segment_params(g)
+            here = e if last else s
+            along = float(np.dot(here - a, way))
+            if float(np.linalg.norm(here - a - way * along)) > 0.005 \
+                    or float(np.dot(e - s, way)) < 0.999 * float(np.linalg.norm(e - s)):
+                continue
+            if best is None or (along > best[0] if last else along < best[0]):
+                best = (along, g)
+        return best[1] if best is not None else None
+
+    def last(self, index):
+        points = self.found.layout.runs[index].points
+        return self.end_pipe(self.groups[index], points[-2], points[-1])
+
+    def first(self, index):
+        points = self.found.layout.runs[index].points
+        return self.end_pipe(self.groups[index], points[0], points[1], False)
+
+    def is_open(self, guid, end):
+        """Whether a pipe's start (0) or end (1) is joined to nothing."""
+        ports = self.ifc.ports(guid) if guid else []
+        return len(ports) == 2 and self.ifc.connected(ports[end]) is None
+
+    def join_ends(self, first, second, system):
+        """`second` going on from the end of `first`."""
+        self.system(self.ifc.join_segments(first, second, self.language), system)
+
     def drains(self):
+        """The stacks and the collectors — but those that are there already —, each joined to what it comes from and
+        goes to."""
         layout, levels = self.found.layout, self.found.read.levels
-        feet = {run.start[1]: k for k, run in enumerate(layout.runs) if run.kind == "collector"}
-        top = levels[-1].z + levels[-1].height + VENT
         for k, stack in enumerate(layout.stacks):
-            foot = layout.runs[feet[k]].points[0][2] if k in feet else levels[0].z - pl.FOOT
-            system = layout.runs[feet[k]].system if k in feet and stack.system == "sewage" else stack.system
-            self.stacks[k] = {self.pipe(STACK, (*stack.at, top), (*stack.at, foot), levels[0].key, system)}
+            if k not in self.stacks:
+                system, top, foot = _stack_ends(self.found, k)
+                self.stacks[k] = {self.pipe(STACK, (*stack.at, top), (*stack.at, foot), levels[0].key, system)}
         for index, run in enumerate(layout.runs):
             if run.kind != "collector":
                 continue
-            first = self.run(index, run)
-            stack = next(iter(self.stacks[run.start[1]]))
-            self.system(self.ifc.join_segments(stack, first, self.language), layout.stacks[run.start[1]].system)
-            if run.into is not None and not self.tee(self.groups[run.into], run.points[-1], self.ends[index], run.system):
+            if index not in self.groups:
+                self.run(index, run)
+            k, first = run.start[1], self.first(index)
+            if self.is_open(first, 0):
+                _system, top, foot = _stack_ends(self.found, k)
+                at = layout.stacks[k].at
+                self.join_ends(self.end_pipe(self.stacks[k], (*at, top), (*at, foot)), first, layout.stacks[k].system)
+            last = self.last(index)
+            if run.into is not None and self.is_open(last, 1) \
+                    and not self.tee(self.groups[run.into], run.points[-1], last, run.system):
                 self.loose.append(index)
+        for index, run in enumerate(layout.runs):       # (0.731: from the last chamber on)
+            if run.kind == "link":
+                first = self.first(index) if index in self.groups else self.run(index, run)
+                if self.is_open(first, 0):
+                    self.join_ends(self.last(run.start[1]), first, run.system)
+                for g in self.groups[index]:
+                    self.ifc._set_params(self.ifc.by_guid(g), {LINK: "1"})
 
     def by_storey(self):
         """The stacks in the storeys they go through: in two at each floor where no branch comes in, each piece in its
@@ -567,18 +937,30 @@ class _Maker:
                     ifc.move_to_storey(g, own[-1].key)
 
     def water(self):
+        """The runs of water — but those that are there already —, each joined to the one it leaves."""
         for index, run in enumerate(self.found.layout.runs):
-            if run.kind == "collector":
+            if run.kind in ("collector", "link"):
                 continue
-            first = self.run(index, run)
-            if run.start[0] == "join":
-                before = self.ends[run.start[1]]
-                self.system(self.ifc.join_segments(before, first, self.language), run.system)
-            elif run.start[0] == "tee" and not self.tee(self.groups[run.start[1]], run.points[0], first, run.system):
+            made = index not in self.groups
+            first = self.run(index, run) if made else self.first(index)
+            if run.start[0] == "join" and self.is_open(first, 0):
+                self.join_ends(self.last(run.start[1]), first, run.system)
+            elif run.start[0] == "tee" and self.is_open(first, 0) \
+                    and not self.tee(self.groups[run.start[1]], run.points[0], first, run.system):
                 self.loose.append(index)
-            if run.kind == "entry":                     # (the water comes in here: water_calc.ENTRY)
+            elif run.start[0] == "port" and self.is_open(first, 0):     # (0.730: out of a tank or a pump)
+                self.port(first, run.start, False)
+            if run.to is not None and self.is_open(self.last(index), 1):
+                self.port(self.last(index), run.to, True)
+            if made and run.start[0] == "open" and run.kind in ("entry", "feed"):   # (the water comes in here: water_calc.ENTRY)
                 from .water_calc import ENTRY
                 self.ifc._set_params(self.ifc.by_guid(first), {ENTRY: "start"})
+
+    def port(self, pipe, end, at_end):
+        """A pipe joined to the connection ("port", id, name) of a tank or a pump."""
+        port = next((p for p in self.ifc.ports(end[1]) if p.Name == end[2]), None)
+        if port is not None and self.ifc.connected(port) is None:
+            self.ifc.connect_to_port(pipe, port, at_end)
 
     def fixtures(self):
         """Each fixture joined to its own room's pipes and stack."""
@@ -606,8 +988,12 @@ class _Maker:
                 if main is None and system in systems]
         if place:
             pool = self.branches.setdefault(place, {})
-            self.share(guid, [s for _n, s in left], pool, split)
-            left = [(name, s) for name, s in left if any(
+            self.share(guid, [s for _n, s in left], pool, split, self.found.layout.stacks[place[0]].at)
+            still = [(name, s) for name, s in left if any(
+                p.Name == name and ifc.connected(p) is None for p in ifc.ports(guid))]
+            if any(s in pl.DRAINS for _n, s in still):  # (nor on another branch: lower on the stack)
+                ifc.connect_fixture(guid, self.language, self.changed, only, split, LOWER)
+            left = [(name, s) for name, s in still if any(
                 p.Name == name and ifc.connected(p) is None for p in ifc.ports(guid))]
             for e in ifc.file.by_type("IfcPipeSegment"):
                 if e.id() not in before and e.GlobalId not in only:
@@ -620,9 +1006,19 @@ class _Maker:
                 if main in group:
                     group.add(rest)
 
-    def share(self, guid, systems, pool, split):
+    def share(self, guid, systems, pool, split, at):
         """A drain that found no room on the stack — another comes into it at that height — joined to a branch already
-        going there, where it can fall to it at the slope it needs; a WC never on a thinner pipe than its own."""
+        going there, where it can fall to it at the slope it needs; a WC never on a thinner pipe than its own. Not to one
+        on the other side of the stack (0.728): it would go through it."""
+        ifc, stack = self.ifc, Point(float(at[0]), float(at[1]))
+        half = max(catalog.BY_KEY[STACK].profile[:2]) / 2
+        ifc.keep_off = [(tuple(at), half)]
+        try:
+            self._share(guid, systems, pool, split, stack.buffer(2 * half))
+        finally:
+            ifc.keep_off = ()
+
+    def _share(self, guid, systems, pool, split, stack):
         ifc = self.ifc
         for port in list(ifc.ports(guid)):
             key = ifc.port_system(port)
@@ -635,25 +1031,29 @@ class _Maker:
                     continue
                 target = ifc._branch_target(key, out, ifc.storey_of(guid), only={g})
                 if target is not None and float(out[2] - target[1][2]) >= branches.DRAIN_SLOPE * math.dist(
-                        out[:2], target[1][:2]) - 1e-6 and math.dist(out[:2], target[1][:2]) > 0.05:
+                        out[:2], target[1][:2]) - 1e-6 and math.dist(out[:2], target[1][:2]) > 0.05 \
+                        and not LineString([out[:2], target[1][:2]]).intersects(stack):
                     good.add(g)
             if good:
                 ifc.connect_fixture(guid, self.language, self.changed, good, split)
 
     def trim(self):
         """What is left of each water run past its last tee taken away: the last fixture is fed by a bend, not off a dead
-        end."""
+        end — and (0.732) before the first one of what the heater's own pipe starts with: water comes in there only for the
+        cold."""
         for index, run in enumerate(self.found.layout.runs):
             if run.kind == "main":
                 self.bend_end(self.groups[index], run.points[-1], run.system)
+                if run.system == "hot" and run.start[0] == "open":
+                    self.bend_end(self.groups[index], run.points[0], run.system)
 
     def bend_end(self, group, point, system):
         ifc = self.ifc
         end = self.on(group, point)
-        ports = ifc.ports(end) if end else []
-        if len(ports) != 2 or ifc.connected(ports[1]) is not None or ifc.connected(ports[0]) is None:
+        joined = [ifc.connected(port) for port in ifc.ports(end)] if end else []
+        if len(joined) != 2 or (joined[0] is None) == (joined[1] is None):
             return
-        tee = ifc.owner_of(ifc.connected(ports[0]))
+        tee = ifc.owner_of(joined[0] or joined[1])
         around = ifc.ports(tee.GlobalId) if tee.is_a("IfcPipeFitting") else []
         if len(around) != 3:                            # (a bend or a reducer: nothing leaves the run there)
             return
@@ -666,8 +1066,10 @@ class _Maker:
         for g in others:
             a, b, _z = ifc.segment_params(g)
             (coming if float(np.linalg.norm(b - centre)) < float(np.linalg.norm(a - centre)) else leaving).append(g)
-        if len(coming) != 1:
-            return                                      # (both the same way round: left as it is)
+        if len(coming) != 1:                            # (both the same way round: the fixture's own pipe turned)
+            turned = next((g for g in others if g not in group), others[1])
+            ifc.turn_segment(turned)
+            coming, leaving = ([g for g in others if g != turned], [turned]) if coming else ([turned], [g for g in others if g != turned])
         main, branch = coming[0], leaving[0]
         a, _a1, _z = ifc.segment_params(main)
         _b, b1, _z = ifc.segment_params(branch)
@@ -680,6 +1082,35 @@ class _Maker:
         ifc._place(element, matrix)
         ifc._set_length(branch, float(np.linalg.norm(b1 - centre)))
         self.system(ifc.join_segments(main, branch, self.language), system)
+
+    def units(self, pipes):
+        """{pipe: (its unit, whether it is a fixture's branch)} of the runs' and stacks' pipes there are now, and of
+        `pipes`: a branch is of the run it leaves, or of the drains of its storey on the stack it goes to."""
+        ifc, index = self.ifc, {v.key: k for k, v in enumerate(self.found.read.levels)}
+        out = {g: (("run", i), False) for i, group in self.groups.items() if not isinstance(i, tuple) for g in group}
+        out.update((g, (("stack", k), False)) for k, group in self.stacks.items() for g in group)
+        for start in pipes:
+            if start in out:
+                continue
+            seen, stack, found = {start}, [start], None
+            while stack and found is None:
+                for port in ifc.ports(stack.pop()):
+                    other = ifc.connected(port)
+                    owner = ifc.owner_of(other) if other is not None else None
+                    if owner is None or owner.GlobalId in seen or not (owner.is_a("IfcPipeSegment")
+                                                                       or owner.is_a("IfcPipeFitting")):
+                        continue
+                    seen.add(owner.GlobalId)
+                    if owner.GlobalId in out:
+                        found = out[owner.GlobalId][0]
+                        break
+                    stack.append(owner.GlobalId)
+            if found is None:
+                continue
+            if found[0] == "stack":
+                found = ("drain", found[1], index.get(ifc.storey_of(start), 0))
+            out.update((g, (found, True)) for g in seen if g not in out and ifc.by_guid(g).is_a("IfcPipeSegment"))
+        return out
 
     def own(self):
         """The fixtures with a pipe of the architect's in their room joined to it, as «Ligar à rede» does."""
@@ -702,6 +1133,8 @@ class Made:
     unjoined: list = field(default_factory=list)
     loose: int = 0
     theirs: int = 0
+    kept: int = 0                                       # (0.728) pipes there were and stay as they are
+    whole: bool = True                                  # all made again, not only what changed
 
 
 def apply_values(doc, values, label):
@@ -711,25 +1144,43 @@ def apply_values(doc, values, label):
 
 def apply(doc, found, values, label):
     """A plan made in the project in one undo step (none when there is nothing to do and the place's data is as it was):
-    what the program had made and was free to make again goes, the new pipes come. Returns Made."""
-    from .document import IfcCommand
+    what the program had made and was free to make again goes, the new pipes come — (0.728) only of the units that
+    changed, when the rest can stay. Returns Made."""
+    from . import mep_patch
     now = mep.settings(doc)
     after = mep.cx.clean(dict(now, **{k: v for k, v in (values or {}).items() if v is not None}))
     if found.idle and after == now:
         return Made()
-    out, language = Made(), lang()
+    change = None if found.idle else mep_patch.difference(found)
+    if change is not None:
+        try:
+            return _make(doc, found, after if after != now else None, label, change)
+        except mep_patch.NoRoom:                        # (nothing of it stays: the transaction is thrown away)
+            pass
+    return _make(doc, found, after if after != now else None, label)
+
+
+def _make(doc, found, after, label, change=None):
+    """after: the place's data to be written, or None; change: a mep_patch.Difference — only that —, None: all of it."""
+    from . import mep_patch
+    from .document import IfcCommand
+    out, language = Made(whole=change is None), lang()
     cmd = IfcCommand(label, None, changed=[], plan=False)
 
     def action(ifc):
         building = mep._building(ifc)
-        if after != now and building is not None:
+        if after is not None and building is not None:
             ifc._set_params(building, {mep.STAMP: json.dumps(after, sort_keys=True, ensure_ascii=False)})
         if found.idle:
             return
-        if found.read.remove:
-            ifc.remove(list(found.read.remove))
-        before = {e.GlobalId for c in CLASSES for e in ifc.file.by_type(c)}
-        maker = _Maker(ifc, found, language, cmd.changed)
+        if change is None:
+            if found.read.remove:
+                ifc.remove(list(found.read.remove))
+            before = {e.GlobalId for c in CLASSES for e in ifc.file.by_type(c)}
+            maker = _Maker(ifc, found, language, cmd.changed)
+        else:
+            before = {e.GlobalId for c in CLASSES for e in ifc.file.by_type(c)}
+            maker = mep_patch.Patch(ifc, found, language, cmd.changed, change)
         if "drains" in WHAT[found.what]:
             maker.drains()
         maker.water()
@@ -737,6 +1188,11 @@ def apply(doc, found, values, label):
         maker.fixtures()
         maker.by_storey()
         maker.trim()
+        if change is not None:
+            maker.check()
+        _name_apart(ifc, before)
+        new = [e.GlobalId for e in ifc.file.by_type(CLASSES[0]) if e.GlobalId not in before and e.GlobalId not in maker.skip]
+        units, levels = maker.units(new), {g: float(z) for g, _n, z in ifc.storeys()}
         for cls, into in zip(CLASSES, (out.pipes, out.fittings)):
             for e in ifc.file.by_type(cls):
                 if e.GlobalId in before or e.GlobalId in maker.skip:
@@ -744,27 +1200,55 @@ def apply(doc, found, values, label):
                 into.append(e.GlobalId)
                 stamp = {"state": STATE}
                 if into is out.pipes:
-                    stamp["ax"] = _axis(ifc, e.GlobalId)
+                    stamp.update(ax=_axis(ifc, e.GlobalId), z=round(levels.get(ifc.storey_of(e.GlobalId), 0.0), 4))
+                    unit, branch = units.get(e.GlobalId, (None, False))
+                    if unit in found.keys:
+                        stamp.update({"u": found.keys[unit]}, **({"b": 1} if branch else {}))
                 ifc._set_params(e, {STAMP: json.dumps(stamp, sort_keys=True)})
-        out.removed, out.unjoined = list(found.read.remove), maker.unjoined
-        out.loose, out.theirs = len(maker.loose), maker.theirs
+        there = {e.GlobalId for c in CLASSES for e in ifc.file.by_type(c)}
+        out.removed = [g for g in found.read.remove if g not in there]
+        out.unjoined, out.loose, out.theirs = maker.unjoined, len(maker.loose), maker.theirs
+        mine = out.pipes + [g for g in found.read.pipes if g in there]
+        out.kept = len(mine) - len(out.pipes)
         if building is not None:
             kept = _kept_settings(doc)
             kept = {k: v for k, v in kept.items() if k == found.what} if found.what == "all" else \
                 {k: v for k, v in kept.items() if k != "all"}
-            kept[found.what] = {"sign": found.sign, "pipes": len(out.pipes)}
+            counted = _count_units([((stamp_of(ifc, ifc.by_guid(g)) or {}).get("u"), sum(
+                ifc.connected(p) is not None for p in ifc.ports(g))) for g in mine])
+            counted.pop(None, None)
+            kept[found.what] = {"sign": found.sign, "pipes": len(mine), "units": counted}
             ifc._set_params(building, {STAMP: json.dumps(kept, sort_keys=True)})
     cmd.action = action
     doc.execute(cmd)
     return out
 
 
+def _name_apart(ifc, before):
+    """(0.728) What was made now with a name something that stayed has already is given the next number."""
+    for cls in CLASSES:
+        elements = ifc.file.by_type(cls)
+        used = {e.Name for e in elements if e.GlobalId in before}
+        if not used:
+            continue
+        head = lambda n: (n or "").rstrip("0123456789")                # noqa: E731
+        top = max(int((e.Name or "")[len(head(e.Name)):] or 0) for e in elements)
+        for e in elements:
+            if e.GlobalId not in before:
+                if e.Name in used:
+                    top += 1
+                    e.Name = "{}{}".format(head(e.Name), top)
+                used.add(e.Name)
+
+
 def clear(doc, label, everything=False):
-    """The networks the program made taken away — those locked, changed or drawn on by hand stay (everything: those too,
-    but never a pipe of the architect's). One undo step; nothing to take: none. (removed, networks kept)."""
+    """The networks of water and drainage the program made taken away — those locked, changed or drawn on by hand stay (everything:
+    those too, but never a pipe of the architect's). One undo step; nothing to take: none. (removed, networks kept)."""
     from .document import IfcCommand
-    remove, kept = [], 0
+    remove, kept, nodes = [], 0, mep.graph(doc).nodes
     for members, state in made(doc):
+        if not any(nodes[g].system in SYSTEMS for g in members):       # (0.736: the gas goes with its taps: model/mep_gas.py)
+            continue
         if state != "free" and not everything:
             kept += 1
             continue

@@ -62,7 +62,9 @@ class Report(unittest.TestCase):
                                     "4. Quantidades", "Base dos números"])
         self.assertEqual(re.findall(r"<h3>(.*?)</h3>", page),
                          ["Águas: dimensionamento", "Águas: pressão nos aparelhos", "Água quente: equipamento",
-                          "Água quente: espera nos aparelhos", "Esgotos: dimensionamento"])
+                          "Água quente: espera nos aparelhos", "Esgotos: dimensionamento", "Ventilação, caixas de visita e saída"])
+        # (0.731: no roof in it, and nobody said where its drains go: told by the verdict, not only at the end)
+        self.assertIn("1 rede(s) de esgotos têm problemas ou dados em falta", page)
         self.assertIn("300 kPa", page)
         self.assertIn("1 a rever", page)                    # (the heater)
         self.assertEqual(page.count("class='falha'"), 1)

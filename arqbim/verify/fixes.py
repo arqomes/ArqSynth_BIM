@@ -130,7 +130,7 @@ def _pipe(doc, finding):
     from ..model import bim, water_calc
     guid = finding.subject.id
     row, _net = water_calc.of_pipe(doc, guid)
-    if row is None or row["qa"] <= 0:
+    if row is None or row["qc"] <= 0:
         return None
     spec = bim.water_size_for(row["qc"])
     if spec is None or (row["outer"] is not None and abs(row["outer"] - spec.profile[0]) < 1e-6):

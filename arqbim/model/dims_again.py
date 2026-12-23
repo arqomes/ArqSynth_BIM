@@ -108,7 +108,7 @@ def _same(old, new):
     """Whether the program would make this piece as it made the old one: the same ends, line and type."""
     if old.auto is None or new.auto is None:
         return False
-    if old.auto.get("one") and not new.auto.get("one"):     # (0.727: placed with a click for one room: now the program's)
+    if old.auto.get("one") and not new.auto.get("one"):     # (0.737: placed with a click for one room: now the program's)
         return False
     a, b = old.auto.get("at") or [], new.auto.get("at") or []
     return ends_key(old) == ends_key(new) and old.auto.get("style") == new.auto.get("style") \
@@ -147,7 +147,7 @@ def _parallel(a, b):
 
 
 def as_named(old, fresh, names=None):
-    """(0.727) A room's width is the way of its longest side: a wall moved can make the other side the longest, and its
+    """(0.737) A room's width is the way of its longest side: a wall moved can make the other side the longest, and its
     two strings would change names — each taking what was done by hand to the other. The rows of `fresh` named as those
     already there that run the same way. Changes `fresh`."""
     there = {}
@@ -173,7 +173,7 @@ def merge(doc, old, fresh, names=None):
     """The automatic dimensions `old` (those in the plan) and `fresh` (those the program makes now) put together:
     (those to take away, those to add, {"same": strings left as they were, "by_hand": strings with something done by
     hand that was kept, "lost": things done by hand that could not be kept}). `fresh` is changed (what is carried to
-    its pieces); nothing is done to the document. (0.727) names: {a tag of `old`: what it is called now} — a room whose
+    its pieces); nothing is done to the document. (0.737) names: {a tag of `old`: what it is called now} — a room whose
     walls moved is still that room (auto_dims.names_now)."""
     before = {}
     for pieces in _strings(old):
@@ -234,7 +234,7 @@ def merge(doc, old, fresh, names=None):
 
 
 def _faces(dim):
-    """(0.727) What a piece of a room's width or depth goes between — each end's element and which of its lines —, or
+    """(0.737) What a piece of a room's width or depth goes between — each end's element and which of its lines —, or
     None (another row; an end on nothing)."""
     if (dim.auto or {}).get("row") not in _ACROSS or any(r is None for r in dim.refs):
         return None
@@ -242,7 +242,7 @@ def _faces(dim):
 
 
 def _by_faces(mine, own, pieces):
-    """(0.727) {id(a new piece): (the old one between the same two faces, what was done to it)} — for a room whose wall
+    """(0.737) {id(a new piece): (the old one between the same two faces, what was done to it)} — for a room whose wall
     moved: its strings go through another point of it, so their ends are elsewhere along the same walls. Only where
     there is no doubt (one on each side); drawn the other way, its witness lines' gaps the other way too."""
     sides = []
@@ -270,24 +270,24 @@ def _give(dim, own):
                 else value)
 
 
-RECORD = "dims"                 # (0.727) Document.automation's key: how each plan's automatic dimensions were asked
+RECORD = "dims"                 # (0.737) Document.automation's key: how each plan's automatic dimensions were asked
 
 
 def asked_of(doc, storey, kind):
-    """(0.727) How a plan's automatic dimensions of a kind ("exterior", "interior:size", "interior:walls") were asked
-    the last time, with the strings made then — {…, "made": [[tag, row]…]} —, or None (never, or before 0.727)."""
+    """(0.737) How a plan's automatic dimensions of a kind ("exterior", "interior:size", "interior:walls") were asked
+    the last time, with the strings made then — {…, "made": [[tag, row]…]} —, or None (never, or before 0.737)."""
     kept = (getattr(doc, "automation", None) or {}).get(RECORD)
     found = (kept.get(storey) or {}).get(kind) if isinstance(kept, dict) and isinstance(kept.get(storey), dict) else None
     return found if isinstance(found, dict) else None
 
 
 def names_of(dims):
-    """(0.727) The strings of some dimensions by name: sorted [[tag, row]…], each once."""
+    """(0.737) The strings of some dimensions by name: sorted [[tag, row]…], each once."""
     return [list(n) for n in sorted({(str(d.tag), str((d.auto or {}).get("row") or "")) for d in dims})]
 
 
 class PlaceAutomatic(dims_model.ReplaceDimensions):
-    """(0.727) Automatic dimensions placed, and how they were asked kept with the project — what tells later whether
+    """(0.737) Automatic dimensions placed, and how they were asked kept with the project — what tells later whether
     they are still what the program would make (model/dims_now.py). One undo step."""
 
     def __init__(self, remove, add, label, storey, kind, asked):
@@ -309,7 +309,7 @@ class PlaceAutomatic(dims_model.ReplaceDimensions):
 
 def place(doc, old, fresh, label, names=None, asked=None):
     """`fresh` placed in the plan in place of `old`, what was done by hand kept (merge) — one undo step, none when
-    there is nothing to do: (taken away, added, told). (0.727) names: as merge's. asked: (storey, kind, {how}) — how
+    there is nothing to do: (taken away, added, told). (0.737) names: as merge's. asked: (storey, kind, {how}) — how
     they were asked, kept with the project."""
     made = names_of(as_named(old, fresh, names))
     remove, add, told = merge(doc, old, fresh, names)
@@ -329,7 +329,7 @@ def auto_json(auto):
         return None
     out = {"row": str(auto["row"]), "at": list(auto.get("at") or []), "style": auto.get("style"),
            "ends": [str(e) for e in (auto.get("ends") or [])][:2], "n": int(auto.get("n") or 0)}
-    if auto.get("one"):                                 # (0.727) placed with a click, for one room or one side
+    if auto.get("one"):                                 # (0.737) placed with a click, for one room or one side
         out["one"] = True
     return out
 

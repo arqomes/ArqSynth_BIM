@@ -261,7 +261,7 @@ def subjects(ctx):
     for net in nets:
         for guid, row in net["pipes"].items():
             obj = ctx.doc.get(guid)
-            if row["qa"] <= 0 or row["v"] is None or obj is None:
+            if row["qc"] <= 0 or row["v"] is None or obj is None:        # (0.730: what fills a tank too)
                 continue
             out["pipe"].append(ms.Subject("pipe", guid, obj.name or t("verify.kind.pipe"), [guid], obj.storey,
                                           props={"rede": net["system"], "building_use": building_use,
