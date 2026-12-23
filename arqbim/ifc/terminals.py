@@ -14,6 +14,7 @@ TERMINALS = {
     "diffuser_30": ("DIFFUSER", (0.295, 0.295), (0.15, 0.15), "supply"),
     "round_diffuser": ("DIFFUSER", 0.30, 0.20, "supply"),
     "grille_60x30": ("GRILLE", (0.595, 0.295), (0.40, 0.20), "return"),
+    "extract_valve": ("GRILLE", 0.16, 0.125, "return"),     # (0.734) a bathroom's, its duct or its fan over it
 }
 FACE = 0.04                 # m: the face's thickness, from the ceiling up
 NECK = 0.15                 # m: the neck above it, up to its port

@@ -74,6 +74,7 @@ bombagem, reservatórios, solar. (Feito até à 0.733, menos o solar.)
 | `PumpingEngine` | `core/mep/pumping.py`, `model/mep_supply.py` | **Testada (0.730)** |
 | `SanitaryVentilationEngine` | `core/mep/vents.py`, `core/mep/sewer.py`, `model/mep_sewer.py` | **Testada (0.731)**: verifica tudo, mas só gera a ventilação primária |
 | `TelecomLayoutEngine` (nome nosso; o pedido §34 chama-lhe AutoTelecom) | `core/mep/telecom.py`, `model/mep_telecom.py`, `model/mep_made.py`, `ifc/telecom.py` | **Testada (0.733)**; ver o que falta na §7-J |
+| `HVACLoadEngine`, `HVACLayoutEngine` (nomes nossos; o pedido §35 chama-lhe AutoHVAC) | `core/mep/sky.py`, `core/mep/loads.py`, `core/mep/hvac.py`, `model/mep_loads.py`, `model/mep_hvac.py` | **Testada (0.734)**; ver o que falta na §7-K |
 | Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
@@ -99,6 +100,10 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 | Horas para encher (0.730) | por indicar · até 24 | Caudal da rede que enche o reservatório. Sem ele contam 8, ou 2 quando é uma bomba que o enche |
 | Exposição marítima | por indicar · sim · não | Aviso de corrosão |
 | Intensidade da chuva (0.724) | por indicar · 10 a 1000 mm/h, dos 5 minutos mais fortes | Caleiras e tubos de queda. Sem ela vale a da região escolhida no Verificador; sem nenhuma das duas, não se verificam. Só é pedida se houver caleiras |
+| Temperatura exterior de verão (0.734) | por indicar · 15 a 55 °C | Carga de arrefecimento. Sem ela não há carga |
+| Humidade de verão (0.734) | por indicar · 10 a 100 % | Humidade do ar novo. Sem ela não é contada, **e isso é dito** |
+| Temperatura exterior de inverno (0.734) | por indicar · −40 a 24 °C | Carga de aquecimento. Sem ela só há a de arrefecimento |
+| Estores e portadas com sol (0.734) | por indicar (abertos) · abertos · fechados | O factor solar com que as janelas entram na carga |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
 | Lado por onde os esgotos saem (0.723) | por indicar · os mesmos | Onde acabam os coletores |
 
@@ -677,7 +682,7 @@ no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as
 - O esquema unifilar de muitos quadros põe-nos lado a lado.
 - No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
 
-**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; climatização (passo 11; as telecomunicações chegaram na 0.733); orçamento (depende de
+**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 e as de climatização na 0.734; depende de
 preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
 circuitos já existiam (§2) e continuam onde estavam.
 
@@ -727,6 +732,69 @@ piso com duas habitações. Casa de teste do dono: 0,9 s.
 **Por fazer deste ponto do pedido (§34).** Controlo de acessos, caixas de passagem, calhas técnicas, fibra desenhada até à rua, câmaras e
 outros equipamentos: não são gerados.
 
+## 7-K. Climatização e extração (0.734)
+
+**O que faz.** «Calcular cargas térmicas» diz quanto frio e quanto calor pede cada ambiente de permanência. «Gerar climatização e
+extração» põe em cada um uma unidade de parede com a classe de potência que essa carga pede, a sua unidade exterior e, nas instalações
+sanitárias sem janela, uma boca de extração. Tudo num passo de desfazer, com os circuitos eléctricos das unidades.
+
+**Nunca só pela área** (pedido §35). A carga vem do que cada ambiente é. Sem os dados do local ou o U de um elemento, não há carga: a unidade
+é posta com a «potência por calcular», e o resultado diz o que falta.
+
+**Dados de entrada**
+
+- Do local, em «Configurar instalações»: temperatura exterior de verão e de inverno, humidade de verão, estores com sol. Da localização do
+  terreno: a latitude. Nenhum é presumido.
+- Do modelo: janelas (área, U, factor solar, orientação, palas e corpos do próprio edifício, estores), fachadas de vidro, paredes,
+  cobertura e pavimento com o seu U, o que está do outro lado de cada parede (exterior, espaço não aquecido, outro ambiente), as camas, o uso.
+
+**Método** (`core/mep/loads.py`, `core/mep/sky.py`; regime permanente, hora a hora das 7 às 19 h do dia 21 dos três meses mais quentes)
+
+| Parcela | Fórmula |
+|---|---|
+| Sol pelos vidros | A · fracção de vidro · g · (directa · F + difusa) |
+| Calor pelos vidros | A · Uw · (Te − Ti) |
+| Paredes, cobertura | A · U · (Te − Ti + α · I / he) |
+| Espaço não aquecido | A · U · b · (Te − Ti) |
+| Pessoas | n · (sensível + latente) |
+| Luzes, aparelhos | W/m² · área, pelo uso |
+| Ar novo | 0,34 · V · (Te − Ti), mais 1,2 · 2501 · V / 3,6 · (we − wi) quando a humidade é conhecida |
+| Aquecimento | (Σ A · U + 0,34 · V) · (20 − Te), sem descontar o sol nem as pessoas |
+
+O sol é o de céu limpo do modelo da ASHRAE (coeficientes A, B e C do dia 21 de cada mês). Fica a pior hora de cada ambiente. **Limitações:** não
+conta a inércia, as pontes térmicas nem os edifícios vizinhos. **Unidades:** W, e kW no resultado, arredondados por cima aos 50 W.
+
+**Regras dos lugares** (`core/mep/hvac.py`)
+
+- **Classe:** 2,0 · 2,5 · 3,5 · 5,0 · 7,1 kW, pela maior das duas cargas. Acima de 7,1 kW, duas ou três unidades iguais; mais do que isso pede um sistema
+  central, e é dito. São classes correntes do mercado, não um produto.
+- **Unidade interior:** a 2,10 m, fora de janelas, portas, roupeiros e do que estiver pendurado, longe da cama, com ar livre pela frente e, sempre que
+  se possa, numa parede exterior, por causa dos condensados.
+- **Unidade exterior:** «O programa escolhe» prefere a cobertura plana, se não for terraço e os tubos não passarem de 15 m; senão, o chão, a
+  60 cm de portas e janelas, dentro do lote e fora da fachada da entrada. As de um mesmo ambiente ficam juntas, sempre que caibam.
+- **Extração:** no tecto, sobre a banheira ou o duche, ou no canto mais longe da porta. Caudal para 4 renovações por hora, no mínimo 45 m³/h. Sem tecto
+  falso fica pendurada sob a laje, sem entrar nela, e é dito que a conduta precisa de um tecto falso.
+
+**No projecto** (`model/mep_hvac.py`). `IfcUnitaryEquipment` e `IfcAirTerminal`. Cada elemento guarda a potência, as duas cargas e o seu par. O que
+o arquitecto já tem num ambiente (unidade, difusor) conta, e esse ambiente não recebe outra. Mover, trancar, apagar e repetir são iguais às
+telecomunicações (`model/mep_made.py`). Trancar uma unidade guarda também o seu par.
+
+**Com a electricidade.** O par tem um só circuito, na unidade interior, com 0,40 W eléctricos por cada W de frio até haver produto. Se a electricidade
+automática existir, refaz-se no mesmo passo.
+
+**«Estado da climatização»** diz cada unidade com a potência face ao que hoje é pedido, e as que estão aquém, sem par, sem circuito, longe de mais
+ou numa parede interior; ambientes sem unidade; instalações sanitárias sem janela nem extração. **Não verifica**, e di-lo: o equipamento, os
+tubos de cobre, os condensados, o ar novo, as condutas e o ventilador, o ruído e os apoios. O estado nunca passa de «verificações pendentes».
+
+**Também em:** Centro MEP, «Atualizar instalações» (se a carga mudar, a classe muda), «Folhas das redes» (planta por piso e da cobertura, com as
+cargas de cada ambiente), «Aspeto das redes no papel», «Tirar outras instalações automáticas».
+
+**Medido.** Dois pisos, quatro habitações: cargas em 0,5 s, 20 elementos em 0,2 s, 2,7 s com os circuitos. Casa de teste do dono: 2,1 s.
+
+**Por fazer deste ponto do pedido.** Tubos de refrigerante e condensados desenhados pela automação (há a ferramenta de desenho à mão), condutas,
+grelhas de insuflação, tratamento de ar, sistemas centrais; escrever nas Propriedades a potência de uma unidade posta à mão; ligação a
+um motor de análise energética.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -754,6 +822,9 @@ outros equipamentos: não são gerados.
 | Gerar telecomunicações (0.733) | `doc.mep.telecom.generate` (com ensaio) | **Testada (0.733)** |
 | Estado das telecomunicações (0.733) | `doc.mep.telecom.state` (só leitura) | **Testada (0.733)** |
 | Tirar outras instalações automáticas (0.733) | `doc.mep.made.clear` | **Testada (0.733)** |
+| Calcular cargas térmicas (0.734) | `doc.mep.hvac.loads` (só leitura) | **Testada (0.734)** |
+| Gerar climatização e extração (0.734) | `doc.mep.hvac.generate` (com ensaio) | **Testada (0.734)** |
+| Estado da climatização (0.734) | `doc.mep.hvac.state` (só leitura) | **Testada (0.734)** |
 | Os outros comandos do pedido §4 | — | Passo 11 |
 
 ## 9. Os passos
@@ -771,11 +842,11 @@ outros equipamentos: não são gerados.
 | ~~9~~ | 0.731 (feito) | Ventilação sanitária, caixas de visita, colector até à rua; coluna de ventilação verificada mas não desenhada | §21, §22 |
 | ~~10~~ | 0.732 (feito) | Plantas por rede, esquemas verticais e isometrias em folhas; cor, linha e letras de cada rede. Ficam por fazer os cortes técnicos, os pormenores e o orçamento | §50 |
 | 11a | 0.733 (feito) | Telecomunicações: dados, televisão, Wi-Fi, intercomunicadores, bastidores; planta própria | §34 |
-| 11b | — | Climatização: cargas térmicas e unidades | §35 |
+| 11b | 0.734 (feito) | Climatização: cargas térmicas, unidades interiores e exteriores, extração; plantas próprias. Sem tubos nem condutas | §35 |
 | 11c | — | Energia solar | §37 |
 | 11d | — | Gás | §3, §57 |
 
-## 10. Limitações conhecidas (0.733)
+## 10. Limitações conhecidas (0.734)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -813,6 +884,10 @@ outros equipamentos: não são gerados.
 - Os tubos de telecomunicações vão a direito do bastidor ao ponto. Num edifício grande podem cruzar-se com outras instalações:
   «Verificar incompatibilidades» diz onde. O tamanho do bastidor não é calculado: acima de 24 pontos, é dito.
 - Um ambiente chamado só «Ambiente» não tem uso conhecido: recebe tomadas de dados só onde há secretária ou televisão, e é dito.
+- **Climatização:** a carga é uma estimativa de concepção, em geral por excesso, por não contar a inércia. Uma porta opaca para o exterior conta como
+  parede. A sombra de edifícios vizinhos não é contada. A classe de potência é a nominal: a que o aparelho dá à temperatura do local
+  é do fabricante.
+- O comprimento dos tubos é estimado em linhas paralelas às paredes. O peso das unidades na cobertura não entra no cálculo estrutural.
 - Os circuitos eléctricos são verificados pelas regras que já existiam (`model/electrical_check.py`); os cabos não têm
   grafo próprio.
 - «Tubos um sobre o outro» só vê tubos rectos; condutas rectangulares são comparadas pelo eixo.
@@ -948,3 +1023,12 @@ outros equipamentos: não são gerados.
 | A114 | O que apagar não volta noutro sítio do mesmo ambiente | Apagar quer dizer «não quero», não «muda de lugar» |
 | A115 | Gerar a electricidade outra vez refaz também as telecomunicações da automação, no mesmo passo | Seguem as tomadas eléctricas |
 | A116 | Os tubos de telecomunicações só se pedidos | Como os eléctricos: demoram mais e enchem o modelo |
+| A117 | Classes de 2,0 a 7,1 kW; acima, até três unidades iguais no mesmo ambiente | As correntes em unidades de parede; mais do que isso é um sistema central |
+| A118 | A classe é dada pela maior das duas cargas, frio ou calor | A mesma unidade aquece |
+| A119 | Unidades exteriores na cobertura plana quando ninguém lá vai e os tubos não passam de 15 m; senão no chão | Menos ruído e menos impacto na fachada; muda-se em «Unidades exteriores» |
+| A120 | O par tem um só circuito, na unidade interior, com 0,40 W eléctricos por W de frio | Até haver produto; o fabricante diz por onde se alimenta |
+| A121 | Extração só onde não há janela, com 4 renovações por hora e 45 m³/h no mínimo | Uso corrente; nenhum regulamento de ventilação está carregado |
+| A122 | 25 °C no verão e 20 °C no inverno dentro de casa | Conforto corrente |
+| A123 | Pessoas pelas camas desenhadas; sem cama, duas por quarto; na sala, as que dormem na habitação | Nunca pela área nas habitações |
+| A124 | Estores contados como abertos, salvo indicação | É o caso mais desfavorável |
+| A125 | Os tubos de refrigerante e os condensados não são desenhados pela automação | Dependem do fabricante e do sifão; ditos como pendentes |

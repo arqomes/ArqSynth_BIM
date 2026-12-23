@@ -21,6 +21,7 @@ from ..i18n import t
 from ..ifc.systems import SYSTEMS
 from . import drain_calc, mep, water_calc
 from . import mep_electric as me
+from . import mep_hvac as mh
 from . import mep_size as ms
 from . import mep_telecom as mt
 from .commands import command
@@ -75,6 +76,7 @@ class Center:
     sizing: ms.Report = None
     electric: me.Report = None
     telecom: mt.Report = None
+    air: mh.Report = None               # (0.734)
     read: mep.Read = None
     loose: list = field(default_factory=list)           # [(id, (the systems it waits for))]
     clashes: list = field(default_factory=list)         # [mep.Crossing]
@@ -289,6 +291,7 @@ def read(doc):
     _wired(doc, out, waits)
     out.telecom = mt.report(doc, out.electric.read)
     _told(doc, out, waits)
+    out.air = mh.report(doc, out.electric.read)
     for g, piece in out.pieces.items():
         if piece.room is None and doc.get(g) is not None and doc.get(g).mesh is not None:
             box = doc.get(g).mesh.bounds()
@@ -415,6 +418,34 @@ def _telecom_rows(center):
     return out
 
 
+def _air_rows(doc, center):
+    """(0.734) Each unit with what its room asks for and what is wrong with it; the rooms with none and the bathrooms with no air of
+    their own, where there is air conditioning."""
+    from . import mep_hvac_commands as words
+    r, out = center.air, []
+    if not r.units:
+        return out
+    names, loads = {u.guid: u.name for u in r.units}, {row.room.id: row for row in r.loads}
+    outer = {u.mate for u in r.units if u.kind == mh.INDOOR and u.mate}
+    for u in r.units:
+        if u.guid in outer:                                 # (told with its indoor one)
+            continue
+        head, row = "air|" + u.guid, loads.get(u.room.id) if u.room is not None else None
+        rows = [Row("{}|{}".format(head, code), t("mep.ce.air." + code, m=_n(mh.hv.LINE_MOST, 0)), (u.guid,), level=gr.WARNING)
+                for code in words.FAULTS if (code, u.guid) in r.faults]
+        if row is not None and u.kind != mh.EXTRACTOR:
+            rows += [Row("{}|{}".format(head, k), line, (u.guid,)) for k, line in enumerate(words.load_words(row))]
+        if u.mate is not None:
+            rows.append(Row(head + "|mate", t("mep.ce.air.mate", name=names.get(u.mate, ""), m=_n(u.line, 0)), (u.mate,)))
+        ids = (u.guid,) + ((u.mate,) if u.mate is not None else ())
+        out.append(Row(head, words.unit_words(u, row), ids, storey=" · ".join(x for x in (_place(center, u.guid), _storey_name(center, ids[:1])) if x),
+                       level=gr.WARNING if any(x.level for x in rows) else "", rows=rows))
+    out += [Row("air|bare|" + room.id, t("mep.ce.air.bare", name=room.name), (), level=gr.NOTE, storey=center.storeys[room.storey][1]) for room in r.bare]
+    out += [Row("air|stuffy|" + room.id, t("mep.ce.air.stuffy", name=room.name), (), level=gr.WARNING, storey=center.storeys[room.storey][1])
+            for room in r.stuffy]
+    return out
+
+
 def _clash_rows(doc, center):
     def name(guid):
         o = doc.get(guid)
@@ -440,6 +471,10 @@ def _pending_rows(center):
     if center.telecom.cabinets:                             # (0.733)
         out += [Row("pending|telecom|" + c, words[:1].upper() + words[1:]) for c in ("operator", "coverage", "rules", "tests")
                 for words in (t("mep.tc.pending." + c),)]
+    if center.air.units:                                    # (0.734)
+        from .mep_hvac_commands import NOT_CHECKED as OPEN
+        out += [Row("pending|air|" + c, t("mep.hv.miss." + c)) for c in ("summer", "latitude") if c in center.air.missing]
+        out += [Row("pending|air|" + c, words[:1].upper() + words[1:]) for c in OPEN for words in (t("mep.hv.pending." + c),)]
     if center.pieces:
         out += [Row("pending|walls", t("mep.ce.no_walls")), Row("pending|cost", t("mep.ce.no_cost")),
                 Row("pending|approval", t("mep.ce.approval"))]
@@ -467,10 +502,10 @@ def _sections(doc, center):
                  (g,), state=LOOSE, storey=" · ".join(x for x in (_place(center, g), _storey_name(center, (g,))) if x),
                  level=gr.WARNING) for g, systems in center.loose]
     boards, faults, clashes = _board_rows(doc, center), _fault_rows(center), _clash_rows(doc, center)
-    kept, told = _supply_rows(doc, center), _telecom_rows(center)
+    kept, told, air = _supply_rows(doc, center), _telecom_rows(center), _air_rows(doc, center)
     pending, out = _pending_rows(center), []
     for key, rows, n in (("nets", nets, len(nets)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
-                         ("telecom", told, len(told)),
+                         ("telecom", told, len(told)), ("air", air, len(center.air.units)),
                          ("loose", loose, len(loose)), ("faults", faults, len(faults)),
                          ("clashes", clashes, len(center.clashes)), ("pending", pending, len(pending))):
         if rows:

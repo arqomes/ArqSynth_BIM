@@ -16,6 +16,7 @@ CHOICES = {
     "water_side": ("up", "down", "left", "right"),      # (0.723) the side of the plan the water comes in by
     "sewer_side": ("up", "down", "left", "right"),      # …and the one the drains leave by
     "terrace": ("yes", "no"),                           # (0.731) whether people go on the flat roof
+    "shades": ("open", "shut"),                         # (0.734) the windows' shutters and blinds when the sun is on them, for the heat
 }
 # (0.729) how the water and drainage were chosen to be laid (core/mep/plumbing.Choice; "": the usual), the profile they were
 # chosen by, and the water's velocity the pipes are sized for, when a profile asks for less than the rule's (m/s; 0: the
@@ -33,7 +34,10 @@ STORAGE = {"days": (0.25, 60.0), "litres": (20.0, 500.0), "fill_hours": (0.5, 24
 # (0.731) the drains' connection: how far from the wall the last chamber is, how deep the network they go to is there under the
 # ground floor's level (m): 0, not said
 SEWER = {"sewer_out": (0.5, 300.0), "sewer_depth": (0.2, 8.0)}
-NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY, **SEWER)
+# (0.734) the air outside on a design day: the summer's and the winter's temperature (°C), the humidity with the summer's (%): 0, not said
+CLIMATE = {"summer_out": (15.0, 55.0), "winter_out": (-40.0, 24.0), "humidity_out": (10.0, 100.0)}
+CLEAR = -99.0                       # what takes one of them away (-1 °C is a temperature)
+NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY, **SEWER, **CLIMATE)
 DEFAULTS = dict({key: UNKNOWN for key in [*CHOICES, *LAYOUT]}, occupants=0, wants={}, **{key: 0.0 for key in NUMBERS})
 
 

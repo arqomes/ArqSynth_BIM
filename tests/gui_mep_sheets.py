@@ -217,7 +217,7 @@ check("sem redes: a folha aberta não rebenta", made.ok and win.sheet_window is 
 shot("7_sem_redes")
 text = play("folhas_redes")
 left = {d.parent[1].partition("|")[0] for d in doc.details if d.parent[0] in md.KINDS}
-check("as folhas do que já não há saem", left <= {"outlets", "lights", "circuits", "rain"} and "retirados das folhas" in text, (left, text[:300]))
+check("as folhas do que já não há saem", left <= {"outlets", "lights", "circuits", "rain", "hvac"} and "retirados das folhas" in text, (left, text[:300]))
 shot("8_so_eletricidade")
 for _k in range(len(doc._undo)):
     win.act_undo.trigger()

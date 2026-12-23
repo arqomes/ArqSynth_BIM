@@ -142,13 +142,19 @@ class CircuitMixin:
         """The circuit goes (its points stay, in no circuit)."""
         api.system.remove_system(self.file, system=self.by_guid(guid))
 
+    def fed_by_its_pair(self, guid):
+        """(0.734) Whether a unit is an outdoor one whose indoor one is there: the two have one circuit."""
+        params = self._params(self.by_guid(guid))
+        return params.get("Equipamento") == "outdoor_unit" and bool(params.get("Par")) and self.by_guid(params["Par"]) is not None
+
     def point_power(self, guid):
         """A point's power for the working out (W)."""
         e = self.by_guid(guid)
         if e.is_a("IfcLightFixture"):
             return POWERS["light"]
-        if e.is_a("IfcUnitaryEquipment"):
-            return POWERS["equipment"]
+        if e.is_a("IfcUnitaryEquipment"):                # (0.734: by the cooling it was put for, until its product is chosen)
+            from ..core.mep.hvac import POWER_SHARE
+            return round(float(self._params(e).get("PotenciaFrio") or 0.0) * 1000.0 * POWER_SHARE) or POWERS["equipment"]
         if e.is_a("IfcPump"):                            # (0.730) what its maker says, when it was written down
             p = self._params(e)
             return float(p.get("Potencia") or 0.0) * int(p.get("Bombas") or 1) or POWERS["pump"]

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.734.0 — 2026-12-23
+
+- **AutoMEP: climatização e extração.**
+  - **«Calcular cargas térmicas»** diz quanto frio e quanto calor pede cada quarto, sala ou escritório: janelas e orientação, sombra das palas,
+    paredes, cobertura, pessoas, luzes e ar novo. Nunca só pela área. Diz a pior hora, de onde vem o calor e como fez a conta.
+  - **«Gerar climatização e extração»** põe em cada um uma unidade de parede com a potência que a carga pede, a unidade exterior
+    (na cobertura plana ou no chão) e, nas instalações sanitárias sem janela, uma boca de extração. Os circuitos elétricos acompanham.
+  - **«Estado da climatização»** diz as unidades aquém da carga, sem par ou sem circuito, os ambientes sem unidade e o que falta verificar.
+- **Dados do clima** em «Configurar instalações»: calor e humidade no verão, frio no inverno, estores com sol. Sem eles, as unidades são postas com a
+  potência por calcular, e o programa diz o que falta.
+- **O que é seu fica.** Um ambiente que já tem unidade ou difusor não recebe outra. O que moveu ou trancou não muda e o que apagou não volta.
+- **Plantas de climatização** por piso e da cobertura em «Folhas das redes», com a carga de cada ambiente. O Centro MEP mostra cada unidade com o seu par.
+- É uma proposta de concepção: não escolhe equipamentos nem desenha tubos de cobre, condensados ou condutas.
+
 ## 0.733.0 — 2026-12-23
 
 - **AutoMEP: telecomunicações.** A automação nova «Gerar telecomunicações» põe em todos os pisos, num só passo de desfazer:

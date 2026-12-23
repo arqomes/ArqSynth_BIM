@@ -20,7 +20,6 @@ from ..core.mep import crossings as cr
 from ..core.mep import graph as gr
 from ..core.mep import needs as nd
 from ..ifc import branches, electrical, systems
-from ..ifc.circuits import POWERS as CIRCUIT_POWERS
 from .kept import Kept
 from .water_calc import _fixture_kind, _ports
 
@@ -230,7 +229,9 @@ def _equipment(doc, o, e, read):
         return nd.Equipment(o.id, o.name or cls, kind, "supply", None, o.storey, [], ifc.point_power(o.id), kind == PUMP,
                             kind == PUMP and ifc.circuit_of(o.id) is not None)
     elif cls == "IfcUnitaryEquipment":
-        group, electric, power = "equipment", True, CIRCUIT_POWERS["equipment"]
+        if ifc.fed_by_its_pair(o.id):                   # (0.734: an outdoor unit: the indoor one's circuit is its)
+            return None
+        group, electric, power = "equipment", True, ifc.point_power(o.id)
     elif o.id in read.nodes:
         group = "equipment"
     else:

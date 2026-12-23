@@ -24,11 +24,13 @@ from ..core.mep import graph as gr
 from ..core.mep import states as st
 from ..i18n import decimal_sep, t
 from ..ifc.electrical import DATA
+from ..ifc.systems import SYSTEMS
 from . import drain_calc, drawings, mep, mep_sewer, mep_size, water_calc
 from . import mep_center as mc
 from . import mep_electric as me
 from .graphic_rules import PALETTE
 from .kept import Kept
+from .mep_commands import _system
 from .mep_water import UNDER_ITS
 from .water_calc import _fixture_kind
 
@@ -39,20 +41,22 @@ COLD, HOT, DRAINS, VENTS, RAIN, OUTLETS, LIGHTS, CIRCUITS = "cold", "hot", "drai
 PIPED = (COLD, HOT, DRAINS, VENTS, RAIN)
 WIRED = (OUTLETS, LIGHTS, CIRCUITS)
 TELECOM = "telecom"                         # (0.733) the telecommunications' star: plans only
-SETS = PIPED + WIRED + (TELECOM,)
+HVAC = "hvac"                               # (0.734) the air conditioning's units, extracts, ducts and refrigerant pipes: plans only
+SETS = PIPED + WIRED + (TELECOM, HVAC)
 SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN}
 SCALE = 100
 STAMP = "AutoMEPDesenho"                    # the building's: how the networks are drawn (JSON)
 # (annexes II and XIII of DR 23/95: the lines and the stacks' letters; the colours are the program's)
 STYLES = {COLD: ("#0b63b0", ""), HOT: ("#c62828", "dashdot"), DRAINS: ("#7b3f00", ""), VENTS: ("#2e7d32", "dashed"),
-          RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", "")}
+          RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", ""),
+          HVAC: ("#d35400", "")}
 LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P"}
 SIGLAS = {"wc": "Br", "bath": "Ba", "bidet": "Bd", "shower": "Ch", "kitchen_sink": "Ll", "basin": "Lv", "hand_basin": "Lv",
           "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq"}
 BOXED = {"gas_water_heater": ("box", "E"), "water_heater": ("disc", "TE"), "heat_pump_water_heater": ("disc", "BC"),
          TANK: ("box", "RES"), PUMP: ("pump", "")}
 LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS",
-          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES"}
+          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO"}
 WEIGHTS = (0.7, 1.0, 1.4)                   # thin, usual, thick
 SAME_LINE = 0.03                            # m: two upright pipes this near in plan are one over the other
 GAP = 0.45                                  # m of height between them, their fittings
@@ -61,7 +65,8 @@ LONG = 1.80                                 # m: a riser with one appliance is n
 ON_ROOF = 0.05                              # m: what stands no lower than this under the flat roof's top is on it
 FLAT = 0.01                                 # m in plan: shorter, a pipe is only seen from above
 HIDDEN = drawings.SERVICES + drawings.ELECTRICAL + ("IfcDistributionChamberElement", drawings.TERRAIN_CLASS)
-_KEPT, _BASES, _WIRES = Kept(), Kept(), Kept()
+AIRED = ("refrigerant_liquid", "refrigerant_gas", "supply_air", "return_air", "exhaust", "fresh_air")
+_KEPT, _BASES, _WIRES, _AIRS = Kept(), Kept(), Kept(), Kept()
 
 
 # ---------------------------------------------------------------- how they are drawn
@@ -448,6 +453,8 @@ def storeys_of(doc, which):
     """[storey] that have something of a network on them, from the lowest up."""
     if which == TELECOM:
         there = {p.storey for p in wires(doc)[0].values() if p.kind in DATA}
+    elif which == HVAC:
+        there = {x.storey for x in _airs(doc)[0]} | {x[2] for x in _airs(doc)[1]}
     elif which in WIRED:
         there = {p.storey for p in wires(doc)[0].values() if p.kind != "board" and _wanted(which, p.kind)}
     else:
@@ -484,6 +491,8 @@ def _title(which):
 def _plan(doc, which, storey, title):
     if which == TELECOM:
         return _telecom_plan(doc, storey, title)
+    if which == HVAC:
+        return _hvac_plan(doc, storey, title)
     return _wired_plan(doc, which, storey, title) if which in WIRED else _piped_plan(doc, which, storey, title)
 
 
@@ -540,17 +549,19 @@ def _piped_plan(doc, which, storey, title):
     dry = sum(1 for g, _a, _b, home in reads.gutters if home == storey and g in reads.dry) if which == RAIN else 0
     if dry:
         pic.notes.insert(0, t("mep.dr.note.dry" + (".one" if dry == 1 else ""), n=dry))
-    return _on_roof(doc, reads, pic, title) if storey == ROOF else _on_ground(doc, storey, pic, title)
+    return _on_roof(doc, reads.roof, [x.id for x in reads.things.values() if x.storey == ROOF], pic, title) if storey == ROOF else \
+        _on_ground(doc, storey, pic, title)
 
 
-def _on_roof(doc, reads, pic, title):
+def _on_roof(doc, roof, ids, pic, title):
     """…over the outline of the flat roof, with what stands on it."""
     from .mep_electric import _hull
-    shapes = [reads.roof] + [_hull(doc.get(x.id)) for x in reads.things.values() if x.storey == ROOF]
+    shapes = [roof] + [_hull(doc.get(g)) for g in ids]
     for shape in shapes:
         for ring in [shape.exterior, *shape.interiors] if shape is not None and shape.geom_type == "Polygon" else ():
             points = [tuple(map(float, p[:2])) for p in ring.coords]
             pic.grey += list(zip(points, points[1:]))
+            pic.walls.append(points)
     pic.north = True
     return alone(pic, title)
 
@@ -788,6 +799,138 @@ def _telecom_plan(doc, storey, title):
     return _on_ground(doc, storey, pic, title)
 
 
+@dataclass
+class Air:
+    """A unit of the air conditioning, or an extract: what a plan says of it."""
+    id: str
+    kind: str                           # ifc/equipment.EQUIPMENT's, "extractor"
+    storey: str
+    at: tuple
+    ring: list                          # its outline in plan
+    tag: str                            # «UI 3», or its name
+    unit: object                        # mep_hvac.Unit
+
+
+def _airs(doc):
+    """([Air], [(points, what: a system's key, storey, id)] the ducts' outlines and the refrigerant's lines), kept until the project changes."""
+    kept = _AIRS.get(doc)
+    if kept is not Kept.MISS:
+        return kept
+    from . import mep_hvac as mh
+    from .mep_supply import flat_roof
+    ifc, found, roof = doc.ifc, mep.graph(doc), flat_roof(doc)
+    units = []
+    for u in mh.report(doc).units:
+        o = doc.get(u.guid)
+        hull = me._hull(o)
+        if hull is None or hull.geom_type != "Polygon":
+            continue
+        over = roof is not None and float(me._bounds(o)[0][2]) > roof[1] - ON_ROOF and roof[0].contains(hull.centroid)
+        tail = re.fullmatch(re.escape(t("mep.hv.name." + u.kind)) + r" (\d+)", u.name) if u.kind in (mh.INDOOR, mh.OUTDOOR, mh.EXTRACTOR) else None
+        units.append(Air(u.guid, u.kind, ROOF if over else o.storey, (hull.centroid.x, hull.centroid.y), [tuple(map(float, c[:2])) for c in hull.exterior.coords],
+                         t("mep.dr.hv.tag." + u.kind, n=tail.group(1)) if tail else u.name or t("mep.dr.hv." + ("extractor" if u.kind == mh.EXTRACTOR else "unit")), u))
+    lines, runs = dw.axes(found.nodes)[0], []
+    for one in found.networks:
+        if one.system in AIRED or one.medium == "duct":
+            for g in one.members:
+                o, node = doc.get(g), found.nodes[g]
+                if o is None or node.kind not in ("segment", "fitting"):
+                    continue
+                if one.medium == "duct":
+                    hull = me._hull(o)
+                    if hull is not None and hull.geom_type == "Polygon":
+                        runs.append(([tuple(map(float, c[:2])) for c in hull.exterior.coords], one.system or "supply_air", o.storey, g))
+                elif g in lines and math.dist(lines[g][0][:2], lines[g][1][:2]) > FLAT:
+                    runs.append(([tuple(map(float, p[:2])) for p in lines[g]], one.system, o.storey, g))
+    return _AIRS.put(doc, (units, runs))
+
+
+def _air_sign(kind, ring, at, mm):
+    """(lines, solids) of a unit in plan: its outline — the outdoor one's with its fan, an extract a crossed circle."""
+    def circle(r, n=25):
+        pts = [(at[0] + r * math.cos(a), at[1] + r * math.sin(a)) for a in np.linspace(0.0, 2 * math.pi, n)]
+        return list(zip(pts, pts[1:]))
+    if kind == "extractor":
+        r, k = max(0.08, 1.5 * mm), math.sqrt(0.5)
+        return circle(r) + [((at[0] - s * r * k, at[1] - r * k), (at[0] + s * r * k, at[1] + r * k)) for s in (1, -1)], []
+    lines = list(zip(ring, ring[1:]))
+    if kind == "outdoor_unit":
+        lines += circle(0.36 * min(math.dist(*x) for x in lines if math.dist(*x) > 0.05))
+    return lines, []
+
+
+def _hvac_plan(doc, storey, title):
+    """(0.734) The air conditioning of a storey (or of the flat roof): each unit with its class, a line to its outdoor one — or where that
+    is —, the extracts with their flow, the ducts and the refrigerant pipes that are drawn; the legend tells what each room asks for."""
+    from . import mep_hvac as mh
+    units, runs = _airs(doc)
+    pic = dw.Picture(title or _title(HVAC), styles(doc), left_note=t("mep.dr.note.left"))
+    here, by_id = [x for x in units if x.storey == storey], {x.id: x for x in units}
+    names = {**{g: name for g, name, _z in doc.storeys()}, ROOF: t("mep.dr.roof")}
+    of = {x.unit.mate: x for x in units if x.kind == mh.INDOOR and x.unit.mate}
+    size = lambda x: "{} kW".format(_n(x.unit.size)) if x.unit.size else None               # noqa: E731
+    kinds, paired, systems = {}, False, {}
+    for points, system, home, g in runs:
+        if home != storey:
+            continue
+        duct = SYSTEMS[system][0] == "duct"
+        name = "air_" + system
+        pic.styles.setdefault(name, dw.Style("#000000" if look(doc)["black"] else SYSTEMS[system][3], "" if duct else "dashdot", "CLIMA_" + system.upper()))
+        pic.lines += [dw.Line([a, b], name, 0.25 if duct else 0.35) for a, b in zip(points, points[1:]) if math.dist(a, b) > FLAT]
+        systems[system] = name
+        node = mep.graph(doc).nodes[g]
+        if node.kind == "segment":
+            _mm, words = mc._width(doc.ifc, doc.ifc.by_guid(g), node)
+            ends = sorted(zip(points, points[1:]), key=lambda s: -math.dist(*s))
+            if words and math.dist(*ends[0]) > 0.6:
+                pic.labels.append(dw.Label((words,), name, along=ends[:2]))
+    for x in sorted(here, key=lambda x: (x.kind, x.id)):
+        pic.marks.append(dw.Mark("symbol", x.at, HVAC, draw=lambda mm, x=x: _air_sign(x.kind, x.ring, x.at, mm)))
+        kinds.setdefault(x.kind, x)
+        if x.kind == mh.EXTRACTOR:
+            words = (x.tag,) + ((t("mep.dr.hv.flow", flow=_n(x.unit.flow, 0)),) if x.unit.flow else ())
+            pic.labels.append(dw.Label(words, HVAC, x.at, size=dw.TAG, tag=True, must=True, clear=0.10))
+            continue
+        words, mate = [x.tag, size(x) or t("mep.dr.hv.later")], by_id.get(x.unit.mate)
+        if x.kind == mh.INDOOR and mate is not None:
+            if mate.storey == storey:
+                pic.lines.append(dw.Line([x.at, mate.at], HVAC, 0.13, dash="hidden"))
+                paired = True
+            else:
+                words.append(t("mep.dr.hv.to", tag=mate.tag, where=names.get(mate.storey, "")))
+        elif x.id in of and of[x.id].storey != storey:
+            words.append(t("mep.dr.hv.of", tag=of[x.id].tag, where=names.get(of[x.id].storey, "")))
+        pic.labels.append(dw.Label(tuple(words), HVAC, x.at, size=dw.TAG, tag=True, must=True, ring=x.ring))
+    pic.rooms = rooms_of(doc, storey) if storey != ROOF else []
+    order = (mh.INDOOR, mh.OUTDOOR, mh.EXTRACTOR)
+    for kind in sorted(kinds, key=lambda k: (order.index(k) if k in order else len(order), k)):
+        x = kinds[kind]
+        pic.legend.append(dw.Legend(("mark", dw.Mark("symbol", (0.0, 0.0), HVAC, draw=lambda mm, x=x: _air_sign(x.kind, x.ring, x.at, mm))),
+                                    t("mep.hv.name." + kind) if kind in order else doc.get(x.id).name or t("mep.dr.hv.unit")))
+    if paired:
+        pic.legend.append(dw.Legend(("line", HVAC, 0.13, "hidden"), t("mep.dr.line.hvac")))
+    for system in sorted(systems):
+        pic.legend.append(dw.Legend(("line", systems[system], 0.35, None), _system(system)))
+    rows = {r.room.id: r for r in mh.report(doc).loads}
+    told = [x for x in here if x.kind not in (mh.OUTDOOR, mh.EXTRACTOR) and x.unit.room is not None and x.unit.room.id in rows]
+    for x in sorted(told, key=lambda x: (mh._n(x.unit.name), x.tag)):
+        row = rows[x.unit.room.id]
+        cool = None if row.cool.missing else _n(mh.ml.math_round(row.cool.watts) / 1000.0, 2)
+        heat = None if row.heat.missing else _n(mh.ml.math_round(row.heat.watts) / 1000.0, 2)
+        pic.legend.append(dw.Legend(("word", x.tag, HVAC), "{}: {}".format(x.unit.room.name, ", ".join(
+            [t("mep.dr.hv.cool", kw=cool) if cool else t("mep.hv.load.no_cool")] + ([t("mep.dr.hv.heat", kw=heat)] if heat else [])))))
+    pic.notes = [t("mep.dr.note.pairs")] if paired else []
+    if any(rows[x.unit.room.id].cool.missing for x in told):
+        pic.notes.append(t("mep.dr.note.no_loads"))
+    elif told:
+        pic.notes.append(t("mep.dr.note.loads"))
+    pic.notes.append(t("mep.dr.note.concept"))
+    if storey == ROOF:
+        from .mep_supply import flat_roof
+        return _on_roof(doc, flat_roof(doc)[0], [], pic, title)
+    return _on_ground(doc, storey, pic, title)
+
+
 def _symbol(kind, back, angle, mm):
     if kind == "fed":                                       # (a circle with a dot: where the circuit ends on the appliance)
         ring = [(back[0] + r * mm * math.cos(a), back[1] + r * mm * math.sin(a)) for r in (1.4, 0.5) for a in np.linspace(0.0, 2 * math.pi, 17)]
@@ -894,7 +1037,7 @@ def framed(base, scale, title):
     out = copy.copy(base)
     out.frame = None
     rings = base.cut if getattr(base, "outline", None) is None else base.outline
-    out.net = replace(base.net, walls=[[*map(tuple, np.asarray(r, float)[:, :2]), tuple(map(float, r[0][:2]))] for r in rings])
+    out.net = replace(base.net, walls=[[*map(tuple, np.asarray(r, float)[:, :2]), tuple(map(float, r[0][:2]))] for r in rings] or base.net.walls)
     box, lines = out.bounds(), out.net.bounds()
     corners = [tuple(map(float, c)) for c in box] if box is not None else []
     corners += [lines[:2], lines[2:]] if lines is not None else []

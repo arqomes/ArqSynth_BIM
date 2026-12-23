@@ -101,6 +101,7 @@ class Label:
     centre: bool = False                # over what it is about, if there is room; beside it else
     inside: float = 0.0                 # m: the side of the square it is about — written in it when it fits there
     clear: float = 0.0                  # m round `at` that is its own sign: a leader starts there
+    ring: list = None                   # [points] …the sign's outline, when it is longer than it is wide (0.734)
 
 
 @dataclass
@@ -336,12 +337,17 @@ def _tag(label, room, mm, strict=False):
     line = label.size * 1.35 * mm
     below = len(label.lines) - 1
     first, clear = None, max(label.clear, 0.0 if strict else (RISER + SIGN_ROOM + 0.1) * mm)
+    own = Polygon(label.ring).buffer((SIGN_ROOM + 0.1) * mm) if label.ring else None
     for lines_too, walls_too in ((True, True), (True, False)) if strict else ((True, True), (True, False), (False, False)):
         for far in REACH if not walls_too else REACH[:4]:
             for turn in TURNS:
                 c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+                rim = label.clear
+                if own is not None:                         # (as far as its sign goes this way)
+                    ray = LineString([label.at, (label.at[0] + c * 99.0, label.at[1] + s * 99.0)]).intersection(own)
+                    rim = clear = float(ray.length)
                 start = (label.at[0] + c * clear, label.at[1] + s * clear)
-                near = (label.at[0] + c * (far * mm + label.clear), label.at[1] + s * (far * mm + label.clear))
+                near = (label.at[0] + c * (far * mm + rim), label.at[1] + s * (far * mm + rim))
                 left = near[0] if c > 0.1 else near[0] - w if c < -0.1 else near[0] - w / 2.0
                 middle = (left + w / 2.0, near[1] + (line - below * line) / 2.0)
                 shape = _box(middle, w, (1 + below) * line)

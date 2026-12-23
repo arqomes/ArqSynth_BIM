@@ -26,10 +26,10 @@ from . import mep
 from . import mep_electric as me
 from . import mep_made as mm
 from . import mep_patch as mp
-from . import mep_sewer, mep_telecom  # noqa: F401  (the telecommunications': one of mep_made.SYSTEMS)
+from . import mep_hvac, mep_sewer, mep_telecom  # noqa: F401  (the air's, the telecommunications': of mep_made.SYSTEMS)
 from . import mep_water as mw
 
-MADE = ("telecom",)                                     # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
+MADE = ("hvac", "telecom")                                    # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
 WHAT = {"all": ("water", "electric", *MADE), "water": ("water",), "electric": ("electric",), **{key: (key,) for key in MADE}}
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them
@@ -406,6 +406,19 @@ def _points(doc, found, what, out, label):
         others = []
         if not electric:
             return
+
+
+def settle(doc, label):
+    """(0.734) What goes by a thing just made — the circuits of the units, the cabinets by the boards — brought up to date in the same
+    undo step (inside a command), when the program made it. Returns Made."""
+    out, found = Made(), Found()
+    for each, options in _electric_runs(doc).items():
+        plan = _electric_plan(doc, each, options) if options is not None else None
+        if plan is not None and not plan.idle and not plan.nothing:
+            found.electric.append(plan)
+    if found.electric:
+        _points(doc, found, "all", out, label)
+    return out
 
 
 def left_behind(doc, ids):

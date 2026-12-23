@@ -771,3 +771,26 @@ Tudo regras do programa: nenhum regulamento de telecomunicações está carregad
 | Alturas do eixo | bastidor · intercomunicador · botoneira | 1,50 · 1,40 · 1,40 m |
 | Ponto Wi-Fi | a uma luz · mais longe, para ficar num corredor ou numa sala | 60 cm · 3 m |
 | Tubos | diâmetro · altura sobre o piso · entre bastidores | 20 mm · 2,60 m · 2,50 m |
+
+## 28. AutoMEP — climatização (`arqbim/core/mep/loads.py`, `sky.py`, `hvac.py`)
+
+As fórmulas são as correntes da física dos edifícios; os valores abaixo são do programa. Nenhum regulamento de climatização está carregado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Temperatura interior | verão · inverno | 25 °C · 20 °C |
+| Humidade interior | verão | 50 % |
+| Absorção do sol α · troca exterior he | paredes e coberturas de cor média | 0,60 · 25 W/m²K |
+| Redução b | espaço não aquecido · terreno, no inverno | 0,60 · 0,45 |
+| Reflexão do terreno | luz que volta do chão | 20 % |
+| Pessoa sentada | sensível · latente | 70 W · 50 W |
+| Quarto | luz · aparelhos | 5 · 3 W/m² |
+| Sala | luz · aparelhos | 6 · 5 W/m² |
+| Escritório | m² por pessoa · luz · aparelhos · ar novo | 10 · 8 · 12 W/m² · 30 m³/h |
+| Outros usos | reuniões, atendimento, sala de aula, loja, biblioteca | tabela `USES` |
+| Ar novo na habitação | renovações por hora | 0,6 |
+| Classes das unidades | kW de frio | 2,0 · 2,5 · 3,5 · 5,0 · 7,1 |
+| Tubos de refrigerante | no máximo | 15 m |
+| Unidade exterior | à parede · livre à frente · a portas e janelas · ao bordo da cobertura | 10 · 60 · 60 · 80 cm |
+| Peso dito ao engenheiro | por unidade exterior | 25 a 60 kg |
+| Extração | renovações por hora · mínimo | 4 · 45 m³/h |
