@@ -585,6 +585,28 @@ _MEP_RAIN = {
     "shape": {"type": "string", "enum": ["", "caixa", "meia_cana"], "default": "", "title": ("Caleiras novas", "New gutters"),
               "labels": {"": ("Como as que já há, ou caixa", "As those there are, or box"), "caixa": ("Caixa", "Box"), "meia_cana": ("Meia-cana", "Half-round")}},
     "rain_to": _MEP_RAIN_TO, "rain_side": _mep_choice(("Sai pelo", "It leaves at the"), _MEP_SIDES), "rain_depth": _MEP_RAIN_DEPTH}
+# (0.743) the rainwater kept to be used again
+_MEP_REUSE = {
+    "reuse_garden": {"type": "number", "default": 0, "minimum": -1, "maximum": 100000, "title": ("Jardim a regar (m²)", "Garden to water (m²)"),
+                     "help": ("0: fica o do projeto. -1: apaga; sem jardim, lavagens nem volume, o reservatório sai.",
+                              "0: the project's stays. -1: clears it; with no garden, washing or volume, the tank goes.")},
+    "garden_kind": _mep_choice(("Tipo de jardim", "Kind of garden"), {
+        "mixed": ("Canteiros, arbustos e relva", "Flower beds, shrubs and grass"), "lawn": ("Relvado", "Lawn")}),
+    "reuse_paving": {"type": "number", "default": 0, "minimum": -1, "maximum": 100000, "title": ("Pavimentos a lavar (m²)", "Paving to wash (m²)"),
+                     "help": ("Pátios e acessos, uma vez por semana. 0: fica o do projeto. -1: apaga.", "Yards and drives, once a week. 0: the project's stays. -1: clears it.")},
+    "rain_year": {"type": "number", "default": 0, "minimum": -1, "maximum": 12000, "title": ("Chuva por ano (mm)", "Rain a year (mm)"),
+                  "help": ("A chuva média de um ano no local, dada pelo serviço de meteorologia. Com ela o programa vê se a cobertura chega para encher o reservatório. "
+                           "0: fica a do projeto. -1: apaga.",
+                           "The place's average rain in a year, from the weather service. With it the program sees whether the roof is enough to fill the tank. "
+                           "0: the project's stays. -1: clears it.")},
+    "reuse_days": {"type": "number", "default": 0, "minimum": -1, "maximum": 180, "title": ("Dias sem chuva", "Days with no rain"),
+                   "help": ("Quantos dias sem chover o reservatório tem de aguentar. 0: fica o do projeto; sem ele, 30. -1: apaga.",
+                            "How many days with no rain the tank is to last. 0: the project's stays; without it, 30. -1: clears it.")},
+    "reuse_litres": {"type": "number", "default": 0, "minimum": -1, "maximum": 100000, "title": ("Volume à sua escolha (litros)", "Volume of your choice (litres)"),
+                     "help": ("O volume útil do reservatório, em vez do calculado: de 1000 a 100000 litros. 0: fica o do projeto; sem ele, o calculado. -1: volta ao calculado.",
+                              "The tank's volume of use, instead of the one worked out: 1000 to 100000 litres. 0: the project's stays; without it, the one worked out. -1: "
+                              "back to the one worked out.")},
+    "rain_to": _MEP_RAIN_TO, "rain_side": _MEP_RAIN["rain_side"]}
 # (0.739) the networks' pieces
 _MEP_PIECES = {
     "sockets": {"type": "boolean", "default": True, "title": ("Uniões nas curvas e tês", "Joints on the bends and tees"),
@@ -648,11 +670,11 @@ _MEP_LOOK = {
             "labels": {"": _MEP_AS_IT_IS, "colour": ("A cores", "In colours"), "black": ("Só a preto", "Black only")}},
     "weight": {"type": "string", "enum": ["", "thin", "usual", "thick"], "default": "", "title": ("Espessura das linhas", "Line width"),
                "labels": {"": _MEP_AS_IT_IS, "thin": ("Finas", "Thin"), "usual": ("Habituais", "As usual"), "thick": ("Grossas", "Thick")}},
-    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power", "telecom", "hvac", "solar", "gas"], "default": "",
+    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "reuse", "power", "telecom", "hvac", "solar", "gas"], "default": "",
                 "title": ("Rede a mudar", "Network to change"),
                 "labels": {"": ("Nenhuma", "None"), "cold": ("Água fria", "Cold water"), "hot": ("Água quente", "Hot water"),
                            "drains": ("Águas residuais", "Waste water"), "vents": ("Ventilação", "Ventilation"),
-                           "rain": ("Águas pluviais", "Rainwater"), "power": ("Eletricidade", "Electricity"),
+                           "rain": ("Águas pluviais", "Rainwater"), "reuse": ("Água não potável", "Non-potable water"), "power": ("Eletricidade", "Electricity"),
                            "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy"),
                            "gas": ("Gás", "Gas")},
                 "help": ("A cor, a linha e as letras seguintes são desta rede.", "The colour, the line and the letters below are this network's.")},
@@ -1403,11 +1425,24 @@ _FLOWS = (
       "goes and the side it leaves by: the program lays the buried collectors round the building, with their chambers, to the last one. Without that, the pipes stop at the ground. "
       "None is joined to the drains, goes under the house or into the neighbour's ground. What you moved, changed, locked or deleted is respected. One Ctrl+Z undoes it."),
      "mep", dict(_MEP_RAIN), [("pluviais", "doc.mep.rain.generate", {k: {"$input": k} for k in _MEP_RAIN})]),
+    # (0.743) the rainwater kept to be used again
+    ("aproveitar_chuva", ("Aproveitar a água da chuva", "Use the rainwater"),
+     ("Põe um reservatório enterrado junto à última caixa pluvial, afastado da casa, para regar e lavar com a água da chuva. Diga a área do jardim: o programa calcula o volume, "
+      "liga o reservatório aos coletores, e leva a água a torneiras de rega nas paredes exteriores, por tubos roxos que nunca tocam na água potável. O reservatório enche primeiro; "
+      "cheio, a água segue para o destino indicado, que tem de estar dito. A bomba vai dentro dele: o programa diz o caudal e a altura que ela tem de dar, não o modelo. Faz também "
+      "as águas pluviais que faltarem. Não liga sanitas nem torneiras de dentro de casa, que o regulamento não admite sem autorização. O que moveu, alterou, trancou ou apagou é "
+      "respeitado. Um só Ctrl+Z desfaz.",
+      "Puts a buried tank by the last rainwater chamber, off the house, to water and wash with the rainwater. Say how large the garden is: the program works out the volume, joins "
+      "the tank to the collectors, and takes the water to garden taps on the outer walls, by purple pipes that never touch the drinking water. The tank fills first; once full, the "
+      "water goes on to where it was said to go, which has to be said. The pump is in it: the program tells the flow and the head it has to give, not the model. It makes the "
+      "rainwater that is missing too. It joins no WC and no tap indoors, which the regulation does not allow without leave. What you moved, changed, locked or deleted is respected. "
+      "One Ctrl+Z undoes it."),
+     "mep", dict(_MEP_REUSE), [("aproveitar", "doc.mep.rain.generate", {k: {"$input": k} for k in _MEP_REUSE})]),
     ("estado_pluviais", ("Estado das águas pluviais", "State of the rainwater"),
      ("Diz como estão as águas pluviais neste momento, tenha-as feito quem as fez: a cobertura que cada tubo de queda serve, a água que recebe e a que leva, e o que não está bem — "
-      "um beiral sem caleira, uma caleira sem tubo, uma caleira ou um tubo pequenos para a chuva do local, um coletor sem queda, sem caixa ou mais fundo do que o ponto que recebe a água. No fim diz o que falta verificar. Não muda nada.",
+      "um beiral sem caleira, uma caleira sem tubo, uma caleira ou um tubo pequenos para a chuva do local, um coletor sem queda, sem caixa ou mais fundo do que o ponto que recebe a água, um reservatório que não enche ou ligado à água potável. No fim diz o que falta verificar. Não muda nada.",
       "Tells how the rainwater is now, whoever made it: the roof each downpipe serves, the water it gets and what it carries, and what is not right — an eave with no gutter, a "
-      "gutter with no pipe, a gutter or a pipe too small for the rain of the place, a collector with no fall, no chamber or deeper than what takes the water. At the end it says what is still to be checked. Changes nothing."),
+      "gutter with no pipe, a gutter or a pipe too small for the rain of the place, a collector with no fall, no chamber or deeper than what takes the water, a tank that does not fill or is joined to the drinking water. At the end it says what is still to be checked. Changes nothing."),
      "mep", {}, [("estado", "doc.mep.rain.state", {})]),
     ("gerar_gas", ("Gerar rede de gás", "Generate the gas pipes"),
      ("Leva o gás às placas e aos esquentadores a gás do projeto: as garrafas, ou a caixa de corte, no exterior e longe de portas e janelas; os tubos junto às paredes, sem "

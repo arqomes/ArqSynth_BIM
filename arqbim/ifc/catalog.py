@@ -164,6 +164,7 @@ MATERIALS = {m.key: m for m in (
     MaterialSpec("nogueira", "Folheado de nogueira", "Walnut veneer", "wood", (0.42, 0.29, 0.20)),
     MaterialSpec("cobre", "Cobre isolado", "Insulated copper", "copper", (0.72, 0.45, 0.20)),               # (0.196)
     MaterialSpec("latao", "Latão", "Brass", "metal", (0.80, 0.67, 0.38)),                                    # (0.739: the valves)
+    MaterialSpec("tinta_roxa", "Tinta roxa (água não potável)", "Purple paint (non-potable water)", "other", (0.45, 0.24, 0.62)),            # (0.743)
     MaterialSpec("telha", "Telha cerâmica", "Clay roof tile", "ceramic", (0.71, 0.36, 0.24)),               # (0.278)
     MaterialSpec("fibrocimento", "Fibrocimento", "Fibre cement", "concrete", (0.74, 0.75, 0.73)),          # (0.280)
     MaterialSpec("rede", "Rede mosquiteira", "Insect mesh", "plastic", (0.30, 0.31, 0.33)),                # (0.291)

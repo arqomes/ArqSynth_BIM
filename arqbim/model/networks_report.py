@@ -19,7 +19,7 @@ from ..i18n import decimal_sep, lang, t
 # section -> its tables (model/schedules.py's categories), in the order written
 SECTIONS = (("water", ("water", "water_pressure")), ("hot", ("hot_water", "hot_wait")), ("drains", ("drains",)),
             ("rain", ("rain",)))
-PIPE_SYSTEMS = ("cold", "hot", "sewage", "waste", "rain", "gas")
+PIPE_SYSTEMS = ("cold", "hot", "sewage", "waste", "rain", "reuse", "gas")
 
 
 def _number(value, digits=1):
@@ -94,7 +94,7 @@ def summary(doc):
     return {"tables": tables, "lines": sum(len(rows) for _h, rows, _b in tables.values()),
             "bad": sum(bad for _h, _r, bad in tables.values()), "pipes": pipes, "fittings": fittings,
             "valves": _valves(doc), "fixtures": fixtures, "metres": sum(m for _l, _d, m, _n in pipes), "supply": water_calc.supply_of(doc),
-            "region": region, "rain": rain, "rain_out": _rain_out(doc), "storage": _storage(doc), **_way_out(doc)}
+            "region": region, "rain": rain, "rain_out": _rain_out(doc), "rain_kept": _rain_kept(doc), "storage": _storage(doc), **_way_out(doc)}
 
 
 def _rain_out(doc):
@@ -109,6 +109,18 @@ def _rain_out(doc):
     lines += [chamber_line(c) for c in r.out.boxes] + [words.fault_words(doc, *f) for f in r.faults if f[0] in mep_rain_out.FAULTS]
     return lines + [t("mep.rw.formula.collector"), t("mep.rw.concept_out"), t("mep.el.pending") + " " + "; ".join(
         t("mep.rw.pending." + c) for c in words.open_codes(mep.settings(doc), r.flats, True)) + "."]
+
+
+def _rain_kept(doc):
+    """(0.743) The rainwater kept to be used again: the tank and why it is as big as it is, the taps, the pump, what is wrong and what is to be checked: [line]."""
+    from . import mep_rain, mep_reuse
+    from . import mep_rain_commands as words
+    r = mep_rain.report(doc)
+    lines = words.reuse_words(doc, r)
+    if not lines:
+        return []
+    lines += [words.fault_words(doc, *f) for f in r.faults if f[0] in mep_reuse.FAULTS]
+    return lines + words._reuse_method(r.reuse.pump is not None) + [t("mep.rw.concept_reuse"), t("mep.el.pending") + " " + "; ".join(t("mep.rw.pending." + c) for c in words.REUSE_OPEN) + "."]
 
 
 def _valves(doc):
@@ -213,6 +225,8 @@ def report_html(doc, version=""):
                 parts.append("<ul>{}</ul>".format("".join("<li>{}</li>".format(esc(line)) for line in lines)))
         if section == "rain" and found["rain_out"]:              # (0.742)
             parts.append("<h3>{}</h3><ul>{}</ul>".format(esc(t("mep.rw.out_title")), "".join("<li>{}</li>".format(esc(line)) for line in found["rain_out"])))
+        if section == "rain" and found["rain_kept"]:             # (0.743)
+            parts.append("<h3>{}</h3><ul>{}</ul>".format(esc(t("mep.rw.keep_title")), "".join("<li>{}</li>".format(esc(line)) for line in found["rain_kept"])))
     if found["pipes"] or found["fixtures"]:
         parts.append("<h2>{}. {}</h2>".format(chapter + 1, esc(t("nrep.h.quantities"))))
         if found["pipes"]:

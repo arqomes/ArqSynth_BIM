@@ -22,6 +22,7 @@ import ifcopenshell.api as api
 import ifcopenshell.util.element as ue
 
 from ..core.mep import pieces as pc
+from ..core.mep import reuse
 from .systems import SYSTEMS
 
 JOINTS = "Bolsas"
@@ -410,7 +411,7 @@ class PiecesMixin:
             lang = language()
         self._clear_representations(element)
         items, looks = [], []
-        for s in pc.solids(kind, d, hot):
+        for s in pc.tap(d, reuse.TAP_HIGH) if kind == pc.TAP else pc.solids(kind, d, hot):         # (0.743: a garden tap stands on no pipe)
             side, way = np.asarray(s.side, float), np.asarray(s.way, float)
             if s.form == "turn":
                 items.append(self._turned_solid(s.outline, s.at, way, side))

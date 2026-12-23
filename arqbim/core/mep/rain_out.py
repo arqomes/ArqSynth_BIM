@@ -47,6 +47,7 @@ INTO_HOUSE = 0.01                   # m²: a chamber that takes more than this o
 DEEPER = 0.30                       # m: how much deeper than the least a collector is taken to be under a downpipe, before it is laid
 LOOKED = 0.05                       # m: how finely a pipe is looked at for those it crosses
 EXITS = 5                           # places it may leave by that are looked at
+TO_TANK = 1.0                       # m from the last chamber's middle to a tank already there, at the least (0.743)
 BOX_WORTH, DEEP_WORTH = 1.5, 3.0    # m of pipe a chamber is worth, and a metre deeper
 WIDE_WORTH = 12.0                   # …and a metre a chamber is wider than its depth asks, for the places it takes in
 BAD_WORTH, LOST_WORTH = 30.0, 1000.0        # …and a chamber that cannot be opened, a downpipe with no way
@@ -138,30 +139,48 @@ def ground_of(footprint, lot, angle, boxes, away=AWAY):
     return rt.Storey(list(boxes), zones, angle, lines, [(beside, TURN_BESIDE)])
 
 
-def lay(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH):
+def lay(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH, towards=None):
     """The Out of these feet by the best of these exits: entries.places' ({"outside", "wall", "way"} and "link": where the pipe past the last
     chamber ends, or None); None: there is nothing to lay. site: sewer.Site; others: [Buried]; inner: a pipe's inner diameter from its outer;
-    link_least: m, the pipe to the public network's; earth: m over the axis, at the least."""
-    best = None
+    link_least: m, the pipe to the public network's; earth: m over the axis, at the least; towards: the tank already there that it fills (0.743:
+    exits_of's), or None."""
+    found = searches(feet, exits, footprint, lot, site, angle, boxes, others, inner, link_least, earth, towards)
+    return found[0].better() if found else None
+
+
+def searches(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH, towards=None):
+    """(0.743) What `lay` finds by each of these exits, the best first: `better()` of each gives its Out."""
+    out = []
     for k, one in enumerate(exits[:EXITS]):
         away = math.dist(one["outside"], one["wall"])
         away = away if NEAREST <= away <= AWAY + 0.40 else AWAY
         ground = ground_of(footprint, lot, angle, boxes, away)
         found = _Search(feet, one, ground, site, angle, others, inner, link_least, away, earth)
-        if found.out is not None and (best is None or found.out.worth < best.out.worth - 1e-9):
-            best = found
-    return best.better() if best is not None else None
+        if found.out is not None:
+            out.append((round(found.out.worth + (_square_on(one["outside"], towards) if towards is not None else 0.0), 9), k, found))
+    return [found for _worth, _k, found in sorted(out, key=lambda f: f[:2])]
 
 
-def exits_of(places, boxes=(), house=None):
-    """Of entries.places', the best and those farthest from the ones before it along that side: EXITS of them to be looked at — those with
-    nothing dug or standing (`boxes`, as lay's) between the house and the last chamber, nor (`house`, its plan, too) straight on from there
-    when the water goes away, while there are any."""
+def _square_on(a, b):
+    """m of pipe from a to b, square to the axes."""
+    return float(abs(a[0] - b[0]) + abs(a[1] - b[1]))
+
+
+def exits_of(places, boxes=(), house=None, towards=None):
+    """Of entries.places', the best and those farthest from the ones before it along that side: EXITS of them to be looked at — the first the
+    nearest to the tank already there, `towards` (x, y of where it is filled, the way its connection looks), then the nearest in front of it —,
+    those with nothing dug or standing (`boxes`, as lay's) between the house and the last chamber, nor (`house`, its plan, too) straight on from
+    there when the water goes away, while there are any."""
     dug = [shapely.Polygon(b).buffer(-1e-3) for b in boxes]
     on = [*dug, house.buffer(-1e-3)] if house is not None else dug
     free = [p for p in places if not any(shapely.LineString([p["outside"], p.get("link") or p["outside"], _gate(p, AWAY)]).intersects(b) for b in dug)]
     places = [p for p in free if p.get("link") is None or not any(shapely.LineString([p["outside"], _beyond(p)]).intersects(b) for b in on)] or free or list(places)
     out = list(places[:1])
+    if towards is not None:                             # (0.743: first the nearest to the tank there, with room between them for a chamber)
+        near = lambda some: sorted(some, key=lambda p: _square_on(p["outside"], towards))[:1]                    # noqa: E731
+        before = [p for p in places if sum((p["outside"][k] - towards[k]) * towards[2 + k] for k in range(2)) >= TO_TANK]
+        first = near([p for p in places if _square_on(p["outside"], towards) >= TO_TANK] or places) + near(before)
+        out = [p for k, p in enumerate(first + out) if not any(p is q for q in (first + out)[:k])]
     while len(out) < min(EXITS, len(places)):
         far, k = max((min(math.dist(p["outside"], q["outside"]) for q in out), -k) for k, p in enumerate(places))
         if far < 0.5:
@@ -201,10 +220,11 @@ class _Search:
         """The rt.Way to the foot `k` with those of `before` laid, in that order (`laid`: their runs), looked for once."""
         if (before, k) not in self.kept:
             found, root = None, [rt.Laid(tuple(self.one["outside"]), self.gate, [], ROOT)] if not laid and self.gate != tuple(self.one["outside"]) else []
-            for least, room in RUNS:                    # (the first: from the gate, or from anywhere on the straight way to it)
+            # (the first: from the gate, or from anywhere on the straight way to it; 0.743: when there is no way near them, all round the house)
+            for least, room, whole in [(*r, False) for r in RUNS] + [(*RUNS[-1], True)]:
                 self.looked += 1
                 found = rt.way(self.ground, self.feet[k].at, laid or root, None if laid else self.gate, None, None, least, self.taken, RUNS[-1][1] if root else room,
-                               start_shut=self.one["way"], apart=APART, crossing=rt.FORBIDDEN, closed=self.closed)
+                               start_shut=self.one["way"], apart=APART, crossing=rt.FORBIDDEN, closed=self.closed, whole=whole)
                 found = found if found is not None and found.cost < NO_WAY else None
                 if found is not None:
                     break

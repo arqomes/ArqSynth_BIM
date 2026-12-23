@@ -19,6 +19,7 @@ LEVELS = (ERROR, WARNING, NOTE)
 CODES = ("mixed_potable", "mixed_cold_hot", "mixed", "wrong_port", "apart", "rising", "ring_drain", "overlap", "touching",
          "not_joined", "no_discharge", "no_entry", "orphan", "no_slope", "open_ends", "ring_water", "no_system")
 POTABLE = ("cold", "hot")
+UNFIT = ("reuse",)          # (0.743) water under pressure that is not for drinking
 GAP = 0.010                 # m: two free ends this near are meant to be joined; two joined ones farther are apart
 RISE = 0.002                # m: a drain higher than this at its lower end rises (less: rounding)
 FLAT = 0.001                # a drain falling less than this (1 mm a metre) has no slope
@@ -32,7 +33,7 @@ PARALLEL = 0.9995           # the cosine of the turn under which two segments ru
 class Port:
     at: tuple                           # (x, y, z) m
     system: str = None                  # the system it is for (ifc/systems.SYSTEMS' key), None: not said
-    flow: str = ""                      # "in" | "out" | "" — of the element
+    flow: str = ""                      # "in" | "out" | "" — of the element | (0.743) "fill": it takes a drain's water and, full, lets the rest go on
     to: tuple = None                    # (node id, its port's index) it is joined to
     what: str = None                    # "air" | "condensate": what it is for, when no system of the program is it
     apart: float = 0.0                  # m from the end it is joined to (0.728: one of the two moved away), 0: together
@@ -122,9 +123,42 @@ def _discharge(nodes, net):
     return min(net.free, key=lambda e: (_z(nodes[e[0]].ports[e[1]]), e))
 
 
+def fills(nodes, start):
+    """(0.743) {the segments between what is filled on a drain's way to its discharge `start` — a tank for rainwater — and the drain}: their water
+    goes away from the discharge."""
+    came, kids, stack, ends = {start[0]: None}, {}, [start], []
+    while stack:
+        g, near = stack.pop()
+        for k, port in enumerate(nodes[g].ports):
+            other = nodes.get(port.to[0]) if port.to and k != near else None
+            if other is None:
+                continue
+            if other.kind == "equipment":
+                if other.ports[port.to[1]].flow == "fill":
+                    ends.append(g)
+                else:
+                    kids[g] = kids.get(g, 0) + 1
+            elif other.id not in came:
+                came[other.id] = g
+                kids[g] = kids.get(g, 0) + 1
+                stack.append((other.id, port.to[1]))
+    out = set()
+    for g in ends:
+        while g is not None and (not kids.get(g) or g in out or kids[g] == 1 and any(p.to and p.to[0] in out for p in nodes[g].ports)):
+            out.add(g)
+            g = came[g]
+    return {g for g in out if nodes[g].kind == "segment"}
+
+
 def ways(nodes, start):
     """[(segment id, the index of its port towards `start`)] of a network that is a tree, followed from `start` (a member,
-    its port's index): (0.726) the way its water goes, from an entry, or against it, from a discharge."""
+    its port's index): (0.726) the way its water goes, from an entry, or against it, from a discharge. (0.743) What only fills a tank on a
+    drain's way (fills) has the index of its port towards the tank: its water goes there."""
+    away = fills(nodes, start)
+    return [(g, 1 - near if g in away else near) for g, near in _ways(nodes, start)]
+
+
+def _ways(nodes, start):
     out, seen, stack = [], {start[0]}, [start]
     while stack:
         g, near = stack.pop()
@@ -163,7 +197,7 @@ def _check_network(nodes, net, drains, joins):
     out, everything = [], tuple(net.members)
     systems = net.systems
     drained = [s for s in systems if s in drains]
-    if drained and any(s in POTABLE for s in systems):
+    if any(s in POTABLE for s in systems) and (drained or any(s in UNFIT for s in systems)):
         out.append(Finding("mixed_potable", ERROR, everything, {"systems": systems}))
     elif all(s in systems for s in POTABLE):
         out.append(Finding("mixed_cold_hot", ERROR, everything, {"systems": systems}))

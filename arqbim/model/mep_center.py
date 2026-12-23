@@ -26,6 +26,7 @@ from . import mep_gas as mg
 from . import mep_rain as mr
 from . import mep_hvac as mh
 from . import mep_pieces as mp
+from . import mep_reuse as mu
 from . import mep_solar as mo
 from . import mep_size as ms
 from . import mep_telecom as mt
@@ -38,7 +39,7 @@ from .mep_size_commands import _net_lines
 BY = ("nets", "discipline", "system", "storey", "room", "circuit", "size", "material", "state")
 PICTURES = ("none", "state", "joined", "loose", "flow", "flows", "pressure", "slope", "drop", "loads", "clashes")
 DISCIPLINES = ("water", "drains", "rain", "gas", "air", "power", "lighting", "data", "solar")
-DISCIPLINE = {"cold": "water", "hot": "water", "sewage": "drains", "waste": "drains", "rain": "rain", "gas": "gas",
+DISCIPLINE = {"cold": "water", "hot": "water", "sewage": "drains", "waste": "drains", "rain": "rain", "reuse": "rain", "gas": "gas",
               "power": "power", "lighting": "lighting", "data": "data", "solar": "solar", "condensate": "air", "air": "air"}
 LIGHTING = ("light", "emergency_light", "switch", "switch_two_way")
 LOOSE, JOINED = "loose", "joined"
@@ -174,7 +175,7 @@ def _pipes(doc, out, room_at):
     ifc, nodes = doc.ifc, out.read.nodes
     by_pipe = {g: net for net in out.sizing.nets for g in net.pipes}
     out.gas, out.rain = mg.report(doc), mr.report(doc)
-    own = {"gas": out.gas.state, "rain": out.rain.state}
+    own = {"gas": out.gas.state, "rain": out.rain.state, "reuse": out.rain.state}
     for net in out.read.networks:
         sized = next((by_pipe[g] for g in net.members if g in by_pipe), None)
         out.nets.append((sized, net))
@@ -315,6 +316,10 @@ def read(doc):
     for g, systems in [(r["guid"], ("rain",)) for r in out.rain.gutters] + [(s.guid, ("rain",)) for s in out.rain.downs]:       # (0.741)
         runs = next((r["run_downpipes"] for r in out.rain.gutters if r["guid"] == g), None)
         out.pieces[g] = _piece(doc, g, systems, state=JOINED if g in fed or runs else LOOSE)
+    lost = {f[1] for f in out.rain.reuse.faults if f[0] in ("tank_dry", "tap_loose")}               # (0.743)
+    for x in out.rain.reuse.tanks + out.rain.reuse.taps:
+        out.pieces[x.guid] = _piece(doc, x.guid, ("rain", "reuse") if x.kind == mu.TANK else ("reuse",), material=_material(doc.ifc.by_guid(x.guid)),
+                                    state=LOOSE if x.guid in lost else JOINED)
     out.valves = mp.report(doc, fittings=False)             # (0.739)
     for x in out.valves.pieces:
         out.pieces[x["guid"]] = _piece(doc, x["guid"], tuple(filter(None, (doc.ifc.system_of(x["guid"]),))), state=JOINED if x["pipe"] else LOOSE)
@@ -368,7 +373,7 @@ def _net_row(doc, center, k, net, joined):
     served = len({g for g, _p, _m in joined.equipment})
     row = Row("net|{}".format(ids[0]), t("mep.ce.net", system=names, n=served), ids, len(ids), joined.length,
               net.calc if net is not None else st.NONE, _storey_name(center, ids))
-    if net is None and joined.system in ("gas", "rain"):    # (0.736, 0.741: told in its own section)
+    if net is None and joined.system in ("gas", "rain", "reuse"):       # (0.736, 0.741: told in its own section)
         row.state, row.rows = (center.gas if joined.system == "gas" else center.rain).state, _by_name(center, row.key, ids)
         return row
     if net is None:
@@ -534,6 +539,12 @@ def _rain_rows(doc, center):
         out.append(Row("rain|out", lines[0], ids + boxes, len(ids) + len(boxes), sum(x.length for x in r.out.rows), rows=[
             Row("rain|out|{}".format(k), line, ids) for k, line in enumerate(lines[1:])] + [
             Row("rain|chamber|" + c.guid, chamber_line(c), (c.guid,)) for c in r.out.boxes]))
+    lines = words.reuse_words(doc, r)                       # (0.743: the tank, the taps, the water that is not for drinking)
+    if lines:
+        things, ids = tuple(x.guid for x in r.reuse.tanks + r.reuse.taps), tuple(x.guid for x in r.reuse.rows)
+        out.append(Row("rain|reuse", lines[0], things + ids, len(things) + len(ids), sum(x.length for x in r.reuse.rows), rows=[
+            Row("rain|reuse|{}".format(k), line, things + ids) for k, line in enumerate(lines[1:])] + [
+            Row("rain|reuse|" + x.guid, x.name, (x.guid,), storey=_storey_name(center, (x.guid,))) for x in r.reuse.tanks + r.reuse.taps]))
     return out + [Row("rain|{}|{}".format(code, g), words.fault_words(doc, code, g, d), (g,), level=gr.WARNING, storey=_storey_name(center, (g,)))
                   for f in r.faults if id(f) not in told for code, g, d in (f,)]
 
@@ -594,7 +605,7 @@ def _pending_rows(center):
     if center.rain.any:                                     # (0.741)
         from . import mep_rain_commands as words
         out += [Row("pending|rain|miss", t("mep.ce.rain.miss"))] if center.rain.whose == "assumed" else []
-        out += [Row("pending|rain|" + c, line[:1].upper() + line[1:]) for c in words.open_codes(center.place, center.rain.flats, bool(center.rain.out.rows))
+        out += [Row("pending|rain|" + c, line[:1].upper() + line[1:]) for c in words.open_codes(center.place, center.rain.flats, bool(center.rain.out.rows), bool(center.rain.reuse.tanks))
                 for line in (t("mep.rw.pending." + c),)]
     if center.valves.pieces:                                # (0.739)
         from . import mep_pieces_commands as words
@@ -868,6 +879,7 @@ def _flows(doc, center, pic):
                  for g, r in net["pipes"].items() if r["qa"] > 0)
     if center.rain.whose != "assumed":                      # (0.742)
         flows.update((g, q) for g, q in center.rain.pipes.items() if q > 0)
+    flows.update((x.guid, x.flow) for x in center.rain.reuse.rows if x.flow > 0)        # (0.743)
     for g, q in flows.items():
         _pipe_line(center, pic, g, RAMP[_step(q, FLOWS)], runs.get(g))
     for net in drain_calc.networks(doc):                 # (0.737: a drain's elbows, as the pipe they go on to)

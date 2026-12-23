@@ -51,7 +51,7 @@ def _tree(reads, net, rows, held, rooms):
     def facts(p):
         """What a leg is told apart by: (width, line, riser, storey)."""
         column = p.column if p.column is not None and (p.column.name or p.column.through) else None
-        buried = p.role in ("collector", "link") and max(p.a[2], p.b[2]) < ground - BURIED
+        buried = p.role in ("collector", "link", "buried") and max(p.a[2], p.b[2]) < ground - BURIED
         return round(p.mm, 1), md.style_of(p), id(column) if column is not None else None, 0 if buried else rows.get(p.storey, 1)
 
     first = sc.Leg()

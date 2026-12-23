@@ -6,6 +6,8 @@ it (IfcRelAssignsToGroup), and their ports' SystemType."""
 import ifcopenshell.api as api
 import ifcopenshell.api.system  # noqa: F401
 
+from ..core.appliances import REUSE
+
 # key -> (the kind it is for, IfcDistributionSystemEnum, (name pt, name en), colour on screen, a drain: it falls)
 SYSTEMS = {
     "cold": ("pipe", "DOMESTICCOLDWATER", ("Água fria", "Cold water"), "#3b7fd9", False),
@@ -14,6 +16,8 @@ SYSTEMS = {
     "waste": ("pipe", "WASTEWATER", ("Águas saponáceas", "Waste water"), "#a88a5c", True),
     "rain": ("pipe", "RAINWATER", ("Águas pluviais", "Rainwater"), "#2fb0c2", True),
     "gas": ("pipe", "GAS", ("Gás", "Gas"), "#e0b81a", False),                  # (0.171: a gas hob's)
+    # (0.743) the rainwater used again, for the garden and the paving: never joined to the drinking water, and told apart by its colour
+    "reuse": ("pipe", "WATERSUPPLY", ("Água não potável", "Non-potable water"), "#8a4fbf", False),
     # (0.196) a split system's two refrigerant lines, between its indoor and outdoor units
     "refrigerant_liquid": ("pipe", "REFRIGERATION", ("Refrigerante — líquido", "Refrigerant — liquid"), "#b5622a",
                            False),
@@ -122,4 +126,8 @@ class SystemMixin:
         unit's refrigerant port: its liquid or its gas line, by its name."""
         if getattr(port, "SystemType", None) == "REFRIGERATION":
             return "refrigerant_liquid" if (port.Name or "") == "liquid" else "refrigerant_gas"
+        if getattr(port, "SystemType", None) == "WATERSUPPLY":      # (0.743: of any water, in another program's file: not for drinking only where ours says so)
+            owner = self.owner_of(port)
+            ours = owner is not None and (self._params(owner).get("Aparelho") in REUSE or self.system_of(owner.GlobalId) == "reuse")
+            return "reuse" if ours else None
         return FROM_PORT.get(getattr(port, "SystemType", None) or "")

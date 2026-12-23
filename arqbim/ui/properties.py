@@ -2471,6 +2471,39 @@ class PropertiesPanel(QtWidgets.QDockWidget):
             for line in words.facts_lines(found):
                 self._note(line, theme.C["note"])
 
+    def _kept_rain_rows(self, doc, guid, p):
+        """(0.743) A tank of rainwater: its volume, to change (`doc.mep.rain.tank`), its measures, what is said of it; a garden tap: how high it is. What
+        is wrong with either."""
+        from ..model import mep_rain
+        from ..model import mep_rain_commands as words
+        from ..model import mep_reuse
+        from ..model.mep_commands import _n
+        r = mep_rain.report(doc)
+        self._row(t("mep.props.water"), t("mep.dr.set.reuse"))
+        if p["kind"] == mep_reuse.TANK:
+            s = mep_reuse.ru.shape(p["supply"])
+
+            def command(new):
+                try:
+                    value = float("".join(c for c in new.replace(",", ".") if c in "0123456789."))
+                except ValueError:
+                    return None
+                return ("doc.mep.rain.tank", {"m3": value}) if 1.0 <= value <= 100.0 else None
+            self.editors["rain_tank_m3"] = self._text_editor(t("mep.props.useful"), _n(s.litres / 1000.0, 1), "command", guid, parse=command)
+            self._row(t("mep.props.whole"), "{} m³".format(_n(s.whole / 1000.0, 1)))
+            self._row(t("mep.props.tank_size"), "{} × {} × {} m".format(_n(s.w, 2), _n(s.d, 2), _n(s.dug, 2)))
+            for line in words.reuse_words(doc, r)[1:]:
+                self._note(line, theme.C["note"])
+        else:
+            level = next((z for g, _n_, z in doc.storeys() if g == doc.get(guid).storey), 0.0)
+            at = next((x.ports.get("reuse") for x in r.reuse.taps if x.guid == guid), None)
+            if at is not None:
+                self._row(t("props.height"), _len(float(at[0][2]) - level))
+            self._note(t("mep.props.not_drinkable"), theme.C["note"])
+        for f in r.faults:
+            if f[1] == guid:
+                self._note(words.fault_words(doc, *f), theme.C["note"])
+
     def _pipe_piece_rows(self, doc, guid, p):
         """(0.739) A piece that stands on a pipe (model/mep_pieces.py): what it is, its pipe, how high, what has no water when it is shut."""
         from ..model import mep_pieces
@@ -3133,6 +3166,8 @@ class PropertiesPanel(QtWidgets.QDockWidget):
                 self._heater_rows(doc, guid, p)
             if p["kind"] in ("inspection_chamber", "rain_chamber"):         # (0.731, 0.742) on what is buried
                 self._chamber_rows(doc, guid, p)
+            elif p["kind"] in ("rain_tank", "garden_tap"):  # (0.743) the rainwater kept
+                self._kept_rain_rows(doc, guid, p)
             elif "supply" in p:                             # (0.730) a tank, a pump
                 self._supply_rows(doc, guid, p)
         elif kind == "cabinet":                            # (0.169) a module: its kind, sizes, fronts, handle

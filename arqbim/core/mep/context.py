@@ -24,6 +24,7 @@ CHOICES = {
     "rain_to": ("public", "street", "ground", "existing"),      # (0.742) where the rainwater goes: the public rain network | the street's gutter |
     #                                                     it stays in the lot | a network already there; "": still to be decided
     "rain_side": ("up", "down", "left", "right"),       # …and the side of the plan it leaves by ("": the drains')
+    "garden_kind": ("mixed", "lawn"),                   # (0.743) what the garden watered with the rain is: shrubs, flowers and grass | lawn
 }
 # (0.729) how the water and drainage were chosen to be laid (core/mep/plumbing.Choice; "": the usual), the profile they were
 # chosen by, and the water's velocity the pipes are sized for, when a profile asks for less than the rule's (m/s; 0: the
@@ -44,6 +45,10 @@ SEWER = {"sewer_out": (0.5, 300.0), "sewer_depth": (0.2, 8.0)}
 # (0.742) how deep what takes the rainwater is there under the ground floor's level (m) — a street's gutter is nearly at it: 0, not said
 RAIN_OUT = {"rain_depth": (0.05, 8.0)}
 RAIN_AWAY = ("public", "street", "existing")            # what of `rain_to` is past the last chamber
+# (0.743) the rainwater kept to be used again (core/mep/reuse.py): the garden it waters and the paving it washes (m²), how many days it is to last
+# with no rain, the rain of a year (mm), and — instead of all that — the litres of the tank: 0, not said
+REUSE = {"reuse_garden": (1.0, 100000.0), "reuse_paving": (1.0, 100000.0), "reuse_days": (1.0, 180.0), "rain_year": (10.0, 12000.0),
+         "reuse_litres": (1000.0, 100000.0)}
 # (0.734) the air outside on a design day: the summer's and the winter's temperature (°C), the humidity with the summer's (%): 0, not said
 CLIMATE = {"summer_out": (15.0, 55.0), "winter_out": (-40.0, 24.0), "humidity_out": (10.0, 100.0)}
 # (0.735) the electricity the building uses in a year (kWh), the sun its place gets in a year on the flat (kWh/m²): 0, not said
@@ -51,7 +56,7 @@ ENERGY = {"power_year": (50.0, 50000000.0), "sun_year": (600.0, 2800.0)}
 # (0.736) the pressure the gas is given at, after its regulator (mbar): 0, not said
 GAS = {"gas_pressure": (10.0, 4000.0)}
 CLEAR = -99.0                       # what takes one of them away (-1 °C is a temperature)
-NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY, **SEWER, **RAIN_OUT, **CLIMATE, **ENERGY, **GAS)
+NUMBERS = dict(STORAGE, rain=RAIN, velocity=VELOCITY, **SEWER, **RAIN_OUT, **REUSE, **CLIMATE, **ENERGY, **GAS)
 DEFAULTS = dict({key: UNKNOWN for key in [*CHOICES, *LAYOUT]}, occupants=0, wants={}, **{key: 0.0 for key in NUMBERS})
 
 

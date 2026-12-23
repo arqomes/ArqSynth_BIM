@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.743.0 — 2026-12-23
+
+- **Aproveitar a água da chuva.** Automação nova no grupo das instalações: põe um reservatório enterrado junto à última caixa pluvial, para regar o jardim e lavar pavimentos.
+  Precisa de dois dados: a área a regar (ou a lavar) e o destino da água que sobra. A chuva por ano do local é facultativa, e limita o volume ao que a cobertura dá.
+- **O volume é calculado** pelo consumo de um dia de verão e pelos dias sem chuva que tem de aguentar (30, se ninguém disser, e isso é dito). Pode indicar os litros em vez disso.
+- **O reservatório enche primeiro.** Quando está cheio, a água segue para o destino que indicou. Fica a 1,5 m da casa ou mais, dentro do lote, e longe do que já está enterrado.
+  A partir de 20 m³ tem dois compartimentos. Se não houver lugar junto à melhor saída, o programa tenta as outras; se em nenhuma houver, não o põe, e diz porquê.
+- **Torneiras de rega nas paredes exteriores,** afastadas umas das outras, com tubos enterrados à volta da casa. A rede tem cor e nome próprios: «Água não potável».
+- **Nunca se liga à água potável,** nem a sanitas ou torneiras de dentro de casa. Se alguém a ligar à mão, a verificação de conectividade dá erro.
+- **Bomba:** o programa diz o caudal e a altura que ela tem de dar. O modelo escolhe-o o técnico.
+- **Nas Propriedades** do reservatório muda-se o volume, e os tubos refazem-se. Um reservatório ou uma torneira que mova, tranque ou ponha à mão fica onde está, e os tubos vão ter com ele.
+  O que apagar não volta sozinho.
+- **As folhas** têm planta, esquema e isometria da água não potável. O Centro MEP, o «Estado das águas pluviais», a memória descritiva, os conflitos e a Coordenação também a contam.
+- **É uma proposta conceptual.** Fica por verificar, e é dito: o filtro, as contas mês a mês, a saída do reservatório cheio, a escavação, as placas de aviso e o controlo da qualidade da água.
+
 ## 0.742.0 — 2026-12-23
 
 - **O destino da água da chuva.** «Gerar águas pluviais» tem três campos novos: «A água da chuva vai para» (rede pluvial pública, valeta da rua, terreno do lote ou rede existente),

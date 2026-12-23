@@ -114,6 +114,9 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 | Tipo de gás (0.736) | por indicar · butano · propano · natural | O poder calorífico e a densidade. Sem ele não há diâmetros |
 | Pressão do gás (0.736) | por indicar · 10 a 4000 mbar, depois do redutor | A fórmula e os limites. Sem ela não há diâmetros |
 | Lado por onde o gás entra (0.736) | por indicar · cima · baixo · esquerda · direita da planta | Onde ficam as garrafas ou a caixa. Por indicar, o programa escolhe e di-lo |
+| Destino, lado e profundidade da água da chuva (0.742) | por indicar · rede pública, valeta, terreno do lote ou rede existente · os lados · 0,05 a 8 m | Sem destino, os tubos de queda param no chão |
+| Jardim, tipo de jardim, pavimentos a lavar (0.743) | por indicar · m² · canteiros ou relvado | Volume do reservatório da água da chuva. Sem nada disto não há reservatório |
+| Chuva por ano, dias sem chuva, volume (0.743) | por indicar · 10 a 12 000 mm · até 180 · 1000 a 100 000 l | O que a cobertura dá; sem dias contam 30, **e isso é dito** |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
 | Lado por onde os esgotos saem (0.723) | por indicar · os mesmos | Onde acabam os coletores |
 
@@ -1103,8 +1106,69 @@ esquina, junção ou saída, mais de 15 m entre caixas, caixa pequena, saída ma
 
 **Medido.** Casa rectangular de dois pisos: caleiras, tubos de queda, 37 m de colectores e 5 caixas em 3,2 s. Casa em L de dois pisos: 45 m e 8 caixas, sem conflitos. Casa de exemplo do dono: 69 m e 11 caixas em cerca de 10 s, sem conflitos em nenhum dos quatro lados de saída. Só o traçado de um edifício de 60 × 20 m com 20 tubos de queda: 6 a 9 s.
 
-**Por fazer deste ponto.** Reservatório de aproveitamento e rede não potável (§24); varandas, pátios, estacionamentos e terreno; caleiras interiores e rufos; saídas de emergência nas platibandas; tubos por
+**Por fazer deste ponto.** O reservatório de aproveitamento foi feito na 0.743 (§7-R). Faltam: varandas, pátios, estacionamentos e terreno; caleiras interiores e rufos; saídas de emergência nas platibandas; tubos por
 dentro do edifício; o dispositivo de infiltração.
+
+## 7-R. Aproveitar a água da chuva: reservatório e rede não potável (0.743)
+
+Pedido §14 e §24. Continua a §7-Q: o reservatório enche-se com a água que os colectores juntam, e o que sobra segue para o destino já indicado.
+
+**Para que serve.** Só rega de jardins e lavagem de pavimentos. O DR 23/95 (art. 86.º) limita a água não potável a esses usos, ao combate a incêndios e a certas indústrias; as sanitas não estão na
+lista. Por isso o programa não as liga, e di-lo.
+
+**Quem decide é o arquitecto.** Dados do local, em «Aproveitar a água da chuva» ou «Configurar instalações»:
+
+| Dado | Se ninguém disser |
+|---|---|
+| Jardim a regar (m²), tipo de jardim, pavimentos a lavar (m²) | Sem nenhum, nem volume, não há reservatório |
+| Dias sem chuva a aguentar | 30, e é dito |
+| Chuva por ano (mm) | O volume não é limitado pela chuva, e é dito |
+| Volume (litros), em vez do calculado | O calculado |
+| Destino, lado e profundidade da água que sobra (§7-Q) | Sem destino não se põe reservatório: cheio, a água não teria para onde ir |
+
+**Volume** (especificação ADAPTIS-01 da Universidade de Coimbra, feita sobre a ETA 0701:
+<https://www.adaptis.uc.pt/uploads/article_document/file/11/ESPEC__T_CNICA_ADAPTIS-01.pdf>)
+
+| Conta | Fórmula |
+|---|---|
+| Consumo de um dia de verão | 3 l/m² no jardim, 6 l/m² no relvado, 5 l/m² por lavagem, uma por semana |
+| O que os dias pedem | V = consumo · dias |
+| O que a chuva do local justifica | V = 0,0015 · P · A · dias (P em mm por ano, A em m² de cobertura) |
+| Volume útil | O menor dos dois; de 1 a 100 m³ |
+| Volume total | 1,2 vezes o útil, no mínimo |
+| Água que a cobertura dá num ano | Va = 0,8 · 0,9 · P · A |
+
+**Lugar e tubos**
+
+| O quê | Regra |
+|---|---|
+| Entrada da água | Um tê no tubo que sai da última caixa, a olhar para baixo: o reservatório enche primeiro. O nível mais alto da água fica à cota desse tubo; cheio, a água segue em frente |
+| Lugar | Enterrado, a 1,50 m da casa ou mais, a 0,50 m do limite do lote e a 0,30 m do que está enterrado. Quanto mais fundo, mais longe da casa se procura |
+| Outras saídas | Se não couber, ou se uma caixa bater nele, vêem-se as outras saídas dos colectores; fica a que tem menos problemas |
+| Compartimentos | Dois a partir de 20 m³ |
+| Torneiras | Uma por cada 40 m de parede exterior (duas mangueiras de 20 m), longe umas das outras, fora de portas, janelas e tubos de queda; a 60 cm do chão |
+| Tubos | Enterrados a 30 cm, à volta da casa e nunca por baixo dela; sempre sob a água potável, com 10 cm livres |
+| Diâmetro | 0,45 l/s por torneira (anexo IV), com simultaneidade; velocidade até 2 m/s |
+| Bomba | Dentro do reservatório. Altura = desnível + 150 kPa na torneira + perdas, com mais 20 % para as peças. Só o caudal e a altura: o modelo é do técnico |
+
+**Nunca com a água potável.** É um sistema próprio (`reuse`), com cor, sigla e folhas próprias. O programa nunca lhe junta água potável. Se alguém o fizer à mão, «Verificar conectividade» dá erro e o
+estado passa a «com problemas». A água da rede para os dias secos só pode entrar em queda livre: fica por projectar, e é dito.
+
+**O que o arquitecto muda fica.** Um reservatório ou uma torneira movidos, trancados ou postos à mão ficam onde estão, e os tubos vão ter com eles. Um reservatório alto de mais para receber a água é
+dito, com os centímetros. O que se apaga não volta sozinho; volta quando se pede outra vez a área do jardim. O volume muda-se nas Propriedades (`doc.mep.rain.tank`).
+
+**«Estado das águas pluviais»** passa a dizer também: reservatório sem água, sem torneiras, torneira solta, tubos ligados à água potável e torneira de rega com água potável.
+
+**Onde está.** `core/mep/reuse.py` (volume, medidas, bomba), `core/mep/reuse_lay.py` (lugar, tubos, torneiras), `model/mep_reuse.py` (o projecto). O reservatório é um `IfcTank`; a torneira de rega,
+uma `IfcValve`.
+
+**Medido.** Casa rectangular de dois pisos: 2,8 m³ e 1 torneira, cerca de 5 s com os colectores. Casa em L: 5,4 m³, 2 torneiras e 25 m de tubo. Casa de exemplo do dono: 3,8 m³, 2 torneiras e 38 m
+de tubo, 13 a 15 s, sem conflitos novos.
+
+**Fica por verificar, e é dito.** O filtro e o desvio das primeiras águas; as contas mês a mês entre a chuva e a rega; o sifão, a rede e a válvula na saída do reservatório cheio; a escavação e o
+reservatório vazio a flutuar; as placas «água não potável» e a chave amovível das torneiras; o controlo da qualidade da água.
+
+**Por fazer deste ponto.** Rega automática; reutilização de águas tratadas; sanitas, que pedem autorização; a água da rede para os dias secos.
 
 ## 8. Automações do grupo
 
@@ -1145,6 +1209,7 @@ dentro do edifício; o dispositivo de infiltração.
 | Estado das peças (0.739) | `doc.mep.pieces.state` (só leitura) | **Testada (0.739)** |
 | Gerar águas pluviais (0.741) | `doc.mep.rain.generate` (com ensaio); `doc.mep.rain.gutter` nas Propriedades | **Testada (0.741)** |
 | Estado das águas pluviais (0.741) | `doc.mep.rain.state` (só leitura) | **Testada (0.741)** |
+| Aproveitar a água da chuva (0.743) | `doc.mep.rain.generate` (com ensaio); `doc.mep.rain.tank` nas Propriedades | **Testada (0.743)** |
 | O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
@@ -1169,6 +1234,7 @@ dentro do edifício; o dispositivo de infiltração.
 | 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
 | 12 | 0.741 (feito) | Águas pluviais: caleiras, bocais, ralos e tubos de queda até ao chão, pela água de cada beiral (§7-P) | §4, §23 |
 | 13 | 0.742 (feito) | Destino das águas pluviais: colectores enterrados, caixas e descarga (§7-Q) | §20, §21, §23 |
+| 14 | 0.743 (feito) | Aproveitamento da água da chuva para rega e lavagem: reservatório enterrado, torneiras e rede não potável (§7-R) | §14, §24 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1178,7 +1244,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 |---|---|---|
 | ~~Gerar as redes pluviais: caleiras e tubos de queda~~ | §4, §23 | Feito na 0.741 (§7-P) |
 | ~~Destino das águas pluviais: caixas, colectores enterrados e descarga~~ | §23 | Feito na 0.742 (§7-Q) |
-| Reservatório de aproveitamento da água da chuva e rede não potável | §24 | Os colectores já juntam a água; os reservatórios da água potável |
+| ~~Reservatório de aproveitamento da água da chuva e rede não potável~~ | §24 | Feito na 0.743 (§7-R). Sanitas e águas tratadas ficam de fora: pedem autorização |
 | Medições e orçamento das redes | §4, §46, §50 | Comprimentos, acessórios e peças no Centro MEP e nas comparações; o projecto não tem preços |
 | Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
 | Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
@@ -1186,8 +1252,10 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.742)
+## 10. Limitações conhecidas (0.743)
 
+- **Água da chuva guardada:** um reservatório por edifício, sempre enterrado, só para rega e lavagem. O volume sai dos dias sem chuva, não de um balanço mensal: num clima com o verão seco, a chuva do
+  inverno pode não chegar, e é dito. O filtro e a bomba não são desenhados.
 - **Colectores pluviais:** uma só saída por edifício e uma só queda (1 %). Não há canais à superfície, bombas nem dispositivos de infiltração. Um pátio interior fechado fica sem saída, e é dito. O terreno
   só conta onde está desenhado; no resto, conta a cota do piso térreo.
 - **Águas pluviais:** sem destino indicado, os tubos param no chão. Não há caleiras interiores, rufos, funis nem tubos por dentro do edifício. Uma cobertura de forma livre não recebe
@@ -1446,3 +1514,12 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A189 | Uma rede pluvial trancada não recebe tubos de queda novos: param no chão, e é dito | O que está trancado não muda |
 | A190 | Tubo de queda por cima de uma sapata: desvia-se por fora dela, a menos de 60 cm da parede; mais longe do que isso, pára no chão | Pedido §40: não furar elementos resistentes sem autorização; o desvio à vista é o que se faz em obra |
 | A191 | Colectores lado a lado a 30 cm ou mais, sem se cruzarem | Espaço para abrir a vala e reparar; por confirmar |
+| A192 | A água da chuva guardada serve só para rega e lavagem de pavimentos | DR 23/95, art. 86.º: as sanitas não estão na lista |
+| A193 | Sem destino para a água que sobra, não se põe reservatório | Cheio, a água não teria para onde ir |
+| A194 | 30 dias sem chuva, se ninguém disser; mais de 90 dias é avisado | ADAPTIS-01: a água guardada muito tempo estraga-se |
+| A195 | 3 l/m² por dia no jardim, 6 l/m² no relvado; pavimentos lavados uma vez por semana | O meio dos valores da ADAPTIS-01; a semana é do programa |
+| A196 | Reservatório a 1,50 m da casa ou mais, e a 0,50 m do limite do lote | Fora das fundações; por confirmar com a estrutura |
+| A197 | Dois compartimentos a partir de 20 m³ | Para limpar um enquanto o outro serve; por confirmar |
+| A198 | Uma torneira por cada 40 m de parede, a 60 cm do chão | Duas mangueiras de 20 m; por confirmar |
+| A199 | A bomba fica dentro do reservatório; só se dizem o caudal e a altura | Pedido §17: escolher a bomba só com as curvas do fabricante |
+| A200 | Um reservatório apagado não volta sozinho; volta quando se indica outra vez o jardim | O que o arquitecto apaga fica apagado |

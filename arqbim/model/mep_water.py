@@ -421,8 +421,7 @@ def _ground(doc, storey, footprint, angle, low):
             lo, hi = o.mesh.bounds()
             pit = o.ifc_class == "IfcTransportElement"
             if (lo[2] < low + 0.06 or pit and lo[2] < storey.level + 0.5) and hi[2] > low - 1.0:
-                hull = MultiPoint(np.asarray(o.mesh.verts, float)[:, :2]).convex_hull.buffer(FROM_PIT if pit else FROM_TANK, join_style=2)
-                boxes.append(np.asarray(hull.minimum_rotated_rectangle.exterior.coords[:-1], float))
+                boxes.append(dug_box(o))
     if footprint is None or footprint.is_empty:
         return rt.Storey(boxes, [], angle, [])
     footprint = footprint.simplify(1e-4)                # (points in a line give the corners of what is round it nothing to turn on)
@@ -432,6 +431,16 @@ def _ground(doc, storey, footprint, angle, low):
     round_ = footprint.buffer(YARD_WAY, join_style=2)
     lines = [tuple(p[:2]) for g in getattr(round_, "geoms", [round_]) for p in g.exterior.coords[:-1]]
     return rt.Storey(boxes, zones, angle, lines, [(beside, CORNER)])
+
+
+def dug_box(o):
+    """The corners in plan of what a buried pipe goes round of a tank under the ground, a lift's pit."""
+    hull = hull_of(o).buffer(FROM_PIT if o.ifc_class == "IfcTransportElement" else FROM_TANK, join_style=2)
+    return np.asarray(hull.minimum_rotated_rectangle.exterior.coords[:-1], float)
+
+
+def hull_of(o):
+    return MultiPoint(np.asarray(o.mesh.verts, float)[:, :2]).convex_hull
 
 
 def _standing(doc, z, footprint):
@@ -451,7 +460,7 @@ def _standing(doc, z, footprint):
             taken.append(_shadow(o.mesh))
         elif lo[2] < z + 1.0 and hi[2] > z + 0.05 and o.ifc_class != "IfcDistributionChamberElement" \
                 and doc.ifc.kind_of(o.id) in ("fixture", "appliance", "cabinet"):
-            taken.append(MultiPoint(np.asarray(o.mesh.verts, float)[:, :2]).convex_hull)
+            taken.append(hull_of(o))
     return taken, under
 
 

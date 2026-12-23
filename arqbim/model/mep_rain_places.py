@@ -69,6 +69,8 @@ class Site:
         self.slabs, self.things, self.roofs = [], [], []
         columns, others, holes, glass = [], {}, [], []
         index = {key: k for k, (key, _z, _h) in enumerate(self.levels)}
+        from .mep_reuse import pieces
+        ours = {p.guid for p in pieces(doc) if p.state == "free"}       # (0.743: made again with the downpipes)
         for o in sorted(doc.objects.values(), key=lambda o: str(o.id)):
             if not getattr(o, "is_bim", False) or getattr(o, "mesh", None) is None or not len(o.mesh.tris) or o.mesh.bounds() is None:
                 continue
@@ -83,7 +85,7 @@ class Site:
                 self.slabs.append((o.id, float(lo[2]), float(hi[2]), o))
             elif o.ifc_class == "IfcRoof":
                 self.roofs.append((o.id, float(lo[2]), float(hi[2]), o))
-            elif not o.ifc_class.startswith(PASSED) and not (o.ifc_class.startswith("IfcPipe") and _of_rain(doc.ifc, o.id)):
+            elif not o.ifc_class.startswith(PASSED) and not (o.ifc_class.startswith("IfcPipe") and _of_rain(doc.ifc, o.id)) and o.id not in ours:
                 self.things.append((o.id, o))
             elif o.storey in index and (o.ifc_class == "IfcCurtainWall" or o.ifc_class.startswith("IfcWall") and doc.ifc.kind_of(o.id) != "wall"):
                 others.setdefault(index[o.storey], []).append(mw._shadow(o.mesh))
@@ -265,7 +267,7 @@ def clear_of(site, eave, s0, s1):
 
 
 def _of_rain(ifc, guid):
-    return ifc.kind_of(guid) in ("gutter", "downpipe") or ifc.system_of(guid) == "rain"
+    return ifc.kind_of(guid) in ("gutter", "downpipe") or ifc.system_of(guid) in ("rain", "reuse")
 
 
 def parapets(doc, ring, z):

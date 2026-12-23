@@ -21,6 +21,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from ..core import rainwater
+from ..core.mep import graph as gr
 from ..core.mep import plumbing as pl
 from ..core.mep import rain as rn
 from ..i18n import lang, t
@@ -31,6 +32,7 @@ from . import mep
 from . import mep_made as mm
 from . import mep_rain_out as mo
 from . import mep_rain_places as places_
+from . import mep_reuse as mu
 from . import mep_water as mw
 from . import rain_calc
 from .kept import Kept
@@ -38,9 +40,10 @@ from .water_calc import _ports
 
 STAMP = "AutoMEPPluvial"            # an element's (model/mep_made.py), and the building's: what was last made
 LAID = "AutoMEPPluvialRede"         # the building's: the downpipes last laid (their signature, how many, how many ends joined)
-CLASSES = ("IfcPipeSegment", "IfcWasteTerminal", "IfcDistributionChamberElement")
+CLASSES = ("IfcPipeSegment", "IfcWasteTerminal", "IfcDistributionChamberElement", "IfcTank", "IfcValve")
 GUTTER = "gutter"
-KINDS = (GUTTER, OUTLET, DRAIN, mo.CHAMBER)
+KINDS = (GUTTER, OUTLET, DRAIN, mo.CHAMBER, *mu.KINDS)
+PUT = (mo.CHAMBER, *mu.KINDS)       # what stands in the ground, or by a wall, by itself
 DEFAULTS = {"shape": ""}            # the new gutters' section: "" — as those there are, or a box
 DROPPED = 0.60                      # m: a place this near one he deleted is the same place
 FROM_EDGE = 0.25                    # m: a flat roof's drain is no nearer than this to its edge…
@@ -84,6 +87,8 @@ class Plan:
     stay: list = field(default_factory=list)        # [(members, "locked" | "by_hand" | "theirs", [the outlets it comes from])]
     held: list = field(default_factory=list)        # its outlets and chambers that go with a network that stays
     out: mo.Found = None                            # (0.742) what is buried, None: the downpipes stop at the ground
+    reuse: mu.Found = None                          # (0.743) what is kept to be used again, None: nothing is
+    stay_reuse: list = field(default_factory=list)  # …the members of its networks that stay, but for the architect's own
     same: dict = field(default_factory=dict)
     sign: str = ""
     idle: bool = False
@@ -97,6 +102,9 @@ def kind_of(ifc, e):
         return GUTTER if ifc.kind_of(e.GlobalId) == "gutter" else None
     if e.is_a("IfcDistributionChamberElement"):             # (0.742)
         return mo.CHAMBER if ifc._params(e).get("Aparelho") == mo.CHAMBER else None
+    if e.is_a("IfcTank") or e.is_a("IfcValve"):             # (0.743)
+        kind = ifc._params(e).get("Aparelho")
+        return kind if kind in mu.KINDS else None
     p = ifc.rain_params(e.GlobalId)
     return p["kind"] if p is not None else None
 
@@ -116,6 +124,8 @@ def as_made(ifc, e, stamp):
     if stamp.get("k") == mo.CHAMBER:
         now = ifc.supply_data(e.GlobalId)
         return all(abs(now[k] - data.get(k, now[k])) < 1e-6 for k in ("side", "deep")) and now["sealed"] == bool(data.get("sealed"))
+    if stamp.get("k") == mu.TANK:
+        return mu.same_data(ifc.supply_data(e.GlobalId), data)
     return True
 
 
@@ -131,9 +141,12 @@ def _feeds(nodes, net):
 
 # ---------------------------------------------------------------- the plan
 
-def plan(doc, values=None, **options):
-    """What generating the rainwater would do now. values: the place's data to be kept with it."""
+def plan(doc, values=None, again=False, **options):
+    """What generating the rainwater would do now. values: the place's data to be kept with it; again (0.743): the tank and the taps he deleted are
+    asked for again."""
     there = mm.there(doc, SYSTEM)
+    if again:
+        there.dropped = [d for d in there.dropped if d[0] not in mu.KINDS]
     before = there.options or {}
     options = {"shape": options.get("shape") or before.get("shape") or ""}
     out = Plan(there, options)
@@ -149,8 +162,15 @@ def plan(doc, values=None, **options):
             out.free_pipes += [g for g in net.members if nodes[g].kind == "segment"]
         else:
             out.stay.append((list(net.members), state, _feeds(nodes, net)))
+    for net, state in mu.networks(doc):                                        # (0.743)
+        if state == "free":
+            out.free += net.members
+            out.free_pipes += [g for g in net.members if nodes[g].kind == "segment"]
+        elif state != "theirs":
+            out.stay_reuse += net.members
     fed = {g for _m, _s, these in out.stay for g in these}
-    boxed = set(mo.held(doc, [g for members, _s, _f in out.stay for g in members])) if out.stay else set()
+    fixed = [g for members, _s, _f in out.stay for g in members]
+    boxed = {*mo.held(doc, fixed), *mu.held(doc, fixed + out.stay_reuse)} if fixed or out.stay_reuse else set()
     for g in [g for g in there.free if g in fed or g in boxed]:                 # (it goes with a pipe that stays)
         there.free.pop(g)
         there.by_hand.append(g)
@@ -166,7 +186,7 @@ def plan(doc, values=None, **options):
         _Builder(doc, out, roofs, flats, fed).run()
         for item in mo.lay(doc, out, values):               # (0.742: where the water goes from there)
             out.items.append(item)
-            out.of.append((mo.CHAMBER, None))
+            out.of.append((item.kind, None))
     out.same = mm.match(there, out.items)
     out.sign = _sign(out)
     apart = {g for f in mep.graph(doc).findings if f.code == "apart" for g in f.elements}
@@ -596,6 +616,8 @@ def _sign(out):
     body.append({str(k): [None if c is None else [round(float(v), 3) for v in c] for c in cuts] for k, cuts in out.cuts.items() if out.lines[k].guid})
     if out.out is not None:
         body.append(mo.sign(out.out))
+    if out.reuse is not None:
+        body.append(mu.sign(out.reuse))
     return hashlib.sha1(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
@@ -618,6 +640,7 @@ class Made:
     pipes: list = field(default_factory=list)
     sizes: dict = field(default_factory=dict)       # {catalogue's key: m of the downpipes of it}
     buried: dict = field(default_factory=dict)      # …of the collectors
+    kept: dict = field(default_factory=dict)        # (0.743) …of the pipes to the taps
 
 
 @dataclass
@@ -645,8 +668,8 @@ def apply(doc, found, label):
         numbers.setdefault(item.kind, _number(ifc, item.kind))
         numbers[item.kind] += 1
         name, (_kind, host) = "{} {}".format(mo.name_of(item.kind), numbers[item.kind]), found.of[k]
-        if item.kind == mo.CHAMBER:
-            return mo.add_chamber(ifc, item, name, item.storey, language)
+        if item.kind in PUT:
+            return mo.add_piece(ifc, item, name, item.storey, language)
         if item.kind == GUTTER:
             line = found.lines[host]
             wide = lambda c: None if c is None else (*c, 0.0)                                   # noqa: E731
@@ -713,13 +736,26 @@ def apply(doc, found, label):
             under = mo.make(ifc, maker, found.out, feet)
             for g, n in under.items():
                 ifc.by_guid(g).Name = "{} {}".format(t("mep.rw.name.collector"), start + n + 1)
-        names = {**names, **under}
-        out.pipes, out.sizes, out.buried = sorted(names), {}, {}
+        net = {}
+        if found.reuse is not None:                         # (0.743: the tank, what fills it, and the pipes to the taps)
+            first = last(t("mep.rw.name.collector"))
+            fill, net = mu.make(ifc, maker, found.reuse, mu.guids_of(found, guids), found.reuse.storey)
+            more = {g: start + k[1] + 1 for k, group in maker.groups.items() if k[0] == "rain" for g in group if g not in under}       # (the way out, in two)
+            for g, n in {**more, **{g: first + 1 for g in fill}}.items():
+                ifc.by_guid(g).Name = "{} {}".format(t("mep.rw.name.collector"), n)
+            fill = {**more, **{g: 0 for g in fill}}
+            start = last(t("mep.rw.name.reuse"))
+            for g, n in net.items():
+                ifc.by_guid(g).Name = "{} {}".format(t("mep.rw.name.reuse"), start + n + 1)
+            under = {**under, **fill}
+        names = {**names, **under, **net}
+        out.pipes, out.sizes, out.buried, out.kept = sorted(names), {}, {}, {}
         heights = {g: float(z) for g, _n, z in ifc.storeys()}
         for g, n in names.items():
             a, b, _z = ifc.segment_params(g)
-            key = mo.SIZES[round(max(ifc._size(ifc.by_guid(g))), 4)] if g in under else found.pipes[n].size
-            into = out.buried if g in under else out.sizes
+            d = round(max(ifc._size(ifc.by_guid(g))), 4)
+            key = mu.SIZES[d] if g in net else mo.SIZES[d] if g in under else found.pipes[n].size
+            into = out.kept if g in net else out.buried if g in under else out.sizes
             into[key] = into.get(key, 0.0) + float(np.linalg.norm(b - a))
             ifc._set_params(ifc.by_guid(g), {mw.STAMP: json.dumps({"state": mw.STATE, "ax": mw._axis(ifc, g), "s": key,
                                                                     "z": round(heights.get(ifc.storey_of(g), 0.0), 4)}, sort_keys=True)})
@@ -759,15 +795,16 @@ class Report:
     pipes: dict = field(default_factory=dict)           # {pipe: l/s} — the flow with the rain said, else 0
     lengths: dict = field(default_factory=dict)         # {«Ø75»: m} of the downpipes
     out: mo.Now = field(default_factory=mo.Now)         # (0.742) what is in the ground, and where it goes
+    reuse: mu.Now = field(default_factory=mu.Now)       # (0.743) what is kept of it to be used again
     faults: list = field(default_factory=list)          # [(code, GlobalId, {…})]
     state: str = "none"                                 # "none" | "to_size" | "problems" | "pending"
 
     @property
     def any(self):
-        return bool(self.gutters or self.downs or self.lengths)
+        return bool(self.gutters or self.downs or self.lengths or self.reuse.any)
 
 
-FAULTS = ("sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", *mo.FAULTS, "flat_none", "bare", "far", "high_end")
+FAULTS = ("sewer", *mu.FAULTS[:2], "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", *mo.FAULTS, *mu.FAULTS[2:], "flat_none", "bare", "far", "high_end")
 TELL_BARE = 1.0                     # m² of roof: less than this off an eave with no gutter is not told
 
 
@@ -793,7 +830,8 @@ def _ways(nodes, net):
             if j == k or not port.to or port.to[0] not in nodes:
                 continue
             if nodes[port.to[0]].kind == "equipment":
-                out[port.to[0]] = path
+                if nodes[port.to[0]].ports[port.to[1]].flow != "fill":          # (0.743: a tank gives it no water)
+                    out[port.to[0]] = path
             else:
                 todo.append((port.to[0], port.to[1], path))
     return out, end
@@ -807,7 +845,7 @@ def starts(doc, nodes):
         ways, end = _ways(nodes, net)
         if ways and nodes[end[0]].kind == "segment":
             out.append(({"system": "rain", "outlet": end, "why": "", "pipes": {}, "fixtures": {}, "elbows": {}}, end))
-    return out
+    return out + mu.starts(doc, nodes)                      # (0.743)
 
 
 def report(doc):
@@ -822,7 +860,7 @@ def report(doc):
     out.gutters = rain_calc.gutters(doc)
     drains = {o.id: ifc.rain_params(o.id) for o, _e, kind in mm.elements(doc, SYSTEM) if kind == DRAIN}
     nets = networks(doc)
-    if not out.gutters and not drains and not nets:
+    if not out.gutters and not drains and not nets and not mu.pieces(doc) and not mu.networks(doc):
         return _KEPT.put(doc, out, "report")
     nodes, roofs = mep.graph(doc).nodes, rain_calc.roofs(doc)
     first = lambda g: next((p.to[0] for p in nodes[g].ports if p.system == "rain" and p.to), "") if g in nodes else ""       # noqa: E731
@@ -863,10 +901,12 @@ def report(doc):
         if s.flow is not None and s.d and s.flow > s.carries + 1e-6:
             out.faults.append(("over_pipe", s.guid, {"flow": s.flow, "most": s.carries}))
     _pipes(doc, out, nodes, nets)
+    out.reuse = mu.check(doc, nodes, {s.guid: s.area for s in out.downs})       # (0.743)
+    out.faults += out.reuse.faults
     out.downs.sort(key=lambda s: _by_name(doc, s.guid))
     if out.any:
-        bad = {"sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", *mo.FAULTS}
-        out.state = "problems" if any(f[0] in bad for f in out.faults) and (known or any(f[0] == "sewer" for f in out.faults)) else \
+        bad = {"sewer", "no_pipe", "loose", "over_pipe", "small_gutter", "narrows", *mo.FAULTS, *mu.BAD}
+        out.state = "problems" if any(f[0] in bad for f in out.faults) and (known or any(f[0] in ("sewer", *mu.BAD) for f in out.faults)) else \
             "to_size" if not known else "pending"
     out.faults.sort(key=lambda f: (FAULTS.index(f[0]), str(f[1])))
     return _KEPT.put(doc, out, "report")
@@ -896,6 +936,8 @@ def _pipes(doc, out, nodes, nets):
                 if size is not None and now < size - 1e-4:
                     out.faults.append(("narrows", g, {}))
                 size = now
+        for g in gr.fills(nodes, end) if end is not None else ():               # (0.743: until it is full, all of it goes to the tank)
+            out.pipes[g] = out.pipes.get(end[0], 0.0)
         if end is not None and site is not None and site.levels and ways:
             at = nodes[end[0]].ports[end[1]].at
             over = at[2] - site.ground(at)
@@ -931,11 +973,12 @@ def goes_with(doc, gutters):
     out = set(outlets_of(doc, gutters)) - {o.id for o, e, _k in mm.elements(doc, SYSTEM) if not mm.is_free(doc, o, e)}
     nodes, pipes = mep.graph(doc).nodes, []
     for net, state in networks(doc):
-        mine = {g for g, _p, _m in net.equipment} & out
+        feeds = set(_feeds(nodes, net))
+        mine = feeds & out
         if state != "free" or not mine:
             continue
-        if len(mine) == len(net.equipment):
-            pipes += net.members + mo.held(doc, net.members)
+        if mine == feeds:
+            pipes += net.members + mo.held(doc, net.members) + mu.goes_with(doc, net.members)
         else:
             ways, _end = _ways(nodes, net)
             others = {g for start, path in ways.items() if start not in mine for g in path}
@@ -945,8 +988,8 @@ def goes_with(doc, gutters):
 
 def shared(doc, gutters):
     """(0.742) Whether what the program hung from these gutters goes on with others' water: taken away, the rest is laid again."""
-    mine = set(outlets_of(doc, gutters))
-    return any(state == "free" and 0 < len({g for g, _p, _m in net.equipment} & mine) < len(net.equipment) for net, state in networks(doc))
+    mine, nodes = set(outlets_of(doc, gutters)), mep.graph(doc).nodes
+    return any(state == "free" and 0 < len({*_feeds(nodes, net)} & mine) < len({*_feeds(nodes, net)}) for net, state in networks(doc))
 
 
 # ---------------------------------------------------------------- with the others
@@ -954,15 +997,16 @@ def shared(doc, gutters):
 def _more(doc, everything):
     """The pipes that go with the pieces when the rainwater is taken away."""
     out = []
-    for net, state in networks(doc):
+    for net, state in networks(doc) + mu.networks(doc):
         if state == "free" or everything and state != "theirs":
             out += [g for g in net.members if state == "free" or mw.stamp_of(doc.ifc, doc.ifc.by_guid(g)) is not None]
     return out
 
 
 def _held(doc):
-    """(0.742) The chambers of the networks that stay."""
-    return mo.held(doc, [g for net, state in networks(doc) if state != "free" for g in net.members])
+    """(0.742) The chambers of the networks that stay, and (0.743) the tank and the taps they are joined to."""
+    stay = [g for net, state in networks(doc) if state != "free" for g in net.members]
+    return mo.held(doc, stay) + mu.held(doc, stay + [g for net, state in mu.networks(doc) if state != "free" for g in net.members])
 
 
 def _tidy(ifc):

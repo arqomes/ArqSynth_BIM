@@ -18,8 +18,10 @@ from ..core import rainwater
 from ..core.appliances import RAIN_CHAMBER
 from ..core.mep import context as cx
 from ..core.mep import entries
+from ..core.mep import graph as gr
 from ..core.mep import rain as rn
 from ..core.mep import rain_out as ro
+from ..core.mep import reuse as ru
 from ..core.mep import sewer as sw
 from ..i18n import t
 from ..ifc.edit import EditRefused
@@ -27,6 +29,7 @@ from ..ifc.sanitary import fixture_frame
 from . import drain_calc as dc
 from . import mep
 from . import mep_made as mm
+from . import mep_reuse as mu
 from . import mep_sewer as ms
 from . import mep_water as mw
 
@@ -167,38 +170,57 @@ def places(there, side, to, feet):
 
 def lay(doc, plan, values=None):
     """What takes the water of a mep_rain.Plan's downpipes put in it: `plan.out` (a Found, None: nothing is buried), the downpipes gone on into
-    the ground, the chambers among its items — and, in its notes, what is to be told. Returns the chambers' mm.Items."""
-    place = mw._sides(doc, values)
+    the ground, the chambers among its items — and, in its notes, what is to be told. (0.743) With what is kept of it, `plan.reuse` (mep_reuse).
+    Returns the mm.Items of them all."""
+    place, free = mw._sides(doc, values), set(plan.there.free)
     to, side = place["rain_to"], place["rain_side"] or place["sewer_side"]
-    if not plan.pipes or not to:
-        return []
+    keeps = ru.wanted(place) or any(p.kind == mu.TANK and p.guid not in free for p in mu.pieces(doc))
     note = lambda code, **data: plan.notes.append((code, data))                                 # noqa: E731
-    if not side:
+    nodes = mep.graph(doc).nodes
+    stays = any(buried(nodes, members, plan.site.ground) for members, state, _f in plan.stay if state != "theirs")
+    if not to:
+        if plan.pipes and ru.wanted(place):
+            note("reuse_to")
+        return []
+    if not plan.pipes and not (stays and keeps):
+        return []
+    if not side and not stays:
         note("no_side")
         return []
-    nodes = mep.graph(doc).nodes
-    if any(buried(nodes, members, plan.site.ground) for members, state, _f in plan.stay if state != "theirs"):
-        note("out_stays", n=len(plan.pipes))                    # (what goes round the building is as the architect left it: his to go on from)
-        return []
+    if stays:
+        if plan.pipes:
+            note("out_stays", n=len(plan.pipes))                # (what goes round the building is as the architect left it: his to go on from)
+        if not keeps:
+            return []
     there = ms._read(doc)
     if not there.levels or there.footprint is None or there.footprint.is_empty:
         return []
     feet = [ro.Foot(tuple(p.points[-1][:2]), p.points[-1][2], dict(rn.PIPES)[p.size], rainwater.flow(p.area, mm_h=plan.rain) if plan.rain else None) for p in plan.pipes]
-    exits = places(there, side, to, [f.at for f in feet])
-    if not exits:
+    exits = places(there, side, to, [f.at for f in feet]) if not stays else ()
+    if not exits and not stays:
         note("no_yard", side=side)
         return []
     turn = there.angle
     others, up = _others(doc, plan.free, plan.site, turn)
     theirs = [c for c in ms.chambers(doc)]
     squares = [shapely.Polygon(ro.spare([c.at], math.radians(c.angle), sw.outer(c.side, c.deep) / 2)) for c in theirs]
-    boxes = [*there.ground.boxes, *up, *(ro.spare([c.at], math.radians(c.angle), sw.outer(c.side, c.deep) / 2 + ro.IN_THE_WAY) for c in theirs)]
+    # (0.743: the tank and the taps to be made again are in nobody's way; the pipes go near a tank that stays, not round all the ground dug for it)
+    kept = mu.pieces(doc)
+    tanks, hulls = [mw.dug_box(doc.get(p.guid)) for p in kept if p.kind == mu.TANK], [mw.hull_of(doc.get(p.guid)) for p in kept if p.guid in free]
+    dug_up = [b for b in there.ground.boxes if not any(b.shape == g.shape and np.allclose(b, g, atol=1e-6) for g in tanks)]
+    dug_up += [ro.spare(mu.outline(p), turn, ro.IN_THE_WAY) for p in kept if p.kind == mu.TANK and p.guid not in free]
+    boxes = [*dug_up, *up, *(ro.spare([c.at], math.radians(c.angle), sw.outer(c.side, c.deep) / 2 + ro.IN_THE_WAY) for c in theirs)]
     site = mw.site_of(there)
-    site = replace(site, under=[*site.under, *squares])
+    site = replace(site, under=[*site.under, *squares], taken=[g for g in site.taken if not any(g.equals(h) for h in hulls)])
     under = footings(doc)                               # (those of the walls are the house's: what goes round it is off them; the others are gone round)
     boxes += [ro.spare(np.asarray(p.convex_hull.exterior.coords)[:, :2], turn, ro.IN_THE_WAY) for p, _top, _low in under
               if p.convex_hull.geom_type == "Polygon" and p.distance(there.footprint) > 0.05]
+    stay = [c for c in chambers(doc) if c.guid not in free]
+    dug = [*boxes, *(ro.spare([c.at], math.radians(c.angle), sw.outer(c.side, c.deep) / 2 + 0.05) for c in stay)]      # (0.743: to the tank and its pipes)
+    if stays:
+        return mu.lay(doc, plan, place, there, site, turn, dug, others)
     earth = ro.EARTH_STREET if to == "street" else ro.EARTH
+    towards = mu.to_fill(doc, free, plan.free) if keeps else None
     # (a downpipe over a footing steps out past it: as deep as its collector is likely to be there, and again if it comes out deeper)
     out, shut, stepped, low = None, set(), [], {k: (f.ground - earth - ro.DEEPER, ro.size_for(f.flow, f.size, dc.inner_diameter)[0][1]) for k, f in enumerate(feet)}
     while True:
@@ -213,11 +235,12 @@ def lay(doc, plan, values=None):
         if out is not None and not moved and not more:
             break
         able = [k for k in range(len(feet)) if k not in shut]
-        out = ro.lay([feet[k] for k in able], ro.exits_of(exits, boxes, there.footprint), there.footprint, there.lot, site, turn, boxes, others, dc.inner_diameter,
-                     ro.LINK_LEAST if to == "public" else 0.0, earth) if able else None
+        ways = ro.searches([feet[k] for k in able], ro.exits_of(exits, boxes, there.footprint, towards), there.footprint, there.lot, site, turn, boxes, others,
+                           dc.inner_diameter, ro.LINK_LEAST if to == "public" else 0.0, earth, towards) if able else []
+        out = ways[0].better() if ways else None
         if out is None:
             break
-        low = {able[r.foot]: (r.points[1][2], r.parts[0].diameter) for r in out.runs if r.foot is not None and able[r.foot] not in moved}
+        low = _lows(out, able, moved)
     if stepped:
         note("past_footing", n=len(stepped), cm=100.0 * max(stepped))
     if shut:
@@ -226,9 +249,27 @@ def lay(doc, plan, values=None):
         if able:
             note("no_way_out", n=len(able))
         return []
-    out.lost = [able[k] for k in out.lost]
-    for run in out.runs:
-        run.foot = able[run.foot] if run.foot is not None else None
+    _by_pipe(out, able)
+    items = []
+    if keeps:                                           # (0.743: the tank and its chambers with it — by another way out, when it does not go well by the best)
+        told, best, lost = len(plan.notes), None, len(out.lost)
+        for k, one in enumerate(ways):
+            trial = one.better() if k else out
+            if k:
+                if any(_past_footings(under, feet, _lows(trial, able, ()), turn, there.footprint)):
+                    continue
+                _by_pipe(trial, able)
+            shuts = lambda one: sum(f.code == "shut" for f in one.faults)                       # noqa: E731
+            before, plan.reuse = shuts(trial), None
+            items = mu.lay(doc, plan, place, there, site, turn, dug, others, trial, to, [f.at for f in feet])
+            wrong = (max(len(trial.lost) - lost, 0), plan.reuse is None, plan.reuse is not None and not plan.reuse.filled, max(shuts(trial) - before, 0))
+            if best is None or wrong < best[0]:
+                best = wrong, trial, items, plan.reuse, plan.notes[told:]
+            del plan.notes[told:]
+            if not any(wrong) or any(d[0] == mu.TANK for d in plan.there.dropped) and plan.reuse is None:
+                break
+        _wrong, out, items, plan.reuse, more = best
+        plan.notes += more
     plan.out = found = Found(out, to, side, there.levels[0].key, not place["rain_side"], place["rain_depth"] if to in cx.RAIN_AWAY else 0.0,
                              depth=there.cover.street - out.ends)
     for k, pipe in enumerate(plan.pipes):
@@ -236,8 +277,6 @@ def lay(doc, plan, values=None):
             pipe.points[-1] = (*pipe.points[-1][:2], pipe.points[-1][2] - ro.INTO_GROUND)
     _tell(found, there, note)
     # the chambers, but where one is that stays
-    free, items = set(plan.there.free), []
-    stay = [c for c in chambers(doc) if c.guid not in free]
     for spot in out.spots:
         points = [out.lines.nodes[i].at for i in spot.nodes] or [(*spot.at, spot.top - spot.deep + sw.SUMP)]
         left = [p for p in points if not any(c.holds([p]) for c in stay)]
@@ -252,6 +291,18 @@ def lay(doc, plan, values=None):
         items.append(mm.Item(CHAMBER, found.storey, (*(float(round(v, 6)) for v in back), float(round(spot.top, 6))), degrees,
                           {"side": round(spot.side, 3), "deep": round(spot.deep, 3), "sealed": bool(spot.sealed)}))
     return items
+
+
+def _lows(out, able, but):
+    """{downpipe: (z its collector starts at, its diameter)}, but those of `but`."""
+    return {able[r.foot]: (r.points[1][2], r.parts[0].diameter) for r in out.runs if r.foot is not None and able[r.foot] not in but}
+
+
+def _by_pipe(out, able):
+    """An Out of some of the downpipes told by their places among all of them."""
+    out.lost = [able[k] for k in out.lost]
+    for run in out.runs:
+        run.foot = able[run.foot] if run.foot is not None else None
 
 
 def _tell(found, there, note):
@@ -311,8 +362,9 @@ def make(ifc, maker, found, feet):
     return names
 
 
-def add_chamber(ifc, item, name, storey, language):
-    return ifc.add_appliance(np.asarray(item.at, float), item.angle, CHAMBER, name, language, storey, dict(item.data))
+def add_piece(ifc, item, name, storey, language):
+    """A chamber; (0.743) a tank or a tap of what is kept of it."""
+    return ifc.add_appliance(np.asarray(item.at, float), item.angle, item.kind, name, language, storey, dict(item.data) or None)
 
 
 # ---------------------------------------------------------------- as it is
@@ -410,6 +462,8 @@ def _low(nodes, paths, end):
         if nodes[g].kind == "segment":
             out[g] = k
         todo += [(p.to[0], p.to[1]) for j, p in enumerate(nodes[g].ports) if j != k and p.to and p.to[0] in nodes and nodes[p.to[0]].kind != "equipment"]
+    for g in gr.fills(nodes, end):                      # (0.743: what only fills a tank)
+        out[g] = 1 - out[g]
     return out
 
 
@@ -451,9 +505,12 @@ def _boxes(out, doc, nodes, net, rows, low, end):
             index[key] = len(lines.nodes)
             lines.nodes.append(sw.Node(tuple(map(float, at)), kind, g))
         return index[key]
-    link = next((g for g in rows if rows[g].link), None)
+    links = {g for g in rows if rows[g].link}            # (0.743: two, where the pipe to a tank leaves it: the first of them)
+    after = {p.to[0] for g in links if g in low for h in [nodes[g].ports[low[g]].to] if h and h[0] in nodes
+             for p in (nodes[h[0]].ports if nodes[h[0]].kind != "segment" else ()) if p.to and p.to[0] != g}
+    link = next((g for g in sorted(links) if g not in after), None)
     for g in rows:
-        if rows[g].upright or g not in low or g == link:
+        if rows[g].upright or g not in low or g in links:
             continue
         i, j = node(g, 1 - low[g]), node(g, low[g])
         if i != j:
@@ -499,4 +556,4 @@ def facts(doc, guid):
 
 
 def name_of(kind):
-    return t("appliance." + CHAMBER) if kind == CHAMBER else t("mep.rw.name." + kind)
+    return t("appliance." + kind) if kind in (CHAMBER, *mu.KINDS) else t("mep.rw.name." + kind)

@@ -18,7 +18,7 @@ import numpy as np
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from ..core.appliances import PUMP, TANK
+from ..core.appliances import GARDEN_TAP, PUMP, RAIN_TANK, TANK
 from ..core.mep import drawn as dw
 from ..core.mep import graph as gr
 from ..core.mep import states as st
@@ -26,7 +26,7 @@ from ..core.mep.pieces import COWL
 from ..i18n import decimal_sep, t
 from ..ifc.electrical import DATA
 from ..ifc.systems import SYSTEMS
-from . import drain_calc, drawings, mep, mep_gas, mep_rain, mep_sewer, mep_size, water_calc
+from . import drain_calc, drawings, mep, mep_gas, mep_rain, mep_reuse, mep_sewer, mep_size, water_calc
 from . import mep_center as mc
 from . import mep_electric as me
 from .graphic_rules import PALETTE
@@ -40,26 +40,27 @@ ROOF = "roof"                                   # the flat roof as a storey of i
 KINDS = (PLAN, SCHEME, ISO)                 # a detail view's parent: (kind, the network, "|" and the storey for a plan)
 COLD, HOT, DRAINS, VENTS, RAIN, OUTLETS, LIGHTS, CIRCUITS = "cold", "hot", "drains", "vents", "rain", "outlets", "lights", "circuits"
 GAS = "gas"                                 # (0.736) its pipes, taps, meters and what gives it: a plan, a scheme and an isometric, as the water
-PIPED = (COLD, HOT, DRAINS, VENTS, RAIN, GAS)
+REUSE = "reuse"                             # (0.743) the rainwater kept, from its tank to the garden's taps
+PIPED = (COLD, HOT, DRAINS, VENTS, RAIN, REUSE, GAS)
 WIRED = (OUTLETS, LIGHTS, CIRCUITS)
 TELECOM = "telecom"                         # (0.733) the telecommunications' star: plans only
 HVAC = "hvac"                               # (0.734) the air conditioning's units, extracts, ducts and refrigerant pipes: plans only
 SOLAR = "solar"                             # (0.735) the solar panels and collectors on the roofs, the inverter and the battery: plans only
 SETS = PIPED + WIRED + (TELECOM, HVAC, SOLAR)
-SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN, "gas": GAS}
+SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN, "reuse": REUSE, "gas": GAS}
 SCALE = 100
 STAMP = "AutoMEPDesenho"                    # the building's: how the networks are drawn (JSON)
 # (annexes II and XIII of DR 23/95: the lines and the stacks' letters; the colours are the program's)
 STYLES = {COLD: ("#0b63b0", ""), HOT: ("#c62828", "dashdot"), DRAINS: ("#7b3f00", ""), VENTS: ("#2e7d32", "dashed"),
-          RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", ""),
+          RAIN: ("#00838f", "dashdot"), REUSE: ("#8a4fbf", "dashed"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", ""),
           HVAC: ("#d35400", ""), SOLAR: ("#b7791f", ""), GAS: ("#8f7a00", "dashdotdot")}
-LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P", GAS: "G"}
+LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P", REUSE: "NP", GAS: "G"}
 SIGLAS = {"wc": "Br", "bath": "Ba", "bidet": "Bd", "shower": "Ch", "kitchen_sink": "Ll", "basin": "Lv", "hand_basin": "Lv",
-          "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq", "gas_hob": "Pg"}
+          "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq", "gas_hob": "Pg", GARDEN_TAP: "Tr"}
 BOXED = {"gas_water_heater": ("box", "E"), "water_heater": ("disc", "TE"), "heat_pump_water_heater": ("disc", "BC"),
          TANK: ("box", "RES"), PUMP: ("pump", ""), "gas_bottles": ("box", "GB"), "gas_box": ("box", "CG"), "gas_meter": ("disc", "CT"),
-         "roof_drain": ("disc", "R")}       # (0.741)
-LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS",
+         "roof_drain": ("disc", "R"), RAIN_TANK: ("box", "RAP")}       # (0.741, 0.743)
+LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS", REUSE: "AGUA_NAO_POTAVEL",
           "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO", SOLAR: "ENERGIA_SOLAR", GAS: "GAS"}
 WEIGHTS = (0.7, 1.0, 1.4)                   # thin, usual, thick
 SAME_LINE = 0.03                            # m: two upright pipes this near in plan are one over the other
@@ -210,6 +211,7 @@ class Read:
     valves: list = field(default_factory=list)          # (0.739) [Valve] of the water, and the stacks' cleanouts
     gutters: list = field(default_factory=list)         # [(id, a, b, storey)]
     dry: set = field(default_factory=set)               # {id} of the gutters with no downpipe
+    kept: dict = field(default_factory=dict)            # (0.743) {a tank of rainwater: (its four corners in plan, its name, its litres of use)}
     storeys: list = field(default_factory=list)         # [(guid, name, z)] from the lowest up — (ROOF, …) the last, if there is any on it
     roof: object = None                                 # the flat roof in plan (shapely)
 
@@ -250,6 +252,8 @@ def _read(doc):
     rows.update((g, {"qc": flow}) for g, flow in rain.pipes.items())
     rows.update((x.guid, {"qc": x.flow, "role": "link" if x.link else "collector", "slope": x.slope if x.laid else None}) for x in rain.out.rows)      # (0.742)
     elbows.update((x.guid, x.guid) for x in rain.out.rows if x.elbow)
+    rows.update((x.guid, {"qc": x.flow, "role": "buried", "fixtures": tuple(range(x.taps))}) for x in rain.reuse.rows)       # (0.743)
+    out.kept = {x.guid: ([tuple(map(float, q)) for q in mep_reuse.outline(x)], x.name, mep_reuse.litres_of(x)) for x in rain.reuse.tanks}
     for e in ifc.pipe_pieces():
         g = e.GlobalId
         p, which = ifc.piece_params(g), SET_OF.get(ifc.system_of(g))
@@ -266,7 +270,7 @@ def _read(doc):
         calc, start = next((follow[g] for g in one.members if g in follow), (None, None))
         net = Net(which, tuple(one.members), start, calc, next((states[g] for g in one.members if g in states), st.NONE),
                   calc.get("source") if calc else None)
-        net.state = gas.state if which == GAS else rain.state if which == RAIN else net.state
+        net.state = gas.state if which == GAS else rain.state if which in (RAIN, REUSE) else net.state
         net.said = calc is None or which not in (COLD, HOT) or bool(net.source) or which == COLD and mep_size.entry_said(doc, calc)
         out.nets.append(net)
         for g in one.members:
@@ -590,7 +594,7 @@ def _piped_plan(doc, which, storey, title):
         used.add("chamber")
     if which != VENTS:
         used |= _ends(reads, which, storey, pic)
-        used |= _things(reads, which, storey, pic)
+        used |= _things(reads, which, storey, pic, doc)
         used |= _valves(reads, which, storey, pic)          # (0.739)
     for p in sorted(pipes, key=lambda p: (-math.dist(p.a[:2], p.b[:2]), p.id)):
         words = pipe_words(p)
@@ -679,13 +683,19 @@ def end_words(net, reads):
     return t("mep.dr.end." + ("in" if net.said else "in_unsaid"))
 
 
-def _things(reads, which, storey, pic):
+def _things(reads, which, storey, pic, doc):
     """The letters of the appliances on a network, and the signs of what heats, keeps or lifts its water."""
     used, nets = set(), {k for k, net in enumerate(reads.nets) if net.set == which}
     for one in sorted(reads.things.values(), key=lambda x: x.id):
         if one.storey != storey or not nets & {k for k, _m in one.ports}:
             continue
-        if one.kind in BOXED and which in (COLD, HOT, GAS, RAIN):
+        if one.id in reads.kept:                                # (0.743: as large as it is)
+            corners, _name, litres = reads.kept[one.id]
+            pic.lines += [dw.Line([a, b], which, pen(doc, 25), dash="") for a, b in zip(corners, corners[1:] + corners[:1])]
+            pic.labels.append(dw.Label((BOXED[one.kind][1], "{} m³".format(_n(litres / 1000.0, 1))), which, one.at, size=dw.TAG, tag=True, must=True,
+                                       clear=0.5 * math.dist(corners[0], corners[2]), ring=corners))
+            used.add("thing_" + one.kind)
+        elif one.kind in BOXED and which in (COLD, HOT, GAS, RAIN, REUSE):
             sign, words = BOXED[one.kind]
             pic.marks.append(dw.Mark(sign, one.at, which, text=words))
             used.add("thing_" + one.kind)
@@ -834,7 +844,7 @@ def _thing_words(kind):
 def _piped_legend(doc, reads, which, used, plan=True):
     """The legend of what was drawn. plan: seen from above — a riser is a circle there, a line with its name elsewhere."""
     signs, out = letters(doc), []
-    middle = {COLD: 25, HOT: 25, DRAINS: 75, VENTS: 75, RAIN: 75, GAS: 22}
+    middle = {COLD: 25, HOT: 25, DRAINS: 75, VENTS: 75, RAIN: 75, REUSE: 25, GAS: 22}
     for key in PIPED:
         if key in used:
             out.append(dw.Legend(("line", key, pen(doc, middle[key]), None), t("mep.dr.line." + key + ("_way" if plan and key == DRAINS else ""))))

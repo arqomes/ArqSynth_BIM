@@ -15,9 +15,9 @@ from . import drawings, mep_size
 from . import mep_drawings as md
 from . import sheets as sh
 
-WHAT = {"all": (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, md.OUTLETS, md.LIGHTS, md.CIRCUITS, md.TELECOM, md.HVAC, md.SOLAR, md.GAS),
+WHAT = {"all": (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, md.REUSE, md.OUTLETS, md.LIGHTS, md.CIRCUITS, md.TELECOM, md.HVAC, md.SOLAR, md.GAS),
         "water": (md.COLD, md.HOT),
-        "drains": (md.DRAINS, md.VENTS, md.RAIN), "power": (md.OUTLETS, md.LIGHTS, md.CIRCUITS),
+        "drains": (md.DRAINS, md.VENTS, md.RAIN, md.REUSE), "power": (md.OUTLETS, md.LIGHTS, md.CIRCUITS),
         "telecom": (md.TELECOM,), "hvac": (md.HVAC,), "solar": (md.SOLAR,), "gas": (md.GAS,)}
 DRAWN = {"all": md.KINDS, "plans": (md.PLAN,), "diagrams": (md.SCHEME, md.ISO)}
 SCALES = (100, 200, 500)                    # the first of them that goes on a sheet, when none is asked for

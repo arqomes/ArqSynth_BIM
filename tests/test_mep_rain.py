@@ -107,7 +107,7 @@ class Hip(unittest.TestCase):
 
     def test_a_gutter_to_each_eave_and_pipes_at_the_corners(self):
         doc = self.doc
-        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [4, 2, 0, 0])
+        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [4, 2, 0, 0, 0, 0])
         self.assertEqual((self.first["count"]["pipes"], self.first["settled"], self.first["sized"], self.first["state"]), (2, True, True, "conceptual"))
         r = mr.report(doc)
         self.assertEqual((len(r.gutters), len(r.downs), r.faults, r.state), (4, 2, [], "pending"))
@@ -253,7 +253,7 @@ class Others(unittest.TestCase):
     def test_two_waters_two_runs(self):
         doc = house(form="gable")
         make(doc)
-        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [2, 2, 0, 0])
+        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [2, 2, 0, 0, 0, 0])
         self.assertEqual(faults(doc), [])
 
     def test_no_overhang(self):
@@ -273,7 +273,7 @@ class Others(unittest.TestCase):
     def test_a_flat_roof(self):
         doc = house(((0, 0), (12, 0), (12, 8), (0, 8)), form="flat", over=0.0)
         got = make(doc)
-        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [0, 0, got["count"]["drain"], 0])
+        self.assertEqual([len(things(doc, k)) for k in mr.KINDS], [0, 0, got["count"]["drain"], 0, 0, 0])
         self.assertGreater(got["count"]["drain"], 0)
         r = mr.report(doc)
         self.assertEqual((r.state, r.faults), ("pending", []))

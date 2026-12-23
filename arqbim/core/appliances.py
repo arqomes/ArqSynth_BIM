@@ -11,7 +11,7 @@ import numpy as np
 
 from . import cabinets as core_cab
 from . import kitchens
-from .mep import sewer, storage
+from .mep import pieces, reuse, sewer, storage
 
 WORKTOP_TOP = 0.90              # m: where a hob and a sink sit (the base units' worktop)
 
@@ -55,6 +55,11 @@ APPLIANCES = {
     "inspection_chamber": ("IfcDistributionChamberElement", "INSPECTIONCHAMBER", None, (0.80, 0.80, 0.80), 0.0, None, []),
     # (0.742) …and one on the rainwater's, which are no drains of the sewers: the same body, never the same chamber
     "rain_chamber": ("IfcDistributionChamberElement", "INSPECTIONCHAMBER", None, (0.80, 0.80, 0.80), 0.0, None, []),
+    # (0.743) the buried tank of the rainwater that is used again (core/mep/reuse.py), and a tap for a hose on an outer wall: neither has anything to do
+    # with the drinking water, so neither is of SUPPLY nor a fixture to be joined to the nearest pipe
+    "rain_tank": ("IfcTank", "STORAGE", None, (2.50, 1.80, 2.95), 0.0, None, reuse.ports()),
+    "garden_tap": ("IfcValve", "FAUCET", None, (0.14, pieces.TAP_OUT, 0.30), reuse.TAP_HIGH, None,
+                   [("reuse", (0.07, pieces.TAP_OFF, reuse.TAP_HIGH), "WATERSUPPLY", (0.0, 0.0, -1.0))]),
 }
 CHAMBER, RAIN_CHAMBER = CHAMBERS = ("inspection_chamber", "rain_chamber")
 CHAMBER_FIRST = {"side": 0.60, "deep": 0.70, "sealed": False}       # m inside, m from its cover to its floor
@@ -63,7 +68,8 @@ SUPPLY = ("water_tank", "water_pump")
 TANK, PUMP = SUPPLY
 TANK_FIRST = {"litres": 1000.0, "place": "inside", "cells": 1}
 PUMP_FIRST = {"units": 1, "maker": "", "model": "", "curve": "", "power": 0.0}
-OWN_DATA = SUPPLY + CHAMBERS             # the kinds that keep data of their own
+RAIN_TANK, GARDEN_TAP = REUSE = ("rain_tank", "garden_tap")         # (0.743) of the water that is not for drinking
+OWN_DATA = SUPPLY + CHAMBERS + (RAIN_TANK,)             # the kinds that keep data of their own
 UNITS = (1, 2)              # pumps in one: the second for when the first stops
 # (0.638) the hot water heaters: key -> (how it heats: "storage" — a tank, its capacity in litres — or "instant" — as
 # the water runs, its capacity in litres a minute heated 25 °C —, the capacities to choose among, the one it comes with)
@@ -91,6 +97,9 @@ def size(kind, data=None):
     if kind == TANK:
         s = tank_shape(data)
         return s.w, s.d, s.h
+    if kind == RAIN_TANK:
+        s = reuse.shape(data)
+        return s.w, s.d, s.dug
     if kind in CHAMBERS:
         data = dict(CHAMBER_FIRST, **(data or {}))
         w = sewer.outer(data["side"], data["deep"])
@@ -107,7 +116,8 @@ def cutout(kind):
 
 
 def ports(kind, data=None):
-    return storage.ports(tank_shape(data)) if kind == TANK else APPLIANCES[kind][6]
+    """[(port, (x, y, z), IfcDistributionSystemEnum)]; (0.743) with a fourth thing for one that does not look out of its back: the way it does."""
+    return storage.ports(tank_shape(data)) if kind == TANK else reuse.ports(data) if kind == RAIN_TANK else APPLIANCES[kind][6]
 
 
 def boxes(kind, data=None):
@@ -120,6 +130,8 @@ def boxes(kind, data=None):
     if kind in CHAMBERS:
         data = dict(CHAMBER_FIRST, **(data or {}))
         return sewer.boxes(data["side"], data["deep"])
+    if kind == RAIN_TANK:
+        return reuse.boxes(data)
     w, d, h = size(kind)
     z0 = elevation(kind)
     out = []

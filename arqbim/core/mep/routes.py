@@ -167,7 +167,7 @@ def _left(goal, along_x, along_y):
 
 
 def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_run=0.12, taken=(), tee_room=TEE_ROOM,
-        bend=BEND, start_shut=None, apart=APART, crossing=CROSSING, closed=()):
+        bend=BEND, start_shut=None, apart=APART, crossing=CROSSING, closed=(), whole=False):
     """The cheapest Way to `goal` (2,) — from `start` (2,), or from any good point of the runs `laid` ([Laid]) —, or None
     when there is none.
 
@@ -177,7 +177,7 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
     it is put in (a thick pipe: more). bend: what one costs, in metres of pipe. (0.731) start_shut: the direction (2,) it may not
     leave the start in, while it may leave the other way: what follows the start goes on there. (0.742) apart: how near another run, along it,
     is on top of it; crossing: what going through one of the runs `laid` costs (FORBIDDEN: never); closed: [((2,), (2,))] runs of the same
-    kind nothing leaves."""
+    kind nothing leaves. (0.743) whole: a way is looked for all round what the storey's lines go round, not only near what is to be joined."""
     angle = storey.angle
     shut = _turn([start_shut], angle)[0] if start_shut is not None else None
     g = _turn([goal], angle)[0]
@@ -198,6 +198,9 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         return Way([tuple(map(float, start))], None, 0.0)
     points = np.array([s[0] for s in starts] + [g])
     lo, hi = points.min(axis=0) - WINDOW, points.max(axis=0) + WINDOW
+    if whole and len(storey.lines):
+        good = _turn(storey.lines, angle)
+        lo, hi = np.minimum(lo, good.min(axis=0) - 1.0), np.maximum(hi, good.max(axis=0) + 1.0)
     rects = []
     for box in storey.boxes:
         c = _turn(box, angle)

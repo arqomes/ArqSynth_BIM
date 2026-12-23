@@ -9,6 +9,7 @@ import ifcopenshell.util.element
 import numpy as np
 
 from ..core import routing
+from ..core.appliances import RAIN_TANK
 from . import catalog
 from .services import COLLAR, GENTLE_DEG, LEAST_STRAIGHT, MIN_PIECE, SHORT, TIGHT, elbow, elbow_most, elbow_round, elbow_takes
 from .systems import SYSTEMS
@@ -19,9 +20,10 @@ CLEAR = 0.05                # m (0.199): between a branch and a column it goes r
 LEAN = 1.2                  # (0.737) fall over run of the piece a drain goes down by where it has no room to go straight down
 BESIDE = 0.08               # m (0.729): a water pipe nearer than this to an inlet leaves no room to come down and turn in to it
 SPECS = {"sewage": "tubo_100", "waste": "tubo_50", "rain": "tubo_100", "cold": "tubo_25", "hot": "tubo_25",
-         "gas": "gas_cobre_15"}                                            # (gas: 0.198, a gas hob's)
+         "gas": "gas_cobre_15",                                            # (gas: 0.198, a gas hob's)
+         "reuse": "agua_25"}                                               # (0.743: a garden tap's)
 NETWORKS = {"sewage": ("sewage", "waste"), "waste": ("waste", "sewage"), "rain": ("rain",), "cold": ("cold",),
-            "hot": ("hot",), "gas": ("gas",)}  # (the systems a branch of each may join, the first best)
+            "hot": ("hot",), "gas": ("gas",), "reuse": ("reuse",)}  # (the systems a branch of each may join, the first best)
 
 
 class BranchMixin:
@@ -85,8 +87,9 @@ class BranchMixin:
         pipe it was part of; drop: _branch_target's. Returns [(outlet's name, its system's key, the
         GlobalId of the pipe joined, or None: no network for it)]."""
         report = []
-        if self.is_supply(guid) or self.gas_params(guid) is not None:      # (0.730: the water goes through a tank or a pump, in and out:
-            return report                              #  it is no fixture to be hung on the nearest pipe)
+        if self.is_supply(guid) or self.gas_params(guid) is not None \
+                or self._params(self.by_guid(guid)).get("Aparelho") == RAIN_TANK:      # (0.730: the water goes through a tank or a pump, in and out:
+            return report                              #  it is no fixture to be hung on the nearest pipe; 0.743: nor is the rainwater's)
         storey = self.storey_of(guid)
         for port in list(self.ports(guid)):
             if self.connected(port) is not None or (port.PredefinedType or "") != "PIPE":

@@ -79,6 +79,28 @@ DRAIN = (CLEANOUT, COWL)                            # …on a drain
 SHUTS = (SHUTOFF, ROOM)                # …those that shut the water by hand
 
 
+TAP = "garden_tap"                                   # (0.743) a tap for a hose, on a wall: no piece on a pipe, but of the same parts
+TAP_OFF, TAP_OUT = 0.040, 0.115                     # m from the wall: the pipe that comes up to it, the middle of its spout
+
+
+def tap(d, up):
+    """(0.743) [Solid] of a garden tap, its frame an appliance's: X along the wall, Y out of it, Z up. d: the pipe that comes up to it, whose end is
+    `up` m over the ground: its plate on the wall, its body, the spout a hose goes on, the key that opens it — one that comes off — and, over it,
+    the sign that says the water is not for drinking."""
+    r, z = d / 2.0, up + 0.030
+    body = 0.55 * d + 0.004
+    at = (0.0, 0.0, z)
+    return [_rod(0.034, 0.0, 0.006, at, Y, "brass"), _rod(body, 0.006, TAP_OUT, at, Y, "brass"),
+            _push(_regular(6, body + 0.004), (0.0, TAP_OFF + 0.030, z), Y, 0.016, "brass"),
+            _turn([(0.0, 0.0), (r + 0.006, 0.0), (r + 0.006, 0.022), (body, 0.030), (0.0, 0.030)], (0.0, TAP_OFF, up), Z, "brass"),
+            _turn([(0.0, -0.062), (0.0095, -0.062), (0.0095, -0.040), (0.0135, -0.040), (0.0135, -0.026), (0.0110, -0.022), (0.0110, 0.0), (0.0, 0.0)],
+                  (0.0, TAP_OUT - 0.012, z), Z, "brass"),
+            _turn([(0.0, 0.0), (0.0110, 0.0), (0.0110, body + 0.016), (0.0050, body + 0.022), (0.0050, body + 0.038), (0.0, body + 0.038)], (0.0, 0.080, z), Z, "brass"),
+            _push([(-0.030, -0.006), (0.030, -0.006), (0.034, 0.0), (0.030, 0.006), (-0.030, 0.006), (-0.034, 0.0)], (0.0, 0.080, z + body + 0.034), Z, 0.008, "purple"),
+            _push([(-0.070, -0.045), (0.070, -0.045), (0.070, 0.045), (-0.070, 0.045)], (0.0, 0.0, up + 0.250), Y, 0.003, "purple"),
+            _push([(-0.062, -0.037), (0.062, -0.037), (0.062, 0.037), (-0.062, 0.037)], (0.0, 0.003, up + 0.250), Y, 0.001, "white")]
+
+
 def half(kind, d):
     """m: half of what a piece takes along the pipe; a cowl's: what it covers of the pipe's end."""
     if kind == CLEANOUT:
@@ -106,7 +128,7 @@ class Solid:
 
 
 X, Y, Z = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
-LOOKS = {"brass": "latao", "steel": "aco", "cold": "tinta_azul", "hot": "tinta_vermelha", "dark": "aco_preto", "plastic": "pvc", "white": "tinta_branca"}
+LOOKS = {"brass": "latao", "steel": "aco", "cold": "tinta_azul", "hot": "tinta_vermelha", "dark": "aco_preto", "plastic": "pvc", "white": "tinta_branca", "purple": "tinta_roxa"}
 
 
 def _turn(outline, at, way, look):

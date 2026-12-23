@@ -185,7 +185,7 @@ STATES = {
     "solar": ("doc.mep.solar.state", ("panels", "others"), {"faults": "panel"}, "estado_solar"),
     # (an appliance that burns gas is not a gas network yet: it is there once there are pipes, taps or a source)
     "gas": ("doc.mep.gas.state", ("lengths", "taps", "sources"), {"faults": "element"}, "estado_gas"),
-    "rain": ("doc.mep.rain.state", ("gutters", "downpipes"), {"faults": "element"}, "estado_pluviais")}         # (0.741)
+    "rain": ("doc.mep.rain.state", ("gutters", "downpipes", "reuse"), {"faults": "element"}, "estado_pluviais")}         # (0.741)
 # a unit whose drain is to be studied: true of nearly all, its own report says it; (0.741) an eave with no gutter, a long run: his to choose
 ONLY_SAID = ("dry", "bare", "far")
 

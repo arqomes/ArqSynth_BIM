@@ -70,7 +70,8 @@ class Graph(unittest.TestCase):
 
     def test_what_must_not_be_joined(self):
         for one, other, code in (("cold", "waste", "mixed_potable"), ("hot", "rain", "mixed_potable"),
-                                 ("cold", "hot", "mixed_cold_hot"), ("cold", "gas", "mixed"), ("rain", "waste", "mixed")):
+                                 ("cold", "hot", "mixed_cold_hot"), ("cold", "gas", "mixed"), ("rain", "waste", "mixed"),
+                                 ("cold", "reuse", "mixed_potable"), ("hot", "reuse", "mixed_potable"), ("gas", "reuse", "mixed")):
             net = Net().pipe("a", (0, 0, 1), (1, 0, 1), one).pipe("b", (1, 0, 1), (2, 0, 0.9), other).join("a", 1, "b", 0)
             found = net.check()[1]
             self.assertEqual([f.code for f in found if f.level == gr.ERROR and f.code.startswith("mixed")], [code],

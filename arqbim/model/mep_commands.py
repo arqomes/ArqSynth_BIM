@@ -27,7 +27,7 @@ _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   occupants={"type": "integer", "minimum": -1, "maximum": cx.OCCUPANTS_MOST, "default": 0},
                   pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0},
                   rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0},
-                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.SEWER.items(), *cx.RAIN_OUT.items())},
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.SEWER.items(), *cx.RAIN_OUT.items(), *cx.REUSE.items())},
                   **{key: {"type": "number", "minimum": cx.CLEAR, "maximum": most, "default": 0.0} for key, (_least, most) in cx.CLIMATE.items()},
                   **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in (*cx.ENERGY.items(), *cx.GAS.items())})
 
@@ -89,6 +89,11 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
         line("rain_side", t("mep.side." + found["rain_side"]))
     if found["rain_depth"]:
         line("rain_depth", "{} m".format(_n(found["rain_depth"], 2)))
+    for key in cx.REUSE:                                # (0.743)
+        if found[key]:
+            line(key, reuse_said(key, found[key]))
+        if key == "reuse_garden" and found[key]:
+            line("garden_kind", t("mep.garden_kind." + (found["garden_kind"] or "mixed")))
     line("marine", found["marine"] and t("mep.marine." + found["marine"]))
     for key, unit in (("summer_out", "°C"), ("humidity_out", "%"), ("winter_out", "°C")):       # (0.734: told when it was said)
         if found[key]:
@@ -115,6 +120,26 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
         from . import mep_options_commands as words
         line("layout", (words.profile_name(found["profile"]) + ": " if found["profile"] else "") + words.brief(recipe))
     return lines + _asks_lines(doc, found, asked)
+
+
+def reuse_said(key, value):
+    """(0.743) What was said of the rainwater to be kept, with its unit."""
+    if key == "reuse_litres":
+        return "{} m³".format(_n(value / 1000.0, 1))
+    return _n(value, 0) + {"reuse_days": "", "rain_year": " mm"}.get(key, " m²")
+
+
+def reuse_values(p):
+    """(0.743) {field: value to be kept} of what a command was given of the rainwater to be kept (context.REUSE), checked."""
+    out = {}
+    for key, (least, most) in cx.REUSE.items():
+        if p.get(key):
+            if 0 <= p[key] < least:
+                if key == "reuse_litres":
+                    raise CommandError("invalid_params", t("mep.err.reuse_litres", least=_n(least / 1000.0, 0), most=_n(most / 1000.0, 0)))
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=reuse_said(key, least), most=reuse_said(key, most)))
+            out[key] = max(0.0, float(p[key]))
+    return out
 
 
 def _missing(doc, found, asked=("water", "sewer", "power")):
@@ -150,7 +175,9 @@ def _configure(doc, p, context):
     how far (m) from the wall the drains' last chamber is; sewer_depth: how deep (m, under the ground floor) the network they go to
     is there; terrace: whether people go on the flat roof. (0.742) rain_to: what takes the rainwater — "public" (the public rain network), "street"
     (the street's gutter), "ground" (it stays in the lot), "existing" (a network already there); rain_side: the side it leaves by; rain_depth:
-    how deep (m, under the ground floor) what takes it is. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
+    how deep (m, under the ground floor) what takes it is. (0.743) reuse_garden, reuse_paving: m² of garden to water and of paving to wash with the
+    rainwater kept in a buried tank; garden_kind: "mixed" | "lawn"; reuse_days: how many days with no rain it is to last; rain_year: mm of rain in a
+    year; reuse_litres: the tank's litres of use, instead of what those ask for. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
     humidity_out: the humidity (%) with the summer's; shades: "open" | "shut", the windows' protections when the sun is on them. (0.735) power_year: the
     electricity the building uses in a year (kWh); sun_year: the sun its place gets in a year on the flat (kWh/m²); grid: whether the network
     takes what is left over. (0.736) gas: how it gets here; gas_kind; gas_pressure (mbar, after the regulator); gas_side. "" leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
@@ -171,6 +198,7 @@ def _configure(doc, p, context):
                 raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least, 2 if least < 0.1 else 1) + " m",
                                                        most=_n(most) + " m"))
             values[key] = max(0.0, float(p[key]))
+    values.update(reuse_values(p))
     for key, (least, most) in (*cx.ENERGY.items(), *cx.GAS.items()):
         if p.get(key):
             if 0 <= p[key] < least:

@@ -14,7 +14,7 @@ import numpy as np
 
 import ifcopenshell.util.element as ue
 
-from ..core.appliances import HEATERS, POWERS as APPLIANCE_POWERS, PUMP, SUPPLY
+from ..core.appliances import HEATERS, POWERS as APPLIANCE_POWERS, PUMP, RAIN_TANK, REUSE, SUPPLY
 from ..core.mep import context as cx
 from ..core.mep import crossings as cr
 from ..core.mep import graph as gr
@@ -181,12 +181,15 @@ def graph(doc):
             places[port.id()] = (o.id, k)
     for guid, ports in held.items():
         node = out.nodes[guid]
-        heats = node.kind == "equipment" and (_fixture_kind(ifc, guid) or "") in HEATERS
+        what = (_fixture_kind(ifc, guid) or "") if node.kind == "equipment" else ""
+        heats = what in HEATERS
         for port in ports:
             at = tuple(float(x) for x in ifc._placement_si(port)[:3, 3])
             other = ifc.connected(port)
             system = _port_system(ifc, port) if node.kind == "equipment" else node.system
             flow = {"SOURCE": "out", "SINK": "in"}.get(getattr(port, "FlowDirection", None) or "", "")
+            if what == RAIN_TANK and flow == "in":          # (0.743: the water it has no room for goes on)
+                flow = "fill"
             node.ports.append(gr.Port(                  # (what heats the water gives the hot, as in water_calc._gather)
                 at, system, "out" if heats and system == "hot" else flow if node.kind == "equipment" else "",
                 places.get(other.id()) if other is not None else None, _port_what(port)))
@@ -215,6 +218,8 @@ def _equipment(doc, o, e, read):
     if params.get("Ponto") in electrical.FIRE:
         return None
     kind, power, electric = _fixture_kind(ifc, o.id) or "", 0.0, False
+    if kind in REUSE:                                   # (0.743: the rainwater's, told with it: model/mep_reuse.py)
+        return None
     if cls == "IfcSanitaryTerminal":
         kind = kind or SANITARY.get(getattr(e, "PredefinedType", None) or "", "")
         group = "sanitary"

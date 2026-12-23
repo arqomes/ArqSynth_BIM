@@ -917,3 +917,21 @@ Os valores com artigo foram lidos no DR 23/95 (<https://files.dre.pt/1s/1995/08/
 | Colectores lado a lado | entre eixos | 30 cm | corrente |
 | Tubo de queda por cima de uma sapata | desvio · altura da curva · folga à sapata | 15 a 60 cm · 20 cm acima do chão · 5 cm | corrente |
 | Tubo de queda dentro do chão | antes da redução | 6 cm | programa |
+
+## 35. AutoMEP — água da chuva guardada (`arqbim/core/mep/reuse.py`, `reuse_lay.py`, `arqbim/model/mep_reuse.py`)
+
+ADAPTIS-01: <https://www.adaptis.uc.pt/uploads/article_document/file/11/ESPEC__T_CNICA_ADAPTIS-01.pdf>. Falta confirmar o que se aplica em Cabo Verde, onde a chuva cai em poucos meses.
+
+| Valor | Para quê | Agora | Fonte |
+|---|---|---|---|
+| Rega | jardim · relvado | 3 · 6 l/m² por dia de verão | ADAPTIS-01 (1,5 a 5 · 5 a 7): o meio é do programa |
+| Lavagem de pavimentos | cada vez · de quanto em quanto | 5 l/m² · 7 dias | ADAPTIS-01 · programa |
+| Dias sem chuva | se ninguém disser · aviso | 30 · mais de 90 | ADAPTIS-01 |
+| O que a cobertura dá | escoamento · filtro | 0,8 · 0,9 | ADAPTIS-01 |
+| Volume total | sobre o útil | 1,2 | ADAPTIS-01 |
+| Volume | mínimo · máximo · dois compartimentos | 1 · 100 · a partir de 20 m³ | programa |
+| Torneira | caudal · pressão · altura | 0,45 l/s · 150 kPa · 0,60 m | DR 23/95, anexo IV e art. 87.º · programa |
+| Mangueira | alcance | 20 m | programa |
+| Reservatório | à casa · ao limite do lote · ao que está enterrado | 1,50 · 0,50 · 0,30 m | corrente |
+| Tubos das torneiras | profundidade · sob a água potável | 0,30 m · 10 cm livres | corrente |
+| Rendimento da bomba | para a ordem da potência | 0,40 | programa |
