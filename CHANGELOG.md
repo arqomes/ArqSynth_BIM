@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.737.0 — 2026-12-23
+## 0.738.0 — 2026-12-23
 
 - **AutoCoordination, primeiro passo: «O que está desatualizado».** Uma automação nova junta numa só lista o que já não
   corresponde ao modelo: acabamentos, mobiliário, estrutura, instalações, cotas, pormenores, memórias e caderno de
@@ -19,6 +19,19 @@
   compartimento.
 - **Corrigido:** num projeto com um desenho livre em 3D, a lista de pormenores e as memórias davam erro.
 - **Mapas visuais mais rápidos:** o contorno de uma peça que não mudou já não é calculado outra vez.
+
+## 0.737.0 — 2026-12-23
+
+- **Os esgotos já não fazem curvas de 90°.** Onde o tubo vira a direito passa a haver **duas curvas de 45° com um troço direito entre elas**: nos ramais das louças, no pé das
+  prumadas e nas mudanças de direção dos coletores. O mesmo ao desenhar à mão um tubo de esgoto ou de águas pluviais. A água, o gás e as condutas ficam como estavam.
+- **Junto a uma sanita encostada à prumada**, o ramal segue primeiro ao longo da parede e só depois entra a 45°, sempre com 2 % de pendente.
+- **Onde há pouco espaço**, a curva dupla fica mais apertada. Se nem assim couber, fica uma curva só, e o estado da rede diz quantas são.
+- **Ao contornar uma sapata ou um pilar**, o tubo afasta-se mais, porque a curva dupla corta o canto.
+- **O pé das prumadas desce 10 cm** (de 50 para 60 cm abaixo do piso mais baixo), para o ramal do duche caber por cima da curva.
+- **Numa rede de uma versão anterior**, «Gerar águas e esgotos» ou «Atualizar instalações» troca as curvas dos esgotos e deixa a água como estava. Uma rede trancada não muda.
+- As curvas dos tubos deixaram de mostrar riscos em 3D: só se vê o contorno das duas pontas.
+- **Desenhos das redes:** a caixa de saída dos esgotos escreve-se «CS» (e a do ramal de ligação «CRL»), com o nome por extenso na legenda; antes, o nome tapava os tubos do
+  esquema. A linha de chamada de uma etiqueta já não passa por cima do nome nem ao longo de um tubo.
 
 ## 0.736.0 — 2026-12-23
 

@@ -30,6 +30,7 @@ from ..core.mep import sewer as sw
 from ..i18n import lang, t
 from ..ifc import branches, catalog
 from ..ifc.sanitary import fixture_frame
+from ..ifc.services import elbow_round
 from . import autostructure as au
 from . import mep
 from .drain_calc import LINK
@@ -413,7 +414,8 @@ def shell(doc, out, building):
 
 def _ground(doc, storey, footprint, angle, low):
     """What a buried pipe finds, `low` its height: out of the building by a short way, straight, then round it."""
-    boxes = [np.asarray(c) for c in doc.ifc._branch_obstacles(low - 1.0, low + 0.06, 0.12)]
+    round_it = elbow_round(max(catalog.BY_KEY[STACK].profile[:2]), 0.05)        # (0.737: an elbow cuts the corner it turns)
+    boxes = [np.asarray(c) for c in doc.ifc._branch_obstacles(low - 1.0, low + 0.06, round_it)]
     for o in doc.objects.values():                      # (0.731: a tank under the ground, a lift's pit)
         if getattr(o, "is_bim", False) and o.ifc_class in ("IfcTank", "IfcTransportElement") and o.mesh.bounds() is not None:
             lo, hi = o.mesh.bounds()
@@ -852,9 +854,9 @@ class _Maker:
             low = [v for v in levels if v.z <= max(a[2], b[2]) + 1e-6] or levels[:1]
             under = max(a[2], b[2]) < levels[run.storey].z - UNDER_ITS
             guids.append(self.pipe(spec, a, b, low[-1].key if under else storey, run.system))
-        for first, second in zip(guids, guids[1:]):
-            self.system(self.ifc.join_segments(first, second, self.language), run.system)
         self.groups[index] = set(guids)
+        for first, second in zip(guids, guids[1:]):
+            self.join_ends(first, second, run.system)
         return guids[0]
 
     def end_pipe(self, group, a, b, last=True):
@@ -886,8 +888,16 @@ class _Maker:
         return len(ports) == 2 and self.ifc.connected(ports[end]) is None
 
     def join_ends(self, first, second, system):
-        """`second` going on from the end of `first`."""
-        self.system(self.ifc.join_segments(first, second, self.language), system)
+        """`second` going on from the end of `first`: what was put between them. (0.737: an elbow's piece is of the pipe
+        that goes on.)"""
+        made = self.ifc.join_run(first, second, self.language)
+        for g in made:
+            self.system(g, system)
+        pipes = {g for g in made if self.ifc.by_guid(g).is_a("IfcPipeSegment")}
+        for group in self.groups.values():
+            if second in group:
+                group |= pipes
+        return made
 
     def drains(self):
         """The stacks and the collectors — but those that are there already —, each joined to what it comes from and

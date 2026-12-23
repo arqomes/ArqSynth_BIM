@@ -1,4 +1,4 @@
-"""0.737 — AutoCoordination (docs/ARQSYNTH_AUTOCOORDINATION.md, step 1): one list of what no longer goes with the model, and
+"""0.738 — AutoCoordination (docs/ARQSYNTH_AUTOCOORDINATION.md, step 1): one list of what no longer goes with the model, and
 «Atualizar o que é seguro». Each module is asked by its own check; one with nothing in the project is not there; one that
 cannot be read is said so, never «em dia». What is brought up to date is one undo step, run twice it does nothing, and the
 furniture, the structure, the networks, what is locked, approved or issued stay as they are."""

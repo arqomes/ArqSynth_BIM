@@ -48,8 +48,9 @@ def inner_diameter(outer):
 def networks(doc):
     """[{"system" ("sewage" with a sewage pipe in it, else "waste"), "pipes": {guid: {...}}, "fixtures": {guid: its
     discharge l/min}, "outlet": (pipe guid, its free end's height) or None, "why": "" | "no_outlet" | "ring",
-    "order": the members from the outlet upstream, "parent": {member: the one downstream of it}}] — every waste water
-    network of the model."""
+    "order": the members from the outlet upstream, "parent": {member: the one downstream of it}, "elbows": {the short
+    straight piece of an elbow (0.737: ifc/services.join_run): the pipe its water goes on to}, "wide": {it: m}}] — every waste water
+    network of the model. An elbow's piece is no pipe laid to a fall nor a stack: it is part of the turn, as its bends."""
     ifc = doc.ifc
     kept = _KEPT.get(doc)
     if kept is not Kept.MISS:
@@ -93,7 +94,10 @@ def _network(doc, members):
                 links[g].append((owner.GlobalId, "fixture", at))
     segments = {g for g in members if ifc.by_guid(g).is_a("IfcPipeSegment")}
     system = "sewage" if any(ifc.system_of(g) == "sewage" for g in segments) else "waste"
-    net = {"system": system, "pipes": {}, "fixtures": {}, "outlet": None, "why": "", "order": [], "parent": {}}
+    elbows = [g for g in members if g in segments and ifc.is_elbow(g)]
+    segments -= set(elbows)
+    net = {"system": system, "pipes": {}, "fixtures": {}, "outlet": None, "why": "", "order": [], "parent": {},
+           "elbows": {}, "wide": {}}
     ends = [(at[2], ifc.by_guid(g).id(), g) for g in segments for _o, what, at in links[g] if what == "free"]
     if not ends:
         net["why"] = "no_outlet"
@@ -211,6 +215,12 @@ def _network(doc, members):
         row["capacity"] = capacity(row, row["inner"])
         row["status"] = _status(row)
         net["pipes"][g] = row                           # (from the outlet upstream)
+    for g in elbows:
+        below = parent.get(g)
+        while below is not None and below not in rows:
+            below = parent.get(below)
+        net["elbows"][g] = below
+        net["wide"][g] = _outer(ifc, ifc.by_guid(g), outers)
     return net
 
 
@@ -343,6 +353,12 @@ def sizes(net, specs, keep=()):
             spec = next((s for outer, s in specs if abs(outer - chosen[below]) < 1e-6), None)
             if spec is not None:
                 out[g] = spec
+    for g, below in (net.get("elbows") or {}).items():  # (0.737: as the pipe its water goes on to)
+        if g in keep or below not in chosen or abs((net["wide"].get(g) or 0.0) - chosen[below]) < 1e-6:
+            continue
+        spec = next((s for outer, s in specs if abs(outer - chosen[below]) < 1e-6), None)
+        if spec is not None:
+            out[g] = spec
     return out
 
 

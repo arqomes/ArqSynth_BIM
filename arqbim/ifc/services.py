@@ -9,7 +9,10 @@ connected port to port, with no fitting.
 0.137: a branch that ends on (or starts from) the middle of another — a pipe, a stack — splits it there and a
 tee (JUNCTION) is put in: a short piece of the main, in line with it, and a stub along the branch, three ports.
 Two segments in line of different sizes get a reducer (TRANSITION) between them: a cone (an
-IfcExtrudedAreaSolidTapered) for pipes, a faceted solid for ducts."""
+IfcExtrudedAreaSolidTapered) for pipes, a faceted solid for ducts.
+
+0.737: a drain does not turn by a bend of 90°. It turns by two bends of 45° (each half of its turn) with a short straight
+piece between them — an elbow (join_run): what goes down it is not stopped, and a rod goes through."""
 
 import math
 
@@ -20,6 +23,7 @@ import ifcopenshell.api.system  # noqa: F401
 import ifcopenshell.util.element
 
 from ..core import classify
+from .systems import SYSTEMS
 
 FITTING = {"pipe": ("IfcPipeFitting", "IfcPipeFittingType", "Qto_PipeFittingBaseQuantities", "PIPE"),
            "duct": ("IfcDuctFitting", "IfcDuctFittingType", "Qto_DuctFittingBaseQuantities", "DUCT"),
@@ -45,11 +49,51 @@ COLLAR = 0.025              # m (0.137): a tee's main piece runs this far past t
 MIN_PIECE = 0.05            # m: the shortest piece of pipe left beside a fitting
 MIN_BRANCH_DEG = 15.0       # a branch nearer the main's line than this: no tee
 LABELLED = 0.5              # m (0.635): a pipe this long in plan, or longer, has its diameter written beside it
+# (0.737) the elbow a drain turns by
+ELBOW = "CurvaDupla"        # the mark of the straight piece between its two bends (ArqSynth_Parametros)
+GENTLE_DEG = 60.0           # a drain that turns more than this turns by an elbow: two bends, half of it each
+STRAIGHT = 1.5              # the piece's length, in diameters (TO CONFIRM); each bend's radius is one
+TIGHT = 0.52                # …with no room for that: a radius no less than this many diameters
+LEAST_STRAIGHT = 0.02       # m: …a piece no shorter than this
+SHORT = 0.02                # m: …and no less than this left of the pipes beside it
 
 
 def _unit(v):
     v = np.asarray(v, dtype=float)
     return v / np.linalg.norm(v)
+
+
+def elbow_takes(size, turn=math.pi / 2, radius=None, piece=None):
+    """(0.737) m: how much an elbow takes of each pipe it joins, from the corner where their axes meet. size: the pipes'
+    diameter, turn: radians; radius, piece: its bends' and the straight piece's length (None: as they are to be)."""
+    half = turn / 2
+    radius, piece = size if radius is None else radius, STRAIGHT * size if piece is None else piece
+    return piece / (2 * math.cos(half)) + radius * math.tan(half / 2) * (1 + 1 / math.cos(half))
+
+
+def elbow_round(size, clear):
+    """(0.737) m: how far from an obstacle's sides the axis of a drain that turns round its corner goes, for its elbow — which
+    cuts that corner — to stay `clear` of it."""
+    return (elbow_takes(size) / math.sqrt(2) + size / 2 + clear) / math.sqrt(2)
+
+
+def elbow_most(size, away):
+    """(0.737) m: the most an elbow may take of each pipe where the corner it cuts goes round an obstacle whose sides are `away`
+    from the pipes' axes: 1 cm clear of it."""
+    return (away * math.sqrt(2) - size / 2 - 0.01) * math.sqrt(2)
+
+
+def elbow(size, turn, room, tight):
+    """(0.737) (the radius of an elbow's two bends, the straight piece between them, what it takes of each pipe) for pipes
+    of diameter `size` (m) that turn `turn` (radians), or None. room: m of each pipe it may take; when it does not go in as
+    it should, it is made smaller, to go in `tight`."""
+    radius, piece = size, STRAIGHT * size
+    if elbow_takes(size, turn) > room:
+        radius = size * min(max(tight / elbow_takes(size, turn), TIGHT), 1.0)
+        piece = min((tight - elbow_takes(size, turn, radius, 0.0)) * 2 * math.cos(turn / 2), STRAIGHT * size)
+        if piece < LEAST_STRAIGHT:
+            return None
+    return radius, piece, elbow_takes(size, turn, radius, piece)
 
 
 class ServicesMixin:
@@ -196,47 +240,204 @@ class ServicesMixin:
         # the segments stop where the bend starts / ends (nothing is connected there yet: nothing else moves;
         # 0.138: a piece may be shorter than an edit may leave — a short riser's)
         self._set_length(first, len1 - cut)
-        m2 = self._placement_si(e2)
-        m2[:3, 3] += d2 * cut
-        self._place(e2, m2)
-        self._set_length(second, len2 - cut)
-        # the bend: the section swept round its centre, from the end of `first`, in its frame (X across, Y "up"
-        # of its section, Z along it): the centre is toward where `second` goes, square to `first`
-        cls, _type_class, qto, _port = FITTING[kind]
-        f, u = self.file, 1.0 / s
-        x1 = self._across(first)
-        y1 = np.cross(d1, x1)
-        toward = _unit(d2 - float(np.dot(d2, d1)) * d1)
-        nx, ny = float(np.dot(toward, x1)), float(np.dot(toward, y1))     # (level, turning left: (1, 0))
-        solid = f.createIfcRevolvedAreaSolid(
-            profile, f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)), None, None),
-            f.createIfcAxis1Placement(f.createIfcCartesianPoint((nx * radius * u, ny * radius * u, 0.0)),
-                                      f.createIfcDirection((-ny, nx, 0.0))),
-            theta)
-        name = "{} {}".format(_BEND_NAME[0 if lang == "pt" else 1], len(f.by_type(cls)) + 1)
-        bend = api.root.create_entity(f, ifc_class=cls, name=name, predefined_type="BEND")
-        api.type.assign_type(f, related_objects=[bend], relating_type=self._fitting_type(e1, kind, lang))
-        body = f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [solid])
-        api.geometry.assign_representation(f, product=bend, representation=body)
-        start = corner - d1 * cut
-        self._place(bend, self._port_frame(start, d1, x1))
-        api.spatial.assign_container(f, products=[bend], relating_structure=self.storey(self.storey_of(first)))
-        area = math.pi * (size / 2) ** 2 if profile.is_a("IfcCircleProfileDef") else profile.XDim * s * profile.YDim * s
-        if qto:                                    # (a conduit's bend: none, 0.146)
-            self._set_qto(bend, qto, {"Length": radius * theta * u, "GrossCrossSectionArea": area})
-        self._mark(bend, "fitting")
-        # its ports, at its two ends, connected to the segments'
-        ends = ((start, d1, "SINK"), (corner + d2 * cut, d2, "SOURCE"))
-        bend_ports = []
-        for k, (at, d, flow) in enumerate(ends, 1):
-            port = api.system.add_port(f, element=bend)
-            port.Name, port.FlowDirection, port.PredefinedType = str(k), flow, FITTING[kind][3]
-            self._place(port, self._port_frame(at, d, x1))
-            bend_ports.append(port)
+        self._lie(second, corner + d2 * cut, end2)
+        bend, bend_ports = self._add_bend(first, kind, lang, corner - d1 * cut, d1, d2, radius, self._across(first))
         if len(ports1) == 2 and len(ports2) == 2:
             self._connect(ports1[1], bend_ports[0])
             self._connect(bend_ports[1], ports2[0])
         return bend.GlobalId
+
+    def _lie(self, guid, start, end):
+        """A segment from start to end, both on its own line, the way it was."""
+        element = self.by_guid(guid)
+        matrix = self._placement_si(element)
+        matrix[:3, 3] = start
+        self._place(element, matrix)
+        self._set_length(guid, float(np.linalg.norm(np.asarray(end, float) - np.asarray(start, float))))
+
+    def _add_bend(self, model, kind, lang, start, d1, d2, radius, x1):
+        """A bend of `model`'s type, section and storey, from `start` going d1 to where it goes d2, its centre line's
+        radius `radius`; x1: its section's X, across d1. (it, its two ports)."""
+        f, (cls, _type_class, _qto, port_type) = self.file, FITTING[kind]
+        name = "{} {}".format(_BEND_NAME[0 if lang == "pt" else 1], len(f.by_type(cls)) + 1)
+        bend = api.root.create_entity(f, ifc_class=cls, name=name, predefined_type="BEND")
+        e = self.by_guid(model)
+        api.type.assign_type(f, related_objects=[bend], relating_type=self._fitting_type(e, kind, lang))
+        solid = f.createIfcRevolvedAreaSolid(
+            self._profile(e), f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)), None, None), None, None)
+        body = f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [solid])
+        api.geometry.assign_representation(f, product=bend, representation=body)
+        self._place(bend, self._port_frame(start, d1, x1))
+        api.spatial.assign_container(f, products=[bend], relating_structure=self.storey(self.storey_of(model)))
+        self._mark(bend, "fitting")
+        ports = []
+        for k, flow in enumerate(("SINK", "SOURCE"), 1):
+            port = api.system.add_port(f, element=bend)
+            port.Name, port.FlowDirection, port.PredefinedType = str(k), flow, port_type
+            ports.append(port)
+        self._shape_bend(bend, solid, kind, ports, start, d1, d2, radius, x1)
+        return bend, ports
+
+    def _shape_bend(self, bend, solid, kind, ports, start, d1, d2, radius, x1):
+        """A bend's body, place, ports and quantities: the section swept round its centre, from `start`, in its frame (X
+        across, Y "up" of its section, Z along it): the centre is toward where it goes, square to where it comes from."""
+        f, s, qto = self.file, self.unit_scale, FITTING[kind][2]
+        u, profile = 1.0 / s, solid.SweptArea
+        cos = float(np.dot(d2, d1))
+        theta = math.acos(min(max(cos, -1.0), 1.0))
+        y1 = np.cross(d1, x1)
+        toward = _unit(d2 - cos * d1)
+        nx, ny = float(np.dot(toward, x1)), float(np.dot(toward, y1))     # (level, turning left: (1, 0))
+        solid.Axis = f.createIfcAxis1Placement(f.createIfcCartesianPoint((nx * radius * u, ny * radius * u, 0.0)),
+                                               f.createIfcDirection((-ny, nx, 0.0)))
+        solid.Angle = theta
+        self._place(bend, self._port_frame(start, d1, x1))
+        area = math.pi * (profile.Radius * s) ** 2 if profile.is_a("IfcCircleProfileDef") else profile.XDim * s * profile.YDim * s
+        if qto:                                    # (a conduit's bend: none, 0.146)
+            self._set_qto(bend, qto, {"Length": radius * theta * u, "GrossCrossSectionArea": area})
+        cut = radius * math.tan(theta / 2)
+        for port, at, d in zip(ports, (start, start + d1 * cut + d2 * cut), (d1, d2)):
+            self._place(port, self._port_frame(at, d, x1))
+
+    # ------------------------------------------------------------ (0.737) the elbows of the drains
+
+    def is_drain(self, guid):
+        """Whether a pipe is in a system that falls: sewage, waste water, rainwater."""
+        key = self.system_of(guid)
+        return key is not None and SYSTEMS[key][4]
+
+    def join_run(self, first, second, lang="pt", drain=None, most=None):
+        """(0.737) `second` goes on from where `first` ends, as join_segments has it — but a drain that turns more than
+        GENTLE_DEG turns by an elbow: a bend of half the turn, a short straight piece, another bend. drain: whether they are
+        drains (None: as their systems say); most: the most the elbow may take of each, when there is something to keep off.
+        With no room for an elbow, one bend, as any other pipe. Returns the GlobalIds
+        of what was put between the two, the way they go; an elbow is in the system of `first`, if it has one."""
+        if drain is None:
+            drain = self.is_drain(first) or self.is_drain(second)
+        made = self._add_elbow(first, second, lang, most) if drain else []
+        if not made:
+            made = [g for g in (self.join_segments(first, second, lang),) if g]
+        return made
+
+    def _add_elbow(self, first, second, lang, most=None):
+        if self.kind_of(first) != "pipe" or self.kind_of(second) != "pipe":
+            return []
+        e1, e2 = self.by_guid(first), self.by_guid(second)
+        ports1, ports2 = self.ports(first), self.ports(second)
+        if len(ports1) != 2 or len(ports2) != 2 or not self._profile(e1).is_a("IfcCircleProfileDef") \
+                or ifcopenshell.util.element.get_type(e1) != ifcopenshell.util.element.get_type(e2):
+            return []
+        s1, end1, _z = self.segment_params(first)
+        s2, end2, _z = self.segment_params(second)
+        d1, d2 = _unit(end1 - s1), _unit(end2 - s2)
+        turn = math.acos(float(np.clip(np.dot(d1, d2), -1.0, 1.0)))
+        if not GENTLE_DEG < math.degrees(turn) <= MAX_TURN_DEG:
+            return []
+        rooms = []                                  # (an end that is still free will be joined too: half is left for that)
+        for far, length in ((ports1[0], float(np.linalg.norm(end1 - s1))), (ports2[1], float(np.linalg.norm(end2 - s2)))):
+            share = 1.0 if self.connected(far) is not None else 2.0
+            rooms.append(((length - MIN_PIECE) / share, (length - SHORT) / share))
+        if most is not None:
+            rooms.append((most, most))
+        found = elbow(max(self._size(e1)), turn, min(r[0] for r in rooms), min(r[1] for r in rooms))
+        if found is None:
+            return []
+        radius, _long, takes = found
+        way = _unit(d1 + d2)
+        cut = radius * math.tan(turn / 4)           # (of each bend, on either side of where its two axes meet)
+        a, b = end1 - d1 * (takes - cut), end1 + d2 * (takes - cut)
+        x1 = self._across(first)
+        piece = self._segment_like(first, a + way * cut, b - way * cut, lang)
+        self._set_params(piece, {ELBOW: "1"})
+        self._set_length(first, float(np.linalg.norm(end1 - s1)) - takes)
+        self._lie(second, end1 + d2 * takes, end2)
+        one, (p1, p2) = self._add_bend(first, "pipe", lang, end1 - d1 * takes, d1, way, radius, x1)
+        other, (q1, q2) = self._add_bend(first, "pipe", lang, b - way * cut, way, d2, radius, self._across(piece.GlobalId))
+        middle = self.ports(piece.GlobalId)
+        for start, end in ((ports1[1], p1), (p2, middle[0]), (middle[1], q1), (q2, ports2[0])):
+            self._connect(start, end)
+        made = [one.GlobalId, piece.GlobalId, other.GlobalId]
+        system = self.system_of(first)
+        if system is not None:
+            self.set_system(made, system, lang)
+        return made
+
+    def is_elbow(self, guid):
+        """(0.737) Whether a pipe is the straight piece of an elbow: marked so, and with a bend at each end still."""
+        e = self.by_guid(guid)
+        if e is None or not e.is_a("IfcPipeSegment") or not self._params(e).get(ELBOW):
+            return False
+        return self._beside_elbow(guid) is not None
+
+    def _beside_elbow(self, piece):
+        """[(its bend, the pipe beyond it or None, whether that pipe's end is there — False: its start)] of an elbow's
+        piece, its first end's first; None: a bend is missing."""
+        out = []
+        for port in self.ports(piece):
+            other = self.connected(port)
+            bend = self.owner_of(other) if other is not None else None
+            if bend is None or not bend.is_a("IfcPipeFitting") or len(self.ports(bend.GlobalId)) != 2:
+                return None
+            on = next(p for p in self.ports(bend.GlobalId) if p != other)
+            joined = self.connected(on)
+            pipe = self.owner_of(joined) if joined is not None else None
+            if pipe is None or not pipe.is_a("IfcPipeSegment"):
+                out.append((bend.GlobalId, None, False))
+                continue
+            ends = self.ports(pipe.GlobalId)
+            out.append((bend.GlobalId, pipe.GlobalId, len(ends) == 2 and ends[1] == joined))
+        return out if len(out) == 2 else None
+
+    def elbows_by(self, guids):
+        """{the straight piece of an elbow: (the pipe before it, the pipe after it)} of the elbows these pipes are joined to."""
+        out = {}
+        for g in guids:
+            for bend in self.fittings_of([g]):
+                for port in self.ports(bend):
+                    other = self.connected(port)
+                    owner = self.owner_of(other) if other is not None else None
+                    if owner is not None and owner.GlobalId != g and owner.GlobalId not in out and self.is_elbow(owner.GlobalId):
+                        out[owner.GlobalId] = tuple(pipe for _bend, pipe, _end in self._beside_elbow(owner.GlobalId))
+        return out
+
+    def _refit_elbow(self, piece, touched):
+        """An elbow whose bends are too tight for the pipes there are now made again for them, in the same corner: the pipes
+        beside it stop where it starts and ends. False when they have no room."""
+        beside = self._beside_elbow(piece)
+        if beside is None or any(pipe is None for _bend, pipe, _end in beside):
+            return False
+        ways, far = [], []
+        for (_bend, pipe, at_end), before in zip(beside, (True, False)):
+            start, end, _z = self.segment_params(pipe)
+            way = _unit(end - start)
+            ways.append((start, way if at_end == before else -way))
+            far.append(start if at_end else end)
+        (p, d1), (q, d2) = ways
+        dot = float(np.dot(d1, d2))
+        turn = math.acos(min(max(dot, -1.0), 1.0))
+        if not IN_LINE_DEG < math.degrees(turn) <= MAX_TURN_DEG:
+            return False
+        w = q - p                                   # (where the two lines meet — come nearest: the corner)
+        corner = p + d1 * (float(np.dot(w, d1)) - dot * float(np.dot(w, d2))) / (1.0 - dot * dot)
+        size = max(max(self._size(self.by_guid(g))) for g in (piece, beside[0][1], beside[1][1]))
+        least = min(float(np.linalg.norm(corner - f)) for f in far)
+        found = elbow(size, turn, least - MIN_PIECE, least - SHORT)
+        if found is None:
+            return False
+        radius, _long, takes = found
+        way, cut = _unit(d1 + d2), radius * math.tan(turn / 4)
+        ends = corner - d1 * takes, corner + d2 * takes
+        for (_bend, pipe, at_end), end, f in zip(beside, ends, far):
+            self._lie(pipe, *((f, end) if at_end else (end, f)))
+        a, b = corner - d1 * (takes - cut) + way * cut, corner + d2 * (takes - cut) - way * cut
+        self._lie(piece, a, b)
+        for (bend, _pipe, _end), comes, start, u, v in ((beside[0], beside[0][1], ends[0], d1, way), (beside[1], piece, b, way, d2)):
+            e = self.by_guid(bend)
+            body = next(i for rep in e.Representation.Representations for i in rep.Items if i.is_a("IfcRevolvedAreaSolid"))
+            ports = sorted(self.ports(bend), key=lambda port: self.owner_of(self.connected(port)).GlobalId != comes)
+            self._shape_bend(e, body, "pipe", ports, start, u, v, radius, self._across(comes))
+        touched += [beside[0][1], beside[1][1], piece, beside[0][0], beside[1][0]]
+        return True
 
     # ------------------------------------------------------------ tees and reducers (0.137)
 
@@ -605,10 +806,12 @@ class ServicesMixin:
         if predefined == "BEND" and len(items) == 1 and items[0].is_a("IfcRevolvedAreaSolid") and lead is not None:
             centre = np.array(items[0].Axis.Location.Coordinates, dtype=float) * self.unit_scale
             size = max(self._size(lead))
-            if size / 2.0 >= float(np.linalg.norm(centre)) * 0.98 and not (
-                    self._profile(lead).is_a("IfcCircleProfileDef")
-                    and self._widen_bend(fitting, items[0], size, touched if touched is not None else [])):
-                return False                                # (its curve too tight for this pipe)
+            if size / 2.0 >= float(np.linalg.norm(centre)) * 0.98:
+                piece = next((e.GlobalId for e in beside.values() if self.is_elbow(e.GlobalId)), None)     # (0.737)
+                into = touched if touched is not None else []
+                if not self._profile(lead).is_a("IfcCircleProfileDef") or not (
+                        self._refit_elbow(piece, into) if piece else self._widen_bend(fitting, items[0], size, into)):
+                    return False                            # (its curve too tight for this pipe)
             wanted = [(items[0], "SweptArea", lead)]
         elif predefined == "JUNCTION" and len(items) == 2 and lead is not None:
             wanted = [(items[0], "SweptArea", lead), (items[1], "SweptArea", beside.get("3"))]
@@ -633,10 +836,11 @@ class ServicesMixin:
 
     def slopes(self, guids):
         """(0.136) {GlobalId: (its middle (3,), the way it falls in plan (2,), its slope, its radius)} of the pipes
-        among `guids` that fall along them — a plan writes their slope (level and vertical ones: none)."""
+        among `guids` that fall along them — a plan writes their slope (level and vertical ones: none; (0.737) nor the
+        short piece of an elbow)."""
         out = {}
         for g in guids:
-            if self.kind_of(g) != "pipe":
+            if self.kind_of(g) != "pipe" or self.is_elbow(g):
                 continue
             s, e, _z = self.segment_params(g)
             run = float(np.linalg.norm((e - s)[:2]))

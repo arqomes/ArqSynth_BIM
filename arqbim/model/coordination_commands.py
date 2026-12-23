@@ -1,4 +1,4 @@
-"""(0.737) AutoCoordination's commands in the one registry (docs/ARQSYNTH_AUTOCOORDINATION.md): `doc.coord.pending` (one list
+"""(0.738) AutoCoordination's commands in the one registry (docs/ARQSYNTH_AUTOCOORDINATION.md): `doc.coord.pending` (one list
 of what no longer goes with the model; changes nothing) and `doc.coord.update` (what can be brought up to date without
 touching a decision, in one undo step).
 

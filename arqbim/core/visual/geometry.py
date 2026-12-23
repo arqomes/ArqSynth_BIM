@@ -93,12 +93,12 @@ def _unit(v):
     return v / n if n > 1e-12 else None
 
 
-_PLANS, _PLANS_MOST = {}, 4096      # (0.737) {the triangles, as a digest: their plan} — a piece not changed is not cut again
+_PLANS, _PLANS_MOST = {}, 4096      # (0.738) {the triangles, as a digest: their plan} — a piece not changed is not cut again
 
 
 def footprint(verts, tris):
     """The piece's plan (shapely Polygon or MultiPolygon, maybe empty): the union of its triangles seen from above —
-    of the faces that look up when it has some (a worktop's top: its cut-outs stay holes), else of all. (0.737) Kept by
+    of the faces that look up when it has some (a worktop's top: its cut-outs stay holes), else of all. (0.738) Kept by
     the triangles themselves: the same ones, the same plan (a shapely shape is never changed)."""
     v = np.ascontiguousarray(np.asarray(verts, dtype=float).reshape(-1, 3))
     t = np.ascontiguousarray(np.asarray(tris, dtype=np.int64).reshape(-1, 3))

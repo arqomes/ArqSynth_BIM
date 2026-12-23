@@ -1657,7 +1657,7 @@ _FLOWS = (
       "elevations and one of sections. A sheet already there with the same name is not made again."),
      "sheets", {},
      [("folhas", "doc.sheets.by_storey", _SHEETS)]),
-    # (0.737) AutoCoordination
+    # (0.738) AutoCoordination
     ("o_que_esta_desatualizado", ("O que está desatualizado", "What is out of date"),
      ("Uma só lista do que já não corresponde ao modelo: acabamentos, mobiliário, estrutura, instalações "
       "(águas, esgotos, eletricidade, telecomunicações, climatização, solar, gás), cotas, pormenores, memórias, mapas "

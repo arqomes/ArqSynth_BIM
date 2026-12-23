@@ -668,7 +668,7 @@ def placed_exterior(doc, view):
 
 
 def names_now(doc, storey, dims):
-    """(0.737) {tag: what that tag would be now} of the inside dimensions of rooms among `dims`: a room is named by a
+    """(0.738) {tag: what that tag would be now} of the inside dimensions of rooms among `dims`: a room is named by a
     point well inside it, which goes elsewhere when a wall moves — the room its old point is in is the same room. Only
     the tags that changed."""
     out, found = {}, None

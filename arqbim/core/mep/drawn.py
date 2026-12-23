@@ -271,6 +271,11 @@ class _Room:
     def crosses(self, shape):
         return self.tree is not None and len(self.tree.query(shape, predicate="intersects")) > 0
 
+    def along(self, leader, mm):
+        """(0.737) Whether a leader runs on top of a line, instead of over it."""
+        near = self.lines and [self.lines[k] for k in self.tree.query(leader, predicate="dwithin", distance=0.2 * mm)]
+        return any(leader.intersection(g.buffer(0.2 * mm)).length > 1.0 * mm for g in near)
+
     def on_wall(self, shape):
         return self.walls is not None and len(self.walls.query(shape, predicate="intersects")) > 0
 
@@ -348,13 +353,15 @@ def _tag(label, room, mm, strict=False):
                     rim = clear = float(ray.length)
                 start = (label.at[0] + c * clear, label.at[1] + s * clear)
                 near = (label.at[0] + c * (far * mm + rim), label.at[1] + s * (far * mm + rim))
-                left = near[0] if c > 0.1 else near[0] - w if c < -0.1 else near[0] - w / 2.0
+                left = near[0] - w if c < -0.1 else near[0]     # (0.737: from right over it or under it, its leader is beside the words)
                 middle = (left + w / 2.0, near[1] + (line - below * line) / 2.0)
                 shape = _box(middle, w, (1 + below) * line)
                 spot = ((left, near[1]), (left + w, near[1]), (start, near), shape, not lines_too)
                 first = first or spot
                 leader = LineString([start, near])
                 if room.hits(shape) or lines_too and room.crosses(shape) or walls_too and room.on_wall(shape) or room.hits(leader):
+                    continue
+                if lines_too and room.along(leader, mm):
                     continue
                 return spot
     return first if label.must else None

@@ -1,4 +1,4 @@
-"""(0.737) AutoCoordination on a project, step 1 (docs/ARQSYNTH_AUTOCOORDINATION.md §4): one list of what no longer goes with
+"""(0.738) AutoCoordination on a project, step 1 (docs/ARQSYNTH_AUTOCOORDINATION.md §4): one list of what no longer goes with
 the model, and the bringing up to date of what can be without touching a decision.
 
 There is no second engine here. Each module already knows how to look at what it made — its own check, its own state —

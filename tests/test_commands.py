@@ -84,7 +84,7 @@ class Registry(unittest.TestCase):
                                        "details", "specification",          # (0.701) …and the technical documents'
                                "visual",                            # (0.713) …and AutoVisualSchedule's
                                            "mep",                               # (0.722) …and AutoMEP's
-                                       "coordination"))                     # (0.737) …and AutoCoordination's
+                                       "coordination"))                     # (0.738) …and AutoCoordination's
             self.assertGreaterEqual(s.version, 1)
             self.assertTrue(callable(s.run))
             for key in s.required:

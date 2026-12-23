@@ -1809,7 +1809,7 @@ class Viewport:
         dwelling_lines = self._dwelling_lines(infos) if infos else {}   # (0.416) «Fogo A · T2» on its largest room
         lights = []                                                  # (0.725: the tags go off the ceiling lights' symbols)
         for o in self.doc.objects.values() if infos else ():
-            # (0.737: `is_bim` first — a free 3D sketch has no class, and opening a plan of its project failed)
+            # (0.738: `is_bim` first — a free 3D sketch has no class, and opening a plan of its project failed)
             if o.is_bim and o.ifc_class == "IfcLightFixture" and o.storey == self.doc.active_storey \
                     and o.mesh.bounds() is not None:
                 lo, hi = o.mesh.bounds()

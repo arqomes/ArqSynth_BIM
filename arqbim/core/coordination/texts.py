@@ -1,4 +1,4 @@
-"""(0.737) AutoCoordination's texts, Portuguese and English (joined to the Automation's, core/automation/texts.py)."""
+"""(0.738) AutoCoordination's texts, Portuguese and English (joined to the Automation's, core/automation/texts.py)."""
 
 STRINGS = {
     "auto.group.coordination": ("AutoCoordination — Coordenação", "AutoCoordination — Coordination"),

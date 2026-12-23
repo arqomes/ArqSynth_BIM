@@ -3,19 +3,20 @@ fixture (its drain, its cold and hot water) gets its branch to the nearest pipe 
 collector or the stack (sewage or waste water), falling 2 %, ending on it with a tee; the water from the cold /
 hot water pipe, up or down from it and across to the fixture. A short piece leaves the outlet the way it points
 (into the wall, under the floor) before the branch turns. Its level run goes round the columns and pad footings on
-its way, with square bends (0.199, core/routing)."""
+its way, with square bends (0.199, core/routing) — a drain's are elbows (0.737: ifc/services.join_run)."""
 
 import ifcopenshell.util.element
 import numpy as np
 
 from ..core import routing
 from . import catalog
-from .services import COLLAR, MIN_PIECE
+from .services import COLLAR, GENTLE_DEG, LEAST_STRAIGHT, MIN_PIECE, SHORT, TIGHT, elbow, elbow_most, elbow_round, elbow_takes
 from .systems import SYSTEMS
 
 DRAIN_SLOPE = 0.02          # a drain branch falls this much towards the network
 OUT = 0.10                  # m: out of the outlet the way it points, before turning
 CLEAR = 0.05                # m (0.199): between a branch and a column it goes round
+LEAN = 1.2                  # (0.737) fall over run of the piece a drain goes down by where it has no room to go straight down
 BESIDE = 0.08               # m (0.729): a water pipe nearer than this to an inlet leaves no room to come down and turn in to it
 SPECS = {"sewage": "tubo_100", "waste": "tubo_50", "rain": "tubo_100", "cold": "tubo_25", "hot": "tubo_25",
          "gas": "gas_cobre_15"}                                            # (gas: 0.198, a gas hob's)
@@ -33,7 +34,8 @@ class BranchMixin:
         may come into a stack, where another one is in its way there: with just the room its tee needs. inlet (0.729): where
         a water branch goes in — not from a pipe BESIDE it, whose drop would stop short of it (one right over it does)."""
         drain = SYSTEMS[key][4]
-        tight = max(catalog.BY_KEY[SPECS[key]].profile[:2]) / 2 + COLLAR + MIN_PIECE + 0.005 if drop else None
+        width = max(catalog.BY_KEY[SPECS[key]].profile[:2])
+        tight = width / 2 + COLLAR + MIN_PIECE + 0.005 if drop else None
         best, lower = None, 0.0
         for rank, system in enumerate(NETWORKS.get(key, ())):
             for e in self.file.by_type("IfcPipeSegment"):
@@ -52,7 +54,9 @@ class BranchMixin:
                     margin = tight or margin
                     if drain and hi - margin < z <= hi - margin + drop:
                         lower = z - (hi - margin)
-                        z = hi - margin
+                        if MIN_PIECE <= lower < _down(width) and z - _down(width) >= lo + margin:
+                            lower = _down(width)                   # (0.737: enough to go down there by two elbows)
+                        z -= lower
                     if not lo + margin <= z <= hi - margin:
                         continue
                     point = np.array((s[0], s[1], z))
@@ -126,30 +130,51 @@ class BranchMixin:
         A drain runs from the outlet to the network; water from the network to the outlet. Returns their ids
         (and their fittings'), or None: there was no room for the tee, and nothing of it is left."""
         made = []
-        join = lambda a, b: made.append(self.join_segments(a, b, lang))          # noqa: E731
+        join = lambda a, b: made.extend(self.join_run(a, b, lang, drain))        # noqa: E731
         if drain:
-            first = self._piece(spec, at, out, lang, storey)
-            made.append(first)
-            self.connect_to_port(first, port, at_end=False)
-            last, start = first, out
+            start = out
             reach = float(np.linalg.norm((point - out)[:2])) + routing.MAX_DETOUR     # (its run: no higher than this)
             lo, hi = float(point[2]), min(float(out[2]), float(point[2]) + DRAIN_SLOPE * reach)
-            way = self._branch_way(spec, out, point, lo, hi, last_along=True)
+            way, most = self._branch_way(spec, out, point, lo, hi, last_along=True, drain=True)
             way, point = self._wye_end(spec, way, main, point, lo, hi)
             gap = _length(way)
             low = float(point[2]) + DRAIN_SLOPE * gap               # (down there first, then at 2 % to it)
+            pieces = [(at, out)]
             if float(out[2]) - low >= MIN_PIECE:
                 start = np.array((out[0], out[1], low))
-                down = self._piece(spec, out, start, lang, storey, like=first)
-                made.append(down)
-                join(first, down)
-                last = down
-            run = None
-            for a, b in _level_run(way, start, point):
-                run = self._piece(spec, a, b, lang, storey, like=last)
-                made.append(run)
-                join(last, run)
-                last = run
+                size, first = max(spec.profile[:2]), np.asarray(way[1], float)[:2] - np.asarray(way[0], float)[:2]
+                along = (float(out[2]) - low) / (LEAN - DRAIN_SLOPE)
+                if float(np.linalg.norm((out - at)[:2])) < 1e-6:    # (0.737: an outlet that points down: one pipe down there)
+                    pieces = [(at, start)]
+                else:
+                    if float(out[2]) - low < _down(size) and float(np.linalg.norm(first)) >= along + 2 * size + MIN_PIECE:
+                        on = out[:2] + first / float(np.linalg.norm(first)) * along     # (too little for two elbows, one on the
+                        start[:] = on[0], on[1], low - DRAIN_SLOPE * along              # other: down at a slant, the way it goes)
+                        way = [on] + list(way[1:])
+                    pieces.append((out, start))
+            last = None
+            for a, b in pieces:
+                g = self._piece(spec, a, b, lang, storey, like=last)
+                made.append(g)
+                if last is None:
+                    self.connect_to_port(g, port, at_end=False)
+                else:
+                    join(last, g)
+                last = g
+            if len(pieces) == 1:
+                way = self._along_wall(spec, at, out, way, lo, hi)
+                s, end, _z = self.segment_params(main)
+                if float(np.linalg.norm((end - s)[:2])) < 1e-6:     # (its fall kept: a few millimetres lower on the stack)
+                    point = np.array((point[0], point[1], float(point[2]) - DRAIN_SLOPE * max(_length(way) - gap, 0.0)))
+            run, pieces = None, _level_run(way, start, point)
+            for k, (a, b) in enumerate(pieces):
+                piece = self._piece(spec, a, b, lang, storey, like=last)
+                made.append(piece)
+                limits = [] if run is None or most is None else [most]
+                if k == len(pieces) - 1:
+                    limits.append(self._before_tee(main, a, b))
+                made.extend(self.join_run(last, piece, lang, drain, min(limits, default=None)))
+                run = last = piece
             tee = self.add_tee(main, run, lang)
         else:                                      # (water: from the network down / up to the inlet's height, then
             pieces = []                            # straight in to it — 0.148: not through the wall)
@@ -160,8 +185,8 @@ class BranchMixin:
             else:
                 start = np.array((point[0], point[1], point[2]))
             if float(np.linalg.norm((at - start)[:2])) >= MIN_PIECE or not pieces:
-                way = self._branch_way(spec, start, at, float(start[2]), float(at[2]), first_along=not pieces,
-                                       last_along=True)              # (into the inlet head on)
+                way, _most = self._branch_way(spec, start, at, float(start[2]), float(at[2]), first_along=not pieces,
+                                              last_along=True)       # (into the inlet head on)
                 pieces.extend(_level_run(way, start, at))
             last = None
             for a, b in pieces:
@@ -179,14 +204,63 @@ class BranchMixin:
             return None
         return made + [tee]
 
-    def _branch_way(self, spec, a, b, lo, hi, first_along=False, last_along=False):
+    def _branch_way(self, spec, a, b, lo, hi, first_along=False, last_along=False, drain=False):
         """The way in plan (0.199) of a branch's level run a → b, between the heights lo and hi: round the columns
-        and pad footings on the straight line (core/routing), with room for its bends — or straight."""
+        and pad footings on the straight line (core/routing), with room for its bends — or straight. (The way, the most its
+        elbows may take of each run, or None: as much as they do.)"""
         size = max(spec.profile[:2])
-        boxes = self._branch_obstacles(min(lo, hi) - size / 2, max(lo, hi) + size / 2, size / 2 + CLEAR)
-        way = routing.route(a[:2], b[:2], boxes, min_run=2 * size + MIN_PIECE, first_along=first_along,
-                            last_along=last_along) if boxes else None
-        return way or [np.asarray(a, float)[:2], np.asarray(b, float)[:2]]
+        near, short = size / 2 + CLEAR, 2 * size + MIN_PIECE
+
+        def go(clear, least):
+            boxes = self._branch_obstacles(min(lo, hi) - size / 2, max(lo, hi) + size / 2, clear)
+            return routing.route(a[:2], b[:2], boxes, min_run=least, first_along=first_along, last_along=last_along) if boxes else None
+        way, most = go(near, short), None
+        if drain and way and len(way) > 2:                          # (0.737: an elbow cuts the corner it turns: farther round it,
+            wide = go(elbow_round(size, CLEAR), 2 * elbow_takes(size) + MIN_PIECE)      # or a smaller one)
+            way, most = (wide, None) if wide else (way, elbow_most(size, near))
+        return way or [np.asarray(a, float)[:2], np.asarray(b, float)[:2]], most
+
+    def _before_tee(self, main, a, b):
+        """(0.737) m: what an elbow may take of a branch's last pipe a → b, for the tee it ends in on `main` to have its room."""
+        s, end, _z = self.segment_params(main)
+        long = float(np.linalg.norm(b - a))
+        sine = float(np.linalg.norm(np.cross((b - a) / max(long, 1e-9), (end - s) / np.linalg.norm(end - s))))
+        return long - (max(self._size(self.by_guid(main))) / 2 / max(sine, 0.1) + COLLAR) - MIN_PIECE - 1e-6
+
+    def _along_wall(self, spec, at, out, way, lo, hi):
+        """(0.737) A drain's way (plan) that leaves its outlet into the wall behind and comes back out to where it goes — a WC
+        beside its stack — turning there too sharply for an elbow: along the wall first, then at 45° out of it, or as near to
+        that as there is room for. Unchanged when the elbow goes in, or there is no room for this either."""
+        size, d = max(spec.profile[:2]), (out - at)[:2]
+        a, b = np.asarray(way[0], float)[:2], np.asarray(way[1], float)[:2]
+        depth, long = float(np.linalg.norm(d)), float(np.linalg.norm(b - a))
+        if depth < 1e-6 or long < 1e-6:
+            return way
+        d = d / depth
+        turn = np.arccos(np.clip(float(np.dot(b - a, d)) / long, -1.0, 1.0))
+        if np.degrees(turn) < 90.0 or elbow(size, float(turn), depth - SHORT, depth - SHORT) is not None:
+            return way
+        back = -float(np.dot(b - a, d))                             # (how far out of the wall it goes, and along it)
+        side = b - a + d * back
+        far = float(np.linalg.norm(side))
+        if far < 1e-6:
+            return way
+        boxes = self._branch_obstacles(lo - size / 2, hi + size / 2, size / 2 + CLEAR)
+        least = _down(size)
+        for first in sorted({max(far - back, least), min(least, far), far}, key=lambda s: abs(far - back - s)):
+            corner, leg = a + side / far * first, float(np.hypot(far - first, back))
+            turn, half = float(np.arctan2(back, far - first)), (first - SHORT) / 2
+            one = elbow(size, np.pi / 2, min(depth - SHORT, half), min(depth - SHORT, half))
+            if first < 1e-6 or first > far + 1e-9 or one is None:
+                continue
+            on = min(first - one[2], leg)                           # (what is left for the other turn: an elbow, or a bend)
+            room = min(first - one[2] - SHORT, (leg - SHORT) / 2)
+            if np.degrees(turn) > GENTLE_DEG and elbow(size, turn, room, room) is None \
+                    or np.degrees(turn) <= GENTLE_DEG and on - MIN_PIECE < size / 2 * np.tan(turn / 2):
+                continue
+            if not routing.blocked(a, corner, boxes) and not routing.blocked(corner, b, boxes):
+                return [way[0], corner] + list(way[1:])
+        return way
 
     def _wye_end(self, spec, way, main, point, lo, hi):
         """(0.200) A drain's way (plan) ending square on its main, made to end at 45° pointing down the main (a
@@ -201,7 +275,7 @@ class BranchMixin:
         dm = d / length
         flow = dm if float(endm[2]) <= float(sm[2]) + 1e-9 else -dm  # (down the main: its lower end, or as drawn)
         size = max(spec.profile[:2])
-        leg, need = 2 * size + MIN_PIECE, 2 * size + MIN_PIECE
+        leg, need = 2 * size + MIN_PIECE, elbow_takes(size) + size / 2 + MIN_PIECE       # (an elbow before it, a bend of 45° after)
         p, q = np.asarray(way[-1], float), np.asarray(way[-2], float)
         last = float(np.linalg.norm(p - q))
         if last - leg >= need:
@@ -251,6 +325,11 @@ def _box(centre, x, half_x, half_y):
     y = np.array((-x[1], x[0]))
     c = np.asarray(centre, float)[:2]
     return np.array([c + x * i * half_x + y * j * half_y for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+
+
+def _down(size):
+    """(0.737) m: the least fall a drain of this diameter goes straight down by: an elbow at each end of it, as small as can be."""
+    return 2 * elbow_takes(size, radius=TIGHT * size, piece=LEAST_STRAIGHT) + SHORT + 0.002
 
 
 def _length(way):

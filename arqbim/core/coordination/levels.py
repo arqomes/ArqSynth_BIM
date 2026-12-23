@@ -1,4 +1,4 @@
-"""(0.737) What is out of date, by how much it weighs (docs/ARQSYNTH_AUTOCOORDINATION.md §3). Pure rules, no model.
+"""(0.738) What is out of date, by how much it weighs (docs/ARQSYNTH_AUTOCOORDINATION.md §3). Pure rules, no model.
 
     SAFE (2)       a command brings it up to date without touching a decision
     REVIEW (3)     there is a decision or a calculation to look at again: said, never done

@@ -201,6 +201,24 @@ baixo e para cima até à cobertura.
 prumada que precisa de mais queda, com 2 % em todos os troços; a pendente nunca é reduzida. O que recebe uma sanita
 passa a águas negras daí para jusante.
 
+**Mudar de direcção nos esgotos** (0.737). Nenhum tubo de esgoto ou de pluviais vira com uma curva de 90°. Uma mudança de direcção de mais de 60° é feita
+com duas curvas, cada uma com metade do ângulo (45° + 45°), e um troço direito entre elas (`ifc/services.join_run`).
+
+| Tubo que vira 90° | Raio de cada curva | Troço direito | Quanto tira a cada tubo, a partir do canto |
+|---|---|---|---|
+| Com espaço | 1 diâmetro | 1,5 diâmetros | Ø50: 10,3 cm · Ø100: 20,6 cm |
+| Apertado | até 0,52 diâmetros | até 2 cm | Ø50: 4,0 cm · Ø100: 6,6 cm |
+
+> o que tira = troço / (2 · cos(ângulo/2)) + raio · tan(ângulo/4) · (1 + 1 / cos(ângulo/2))
+
+- O troço entre as duas curvas é um tubo como os outros nas quantidades. No cálculo, nas pendentes e nos desenhos faz parte da curva: não é verificado como ramal, não leva
+  diâmetro escrito, e toma a medida do tubo para onde a água segue.
+- **Sanita junto à prumada:** o ramal sai para a parede, segue ao longo dela e entra na prumada a 45°. A entrada desce os milímetros precisos para manter 2 %.
+- **Queda pequena** (menos do que duas curvas duplas pedem, 10 a 15 cm): a entrada na prumada desce o que falta; se não puder, o ramal desce inclinado para o lado aonde vai.
+- **Junto a sapatas, pilares e poços:** a curva dupla corta o canto do caminho, por isso o tubo passa mais longe (17 cm em vez de 10, em Ø100), ou a curva é feita mais pequena.
+- **Sem espaço nenhum** fica uma curva só. Uma curva de esgoto de mais de 70° é dita nas notas do estado da rede.
+- Os tês onde um ramal entra na prumada, e onde dois coletores se juntam, continuam direitos.
+
 **Água.** Um tubo ao longo da parede das louças de cada compartimento; as subidas ficam na ponta desse tubo mais afastada
 da prumada de esgoto. A água quente parte do aparelho mais próximo que a produz.
 
@@ -265,7 +283,8 @@ Uma rede só é dada como «pré-dimensionada» quando nada do que precisa está
 A aprovação não é um estado do programa: cabe ao técnico responsável, e isso é dito em todos os resultados.
 
 **Curvas.** Um tubo mais grosso do que a curva onde chega obriga a refazê-la com raio de um diâmetro; os dois tubos ficam um
-pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como estava e é dita entre os problemas da rede.
+pouco mais curtos, no mesmo eixo. Se não houver espaço, a curva fica como estava e é dita entre os problemas da rede. (0.737) Numa curva dupla
+são refeitas as duas curvas e o troço entre elas, no mesmo canto.
 
 ## 7-C. Eletricidade e iluminação (0.725)
 
@@ -992,6 +1011,7 @@ Casa de teste do dono: cerca de 3 s na janela, 25 elementos, perda máxima de 0,
 | 11a | 0.733 (feito) | Telecomunicações: dados, televisão, Wi-Fi, intercomunicadores, bastidores; planta própria | §34 |
 | 11b | 0.734 (feito) | Climatização: cargas térmicas, unidades interiores e exteriores, extração; plantas próprias. Sem tubos nem condutas | §35 |
 | 11c | 0.735 (feito) | Energia solar: painéis e colectores pelo consumo, sombra e produção do ano, inversor e bateria; plantas próprias. Sem cabos nem protecções | §37 |
+| — | 0.737 (feito) | Esgotos sem curvas de 90°: duas de 45° (pedido do dono, §7-A) | §39 |
 | 11d | 0.736 (feito) | Gás: garrafas ou caixa de corte, tubos, torneiras, contadores e diâmetros pelo que os aparelhos gastam; planta, esquema e isometria. Sem ventilação nem fumos | §3, §57 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
@@ -1008,8 +1028,12 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.736)
+## 10. Limitações conhecidas (0.737)
 
+- **Curvas duplas nos esgotos:** uma louça que tem a prumada à sua frente, e não atrás ou ao lado, pode ficar com um canto por fazer junto à saída. Numa prova com 462
+  ramais ao acaso ficaram assim 6, e 1 com uma curva de 90° (na 0.736 eram 85 e 309). Mudar o sistema de um tubo já desenhado para esgoto não lhe troca as curvas.
+- **Coletor que dá a volta junto à saída:** uma curva a menos de 80 cm da parede custa mais no traçado, por isso um coletor pode passar além da saída e voltar a ela. A volta
+  fica dentro da caixa de visita. Já era assim na 0.731.
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
 - O pré-dimensionamento usa os números do regulamento português (DR 23/95), em qualquer país: isso é dito quando o país do
@@ -1115,7 +1139,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A38 | O grupo chama-se «AutoMEP» na aba Automação | O pedido usa os dois nomes; os irmãos chamam-se assim |
 | A39 | Os perfis de concepção (economia, manutenção…) só aparecem quando mudarem o resultado | O pedido proíbe botões sem função |
 | A40 | Um tubo vertical que atravessa uma laje é uma passagem a prever, não um conflito; numa viga ou num pilar é erro | §40 |
-| A41 | Alturas dos tubos: água fria a 2,40 m e quente a 2,50 m do piso, a 10 e 16 cm da parede; prumadas a 15 cm das duas paredes do canto; coletores a partir de 50 cm abaixo do piso mais baixo, com 2 % | Valores de partida do programa (VALORES §21) |
+| A41 | Alturas dos tubos: água fria a 2,40 m e quente a 2,50 m do piso, a 10 e 16 cm da parede; prumadas a 15 cm das duas paredes do canto; coletores a partir de 60 cm abaixo do piso mais baixo (50 até à 0.736), com 2 % | Valores de partida do programa (VALORES §21) |
 | A42 | Uma prumada é partilhada quando desce no compartimento ou até 60 cm dele, a menos de 6 m da sanita, e sem os ramais atravessarem o compartimento | Menos prumadas, sem tubos à vista |
 | A43 | A prumada sobe 50 cm acima da cobertura, também quando passa num quarto do piso de cima (é dito) | Ventilação primária; a alternativa (válvula de admissão de ar) é decisão do projetista |
 | A44 | O arquitecto diz o lado da entrada e da saída; o ponto exacto é proposto | O programa não sabe onde passa a rede pública |
@@ -1220,3 +1244,6 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A145 | Esquentador num quarto ou instalação sanitária é dito como problema; o tubo é feito na mesma | Quem muda o aparelho é o arquitecto |
 | A146 | Um aparelho numa ilha fica por ligar | O tubo pelo pavimento é decisão do projectista |
 | A147 | Sem a potência de um aparelho, nenhum tubo é dado como dimensionado | «Não classificar uma rede como dimensionada quando faltarem dados essenciais» |
+| A148 | Esgotos e pluviais viram com duas curvas de 45°, com 1,5 diâmetros de tubo entre elas | Pedido do dono (2026-12-23): um ângulo mais suave. O comprimento do troço está por confirmar |
+| A149 | Os tês dos ramais na prumada e as junções de coletores ficam direitos | São junções, não curvas; passar a forquilhas de 45° é decisão do dono |
+| A150 | O pé da prumada desce de 50 para 60 cm | Para o ramal de uma base de duche caber por cima da curva dupla |

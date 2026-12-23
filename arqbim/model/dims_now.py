@@ -1,4 +1,4 @@
-"""(0.737) Whether the automatic dimensions of the plans are still those the program would make
+"""(0.738) Whether the automatic dimensions of the plans are still those the program would make
 (docs/ARQSYNTH_AUTOCOORDINATION.md §4) — a wall moved takes its dimensions along, but a window more, a wall more or a room
 divided are not in them until they are placed again.
 
@@ -8,7 +8,7 @@ line. Where the line stands, its type and its words are not — a string dragged
 Never counted, never touched:
 - a string the architect changed (a witness line taken off, a piece added), dragged for one room or one side with the
   one-click tool, or deleted: it is his;
-- one placed before 0.737, when how it was asked was not kept, and that is not what the project's profile would make now:
+- one placed before 0.738, when how it was asked was not kept, and that is not what the project's profile would make now:
   the program cannot tell — «unknown», said so."""
 
 from dataclasses import dataclass, field

@@ -3717,13 +3717,16 @@ def add_segment(doc, start, end, spec, z, storey=None, after=None, end_z=None, t
                                x_dir=ifc._across(like)).GlobalId
 
     def action(ifc):
+        from ..ifc.systems import SYSTEMS
+        # (0.737: a drain turns by two bends of 45°)
+        drain = SYSTEMS[system][4] if system is not None else after is not None and ifc.is_drain(after)
         name = "{} {}".format(prefix, ifc.count(_IFC_CLASS[spec.kind]) + 1)
         x_dir = ifc._across(after) if after is not None else None      # (a vertical one: turned as the last)
         new = ifc.add_segment(spec, start, end, z, name, language, storey=storey, end_z=end_z,
                               x_dir=x_dir).GlobalId
         made = [new]
         if after is not None:
-            made.append(ifc.join_segments(after, new, language))
+            made += ifc.join_run(after, new, language, drain)
         for main in tees:
             ifc.add_tee(main, new, language)
         if from_port is not None:                  # (0.138) from a terminal's (a unit's) port
@@ -3742,15 +3745,15 @@ def add_segment(doc, start, end, spec, z, storey=None, after=None, end_z=None, t
                     # (0.197) too little height for two square bends: an S — down (or up) at 45° on the way in
                     there = approach + inward * drop
                     v = piece(ifc, here, there, zz, float(at[2]), last)
-                    made += [v, ifc.join_segments(last, v, language)]
+                    made += [v] + ifc.join_run(last, v, language, drain)
                     last, here = v, there
                 elif drop >= 0.05:                             # down (or up) to its height
                     v = piece(ifc, here, here, zz, float(at[2]), last)
-                    made += [v, ifc.join_segments(last, v, language)]
+                    made += [v] + ifc.join_run(last, v, language, drain)
                     last = v
                 if approach is not None:                       # (0.139) and in to it, level
                     inn = piece(ifc, here, at[:2], float(at[2]), float(at[2]), last)
-                    made += [inn, ifc.join_segments(last, inn, language)]
+                    made += [inn] + ifc.join_run(last, inn, language, drain)
                     last = inn
                 ifc.connect_to_port(last, port)
         if system is not None:                     # (0.141) what it made, in its system
@@ -3787,6 +3790,9 @@ def set_pipe_types(doc, specs):
             todo.setdefault(g, spec)
     if not todo:
         return 0
+    for piece, (_before, after) in doc.ifc.elbows_by(list(todo)).items():       # (0.737)
+        if after in todo:
+            todo.setdefault(piece, todo[after])
     fittings = doc.ifc.fittings_of(list(todo))
     cmd = IfcCommand(t("cmd.edit"), None, changed=list(todo) + fittings, keep_phase=True)
 
@@ -4855,6 +4861,8 @@ def set_type(doc, guid, spec):
         beams = _followers(doc, gs) if spec.kind == "column" and doc.ifc.kind_of(guid) == "column" else []
         # (from the new faces, 0.94; (0.495) not a steel piece given a column's section)
         # (0.634) a pipe's, a duct's, a conduit's: its bends, tees and reducers take its new section
+        if spec.kind == "pipe":                              # (0.737: an elbow's piece, with the pipe it goes on to)
+            gs = gs + [g for g, (_before, after) in doc.ifc.elbows_by(gs).items() if after in gs and g not in gs]
         fittings = doc.ifc.fittings_of(gs) if spec.kind in ("pipe", "duct", "conduit") else []
         cmd = IfcCommand(t("cmd.edit"), None, changed=gs + fillings + neighbours + beams + fittings, keep_phase=True)
 

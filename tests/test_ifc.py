@@ -6737,13 +6737,14 @@ class ConnectToNetwork(unittest.TestCase):
         branch = doc.ifc.run_of(doc.ifc.owner_of(doc.ifc.connected(drain)).GlobalId)
         on_main = lambda g: all(abs(float(q[1]) + 0.6) < 1e-6 for q in doc.ifc.segment_params(g)[:2])  # noqa: E731
         sloped = [doc.ifc.describe(g)["params"]["slope"] for g in branch if doc.ifc.by_guid(g).is_a("IfcPipeSegment")
-                  and not on_main(g) and not doc.ifc.describe(g)["params"]["vertical"]]
+                  and not on_main(g) and not doc.ifc.describe(g)["params"]["vertical"] and not doc.ifc.is_elbow(g)]
         self.assertTrue(sloped and all(abs(abs(s) - 0.02) < 2e-3 for s in sloped if abs(s) > 1e-6), sloped)
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
 
     def test_round_a_column_and_a_footing(self):
         """0.199: a column stands between the cold water pipe and the WC, a pad footing between the WC and the
         sewage collector: both branches go round them with square bends, none of their pipes through them."""
+        from shapely.geometry import LineString, Polygon
         from arqbim.core import routing
         doc = Document()
         collector = bim.add_segment(doc, np.array((0.0, -1.6)), np.array((6.0, -1.6)), catalog.BY_KEY["tubo_100"],
@@ -6759,7 +6760,7 @@ class ConnectToNetwork(unittest.TestCase):
                          [("cold", "cold", cold), ("drain", "sewage", collector)])
         self.assertTrue(all(doc.ifc.connected(p) is not None for p in doc.ifc.ports(wc)))
         column = [np.array(((1.85, -0.95), (2.15, -0.95), (2.15, -0.65), (1.85, -0.65)))]
-        footing = [np.array(((1.6, -1.2), (2.4, -1.2), (2.4, -0.4), (1.6, -0.4)))]
+        footing = Polygon(((1.6, -1.2), (2.4, -1.2), (2.4, -0.4), (1.6, -0.4)))
         moved = 0
         for e in doc.ifc.file.by_type("IfcPipeSegment"):
             s, end, _z = doc.ifc.segment_params(e.GlobalId)
@@ -6767,7 +6768,8 @@ class ConnectToNetwork(unittest.TestCase):
             if hi > 0.0:
                 self.assertFalse(routing.blocked(s, end, column), e.Name)            # (not through the column)
             if lo < -0.10 and hi > -0.50:
-                self.assertFalse(routing.blocked(s, end, footing), e.Name)           # (nor through the footing)
+                # (nor through the footing, whose corners the drain's double bends cut: 0.737)
+                self.assertGreater(LineString([s[:2], end[:2]]).distance(footing), max(doc.ifc._size(e)) / 2, e.Name)
             moved += abs(float(s[0]) - 2.0) > 0.2 or abs(float(end[0]) - 2.0) > 0.2
         self.assertGreaterEqual(moved, 2)                                            # (round them, to one side)
         bends = [e for e in doc.ifc.file.by_type("IfcPipeFitting") if ifcopenshell.util.element.get_predefined_type(e)

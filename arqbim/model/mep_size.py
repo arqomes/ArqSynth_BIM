@@ -6,7 +6,10 @@ model/hot_water.py's, the gutters model/rain_calc.py's — what the buttons «Di
 use, so that they and this never say different things. What it adds: the pipes it leaves alone (a locked network's; the
 architect's own, unless he says so), and what is missing for a result to stand."""
 
+import math
 from dataclasses import dataclass, field
+
+import numpy as np
 
 from ..core.appliances import PUMP, TANK
 from ..core.mep import graph as gr
@@ -18,6 +21,7 @@ from . import mep_water as mw
 WHAT = mw.WHAT
 LOCKED, OWN = "locked", "own"               # why a pipe is left as it is
 STARTS = {TANK: "tank", PUMP: "pump"}       # (0.730) what a network comes out of (water_calc.Start.of; else "mains")
+SQUARE = 70.0                               # degrees (0.737): a drain's bend that turns more than this is no half of an elbow
 MENDED = ("thin", "narrows", "full")        # a drain's faults (drain_calc.BAD) that its sizing mends, when it can
 
 
@@ -122,7 +126,7 @@ def entry_said(doc, net):
 def _common(doc, net, system, keep, changes):
     """The Net with what any network has: whose its pipes are, its joints, its lengths and diameters."""
     read = mep.graph(doc)
-    out = Net(system, list(net["pipes"]), list(net["fixtures"]), why=net["why"])
+    out = Net(system, list(net["pipes"]) + list(net.get("elbows") or ()), list(net["fixtures"]), why=net["why"])
     inside = next((n for n in read.networks if out.pipes and out.pipes[0] in n.members), None)
     if inside is None and net.get("entry"):
         inside = next((n for n in read.networks if net["entry"][0] in n.members), None)
@@ -163,6 +167,26 @@ def _tight_bends(doc, read, members):
             continue                                # (a reducer)
         mine = doc.ifc.round_size(doc.ifc.by_guid(g))
         if mine and mine < widths[0] - 0.5:
+            out.append(g)
+    return out
+
+
+def _square_bends(doc, net):
+    """(0.737) The drains' bends that turn more than one of the two an elbow has should: one by hand or from before, or with no
+    room for two (ifc/services.join_run)."""
+    ifc, out = doc.ifc, []
+    for g in net["order"]:
+        ends = ifc.ports(g) if ifc.by_guid(g).is_a("IfcPipeFitting") else ()
+        ways = []                                   # (from it along each pipe, whichever way that was drawn)
+        for port in ends:
+            other = ifc.connected(port)
+            if other is None or not ifc.owner_of(other).is_a("IfcPipeSegment"):
+                break
+            start, end, _z = ifc.segment_params(ifc.owner_of(other).GlobalId)
+            here = ifc._placement_si(port)[:3, 3]
+            way = end - start if np.linalg.norm(start - here) < np.linalg.norm(end - here) else start - end
+            ways.append(way / np.linalg.norm(way))
+        if len(ends) == 2 and len(ways) == 2 and 180.0 - math.degrees(math.acos(np.clip(np.dot(*ways), -1.0, 1.0))) > SQUARE:
             out.append(g)
     return out
 
@@ -237,6 +261,7 @@ def _drains(doc, net, keep, changes):
     out.problems += found.problems
     out.missing += found.missing
     out.notes += found.notes
+    _add(out.notes, "square_bend", _square_bends(doc, net))
     out.numbers.update(chambers=len(found.chambers), tops=sum(1 for s in found.tops if s.open_z is not None), asked_tops=len(found.tops))
     if found.ends is not None:
         out.numbers.update(ends_m=found.ends, depth_m=found.depth, short_m=found.short)

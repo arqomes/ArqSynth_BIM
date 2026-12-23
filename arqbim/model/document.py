@@ -29,6 +29,7 @@ from ..core.mesh import PolyMesh, TriMesh
 from ..i18n import lang
 
 FREEFORM_SOFT_DEG = 40.0    # (0.555) a parametric surface's folds smaller than this: not drawn as edges
+BEND_SOFT_DEG = 30.0        # (0.737) …and a round bend's, that curves both ways: only its two ends are drawn
 from . import geomcache
 from .sheets import Placed, Sheet
 from . import annotations as notes2d
@@ -1848,6 +1849,9 @@ class Document:
                 kind = self.ifc.kind_of(obj.id)
                 if kind == "param_surface" and hasattr(obj.mesh, "soften"):
                     obj.mesh.soften(FREEFORM_SOFT_DEG)
+                elif kind == "fitting" and obj.ifc_class == "IfcPipeFitting" and hasattr(obj.mesh, "soften"):
+                    if len(self.ifc.ports(obj.id)) == 2:                            # (a bend or a reducer: a tee's meeting line stays)
+                        obj.mesh.soften(BEND_SOFT_DEG)
                 elif kind == "gv_modules" and hasattr(obj.mesh, "soften"):          # (0.581) on a free form: its
                     host = self.ifc._params(self.ifc.by_guid(obj.id)).get("Parede")  # small folds soft
                     if host and self.ifc.kind_of(host) == "param_surface":

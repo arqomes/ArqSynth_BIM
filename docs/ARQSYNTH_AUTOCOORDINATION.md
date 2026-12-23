@@ -77,7 +77,7 @@ Cada linha: módulo, nível, o que está mal, onde (piso, compartimento), elemen
 
 Um módulo sem nada no projeto não aparece. As tabelas e os desenhos leem o modelo: não ficam desatualizados, e isso é dito.
 
-## 4-A. Como ficou o passo 1 (0.737) — **Testada**
+## 4-A. Como ficou o passo 1 (0.738) — **Testada**
 
 | Peça | Onde |
 |---|---|
@@ -92,7 +92,7 @@ Um módulo sem nada no projeto não aparece. As tabelas e os desenhos leem o mod
 Compara-se só o que medem, com 2 mm de tolerância: uma linha arrastada, outra escala ou outro texto não as torna
 desatualizadas. Uma linha apagada ou mudada à mão é do arquiteto e não volta por «Atualizar o que é seguro»; volta se ele
 pedir a cotagem outra vez. As postas com um clique, num só compartimento ou num só lado, também são dele. As de uma versão
-anterior à 0.737 que não coincidam com o que o programa faria são ditas «por verificar» até serem refeitas uma vez. Se
+anterior à 0.738 que não coincidam com o que o programa faria são ditas «por verificar» até serem refeitas uma vez. Se
 refazer perdesse um ajuste dele, não se refaz: passa a «rever».
 
 **Ordem de atualizar:** acabamentos, cotas, lista de pormenores, mapas visuais; cada um é lido outra vez depois do anterior.
@@ -118,7 +118,7 @@ sozinhos; as cotas de alçados e cortes só são verificadas quanto a referênci
 
 | Passo | Conteúdo | Pedido |
 |---|---|---|
-| ~~1~~ **Testada (0.737)** | A lista única; «O que está desatualizado» e «Atualizar o que é seguro» (só nível 2, um passo de desfazer) na aba Automação | §3, §7, §22, §28, §29 |
+| ~~1~~ **Testada (0.738)** | A lista única; «O que está desatualizado» e «Atualizar o que é seguro» (só nível 2, um passo de desfazer) na aba Automação | §3, §7, §22, §28, §29 |
 | 2 | Painel «Coordenação» com a lista sempre à mão: verifica sozinho depois de uma alteração, só os módulos tocados e com o programa parado; clicar aproxima do elemento; filtros; que folhas a alteração tocou | §24, §25, §30 |
 | 3 | Dependências do elemento escolhido e impacto antes de mudar (ensaio) | §5, §31, §32 |
 | 4 | Modos (automático, assistido, manual) e bloqueio por aspeto (posição, material, tipo…) | §20, §21, §37 |
