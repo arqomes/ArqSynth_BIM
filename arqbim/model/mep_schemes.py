@@ -61,6 +61,7 @@ def _tree(reads, net, rows, held, rooms):
         longest = 0.0
         while True:
             node, p = nodes[g], reads.pipes.get(g)
+            p = None if p is not None and p.elbow else p        # (0.737: part of the turn, as its bends)
             if p is not None:
                 what = facts(p)
                 if now is not None and what != now:     # (it goes on otherwise: another diameter, another storey)

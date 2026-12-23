@@ -642,7 +642,10 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Prumada nova | quanto tem de aproximar para valer a pena | 2 m |
 | Vão que pára um ramal de esgoto | peitoril acima do piso | menos de 60 cm (portas e janelas até ao chão) |
 | Topo da prumada | acima do último piso, sem cobertura no modelo (com ela, §25) | 50 cm |
-| Pé da prumada | abaixo do piso mais baixo, no ponto mais alto da rede enterrada | 50 cm |
+| Pé da prumada | abaixo do piso mais baixo, no ponto mais alto da rede enterrada | 60 cm |
+| Curva dupla dos esgotos (0.737) | a partir de que ângulo; raio de cada curva; troço direito entre as duas | 60°; 1 diâmetro; 1,5 diâmetros |
+| Curva dupla apertada (0.737) | sem espaço: o menor raio; o menor troço | 0,52 diâmetros; 2 cm |
+| Curva de esgoto que é dita (0.737) | uma curva só, a partir de que ângulo | 70° |
 | Pendente dos coletores | todos os troços | 2 % |
 | Entrada da água | altura acima do piso térreo; saída do tubo para fora da parede | 60 cm; 50 cm |
 | Saída dos esgotos | para fora da parede (com lote desenhado, §25) | 1 m |

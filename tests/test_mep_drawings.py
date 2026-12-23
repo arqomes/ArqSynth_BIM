@@ -115,6 +115,31 @@ class OnPaper(unittest.TestCase):
         self.assertIn("faltam {}".format(laid.left), said)
         self.assertNotIn("faltam", " ".join(w.text for w in dw.legend(pic, (0.0, 0.0), 100.0, 0.1, 0).words))
 
+    def test_a_leader_never_goes_through_its_words(self):
+        """Whatever side a tag ends up on: walls shut every other way."""
+        for turn in dw.TURNS:
+            label, room = dw.Label(("CV1", "h 0,80"), "cold", (0.0, 0.0), size=dw.TAG, tag=True, must=True, clear=0.4), dw._Room([], [])
+            kept, dw.TURNS = dw.TURNS, (turn,)
+            try:
+                left, right, leader, shape, _over = dw._tag(label, room, 0.1)
+            finally:
+                dw.TURNS = kept
+            words = shape.buffer(-0.3 * 0.1)
+            self.assertFalse(words.intersects(LineString(leader)), turn)
+            self.assertLess(min(math.dist(leader[1], left), math.dist(leader[1], right)), 1e-9, turn)
+
+    def test_a_leader_does_not_run_on_top_of_a_pipe(self):
+        label = dw.Label(("CV1",), "cold", (0.0, 0.0), size=dw.TAG, tag=True, must=True, clear=0.4)
+        room = dw._Room([LineString([(0.0, 0.0), (0.0, 9.0)])], [])
+        self.assertTrue(room.along(LineString([(0.0, 0.4), (0.0, 1.0)]), 0.1))
+        self.assertFalse(room.along(LineString([(-0.4, 0.4), (0.4, 1.0)]), 0.1))
+        kept, dw.TURNS = dw.TURNS, (90, -90)
+        try:
+            _left, _right, leader, _shape, _over = dw._tag(label, room, 0.1)
+        finally:
+            dw.TURNS = kept
+        self.assertLess(leader[1][1], 0.0)
+
     def test_the_legend_goes_beside_only_when_that_takes_a_smaller_sheet(self):
         many = [dw.Legend(("word", "X{}".format(k), "cold"), "Uma coisa da legenda, a número {}".format(k)) for k in range(14)]
         for wide, tall, beside in ((14.0, 9.0, False), (23.0, 16.5, True), (30.0, 5.0, False)):
@@ -249,6 +274,7 @@ class Base(unittest.TestCase):
         return drawings.of_view(self.doc, kind, ref, "Título")
 
 
+
 class OnProject(Base):
     def test_a_drawing_of_each_network_there_is_and_no_other(self):
         views = md.views(self.doc)
@@ -279,6 +305,17 @@ class OnProject(Base):
                 there = sorted(one.lines[0] for one in net.labels if one.lines[0] in md.SIGLAS.values())
                 self.assertEqual(there, want, (kind, which))
             self.assertEqual(overlaps(self.view(md.SCHEME, which).net), [], which)
+
+    def test_the_last_chamber_has_its_letters_and_the_legend_its_name(self):
+        """(0.737) Its whole name went over the pipes of the scheme."""
+        other = house()                                 # (where its drains go is not told)
+        run(other, "doc.mep.water.generate", {"what": "all", "water_side": "up", "sewer_side": "down"})
+        for doc, code, name in ((self.doc, "CRL", "Caixa do ramal de ligação"), (other, "CS", "Caixa de saída dos esgotos")):
+            low = min(doc.storeys(), key=lambda s: s[2])[0]
+            for kind, ref in ((md.PLAN, "drains|" + low), (md.SCHEME, "drains"), (md.ISO, "drains")):
+                net = drawings.of_view(doc, kind, ref, "Título").net
+                self.assertEqual([x.lines[0] for x in net.labels if x.lines[0] in (code, name)], [code], (kind, code))
+                self.assertIn(name, [x.text for x in net.legend], (kind, code))
 
     def test_the_isometric_keeps_the_lengths_along_its_axes(self):
         reads = md.read(self.doc)

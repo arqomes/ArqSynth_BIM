@@ -272,9 +272,9 @@ class _Branches(mp.Mender):
                 self.stretch(g, **{"end" if at_end else "start": centre})
             self.even(a, b)
             system = ifc.system_of(a if a_end else b)
-            bend = ifc.join_segments(*((a, b) if a_end else (b, a)), self.language)
-            if bend and system:
-                ifc.set_system([bend], system, self.language)
+            made = ifc.join_run(*((a, b) if a_end else (b, a)), self.language)
+            if made and system:
+                ifc.set_system(made, system, self.language)
 
     def join(self, guid, names):
         """The free connections of a fixture joined to the networks they were on."""

@@ -806,6 +806,10 @@ def _flows(doc, center, pic):
                  for g, r in net["pipes"].items() if r["qa"] > 0)
     for g, q in flows.items():
         _pipe_line(center, pic, g, RAMP[_step(q, FLOWS)], runs.get(g))
+    for net in drain_calc.networks(doc):                 # (0.737: a drain's elbows, as the pipe they go on to)
+        for g, below in net["elbows"].items():
+            if below in flows:
+                _pipe_line(center, pic, g, RAMP[_step(flows[below], FLOWS)], runs.get(g))
     _written(pic, center, [(g, "{} l/s".format(_n(q, 2)), RAMP[-1]) for g, q in flows.items()])
     if flows:
         pic.legend = _steps_legend(FLOWS, "l/s", 1)
@@ -858,6 +862,9 @@ def _slope(doc, center, pic):
             colour = BAD if bad else WARN if r["slope"] > dr.SLOPE_MAX + 1e-6 else GOOD
             _pipe_line(center, pic, g, colour, runs.get(g))
             items.append((g, "{} %".format(_n(100.0 * r["slope"])), colour))
+        for g, below in net["elbows"].items():
+            if below in pic.colours:
+                _pipe_line(center, pic, g, pic.colours[below], runs.get(g))
     _written(pic, center, items)
     if items:
         pic.legend = [(BAD, t("mep.ce.legend.under", n=_n(100.0 * dr.SLOPE_MIN, 0), unit="%")), (GOOD, t("mep.ce.legend.within")),

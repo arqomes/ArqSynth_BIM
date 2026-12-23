@@ -161,6 +161,10 @@ class Patch(Mender, mw._Maker):
     def cut(self, gone, unended=()):
         """These pipes taken away, with the fittings on them; what they were joined to and stays made good."""
         ifc = self.ifc
+        elbows = set(ifc.elbows_by(sorted(gone))) - set(gone)      # (0.737: half an elbow is none: it goes with the pipe)
+        for group in list(self.groups.values()) + list(self.stacks.values()):
+            group -= elbows
+        gone = set(gone) | elbows
         for fitting in dict.fromkeys(ifc.fittings_of(sorted(gone)) + list(unended)):
             sides = {name: side for name, side in self.sides(fitting).items() if side[0] not in gone}
             ifc.remove([fitting])
@@ -238,12 +242,12 @@ class Patch(Mender, mw._Maker):
         self.even(first, second)
         ways = [(lambda a, b, _z: (b - a) / float(np.linalg.norm(b - a)))(*self.ifc.segment_params(g)) for g in (first, second)]
         turn = math.degrees(math.acos(float(np.clip(np.dot(*ways), -1.0, 1.0))))
-        bend = self.ifc.join_segments(first, second, self.language)
-        if bend is None and turn >= IN_LINE_DEG:
+        made = super().join_ends(first, second, system)
+        if not made and turn >= IN_LINE_DEG:
             raise NoRoom("bend")
-        self.system(bend, system)
         self.touch(first)
         self.touch(second)
+        return made
 
     def tee(self, group, point, branch, system):
         main = self.on(group, point)

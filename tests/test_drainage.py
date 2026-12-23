@@ -108,7 +108,7 @@ class Network(unittest.TestCase):
         self.assertEqual(roles.count("stack"), 3)                           # (its pieces between the tees: one stack)
         self.assertEqual({r["stack"] for r in pipes.values() if r["role"] == "stack"}, {net["outlet"][0]})
         laid = [r for r in pipes.values() if r["role"] == "single" and not r["upright"] and not r["tail"]]
-        self.assertEqual(len(laid), 3)
+        self.assertEqual(len(laid), 4)                                      # (0.737: the WC's along the wall, then at 45° to it)
         for r in laid:
             self.assertAlmostEqual(r["slope"], 0.02, places=6)              # (the branches fall 2 % to the stack)
         self.assertTrue(all(r["status"] == "" for r in pipes.values()), [(r["role"], r["status"]) for r in pipes.values()])
@@ -118,7 +118,7 @@ class Network(unittest.TestCase):
         doc, _fixtures = bathroom()
         rows = schedules.rows(doc, "drains")
         self.assertEqual(schedules.counts(doc)["drains"], len(rows))
-        self.assertEqual(len(rows), 9)                                      # (the vent is not listed)
+        self.assertEqual(len(rows), 10)                                     # (the vent is not listed, nor the pieces of the elbows)
         self.assertTrue(all(r["status"] == "OK" for r in rows))
         self.assertEqual({r["dn"] for r in rows}, {"Ø50", "Ø100"})
         self.assertEqual({r["system_name"] for r in rows}, {"Águas negras", "Águas saponáceas"})
@@ -136,7 +136,8 @@ class Network(unittest.TestCase):
         changed, unknown = bim.size_drains(doc)
         # (every pipe, the vent with its stack — but the shower's branch: 2,2 m from the stack's air, over the 1,75 m of Annex XVI
         # at 2 %, it runs half full (0.731) and asks for the Ø50 it has)
-        self.assertEqual((changed, unknown), (9, 0))
+        # (0.737: with the short pieces of the WC's elbow and of the basin's)
+        self.assertEqual((changed, unknown), (12, 0))
         self.assertEqual(len(doc._undo), steps + 1)                         # (one undo step)
         net = drain_calc.networks(doc)[0]
         sizes = {}
@@ -197,7 +198,7 @@ class Verifier(unittest.TestCase):
         self.assertFalse([(f.rule.id, f.status, f.value) for f in first if f.status != "ok"])
         net = drain_calc.networks(doc)[0]
         branch = [g for g, r in net["pipes"].items() if r["role"] == "single" and r["fixtures"] == [wc]]
-        self.assertEqual(len(branch), 2)                                    # (out of the WC, and on to the stack)
+        self.assertEqual(len(branch), 3)                                    # (out of the WC, along the wall and on to the stack)
         mark = doc.undo_mark()
         for g in branch:
             bim.set_type(doc, g, catalog.BY_KEY["tubo_50"])

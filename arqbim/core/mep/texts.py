@@ -628,6 +628,7 @@ STRINGS = {
     "mep.dr.chamber_deep": ("CVn: caixa de visita; h: profundidade (m)", "ICn: inspection chamber; h: its depth (m)"),
     "mep.dr.code.chamber": ("CV", "IC"),
     "mep.dr.code.last": ("CRL", "LIC"),
+    "mep.dr.code.out": ("CS", "LC"),
     "mep.dr.arrow.in": ("Entrada da rede", "Where the network starts"),
     "mep.dr.arrow.out": ("Saída da rede", "Where the network ends"),
     "mep.dr.end.in": ("Entrada de água", "Water comes in"),
@@ -2033,6 +2034,7 @@ STRINGS = {
     "mep.size.bad.too_deep": ("Os esgotos saem mais fundo do que a rede a que se ligam", "The drains leave deeper than the network they go to"),
     "mep.size.note.long": ("{n} ramal(is) longos, calculados a meia secção para o sifão não perder a água",
                            "{n} long branch(es), sized half full for the trap to keep its water"),
+    "mep.size.note.square_bend": ("{n} curva(s) de esgoto a 90°, em vez de duas de 45°", "{n} drain bend(s) of 90°, instead of two of 45°"),
     "mep.size.note.far_foot": ("{n} prumada(s) com a primeira caixa a mais de 10 diâmetros do pé", "{n} stack(s) with the first chamber over 10 diameters "
                                "from the foot"),
     "mep.size.miss.sewer": ("para onde vão os esgotos", "where the drains go"),

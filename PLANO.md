@@ -2238,7 +2238,7 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
    ~~passo 10~~ (0.732.0: «Folhas das redes», com plantas por rede, esquemas verticais e isometrias, e «Aspeto das redes no papel»);
    passo 11, um sistema por versão: ~~telecomunicações~~ (0.733.0: dados, televisão, Wi-Fi, intercomunicadores e bastidores); ~~climatização~~ (0.734.0:
    cargas térmicas, unidades e extração); ~~energia solar~~ (0.735.0: painéis, coletores, inversor e bateria); ~~gás~~ (0.736.0: garrafas ou caixa de corte, tubos,
-   torneiras, contadores e diâmetros). Os onze passos estão feitos; o que falta do pedido está em `docs/ARQSYNTH_AUTOMEP.md` §9-A. Só «proposta conceptual»: o técnico responsável
+   torneiras, contadores e diâmetros). Os esgotos viram com duas curvas de 45° (0.737.0). Os onze passos estão feitos; o que falta do pedido está em `docs/ARQSYNTH_AUTOMEP.md` §9-A. Só «proposta conceptual»: o técnico responsável
    dimensiona, verifica e aprova.
 ## 5. Como se trabalha cada passo
 

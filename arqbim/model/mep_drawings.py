@@ -132,6 +132,7 @@ class Pipe:
     upright: bool = False
     column: object = None               # its Column, if it is one's piece
     net: int = 0                        # its network's place in Read.nets
+    elbow: bool = False                 # (0.737) the short piece between a drain's two bends of 45°: part of the turn, nothing is said of it
 
     @property
     def vent(self):
@@ -217,7 +218,9 @@ def _read(doc):
     lines, out.middles = dw.axes(found.nodes)
     follow = {start[0]: (net, start) for net, start in mc.starts(doc, found.nodes) if start is not None}
     ways, _left = mc._runs(doc, SimpleNamespace(read=found))
-    rows = {g: row for net in water_calc.networks(doc) + drain_calc.networks(doc) for g, row in net["pipes"].items()}
+    drains = drain_calc.networks(doc)
+    rows = {g: row for net in water_calc.networks(doc) + drains for g, row in net["pipes"].items()}
+    elbows = {g: below for net in drains for g, below in net["elbows"].items()}
     states = {g: net.calc for net in mep_size.report(doc).nets for g in net.pipes}
     gas = mep_gas.report(doc)                                # (0.736)
     rows.update((g, {"qc": pipe.flow}) for g, pipe in gas.pipes.items())
@@ -243,7 +246,8 @@ def _read(doc):
             if g in ways and math.dist(ways[g][0], node.ports[0].at) > math.dist(ways[g][0], node.ports[1].at):
                 a, b = b, a
             mm, size = mc._width(ifc, ifc.by_guid(g), node)
-            row = rows.get(g) or {}
+            row = rows.get(g) or rows.get(elbows.get(g)) or {}
+            size = "" if g in elbows else size
             rise, run = abs(b[2] - a[2]), math.hypot(b[0] - a[0], b[1] - a[1])
             home = doc.get(g).storey                        # (one far under the storey it is told to be on: on the one it is in)
             if max(a[2], b[2]) < levels.get(home, -math.inf) - UNDER_ITS:
@@ -253,7 +257,7 @@ def _read(doc):
             net.link = net.link or row.get("role") == "link"
             out.pipes[g] = Pipe(g, which, tuple(map(float, a)), tuple(map(float, b)), home, size, mm, g in ways,
                                 row.get("role", ""), row.get("slope"), float(row.get("qc") or 0.0), tuple(row.get("fixtures") or ()),
-                                rise > gr.UPRIGHT * run, None, k)
+                                rise > gr.UPRIGHT * run, None, k, g in elbows)
         for g, port, member in one.equipment:
             o = doc.get(g)
             if o is None:
@@ -597,9 +601,10 @@ def _outside(p, boxes):
 
 
 def chamber_code(one):
-    """«CV3» of «Caixa de visita 3»; the one the pipe to the street leaves: «CRL»; another's whole name."""
-    if one.last == "end":
-        return t("mep.dr.code.last")
+    """«CV3» of «Caixa de visita 3»; the one the pipe to the street leaves: «CRL»; (0.737) the drains' last, with no street to go
+    to: «CS»; another's whole name."""
+    if one.last in ("end", "out"):
+        return t("mep.dr.code.last" if one.last == "end" else "mep.dr.code.out")
     number = re.search(r"(\d+)\s*$", one.name or "")
     return t("mep.dr.code.chamber") + number.group(1) if number else one.name or t("mep.dr.code.chamber")
 
@@ -681,6 +686,8 @@ def _piped_legend(doc, reads, which, used, plan=True):
         out.append(dw.Legend(("line", RAIN, 0.6, ""), t("mep.dr.line.gutter")))
     if "chamber" in used:
         out.append(dw.Legend(("mark", dw.Mark("chamber", (0.0, 0.0), DRAINS)), t("mep.dr.chamber" + ("_deep" if plan else ""))))
+        said = {chamber_code(one): one.name or t("mep.out.last." + one.last) for one in reads.chambers if one.last in ("end", "out")}
+        out += [dw.Legend(("word", code, DRAINS), name) for code, name in sorted(said.items())]
     for key in ("in", "out"):
         if key in used:
             out.append(dw.Legend(("mark", dw.Mark(key, (0.0, 0.0), which)), t("mep.dr.arrow." + key)))
