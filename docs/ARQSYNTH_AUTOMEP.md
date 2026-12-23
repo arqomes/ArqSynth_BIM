@@ -50,7 +50,7 @@ Nada é dado por concluído só porque o botão existe ou porque o desenho parec
 
 **Falta de raiz:** o grafo comum das redes, a leitura das necessidades do edifício, as prumadas entre pisos, o
 percurso desde a entrada da água até às louças, zonas técnicas, alternativas, estados por rede, telecomunicações,
-bombagem, reservatórios, solar. (Feito até à 0.733, menos o solar.)
+bombagem, reservatórios, solar. (Feito até à 0.735.)
 
 ## 3. Nomes do pedido e onde ficam no programa
 
@@ -75,6 +75,7 @@ bombagem, reservatórios, solar. (Feito até à 0.733, menos o solar.)
 | `SanitaryVentilationEngine` | `core/mep/vents.py`, `core/mep/sewer.py`, `model/mep_sewer.py` | **Testada (0.731)**: verifica tudo, mas só gera a ventilação primária |
 | `TelecomLayoutEngine` (nome nosso; o pedido §34 chama-lhe AutoTelecom) | `core/mep/telecom.py`, `model/mep_telecom.py`, `model/mep_made.py`, `ifc/telecom.py` | **Testada (0.733)**; ver o que falta na §7-J |
 | `HVACLoadEngine`, `HVACLayoutEngine` (nomes nossos; o pedido §35 chama-lhe AutoHVAC) | `core/mep/sky.py`, `core/mep/loads.py`, `core/mep/hvac.py`, `model/mep_loads.py`, `model/mep_hvac.py` | **Testada (0.734)**; ver o que falta na §7-K |
+| `SolarYearEngine`, `SolarLayoutEngine` (nomes nossos; o pedido §37 chama-lhe AutoSolar) | `core/mep/sky.py`, `core/mep/panels.py`, `ifc/solar.py`, `model/mep_solar.py` | **Testada (0.735)**; ver o que falta na §7-L |
 | Documentação das redes (§50; o pedido não lhe dá nome) | `core/mep/drawn.py`, `core/mep/scheme.py`, `model/mep_drawings.py`, `model/mep_schemes.py`, `model/mep_sheets.py` | **Testada (0.732)**: plantas, esquemas verticais e isometrias; ver o que falta na §7-I |
 | `ElectricalCircuitEngine`, `MEPFittingGenerator` | já existiam (§2); os circuitos são formados por `core/mep/electrical.py` | Reutilizados |
 | Os outros | — | Planeados; sem botão até existirem |
@@ -104,6 +105,9 @@ Guardados **no projecto** (no edifício do IFC, `ArqSynth_Parametros.AutoMEP`). 
 | Humidade de verão (0.734) | por indicar · 10 a 100 % | Humidade do ar novo. Sem ela não é contada, **e isso é dito** |
 | Temperatura exterior de inverno (0.734) | por indicar · −40 a 24 °C | Carga de aquecimento. Sem ela só há a de arrefecimento |
 | Estores e portadas com sol (0.734) | por indicar (abertos) · abertos · fechados | O factor solar com que as janelas entram na carga |
+| Electricidade por ano (0.735) | por indicar · 50 a 50 000 000 kWh | Quantos painéis são precisos. Sem ela não há número |
+| Sol por ano (0.735) | por indicar · 600 a 2800 kWh/m² no plano horizontal | A produção. Conferido com a latitude |
+| A rede aceita a energia a mais (0.735) | por indicar · sim · não | Só o que se diz do que sobra. Por indicar é dito como em falta |
 | Lado por onde a água entra (0.723) | por indicar · cima · baixo · esquerda · direita da planta | Onde começa a rede de água |
 | Lado por onde os esgotos saem (0.723) | por indicar · os mesmos | Onde acabam os coletores |
 
@@ -682,7 +686,7 @@ no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as
 - O esquema unifilar de muitos quadros põe-nos lado a lado.
 - No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
 
-**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 e as de climatização na 0.734; depende de
+**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 as de climatização na 0.734 e as de energia solar na 0.735; depende de
 preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
 circuitos já existiam (§2) e continuam onde estavam.
 
@@ -795,6 +799,69 @@ cargas de cada ambiente), «Aspeto das redes no papel», «Tirar outras instala�
 grelhas de insuflação, tratamento de ar, sistemas centrais; escrever nas Propriedades a potência de uma unidade posta à mão; ligação a
 um motor de análise energética.
 
+## 7-L. Energia solar (0.735)
+
+**O que faz.** «Gerar energia solar» põe nas coberturas painéis fotovoltaicos, colectores para água quente ou os dois; e, numa parede
+perto do quadro, o inversor e, se for pedida, uma bateria. Tudo num passo de desfazer.
+
+**Nunca só pela área** (pedido §37). O número de painéis vem da electricidade que o edifício gasta num ano; o de colectores, da água quente
+que o projecto pede. A cobertura só diz se cabem todos. Sem os dados, o programa não põe nenhum e diz o que falta; ou então o arquitecto escreve quantos quer.
+
+**Dados de entrada**
+
+- Do local: a latitude (localização do terreno) e o sol que recebe num ano no plano horizontal, em kWh/m² (um atlas solar di-lo). Um valor impossível
+  a essa latitude é recusado, com aviso.
+- Do edifício, em «Configurar instalações»: a electricidade de um ano, e se a rede aceita a energia a mais.
+- Do fabricante: a potência de cada painel, em W. O tamanho é 1,13 × 1,76 m enquanto ninguém disser outro.
+- Do modelo: os planos das coberturas (inclinação, orientação, contorno), o que está em cima deles e o que lhes faz sombra. Os vizinhos contam se
+  estiverem desenhados, nem que seja como volume de esboço.
+
+**Método** (`core/mep/sky.py`, classe `Year`; Duffie e Beckman, *Solar Engineering of Thermal Processes*)
+
+| Passo | Fórmula |
+|---|---|
+| Sol fora da atmosfera | H₀ do dia médio de cada mês, pela latitude e declinação |
+| Limpidez do ar | Kt = sol do ano indicado / soma de H₀ no ano; a mesma em todos os meses |
+| Luz difusa | correlação de Erbs: Kd em função de Kt |
+| Hora a hora | repartição de Collares-Pereira e Rabl (global) e de Liu e Jordan (difusa) |
+| No plano do painel | I = Ib · Rb · s + Id · (1 + cos β)/2 + 0,20 · I · (1 − cos β)/2, com s = 0 quando o sol directo está tapado |
+| Painel | E = P/1000 · H · 0,75 |
+| Colector | E = A · H · 0,40; pede-se-lhes 70 % da água quente do ano |
+
+**Conferido:** Lisboa, com 1750 kWh/m² no plano, dá cerca de 2010 a 35° virado a sul; a melhor inclinação na Praia sai 15°. São os
+valores correntes dos atlas. **Limitações:** a limpidez é igual todo o ano, por isso o programa não diz valores por mês; o balanço é de um ano
+inteiro e não de cada hora; o efeito da temperatura está nos 75 %. A sombra tapa o painel todo ou nada, vista do seu meio. **Unidades:** kWh por
+ano, W e kW, arredondados.
+
+**Regras dos lugares** (`core/mep/panels.py`)
+
+- **Cobertura inclinada:** deitados sobre a água, em filas, ao alto ou ao baixo conforme caibam mais. 30 cm do bordo, dos rincões e da cumeeira.
+- **Cobertura plana:** com a inclinação que dá mais nesse local (10° a 35°), virados ao equador tanto quanto as direcções do edifício deixem.
+  80 cm do bordo. Filas afastadas para que nenhuma faça sombra à outra das 10 às 14 h do dia mais curto, com 50 cm livres no mínimo.
+- 30 cm do que estiver em cima da cobertura. Uma guarda ou platibanda a toda a volta não tapa o meio.
+- Primeiro os planos que dão mais. Os que dão menos de 80 % do melhor ficam para o fim, e é dito. Os lugares que perdem mais de 20 % do sol directo não
+  são usados. Os colectores escolhem antes dos painéis.
+- Uma cobertura plana que seja terraço fica de fora. Uma cobertura orgânica também.
+
+**No projecto** (`ifc/solar.py`, `model/mep_solar.py`). `IfcSolarDevice` (SOLARPANEL, SOLARCOLLECTOR), `IfcTransformer` (INVERTER) e
+`IfcElectricFlowStorageDevice` (BATTERY), num sistema POWERGENERATION. Mover, trancar, apagar e repetir são iguais aos outros sistemas. Os painéis que o
+arquitecto põe ou move contam para o total. Se faltar um dado para saber quantos são precisos, os que lá estão ficam.
+
+**Para a estrutura** (pedido §37). O resultado diz o peso em cada cobertura: 12 a 20 kg por m² de painel, sem lastro. O programa **não** soma esse
+peso ao cálculo estrutural nem avalia o vento ou a fixação: é dito em cada resultado.
+
+**«Estado da energia solar»** diz os painéis de cada cobertura e o que se espera que dêem face ao consumo; os que têm sombra ou não estão
+sobre nenhuma cobertura; a falta de inversor. **Não verifica**, e di-lo: fiadas e inversor, protecções, terra e cabos, licença da rede, estrutura,
+fixação e impermeabilização, acesso; dos colectores, o depósito, a bomba e os tubos. O estado nunca passa de «verificações pendentes».
+
+**Também em:** Centro MEP (cada painel com a parte do sol directo que recebe), «Atualizar instalações», «Folhas das redes» (planta de todas as
+coberturas e a do piso do inversor), «Aspeto das redes no papel», «Tirar outras instalações automáticas», «Trancar».
+
+**Medido.** Dois pisos, quatro habitações: 27 painéis em 1,0 s; repetir sem mudanças, 0,6 s. Casa de teste do dono: 1,4 s na conta; 3,4 s com o desenho na janela.
+
+**Por fazer deste ponto do pedido.** Cabos e tubos desenhados, quadro e protecções próprios, estrutura de suporte dimensionada, balanço hora a hora com a
+bateria, depósito solar, ligação ao AutoStructure.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -825,6 +892,8 @@ um motor de análise energética.
 | Calcular cargas térmicas (0.734) | `doc.mep.hvac.loads` (só leitura) | **Testada (0.734)** |
 | Gerar climatização e extração (0.734) | `doc.mep.hvac.generate` (com ensaio) | **Testada (0.734)** |
 | Estado da climatização (0.734) | `doc.mep.hvac.state` (só leitura) | **Testada (0.734)** |
+| Gerar energia solar (0.735) | `doc.mep.solar.generate` (com ensaio) | **Testada (0.735)** |
+| Estado da energia solar (0.735) | `doc.mep.solar.state` (só leitura) | **Testada (0.735)** |
 | Os outros comandos do pedido §4 | — | Passo 11 |
 
 ## 9. Os passos
@@ -843,10 +912,10 @@ um motor de análise energética.
 | ~~10~~ | 0.732 (feito) | Plantas por rede, esquemas verticais e isometrias em folhas; cor, linha e letras de cada rede. Ficam por fazer os cortes técnicos, os pormenores e o orçamento | §50 |
 | 11a | 0.733 (feito) | Telecomunicações: dados, televisão, Wi-Fi, intercomunicadores, bastidores; planta própria | §34 |
 | 11b | 0.734 (feito) | Climatização: cargas térmicas, unidades interiores e exteriores, extração; plantas próprias. Sem tubos nem condutas | §35 |
-| 11c | — | Energia solar | §37 |
+| 11c | 0.735 (feito) | Energia solar: painéis e colectores pelo consumo, sombra e produção do ano, inversor e bateria; plantas próprias. Sem cabos nem protecções | §37 |
 | 11d | — | Gás | §3, §57 |
 
-## 10. Limitações conhecidas (0.734)
+## 10. Limitações conhecidas (0.735)
 
 - **Gerar não dimensiona.** Os tubos vêm com 25 mm (água) e 100 mm (esgoto); os ramais das louças com os diâmetros que o
   programa já lhes dava. Quem os calcula é «Pré-dimensionar redes», que «Gerar águas e esgotos» corre no fim.
@@ -884,6 +953,8 @@ um motor de análise energética.
 - Os tubos de telecomunicações vão a direito do bastidor ao ponto. Num edifício grande podem cruzar-se com outras instalações:
   «Verificar incompatibilidades» diz onde. O tamanho do bastidor não é calculado: acima de 24 pontos, é dito.
 - Um ambiente chamado só «Ambiente» não tem uso conhecido: recebe tomadas de dados só onde há secretária ou televisão, e é dito.
+- **Energia solar:** a produção é uma estimativa para um ano médio. Das lajes planas só conta a mais alta do edifício; outras zonas planas têm de ser
+  desenhadas como cobertura. A capacidade da bateria e a potência do inversor não são calculadas. O peso não entra no cálculo estrutural.
 - **Climatização:** a carga é uma estimativa de concepção, em geral por excesso, por não contar a inércia. Uma porta opaca para o exterior conta como
   parede. A sombra de edifícios vizinhos não é contada. A classe de potência é a nominal: a que o aparelho dá à temperatura do local
   é do fabricante.
@@ -1032,3 +1103,14 @@ um motor de análise energética.
 | A123 | Pessoas pelas camas desenhadas; sem cama, duas por quarto; na sala, as que dormem na habitação | Nunca pela área nas habitações |
 | A124 | Estores contados como abertos, salvo indicação | É o caso mais desfavorável |
 | A125 | Os tubos de refrigerante e os condensados não são desenhados pela automação | Dependem do fabricante e do sifão; ditos como pendentes |
+| A126 | O número de painéis cobre 100 % da electricidade de um ano, salvo indicação | O pedido manda ir pelo consumo; muda-se em «Cobrir do consumo» |
+| A127 | 75 % da potência chega ao quadro | Valor corrente para calor, cabos, inversor e pó; o projectista confirma |
+| A128 | Colectores com 40 % de rendimento no ano, para 70 % da água quente | Mais do que isso dá calor a mais no verão |
+| A129 | 1,13 × 1,76 m e 1,10 × 2,00 m enquanto não houver produto | Tamanhos correntes de painel e de colector |
+| A130 | 30 cm do bordo nas águas, 80 cm nas coberturas planas, 30 cm do que lá estiver | Vento e passagem; nenhum regulamento está carregado |
+| A131 | Filas sem sombra das 10 às 14 h do dia mais curto; 50 cm livres no mínimo | Uso corrente |
+| A132 | Um lugar que perde mais de 20 % do sol directo não é usado | A sombra num painel prejudica a fiada toda |
+| A133 | A energia que sobra não é contada como poupança | Depende do que a rede aceita e paga |
+| A134 | Bateria só quando é pedida, com a capacidade que for escrita | Calculá-la pede o consumo hora a hora, que o programa não tem |
+| A135 | O peso é dito (12 a 20 kg/m²), não somado ao cálculo estrutural | A fixação e o lastro são do engenheiro |
+| A136 | Painéis já postos não saem por faltar um dado | Um dado apagado não é uma ordem para tirar |

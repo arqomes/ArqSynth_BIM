@@ -379,6 +379,17 @@ _MEP_INPUTS = {
                                 "The outside temperature of a cold design day. For zero degrees write 0.1.")),
     "shades": _mep_choice(("Estores e portadas com sol", "Shutters and blinds in the sun"), {
         "open": ("Abertos", "Open"), "shut": ("Fechados", "Shut")})}
+# (0.735) …and what the solar panels ask
+_MEP_INPUTS.update(
+    power_year={"type": "integer", "default": 0, "minimum": -1, "maximum": 50000000, "title": ("Eletricidade por ano (kWh)", "Electricity a year (kWh)"),
+                "help": ("Quanto gasta o edifício num ano: a soma das faturas, ou a estimativa do técnico. 0: fica o do projeto. -1: apaga. Sem isto, o programa não "
+                         "diz quantos painéis são precisos.",
+                         "How much the building uses in a year: the bills added up, or the engineer's estimate. 0: the project's stays. -1: clears it. Without it "
+                         "the program does not say how many panels are needed.")},
+    sun_year={"type": "integer", "default": 0, "minimum": -1, "maximum": 2800, "title": ("Sol por ano (kWh/m²)", "Sun a year (kWh/m²)"),
+              "help": ("O sol que o local recebe num ano no plano horizontal (radiação global): um atlas solar di-lo. 0: fica o do projeto. -1: apaga.",
+                       "The sun the place gets in a year on the flat (global radiation): a solar atlas says it. 0: the project's stays. -1: clears it.")},
+    grid=_mep_choice(("A rede aceita a energia a mais", "The network takes the electricity left over"), {"yes": ("Sim", "Yes"), "no": ("Não", "No")}))
 _MEP_SIDES = {"up": ("Lado de cima da planta", "Top of the plan"), "down": ("Lado de baixo da planta", "Bottom of the plan"),
               "left": ("Lado esquerdo da planta", "Left of the plan"),
               "right": ("Lado direito da planta", "Right of the plan")}
@@ -511,9 +522,31 @@ _MEP_HVAC = {
     "extract": {"type": "boolean", "default": True, "title": ("Extração em WC sem janela", "Extract in bathrooms with no window"),
                 "help": ("Uma boca no teto, com o caudal para quatro renovações por hora. A conduta e o ventilador ficam por definir.",
                          "A valve on the ceiling, its flow for four air changes an hour. The duct and the fan are still to be defined.")}}
-_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom"], "default": "all", "title": ("O que tirar", "What to remove"),
+# (0.735) the sun
+_MEP_SOLAR = {
+    "what": {"type": "string", "enum": ["panels", "collectors", "both"], "default": "panels", "title": ("O que pôr", "What to put"),
+             "labels": {"panels": ("Painéis solares (eletricidade)", "Solar panels (electricity)"), "collectors": ("Coletores (água quente)", "Collectors (hot water)"),
+                        "both": ("Painéis e coletores", "Panels and collectors")}},
+    "power": {"type": "integer", "default": 0, "minimum": 0, "maximum": 1000, "title": ("Potência de cada painel (W)", "Power of each panel (W)"),
+              "help": ("Está na ficha do fabricante. 0: a que já indicou antes. Sem ela, o programa não calcula a produção.",
+                       "It is on the maker's sheet. 0: the one you gave before. Without it the program does not work out what they give.")},
+    "panels": {"type": "integer", "default": 0, "minimum": 0, "maximum": 2000, "title": ("Quantos painéis", "How many panels"),
+               "help": ("0: os que o consumo do edifício pede. Ou escreva quantos quer.", "0: as many as the building's use asks for. Or write how many you want.")},
+    "cover": {"type": "integer", "default": 100, "minimum": 1, "maximum": 300, "title": ("Cobrir do consumo (%)", "Cover of the use (%)"),
+              "help": ("Que parte da eletricidade de um ano os painéis devem dar. Só conta quando o número de painéis é 0.",
+                       "What part of a year's electricity the panels are to give. It only counts when the number of panels is 0.")},
+    "width": {"type": "number", "default": 0.0, "minimum": 0.0, "maximum": 2.0, "title": ("Largura do painel (m)", "Panel's width (m)"),
+              "help": ("0: a que já indicou antes, ou 1,13 m.", "0: the one you gave before, or 1.13 m.")},
+    "length": {"type": "number", "default": 0.0, "minimum": 0.0, "maximum": 2.6, "title": ("Comprimento do painel (m)", "Panel's length (m)"),
+               "help": ("0: o que já indicou antes, ou 1,76 m.", "0: the one you gave before, or 1.76 m.")},
+    "collectors": {"type": "integer", "default": 0, "minimum": 0, "maximum": 500, "title": ("Quantos coletores", "How many collectors"),
+                   "help": ("0: os que a água quente do projeto pede. Ou escreva quantos quer. Só conta quando escolhe coletores.",
+                            "0: as many as the project's hot water asks for. Or write how many you want. It only counts when you choose collectors.")},
+    "battery": {"type": "number", "default": 0.0, "minimum": -1.0, "maximum": 5000.0, "title": ("Bateria (kWh)", "Battery (kWh)"),
+                "help": ("0: sem bateria, ou a que já indicou antes. -1: tira-a. A capacidade é a que escrever: o programa não a calcula.", "0: no battery, or the one you gave before. -1: takes it away. The capacity is what you write: the program does not work it out.")}}
+_MEP_MADE = {"what": {"type": "string", "enum": ["all", "hvac", "telecom", "solar"], "default": "all", "title": ("O que tirar", "What to remove"),
                       "labels": {"all": ("Todas estas", "All of these"), "hvac": ("Climatização e extração", "Air conditioning and extraction"),
-                                 "telecom": ("Telecomunicações", "Telecommunications")}}}
+                                 "telecom": ("Telecomunicações", "Telecommunications"), "solar": ("Energia solar", "Solar energy")}}}
 
 
 # (0.731) the drains to the street, in one
@@ -527,10 +560,10 @@ _MEP_OUT = {
 
 # (0.732) the drawings
 _MEP_SHEETS = {
-    "what": {"type": "string", "enum": ["all", "water", "drains", "power", "telecom", "hvac"], "default": "all", "title": ("Redes", "Networks"),
+    "what": {"type": "string", "enum": ["all", "water", "drains", "power", "telecom", "hvac", "solar"], "default": "all", "title": ("Redes", "Networks"),
              "labels": {"all": ("Todas as que há", "All there are"), "water": ("Águas", "Water"),
                         "drains": ("Esgotos e pluviais", "Drains and rainwater"), "power": ("Eletricidade", "Electricity"),
-                        "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning")}},
+                        "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy")}},
     "drawings": {"type": "string", "enum": ["all", "plans", "diagrams"], "default": "all", "title": ("Desenhos", "Drawings"),
                  "labels": {"all": ("Plantas, esquemas e isometrias", "Plans, schemes and isometrics"), "plans": ("Só plantas", "Plans only"),
                             "diagrams": ("Só esquemas e isometrias", "Schemes and isometrics only")}},
@@ -557,12 +590,12 @@ _MEP_LOOK = {
             "labels": {"": _MEP_AS_IT_IS, "colour": ("A cores", "In colours"), "black": ("Só a preto", "Black only")}},
     "weight": {"type": "string", "enum": ["", "thin", "usual", "thick"], "default": "", "title": ("Espessura das linhas", "Line width"),
                "labels": {"": _MEP_AS_IT_IS, "thin": ("Finas", "Thin"), "usual": ("Habituais", "As usual"), "thick": ("Grossas", "Thick")}},
-    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power", "telecom", "hvac"], "default": "",
+    "network": {"type": "string", "enum": ["", "cold", "hot", "drains", "vents", "rain", "power", "telecom", "hvac", "solar"], "default": "",
                 "title": ("Rede a mudar", "Network to change"),
                 "labels": {"": ("Nenhuma", "None"), "cold": ("Água fria", "Cold water"), "hot": ("Água quente", "Hot water"),
                            "drains": ("Águas residuais", "Waste water"), "vents": ("Ventilação", "Ventilation"),
                            "rain": ("Águas pluviais", "Rainwater"), "power": ("Eletricidade", "Electricity"),
-                           "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning")},
+                           "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy")},
                 "help": ("A cor, a linha e as letras seguintes são desta rede.", "The colour, the line and the letters below are this network's.")},
     "colour": {"type": "string", "enum": ["", "blue", "red", "brown", "green", "teal", "purple", "orange", "grey", "black"], "default": "",
                "title": ("Cor", "Colour"),
@@ -1019,10 +1052,10 @@ _FLOWS = (
     # (0.722) AutoMEP: docs/ARQSYNTH_AUTOMEP.md
     ("configurar_instalacoes", ("Configurar instalações", "Set up the services"),
      ("Guarda no projeto o que se sabe do local: de onde vem a água, com que pressão, para onde vão os esgotos, a "
-      "alimentação elétrica, quantas pessoas, a chuva, o calor e o frio lá fora, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
+      "alimentação elétrica, quantas pessoas, a chuva, o calor e o frio lá fora, o sol e a eletricidade de um ano, a exposição ao mar. Tudo começa «por indicar» e o que falta é sempre "
       "dito: nenhum valor é presumido. O resultado diz o que esses dados obrigam a estudar. Não gera nenhuma rede.",
       "Keeps in the project what is known of the place: where the water comes from and at what pressure, where the "
-      "drains go, the electrical supply, how many people, the rain, the heat and the cold outside, the exposure to the sea. Everything starts «not said» and "
+      "drains go, the electrical supply, how many people, the rain, the heat and the cold outside, the sun and the electricity of a year, the exposure to the sea. Everything starts «not said» and "
       "what is missing is always told: no value is taken for granted. The result says what the data asks to be "
       "studied. It generates no network."),
      "mep", dict(_MEP_INPUTS),
@@ -1259,9 +1292,25 @@ _FLOWS = (
       "short, alone, in no circuit or too far; rooms with no unit and bathrooms with neither a window nor an extract. At the end it says what is still to "
       "be checked and the program does not. It changes nothing."),
      "mep", {}, [("estado", "doc.mep.hvac.state", {})]),
+    ("gerar_solar", ("Gerar energia solar", "Generate solar energy"),
+     ("Põe painéis solares nas coberturas: tantos quantos o consumo do edifício num ano pede, nos planos que dão mais, fora das bordas, das sombras e do que lá "
+      "estiver. O sol do local, o consumo e a potência de cada painel são dados seus: sem eles diz o que falta, ou põe o número que escrever. Põe também o "
+      "inversor perto do quadro e, se pedir, uma bateria e coletores para a água quente. O que moveu ou trancou fica e conta. Não escolhe produtos nem "
+      "dimensiona cabos e proteções. Um só Ctrl+Z desfaz.",
+      "Puts solar panels on the roofs: as many as the building's use in a year asks for, on the planes that give the most, off the edges, the shade and what "
+      "stands there. The sun of the place, the use and the power of each panel are yours to give: without them it says what is missing, or puts the number you "
+      "write. It also puts the inverter near the board and, if you ask, a battery and collectors for the hot water. What you moved or locked stays and counts. It "
+      "chooses no product and sizes no cable or protection. One Ctrl+Z undoes it."),
+     "mep", dict(_MEP_SOLAR), [("solar", "doc.mep.solar.generate", {k: {"$input": k} for k in _MEP_SOLAR})]),
+    ("estado_solar", ("Estado da energia solar", "State of the solar energy"),
+     ("Diz como estão os painéis neste momento: quantos em cada cobertura, para onde estão virados, quanto se espera que deem num ano face ao consumo, os que têm "
+      "sombra ou não estão sobre uma cobertura, o peso para o engenheiro de estruturas e o que falta verificar. Não muda nada.",
+      "Tells how the panels are now: how many on each roof, the way they face, what they are expected to give in a year against the use, those in the shade or on "
+      "no roof, the weight for the structural engineer and what is still to be checked. Changes nothing."),
+     "mep", {}, [("estado", "doc.mep.solar.state", {})]),
     ("tirar_outras", ("Tirar outras instalações automáticas", "Remove the other automatic services"),
-     ("Tira o que a automação fez da climatização ou das telecomunicações. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
-      "Takes away what the automation made of the air conditioning or the telecommunications. What you locked, moved or changed stays; what is yours is "
+     ("Tira o que a automação fez da climatização, das telecomunicações ou da energia solar. O que trancou, moveu ou alterou fica; o que é seu nunca é tocado.",
+      "Takes away what the automation made of the air conditioning, the telecommunications or the solar energy. What you locked, moved or changed stays; what is yours is "
       "never touched."),
      "mep", dict(_MEP_MADE), [("tirar_outras", "doc.mep.made.clear", {"what": {"$input": "what"}})]),
     ("verificar_conectividade", ("Verificar conectividade", "Check the connections"),

@@ -138,6 +138,7 @@ MATERIALS = {m.key: m for m in (
     MaterialSpec("madeira", "Madeira", "Wood", "wood", (0.66, 0.47, 0.31)),         # doors (0.70)
     MaterialSpec("aluminio", "Alumínio", "Aluminium", "aluminium", (0.80, 0.82, 0.84)),   # windows (0.70)
     MaterialSpec("vidro", "Vidro", "Glass", "glass", (0.62, 0.78, 0.88)),            # curtain walls (0.117)
+    MaterialSpec("celulas_solares", "Células solares", "Solar cells", "steel", (0.07, 0.11, 0.22)),    # (0.735)
     MaterialSpec("azulejo", "Azulejo cerâmico", "Ceramic tile", "ceramic", (0.90, 0.92, 0.93)),   # (0.119)
     MaterialSpec("pedra", "Pedra natural", "Natural stone", "stone", (0.80, 0.76, 0.68)),         # (0.119)
     MaterialSpec("argamassa_junta", "Argamassa de juntas", "Tile grout", "plaster", (0.70, 0.69, 0.66),   # (0.563)

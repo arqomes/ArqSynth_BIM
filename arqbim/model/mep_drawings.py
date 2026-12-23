@@ -42,21 +42,22 @@ PIPED = (COLD, HOT, DRAINS, VENTS, RAIN)
 WIRED = (OUTLETS, LIGHTS, CIRCUITS)
 TELECOM = "telecom"                         # (0.733) the telecommunications' star: plans only
 HVAC = "hvac"                               # (0.734) the air conditioning's units, extracts, ducts and refrigerant pipes: plans only
-SETS = PIPED + WIRED + (TELECOM, HVAC)
+SOLAR = "solar"                             # (0.735) the solar panels and collectors on the roofs, the inverter and the battery: plans only
+SETS = PIPED + WIRED + (TELECOM, HVAC, SOLAR)
 SET_OF = {"cold": COLD, "hot": HOT, "sewage": DRAINS, "waste": DRAINS, "rain": RAIN}
 SCALE = 100
 STAMP = "AutoMEPDesenho"                    # the building's: how the networks are drawn (JSON)
 # (annexes II and XIII of DR 23/95: the lines and the stacks' letters; the colours are the program's)
 STYLES = {COLD: ("#0b63b0", ""), HOT: ("#c62828", "dashdot"), DRAINS: ("#7b3f00", ""), VENTS: ("#2e7d32", "dashed"),
           RAIN: ("#00838f", "dashdot"), "power": ("#000000", ""), "links": ("#555555", "hidden"), TELECOM: ("#6a1b9a", ""),
-          HVAC: ("#d35400", "")}
+          HVAC: ("#d35400", ""), SOLAR: ("#b7791f", "")}
 LETTERS = {COLD: "AF", HOT: "AQ", DRAINS: "D", VENTS: "V", RAIN: "P"}
 SIGLAS = {"wc": "Br", "bath": "Ba", "bidet": "Bd", "shower": "Ch", "kitchen_sink": "Ll", "basin": "Lv", "hand_basin": "Lv",
           "dishwasher": "Ml", "washing_machine": "Mr", "urinal": "Mi", "tub": "Tq"}
 BOXED = {"gas_water_heater": ("box", "E"), "water_heater": ("disc", "TE"), "heat_pump_water_heater": ("disc", "BC"),
          TANK: ("box", "RES"), PUMP: ("pump", "")}
 LAYERS = {COLD: "AGUA_FRIA", HOT: "AGUA_QUENTE", DRAINS: "AGUAS_RESIDUAIS", VENTS: "VENTILACAO", RAIN: "AGUAS_PLUVIAIS",
-          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO"}
+          "power": "ELETRICIDADE", "links": "LIGACOES", TELECOM: "TELECOMUNICACOES", HVAC: "CLIMATIZACAO", SOLAR: "ENERGIA_SOLAR"}
 WEIGHTS = (0.7, 1.0, 1.4)                   # thin, usual, thick
 SAME_LINE = 0.03                            # m: two upright pipes this near in plan are one over the other
 GAP = 0.45                                  # m of height between them, their fittings
@@ -455,6 +456,9 @@ def storeys_of(doc, which):
         there = {p.storey for p in wires(doc)[0].values() if p.kind in DATA}
     elif which == HVAC:
         there = {x.storey for x in _airs(doc)[0]} | {x[2] for x in _airs(doc)[1]}
+    elif which == SOLAR:
+        r = _sun(doc)
+        there = ({ROOF} if r.panels else set()) | {doc.get(x.guid).storey for x in r.others}
     elif which in WIRED:
         there = {p.storey for p in wires(doc)[0].values() if p.kind != "board" and _wanted(which, p.kind)}
     else:
@@ -493,6 +497,8 @@ def _plan(doc, which, storey, title):
         return _telecom_plan(doc, storey, title)
     if which == HVAC:
         return _hvac_plan(doc, storey, title)
+    if which == SOLAR:
+        return _solar_plan(doc, storey, title)
     return _wired_plan(doc, which, storey, title) if which in WIRED else _piped_plan(doc, which, storey, title)
 
 
@@ -929,6 +935,112 @@ def _hvac_plan(doc, storey, title):
         from .mep_supply import flat_roof
         return _on_roof(doc, flat_roof(doc)[0], [], pic, title)
     return _on_ground(doc, storey, pic, title)
+
+
+def _sun(doc):
+    from . import mep_solar as ms
+    return ms.report(doc)
+
+
+def _solar_sign(kind, ring):
+    """(lines, solids) in plan: a panel with its middle lines, a collector with a diagonal; the inverter's outline with one, the battery's with two."""
+    lines = list(zip(ring, ring[1:]))
+    if len(ring) == 5 and kind == "pv_panel":
+        half = [((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0) for a, b in lines]
+        lines += [(half[0], half[2]), (half[1], half[3])]
+    elif len(ring) == 5 and kind == "solar_collector":
+        lines.append((ring[0], ring[2]))
+    elif kind in ("inverter", "solar_battery"):
+        x0, y0, x1, y1 = (f(p[k] for p in ring) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1)))
+        lines += [((x0, y0), (x1, y1))] if kind == "inverter" else [((x0, y0), (x1, y1)), ((x0, y1), (x1, y0))]
+    return lines, []
+
+
+def _solar_ring(doc, x):
+    """The outline in plan of a panel as it stands, or of what is on a wall."""
+    from ..core.mep import panels as pn
+    if x.kind in pn.SIZES:
+        ring = pn.outline(pn.Spot(x.kind, 0, tuple(x.p["at"]), x.p["turn"], x.p["tilt"], x.p["azimuth"], tuple(x.p["size"])))
+        return [tuple(map(float, p[:2])) for p in ring.exterior.coords]
+    hull = me._hull(doc.get(x.guid))
+    return [tuple(map(float, c[:2])) for c in hull.exterior.coords] if hull is not None else []
+
+
+def _solar_plan(doc, storey, title):
+    """(0.735) The roofs seen from above with the panels and the collectors on them, those of a plane told together: how many, their slope, the
+    way they face; or the storey of the inverter and the battery."""
+    from . import mep_solar as ms
+    from .mep_solar_commands import way_words
+    r, pic = _sun(doc), dw.Picture(title or _title(SOLAR), styles(doc), left_note=t("mep.dr.note.left"))
+    kinds = {}
+
+    def sign(x):
+        ring = _solar_ring(doc, x)
+        at = tuple(np.mean(np.asarray(ring[:-1]), axis=0)) if ring else tuple(map(float, x.p["at"][:2]))
+        if ring:
+            pic.marks.append(dw.Mark("symbol", at, SOLAR, draw=lambda _mm, ring=ring: _solar_sign(x.kind, ring)))
+            kinds.setdefault(x.kind, [(px - at[0], py - at[1]) for px, py in ring])
+        return at, ring
+    if storey == ROOF:
+        for kind in ("solar_collector", "pv_panel"):
+            for those, tilt, azimuth, _roof_id in ms.groups(r, kind):
+                places = [sign(x) for x in those]
+                middle = np.mean([at for at, _ring in places], axis=0)
+                at, ring = min(places, key=lambda p: (round(math.dist(p[0], middle), 3), p[0]))
+                watts = {x.p["power"] for x in those}
+                words = [t("mep.dr.sl.tag." + kind, n=len(those)), t("mep.dr.sl.way", tilt=_n(tilt, 0), way=way_words(azimuth, len(those) == 1))
+                         if tilt >= 1 else t("mep.sl.level")]
+                if kind == "pv_panel" and len(watts) == 1 and watts != {None} and watts != {0.0}:
+                    words[0] += " × {} W".format(_n(watts.pop(), 0))
+                pic.labels.append(dw.Label(tuple(words), SOLAR, at, size=dw.TAG, tag=True, must=True, ring=ring or None))
+    else:
+        pic.rooms = rooms_of(doc, storey)
+        for x in r.others:
+            if doc.get(x.guid).storey == storey:
+                at, ring = sign(x)
+                words = (x.name,) + (("{} kWh".format(_n(x.p["capacity"])),) if x.p["capacity"] else ())
+                pic.labels.append(dw.Label(words, SOLAR, at, size=dw.TAG, tag=True, must=True, ring=ring or None))
+    for kind in ("pv_panel", "solar_collector", "inverter", "solar_battery"):
+        if kind in kinds:
+            pic.legend.append(dw.Legend(("mark", dw.Mark("symbol", (0.0, 0.0), SOLAR, draw=lambda _mm, k=kind: _solar_sign(k, _to_scale(kinds[k])))),
+                                        t("mep.sl.name." + kind)))
+    if storey == ROOF:
+        n, m = (len(r.of(k)) for k in ("pv_panel", "solar_collector"))
+        pic.notes += [t("mep.dr.sl.total", n=n, kw=_n(r.power, 2))] if n and r.power else []
+        pic.notes += [t("mep.dr.sl.gives", kwh=_n(round(r.energy("pv_panel") / 50.0) * 50.0, 0))] if n and r.energy("pv_panel") else []
+        pic.notes += [t("mep.dr.sl.collectors", n=m)] if m else []
+    pic.notes.append(t("mep.dr.note.concept"))
+    return _over_roofs(doc, pic, title) if storey == ROOF else _on_ground(doc, storey, pic, title)
+
+
+def _to_scale(ring, most=0.7):
+    """An outline round the origin no larger than a legend's sample at 1:100."""
+    size = max(max(abs(v) for v in p) for p in ring) or 1.0
+    k = min(1.0, most / 2.0 / size)
+    return [(x * k, y * k) for x, y in ring]
+
+
+def _over_roofs(doc, pic, title):
+    """A Picture over the outlines of all the roofs, plane by plane, with what stands on them."""
+    from . import mep_solar as ms
+    from .mep_supply import flat_roof
+    shapes = []
+    for o in doc.objects.values():
+        if getattr(o, "ifc_class", "") == "IfcRoof" and getattr(o, "mesh", None) is not None and len(o.mesh.verts):
+            planes = [p[0] for p in ms._planes(o)] if doc.ifc.kind_of(o.id) != "organic_roof" else []
+            shapes += planes or [me._hull(o)]
+    slab = flat_roof(doc)
+    shapes += [slab[0]] if slab is not None else []
+    mine = {o.id for o, _e, _k in ms.mm.elements(doc, ms.SYSTEM)}
+    for face in ms.faces(doc, 0.0, 0.0, mine)[0]:
+        shapes += [g for b in face.blocked for g in getattr(b.intersection(face.ring), "geoms", [b.intersection(face.ring)])]
+    for shape in shapes:
+        for ring in [shape.exterior, *shape.interiors] if shape is not None and shape.geom_type == "Polygon" else ():
+            points = [tuple(map(float, p[:2])) for p in ring.coords]
+            pic.grey += list(zip(points, points[1:]))
+            pic.walls.append(points)
+    pic.north = True
+    return alone(pic, title)
 
 
 def _symbol(kind, back, angle, mm):

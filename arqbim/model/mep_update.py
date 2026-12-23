@@ -26,10 +26,10 @@ from . import mep
 from . import mep_electric as me
 from . import mep_made as mm
 from . import mep_patch as mp
-from . import mep_hvac, mep_sewer, mep_telecom  # noqa: F401  (the air's, the telecommunications': of mep_made.SYSTEMS)
+from . import mep_hvac, mep_sewer, mep_solar, mep_telecom  # noqa: F401  (the air's, the sun's, the telecommunications': of mep_made.SYSTEMS)
 from . import mep_water as mw
 
-MADE = ("hvac", "telecom")                                    # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
+MADE = ("hvac", "telecom", "solar")                           # (0.733) mep_made.SYSTEMS' keys, in the order they are looked at
 WHAT = {"all": ("water", "electric", *MADE), "water": ("water",), "electric": ("electric",), **{key: (key,) for key in MADE}}
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them

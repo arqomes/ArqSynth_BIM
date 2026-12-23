@@ -28,7 +28,8 @@ _CONFIGURE = dict({key: _choice(values) for key, values in cx.CHOICES.items()},
                   pressure={"type": "number", "minimum": -1.0, "maximum": mep.PRESSURE[1], "default": 0.0},
                   rain={"type": "number", "minimum": -1.0, "maximum": cx.RAIN[1], "default": 0.0},
                   **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.SEWER.items()},
-                  **{key: {"type": "number", "minimum": cx.CLEAR, "maximum": most, "default": 0.0} for key, (_least, most) in cx.CLIMATE.items()})
+                  **{key: {"type": "number", "minimum": cx.CLEAR, "maximum": most, "default": 0.0} for key, (_least, most) in cx.CLIMATE.items()},
+                  **{key: {"type": "number", "minimum": -1.0, "maximum": most, "default": 0.0} for key, (_least, most) in cx.ENERGY.items()})
 
 
 def _n(value, digits=1):
@@ -88,6 +89,11 @@ def _place_lines(doc, found, asked=("water", "sewer", "power")):
             line(key, "{} {}".format(_n(found[key], 0 if abs(found[key] - round(found[key])) < 0.05 else 1), unit))
     if found["shades"]:
         line("shades", t("mep.shades." + found["shades"]))
+    for key, unit in (("power_year", "kWh"), ("sun_year", "kWh/m²")):       # (0.735)
+        if found[key]:
+            line(key, "{} {}".format(_n(found[key], 0), unit))
+    if found["grid"]:
+        line("grid", t("mep.grid." + found["grid"]))
     from . import mep_supply_commands as tanks
     for key in cx.STORAGE:                              # (0.730: what was said of the water to be kept, when it was)
         if found[key]:
@@ -132,8 +138,9 @@ def _configure(doc, p, context):
     supply's pressure (kPa, kept where the Verifier has it), (0.724) the rain's intensity (mm/h, of 5 minutes). (0.731) sewer_out:
     how far (m) from the wall the drains' last chamber is; sewer_depth: how deep (m, under the ground floor) the network they go to
     is there; terrace: whether people go on the flat roof. (0.734) summer_out, winter_out: the outside temperature (°C) of a design day,
-    humidity_out: the humidity (%) with the summer's; shades: "open" | "shut", the windows' protections when the sun is on them. ""
-    leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
+    humidity_out: the humidity (%) with the summer's; shades: "open" | "shut", the windows' protections when the sun is on them. (0.735) power_year: the
+    electricity the building uses in a year (kWh); sun_year: the sun its place gets in a year on the flat (kWh/m²); grid: whether the network
+    takes what is left over. "" leaves a field as it is, "unknown" takes it away; for the numbers 0 and -1 — these three: 0 and -99, 0 °C being said as 0.1. One
     undo step; with nothing new, only says what is there."""
     values = {}
     for key in cx.CHOICES:
@@ -150,6 +157,12 @@ def _configure(doc, p, context):
             if 0 <= p[key] < least:
                 raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least) + " m",
                                                        most=_n(most) + " m"))
+            values[key] = max(0.0, float(p[key]))
+    for key, (least, most) in cx.ENERGY.items():
+        if p.get(key):
+            if 0 <= p[key] < least:
+                unit = " kWh/m²" if key == "sun_year" else " kWh"
+                raise CommandError("invalid_params", t("mep.supply.err.between", what=t("mep.field." + key), least=_n(least, 0) + unit, most=_n(most, 0) + unit))
             values[key] = max(0.0, float(p[key]))
     for key, (least, most) in cx.CLIMATE.items():
         if p.get(key):

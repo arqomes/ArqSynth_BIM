@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.735.0 — 2026-12-23
+
+- **AutoMEP: energia solar.**
+  - **«Gerar energia solar»** põe painéis nas coberturas: tantos quantos o consumo do edifício num ano pede, nunca pela área que há. Escolhe
+    as águas que dão mais, fica fora das bordas, das chaminés e da sombra, e nas coberturas planas inclina-os e afasta as filas. Põe também o
+    inversor perto do quadro e, se pedir, uma bateria e coletores para a água quente.
+  - **«Estado da energia solar»** diz quantos há em cada cobertura, para onde estão virados, quanto se espera que deem num ano face ao
+    consumo, os que têm sombra, o peso para o engenheiro de estruturas e o que falta verificar.
+- **Dados novos em «Configurar instalações»**: eletricidade por ano, sol por ano, e se a rede aceita a energia a mais. Sem eles o programa não inventa um
+  número de painéis: diz o que falta, ou põe os que escrever.
+- **A sombra é a do que está desenhado.** Um vizinho desenhado como volume de esboço também conta.
+- **O que é seu fica.** Os painéis que moveu ou trancou contam para o total, os que apagou não voltam ao mesmo sítio.
+- **Planta das coberturas** com os painéis em «Folhas das redes». O Centro MEP mostra cada painel com o sol que recebe.
+- É uma proposta de concepção: não escolhe produtos nem dimensiona cabos, proteções ou fixações.
+
 ## 0.734.0 — 2026-12-23
 
 - **AutoMEP: climatização e extração.**

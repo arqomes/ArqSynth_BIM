@@ -794,3 +794,25 @@ As fórmulas são as correntes da física dos edifícios; os valores abaixo são
 | Unidade exterior | à parede · livre à frente · a portas e janelas · ao bordo da cobertura | 10 · 60 · 60 · 80 cm |
 | Peso dito ao engenheiro | por unidade exterior | 25 a 60 kg |
 | Extração | renovações por hora · mínimo | 4 · 45 m³/h |
+
+## 29. AutoMEP — energia solar (`arqbim/core/mep/panels.py`, `sky.py`)
+
+As fórmulas são as correntes da energia solar; os valores abaixo são do programa. Nenhum regulamento de produção de energia está carregado.
+
+| Valor | Para quê | Agora |
+|---|---|---|
+| Parte da potência que chega ao quadro | painéis | 75 % |
+| Rendimento do colector | média do ano | 40 % |
+| Parte da água quente pedida aos colectores | no ano | 70 % |
+| Reflexão do terreno | luz que volta do chão | 20 % |
+| Tamanho | painel · colector | 1,13 × 1,76 m · 1,10 × 2,00 m |
+| Ao bordo | água inclinada · cobertura plana | 30 · 80 cm |
+| Ao que está na cobertura | chaminés, clarabóias, guardas | 30 cm |
+| Passagem entre filas | cobertura plana, no mínimo | 50 cm |
+| Inclinações possíveis | cobertura plana | 10° a 35° |
+| Sombra entre filas | nenhuma, no dia mais curto | das 10 às 14 h |
+| Sombra que se aceita num lugar | sol directo do ano | até 20 % |
+| Plano que dá pouco | face ao melhor do local | menos de 80 % |
+| Peso dito ao engenheiro | por m² de painel, sem lastro | 12 a 20 kg |
+| Limpidez do ar possível | para recusar um valor de sol impossível | 0,25 a 0,80 |
+| Inversor · bateria | a parede que ocupam | 45 × 55 cm · 65 × 75 cm |

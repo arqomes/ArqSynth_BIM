@@ -22,6 +22,7 @@ from ..ifc.systems import SYSTEMS
 from . import drain_calc, mep, water_calc
 from . import mep_electric as me
 from . import mep_hvac as mh
+from . import mep_solar as mo
 from . import mep_size as ms
 from . import mep_telecom as mt
 from .commands import command
@@ -32,9 +33,9 @@ from .mep_size_commands import _net_lines
 
 BY = ("nets", "discipline", "system", "storey", "room", "circuit", "size", "material", "state")
 PICTURES = ("none", "state", "joined", "loose", "flow", "flows", "pressure", "slope", "drop", "loads", "clashes")
-DISCIPLINES = ("water", "drains", "rain", "gas", "air", "power", "lighting", "data")
+DISCIPLINES = ("water", "drains", "rain", "gas", "air", "power", "lighting", "data", "solar")
 DISCIPLINE = {"cold": "water", "hot": "water", "sewage": "drains", "waste": "drains", "rain": "rain", "gas": "gas",
-              "power": "power", "lighting": "lighting", "data": "data", "condensate": "air", "air": "air"}
+              "power": "power", "lighting": "lighting", "data": "data", "solar": "solar", "condensate": "air", "air": "air"}
 LIGHTING = ("light", "emergency_light", "switch", "switch_two_way")
 LOOSE, JOINED = "loose", "joined"
 STATES = (LOOSE,) + st.CALC + (JOINED,)
@@ -58,7 +59,7 @@ class Piece:
     id: str
     name: str
     kind: str = ""                      # its type's name: what it is told by among others of its own
-    systems: tuple = ()                 # ifc/systems' keys, "power" | "lighting" | "data"
+    systems: tuple = ()                 # ifc/systems' keys, "power" | "lighting" | "data" | "solar"
     storey: str = None
     room: str = None
     circuits: tuple = ()
@@ -77,6 +78,7 @@ class Center:
     electric: me.Report = None
     telecom: mt.Report = None
     air: mh.Report = None               # (0.734)
+    solar: mo.Report = None             # (0.735)
     read: mep.Read = None
     loose: list = field(default_factory=list)           # [(id, (the systems it waits for))]
     clashes: list = field(default_factory=list)         # [mep.Crossing]
@@ -292,6 +294,9 @@ def read(doc):
     out.telecom = mt.report(doc, out.electric.read)
     _told(doc, out, waits)
     out.air = mh.report(doc, out.electric.read)
+    out.solar = mo.report(doc)
+    for x in out.solar.panels + out.solar.others:
+        out.pieces[x.guid] = _piece(doc, x.guid, ("solar",))
     for g, piece in out.pieces.items():
         if piece.room is None and doc.get(g) is not None and doc.get(g).mesh is not None:
             box = doc.get(g).mesh.bounds()
@@ -446,6 +451,27 @@ def _air_rows(doc, center):
     return out
 
 
+def _solar_rows(doc, center):
+    """(0.735) The panels and collectors of each roof plane with what they are expected to give, what is wrong with them; the inverter and the
+    battery."""
+    from . import mep_solar_commands as words
+    r, out = center.solar, []
+    wrong = {g: code for code, g in reversed(r.faults) if g}
+    for kind in (mo.pn.PANEL, mo.pn.COLLECTOR):
+        for k, (those, tilt, azimuth, roof) in enumerate(mo.groups(r, kind)):
+            energy = sum(x.energy for x in those) if all(x.energy is not None for x in those) else None
+            head = "solar|{}|{}".format(kind, k)
+            rows = [Row("{}|{}".format(head, x.guid), t("mep.ce.solar." + wrong[x.guid], name=x.name, part=_n(100.0 * (1.0 - x.lit), 0)) if x.guid in wrong else
+                        t("mep.ce.solar.light", name=x.name, part=_n(100.0 * x.lit, 0)) if r.latitude is not None else x.name, (x.guid,),
+                        level=gr.WARNING if x.guid in wrong else "") for x in those]
+            out.append(Row(head, words.group_words(doc, kind, len(those), roof, tilt, azimuth, energy), tuple(x.guid for x in those), len(those),
+                           level=gr.WARNING if any(x.level for x in rows) else "", rows=rows))
+    out += [Row("solar|no_inverter", t("mep.sl.fault.no_inverter"), (), level=gr.WARNING)] if ("no_inverter", "") in r.faults else []
+    out += [Row("solar|" + x.guid, x.name + (" — {} kWh".format(_n(x.p["capacity"])) if x.p["capacity"] else ""), (x.guid,),
+                storey=" · ".join(w for w in (_place(center, x.guid), _storey_name(center, (x.guid,))) if w)) for x in r.others]
+    return out
+
+
 def _clash_rows(doc, center):
     def name(guid):
         o = doc.get(guid)
@@ -475,6 +501,12 @@ def _pending_rows(center):
         from .mep_hvac_commands import NOT_CHECKED as OPEN
         out += [Row("pending|air|" + c, t("mep.hv.miss." + c)) for c in ("summer", "latitude") if c in center.air.missing]
         out += [Row("pending|air|" + c, words[:1].upper() + words[1:]) for c in OPEN for words in (t("mep.hv.pending." + c),)]
+    if center.solar.panels:                                 # (0.735)
+        from . import mep_solar_commands as words
+        kinds = {x.kind for x in center.solar.panels}
+        codes = (words.NOT_CHECKED if mo.pn.PANEL in kinds else words.NOT_CHECKED[3:]) + (words.WATER_OPEN if mo.pn.COLLECTOR in kinds else ())
+        out += [Row("pending|solar|" + c, t("mep.ce.solar.miss." + c)) for c in center.solar.missing]
+        out += [Row("pending|solar|" + c, line[:1].upper() + line[1:]) for c in codes for line in (t("mep.sl.pending." + c),)]
     if center.pieces:
         out += [Row("pending|walls", t("mep.ce.no_walls")), Row("pending|cost", t("mep.ce.no_cost")),
                 Row("pending|approval", t("mep.ce.approval"))]
@@ -502,10 +534,11 @@ def _sections(doc, center):
                  (g,), state=LOOSE, storey=" · ".join(x for x in (_place(center, g), _storey_name(center, (g,))) if x),
                  level=gr.WARNING) for g, systems in center.loose]
     boards, faults, clashes = _board_rows(doc, center), _fault_rows(center), _clash_rows(doc, center)
-    kept, told, air = _supply_rows(doc, center), _telecom_rows(center), _air_rows(doc, center)
+    kept, told, air, solar = _supply_rows(doc, center), _telecom_rows(center), _air_rows(doc, center), _solar_rows(doc, center)
     pending, out = _pending_rows(center), []
     for key, rows, n in (("nets", nets, len(nets)), ("supply", kept, len(kept)), ("boards", boards, sum(len(b.rows) for b in boards)),
                          ("telecom", told, len(told)), ("air", air, len(center.air.units)),
+                         ("solar", solar, len(center.solar.panels) + len(center.solar.others)),
                          ("loose", loose, len(loose)), ("faults", faults, len(faults)),
                          ("clashes", clashes, len(center.clashes)), ("pending", pending, len(pending))):
         if rows:
@@ -525,7 +558,7 @@ def _keys(center, by):
             keys = [((DISCIPLINES.index(d),), t("mep.ce.discipline." + d)) for d in dict.fromkeys(found)] or \
                 [((len(DISCIPLINES),), t("mep.system.none"))]
         elif by == "system":
-            keys = [((_rank(s), s), t("mep.ce.discipline." + s) if s in ("lighting", "data") else _system(s))
+            keys = [((_rank(s), s), t("mep.ce.discipline." + s) if s in ("lighting", "data", "solar") else _system(s))
                     for s in p.systems] or [((len(SYSTEMS) + 1, ""), t("mep.system.none"))]
         elif by == "storey":
             keys = [((storeys.index(p.storey),), names[p.storey])] if p.storey in names else \

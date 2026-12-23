@@ -15,10 +15,10 @@ from . import drawings, mep_size
 from . import mep_drawings as md
 from . import sheets as sh
 
-WHAT = {"all": (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, md.OUTLETS, md.LIGHTS, md.CIRCUITS, md.TELECOM, md.HVAC),
+WHAT = {"all": (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, md.OUTLETS, md.LIGHTS, md.CIRCUITS, md.TELECOM, md.HVAC, md.SOLAR),
         "water": (md.COLD, md.HOT),
         "drains": (md.DRAINS, md.VENTS, md.RAIN), "power": (md.OUTLETS, md.LIGHTS, md.CIRCUITS),
-        "telecom": (md.TELECOM,), "hvac": (md.HVAC,)}
+        "telecom": (md.TELECOM,), "hvac": (md.HVAC,), "solar": (md.SOLAR,)}
 DRAWN = {"all": md.KINDS, "plans": (md.PLAN,), "diagrams": (md.SCHEME, md.ISO)}
 SCALES = (100, 200, 500)                    # the first of them that goes on a sheet, when none is asked for
 PAPERS = ("A3", "A2", "A1", "A0")
