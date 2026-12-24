@@ -652,6 +652,7 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
 | Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |
 | De onde um tubo sai (0.747) | afastado da ligação de uma louça da mesma água; da descida da água quente; quanto custa não se afastar | 13 cm; 5 cm; 3 m |
+| Tubo que segue a direito (0.748) | quanto passa de uma coluna que sobe da ponta dele; até onde a entrada da água é acertada com a linha do primeiro tubo | 20 cm; 12 cm |
 
 ## 22. AutoMEP — pré-dimensionamento (`arqbim/model/water_calc.py`, `arqbim/core/mep/context.py`)
 

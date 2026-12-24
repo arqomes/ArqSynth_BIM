@@ -239,6 +239,17 @@ sítio**: um só tubo vertical na ponta do tubo daquele piso, com um tê onde os
 **De onde um tubo pode sair** (0.747). Um tubo principal não sai do tubo de um compartimento em cima da ligação de uma louça, nem onde a água quente dessa louça desce: 13 cm de uma ligação da mesma água, 5 cm
 da descida da água quente. Um lugar desses conta como mais 3 m de tubo: havendo outro, o tubo sai desse.
 
+**De um compartimento para o do lado** (0.748). O tubo continua a direito da ponta livre do outro, sem peça nenhuma entre os dois. Também pode virar logo nessa ponta, com uma curva. Só sai por um tê quando isso é
+melhor.
+
+- Do tubo onde a água quente começa, o do termoacumulador, continua-se para os dois lados: da ponta e do princípio.
+- Se uma coluna sobe (ou desce) da ponta, o tubo passa por ela 20 cm e continua; a coluna passa a sair dele por um tê. Se nesse sítio a coluna sobe **e** desce, já lá está um tê: ninguém continua dali, e o tubo
+  do compartimento do lado sai por um tê, como antes.
+- O tubo só deixa a linha para contornar o que está à frente, como um tubo de queda. De dois caminhos iguais fica o que se mantém mais tempo na linha: contorna o obstáculo junto dele e volta.
+- O preço conta a curva da chegada, quando o tubo vira para entrar na linha do compartimento. Continuar a direito custa só o comprimento.
+- Quando a água entra a menos de 12 cm da linha do primeiro tubo, a entrada acaba nessa linha, e o tubo fica paralelo à parede. Antes ia enviesado de um lado ao outro do compartimento.
+- Ao atualizar por partes, um tubo que fica e que tinha sido cortado na última louça recebe a ponta de volta, dos dois lados.
+
 **Entrada e saída.** O arquitecto diz o lado; o programa propõe o ponto nesse lado mais perto do que vai servir, junto a
 um canto e nunca numa porta ou janela, e diz que é uma proposta a confirmar com a entidade gestora.
 
@@ -1000,7 +1011,7 @@ a sua união segura; quando um tubo ao lado muda, é refeita no mesmo passo de d
 | Peça (IFC) | Onde |
 |---|---|
 | Registo de corte (`IfcValve ISOLATING`) | À entrada da água; antes de cada autoclismo, máquina, aparelho de água quente e reservatório; no compartimento com uma só louça |
-| Registo de compartimento (`IfcValve STOPCOCK`) | No primeiro tubo que só serve esse compartimento, quando tem mais de uma louça |
+| Registo de compartimento (`IfcValve STOPCOCK`) | No primeiro tubo que só serve esse compartimento, quando tem mais de uma louça. Se não couber, ou se ficar no teto de um compartimento por onde passa a água de outros, cada louça tem o seu, à altura da mão (0.748) |
 | Válvula de retenção (`IfcValve CHECK`) | Antes do termoacumulador; à saída da bomba. Olha o sentido da água |
 | Válvula de segurança (`IfcValve PRESSURERELIEF`) | Encostada ao termoacumulador, sem registo entre os dois |
 | Contador (`IfcFlowMeter WATERMETER`) | Só à mão |
@@ -1409,6 +1420,7 @@ paredes da courette, a porta de visita e as aberturas nas lajes não são desenh
 | 15 | 0.744 (feito) | Medições e orçamento das redes, com os preços do arquitecto; custo das alternativas (§7-S) | §43, §44, §46, §50 |
 | 16 | 0.746 (feito) | Zonas técnicas: por onde as redes podem, devem ou não podem passar; courettes propostas e verificação (§7-T) | §4, §11, §13, §41, §42, §57 |
 | — | 0.747 (feito) | Água quente a partir de um piso do meio: um só tubo vertical para cima e para baixo, sem cruzamentos (§7-A) | §15, §18 |
+| — | 0.748 (feito) | Tubos de água a direito de um compartimento para o do lado; a entrada acertada com a linha do primeiro (§7-A) | §15, §18, §45 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1426,14 +1438,16 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.747)
+## 10. Limitações conhecidas (0.748)
 
 - **Zonas técnicas:** guiam as águas, os esgotos, o gás, os colectores pluviais e a rega. A electricidade, as telecomunicações, a climatização e a energia solar só são verificadas contra elas. A courette
   proposta é um lugar reservado: as paredes, a porta de visita, as aberturas nas lajes e a resistência ao fogo ficam por fazer e são ditas. O programa não verifica a ventilação da courette, o peso dos tubos nem
   se alguém lhes chega para os reparar. As caleiras e os tubos de queda da chuva não seguem as zonas.
 - **Água que chega por baixo, dentro de uma courette, a um piso do meio:** se a entrada ficar exactamente no lugar do tubo que sobe e desce, não cabe o tê; o tubo que desce fica por ligar, e é dito. Não
   aconteceu em nenhum dos prédios ensaiados.
-- **De um compartimento para o do lado,** o tubo de água sai por um tê, encosta 11 cm à parede e volta ao alinhamento, mesmo quando podia seguir a direito da ponta: três curvas a mais. É assim desde a 0.723.
+- **De um piso do meio, onde a coluna sobe e desce da ponta de um tubo,** o tubo do compartimento do lado sai por um tê e corre a 12 cm da linha do primeiro (§7-A).
+- **Termoacumulador encostado ao canto por onde a água fria entra e sobe,** numa cozinha sem casa de banho ao lado: o ramal de água fria do aparelho passa pela descida da água quente dele. É dito em «Verificar
+  incompatibilidades». Já era assim na 0.747; afastar o aparelho mais 10 cm do canto resolve.
 - **Orçamento das redes:** as estimativas usam distâncias e larguras correntes, por confirmar. Os condutores contam 3 por circuito, sem os retornos dos interruptores. As passagens e os roços só contam onde o
   tubo está mesmo desenhado dentro da parede. A vala conta à profundidade média de cada tubo, com paredes a direito. Não há preços de fornecedores nem actualização de preços no tempo. Numa folha que já existe, uma tabela que não
   caiba passa do papel: muda-se o papel em «Editar tipo…».
@@ -1739,3 +1753,9 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A240 | Um tubo principal afasta-se 13 cm das ligações das louças da mesma água e 5 cm da descida da água quente, se houver outro lugar | Medida de dois tês seguidos em Ø25; por confirmar |
 | A241 | Numa courette, tocar no tubo de outro compartimento ou num ramal custa muito mais do que passar ao lado | O duche rodado mostrou a água quente em cima do ramal |
 | A242 | De dois lugares iguais na courette, fica o do lado de onde a água vem | O tubo que lá chega deixa os outros livres |
+| A243 | De um compartimento para o do lado, o tubo de água segue a direito da ponta do outro; só se afasta para contornar o que está à frente e volta logo à linha | Pedido do dono («Endireitar os tubos») |
+| A244 | Os dois tubos em linha tocam-se sem peça contada: a união entre varas não vai ao orçamento | Uma instalação leva uniões onde as varas acabam; por confirmar se quer contá-las |
+| A245 | O tubo passa 20 cm de uma coluna que sobe da ponta dele, e a coluna sai por um tê | Espaço para o tê e para a junção; por confirmar |
+| A246 | A entrada da água é acertada com a linha do primeiro tubo quando está a menos de 12 cm | O tubo fica paralelo à parede; a entrada muda no máximo 12 cm, só para dentro ou para fora |
+| A247 | Um tubo do programa que comece da outra ponta, na mesma linha, não conta como mudado à mão | O sítio é o mesmo |
+| A248 | O registo do compartimento dá lugar a um por louça quando não cabe, ou quando só cabe junto ao tecto num compartimento por onde passa a água de outros | Nenhuma louça fica por fechar; completa a A152 e a A153, por confirmar |

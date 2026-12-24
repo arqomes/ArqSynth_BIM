@@ -330,6 +330,18 @@ class OnNetworks(unittest.TestCase):
                 up = float(self.doc.ifc.piece_params(g)["at"][2]) - floors[self.doc.get(g).storey]
                 self.assertTrue(0.30 <= up <= 1.80 + 1e-6, (self.doc.get(g).name, up))
 
+    def test_a_room_the_water_of_others_goes_through(self):
+        """(0.748: the pipe comes in by the corner and the riser goes up from it, a hand from the shower's: the room's valve would be there, by the
+        ceiling, and the hot water's has no room at all — each fixture has its own instead, at hand; the bathroom over it, the last, one for all)"""
+        floors = sorted((z, g) for g, _n, z in self.doc.storeys())
+        for system, kinds in (("cold", ("wc", "basin", "shower")), ("hot", ("basin", "shower"))):
+            for kind in kinds:
+                low, high = sorted(set(self._of(kind)), key=lambda g: float(self.doc.ifc._placement_si(self.doc.ifc.by_guid(g))[2, 3]))
+                self.assertEqual(self._on(low, system) & {pc.SHUTOFF, pc.ROOM}, {pc.SHUTOFF}, (system, kind))
+                self.assertIn(pc.ROOM, self._on(high, system), (system, kind))
+        self.assertEqual({self.doc.get(g).storey for g in standing(self.doc, pc.ROOM)}, {floors[1][1]})
+        self.assertEqual([n for n in self.made.data["notes"] if n["code"] in ("no_room", "high")], [])
+
     def test_the_example_house(self):
         """The one that comes with the program, the way the water comes in not said: every fixture can be shut; that there is no general
         valve is told as that, not as the fixtures'."""

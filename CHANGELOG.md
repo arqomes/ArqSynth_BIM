@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.748.0 — 2026-12-24
+
+- **Os tubos de água seguem a direito** de um compartimento para o do lado. Antes, o tubo saía por um tê, encostava à parede 11 ou 12 cm e voltava à mesma linha: três curvas a mais. Agora continua da ponta do outro.
+- **Só se afasta para contornar o que lá está,** por exemplo um tubo de queda dos esgotos encostado à parede. Volta à linha logo a seguir.
+- **O tubo do termoacumulador** continua para os dois lados.
+- **Uma coluna que sobe da ponta de um tubo** já não o obriga a parar: o tubo passa por ela, e a coluna sai por um tê.
+- **O primeiro tubo de água fria fica paralelo à parede.** Quando a água entrava a poucos centímetros da linha dele, saía enviesado até ao outro lado do compartimento.
+- **O gás** segue as mesmas regras.
+- **Registos:** quando o registo do compartimento não cabe, ou ficaria no teto de um compartimento por onde passa a água de outros, cada louça tem o seu, à altura da mão.
+- **Corrigido:** ao tirar e voltar a pôr louças, o ramal de uma delas podia ficar tomado por um tubo mudado à mão, e a rede desse compartimento deixava de ser atualizada.
+- **Projetos já feitos** não mudam sozinhos: as redes ficam como estão até as gerar outra vez.
+
 ## 0.747.0 — 2026-12-24
 
 - **Corrigido: tubos de água quente que se cruzavam.** Num edifício de três ou mais pisos com o termoacumulador num piso do meio, os tubos de água quente desse piso cruzavam-se com pequenas voltas, e com

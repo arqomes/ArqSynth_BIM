@@ -25,6 +25,8 @@ DROP_COST = 1.5             # m: …so another place to leave the run by is wort
 TAKEN_COST = 3.0            # (0.747) m: …and more when that place is taken: there would be no room for the fixture's own, or the pipe would go into another
 CROSSING = 6.0              # m: going through a run at its own height is worth this much more pipe to go round
 FORBIDDEN = 1e6             # the cost of a metre where no run may go
+WAYS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+OFF_LINE = 0.001            # (0.748) how much dearer a metre off the line a way goes on along is: only to choose between two as good
 
 
 @dataclass
@@ -47,6 +49,8 @@ class Laid:
     key: object = None                              # whatever the caller tells it by
     drops: list = field(default_factory=list)       # [(x, y)] where a fixture will come onto it: better not left there
     taken: list = field(default_factory=list)       # (0.747) [((x, y), m)] what is just there, and how near it nothing else has room
+    ahead: dict = field(default_factory=dict)       # (0.748) {"b", "a": (m, bool)}: an end of it a way may go on from, for how long at the least when
+    #                                                 straight on, and whether it may turn there
 
 
 @dataclass
@@ -54,6 +58,7 @@ class Way:
     points: list                                    # [(x, y)] from the start to the goal
     laid: Laid = None                               # the run it leaves (None: from a given start)
     cost: float = 0.0
+    end: str = ""                                   # (0.748) "b" | "a": it goes on from that end of it ("": it leaves it by a tee)
 
 
 def _turn(points, angle):
@@ -195,11 +200,12 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
             full = any(math.dist(p, q) < room for q, room in run.taken)
             starts.append((_turn([p], angle)[0], run, d, (DROP_COST if near else 0.0) + (TAKEN_COST if full else 0.0) + sum(
                 price for z, price in storey.corners if z.contains(shapely.Point(p)))))
-    if not starts:
+    ahead = [(_turn([run.b if side == "b" else run.a], angle)[0], run, side) for run in laid for side in sorted(run.ahead)]     # (0.748)
+    if not starts and not ahead:
         return None
     if start is not None and float(np.linalg.norm(starts[0][0] - g)) < 1e-6:
         return Way([tuple(map(float, start))], None, 0.0)
-    points = np.array([s[0] for s in starts] + [g])
+    points = np.array([s[0] for s in starts] + [e[0] for e in ahead] + [g])
     lo, hi = points.min(axis=0) - WINDOW, points.max(axis=0) + WINDOW
     if whole and len(storey.lines):
         good = _turn(storey.lines, angle)
@@ -210,6 +216,18 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         r = (*c.min(axis=0), *c.max(axis=0))
         if r[0] < hi[0] and r[2] > lo[0] and r[1] < hi[1] and r[3] > lo[1]:
             rects.append(r)
+    ends = {}                                       # (0.748) {start: ("b" | "a", which of WAYS is straight on, for how long, what turning there costs)}
+    for p, run, side in ahead:                      # (from an end in a box, or of a run that is not square to the building: no)
+        out = _turn([np.asarray(run.b, float) - np.asarray(run.a, float)], angle)[0] * (1.0 if side == "b" else -1.0)
+        out = out / max(float(np.linalg.norm(out)), 1e-9)
+        w = next((w for w, d in enumerate(WAYS) if float(np.dot(out, d)) > 1.0 - 1e-9), None)
+        if w is not None and not any(r[0] < p[0] < r[2] and r[1] < p[1] < r[3] for r in rects):
+            at, (least, turns) = run.b if side == "b" else run.a, run.ahead[side]
+            ends[len(starts)] = side, w, least, bend + (TAKEN_COST if any(math.dist(at, q) < room for q, room in run.taken) else 0.0) if turns else math.inf
+            starts.append((p, run, None, 0.0))
+    if not starts:
+        return None
+    points = np.array([s[0] for s in starts] + [g])
     # (a box the start or the goal is in does not count: a riser in its own shaft)
     rects = [r for r in rects if not any(r[0] < p[0] < r[2] and r[1] < p[1] < r[3] for p in points)]
     good = _turn(storey.lines, angle) if len(storey.lines) else np.zeros((0, 2))
@@ -224,16 +242,21 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         axes.append(_lines([v for v in extra if lo[k] < v < hi[k]], list(points[:, k]), MOST_LINES))
     xs, ys = (np.array(a) for a in axes)
     nx, ny = len(xs), len(ys)
-    banned = []
+    banned, strips = [], {}
     for n, c in enumerate(runs):
         if min(abs(c[0] - c[1])) < 1e-3:            # (a run square to the building: its strip)
+            strips[n] = len(banned)
             banned.append((*(c.min(axis=0) - apart), *(c.max(axis=0) + apart), crossing if n < len(theirs) else CROSSING))
     gx, gy = np.meshgrid(xs, ys, indexing="ij")
     nodes = np.stack([gx, gy], axis=-1)
-    along_x = _edge_costs(nodes[:-1].reshape(-1, 2), nodes[1:].reshape(-1, 2), rects, _zone_costs(storey, xs, ys, 0).reshape(-1), banned).reshape(nx - 1, ny) \
-        if nx > 1 else np.zeros((0, ny))
-    along_y = _edge_costs(nodes[:, :-1].reshape(-1, 2), nodes[:, 1:].reshape(-1, 2), rects, _zone_costs(storey, ys, xs, 1).T.reshape(-1), banned) \
+    dear_x, dear_y = _zone_costs(storey, xs, ys, 0), _zone_costs(storey, ys, xs, 1).T
+    along_x = _edge_costs(nodes[:-1].reshape(-1, 2), nodes[1:].reshape(-1, 2), rects, dear_x.reshape(-1), banned).reshape(nx - 1, ny) if nx > 1 else np.zeros((0, ny))
+    along_y = _edge_costs(nodes[:, :-1].reshape(-1, 2), nodes[:, 1:].reshape(-1, 2), rects, dear_y.reshape(-1), banned) \
         .reshape(nx, ny - 1) if ny > 1 else np.zeros((nx, 0))
+    if ends:                                        # (0.748: of two as good, the one that keeps to the lines it goes on along, off them only round what is there)
+        for k, along, axis in ((1, along_x, ys), (0, along_y, xs)):
+            off = 1.0 + OFF_LINE * np.array([all(abs(v - p[k]) > 1e-6 for p in [g] + [starts[n][0] for n in ends]) for v in axis])
+            along *= off[None, :] if k else off[:, None]
     ix = {v: i for i, v in enumerate(xs)}
     iy = {v: i for i, v in enumerate(ys)}
 
@@ -241,7 +264,18 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         return ix[round(float(p[0]), 6)], iy[round(float(p[1]), 6)]
     goal_node = node(g)
     after = _turn([goal_way], angle)[0] if goal_way is not None else None
-    ways = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    onward = {}                                     # (0.748) {(start, i, j): what it costs from there to the next line, straight on out of its own run's strip}
+    for k, (_side, w, _least, _turning) in ends.items():
+        (i, j), (di, dj), p = node(starts[k][0]), WAYS[w], starts[k][0]
+        # (its own strip: that of every piece on its line that ends there — the run, and the same as its room's pipe in `taken`)
+        own = {m for n, m in strips.items() if all(abs((q[0] - p[0]) * dj) + abs((q[1] - p[1]) * di) < 1e-3
+                                                   and (q[0] - p[0]) * di + (q[1] - p[1]) * dj < 1e-3 for q in runs[n])}
+        others = [b for m, b in enumerate(banned) if m not in own]
+        while 0 <= i + di < nx and 0 <= j + dj < ny and abs(xs[i] - starts[k][0][0]) + abs(ys[j] - starts[k][0][1]) < apart:
+            dearer = dear_x[min(i, i + di), j] if di else dear_y[i, min(j, j + dj)]
+            onward[(k, i, j)] = float(_edge_costs(nodes[i, j][None], nodes[i + di, j + dj][None], rects, np.array([dearer]), others)[0])
+            i, j = i + di, j + dj
+    ways = WAYS
     # (the straight distance left is never more than what is left to pay: the ways that lead there are looked at first)
     left = np.abs(xs - xs[goal_node[0]])[:, None] + np.abs(ys - ys[goal_node[1]])[None, :]
     if storey.corners:                              # (0.731: in the ground, where a metre may cost much more than it is long)
@@ -277,6 +311,13 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
                 continue                            # (a run ends in a turn: along the same line it is one longer run)
             if last is None and shut is not None and starts[origin][1] is None and shut[0] * di + shut[1] * dj > 0.9:
                 continue
+            on, least, piece = False, min_run, bend
+            if last is None and origin in ends:     # (0.748: from the end of a run: straight on, no piece there; or turning there; not back)
+                _side, straight, longer, turned = ends[origin]
+                on = w == straight
+                if not on and (w // 2 == straight // 2 or turned == math.inf):
+                    continue
+                least, piece = (longer, 0.0) if on else (min_run, turned)
             if last is None and starts[origin][2] is not None:
                 d = starts[origin][2]
                 if abs(d[0] * di + d[1] * dj) > 0.9:
@@ -287,18 +328,23 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
                 if not (0 <= i1 < nx and 0 <= j1 < ny):
                     break
                 step = along_x[min(i, i1)][j] if di else along_y[i][min(j, j1)]
+                near = on and (origin, i, j) in onward
+                if near:
+                    step = onward[(origin, i, j)]
                 if not step < FORBIDDEN:
                     break
                 spent += step
-                if last is not None or (i, j) != here:
+                if (last is not None or (i, j) != here) and not near:
                     spent += through[i][j]          # (a turn on another run, or straight through it)
                 run += abs(gx[i1] - gx[i]) + abs(gy[j1] - gy[j])
                 i, j = i1, j1
-                if run < min_run - 1e-9:
+                if run < least - 1e-9:
                     continue
                 if (i, j) == goal_node and after is not None and after[0] * di + after[1] * dj < -0.9:
                     continue                        # (it would come back along what follows it)
-                price = cost + spent + bend
+                price = cost + spent + piece
+                if (i, j) == goal_node and after is not None and abs(after[0] * di + after[1] * dj) < 0.5:
+                    price += bend                   # (0.748: it turns there, into what follows it)
                 if price < cheapest.get((i, j, w), math.inf) - 1e-9:
                     cheapest[(i, j, w)] = price
                     heapq.heappush(todo, (price + left[i][j], n, (i, j), w, state, origin, price))
@@ -312,7 +358,7 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
     chain.reverse()
     back = [tuple(float(v) for v in _turn([(xs[i], ys[j])], -angle)[0]) for i, j in chain]
     back[-1] = tuple(float(v) for v in goal)
-    return Way(back, starts[origin][1], cost)
+    return Way(back, starts[origin][1], cost, ends[origin][0] if origin in ends else "")
 
 
 def axis_of(outlines):

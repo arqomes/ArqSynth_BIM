@@ -239,12 +239,15 @@ def _water(read, out):
         everything = frozenset(kinds)
         source = water_calc._fixture_kind(ifc, net["source"]) if net["source"] else None
 
-        def ask(why, these, line, serves=(), room=None):
-            """These kinds on this line, the first the nearest to where it starts."""
+        def place(these, line, room=None):
             tests = [read.easy, read.reachable, None]
             if room is not None:
                 tests = [lambda p: read.easy(p) and read.by_room(p, room), lambda p: read.reachable(p) and read.by_room(p, room), lambda p: read.by_room(p, room), *tests]
-            got = _put(line, these, tests)
+            return _put(line, these, tests)
+
+        def ask(why, these, line, serves=(), room=None):
+            """These kinds on this line, the first the nearest to where it starts."""
+            got = place(these, line, room)
             if got is None:
                 out.notes.append(("no_general" if why == "general" else "no_room", {"why": why, "kinds": list(these), "serves": sorted(serves), "room": room, "system": system}))
                 return
@@ -260,6 +263,17 @@ def _water(read, out):
 
         def up(these):
             return [read.stretch(g, enters[g], up=True) for g in reversed(sets.get(frozenset(these), ()))]
+
+        def each(group, room):
+            """(0.748) Whether each fixture of a room is given its own valve, there being no good place for the room's: none at all — or only by the
+            ceiling, in a room the water of others goes through, where each one's own is at hand."""
+            at_hand = lambda got: got is not None and all(read.reachable(one.a + one.way * s) for one, s in got[0])      # noqa: E731
+            got = place([pc.ROOM], down(group), room)
+            if got is None or at_hand(got):
+                return got is None
+            half = lambda a, way, length, *_r: a + way * length / 2                          # noqa: E731
+            through = any(read.by_room(half(*read.line(g)), room) for s, pipes in sets.items() if s > group for g in pipes)
+            return through and all(at_hand(place([pc.SHUTOFF], down([f]), room)) for f in group if frozenset([f]) not in closed)
 
         closed = set()
         # where its water comes from
@@ -291,7 +305,12 @@ def _water(read, out):
             done |= group
             if group in closed or group == everything and everything in closed or all(kinds[f] in HEATERS for f in group):
                 continue
-            ask("room", [pc.ROOM if len(group) > 1 else pc.SHUTOFF], down(group), group, here.pop())
+            room = here.pop()
+            if len(group) > 1 and each(group, room):
+                for f in sorted(group - {f for f in group if frozenset([f]) in closed}):
+                    ask("room", [pc.SHUTOFF], down([f]), [f], room)
+                continue
+            ask("room", [pc.ROOM if len(group) > 1 else pc.SHUTOFF], down(group), group, room)
         lost = [f for f in net["fixtures"] if rooms.get(f) is None and frozenset([f]) not in closed]
         if lost:
             out.notes.append(("no_place", {"serves": sorted(lost), "system": system}))

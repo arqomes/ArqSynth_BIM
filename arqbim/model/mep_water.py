@@ -157,7 +157,8 @@ def _moved(ifc, guid, stamp, levels=None):
     d, foot = np.array(was[:3]), np.array(was[3:])
     foot[2] += rise
     foot = foot - d * float(np.dot(foot, d))            # (the line's own foot again)
-    return math.dist(now[:3], d) > MOVED or math.dist(now[3:], foot) > MOVED
+    turned = float(np.dot(now[:3], d)) < 0.0            # (0.748: from its other end — the program turns a fixture's own — it lies where it did)
+    return math.dist(now[:3], -d if turned else d) > MOVED or math.dist(now[3:], foot) > MOVED
 
 
 def _resized(ifc, guid, stamp):
@@ -983,6 +984,8 @@ class _Maker:
                     self.loose.append(index)
             elif run.start[0] == "join" and self.is_open(first, 0):
                 self.join_ends(self.last(run.start[1]), first, run.system)
+            elif run.start[0] == "head" and self.is_open(first, 0):
+                self.join_heads(self.first(run.start[1]), first, run.system)
             elif run.start[0] == "tee" and self.is_open(first, 0) \
                     and not self.tee(self.groups[run.start[1]], run.points[0], first, run.system):
                 self.loose.append(index)
@@ -993,6 +996,15 @@ class _Maker:
             if made and run.start[0] == "open" and run.kind in ("entry", "feed"):   # (the water comes in here: water_calc.ENTRY)
                 from .water_calc import ENTRY
                 self.ifc._set_params(self.ifc.by_guid(first), {ENTRY: "start"})
+
+    def join_heads(self, first, second, system):
+        """(0.748) `second` going on from the start of `first`, the other way: what was put between them."""
+        if first is not None:                           # (joined as if it ended there, and turned back)
+            self.ifc.turn_segment(first)
+        made = self.join_ends(first, second, system)
+        if first is not None:
+            self.ifc.turn_segment(first)
+        return made
 
     def fork(self, main, up, down, system):
         """(0.747) The pipe that goes up and the one that goes down from the end of `main` joined to it, with a tee. Whether they were."""

@@ -229,7 +229,7 @@ class Ways(unittest.TestCase):
         self.assertGreater(in_plan(plan, ("cold",), liked), 5.0)
 
     def test_allowed_lifts_the_programs_own_reluctance(self):
-        hall = box(3.2, 1.0, 5.5, 4.0)
+        hall = box(3.2, -0.4, 5.5, 1.0)                 # (0.748: where the pipe goes straight on from one room to the other)
         dear = [(hall, "living")]
         self.assertLess(in_plan(lay(zones=dear), ("cold",), hall), in_plan(lay(), ("cold",), hall) - 0.5)
         plan = lay([zone(list(hall.exterior.coords[:-1]), "allowed", low=0.0, high=3.0)], zones=dear)

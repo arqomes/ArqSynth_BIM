@@ -27,6 +27,7 @@ SHARE = 0.60                # m: a stack this near a room (behind its wall) serv
 ON_A_LINE, BESIDE, TURNED = 3.0, 0.055, 1.0    # (0.746) m: what an upright pipe in a courette costs for each pipe along a wall it would stand on
 #                                                (0.747: this just beside it); how near that
                             # is; what it costs to be beside the middle of its rooms' pipes, not at an end of them
+AHEAD = 0.20                # (0.748) m: a pipe that goes straight on past an upright one is joined this far past it (room for its tee)
 OWN_ROOM, PAST_ROOM = 0.13, 0.05        # (0.747) m: two tees nearer than this do not go in one pipe; a pipe leaving another this near one that comes down goes into it
 BRANCH_BY = 0.08            # (0.746) m: …and how near the axis of a branch of the drains, going to its stack
 ON_LINE, ON_BRANCH, INTO = 0.04, 0.05, 4.0      # (0.747) m: nearer than this to a pipe's axis, to a branch's (a WC's: BRANCH_BY), it goes into it: so many times dearer
@@ -137,6 +138,7 @@ class Run:
     points: list                        # [(x, y, z)]
     start: tuple = ("open",)            # ("open",) | ("join", run) at its end | ("tee", run) on it at points[0] |
     #                                     (0.747) ("fork", run) at its end, where another goes up from: a tee, this one down |
+    #                                     (0.748) ("head", run) at its start, the other way (the run the hot water begins in) |
     #                                     (0.730) ("port", id, name): a tank's or a pump's connection
     storey: int = 0
     rooms: list = field(default_factory=list)       # whose fixtures it is there for
@@ -409,6 +411,7 @@ class _Water:
         self.rooms = {}                             # storey -> [(room id, the pieces of its pipe, its fixtures' places)]
         self.taken = {}                             # (0.747) room id -> [(a place on its pipe, how near it nothing else can leave it)]
         self.led = {}                               # (0.746) storey -> [pieces] of the pipe on its way to where it must go through: nothing leaves it
+        self.stands = {}                            # (0.748) a run's index -> the upright pipe that goes on from its end
         for pipe in own:                            # (what is there already: it goes on from it)
             if pipe.system == system:
                 self.laid.setdefault(pipe.storey, []).append(rt.Laid(tuple(pipe.a), tuple(pipe.b), [], ("own", pipe.key)))
@@ -431,7 +434,45 @@ class _Water:
         for a, b in zip(at, at[1:]):
             if math.dist(a[:2], b[:2]) > 1e-6:
                 self.laid.setdefault(storey, []).append(rt.Laid(a[:2], b[:2], [], index, drops, taken))
+        if kind == "main" and math.dist(at[-1][:2], at[-2][:2]) > 1e-6:
+            self.laid[storey][-1].ahead["b"] = MIN_WATER, True                  # (0.748: another may go on from its end)
         return index
+
+    def piece(self, index, first=False):
+        """(0.748) The last (or the first) piece of a run laid on a storey, or None: nothing leaves that one (`led`)."""
+        mine = [r for r in self.laid.get(self.plan.runs[index].storey, ()) if r.key == index]
+        return mine[0 if first else -1] if mine else None
+
+    def stand(self, index, riser, ways=1, shaft=None):
+        """(0.748) An upright pipe goes on from the end of a run: another may still go straight on past it — not when it goes up and down (there is no
+        tee for four), nor out of a courette."""
+        piece = self.piece(index) if self.plan.runs[index].kind == "main" else None
+        if piece is None:
+            return
+        self.stands[index] = riser
+        if ways == 1 and shaft is None:
+            piece.ahead["b"] = AHEAD + MIN_WATER, False
+        else:
+            piece.ahead.pop("b", None)
+
+    def leave(self, start, points, grows=True):
+        """(0.748) What leaves (`start`: ("tee" | "join" | "head", a run)) begins at points[0]: where it does, the run it goes on from made ready for
+        it — longer (grows), when an upright pipe goes on from its end: that one leaves it by a tee."""
+        kind, index = start
+        if kind not in ("join", "head") or not isinstance(index, int) or self.plan.runs[index].kind != "main":
+            return points
+        piece, side = self.piece(index, kind == "head"), "a" if kind == "head" else "b"
+        if piece is None or side not in piece.ahead:
+            return points
+        del piece.ahead[side]
+        if kind == "join" and index in self.stands and grows:
+            run, way = self.plan.runs[index], np.asarray(points[1], float) - np.asarray(points[0], float)
+            at = tuple(map(float, np.asarray(points[0], float) + way / float(np.linalg.norm(way)) * AHEAD))
+            piece.tees.append(tuple(piece.b))
+            run.points[-1], piece.b = (*at, run.points[-1][2]), at
+            self.plan.runs[self.stands.pop(index)].start = ("tee", index)
+            return [at] + list(points[1:])
+        return points
 
     def others(self, storey, room=None):
         """What is, or will be, along the walls of this storey, but for one room's own: a way may cross it, not lie on
@@ -439,10 +480,10 @@ class _Water:
         return [piece for name, pieces, _places in self.rooms.get(storey, ()) if name != room for piece in pieces] + self.led.get(storey, [])
 
     def reach(self, options, storey, start=None, start_way=None, taken=(), start_shut=None):
-        """The cheapest way to one of the lines `options` ([[(2,)…]]): (its points and the line's after it, the run it
-        leaves or None), or None."""
+        """The cheapest way to one of the lines `options` ([[(2,)…]]): (its points and the line's after it, how it leaves what is laid —
+        ("tee" | "join" | "head", the run) or None —, which of the options), or None."""
         best = None
-        for line in options:
+        for n, line in enumerate(options):
             onward = np.asarray(line[1], float) - np.asarray(line[0], float) if len(line) > 1 else None
             if onward is not None:
                 onward = onward / float(np.linalg.norm(onward))
@@ -455,8 +496,11 @@ class _Water:
                                   MIN_WATER, others + list(zip(line, line[1:])), bend=self.bend, start_shut=start_shut)
                 found = round_it if round_it is not None and round_it.cost < rt.FORBIDDEN else found
             if found is not None and (best is None or found.cost < best[0] - 1e-9):
-                best = (found.cost, list(found.points) + [tuple(p) for p in line[1:]], found.laid)
-        return None if best is None else (_straight(best[1]), best[2].key if best[2] is not None else None)
+                best = (found.cost, list(found.points) + [tuple(p) for p in line[1:]], found, n)
+        if best is None:
+            return None
+        found = best[2]
+        return _straight(best[1]), None if found.laid is None else ({"b": "join", "a": "head"}.get(found.end, "tee"), found.laid.key), best[3]
 
 
 def _same(segment, line):
@@ -761,11 +805,12 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         if rooted is not None and math.dist(line[-1], rooted.at) > 1e-6:
             line = line[::-1]
         index = tree.add(line, ground, ("open",), [first.id])
+        tree.piece(index, True).ahead["a"] = MIN_WATER, True                    # (0.748: the water begins in it: on from its start too)
         origin = line[0]
         if rooted is not None:
             _riser(tree, plan, lines, ("join", index), rooted, ground)
     elif entry is not None:
-        points = [tuple(p) for p in entry["points"]]
+        points = _squared([tuple(p) for p in entry["points"]], list(lines.values()))
         origin = points[-1][:2]
         near = [i for i in items if i[3] is not None and i[3].serves[True] and ground == entry["storey"] and i[3].shaft is None
                 and math.dist(i[3].at, origin) <= PAST + NEAR]
@@ -798,23 +843,25 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         if head[3] is not None:
             _riser(tree, plan, lines, ("join", index), head[3], ground)
     for kind, name, options, up in sorted(items, key=lambda i: (round(min(math.dist(origin, o[0]) for o in i[2]), 6), _spot(i[2][0][0]), i[1])):
-        back = begin[3] if begin and len(begin) > 3 else None
+        back, whole = begin[3] if begin and len(begin) > 3 else None, len(options)
         straight = [_attached(begin[1], o, levels[ground].water, back) for o in options if len(o) > 1] if begin else []
-        found = next(((points, None) for points in straight if points is not None), None) \
+        if kind == "room" and up is not None and up.shaft is None and not (up.serves[True] and up.serves[False]):
+            options = options + _past(options, up.at, levels[ground].water)
+        found = next(((points, None, 0) for points in straight if points is not None), None) \
             or tree.reach(options, ground, begin[1] if begin else None, None, taken, back)
         if found is None:
             plan.notes.append(("no_way", {"system": system, "rooms": [name] if kind == "room" else
                                           [r.id for way in (True, False) for r in up.serves[way]]}))
             continue
-        points, leaves = found
-        start = (begin[2], begin[0]) if begin else ("tee", leaves)
+        points, leaves, n = found
+        start = (begin[2], begin[0]) if begin else leaves
         if len(points) < 2:                         # (the riser stands where the water comes in)
             index = begin[0]
         else:
-            index = tree.add(points, ground, start, [name] if kind == "room" else [])
+            index = tree.add(tree.leave(start, points, not begin), ground, start, [name] if kind == "room" else [])
             begin = None
         if up is not None:
-            _riser(tree, plan, lines, ("join", index), up, ground)
+            _riser(tree, plan, lines, ("tee" if n >= whole else "join", index), up, ground)
 
 
 def tree(plan, system, rooms, levels, entry, groups, own=(), choice=USUAL, line=None):
@@ -851,8 +898,44 @@ class _Upright:
     apart: tuple = None                 # the other end of the pipe it stands at
 
 
+def _past(options, at, storey):
+    """(0.748) The lines that end at `at`, where an upright pipe goes on, the other way round: past it first (it leaves them by a tee there). None
+    where something stands there."""
+    out = []
+    for line in options:
+        if len(line) > 1 and math.dist(line[-1], at) < 1e-6:
+            way = np.asarray(line[-1], float) - np.asarray(line[-2], float)
+            past = tuple(map(float, np.asarray(at, float) + way / float(np.linalg.norm(way)) * AHEAD))
+            if not rt_blocked(at, past, storey):
+                out.append([past, *(tuple(p) for p in line[::-1])])
+    return out
+
+
+def _squared(points, lines):
+    """(0.748) The way the water comes in ending just on the line of the room's pipe that begins there, when it comes in square to it: that pipe
+    lies along its wall, not a few centimetres askew."""
+    at = points[-1][:2]
+    before = next((p[:2] for p in reversed(points) if math.dist(p[:2], at) > 1e-6), None)
+    ends = [(math.dist(e[0], at), e[0], e[1]) for line in lines if len(line) > 1 for e in (line, line[::-1])]
+    gap, end, on = min(ends, default=(math.inf, None, None), key=lambda e: (round(e[0], 6), _spot(e[1])))
+    if before is None or not 1e-6 < gap < SNAP:
+        return points
+    way, along = np.asarray(at, float) - np.asarray(before, float), np.asarray(on, float) - np.asarray(end, float)
+    way, along = way / float(np.linalg.norm(way)), along / float(np.linalg.norm(along))
+    if abs(float(np.dot(way, along))) > 0.02:
+        return points
+    there = np.asarray(at, float) + way * float(np.dot(np.asarray(end, float) - np.asarray(at, float), way))
+    if float(np.dot(there - np.asarray(before, float), way)) < MIN_WATER:
+        return points
+    return [(float(there[0]), float(there[1]), *p[2:]) if math.dist(p[:2], at) < 1e-6 else p for p in points]
+
+
 def _riser(tree, plan, lines, start, what, ground):
     """The upright pipe and what leaves it on each storey. (0.747: up and down from the end of one pipe, a tee there.)"""
+    if start[0] == "join":
+        tree.stand(start[1], len(plan.runs), sum(bool(v) for v in what.serves.values()), what.shaft)
+    else:                                           # (0.748: the pipe goes past it)
+        next(r for r in tree.laid[ground] if r.key == start[1] and _on(r, what.at)).tees.append(tuple(what.at))
     for up in (True, False):
         if what.serves[up]:
             last = max((r.storey if up else -r.storey) for r in what.serves[up]) * (1 if up else -1)
@@ -886,7 +969,7 @@ def _serve(tree, plan, lines, riser, at, members, up):
             found = tree.reach(options, room.storey, None, None, taken)
             tree.laid[room.storey] = keep
             if found is not None:
-                points, begin = found[0], ("tee", found[1])
+                points, begin = tree.leave(found[1], found[0]), found[1]
         if points is None:
             plan.notes.append(("no_way", {"system": tree.system, "rooms": [room.id]}))
             continue

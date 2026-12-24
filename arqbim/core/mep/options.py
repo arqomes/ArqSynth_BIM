@@ -123,6 +123,18 @@ def _farthest_hot(plan, rooms):
     return far
 
 
+def _joined(plan, run):
+    """How many pieces join a run to what it leaves: none when it goes straight on from its end (0.748), or its start."""
+    kind = run.start[0]
+    if kind not in ("join", "head"):
+        return int(kind == "tee")
+    before = plan.runs[run.start[1]].points
+    before = before[1::-1] if kind == "head" else before[-2:]
+    u, v = ([q - p for p, q in zip(a, b)] for a, b in (before, run.points[:2]))
+    long = math.hypot(*u) * math.hypot(*v)
+    return int(long < 1e-9 or sum(p * q for p, q in zip(u, v)) < 0.999 * long)
+
+
 def measure(plan, rooms, levels, over=0.5):
     """(the Numbers of a pl.Plan, how much it leaves unserved). over: m a stack goes over the last storey's ceiling."""
     out, by_id = Numbers(), {r.id: r for r in rooms}
@@ -140,7 +152,7 @@ def measure(plan, rooms, levels, over=0.5):
         return line
     for run in plan.runs:
         out.pipe += _length(run.points)
-        out.joints += len(run.points) - 2 + (run.start[0] in ("join", "tee")) + (run.into is not None)
+        out.joints += len(run.points) - 2 + _joined(plan, run) + (run.into is not None)
         if run.kind == "collector":
             continue
         for a, b in zip(run.points, run.points[1:]):

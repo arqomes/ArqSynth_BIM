@@ -200,37 +200,46 @@ class Patch(Mender, mw._Maker):
         runs = self.found.layout.runs
         for unit in sorted(u for u in self.change.fresh if u[0] == "run"):
             start = runs[unit[1]].start
-            if start[0] not in ("join", "tee", "fork") or start[1] not in self.groups or isinstance(start[1], tuple) \
+            if start[0] not in ("join", "tee", "fork", "head") or start[1] not in self.groups or isinstance(start[1], tuple) \
                     or runs[start[1]].kind != "main":
                 continue
             if start[0] != "tee" or self.on(self.groups[start[1]], runs[unit[1]].points[0]) is None:
-                self.whole_again(start[1])
+                self.whole_again(start[1], start[0] == "head")
+            points = runs[start[1]].points              # (0.748: the pipe the hot water begins in is cut at both its ends)
+            if start[0] == "tee" and runs[start[1]].start[0] == "open" and self.on(self.groups[start[1]], runs[unit[1]].points[0]) is None \
+                    and math.dist(runs[unit[1]].points[0], points[0]) < math.dist(runs[unit[1]].points[0], points[-1]):
+                self.whole_again(start[1], True)
 
-    def whole_again(self, index):
-        ifc, run, end = self.ifc, self.found.layout.runs[index], self.last(index)
+    def whole_again(self, index, head=False):
+        """The end — head (0.748): the start — of a run given back to it."""
+        ifc, run, end = self.ifc, self.found.layout.runs[index], self.first(index) if head else self.last(index)
         if end is None:
             raise NoRoom("end")
         a, b, _z = ifc.segment_params(end)
-        point = np.asarray(run.points[-1], float)
-        if self.is_open(end, 1):
-            if float(np.linalg.norm(b - point)) > OFF:
-                self.stretch(end, end=point)
+        point, side = np.asarray(run.points[0 if head else -1], float), 0 if head else 1
+        if self.is_open(end, side):
+            if float(np.linalg.norm((a if head else b) - point)) > OFF:
+                self.stretch(end, **{"start" if head else "end": point})
             return
-        bend = ifc.owner_of(ifc.connected(ifc.ports(end)[1]))
+        bend = ifc.owner_of(ifc.connected(ifc.ports(end)[side]))
+        if not bend.is_a("IfcPipeFitting"):
+            return                                      # (0.748: another goes straight on from there)
         sides = self.sides(bend.GlobalId)
-        others = [side for side in sides.values() if side[0] != end]
+        others = [one for one in sides.values() if one[0] != end]
         if len(sides) != 2 or len(others) != 1:
             return                                      # (its end is on a tee: nothing was cut there)
         branch, at_end = others[0]
         c, d, _z = ifc.segment_params(branch)
         corner = _meet(a, b, c, d)
-        if corner is None or at_end:
-            raise NoRoom("corner")
-        if float(np.linalg.norm(corner - point)) < 0.02:
+        if corner is not None and float(np.linalg.norm(corner - point)) < 0.02:
             return                                      # (it turns there because the plan does)
+        if corner is None or at_end != head:            # (what fed the cut start of a run was turned to end there: _Maker.bend_end)
+            raise NoRoom("corner")
         ifc.remove([bend.GlobalId])
-        self.stretch(end, end=point)
-        self.stretch(branch, start=corner)
+        self.stretch(end, **{"start" if head else "end": point})
+        self.stretch(branch, **{"end" if head else "start": corner})
+        if head:
+            ifc.turn_segment(branch)
         if not self.tee(self.groups[index], corner, branch, run.system):
             raise NoRoom("tee")
 
