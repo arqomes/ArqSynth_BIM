@@ -949,3 +949,28 @@ São valores correntes de obra, sem norma por trás. Só mexem nas quantidades e
 | Escavação de caixas e reservatórios | livre à volta | 0,30 m | corrente |
 | Condutores por circuito | fase, neutro e terra | 3 | corrente |
 | Percentagens | desperdício · imprevistos · IVA, no máximo | 50 · 100 · 100 %; começam a zero | programa |
+
+## 37. AutoMEP — zonas técnicas (`arqbim/core/mep/zones.py`, `arqbim/model/mep_zones.py`)
+
+São valores correntes de projecto ou escolhas do programa, sem norma por trás. Os custos estão em metros de tubo: um custo de 12 quer dizer que o tubo prefere dar uma volta de 12 m.
+
+| Valor | Para quê | Agora | Fonte |
+|---|---|---|---|
+| Zona preferencial | custo de cada metro fora dela | 1,5 m | programa |
+| Zona condicionada | custo de cada metro · de um tubo vertical | 12 · 8 m | programa |
+| Prumada na courette | distância às louças · o que os ramais podem custar a mais | 6 · 8 m | programa |
+| Água na courette | distância dos tubos à dos esgotos · a outra | 6 · 3 m | programa |
+| Prumada na courette e a água da parede | distância entre eixos | 10 cm | programa |
+| Lugar do tubo de água na courette | em cima do tubo de outro compartimento ou de um ramal · se o tubo tiver de voltar para trás | 3 · 1 m | programa |
+| Courettes propostas | lugares ensaiados · louças de dois pisos são as mesmas até | 12 · 60 cm | programa |
+| Tubo de queda ao lado de uma courette | é avisado até | 3 m | programa |
+| Eixo do tubo à face da courette | esgoto · água | 8 · 5 cm | corrente |
+| Entre eixos | esgoto–esgoto · esgoto–água · água–água | 20 · 15 · 10 cm | corrente |
+| Tamanho da courette | entre tubos · às faces · lugar de reserva · arredondamento | 5 · 5 · 5 · 5 cm | corrente |
+| Isolamento | água fria · água quente | 13 · 20 mm | corrente |
+| Courette de electricidade e telecomunicações | por dentro | 60 × 25 cm | corrente |
+| Em frente | de uma porta · de uma janela | 80 · 30 cm | corrente |
+| Courette | cheia · quase cheia | 100 · 70 % da área com folgas | programa |
+| Zona junto ao tecto | começa a | 2,30 m do chão, ou 50 cm abaixo do piso de cima | corrente |
+| Pé-direito livre por baixo | mínimo | 2,20 m | corrente |
+| Zona debaixo do chão | de · até | 5 cm · 2 m abaixo do piso mais baixo | programa |

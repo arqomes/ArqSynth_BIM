@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.746.0 — 2026-12-24
+
+- **Zonas técnicas.** Painel novo, aberto pelo botão «Zonas técnicas» do Centro MEP ou pela aba Automação. Diz-se ao programa por onde as redes podem, devem ou não podem passar.
+- **Desenham-se na planta:** um retângulo com dois cliques (ou com as medidas escritas, como 0,45;0,25), um polígono, ou um ambiente inteiro com um clique. Depois arrasta-se um canto ou a zona toda.
+- **Catorze tipos de zona:** courette, teto falso, parede técnica, pavimento técnico, corredor, caixa de escadas, compartimento de equipamentos, galeria técnica, zona exterior, espaço de manutenção,
+  zona corta-fogo, elemento protegido, passagem obrigatória e outra. Cada tipo traz a regra e a altura do costume, e ambas se mudam.
+- **Seis regras,** cada uma com a sua cor: preferencial, permitida, condicionada, proibida, reservada para certas redes e passagem obrigatória. Uma zona pode ser para todas as redes ou só para algumas.
+- **As redes seguem-nas** quando as gerar outra vez: águas, esgotos, gás, coletores pluviais e rega. Os tubos de queda e as colunas de água sobem dentro da courette, cada um no seu lugar.
+- **Propor courettes.** O programa procura as louças que estão umas sobre as outras, calcula o tamanho da courette pelos tubos que lá sobem, ensaia os cantos onde ela cabe em todos os pisos e reserva o que serve mais compartimentos. Se não
+  couber, diz o que está no caminho e por quantos centímetros. Não muda paredes, portas nem lajes.
+- **Verificar.** Diz que tubos estão em zona proibida ou reservada, os que atravessam uma zona condicionada ou corta-fogo, os tubos de queda ao lado de uma courette, a courette cheia, o gás junto com outras
+  redes, a courette sobre um pilar ou uma viga, o espaço de manutenção ocupado e o pé-direito baixo. Escolhida a linha, os tubos ficam escolhidos no modelo.
+- **Nas plantas das redes,** as courettes e os espaços técnicos aparecem a tracejado, com o nome e a legenda.
+- **Um ambiente chamado «Courette», «Ducto» ou «Prumada»** conta sozinho como courette.
+- **Eletricidade, telecomunicações, climatização e energia solar** são verificadas contra as zonas, mas o traçado delas ainda não as segue.
+
 ## 0.744.0 — 2026-12-23
 
 - **Medições e orçamento das redes.** Duas tabelas novas em «Tabelas ▸ Instalações»: «Redes: medições e orçamento», com um artigo por linha, e «Redes: resumo do orçamento», com a soma de cada capítulo.

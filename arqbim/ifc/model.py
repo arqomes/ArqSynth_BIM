@@ -69,6 +69,7 @@ from .conduits import ConduitMixin  # noqa: E402
 from .telecom import TelecomMixin  # noqa: E402
 from .solar import SolarMixin  # noqa: E402
 from .gas import GasMixin  # noqa: E402
+from .tech_zones import TechZoneMixin  # noqa: E402
 from .rain import RainMixin  # noqa: E402  (0.741)
 from .pieces import KIND as PIPE_PIECE, PiecesMixin  # noqa: E402  (0.739)
 from .swept_mesh import swept_mesh  # noqa: E402
@@ -418,7 +419,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                RoofTilesMixin, JoineryMixin, ArchitectureMixin, OrganicRoofMixin, ParamSurfaceMixin,
                ElementTypeMixin, DwellingMixin, LotMixin, WallFramingMixin,
                LooseFurnitureMixin, RipadoScreenMixin, SteelMemberMixin, SteelConnectionMixin, SteelStairMixin, StructureCutMixin,
-               TiledCoveringMixin):
+               TiledCoveringMixin, TechZoneMixin):
     def __init__(self, file):
         self.file = file
         self.file.set_history_size(HISTORY_SIZE)
@@ -791,6 +792,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             api.aggregate.assign_object(f, products=[storey], relating_object=building)
         self._place(storey, _translation(0.0, 0.0, elevation))
         storey.Elevation = elevation / self.unit_scale
+        self.refresh_tech_zones()                       # (0.746)
         return storey
 
     def set_storey_elevation(self, guid, elevation):
@@ -802,6 +804,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
         self._place(storey, m, should_transform_children=True)
         storey.Elevation = elevation / self.unit_scale
         self.refresh_constraints(guid)        # walls / columns tied to it by their top keep it (0.73)
+        self.refresh_tech_zones()             # (0.746)
 
     def storey_elements(self, guid):
         """GlobalIds of the elements contained in a storey (doors and windows included)."""
@@ -817,6 +820,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             raise EditRefused("storey_not_empty")
         for other in self.constrained_to(guid):    # their top was this storey: not connected now, as tall
             self._set_params(self.by_guid(other), {"TopoPavimento": None, "TopoDesvio": None})
+        self.refresh_tech_zones(gone=guid)              # (0.746: its zones go with it)
         api.root.remove_product(self.file, product=self.by_guid(guid))
 
     def storey_of(self, guid):

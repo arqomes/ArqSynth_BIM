@@ -165,7 +165,7 @@ def measure(plan, rooms, levels, over=0.5):
                 through(room.storey, f.at, stack.at)
     out.wait = _farthest_hot(plan, rooms)
     unserved = sum(max(len(data.get("rooms", ())), 1) for code, data in plan.notes
-                   if code in ("no_way", "no_line", "no_collector"))
+                   if code in ("no_way", "no_line", "no_collector", "in_forbidden"))      # (0.746: a stack in a forbidden zone)
     return out, unserved
 
 

@@ -21,6 +21,8 @@ from ..core.mep import pumping as pu
 from ..core.mep import routes as rt
 from ..core.mep import storage as so
 from ..core.mep import supply as sy
+from ..core.mep import entries
+from ..core.mep import zones as zn
 from ..i18n import lang, t
 from ..ifc.sanitary import fixture_frame
 from . import mep
@@ -130,12 +132,15 @@ def chain(doc, there, storeys, removed):
     floor = there.levels[0].z
     out = sy.Chain(stations, floor=floor, gates={
         "footprint": there.footprint, "rooms": [(r.id, mw._polygon(r.outline), r.use) for r in there.rooms if r.storey == 0],
-        "openings": there.doorways, "closed": there.closed})
+        "openings": there.doorways, "closed": there.closed}, barred=zn.shut(there.tech, "water", floor, floor + entries.HEIGHT + 0.1))
     outside = [c for c in about(floor + 0.05, floor + OVER)
                if not there.footprint.buffer(0.05).contains(Point(c.mean(axis=0)))]
-    out.ground = rt.Storey(walls(0) + outside + [rings[s.id] for s in stations if not s.raised], [], angle, [])
+    out.ground = zn.priced(rt.Storey(walls(0) + outside + [rings[s.id] for s in stations if not s.raised], [], angle, []),
+                           there.tech, "water", floor - zn.GROUND_DOWN, floor + 1.0)        # (0.746: the technical zones)
     for k in {s.storey for s in stations if s.room is not None}:
-        out.inside[k] = rt.Storey(walls(k) + [rings[s.id] for s in stations if s.room is not None and s.storey == k], [], angle, [])
+        level = there.levels[k]
+        out.inside[k] = zn.priced(rt.Storey(walls(k) + [rings[s.id] for s in stations if s.room is not None and s.storey == k], [], angle, []),
+                                  there.tech, "water", level.z + 0.05, level.z + level.height - 0.20)
     raised = [s for s in stations if s.raised]
     if raised:
         base = min(s.base for s in raised)
@@ -530,6 +535,7 @@ def _spot_ground(doc, there, items, place, where, skip):
             raise Refused("no_room", {})
         solid = _standing(doc, floor + 0.05, floor + OVER, skip)
         inner = [p for p in solid if any(poly.buffer(-0.05).contains(p.centroid) for _i, poly, _u in fit)]
+        inner += zn.no_gear(there.tech, "water", floor + 0.05, floor + OVER)
         found = sy.place_inside(items, [(i, poly) for i, poly, _u in fit], there.levels[0].height - 0.25, there.angle, ways,
                                 there.footprint, there.doorways, inner + list(there.closed))
         if found is None:
@@ -544,7 +550,7 @@ def _spot_ground(doc, there, items, place, where, skip):
     except Exception:                                   # noqa: BLE001 (no lot that can be read)
         lot = None
     around = [p for p in _standing(doc, floor + 0.05, floor + OVER, skip)
-              if not there.footprint.buffer(0.05).contains(p.centroid)]
+              if not there.footprint.buffer(0.05).contains(p.centroid)] + zn.no_gear(there.tech, "water", floor + 0.05, floor + OVER)
     found = sy.place_ground(items, sides, there.angle, _towards(there), there.footprint, rooms, there.doorways, there.closed,
                             around, lot if lot is not None and lot.is_valid else None)
     if found is None:
@@ -578,7 +584,7 @@ def _spot_roof(doc, there, items, skip):
     # (what bears the roof: the walls under it — the bearing ones when some are told apart —, the beams, the columns)
     bearing = [p for p, kind in level.zones if kind == "bearing"]
     supports = (bearing or [p for p, kind in level.zones if kind == "partition"]) + [p for p, kind in level.zones if kind == "beam"]
-    around = _standing(doc, z + 0.05, z + OVER, skip) + [Polygon(rt.square(s, 0.15, there.angle)) for s in stacks]
+    around = _standing(doc, z + 0.05, z + OVER, skip) + zn.no_gear(there.tech, "water", z + 0.05, z + OVER) + [Polygon(rt.square(s, 0.15, there.angle)) for s in stacks]
     found = sy.place_roof(items, good, area, around, supports, there.angle)
     if found is None:
         raise Refused("roof_small", {"w": _row_width(items), "d": max(i.d for i in items)})

@@ -606,6 +606,8 @@ def _piped_plan(doc, which, storey, title):
     dry = sum(1 for g, _a, _b, home in reads.gutters if home == storey and g in reads.dry) if which == RAIN else 0
     if dry:
         pic.notes.insert(0, t("mep.dr.note.dry" + (".one" if dry == 1 else ""), n=dry))
+    if storey != ROOF:
+        _zoned(doc, storey, pic, OF_ZONES[which])
     return _on_roof(doc, reads.roof, [x.id for x in reads.things.values() if x.storey == ROOF], pic, title) if storey == ROOF else \
         _on_ground(doc, storey, pic, title)
 
@@ -958,6 +960,7 @@ def _wired_plan(doc, which, storey, title):
     if any(not p.circuits for p in here.values() if p.kind not in ("board", "junction_box") and p.kind not in DATA):
         pic.notes.append(t("mep.dr.note.loose"))
     pic.notes.append(t("mep.dr.note.electric"))
+    _zoned(doc, storey, pic, "power")
     return _on_ground(doc, storey, pic, title)
 
 
@@ -1008,6 +1011,7 @@ def _telecom_plan(doc, storey, title):
     if any(p.kind != mt.CABINET and home[g] is None for g, p in here.items()):
         pic.notes.append(t("mep.dr.note.no_cabinet"))
     pic.notes += [t("mep.dr.note.telecom"), t("mep.dr.note.concept")]
+    _zoned(doc, storey, pic, "telecom")
     return _on_ground(doc, storey, pic, title)
 
 
@@ -1334,6 +1338,31 @@ def _links(doc, pic, points, rows, storey):
 
 
 # ---------------------------------------------------------------- on paper
+
+ZONED = ("shaft", "plant", "gallery", "access")             # (0.746) the technical zones that are spaces to be built or left clear; the rules are the program's alone
+OF_ZONES = {COLD: "water", HOT: "water", DRAINS: "drains", VENTS: "drains", RAIN: "rain", REUSE: "rain", GAS: "gas"}
+
+
+def _zoned(doc, storey, pic, group):
+    """(0.746) The courettes and technical spaces of this network on its storey's plan, dashed and named. (One that is a room has its walls and its name
+    there already.)"""
+    from . import mep_zones as mz
+    levels = sorted((z, g) for g, _n, z in doc.storeys())
+    k = next((k for k, s in enumerate(levels) if s[1] == storey), None)
+    if k is None:
+        return
+    low, high = levels[k][0] + 0.10, (levels[k + 1][0] if k + 1 < len(levels) else levels[k][0] + 2.60) - 0.10
+    found = [z for z in mz.zones(doc) if z.kind in ZONED and z.source != "room" and z.takes(group) and z.between(low, high)]
+    if not found:
+        return
+    pic.styles = dict(pic.styles, zone=dw.Style("#4a4a4a", "dashed", "ZONAS_TECNICAS"))
+    for z in found:
+        ring = [tuple(map(float, p)) for p in z.outline]
+        pic.lines.append(dw.Line([*ring, ring[0]], "zone", 0.25))
+        at = z.polygon.representative_point()
+        pic.labels.append(dw.Label((z.name,), "zone", (float(at.x), float(at.y)), size=dw.TAG, tag=True, must=True, ring=ring))
+    pic.legend.append(dw.Legend(("line", "zone", 0.25, None), t("mep.dr.line.zone")))
+
 
 def _on_ground(doc, storey, pic, title):
     """A Picture over its storey's plan: the drawings.Drawing of it."""

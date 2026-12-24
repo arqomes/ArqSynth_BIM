@@ -15,6 +15,7 @@ from shapely.geometry import Point, Polygon
 
 from . import plumbing as pl
 from . import routes as rt
+from . import zones as zn
 
 BOTTLES, BOX, METER, COCK = "gas_bottles", "gas_box", "gas_meter", "gas_cock"
 KINDS = (BOTTLES, BOX, METER, COCK)
@@ -354,6 +355,8 @@ class Tree:
 def lay(trees, levels):
     """The pl.Plan of these trees, one after another over the same storeys (each keeps off the uprights of those before)."""
     plan, ways = pl.Plan(), pl.Choice(ways="gas")
+    if levels and levels[0].tech:                   # (0.746: the technical zones, as the gas finds them)
+        levels = zn.for_levels(levels, levels[0].tech, "gas", (HOME_Z, Z))
     # (a pipe along a wall is on the edge of where it counts as in it)
     levels = pl.priced([replace(v, zones=[(z.buffer(-0.01) if kind in ("partition", "bearing") else z, kind) for z, kind in v.zones]) for v in levels], ways)
     angle = levels[0].water.angle if levels else 0.0

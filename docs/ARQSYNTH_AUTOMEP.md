@@ -62,8 +62,9 @@ bombagem, reservatórios, solar. (Feito até à 0.736.)
 | `MEPClashIntegration` | `core/mep/crossings.py` sobre `model/clashes.py` | **Testada (0.722)** |
 | `MEPIntentEngine` | `core/mep/context.py` (dados do local — 0.722; perfis de concepção — 0.729) | **Testada (0.729)**, sem o perfil Sustentabilidade |
 | `MEPAlternativeEngine` | `core/mep/options.py`, `model/mep_options.py`, `ui/mep_options_window.py` | **Testada (0.729)**; só águas e esgotos |
-| `MEPRoutingEngine`, `TechnicalZoneMapper` | `core/mep/routes.py` (o custo de cada metro conforme a zona) | **Testada (0.723)** |
-| `GravityRoutingEngine`, `VerticalShaftOptimizer` | `core/mep/plumbing.py` (coletores e prumadas) | **Testada (0.723)** |
+| `MEPRoutingEngine` | `core/mep/routes.py` (o custo de cada metro conforme o sítio) | **Testada (0.723)** |
+| `TechnicalZoneMapper` | `core/mep/zones.py`, `ifc/tech_zones.py`, `model/mep_zones.py`, `tools/tech_zone.py`, `ui/mep_zones.py` | **Testada (0.746)**; ver o que falta na §7-T |
+| `GravityRoutingEngine`, `VerticalShaftOptimizer` | `core/mep/plumbing.py` (coletores e prumadas); courettes propostas em `model/mep_zones.py` (0.746) | **Testada (0.723, 0.746)** |
 | `WaterSupplyEngine`, `WastewaterEngine` (geração) | `core/mep/plumbing.py`, `core/mep/entries.py`, `model/mep_water.py` | **Testada (0.723)**; o cálculo num botão é o de baixo |
 | `HydraulicCalculationEngine`, `StormwaterEngine` (num só comando) | `model/mep_size.py` sobre `model/water_calc.py`, `drain_calc.py`, `hot_water.py`, `rain_calc.py`, que já existiam | **Testada (0.724)** |
 | `MEPValidationEngine` (estados) | `core/mep/states.py` | **Testada (0.724)** |
@@ -1233,6 +1234,96 @@ já existe o papel é o que lá está, e muda-se em «Editar tipo…».
 
 **Por fazer deste ponto.** Vida útil dos componentes; custo de energia; caudal de compras por fornecedor; subpreços por zona da obra.
 
+## 7-T. Zonas técnicas (0.746)
+
+Pedido §4, §11, §13, §41, §42 e §57. Uma zona é uma parte do edifício de que o arquitecto diz alguma coisa às redes: um contorno em planta entre duas alturas, com um tipo, uma regra e as redes a que se
+refere (nenhuma escolhida: todas).
+
+| Tipo | Regra de partida | Altura de partida |
+|---|---|---|
+| Courette | Preferencial | Todos os pisos |
+| Tecto falso, corredor | Preferencial | Só junto ao tecto |
+| Parede técnica, galeria técnica | Preferencial | Do chão ao tecto |
+| Pavimento técnico | Preferencial | Alturas próprias |
+| Compartimento de equipamentos | Permitida | Do chão ao tecto |
+| Zona exterior | Permitida | Debaixo do chão |
+| Caixa de escadas, zona corta-fogo, outra | Condicionada | Do chão ao tecto |
+| Espaço de manutenção | Condicionada | Alturas próprias |
+| Elemento protegido | Proibida | Do chão ao tecto |
+| Passagem obrigatória | Passagem obrigatória | Do chão ao tecto |
+
+**Regras.** Entram no custo que o traçado já usava (`core/mep/routes.py`), em metros de tubo:
+
+| Regra | O que muda no traçado |
+|---|---|
+| Permitida | O programa deixa de evitar o sítio (o meio de uma sala, um quarto, uma escada) |
+| Preferencial | O mesmo, e cada metro fora dela custa mais 1,5 m, nos pisos onde essa rede tem uma |
+| Condicionada | Cada metro custa mais 12 m: só se a volta for maior. É sempre dito |
+| Proibida | Nenhum percurso entra: sem outro caminho, o troço fica por fazer, e é dito. Um tubo vertical só lá fica se não houver outro sítio, e é dito como erro |
+| Reservada | Preferencial para as redes escolhidas, proibida para as outras |
+| Passagem obrigatória | O tubo que traz a água ou o gás, e o colector dos esgotos, passam por lá |
+
+Um reservatório, uma bomba ou um armário de gás não ficam numa zona proibida nem num espaço de manutenção. A entrada da água e a do gás procuram um lado que não atravesse uma zona proibida.
+
+**Courettes.** Cada tubo vertical tem o seu lugar dentro dela, afastado dos outros, para a primeira rede não ocupar o lugar da seguinte (pedido §42). Uma prumada vai para a courette até 6 m das louças, se
+os ramais não ficarem muito mais compridos (8 m de custo). As louças do piso mais baixo só usam a courette quando já lá desce uma prumada e ela está a 60 cm do compartimento, ou quando o compartimento por
+cima deles vai para lá. A água sobe na courette por onde descem os esgotos dos mesmos compartimentos, até 6 m, ou noutra até 3 m. O gás só sobe numa courette que o nomeie. Um ambiente chamado «Courette», «Ducto», «Shaft» ou «Prumada» conta como courette, e os que estão uns sobre os outros contam como uma só.
+
+Em cada courette há um só tubo vertical de água fria, e um só de água quente, para todos os compartimentos que serve (um para cima e outro para baixo, se o termoacumulador estiver num piso do meio). O lugar é
+escolhido entre todos os da courette, de 2,5 em 2,5 cm: conta o que o tubo atravessa, se o tubo de cada compartimento segue a direito a partir dele, se fica em cima do tubo de outro compartimento e se fica no
+caminho de um ramal dos esgotos. A prumada dos esgotos afasta-se 10 cm da água que corre pela parede, ou o mais que a courette deixar.
+Quando a coluna de água fica no prolongamento do tubo de um compartimento, sobe da ponta desse tubo.
+
+**Propor courettes** (`doc.mep.zones.propose`). Junta as louças que estão umas sobre as outras (as mesmas prumadas da §7-A). Para cada grupo:
+
+1. O tamanho por dentro sai dos tubos: o diâmetro de cada um com o isolamento, 5 cm entre eles e até às faces, lugar para mais um de 5 cm, arredondado a 5 cm. Com três ou mais tubos prefere duas filas (cerca de 35 × 30 cm) e tenta depois uma só (cerca de 55 × 20 cm).
+2. Procura-se em cada canto dos compartimentos um rectângulo desse tamanho que caiba em todos os pisos, os mais perto dos esgotos primeiro. Dos que cabem, ensaiam-se até 12 com o traçado dos esgotos, e fica o
+   primeiro que serve todos os compartimentos do grupo, ou o que serve mais. Um grupo que uma courette já proposta serve não recebe outra.
+3. Não pode ficar em frente de uma porta (80 cm) ou de uma janela (30 cm), nem sobre uma louça, um móvel, um pilar, uma viga, uma escada, um elevador ou outra courette. Atravessar um quarto de outro piso é
+   possível, custa mais e é dito.
+4. Se couber, fica reservada como zona. Se não couber, diz-se, piso a piso, o que está no caminho e quantos centímetros faltam. Nada da arquitectura muda (pedido §13).
+
+Num edifício com várias habitações propõe também uma de 60 × 25 cm na circulação comum, para electricidade e telecomunicações. Louças só no piso mais baixo não pedem courette. Correr outra vez refaz as que o
+programa propôs; a que o arquitecto mudou fica como ele a deixou.
+
+**Verificar** (`doc.mep.zones.state`). Lê todas as redes desenhadas, feitas pelo programa ou à mão:
+
+| Aviso | Nível |
+|---|---|
+| Tubo em zona proibida, ou reservada para outra rede | Erro |
+| Courette cheia (os tubos com 5 cm de folga passam da área); quase cheia a partir de 70 % | Erro · aviso |
+| Courette sobre um pilar, uma viga ou uma fundação | Erro |
+| Tubo em zona condicionada ou corta-fogo; rede numa courette que não é para ela | Aviso |
+| Rede que não passa pela passagem obrigatória | Aviso |
+| Tubo de queda a menos de 3 m de uma courette e fora dela | Aviso |
+| Gás, electricidade ou telecomunicações na mesma courette que a água | Aviso |
+| Espaço de manutenção ocupado; menos de 2,20 m livres por baixo de um tecto técnico | Aviso |
+| Lajes atravessadas pela courette | Nota: a abertura é do engenheiro de estruturas |
+
+O painel mostra ainda com que o programa conta sem nenhuma zona: corredores, quartos e salas, escadas, elevadores, paredes resistentes, pilares e vigas.
+
+**Onde fica.** Cada zona é um `IfcSpatialZone` do piso onde foi desenhada («ZONA_TECNICA», com `ZonaTecnica` em ArqSynth_Parametros): um espaço, como os ambientes, e nunca um elemento. Não entra nas tabelas,
+nos cortes, no orçamento nem nos conflitos. Desfaz-se e refaz-se com Ctrl+Z e Ctrl+Y, vai no ficheiro IFC e acompanha os pisos: se um piso muda de cota, a zona muda com ele; se o piso é apagado, só ficam as de todos os
+pisos. Um ficheiro IFC2X3 não tem esta entidade, e a zona é recusada com essa razão.
+
+**Uma zona não mexe em tubos.** As redes só mudam quando forem geradas outra vez, e o programa diz isso em cada alteração.
+
+**Na vista e no papel.** Com o painel aberto, as zonas vêem-se em planta e em 3D na cor da sua regra. Fechado o painel, a vista fica como estava. Nas plantas das redes, as courettes, os compartimentos de
+equipamentos, as galerias e os espaços de manutenção daquela rede saem a tracejado, com o nome e a legenda, em todos os formatos (camada `ZONAS_TECNICAS` no DXF).
+
+**Onde está.** `core/mep/zones.py` (regras, lugares na courette, tamanhos), `ifc/tech_zones.py` (o que se guarda), `model/mep_zones.py` (leitura, verificação, propostas), `model/mep_zones_commands.py`,
+`tools/tech_zone.py`, `ui/mep_zones.py` e `render/tech_zones.py`.
+
+**Medido.** Casa de teste do dono: ler e verificar 0,07 s, mudar uma zona 0,01 s, propor courettes 0,8 s. Sem zonas no projecto, o traçado das redes é o de antes: comparado com a 0.744 em 140 prédios, igual em todos.
+
+**Ensaiado.** Blocos ao acaso, de um a três módulos e de dois a quatro pisos, direitos e rodados, com courettes e zonas: 240 prédios com o termoacumulador no piso mais baixo ou no mais alto, sem tubos da mesma
+rede a cruzarem-se, sem água em cima de uma prumada e sem compartimentos por servir (18 deles ficam em `tests/test_mep_zones_core.py`).
+
+**Por fazer deste ponto.** Electricidade, telecomunicações, climatização e energia solar são verificadas, mas o traçado delas não segue as zonas. As caleiras e os tubos de queda da chuva também não. As
+paredes da courette, a porta de visita e as aberturas nas lajes não são desenhadas. As zonas corta-fogo são só as que o arquitecto desenhar. Com o termoacumulador num piso do meio de um
+edifício de três ou mais pisos, os tubos de água quente desse piso podem cruzar-se, com ou sem zonas (cerca de um em cada seis prédios ensaiados), e com
+courettes um compartimento pode ficar sem água quente, o que é dito. O cruzamento vem de antes desta versão.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1274,6 +1365,9 @@ já existe o papel é o que lá está, e muda-se em «Editar tipo…».
 | Estado das águas pluviais (0.741) | `doc.mep.rain.state` (só leitura) | **Testada (0.741)** |
 | Aproveitar a água da chuva (0.743) | `doc.mep.rain.generate` (com ensaio); `doc.mep.rain.tank` nas Propriedades | **Testada (0.743)** |
 | Medições e orçamento das redes (0.744) | `doc.mep.budget` (só leitura); `doc.mep.budget.price`, `.rate` e `.prices` nas tabelas | **Testada (0.744)** |
+| Definir zonas técnicas (0.746) | `doc.mep.zones.list` (só leitura), que abre o painel; `doc.mep.zone.add`, `.set` e `.remove` no painel | **Testada (0.746)** |
+| Propor courettes (0.746) | `doc.mep.zones.propose` (com ensaio) | **Testada (0.746)** |
+| Verificar as zonas técnicas (0.746) | `doc.mep.zones.state` (só leitura) | **Testada (0.746)** |
 | O que falta do pedido §4 | — | Ver a §9-A |
 
 ## 9. Os passos
@@ -1300,6 +1394,7 @@ já existe o papel é o que lá está, e muda-se em «Editar tipo…».
 | 13 | 0.742 (feito) | Destino das águas pluviais: colectores enterrados, caixas e descarga (§7-Q) | §20, §21, §23 |
 | 14 | 0.743 (feito) | Aproveitamento da água da chuva para rega e lavagem: reservatório enterrado, torneiras e rede não potável (§7-R) | §14, §24 |
 | 15 | 0.744 (feito) | Medições e orçamento das redes, com os preços do arquitecto; custo das alternativas (§7-S) | §43, §44, §46, §50 |
+| 16 | 0.746 (feito) | Zonas técnicas: por onde as redes podem, devem ou não podem passar; courettes propostas e verificação (§7-T) | §4, §11, §13, §41, §42, §57 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1311,14 +1406,19 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | ~~Destino das águas pluviais: caixas, colectores enterrados e descarga~~ | §23 | Feito na 0.742 (§7-Q) |
 | ~~Reservatório de aproveitamento da água da chuva e rede não potável~~ | §24 | Feito na 0.743 (§7-R). Sanitas e águas tratadas ficam de fora: pedem autorização |
 | ~~Medições e orçamento das redes~~ | §4, §44, §46, §50 | Feito na 0.744 (§7-S). Os preços são do arquitecto |
-| Definir zonas técnicas | §4, §57 | Os lados da entrada e da saída; ductos e compartimentos técnicos são lidos do modelo |
+| ~~Definir zonas técnicas~~ | §4, §11, §13, §57 | Feito na 0.746 (§7-T). Falta a electricidade, as telecomunicações e a climatização seguirem-nas no traçado |
 | Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
 | Tubos de refrigerante, condutas, cabos dos painéis | §35, §37 | São ditos como pendentes |
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.744)
+## 10. Limitações conhecidas (0.746)
 
+- **Zonas técnicas:** guiam as águas, os esgotos, o gás, os colectores pluviais e a rega. A electricidade, as telecomunicações, a climatização e a energia solar só são verificadas contra elas. A courette
+  proposta é um lugar reservado: as paredes, a porta de visita, as aberturas nas lajes e a resistência ao fogo ficam por fazer e são ditas. O programa não verifica a ventilação da courette, o peso dos tubos nem
+  se alguém lhes chega para os reparar. As caleiras e os tubos de queda da chuva não seguem as zonas.
+- **Termoacumulador num piso do meio** (compartimentos com água quente por cima e por baixo dele): os tubos de água quente desse piso podem cruzar-se, e
+  com courettes um compartimento pode ficar sem água quente (é dito). Convém ver esse piso em planta e acertar os tubos à mão.
 - **Orçamento das redes:** as estimativas usam distâncias e larguras correntes, por confirmar. Os condutores contam 3 por circuito, sem os retornos dos interruptores. As passagens e os roços só contam onde o
   tubo está mesmo desenhado dentro da parede. A vala conta à profundidade média de cada tubo, com paredes a direito. Não há preços de fornecedores nem actualização de preços no tempo. Numa folha que já existe, uma tabela que não
   caiba passa do papel: muda-se o papel em «Editar tipo…».
@@ -1603,3 +1703,22 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A210 | O que já existe, o que é para demolir, as outras opções e os electrodomésticos de cozinha não contam | Não se compram nesta obra, ou são mobiliário |
 | A211 | O custo não entra na recomendação das alternativas; só se compara se todos os tubos tiverem preço | Pedido §44: mais barata não é tecnicamente melhor |
 | A212 | A moeda é a do país do projecto: € ou CVE; noutro país, só o número | O programa não adivinha moedas |
+| A220 | Uma zona técnica é um espaço do IFC, nunca um elemento | Não entra em tabelas, cortes, orçamento nem conflitos |
+| A221 | As regras são as cinco do pedido e «passagem obrigatória» | Pedido §11: «pontos obrigatórios de trajecto» |
+| A222 | Fora de uma zona preferencial, cada metro custa mais 1,5 m, só nos pisos onde essa rede tem uma | Procura a zona sem dar voltas absurdas; por confirmar |
+| A223 | Uma zona condicionada custa mais 12 m por metro, como uma parede resistente, e é sempre dita | Por confirmar |
+| A224 | Uma prumada vai para a courette até 6 m, se os ramais não custarem mais 8 m; a água vai para a dos esgotos até 6 m, para outra até 3 m | Por confirmar |
+| A225 | As louças do piso mais baixo só usam a courette se já lá descer uma prumada, a 60 cm do compartimento, ou se o compartimento por cima for para lá | A mesma distância da prumada partilhada (A42) |
+| A226 | O gás só sobe numa courette que o nomeie, e com outras redes é sempre avisado | Separação entre sistemas, pedido §13 |
+| A227 | Tamanho da courette: 5 cm entre tubos e até às faces, lugar para mais um tubo de 5 cm, arredondado a 5 cm; duas filas antes de uma | Corrente; por confirmar |
+| A228 | Louças só no piso mais baixo não pedem courette; com várias habitações há outra de 60 × 25 cm na circulação comum | Por confirmar com o projectista |
+| A229 | A courette não fica a menos de 80 cm em frente de uma porta nem de 30 cm em frente de uma janela | Por confirmar |
+| A230 | Propor uma courette não desenha paredes, porta nem aberturas nas lajes | Pedido §13: «Não modificar automaticamente a arquitectura» |
+| A231 | Uma courette proposta e mudada à mão passa a ser do arquitecto | Preservar o que é feito à mão |
+| A232 | Desenhar uma zona não muda tubos: só ao gerar outra vez | Nada muda sem ordem |
+| A233 | Reservatórios, bombas e armários de gás não ficam em zonas proibidas nem em espaços de manutenção | Pedido §11 e §41 |
+| A234 | Pé-direito livre por baixo de um tecto técnico: 2,20 m; a zona junto ao tecto começa a 2,30 m do chão | Por confirmar com o regulamento de cada caso |
+| A235 | Um ambiente chamado courette, ducto, shaft ou prumada conta como courette | Já era assim que se desenhavam |
+| A236 | Electricidade, telecomunicações, climatização e energia solar são só verificadas contra as zonas | O traçado delas é outro passo |
+| A237 | Em cada courette há um só tubo vertical de cada rede de água, para todos os compartimentos que serve | Vários ao lado uns dos outros enchiam-na e os tubos cruzavam-se |
+| A238 | A courette proposta é ensaiada com o traçado dos esgotos: fica a que serve mais compartimentos do grupo | Pedido §13: ductos partilhados, menos ramificações |
