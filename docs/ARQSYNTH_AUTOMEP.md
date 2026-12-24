@@ -1366,6 +1366,48 @@ Com o termoacumulador em qualquer piso (0.747): 425 prédios, com e sem courette
 **Por fazer deste ponto.** Electricidade, telecomunicações, climatização e energia solar são verificadas, mas o traçado delas não segue as zonas. As caleiras e os tubos de queda da chuva também não. As
 paredes da courette, a porta de visita e as aberturas nas lajes não são desenhadas. As zonas corta-fogo são só as que o arquitecto desenhar.
 
+## 7-U. Mover um tubo à mão (0.750)
+
+Pedido do dono (2026-12-24): «Permite edição manual?», e «Sim» a corrigi-la. Até à 0.749, mover um tubo abria-lhe as ligações, e mudar a cota do eixo levava tudo o que estivesse ligado, incluindo
+louças, esgotos e termoacumulador.
+
+**As regras**, por esta ordem:
+
+1. **Um tubo mantém a direcção.** Movido, leva as pontas dos que lhe estão ligados. Cada um deles cresce ou encolhe na sua própria linha; só se desloca pela parte do movimento que não consegue absorver
+   assim, e passa essa parte ao seguinte. Um tubo de tecto movido para o lado só estica os que o cruzam; subido, leva os horizontais ligados a ele até aos verticais, que crescem.
+2. **O que não é tubo fica.** Louças, aparelhos, quadros, grelhas, bocais, caixas e depósitos. O tubo que acaba num deles não se desloca: faz-se um **desvio**, um troço atravessado com uma curva em cada
+   ponta (num esgoto, duas de 45° em cada ponta e pelo menos 1 % de queda). Se o tubo não tiver canto próprio, é cortado perto da ponta.
+3. **Um esgoto roda.** O ramal vai a direito da louça ao tubo de queda; quando este se move, o ramal roda à volta da ponta da louça, com a pendente que tinha. O tê do tubo de queda sobe ou desce o que
+   for preciso. Se tiver de mudar, a pendente fica entre 1 % e 4 % (ou entre os valores que já tinha), e o ramal não roda mais de 31°. Quando outro esgoto entra a meio, os troços em linha rodam como um só e
+   o que entra acompanha. Também roda o tubo de água que já chegava enviesado à louça, como o de um duche.
+4. **Um troço curto entre dois cantos** que ficaria sem comprimento é refeito para o outro lado, se os cantos ficarem afastados o suficiente para duas curvas.
+5. **O que está em linha** (uma redução, dois troços do mesmo tubo) é empurrado quando o tubo ficaria com menos de 2 cm.
+6. **Um tubo inclinado movido na horizontal** sobe ou desce até 10 % do movimento, se isso bastar para os vizinhos ficarem na sua linha.
+7. **O troço nivelado à saída da louça** não cresce além de 30 cm: seria um esgoto sem queda (o mesmo limite de «Verificar conectividade»). Um esgoto que já estava desenhado nivelado cresce à vontade.
+
+Entre as soluções possíveis escolhe a que tem menos desvios, depois menos tubos rodados, depois menos tubos deslocados. O cálculo só olha para os tubos a que o movimento chega.
+
+**Quando não dá.** Nada muda, e a mensagem diz qual é o tubo e, quando se sabe, quanto pode andar ou quanto é preciso que ande. Se depois de tudo feito alguma ligação ficasse aberta mais de 1 mm, o
+movimento é anulado.
+
+**Registos e válvulas** vão com o tubo e ficam à altura (ou à distância) em que estavam, mesmo que o tubo cresça para esse lado. Os desvios entram no sistema do tubo e, num circuito eléctrico, no circuito.
+
+**O que se moveu é do arquitecto; o que foi atrás continua a ser do programa.** A rede fica «alterada à mão» (A45): gerar outra vez não a desfaz. Mas se depois se mover uma louça, «Atualizar instalações»
+refaz o ramal dela até ao tubo onde ele ficou, mesmo que esse ramal tenha rodado ou andado atrás de outro. Só não mexe no ramal que o próprio arquitecto moveu, e di-lo; «Incluir os meus ramais» muda isso. Um
+esgoto que já não caiba com a pendente fica como estava, e a louça é dita. (Na marca do tubo, `f` diz onde ficou ao ir atrás: `model/pipe_follow.mark`.)
+
+**Vale para** tubos, condutas e tubos de electricidade, do programa ou desenhados à mão, com «Mover» e «Alinhar», com «Cota do eixo» e «Comprimento» nas Propriedades, e pelas ferramentas
+externas. Pode mover-se uma curva, um tê, vários tubos, ou tubos e louças juntos.
+
+**Onde está.** `core/pipe_moves.py` (o cálculo, só pontos e direcções), `ifc/pipe_follow.py` (leitura da rede e o que se refaz nela), `model/pipe_follow.py` (as recusas em palavras).
+
+**Medido.** Um tubo de água: cerca de 60 ms. Um tubo de queda com os seus ramais: 0,7 s numa casa; num edifício de dois pisos com saída à rua, 0,65 s em média e 1,4 s no pior caso.
+
+**Ensaiado.** Redes ao acaso só no cálculo (400, `tests/test_pipe_moves.py`) e redes geradas em casas ao acaso, de um e dois pisos: 46 casas, 414
+movimentos seguidos de 5 a 30 cm em qualquer direcção, de um tubo, de vários ou de uma curva. 200 foram feitos e 214 recusados com a razão; nenhuma ligação aberta, nenhuma louça fora do sítio, IFC sempre válido.
+Um tubo de água movido 5 cm para o lado acompanha em 82 a 94 % dos casos, e mudar-lhe a cota em todos; um tubo de queda, 85 a 91 %; um esgoto junto às louças, 20 a 50 %, porque as saídas estão a uma altura
+certa. O mesmo ensaio em redes de gás, pluviais, colectores, rega, condutas e tubos eléctricos.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1440,6 +1482,7 @@ paredes da courette, a porta de visita e as aberturas nas lajes não são desenh
 | — | 0.747 (feito) | Água quente a partir de um piso do meio: um só tubo vertical para cima e para baixo, sem cruzamentos (§7-A) | §15, §18 |
 | — | 0.748 (feito) | Tubos de água a direito de um compartimento para o do lado; a entrada acertada com a linha do primeiro (§7-A) | §15, §18, §45 |
 | — | 0.749 (feito) | Ramais e tubos verticais que não passam uns pelos outros, também com louças diferentes em cada piso (§7-A) | §15, §18, §42, §45 |
+| — | 0.750 (feito) | Mover um tubo à mão: os ligados acompanham, as louças ficam, e diz-se quando não pode ser (§7-U) | «Preservar decisões e alterações manuais», editável |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1457,8 +1500,12 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.749)
+## 10. Limitações conhecidas (0.750)
 
+- **Mover um tubo à mão** (0.750, §7-U): rodar um tubo, ou mover só uma louça, continua a não levar os tubos; para a louça há «Atualizar instalações». O programa não procura outro caminho nem impede que o tubo
+  movido passe por outro ou saia da parede: diz-se em «Verificar incompatibilidades». Um esgoto junto a uma louça tem pouca margem, porque a saída dela está a uma altura certa: muitas vezes só anda para um dos
+  lados, ou é preciso que ande cerca de 11 cm (Ø50) ou 16 cm (Ø100) para caber o desvio. Não se remove um troço que ficasse sem comprimento; é preciso apagá-lo. O diâmetro não é recalculado sozinho. Nas tomadas em fila, o tubo eléctrico que sai de uma tomada para a seguinte não está preso a ela no
+  modelo: movido, afasta-se.
 - **Zonas técnicas:** guiam as águas, os esgotos, o gás, os colectores pluviais e a rega. A electricidade, as telecomunicações, a climatização e a energia solar só são verificadas contra elas. A courette
   proposta é um lugar reservado: as paredes, a porta de visita, as aberturas nas lajes e a resistência ao fogo ficam por fazer e são ditas. O programa não verifica a ventilação da courette, o peso dos tubos nem
   se alguém lhes chega para os reparar. As caleiras e os tubos de queda da chuva não seguem as zonas.
@@ -1783,3 +1830,12 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A251 | Havendo um cruzamento, a entrada da água pode mudar para outro lugar do mesmo lado do edifício | O lado é do arquitecto; o ponto continua a ser uma proposta a confirmar com a entidade gestora |
 | A252 | O esgoto de uma louça encostada à prumada desce na parede e passa por baixo das torneiras dela | De outro modo atravessava a água da própria louça |
 | A253 | O tubo de um compartimento pode chegar a 7 cm da parede do canto, quando uma louça toma aí a água e não há tubo de queda nesse canto | Sem isso a água fria tinha de passar pela quente; por confirmar |
+| A254 | Mover um tubo, ou mudar-lhe a cota, deixa as louças e os aparelhos no sítio e só mexe nos tubos a que o movimento chega | Substitui o que havia (0.74), em que ia tudo atrás; foi o que o dono pediu |
+| A255 | Quando o tubo está ligado a uma louça, faz-se um desvio com duas curvas em vez de recusar | «As ligações nunca se partem» |
+| A256 | O desvio de um esgoto cai pelo menos 1 % | A pendente mínima com que as redes são traçadas; por confirmar |
+| A257 | Um ramal de esgoto pode rodar até 31° e ficar com 1 % a 4 % de pendente, ou com a que tinha se já estava fora disso | Acompanha o tubo de queda sem desvios; por confirmar |
+| A258 | O troço nivelado à saída da louça não passa de 30 cm | O mesmo limite que já se usa para dizer «sem pendente»; por confirmar |
+| A259 | Um troço curto entre dois cantos passa para o outro lado sozinho | De outro modo o tubo só podia andar 5 a 10 cm |
+| A260 | Um tubo inclinado movido na horizontal pode subir ou descer até 10 % do movimento | Evita mexer nos vizinhos; são milímetros |
+| A261 | O programa não impede que o tubo movido passe por outro; só o diz quando se verifica | A mão do arquitecto manda; por confirmar se quer aviso na altura |
+| A262 | O ramal que foi atrás de um tubo movido à mão continua a ser do programa, e «Atualizar instalações» pode refazê-lo | Só conta como do arquitecto o que ele próprio moveu; por confirmar |

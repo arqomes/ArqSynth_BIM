@@ -1,6 +1,19 @@
 """(0.722) AutoMEP's texts, Portuguese and English (joined to the Automation's, core/automation/texts.py)."""
 
 STRINGS = {
+    # (0.750) a pipe moved by hand: why what is joined to it cannot follow (after «Não foi possível: »)
+    "pipe.short.most": ("«{name}» só tem comprimento para andar {d} para esse lado", "“{name}” is only long enough to go {d} that way"),
+    "pipe.short": ("«{name}» não tem comprimento para andar para esse lado", "“{name}” is not long enough to go that way"),
+    "pipe.short.beyond": (", ou então {d} ou mais, para passar para o outro lado", ", or else {d} or more, to go over to the other side"),
+    "pipe.held.least": ("«{name}» está ligado a «{at}», que fica no sítio; para dar a volta tem de andar pelo menos {d}",
+                        "“{name}” is joined to “{at}”, which stays where it is; to go round it has to move at least {d}"),
+    "pipe.held": ("«{name}» está ligado a «{at}», que fica no sítio, e não há espaço para dar a volta",
+                  "“{name}” is joined to “{at}”, which stays where it is, and there is no room to go round"),
+    "pipe.rises": ("o esgoto ficaria sem queda em «{name}»", "the drain would not fall at “{name}”"),
+    "pipe.rises.most": ("o esgoto ficaria sem queda em «{name}»: para esse lado só pode andar {d}", "the drain would not fall at “{name}”: that way it can only go {d}"),
+    "pipe.steep": ("o esgoto ficaria inclinado demais em «{name}»", "the drain would fall too much at “{name}”"),
+    "pipe.swing": ("«{name}» não tem espaço para rodar até ao novo sítio", "“{name}” has no room to turn to the new place"),
+    "pipe.loop": ("os tubos ligados a «{name}» não conseguem acompanhar", "the pipes joined to “{name}” cannot follow"),
     # (0.746) the technical zones
     "mep.cmd.zone_add": ("Criar zona técnica", "Make a technical zone"),
     "mep.cmd.zone_set": ("Mudar zona técnica", "Change a technical zone"),

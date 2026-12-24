@@ -138,20 +138,23 @@ def stamp_of(ifc, element):
 
 def _axis(ifc, guid):
     """A pipe's line whatever its length: its direction and the foot of the origin on it (6 numbers)."""
-    a, b, _z = ifc.segment_params(guid)
+    return axis_of(*ifc.segment_params(guid)[:2])
+
+
+def axis_of(a, b):
     d = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
     foot = a - d * float(np.dot(a, d))
     return [round(float(v), 4) + 0.0 for v in (*d, *foot)]
 
 
-def _moved(ifc, guid, stamp, levels=None):
+def _moved(ifc, guid, stamp, levels=None, now=None):
     """Whether a pipe is no longer where it was made: by hand — not (0.728) when its whole storey went up or down with
-    it. levels: {storey: its level}."""
+    it. levels: {storey: its level}; now: its axis, when it is not the one it has."""
     was = stamp.get("ax")
     if not isinstance(was, list) or len(was) != 6:
         return False
     try:
-        now = _axis(ifc, guid)
+        now = _axis(ifc, guid) if now is None else now
     except Exception:                                   # noqa: BLE001 (its section changed for one we cannot read)
         return True
     rise = (levels or {}).get(ifc.storey_of(guid), 0.0) - stamp["z"] if levels and "z" in stamp else 0.0
@@ -160,6 +163,13 @@ def _moved(ifc, guid, stamp, levels=None):
     foot = foot - d * float(np.dot(foot, d))            # (the line's own foot again)
     turned = float(np.dot(now[:3], d)) < 0.0            # (0.748: from its other end — the program turns a fixture's own — it lies where it did)
     return math.dist(now[:3], -d if turned else d) > MOVED or math.dist(now[3:], foot) > MOVED
+
+
+def followed(ifc, guid, stamp, levels=None, now=None):
+    """(0.750) Whether a pipe of the program's is where it went behind another one, moved by hand (model/pipe_follow.mark): it is still
+    the program's."""
+    there = stamp.get("f")
+    return isinstance(there, dict) and isinstance(there.get("ax"), list) and not _moved(ifc, guid, there, levels, now)
 
 
 def _resized(ifc, guid, stamp):

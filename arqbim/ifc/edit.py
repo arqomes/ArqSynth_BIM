@@ -1257,33 +1257,28 @@ class EditMixin:
             if c["top"]:
                 self.set_constraints(guid)
 
-    def resize_segment(self, guid, length=None, z=None):
-        """A pipe's or duct's length (its end moves along it) and / or the height of its axis (0.69). Joined
-        to others (0.74): a new height takes the whole run along; a longer / shorter one moves what is
-        connected after its end, so that they stay connected."""
-        element, _ = self._require(guid, "pipe", "duct", "conduit")
-        start, end, old_z = self.segment_params(guid)
-        old_length = float(np.linalg.norm(end - start))           # (along it: sloped or vertical too, 0.136)
-        length = old_length if length is None else float(length)
-        if length < MIN_SIZE - 1e-9:
-            raise EditRefused("too_small")
-        whole = self.run(guid) if z is not None and abs(float(z) - old_z) > 1e-9 else []
-        after = self.run(guid, through=1) if abs(length - old_length) > 1e-9 else []
+    def resize_segment(self, guid, length=None, z=None, done=None):
+        """A pipe's or duct's length (its end moves along it) and / or the height of its axis (0.69). (0.750) What is joined to
+        it goes along as when it is moved (pipe_follow.py): the others grow or shrink, what is not a pipe stays where it is.
+        Raises core.pipe_moves.Stuck when they cannot. Returns the elements it changed; done (a list) is given each Follow."""
+        self._require(guid, "pipe", "duct", "conduit")
+        from ..i18n import lang
+        changed = [guid]
+        done = [] if done is None else done
+        if length is not None:
+            if float(length) < MIN_SIZE - 1e-9:
+                raise EditRefused("too_small")
+            start, end, _z = self.segment_params(guid)
+            by = float(length) - float(np.linalg.norm(end - start))      # (along it: sloped or vertical too, 0.136)
+            if abs(by) > 1e-9:
+                done.append(self.follow_stretch(guid, by))
+                changed += self.apply_follow(done[-1], lang())
         if z is not None:
-            m = self._placement_si(element)
-            m[:3, 3] += np.array((0.0, 0.0, float(z) - old_z))
-            self._place(element, m)
-        profile = ifcopenshell.util.element.get_material(element, should_skip_usage=True).MaterialProfiles[0].Profile
-        qto = segment_qto(element)
-        self._set_profile_body(element, profile, length, qto)
-        self.update_segment_ports(guid)            # its ports at its ends again (0.74)
-        moves = [(g, np.array((0.0, 0.0, float(z or 0.0) - old_z))) for g in whole]
-        d = end - start
-        moves += [(g, d / np.linalg.norm(d) * (length - old_length)) for g in after]
-        for g, delta in moves:
-            m = np.eye(4)
-            m[:3, 3] = delta
-            self.transform(g, m)
+            rise = float(z) - self.segment_params(guid)[2]
+            if abs(rise) > 1e-9:
+                done.append(self.follow_move({guid: (0.0, 0.0, rise)}))
+                changed += self.apply_follow(done[-1], lang())
+        return list(dict.fromkeys(changed))
 
     def resize_footing(self, guid, length=None, top=None):
         """A footing's length (a strip's: its end moves along it) and / or the height of its top (0.68)."""

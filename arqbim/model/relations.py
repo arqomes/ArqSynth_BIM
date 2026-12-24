@@ -230,12 +230,17 @@ class Relations:
         if e.is_a("IfcWall") and self.ifc.kind_of(e.GlobalId) == "wall":
             for g in self.ifc.joined_walls([e.GlobalId]):
                 yield g, rl.FOLLOWS, True
-        for rel in getattr(e, "IsNestedBy", None) or ():        # (what is connected to it does not move with it)
+        # What is connected to it does not move with it — but (0.750) the pipes joined to a pipe do: a fitting goes along, a pipe grows or
+        # shrinks (those farther away may shift a little too: what a move would really do is tried, model/impact.py)
+        run = self.ifc.is_run(e.GlobalId)
+        for rel in getattr(e, "IsNestedBy", None) or ():
             for port in rel.RelatedObjects:
                 other = self.ifc.connected(port) if port.is_a("IfcPort") else None
                 owner = self.ifc.owner_of(other) if other is not None else None
                 if owner is not None:
-                    yield owner.GlobalId, rl.REVIEW, False
+                    goes = run and self.ifc.is_run(owner.GlobalId)
+                    yield owner.GlobalId, rl.FOLLOWS if goes else rl.REVIEW, goes and self.ifc.kind_of(owner.GlobalId) != "fitting" and not (
+                        self.ifc.is_elbow(owner.GlobalId))
 
     def _around(self, guid, e):
         """Those the plan shows round it."""

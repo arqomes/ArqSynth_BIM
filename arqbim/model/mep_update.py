@@ -114,7 +114,7 @@ def _state(doc, port, joined, states, own, levels):
         return ALONE
     for g in found[0]:
         stamp = mw.stamp_of(ifc, ifc.by_guid(g))
-        if stamp is None or mw._moved(ifc, g, stamp, levels):
+        if stamp is None or mw._moved(ifc, g, stamp, levels) and not mw.followed(ifc, g, stamp, levels):
             return BRANCH if own else MINE
     return BRANCH
 

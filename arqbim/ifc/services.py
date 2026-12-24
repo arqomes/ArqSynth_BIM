@@ -200,10 +200,11 @@ class ServicesMixin:
             api.material.assign_material(self.file, products=[type_], type="IfcMaterial", material=material)
         return type_
 
-    def join_segments(self, first, second, lang="pt"):
+    def join_segments(self, first, second, lang="pt", most=None, leave=MIN_PIECE):
         """`second` goes on from where `first` ends (0.74): in line, their ports are connected; at an angle, a
         bend is put in the corner (both made shorter to meet it) and connected to both — in any direction
-        (0.136: up or down a riser, along a slope). Returns the bend's GlobalId, or None."""
+        (0.136: up or down a riser, along a slope). Returns the bend's GlobalId, or None. (0.750) most: m, the most the bend
+        may take of each; leave: m, what is left of the shorter one."""
         kind = self.kind_of(first)
         if kind not in FITTING or self.kind_of(second) != kind:
             return None
@@ -228,7 +229,8 @@ class ServicesMixin:
         theta = math.radians(turn)
         radius = size                              # the bend's centre line: one diameter / the duct's width
         len1, len2 = float(np.linalg.norm(end1 - s1)), float(np.linalg.norm(end2 - s2))
-        room = min(len1, len2) - MIN_PIECE
+        room = min(len1, len2) - leave
+        room = room if most is None else min(room, most)
         if radius * math.tan(theta / 2) > room:
             radius = room / math.tan(theta / 2)
         if radius < size / 2:                      # too short for a bend: connected as they are

@@ -3909,10 +3909,26 @@ def set_system(doc, guid, key):
 
 
 def resize_segment(doc, guid, length=None, z=None):
-    """A pipe's / duct's length or axis height; what is connected to it goes along (0.74)."""
+    """A pipe's / duct's length or axis height; what is connected to it goes along (0.74) — (0.750) growing or shrinking:
+    the fixtures and the networks beyond them stay where they are. ValueError, with why in words, when they cannot follow."""
+    from ..core import pipe_moves
+    from . import pipe_follow
     gs = _and_copies(doc, guid)
-    joined = {r for g in gs for r in doc.ifc.run(g)}
-    _edit(doc, lambda ifc: [ifc.resize_segment(g, length, z) for g in gs], sorted(set(gs) | joined))
+    cmd = IfcCommand(t("cmd.edit"), None, changed=list(gs), plan=False, keep_phase=True)
+
+    def action(ifc):
+        for g in gs:
+            a, b, was = ifc.segment_params(g)
+            far, done = abs(float(z) - was) if z is not None else abs(float(length) - float(np.linalg.norm(b - a))), []
+            try:
+                cmd.changed += [c for c in ifc.resize_segment(g, length, z, done) if c not in cmd.changed]
+            except pipe_moves.Stuck as exc:
+                raise pipe_follow.refusal(doc, exc, far) from exc
+            for follow in done:
+                pipe_follow.mark(ifc, follow, [g])
+
+    cmd.action = action                            # (what goes along: told to the command as it is found)
+    doc.execute(cmd)
 
 
 def set_site_location(doc, latitude, longitude, elevation=0.0):
@@ -6197,15 +6213,20 @@ def transform_objects(doc, obj_ids, matrix, label):
                 between = doc.ifc.placement_between(g, c)
                 moves.append((c, between @ np.asarray(matrix, dtype=float) @ np.linalg.inv(between)))
         moves = _with_footings(doc, moves)                 # (a column's footing goes with it, 0.93)
+        from . import pipe_follow
         moved_ids = [g for g, _m in moves]
+        far = max(float(np.linalg.norm(m[:3, 3])) for _g, m in moves)
+        moves, follow = pipe_follow.of_moves(doc, moves)   # (0.750: the pipes, with what is joined to them)
         neighbours = doc.ifc.joined_walls(moved_ids)        # they stretch to stay joined
         beams = _followers(doc, moved_ids, moved_ids)       # (beams and the walls under them follow, 0.94)
         changed = sorted(set(moved_ids) | set(neighbours) | set(beams)
-                         | {f for g in moved_ids for f in _fillings(doc, g)})
+                         | {f for g in moved_ids for f in _fillings(doc, g)} | set(follow.changed if follow is not None else ()))
 
         def action(ifc):
             for g, m in moves:
                 ifc.transform(g, m)
+            if follow is not None:
+                pipe_follow.make(doc, ifc, follow, lang(), far)
             ifc.rejoin(moved_ids)
             ifc.follow_columns(moved_ids, keep=moved_ids)
 

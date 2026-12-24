@@ -986,3 +986,15 @@ São valores correntes de projecto ou escolhas do programa, sem norma por trás.
 | Zona junto ao tecto | começa a | 2,30 m do chão, ou 50 cm abaixo do piso de cima | corrente |
 | Pé-direito livre por baixo | mínimo | 2,20 m | corrente |
 | Zona debaixo do chão | de · até | 5 cm · 2 m abaixo do piso mais baixo | programa |
+
+## 38. AutoMEP — mover um tubo à mão (`arqbim/core/pipe_moves.py`, `arqbim/ifc/pipe_follow.py`)
+
+| O quê | Quando | Valor | De onde |
+|---|---|---|---|
+| Queda do desvio de um esgoto | mínima | 1 % | a mesma com que as redes são traçadas |
+| Pendente de um ramal que roda | de · até (ou a que já tinha) | 1 % · 4 % | corrente |
+| Quanto pode rodar | no máximo | 31° | programa |
+| Troço nivelado à saída da louça | até | 30 cm | programa (o de «Verificar conectividade») |
+| Troço mais curto entre duas peças | mínimo | 2 cm | programa |
+| Um tubo inclinado movido na horizontal | pode subir ou descer | 10 % do movimento | programa |
+| Desvio mais pequeno | água Ø25 · esgoto Ø50 · esgoto Ø100 | 4,5 · 11 · 16 cm | da medida das curvas |

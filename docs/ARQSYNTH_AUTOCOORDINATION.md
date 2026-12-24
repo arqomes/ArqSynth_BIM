@@ -158,6 +158,9 @@ Dois separadores novos no painel «Coordenação», sobre o elemento escolhido n
 tubo, uma viga, um circuito), lê o modelo (uma tabela, uma folha) e só informação (o piso, o tipo, a rede). Só as duas primeiras se seguem para diante: do que é para rever
 ainda não se sabe onde vai ficar. Cada elemento é visitado uma vez, por isso um ciclo não prende o programa.
 
+**Tubos (0.750).** Mover um tubo leva as curvas, os tês e os tubos ligados a ele: aparecem como «acompanha sozinho». As louças, os quadros e as grelhas ficam no sítio e aparecem «a rever». Os tubos mais adiante
+podem deslocar-se um pouco; quais, só o ensaio de «Antes de mudar» o diz (`docs/ARQSYNTH_AUTOMEP.md` §7-U).
+
 **«O que depende disto» diz o que está ligado agora.** O que o elemento passaria a tocar depois de movido, só o ensaio o diz. Exemplos na casa de teste: uma
 parede entre a casa de banho e a cozinha, movida 20 cm, muda também a área do corredor; apagar uma parede exterior vira para fora as janelas de uma
 parede interior que passa a exterior.

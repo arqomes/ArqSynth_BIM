@@ -72,6 +72,7 @@ from .gas import GasMixin  # noqa: E402
 from .tech_zones import TechZoneMixin  # noqa: E402
 from .rain import RainMixin  # noqa: E402  (0.741)
 from .pieces import KIND as PIPE_PIECE, PiecesMixin  # noqa: E402  (0.739)
+from .pipe_follow import PipeFollowMixin  # noqa: E402  (0.750)
 from .swept_mesh import swept_mesh  # noqa: E402
 from .terrain import TerrainMixin  # noqa: E402
 from .structural import StructuralMixin  # noqa: E402
@@ -419,7 +420,7 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
                RoofTilesMixin, JoineryMixin, ArchitectureMixin, OrganicRoofMixin, ParamSurfaceMixin,
                ElementTypeMixin, DwellingMixin, LotMixin, WallFramingMixin,
                LooseFurnitureMixin, RipadoScreenMixin, SteelMemberMixin, SteelConnectionMixin, SteelStairMixin, StructureCutMixin,
-               TiledCoveringMixin, TechZoneMixin):
+               TiledCoveringMixin, TechZoneMixin, PipeFollowMixin):
     def __init__(self, file):
         self.file = file
         self.file.set_history_size(HISTORY_SIZE)

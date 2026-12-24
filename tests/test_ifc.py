@@ -6325,8 +6325,10 @@ class SlopesStacksAndRisers(unittest.TestCase):
         self.assertTrue(np.allclose(lo, (2.95, -0.025, 0.275), atol=2e-3) and np.allclose(hi, (3.025, 0.025, 0.35),
                                                                                          atol=2e-3), (lo, hi))
         self.assertEqual(doc.ifc.validate(express_rules=True), [])
-        bim.resize_segment(doc, a, z=0.60)                                   # up: the whole run goes along
-        np.testing.assert_allclose(doc.ifc.segment_params(c)[0], (3.0, 0.05, 2.80), atol=1e-6)
+        bim.resize_segment(doc, a, z=0.60)                                   # up: (0.750) the riser takes it up, what is over it stays
+        np.testing.assert_allclose(doc.ifc.segment_params(b)[0], (3.0, 0.0, 0.65), atol=1e-6)
+        np.testing.assert_allclose(doc.ifc.segment_params(b)[1], (3.0, 0.0, 2.45), atol=1e-6)
+        np.testing.assert_allclose(doc.ifc.segment_params(c)[0], (3.0, 0.05, 2.50), atol=1e-6)
 
     def test_a_short_riser(self):
         """0.138: a riser of 12 cm (shorter than an edit may leave once its bends are in) is made, not refused."""

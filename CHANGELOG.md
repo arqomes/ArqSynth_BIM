@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.750.0 — 2026-12-24
+
+- **Mover um tubo à mão: os tubos ligados acompanham.** Antes, ao mover um tubo, as ligações dele abriam. Agora os tubos ligados esticam ou encolhem, as curvas e os tês vão com eles, e a rede continua ligada.
+- **As louças ficam no sítio,** e também o termoacumulador, os quadros, as grelhas e as caixas de visita. Quando o tubo está ligado diretamente a uma louça, o programa faz um pequeno desvio com duas curvas.
+- **Mudar a cota do eixo ou o comprimento nas Propriedades** mexe só no que é preciso. Antes, subir um tubo de água fria levava também a sanita, os esgotos e a água quente.
+- **Esgotos:** o ramal roda à volta da louça e mantém a pendente que tinha. Nunca fica a subir, nem com menos de 1 %, e as curvas continuam a ser duas de 45°. Um ramal que recebe outro a meio roda inteiro.
+- **Um troço curto entre duas curvas** (por exemplo onde a água fria contorna a quente) passa para o outro lado quando o tubo o ultrapassa.
+- **Quando não é possível, nada muda e o programa diz porquê:** «só tem comprimento para andar 0,05 m para esse lado», ou «está ligado a Lavatório 2, que fica no sítio; para dar a volta tem de andar pelo menos 0,05 m».
+- **Registos e válvulas** seguem com o tubo e ficam à altura em que estavam.
+- **Serve para** águas, esgotos, gás, águas pluviais, condutas de ar e tubos de eletricidade, feitos pelo programa ou desenhados à mão. Também se pode mover uma curva, um tê ou vários tubos de uma vez.
+- **O que ficou igual:** rodar um tubo, ou mover só uma louça, não leva os tubos. Depois de mover uma louça use «Atualizar instalações»: refaz o ramal dela até ao tubo que moveu, e deixa como estão os tubos que
+  moveu à mão.
+- **Painel «Coordenação»:** «O que depende disto» e «Antes de mudar» já contam com os tubos que acompanham.
+- **Atenção:** o programa não impede que um tubo movido passe por cima de outro. «Verificar incompatibilidades» diz onde.
+
 ## 0.749.0 — 2026-12-24
 
 - **Corrigido: tubos de água que se atravessavam junto às louças.** Com o termoacumulador encostado ao canto por onde a água fria sobe, o tubo de água fria do aparelho passava pelo da água quente. O mesmo podia
