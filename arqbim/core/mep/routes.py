@@ -22,6 +22,7 @@ MOST_LINES = 90             # grid lines each way (more: the farthest obstacles'
 MOST_STARTS = 8             # good lines a laid run may be left along
 DROP_ROOM = 0.24            # m: a tee this near where a fixture's own comes may leave no room for it
 DROP_COST = 1.5             # m: …so another place to leave the run by is worth this much more pipe
+TAKEN_COST = 3.0            # (0.747) m: …and more when that place is taken: there would be no room for the fixture's own, or the pipe would go into another
 CROSSING = 6.0              # m: going through a run at its own height is worth this much more pipe to go round
 FORBIDDEN = 1e6             # the cost of a metre where no run may go
 
@@ -45,6 +46,7 @@ class Laid:
     tees: list = field(default_factory=list)        # [(x, y)] where something already leaves it
     key: object = None                              # whatever the caller tells it by
     drops: list = field(default_factory=list)       # [(x, y)] where a fixture will come onto it: better not left there
+    taken: list = field(default_factory=list)       # (0.747) [((x, y), m)] what is just there, and how near it nothing else has room
 
 
 @dataclass
@@ -190,7 +192,8 @@ def way(storey, goal, laid=(), start=None, start_way=None, goal_way=None, min_ru
         d = d / max(float(np.linalg.norm(d)), 1e-9)
         for p in _starts(run, np.asarray(goal, float), tee_room, storey.lines):
             near = any(math.dist(p, q) < DROP_ROOM for q in run.drops)
-            starts.append((_turn([p], angle)[0], run, d, (DROP_COST if near else 0.0) + sum(
+            full = any(math.dist(p, q) < room for q, room in run.taken)
+            starts.append((_turn([p], angle)[0], run, d, (DROP_COST if near else 0.0) + (TAKEN_COST if full else 0.0) + sum(
                 price for z, price in storey.corners if z.contains(shapely.Point(p)))))
     if not starts:
         return None

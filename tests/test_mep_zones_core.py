@@ -394,7 +394,7 @@ class Blocks(unittest.TestCase):
         from test_mep_water import block
         rnd = random.Random(seed)
         storeys, turn, bays = rnd.choice((2, 3, 4)), rnd.choice((0, 30, 47, 90)), rnd.choice((1, 2, 3))
-        rooms, floors, entry, discharge = block(bays=bays, storeys=storeys, heater=rnd.choice((0, storeys - 1)), degrees=turn)
+        rooms, floors, entry, discharge = block(bays=bays, storeys=storeys, heater=rnd.randrange(storeys), degrees=turn)     # (0.747: a middle one too)
         a, top, tech = math.radians(turn), 3.0 * storeys + 1, []
 
         def add(key, x0, y0, x1, y1, *more):

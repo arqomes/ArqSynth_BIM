@@ -569,7 +569,8 @@ def _place_fixtures(doc, out, wanted, removed, index):
         if use:
             out.joins.append((o.id, use))
         asks = frozenset(p.system for p in node.ports if p.system in SYSTEMS)
-        room.fixtures.append(pl.Fixture(o.id, at, way, frozenset(left), kind, kind in HEATERS, asks))
+        ends = {p.system: (float(p.at[0]), float(p.at[1])) for p in node.ports if p.system in ("cold", "hot")}
+        room.fixtures.append(pl.Fixture(o.id, at, way, frozenset(left), kind, kind in HEATERS, asks, ends))
     for room in out.rooms:
         room.fixtures.sort(key=lambda f: f.id)
 
@@ -965,12 +966,22 @@ class _Maker:
 
     def water(self):
         """The runs of water — but those that are there already —, each joined to the one it leaves."""
-        for index, run in enumerate(self.found.layout.runs):
+        runs = self.found.layout.runs
+        forks = {run.start[1] for run in runs if run.start[0] == "fork"}
+        for index, run in enumerate(runs):
             if run.kind in ("collector", "link"):
                 continue
             made = index not in self.groups
             first = self.run(index, run) if made else self.first(index)
-            if run.start[0] == "join" and self.is_open(first, 0):
+            if run.kind == "riser" and run.start[0] == "join" and run.start[1] in forks:
+                pass                                    # (0.747: it waits for the one that goes down from there)
+            elif run.start[0] == "fork":
+                up = next(k for k, r in enumerate(runs) if r.kind == "riser" and r.start == ("join", run.start[1]))
+                if (self.is_open(first, 0) or self.is_open(self.first(up), 0)) \
+                        and not self.fork(self.last(run.start[1]), self.first(up), first, run.system):
+                    self.join_ends(self.last(run.start[1]), self.first(up), run.system)
+                    self.loose.append(index)
+            elif run.start[0] == "join" and self.is_open(first, 0):
                 self.join_ends(self.last(run.start[1]), first, run.system)
             elif run.start[0] == "tee" and self.is_open(first, 0) \
                     and not self.tee(self.groups[run.start[1]], run.points[0], first, run.system):
@@ -982,6 +993,11 @@ class _Maker:
             if made and run.start[0] == "open" and run.kind in ("entry", "feed"):   # (the water comes in here: water_calc.ENTRY)
                 from .water_calc import ENTRY
                 self.ifc._set_params(self.ifc.by_guid(first), {ENTRY: "start"})
+
+    def fork(self, main, up, down, system):
+        """(0.747) The pipe that goes up and the one that goes down from the end of `main` joined to it, with a tee. Whether they were."""
+        made = self.ifc.fork(main, up, down, self.language)
+        return made is not None
 
     def port(self, pipe, end, at_end):
         """A pipe joined to the connection ("port", id, name) of a tank or a pump."""

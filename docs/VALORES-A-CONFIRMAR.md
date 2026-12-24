@@ -651,6 +651,7 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Saída dos esgotos | para fora da parede (com lote desenhado, §25) | 1 m |
 | Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
 | Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |
+| De onde um tubo sai (0.747) | afastado da ligação de uma louça da mesma água; da descida da água quente; quanto custa não se afastar | 13 cm; 5 cm; 3 m |
 
 ## 22. AutoMEP — pré-dimensionamento (`arqbim/model/water_calc.py`, `arqbim/core/mep/context.py`)
 
@@ -965,7 +966,8 @@ São valores correntes de projecto ou escolhas do programa, sem norma por trás.
 | Prumada na courette | distância às louças · o que os ramais podem custar a mais | 6 · 8 m | programa |
 | Água na courette | distância dos tubos à dos esgotos · a outra | 6 · 3 m | programa |
 | Prumada na courette e a água da parede | distância entre eixos | 10 cm | programa |
-| Lugar do tubo de água na courette | em cima do tubo de outro compartimento ou de um ramal · se o tubo tiver de voltar para trás | 3 · 1 m | programa |
+| Lugar do tubo de água na courette | ao lado do tubo de outro compartimento ou de um ramal · a tocar-lhe · se o tubo tiver de voltar para trás | 3 a 6 · mais 12 · 1 m | programa |
+| Conta como tocar (0.747) | eixo de um tubo de água · de um ramal · de um ramal de sanita | 4 · 5 · 8 cm | programa |
 | Courettes propostas | lugares ensaiados · louças de dois pisos são as mesmas até | 12 · 60 cm | programa |
 | Tubo de queda ao lado de uma courette | é avisado até | 3 m | programa |
 | Eixo do tubo à face da courette | esgoto · água | 8 · 5 cm | corrente |

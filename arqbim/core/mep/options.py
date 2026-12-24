@@ -99,7 +99,7 @@ def _along(points, p):
 
 def _farthest_hot(plan, rooms):
     """m of pipe from what heats the water to the end of the farthest room's own."""
-    by_id, far, starts = {r.id: r for r in rooms}, 0.0, {}
+    by_id, far, starts = {r.id: r for r in rooms}, 0.0, {}      # starts: {run: (how far it is where the water comes into it, where that is along it)}
     for k, run in enumerate(plan.runs):             # (what a run leaves is laid before it)
         if run.system != "hot":
             continue
@@ -108,16 +108,16 @@ def _farthest_hot(plan, rooms):
             z = run.points[0][2]
             source = next((_along(run.points, (*f.at, z)) for i in run.rooms if i in by_id for f in by_id[i].fixtures if f.heats),
                           0.0)
-            starts[k] = (0.0, source)
+            starts[k] = (0.0, source or 0.0)
             far = max(far, source, length - source)
             continue
         before = starts.get(run.start[1])
         if before is None:
-            starts[k] = (0.0, None)
+            starts[k] = (0.0, 0.0)
             continue
         at = _along(plan.runs[run.start[1]].points, run.points[0])
-        gone = abs(at - before[1]) if before[1] is not None else before[0] + at
-        starts[k] = (gone, None)
+        gone = before[0] + abs(at - before[1])
+        starts[k] = (gone, 0.0)
         if run.rooms:
             far = max(far, gone + length)
     return far

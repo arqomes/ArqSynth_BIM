@@ -168,9 +168,9 @@ class Patch(Mender, mw._Maker):
         for fitting in dict.fromkeys(ifc.fittings_of(sorted(gone)) + list(unended)):
             sides = {name: side for name, side in self.sides(fitting).items() if side[0] not in gone}
             ifc.remove([fitting])
-            if "1" in sides and "2" in sides:
+            if "1" in sides and "2" in sides and (sides["1"][1] or sides["2"][1]):
                 self.heal(sides["1"][0], sides["2"][0])
-            else:
+            else:                                       # (0.747: two that both start there, one up and one down, are not one pipe)
                 for guid, at_end in sides.values():
                     self.stretch(guid, **{"end" if at_end else "start": self.place(guid, at_end)})
         ifc.remove(sorted(gone))
@@ -200,10 +200,10 @@ class Patch(Mender, mw._Maker):
         runs = self.found.layout.runs
         for unit in sorted(u for u in self.change.fresh if u[0] == "run"):
             start = runs[unit[1]].start
-            if start[0] not in ("join", "tee") or start[1] not in self.groups or isinstance(start[1], tuple) \
+            if start[0] not in ("join", "tee", "fork") or start[1] not in self.groups or isinstance(start[1], tuple) \
                     or runs[start[1]].kind != "main":
                 continue
-            if start[0] == "join" or self.on(self.groups[start[1]], runs[unit[1]].points[0]) is None:
+            if start[0] != "tee" or self.on(self.groups[start[1]], runs[unit[1]].points[0]) is None:
                 self.whole_again(start[1])
 
     def whole_again(self, index):
@@ -255,6 +255,24 @@ class Patch(Mender, mw._Maker):
             raise NoRoom("tee")
         self.touch(main)
         self.touch(branch)
+        return True
+
+    def fork(self, main, up, down, system):
+        if main is None or up is None or down is None:
+            raise NoRoom("fork")
+        ifc = self.ifc
+        if not self.is_open(main, 1):                   # (one of the two was there: it left by a bend, or went on in line)
+            joint = ifc.owner_of(ifc.connected(ifc.ports(main)[1]))
+            sides = self.sides(joint.GlobalId) if joint.is_a("IfcPipeFitting") else {}
+            if len(sides) != 2 or {guid for guid, _end in sides.values()} not in ({main, up}, {main, down}):
+                raise NoRoom("fork")
+            ifc.remove([joint.GlobalId])
+            for guid, at_end in sides.values():
+                self.stretch(guid, **{"end" if at_end else "start": self.place(guid, at_end)})
+        if not super().fork(main, up, down, system):
+            raise NoRoom("fork")
+        for guid in (main, up, down):
+            self.touch(guid)
         return True
 
     def join(self, guid, groups, systems, place=None):

@@ -328,9 +328,10 @@ if dialog is not None:
     shot("8_alternativas", dialog)
     dialog.reject()
 
-print("\n{} / {}".format(sum(results), len(results)))
+print("\n{} / {}".format(sum(results), len(results)), flush=True)
 doc.modified = False
-win.close()
-sys.stdout.flush()
+QtCore.QTimer.singleShot(0, win.close)                  # (out by the way the program goes: cut short, Windows calls it a crash)
+QtCore.QTimer.singleShot(3000, app.quit)
+app.exec()
 shutil.rmtree(HOME, ignore_errors=True)
-os._exit(0 if all(results) else 1)
+sys.exit(0 if all(results) else 1)

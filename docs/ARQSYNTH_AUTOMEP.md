@@ -228,6 +228,17 @@ com duas curvas, cada uma com metade do ângulo (45° + 45°), e um troço direi
 **Água.** Um tubo ao longo da parede das louças de cada compartimento; as subidas ficam na ponta desse tubo mais afastada
 da prumada de esgoto. A água quente parte do aparelho mais próximo que a produz.
 
+**Água produzida ou recebida num piso do meio** (0.747). Quando o termoacumulador, ou a entrada da água, fica num piso com compartimentos a servir por cima e por baixo, a rede sobe e desce **no mesmo
+sítio**: um só tubo vertical na ponta do tubo daquele piso, com um tê onde os dois se encontram (`ifc/services.fork`). O tubo do piso entra pelo lado do tê; a água sai para cima e para baixo.
+
+- Antes havia dois tubos verticais, um em cada ponta do mesmo tubo, e o tubo principal tinha de dar a volta para chegar às duas: era aí que se cruzava consigo próprio.
+- Se a água entra no edifício mesmo junto de uma coluna que sobe, a entrada continua por aí acima, e o que desce parte da outra ponta.
+- Se não houver espaço para o tê, o tubo que sobe leva uma curva e o que desce fica por ligar, e é dito.
+- Ao atualizar, o tê aparece e desaparece com os compartimentos: tirar as louças de um piso deixa uma curva, ou o tubo a direito, e os outros tubos ficam os mesmos.
+
+**De onde um tubo pode sair** (0.747). Um tubo principal não sai do tubo de um compartimento em cima da ligação de uma louça, nem onde a água quente dessa louça desce: 13 cm de uma ligação da mesma água, 5 cm
+da descida da água quente. Um lugar desses conta como mais 3 m de tubo: havendo outro, o tubo sai desse.
+
 **Entrada e saída.** O arquitecto diz o lado; o programa propõe o ponto nesse lado mais perto do que vai servir, junto a
 um canto e nunca numa porta ou janela, e diz que é uma proposta a confirmar com a entidade gestora.
 
@@ -1269,10 +1280,13 @@ Um reservatório, uma bomba ou um armário de gás não ficam numa zona proibida
 os ramais não ficarem muito mais compridos (8 m de custo). As louças do piso mais baixo só usam a courette quando já lá desce uma prumada e ela está a 60 cm do compartimento, ou quando o compartimento por
 cima deles vai para lá. A água sobe na courette por onde descem os esgotos dos mesmos compartimentos, até 6 m, ou noutra até 3 m. O gás só sobe numa courette que o nomeie. Um ambiente chamado «Courette», «Ducto», «Shaft» ou «Prumada» conta como courette, e os que estão uns sobre os outros contam como uma só.
 
-Em cada courette há um só tubo vertical de água fria, e um só de água quente, para todos os compartimentos que serve (um para cima e outro para baixo, se o termoacumulador estiver num piso do meio). O lugar é
+Em cada courette há um só tubo vertical de água fria, e um só de água quente, para todos os compartimentos que serve, também quando sobe e desce a partir de um piso do meio (0.747, §7-A). O lugar é
 escolhido entre todos os da courette, de 2,5 em 2,5 cm: conta o que o tubo atravessa, se o tubo de cada compartimento segue a direito a partir dele, se fica em cima do tubo de outro compartimento e se fica no
 caminho de um ramal dos esgotos. A prumada dos esgotos afasta-se 10 cm da água que corre pela parede, ou o mais que a courette deixar.
 Quando a coluna de água fica no prolongamento do tubo de um compartimento, sobe da ponta desse tubo.
+
+O preço de cada lugar (0.747) tem dois degraus: passar mesmo ao lado de um tubo custa entre 3 e 6 m, tanto mais quanto mais perto; tocar-lhe custa outros 12 m. Conta como tocar menos de 4 cm ao eixo do tubo de
+outro compartimento, 5 cm ao de um ramal de lavatório, duche ou cozinha, e 8 cm ao de uma sanita. De dois lugares iguais fica o do lado de onde a água vem, para o tubo que lá chega não passar em frente dos outros.
 
 **Propor courettes** (`doc.mep.zones.propose`). Junta as louças que estão umas sobre as outras (as mesmas prumadas da §7-A). Para cada grupo:
 
@@ -1318,11 +1332,10 @@ equipamentos, as galerias e os espaços de manutenção daquela rede saem a trac
 
 **Ensaiado.** Blocos ao acaso, de um a três módulos e de dois a quatro pisos, direitos e rodados, com courettes e zonas: 240 prédios com o termoacumulador no piso mais baixo ou no mais alto, sem tubos da mesma
 rede a cruzarem-se, sem água em cima de uma prumada e sem compartimentos por servir (18 deles ficam em `tests/test_mep_zones_core.py`).
+Com o termoacumulador em qualquer piso (0.747): 425 prédios, com e sem courettes, sem nenhum cruzamento nem compartimento por servir; 263 com a água a entrar em qualquer piso, igual (`tests/test_mep_middle.py`).
 
 **Por fazer deste ponto.** Electricidade, telecomunicações, climatização e energia solar são verificadas, mas o traçado delas não segue as zonas. As caleiras e os tubos de queda da chuva também não. As
-paredes da courette, a porta de visita e as aberturas nas lajes não são desenhadas. As zonas corta-fogo são só as que o arquitecto desenhar. Com o termoacumulador num piso do meio de um
-edifício de três ou mais pisos, os tubos de água quente desse piso podem cruzar-se, com ou sem zonas (cerca de um em cada seis prédios ensaiados), e com
-courettes um compartimento pode ficar sem água quente, o que é dito. O cruzamento vem de antes desta versão.
+paredes da courette, a porta de visita e as aberturas nas lajes não são desenhadas. As zonas corta-fogo são só as que o arquitecto desenhar.
 
 ## 8. Automações do grupo
 
@@ -1395,6 +1408,7 @@ courettes um compartimento pode ficar sem água quente, o que é dito. O cruzame
 | 14 | 0.743 (feito) | Aproveitamento da água da chuva para rega e lavagem: reservatório enterrado, torneiras e rede não potável (§7-R) | §14, §24 |
 | 15 | 0.744 (feito) | Medições e orçamento das redes, com os preços do arquitecto; custo das alternativas (§7-S) | §43, §44, §46, §50 |
 | 16 | 0.746 (feito) | Zonas técnicas: por onde as redes podem, devem ou não podem passar; courettes propostas e verificação (§7-T) | §4, §11, §13, §41, §42, §57 |
+| — | 0.747 (feito) | Água quente a partir de um piso do meio: um só tubo vertical para cima e para baixo, sem cruzamentos (§7-A) | §15, §18 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1412,13 +1426,14 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.746)
+## 10. Limitações conhecidas (0.747)
 
 - **Zonas técnicas:** guiam as águas, os esgotos, o gás, os colectores pluviais e a rega. A electricidade, as telecomunicações, a climatização e a energia solar só são verificadas contra elas. A courette
   proposta é um lugar reservado: as paredes, a porta de visita, as aberturas nas lajes e a resistência ao fogo ficam por fazer e são ditas. O programa não verifica a ventilação da courette, o peso dos tubos nem
   se alguém lhes chega para os reparar. As caleiras e os tubos de queda da chuva não seguem as zonas.
-- **Termoacumulador num piso do meio** (compartimentos com água quente por cima e por baixo dele): os tubos de água quente desse piso podem cruzar-se, e
-  com courettes um compartimento pode ficar sem água quente (é dito). Convém ver esse piso em planta e acertar os tubos à mão.
+- **Água que chega por baixo, dentro de uma courette, a um piso do meio:** se a entrada ficar exactamente no lugar do tubo que sobe e desce, não cabe o tê; o tubo que desce fica por ligar, e é dito. Não
+  aconteceu em nenhum dos prédios ensaiados.
+- **De um compartimento para o do lado,** o tubo de água sai por um tê, encosta 11 cm à parede e volta ao alinhamento, mesmo quando podia seguir a direito da ponta: três curvas a mais. É assim desde a 0.723.
 - **Orçamento das redes:** as estimativas usam distâncias e larguras correntes, por confirmar. Os condutores contam 3 por circuito, sem os retornos dos interruptores. As passagens e os roços só contam onde o
   tubo está mesmo desenhado dentro da parede. A vala conta à profundidade média de cada tubo, com paredes a direito. Não há preços de fornecedores nem actualização de preços no tempo. Numa folha que já existe, uma tabela que não
   caiba passa do papel: muda-se o papel em «Editar tipo…».
@@ -1493,8 +1508,6 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 - Um tubo que fica e passa a curvar para um tubo novo mais grosso toma a medida deste até ao cálculo seguinte.
 - Atualizar demora cerca de 1 a 2 s numa moradia e 11 s num prédio de 9 habitações (gerar tudo de novo, mais do dobro). Só
   verificar que está tudo em dia, 1 s e 8 s.
-- Num prédio, a água quente e a fria podem cruzar-se num ponto junto ao termoacumulador. Acontece também ao gerar de novo, e
-  «Verificar incompatibilidades» diz onde (medido em 9 habitações: 1 ponto).
 - A electricidade feita na 0.725 ou na 0.726 não guardou as opções com que foi pedida: é dito, e basta gerá-la outra vez.
 - **Alternativas:** só para águas e esgotos. O perfil Sustentabilidade do pedido não aparece: depende de pluviais, reutilização e
   solar (passos 8 e 11). Válvulas de seccionamento, colectores por ambiente e ductos visitáveis, que o pedido associa à manutenção,
@@ -1722,3 +1735,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A236 | Electricidade, telecomunicações, climatização e energia solar são só verificadas contra as zonas | O traçado delas é outro passo |
 | A237 | Em cada courette há um só tubo vertical de cada rede de água, para todos os compartimentos que serve | Vários ao lado uns dos outros enchiam-na e os tubos cruzavam-se |
 | A238 | A courette proposta é ensaiada com o traçado dos esgotos: fica a que serve mais compartimentos do grupo | Pedido §13: ductos partilhados, menos ramificações |
+| A239 | Num piso do meio, a água sobe e desce no mesmo sítio, com um tê; o tubo desse piso entra pelo lado do tê | Uma só coluna: menos tubo, menos furos nas lajes e nada a cruzar-se |
+| A240 | Um tubo principal afasta-se 13 cm das ligações das louças da mesma água e 5 cm da descida da água quente, se houver outro lugar | Medida de dois tês seguidos em Ø25; por confirmar |
+| A241 | Numa courette, tocar no tubo de outro compartimento ou num ramal custa muito mais do que passar ao lado | O duche rodado mostrou a água quente em cima do ramal |
+| A242 | De dois lugares iguais na courette, fica o do lado de onde a água vem | O tubo que lá chega deixa os outros livres |

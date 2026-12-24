@@ -620,7 +620,55 @@ class ServicesMixin:
             m[:3, 3] += out * stub
             self._place(eb, m)
             self._set_length(branch, branch_length - stub)
-        # the tee: its frame the main's at that point; a piece of the main, a stub of the branch
+        tee, (p1, p2, p3) = self._new_tee(main, branch, at, dm, out, half, stub, lang, ("SINK", "SOURCE", "SINK" if into else "SOURCE"), sine)
+        self._connect(self.ports(main)[1], p1)
+        self._connect(p2, self.ports(rest.GlobalId)[0])
+        ports_b = self.ports(branch)
+        if len(ports_b) == 2 and into:
+            self._connect(ports_b[1], p3)
+        elif len(ports_b) == 2:
+            self._connect(p3, ports_b[0])
+        system = self.system_of(main)                               # (0.141) the main's piece and its tee: its
+        if system is not None:                                      # system (the branch keeps its own)
+            self.set_system([rest.GlobalId, tee.GlobalId], system, lang)
+        self._last_rest = rest.GlobalId                             # (0.148: what it split off the main)
+        return tee.GlobalId
+
+    def fork(self, main, one, other, lang="pt"):
+        """(0.747) `main` ends where two others start, in one line, one each way: a tee there — its piece between the two, its stub along
+        `main` —, the three made shorter to meet it, all connected. Returns the tee's GlobalId, or None (no room; not in line)."""
+        kind = self.kind_of(main)
+        if kind not in FITTING or self.kind_of(one) != kind or self.kind_of(other) != kind:
+            return None
+        (sm, at, _z), (_a, up, _z1), (_b, down, _z2) = (self.segment_params(g) for g in (main, one, other))
+        way, back, out = _unit(up - at), _unit(down - at), _unit(sm - at)
+        sine = float(np.linalg.norm(np.cross(out, way)))
+        if float(np.dot(way, back)) > -math.cos(math.radians(IN_LINE_DEG)) or sine < math.sin(math.radians(MIN_BRANCH_DEG)):
+            return None
+        wide = max((one, other), key=lambda g: max(self._size(self.by_guid(g))))
+        half = max(self._size(self.by_guid(main))) / 2 / sine + COLLAR
+        stub = max(self._size(self.by_guid(wide))) / 2 / sine + COLLAR
+        length = float(np.linalg.norm(at - sm))
+        if length - stub < MIN_PIECE or min(float(np.linalg.norm(up - at)), float(np.linalg.norm(down - at))) - half < MIN_PIECE:
+            return None
+        self._set_length(main, length - stub)
+        self._lie(one, at + way * half, up)
+        self._lie(other, at + back * half, down)
+        tee, ports = self._new_tee(wide, main, at, way, out, half, stub, lang, ("SOURCE", "SOURCE", "SINK"), sine)
+        for port, mine in zip(ports, (self.ports(other)[0], self.ports(one)[0], self.ports(main)[1])):
+            self._connect(*((mine, port) if port == ports[2] else (port, mine)))
+        system = self.system_of(main)
+        if system is not None:
+            self.set_system([tee.GlobalId], system, lang)
+        if self.storey_of(tee.GlobalId) != self.storey_of(main):    # (the two go on in other storeys)
+            self.move_to_storey(tee.GlobalId, self.storey_of(main))
+        return tee.GlobalId
+
+    def _new_tee(self, main, branch, at, dm, out, half, stub, lang, flows, sine):
+        """A tee's piece at `at`: `half` either way of it along dm, of the section of `main`, a stub `stub` long along `out`, of that of
+        `branch`. flows: its three ports' (before it along dm, after it, the stub's). (it, its three ports)"""
+        em, eb, kind = self.by_guid(main), self.by_guid(branch), self.kind_of(main)
+        # its frame the main's at that point; a piece of the main, a stub of the branch
         f, u = self.file, 1.0 / self.unit_scale
         x = self._across(main)
         frame = self._port_frame(at, dm, x)
@@ -638,23 +686,10 @@ class ServicesMixin:
         w, h = self._size(em)
         area = math.pi * w * w / 4 if self._profile(em).is_a("IfcCircleProfileDef") else w * h
         word = _WYE_NAME if sine < math.sin(math.radians(WYE_DEG)) else _TEE_NAME
-        tee, (p1, p2, p3) = self._new_fitting(
+        return self._new_fitting(
             main, kind, lang, "JUNCTION", word, [piece, arm], "SweptSolid", frame,
-            [(at - dm * half, dm, "SINK"), (at + dm * half, dm, "SOURCE"),
-             (at + out * stub, out, "SINK" if into else "SOURCE")],
+            [(at - dm * half, dm, flows[0]), (at + dm * half, dm, flows[1]), (at + out * stub, out, flows[2])],
             {"Length": 2 * half * u, "GrossCrossSectionArea": area})          # (areas: m², as the bends')
-        self._connect(self.ports(main)[1], p1)
-        self._connect(p2, self.ports(rest.GlobalId)[0])
-        ports_b = self.ports(branch)
-        if len(ports_b) == 2 and into:
-            self._connect(ports_b[1], p3)
-        elif len(ports_b) == 2:
-            self._connect(p3, ports_b[0])
-        system = self.system_of(main)                               # (0.141) the main's piece and its tee: its
-        if system is not None:                                      # system (the branch keeps its own)
-            self.set_system([rest.GlobalId, tee.GlobalId], system, lang)
-        self._last_rest = rest.GlobalId                             # (0.148: what it split off the main)
-        return tee.GlobalId
 
     def add_reducer(self, first, second, lang="pt"):
         """(0.137) `second` goes on in line from `first` but is another size: a reducer between them — a cone for

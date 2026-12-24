@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.747.0 — 2026-12-24
+
+- **Corrigido: tubos de água quente que se cruzavam.** Num edifício de três ou mais pisos com o termoacumulador num piso do meio, os tubos de água quente desse piso cruzavam-se com pequenas voltas, e com
+  courettes um compartimento podia ficar sem água quente. Agora a água sobe e desce no mesmo sítio: um só tubo vertical, com um tê onde o tubo do piso lá chega.
+- **O mesmo com a entrada da água** num piso do meio, por exemplo num edifício em encosta. Antes, vários compartimentos podiam ficar sem ligação.
+- **Corrigido: água quente em cima do ramal do duche.** Dentro de uma courette, a coluna de água quente podia ficar no caminho do esgoto do duche. Agora escolhe outro lugar, do lado de onde a água vem.
+- **Corrigido: tubo de água fria encostado à descida da água quente** de um lava-loiça ou de um lavatório. O tubo que segue para a habitação ao lado sai agora mais afastado.
+- **Atualizar** continua a mexer só no que mudou: tirar ou voltar a pôr as louças de um piso troca o tê por uma curva, ou o contrário, e os outros tubos ficam os mesmos.
+- **Projetos já feitos** não mudam sozinhos: as redes ficam como estão até as gerar outra vez.
+
 ## 0.746.0 — 2026-12-24
 
 - **Zonas técnicas.** Painel novo, aberto pelo botão «Zonas técnicas» do Centro MEP ou pela aba Automação. Diz-se ao programa por onde as redes podem, devem ou não podem passar.
