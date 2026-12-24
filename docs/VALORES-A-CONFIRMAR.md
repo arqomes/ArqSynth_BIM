@@ -998,3 +998,14 @@ São valores correntes de projecto ou escolhas do programa, sem norma por trás.
 | Troço mais curto entre duas peças | mínimo | 2 cm | programa |
 | Um tubo inclinado movido na horizontal | pode subir ou descer | 10 % do movimento | programa |
 | Desvio mais pequeno | água Ø25 · esgoto Ø50 · esgoto Ø100 | 4,5 · 11 · 16 cm | da medida das curvas |
+
+## 39. AutoMEP — mover uma louça com os tubos (`arqbim/model/fixture_follow.py`, `arqbim/ifc/branches.py`)
+
+| O quê | Quando | Valor | De onde |
+|---|---|---|---|
+| Queda de um esgoto refeito no mesmo ponto | mínima | 1 % | a dos desvios (§38) |
+| Água de nível à altura das torneiras | avisa acima de | 1,0 m | programa |
+| «À altura das torneiras» | acima e abaixo da ligação | 40 cm | programa |
+| Louças movidas de uma vez | levam os tubos até | 20 | programa |
+| Descida de água ao lado da torneira | mais perto do que isto não há espaço para a curva | 8 cm | da medida das curvas |
+| Entrada de água, ao actualizar | fica no mesmo sítio, ou até | 30 cm dele | programa |

@@ -14,13 +14,13 @@ import numpy as np
 
 from ..core import pipe_moves as pm
 from . import catalog
+from .branches import LEAST_FALL as FALL                # (the least fall of a drain's jog, or of one that turned)
 from .pieces import ALONG, PIPE
 from ..core import classify
 from .services import COLLAR, FITTING, GENTLE_DEG, IN_LINE_DEG, LEAST_STRAIGHT, SHORT, TIGHT, elbow_takes
 
 MARGIN = 0.005                      # m: over the least an elbow needs
 SLANT = 0.9998                      # (cosine of about 1°) a pipe further than this from the way of the outlet it is on came to it at a slant
-FALL = 0.01                         # the least fall of a drain's jog: TO CONFIRM (the same 1 % the networks are laid by)
 APART = 1e-3                        # m: two joined ends further than this are apart
 
 

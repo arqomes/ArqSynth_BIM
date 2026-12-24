@@ -526,7 +526,9 @@ class Watched(unittest.TestCase):
     """(0.728) A fixture moved away from its pipes said at once, with the button that puts it right (ui/mep_watch.py)."""
 
     def test_told_once_and_again_after_it_was_put_right(self):
-        from arqbim.model import bim
+        from unittest import mock
+
+        from arqbim.model import bim, fixture_follow
         from arqbim.ui import mep_watch
         from test_mep_water import SIDES, house, run
         i18n.set_language("pt")
@@ -541,7 +543,8 @@ class Watched(unittest.TestCase):
         def move(dx):
             m = np.eye(4)
             m[0, 3] = dx
-            bim.transform_objects(window.doc, [wc], m, "Mover")
+            with mock.patch.object(fixture_follow, "follow", return_value=None):        # (0.752: its pipes stay, as if it were another program's)
+                bim.transform_objects(window.doc, [wc], m, "Mover")
             watch.look()
         move(0.2)
         self.assertEqual(len(told), 1)
@@ -554,6 +557,41 @@ class Watched(unittest.TestCase):
         self.assertEqual(len(told), 1)
         move(-0.2)
         self.assertEqual(len(told), 2)
+        watch.timer.stop()
+        window.deleteLater()
+
+    def test_what_followed_says_nothing_what_did_not_says_why(self):
+        """(0.752) Its pipes go after it: nothing to say. In a locked network they stay: told, with the reason, each time it is moved."""
+        from arqbim.core.transform import translation
+        from arqbim.model import bim, commands
+        from arqbim.ui import mep_watch
+        from test_mep_crossings import SIDES, house
+        i18n.set_language("pt")
+        window = QtWidgets.QMainWindow()
+        window.doc, told = house([[(4.4, "wc"), (5.4, "basin"), (7.4, "kitchen_sink"), (8.2, "water_heater")]]), []
+        doc = window.doc
+        window.message = lambda text, warning=False, action=None: told.append((text, warning, action))
+        self.assertTrue(commands.run(doc, "doc.mep.water.generate", SIDES).ok)
+        watch = mep_watch.Watch(window)
+        basin = next(e.GlobalId for e in doc.ifc.file.by_type("IfcSanitaryTerminal") if e.Name.startswith("Lavat"))
+
+        def move(*d):
+            bim.transform_objects(doc, [basin], translation(d), "Mover")
+            watch.look()
+        move(0.1, 0, 0)
+        self.assertEqual((told, doc.fixtures_followed), ([], None))
+        move(0, 0.2, 0)                                 # (joined, the short way across: said, with the button)
+        self.assertEqual(len(told), 1)
+        self.assertIn("acompanharam " + doc.get(basin).name + ", mas", told[0][0])
+        self.assertEqual((told[0][1], told[0][2].text()), (True, "Atualizar instalações"))
+        doc.undo()
+        watch.look()
+        self.assertEqual(len(told), 1)                  # (undone: nothing to say)
+        self.assertTrue(commands.run(doc, "doc.mep.water.lock", {"elements": [e.GlobalId for e in doc.ifc.file.by_type("IfcPipeSegment")], "locked": True}).ok)
+        for k in (2, 3):
+            move(0.1, 0, 0)
+            self.assertEqual(len(told), k)
+            self.assertIn("não acompanharam " + doc.get(basin).name + ": a rede está trancada", told[-1][0])
         watch.timer.stop()
         window.deleteLater()
 

@@ -13,6 +13,8 @@ what moved goes with it, the other stays, and it still falls that way as much as
 coming into it on the way, it swings as one, and they follow. So does a pipe that comes to its fixture at a slant.
 
 A short piece between two corners — the step a pipe takes round another — that the move leaves with no length is put the other way round.
+So (0.752) is the last piece of a pipe that comes to a fixture, when it is the fixture that moves: from the corner that stays to where the
+fixture is now.
 
 `solve` asks the network, as it goes, only for what the move reaches:
 
@@ -377,21 +379,23 @@ class _Solver:
         return out, made
 
     def turn_over(self, pipe):
-        """A short piece between two corners, made again where those go — the other way round, if so it is. (True, None); (False, m of a
-        move that would leave them far enough apart, or None)."""
+        """A short piece between two corners, made again where those go — the other way round, if so it is; (0.752) or between a corner and
+        the fixture it goes to, that is what is moved. (True, None); (False, m of a move that would leave them far enough apart, or None)."""
         joints = [self.net.joint(pipe, s) for s in (0, 1)]
-        if pipe in self.moved or pipe in self.over or self.net.falls(pipe) \
-                or any(j is None or j.held is not None or j.move is not None for j in joints):
+        if pipe in self.moved or pipe in self.over or self.net.falls(pipe) or any(j is None for j in joints):
             return False, None
-        pivots = [self.net.pivot(pipe, s) for s in (0, 1)]
+        on = [j.held is not None and j.move is not None and not j.items for j in joints]
+        if all(on) or any(not one and (j.held is not None or j.move is not None) for one, j in zip(on, joints)):
+            return False, None
+        pivots = [np.array(self.net.line(pipe)[s], float) if on[s] else self.net.pivot(pipe, s) for s in (0, 1)]
         if any(p is None for p in pivots):
             return False, None
-        d = self.way(pipe)
-        was, by = float(np.dot(pivots[1] - pivots[0], d)), float(np.dot(self.moved_by(joints[1]) - self.moved_by(joints[0]), d))
+        d, went = self.way(pipe), self.moved_by(joints[1]) - self.moved_by(joints[0])
+        was, by = float(np.dot(pivots[1] - pivots[0], d)), float(np.dot(went, d))
         least = self.net.corners(pipe)
-        if abs(was + by) < least:
+        if (size_of(pivots[1] - pivots[0] + went) if any(on) else abs(was + by)) < least:
             return False, self.travel * (was + least) / -by if by < -EPS else None
-        self.swung[pipe] = None
+        self.swung[pipe] = tuple(pivots) if any(on) else None
         self.over.add(pipe)
         for side in (0, 1):
             self.at.pop((pipe, side), None)

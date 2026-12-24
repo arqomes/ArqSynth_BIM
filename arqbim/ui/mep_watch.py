@@ -1,6 +1,8 @@
 """(0.728) A fixture or an appliance moved away from the pipes it was joined to: said at once, in the balloon over the view,
 with the button that puts it right («Atualizar instalações», docs/ARQSYNTH_AUTOMEP.md §7-E). Only what changed is looked at —
-its own connections —: it costs nothing in a big building."""
+its own connections —: it costs nothing in a big building.
+
+(0.752) Its pipes go after it by themselves (model/fixture_follow.py): what is told is what could not, and why."""
 
 from PySide6 import QtCore, QtGui
 
@@ -52,6 +54,19 @@ class Watch(QtCore.QObject):
         away = mu.left_behind(doc, ids | self._told)
         fresh = [g for g in away if g not in self._told]
         self._told = set(away)
-        if fresh:
-            self.act.setText(t("mep.cmd.update"))
-            self.window.message(t("mep.watch", names=_names(doc, away, 3)), True, self.act)
+        got, doc.fixtures_followed = doc.fixtures_followed, None
+        behind = {g: why for g, why in got.behind.items() if g in away} if got is not None else {}
+        crossed = {g: what for g, what in got.crossed.items() if g in ids and doc.get(g) is not None} if got is not None else {}
+        if behind:                                      # (moved now: told again, as why it is may be another)
+            text = t("mep.watch.why", names=_names(doc, list(behind), 3), why="; ".join(dict.fromkeys(behind.values())))
+            through = [what for g, what in crossed.items() if g in behind]          # (part of its pipes went, through something)
+            if through:
+                text += ". " + t("mep.watch.through", what=", ".join(dict.fromkeys(through)))
+        elif crossed:
+            text = t("mep.watch.cross", names=_names(doc, list(crossed), 3), what=", ".join(dict.fromkeys(crossed.values())))
+        elif fresh:
+            text = t("mep.watch", names=_names(doc, away, 3))
+        else:
+            return
+        self.act.setText(t("mep.cmd.update"))
+        self.window.message(text, True, self.act)

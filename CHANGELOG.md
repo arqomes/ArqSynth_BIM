@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.752.0 — 2026-12-24
+
+- **Mover uma louça leva os tubos dela.** Ao mover ou rodar um lavatório, uma sanita, um lava-loiça ou o termoacumulador, a água e o esgoto acompanham no mesmo momento. Antes ficavam para trás até usar «Atualizar
+  instalações». Um só desfazer repõe a louça e os tubos.
+- **Quando corre bem, não aparece aviso nenhum.** Se os tubos ficarem a atravessar outra peça, ou se algum não puder acompanhar, um aviso diz qual e porquê, com o botão «Atualizar instalações».
+- **O que é seu fica seu:** tubos desenhados ou movidos à mão podem esticar, mas nunca são apagados nem refeitos. Numa rede trancada nenhum tubo se mexe.
+- **A rede continua «em dia»** depois de mover a louça: o Centro MEP não pede uma atualização que não é precisa.
+- **A entrada de água fica no mesmo sítio** quando atualiza as instalações. Antes podia mudar para outro ponto da fachada só porque uma louça se moveu.
+- **Painel «Coordenação»:** «Antes de mudar» diz o que os tubos da louça passariam a atravessar e o que ficaria para trás.
+- **Corrigido:** a descida de água de uma louça afastada da parede podia vir de longe sem necessidade, ou ficar com uma folga de até 5 cm junto à torneira.
+- **O que ainda não faz:** 10 a 20 cm para fora da parede, os tubos ficam muitas vezes a atravessar outros, e é avisado; o botão resolve a maior parte. Mudar uma louça de piso não leva os tubos.
+
 ## 0.751.0 — 2026-12-24
 
 - **Barra de título nova.** O topo da janela passa a ter os botões Novo, Abrir, Gravar, Desfazer, Refazer e Sincronizar, o nome do projeto, o Tema e a Ajuda. Antes estavam na linha dos separadores da fita, que fica agora só para eles. Novo e Abrir não tinham botão no topo.

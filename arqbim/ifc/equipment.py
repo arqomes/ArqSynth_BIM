@@ -10,6 +10,8 @@ import numpy as np
 import ifcopenshell.api as api
 import ifcopenshell.api.system  # noqa: F401
 
+from .sanitary import angle_of
+
 # kind -> (PredefinedType, (length, depth, height) m, its base over the storey by default,
 #          ports: [(name, (x, y, z) from the middle of its base, the way out (x, y, z), "DUCT" | "PIPE", flow,
 #                   (0.196) its SystemType, or none)])
@@ -88,4 +90,4 @@ class EquipmentMixin:
         p = self._params(e)
         m = self._placement_si(e)
         return {"kind": p.get("Equipamento") or "ducted_unit", "base": m[:3, 3].copy(),
-                "angle": float(p.get("Angulo") or 0.0)}
+                "angle": angle_of(float(p.get("Angulo") or 0.0), m)}

@@ -66,6 +66,20 @@ def make(doc, ifc, follow, language, distance):
     return changed
 
 
+def went(ifc, follow):
+    """{a pipe that follows: its axis before} — (0.752) the straight pieces of the elbows that went along too."""
+    from . import mep_water as mw
+    moves = follow.moves
+    out = {g: mw.axis_of(*follow.net.line(g)) for g in dict.fromkeys([*moves.ends, *moves.swung]) if ifc.by_guid(g) is not None}
+    for joint, w in [*moves.joints, *((j, w) for j, w, corner in moves.remade if corner is None)]:
+        for g in joint.items:
+            e = ifc.by_guid(g)
+            if e is not None and e.is_a("IfcPipeSegment") and g not in out:
+                a, b, _z = ifc.segment_params(g)
+                out[g] = mw.axis_of(a - w, b - w)
+    return out
+
+
 def mark(ifc, follow, by_hand):
     """The program's own pipes of water and drainage that only went behind those moved by hand (`by_hand`: GlobalIds) are written so: the
     network is one changed by hand, but a fixture's branch among them is still the program's, to be made again when the fixture moves
@@ -75,14 +89,13 @@ def mark(ifc, follow, by_hand):
     his = set(by_hand)
     for joint in [*(j for j, _w in moves.joints), *(j for j, _w, _c in moves.remade), *(j.joint for j in moves.jogs if j.joint is not None)]:
         if his & set(joint.items):
-            his |= {g for g, _side in joint.arms}
+            his |= {*joint.items, *(g for g, _side in joint.arms)}
     levels, behind = {g: float(z) for g, _n, z in ifc.storeys()}, set()
-    for g in dict.fromkeys([*moves.ends, *moves.swung]):
+    for g, was in went(ifc, follow).items():
         e = ifc.by_guid(g)
-        stamp = mw.stamp_of(ifc, e) if e is not None and ifc.system_of(g) in mw.SYSTEMS else None
+        stamp = mw.stamp_of(ifc, e) if ifc.system_of(g) in mw.SYSTEMS else None
         if stamp is None or g in his:
             continue
-        was = mw.axis_of(*net.line(g))
         if mw._moved(ifc, g, stamp, levels, was) and not mw.followed(ifc, g, stamp, levels, was):
             continue
         behind.add(g)

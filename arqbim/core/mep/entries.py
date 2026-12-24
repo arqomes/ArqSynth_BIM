@@ -39,9 +39,10 @@ def place(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wat
     return next(iter(places(side, angle, footprint, towards, rooms, openings, closed, water, out, lot)), None)
 
 
-def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), water=True, out=OUT_DRAIN, lot=None, into=INSIDE, clear=OUT_WATER):
+def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), water=True, out=OUT_DRAIN, lot=None, into=INSIDE, clear=OUT_WATER,
+           also=()):
     """(0.730) Every such place on that side, the best first. into, clear (0.736): how far from the wall's inner face what comes in rises, and
-    from its outer face it is left."""
+    from its outer face it is left. also (0.752): [(x, y)] tried by these too, whether near to what needs it or not."""
     if footprint is None or footprint.is_empty or not towards:
         return []
     n = outward(side, angle)
@@ -51,7 +52,7 @@ def places(side, angle, footprint, towards, rooms=(), openings=(), closed=(), wa
     far, near = float(off.max()) + 5.0, float(off.min()) - 1.0
     lo, hi = float(along.min()), float(along.max())
     tries = {round(lo + STEP * k, 4) for k in range(int((hi - lo) / STEP) + 1)}
-    tries |= {round(float(np.dot(p, t)), 4) for p in towards if lo < float(np.dot(p, t)) < hi}
+    tries |= {round(float(np.dot(p, t)), 4) for p in (*towards, *also) if lo < float(np.dot(p, t)) < hi}
     good = []
     for s in sorted(tries):
         ray = LineString([t * s + n * far, t * s + n * near])

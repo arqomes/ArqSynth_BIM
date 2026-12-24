@@ -232,15 +232,25 @@ class Relations:
                 yield g, rl.FOLLOWS, True
         # What is connected to it does not move with it — but (0.750) the pipes joined to a pipe do: a fitting goes along, a pipe grows or
         # shrinks (those farther away may shift a little too: what a move would really do is tried, model/impact.py)
-        run = self.ifc.is_run(e.GlobalId)
+        # — and (0.752) so do a fixture's own pipes
+        run, fixture = self.ifc.is_run(e.GlobalId), self._takes_its_pipes(e.GlobalId)
         for rel in getattr(e, "IsNestedBy", None) or ():
             for port in rel.RelatedObjects:
                 other = self.ifc.connected(port) if port.is_a("IfcPort") else None
                 owner = self.ifc.owner_of(other) if other is not None else None
                 if owner is not None:
-                    goes = run and self.ifc.is_run(owner.GlobalId)
+                    goes = run and self.ifc.is_run(owner.GlobalId) or fixture and self._goes_after(port, owner)
                     yield owner.GlobalId, rl.FOLLOWS if goes else rl.REVIEW, goes and self.ifc.kind_of(owner.GlobalId) != "fitting" and not (
                         self.ifc.is_elbow(owner.GlobalId))
+
+    def _takes_its_pipes(self, guid):
+        from .fixture_follow import is_equipment
+        return is_equipment(self.ifc, guid)
+
+    def _goes_after(self, port, pipe):
+        """Whether a pipe goes after the fixture at one of its ends (model/fixture_follow.py)."""
+        from .mep_water import LOCK, SYSTEMS
+        return pipe.is_a("IfcPipeSegment") and self.ifc.port_system(port) in SYSTEMS and not self.ifc._params(pipe).get(LOCK)
 
     def _around(self, guid, e):
         """Those the plan shows round it."""

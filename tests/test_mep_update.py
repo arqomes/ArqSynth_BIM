@@ -5,6 +5,7 @@ import math
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("ARQSYNTH_HOME", tempfile.mkdtemp())
@@ -12,7 +13,7 @@ os.environ.setdefault("ARQSYNTH_HOME", tempfile.mkdtemp())
 import numpy as np
 
 from arqbim import i18n
-from arqbim.model import bim, commands, mep, mep_patch, mep_update as mu, mep_water as mw
+from arqbim.model import bim, commands, fixture_follow, mep, mep_patch, mep_update as mu, mep_water as mw
 from arqbim.model import mep_electric as me
 from arqbim.model.document import IfcCommand
 from test_mep_electric import ready
@@ -31,9 +32,12 @@ def fixture(doc, kind, k=0):
 
 
 def move(doc, ids, dx=0.0, dy=0.0):
+    """(0.752) Moved away from its pipes, that stay: what is tried here is what puts right those that did not go after it
+    (tests/test_fixture_follow.py: those that do)."""
     m = np.eye(4)
     m[:2, 3] = dx, dy
-    bim.transform_objects(doc, ids, m, "Mover")
+    with mock.patch.object(fixture_follow, "follow", return_value=None):
+        bim.transform_objects(doc, ids, m, "Mover")
 
 
 def pipes(doc, system=None):

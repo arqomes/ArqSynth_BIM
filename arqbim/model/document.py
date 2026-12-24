@@ -467,8 +467,9 @@ class IfcCommand(Command):
     sketch volume into a wall)."""
 
     def __init__(self, label, action, remove_sketches=(), add_sketches=(), changed=(), touched=(), plan=True,
-                 keep_phase=False, copies=False):
+                 keep_phase=False, copies=False, rooms=True):
         self.label, self.action = label, action
+        self.rooms = rooms             # (0.752) False: only pipes and their fittings, that bound no room
         self.plan = plan               # (0.267) False: nothing moves in the plan (a height…): rooms ring as they did
         # (0.604) an edit of what is there (split, merge, trim…): what it makes keeps the phase it was made from — the
         # drawing phase is for what is drawn or copied
@@ -570,7 +571,8 @@ class IfcCommand(Command):
                 # what the program knows of the elements it made or changed, in their standard IFC sets (0.266)
                 doc.ifc.fill_ifc_data(list(self.changed) + list(doc.ifc.made or ()))
                 # the rooms of the storeys it changed found again from their walls (0.99)
-                doc.ifc.update_spaces(doc.ifc.touched_storeys(self.changed))
+                if self.rooms:
+                    doc.ifc.update_spaces(doc.ifc.touched_storeys(self.changed))
             except Exception:
                 doc.ifc.discard()   # roll back whatever was half-done
                 raise
@@ -699,6 +701,7 @@ class Document:
         self.relay = None
         # (0.729) while a trial nobody is to see runs (trial(unseen=True)): what it touched — (changed, removed)
         self._unseen = None
+        self.fixtures_followed = None                   # (0.752) the last fixture_follow.Result: ui/mep_watch.py tells it
         self._changed, self._removed = set(), set()
         self._counter = 0
         self._sync_ifc()
@@ -863,7 +866,7 @@ class Document:
         unseen (0.729): the view and the panels are not told of it while it lasts — hundreds of pipes made to be
         measured are not drawn and taken away —; when it ends they are told, once, of what was there and was touched,
         now again as it was. Trials inside it are unseen too."""
-        mark, redo, modified = len(self._undo), list(self._redo), self.modified
+        mark, redo, modified, followed = len(self._undo), list(self._redo), self.modified, self.fixtures_followed
         ifc, undone = self.ifc, list(self.ifc.file.future)
         hides = unseen and self._unseen is None
         if hides:
@@ -874,7 +877,7 @@ class Document:
             try:
                 self.rollback_to(mark)
             finally:
-                self._redo[:] = redo
+                self._redo[:], self.fixtures_followed = redo, followed
                 if self.ifc is ifc:             # (0.745: the file's own list too — «Refazer» did again what was tried, not what
                     ifc.file.future = undone    #  the architect had undone)
                 self.modified = modified
@@ -884,6 +887,23 @@ class Document:
                     touched = changed | removed
                     self._changed |= {g for g in touched if g in self.objects or g in ALL_MARKERS}
                     self._notify(as_before=True)
+
+    @contextlib.contextmanager
+    def told_once(self):
+        """(0.752) The commands executed inside are told to the view and the panels once, when it ends: what one makes and the next takes
+        away is not drawn."""
+        if self._unseen is not None:                    # (inside another that tells at its end)
+            yield
+            return
+        there, self._unseen = set(self.objects), (set(), set())
+        try:
+            yield
+        finally:
+            changed, removed = self._unseen
+            self._unseen = None
+            self._changed |= {g for g in changed | removed if g in self.objects or g in ALL_MARKERS}
+            self._removed |= {g for g in removed if g in there and g not in self.objects}
+            self._notify()
 
     def can_undo(self):
         return bool(self._undo)

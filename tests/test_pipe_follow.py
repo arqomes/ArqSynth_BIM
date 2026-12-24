@@ -3,6 +3,7 @@ two bends of 45°, and a move that cannot be made says why and changes nothing."
 
 import math
 import unittest
+from unittest import mock
 
 import ifcopenshell.util.element as ue
 import numpy as np
@@ -12,7 +13,7 @@ from arqbim.core.mep import pieces
 from arqbim.core.transform import translation
 from arqbim.ifc import catalog
 from arqbim.ifc.edit import EditRefused
-from arqbim.model import bim, commands
+from arqbim.model import bim, commands, fixture_follow
 from arqbim.model import mep_water as mw
 from arqbim.model import relations
 from arqbim.model.document import Document, IfcCommand
@@ -32,6 +33,12 @@ def pipe(doc, a, b, z, key="tubo_25", system="cold", after=None, end_z=None, tee
 
 def move(doc, guids, by):
     return bim.transform_objects(doc, [guids] if isinstance(guids, str) else guids, translation(np.array(by, float)), "Mover")
+
+
+def alone(doc, guids, by):
+    """(0.752) The fixture moved and its pipes left where they were, as when they cannot follow it."""
+    with mock.patch.object(fixture_follow, "follow", return_value=None):
+        return move(doc, guids, by)
 
 
 def line(doc, g):
@@ -360,7 +367,7 @@ class Generated(Checks):
         put = line(doc, stack)
         self.assertIn("by_hand", {s for _m, s in mw.made(doc)})
         wc = next(e.GlobalId for e in ifc.file.by_type("IfcSanitaryTerminal") if e.Name.startswith("Sanita"))
-        move(doc, wc, (-0.1, 0, 0))
+        alone(doc, wc, (-0.1, 0, 0))
         done = commands.run(doc, "doc.mep.update", {})
         self.assertEqual(({m["system"]: m["how"] for m in done.data["moved"]}["sewage"], done.data["failed"]), ("branch", []))
         self.assertEqual(self.told()[0], [])
@@ -368,7 +375,7 @@ class Generated(Checks):
         basin = next(e.GlobalId for e in ifc.file.by_type("IfcSanitaryTerminal") if e.Name.startswith("Lavat"))
         riser = next(g for g in self.pipes("cold", True) if abs(float(line(doc, g)[0][0]) - 5.3) < 0.02)
         move(doc, riser, (-0.1, 0, 0))
-        move(doc, basin, (0.1, 0, 0))
+        alone(doc, basin, (0.1, 0, 0))
         done = commands.run(doc, "doc.mep.update", {})
         self.assertEqual({m["system"]: m["how"] for m in done.data["moved"]}["cold"], "mine")
         np.testing.assert_allclose(line(doc, riser)[:, 0], 5.2, atol=1e-6)

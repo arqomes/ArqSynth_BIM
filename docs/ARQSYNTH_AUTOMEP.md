@@ -428,7 +428,7 @@ O comando `doc.mep.overview` dá a mesma lista por texto.
 ## 7-E. Atualizar só o que mudou (0.728)
 
 `doc.mep.update` («Atualizar instalações», com ensaio). Só olha para o que o programa gerou neste projecto. Nunca corre sozinho: o
-arquitecto manda, pela automação, pelo aviso na vista ou pelo botão do Centro MEP.
+arquitecto manda, pela automação, pelo aviso na vista ou pelo botão do Centro MEP. Desde a 0.752, mover uma louça já leva os tubos dela (§7-V); isto é para o que não pôde acompanhar e para as outras mudanças.
 
 **Como sabe o que mudou.** Volta a fazer o plano com o edifício como está e compara-o com o que lá está, unidade a unidade: uma
 prumada, o tubo de um compartimento, o ramal de uma louça, uma tomada, um circuito. O que é igual fica: o mesmo elemento, o mesmo
@@ -1408,6 +1408,51 @@ movimentos seguidos de 5 a 30 cm em qualquer direcção, de um tubo, de vários 
 Um tubo de água movido 5 cm para o lado acompanha em 82 a 94 % dos casos, e mudar-lhe a cota em todos; um tubo de queda, 85 a 91 %; um esgoto junto às louças, 20 a 50 %, porque as saídas estão a uma altura
 certa. O mesmo ensaio em redes de gás, pluviais, colectores, rega, condutas e tubos eléctricos.
 
+## 7-V. Mover uma louça: os tubos vão com ela (0.752)
+
+Até à 0.751, mover uma louça deixava os tubos para trás até se carregar em «Atualizar instalações». Agora acompanham no mesmo passo, e um só desfazer repõe tudo.
+
+**Como**, para cada ligação da louça (água fria, água quente, esgoto):
+
+1. **O ramal estica.** Os tubos são os mesmos, mais compridos, mais curtos ou deslocados, pelas regras da §7-U. Só se aceita se nada mais sair do sítio: o tubo de onde o ramal vem pode crescer, não pode
+   andar.
+2. **Se não servir, o ramal é feito de novo,** até ao mesmo tubo e com o diâmetro que tinha. Isto só vale para ramais do programa. Um esgoto volta ao ponto do tubo de queda onde entrava, se ainda lá chegar com
+   pelo menos 1 % de queda.
+3. **Primeiro tenta-se sem atravessar nada.** Se o único caminho passar por outra peça, os tubos ficam ligados e o aviso diz qual é. Uma laje não conta.
+
+**O que é dito**, num balão na vista com o botão «Atualizar instalações»:
+
+| O que aconteceu | O que se vê |
+|---|---|
+| Os tubos acompanharam, sem atravessar nada | Nada: não há o que dizer |
+| Acompanharam, mas passam por dentro de outra peça | Quais |
+| A água passou a ir mais de 1 m à altura das torneiras | Quantos metros. É um caminho curto, mas costuma atravessar a frente das outras louças |
+| Um ramal não pôde acompanhar | Porquê: a rede está trancada, um tubo não tem comprimento, o esgoto ficaria a subir… |
+
+**A louça vai sempre para onde foi posta.** O que não acompanha fica como estava, por ligar, e conta como desatualizado no Centro MEP e em «Coordenação».
+
+**O que é do arquitecto.** Um tubo desenhado ou movido à mão pode esticar, mas nunca é apagado nem refeito. Numa rede trancada nenhum tubo se mexe.
+
+**Continua em dia.** Uma louça que levou os seus tubos não pede actualização: a rede é comparada com a louça onde estava quando foi gerada (marca `AutoMEPSeguiu`). Se os tubos atravessam alguma peça, a rede
+fica «por atualizar» até isso se resolver.
+
+**Vale para** louças, termoacumulador e máquinas ligadas a águas e esgotos, com «Mover», «Rodar», «Alinhar», cotas e as ferramentas externas. Até 20 de cada vez; acima disso esperam por «Atualizar instalações».
+**Não vale para** reservatórios, bombas, gás, condutas e linhas de frio, nem para mudar uma louça de piso.
+
+**A entrada de água fica onde está.** «Atualizar instalações» podia refazer a rede com a entrada noutro ponto da fachada, só porque uma louça se moveu. Agora tenta primeiro a entrada que existe (ou até 30 cm
+dela) e só procura outra se essa der cruzamentos ou deixar de servir. Medido em 62 actualizações: a entrada mudava em 18, agora em 2, com o mesmo número de cruzamentos.
+
+**Corrigido no gerador.** Uma descida de água que ficaria a menos de 8 cm da torneira, sem ser por cima dela, vai agora um pouco mais adiante no tubo. Antes, esse tubo era posto de parte (e a água vinha de
+mais longe), ou a descida ficava ligada com uma folga de até 5 cm por desenhar. Em 71 casas ao acaso com louças a várias distâncias da parede, os cruzamentos desceram de 81 para 68 e nenhuma piorou.
+
+**Onde está.** `model/fixture_follow.py`; o esticar em `core/pipe_moves.py` e `model/pipe_follow.py`; o refazer em `model/mep_update.py` (`_Branches`); os avisos em `ui/mep_watch.py`.
+
+**Medido.** Mover uma louça com os seus tubos: cerca de 0,3 s numa casa, até 0,9 s no pior caso. O detector de colisões ficou um terço mais rápido, com as mesmas respostas em 3026 pares ao acaso.
+
+**Ensaiado.** 185 movimentos em 30 casas ao acaso, de um e dois pisos, de 5 a 80 cm, em qualquer direcção ou rodando: em 82 % os tubos acompanharam sem nada a dizer; em 15 % ficaram ligados com aviso; em 3 %
+algum ficou para trás, com a razão. Nenhum cruzamento novo ficou por dizer, e desfazer repôs sempre tudo. Ao longo da parede quase sempre dá; 10 a 20 cm para fora da parede é o mais difícil, porque os tubos verticais
+estão logo à frente dela. Nos casos com aviso, «Atualizar instalações» deixou a rede sem cruzamentos em 21 de 30.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1483,6 +1528,7 @@ certa. O mesmo ensaio em redes de gás, pluviais, colectores, rega, condutas e t
 | — | 0.748 (feito) | Tubos de água a direito de um compartimento para o do lado; a entrada acertada com a linha do primeiro (§7-A) | §15, §18, §45 |
 | — | 0.749 (feito) | Ramais e tubos verticais que não passam uns pelos outros, também com louças diferentes em cada piso (§7-A) | §15, §18, §42, §45 |
 | — | 0.750 (feito) | Mover um tubo à mão: os ligados acompanham, as louças ficam, e diz-se quando não pode ser (§7-U) | «Preservar decisões e alterações manuais», editável |
+| — | 0.752 (feito) | Mover uma louça leva os tubos dela; a entrada de água fica onde está quando se actualiza (§7-V) | §43, editável |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1500,9 +1546,11 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.750)
+## 10. Limitações conhecidas (0.752)
 
-- **Mover um tubo à mão** (0.750, §7-U): rodar um tubo, ou mover só uma louça, continua a não levar os tubos; para a louça há «Atualizar instalações». O programa não procura outro caminho nem impede que o tubo
+- **Mover uma louça** (0.752, §7-V): 10 a 20 cm para fora da parede, os tubos ficam muitas vezes ligados mas a atravessar outros, e é dito. «Atualizar instalações» resolve a maior parte, não todos. O diâmetro não é
+  recalculado sozinho. Mudar a louça de piso não leva os tubos.
+- **Mover um tubo à mão** (0.750, §7-U): rodar um tubo não leva os que lhe estão ligados. O programa não procura outro caminho nem impede que o tubo
   movido passe por outro ou saia da parede: diz-se em «Verificar incompatibilidades». Um esgoto junto a uma louça tem pouca margem, porque a saída dela está a uma altura certa: muitas vezes só anda para um dos
   lados, ou é preciso que ande cerca de 11 cm (Ø50) ou 16 cm (Ø100) para caber o desvio. Não se remove um troço que ficasse sem comprimento; é preciso apagá-lo. O diâmetro não é recalculado sozinho. Nas tomadas em fila, o tubo eléctrico que sai de uma tomada para a seguinte não está preso a ela no
   modelo: movido, afasta-se.
@@ -1839,3 +1887,12 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A260 | Um tubo inclinado movido na horizontal pode subir ou descer até 10 % do movimento | Evita mexer nos vizinhos; são milímetros |
 | A261 | O programa não impede que o tubo movido passe por outro; só o diz quando se verifica | A mão do arquitecto manda; por confirmar se quer aviso na altura |
 | A262 | O ramal que foi atrás de um tubo movido à mão continua a ser do programa, e «Atualizar instalações» pode refazê-lo | Só conta como do arquitecto o que ele próprio moveu; por confirmar |
+| A263 | Mover uma louça leva logo os tubos dela, sem perguntar; um só desfazer repõe tudo | Proposto ao dono e aceite («Avançar», 2026-12-24) |
+| A264 | Quando os tubos não podem acompanhar, a louça vai na mesma e diz-se porquê | A alternativa seria recusar o movimento, e a posição da louça é do arquitecto |
+| A265 | Quando o único caminho atravessa outra peça, os tubos ficam ligados e o cruzamento é dito | Ligado e avisado é melhor do que desligado; por confirmar |
+| A266 | O ramal refeito mantém o diâmetro que tinha | «Pré-dimensionar redes» volta a calcular |
+| A267 | Um esgoto refeito no mesmo ponto do tubo de queda pode ter menos de 2 % de queda, nunca menos de 1 % | O mesmo mínimo da §7-U; por confirmar com o técnico |
+| A268 | A água que passa a ir mais de 1 m de nível, a menos de 40 cm da altura das torneiras, é dita | Valores do programa; por confirmar |
+| A269 | Mais de 20 louças movidas de uma vez esperam por «Atualizar instalações» | Evita uma espera longa ao mover um piso inteiro |
+| A270 | Atravessar uma laje não é dito como cruzamento ao mover a louça | Os ramais atravessam-na sempre; «Verificar incompatibilidades» continua a contá-la |
+| A271 | Ao actualizar, a água continua a entrar pelo mesmo sítio, ou até 30 cm dele, enquanto não der cruzamentos | A ligação à rua não deve mudar por causa de uma louça; por confirmar |

@@ -91,7 +91,7 @@ def chain(ifc, port):
         if owner is None or owner.GlobalId in seen or not (owner.is_a("IfcPipeSegment") or owner.is_a("IfcPipeFitting")):
             return None
         seen.add(owner.GlobalId)
-        on = [p for p in ifc.ports(owner.GlobalId) if p != other and ifc.connected(p) is not None]
+        on = [p for p in ifc.ports_of(owner) if p != other and ifc.connected(p) is not None]
         if len(on) > 1:
             return out, owner.GlobalId
         out.append(owner.GlobalId)
@@ -230,13 +230,30 @@ class Unfit(Exception):
         self.guid = guid
 
 
-class _Branches(mp.Mender):
+def net_of(ifc, pipe):
+    """The pipes of the network a pipe is in: up to the fixtures and the equipment, not through them."""
+    seen, todo, out = {pipe}, [pipe], {pipe}
+    while todo:
+        for port in ifc.ports_of(ifc.by_guid(todo.pop())):
+            other = ifc.connected(port)
+            owner = ifc.owner_of(other) if other is not None else None
+            if owner is None or owner.GlobalId in seen or not (owner.is_a("IfcPipeSegment") or owner.is_a("IfcPipeFitting")):
+                continue
+            seen.add(owner.GlobalId)
+            todo.append(owner.GlobalId)
+            if owner.is_a("IfcPipeSegment"):
+                out.add(owner.GlobalId)
+    return out
+
+
+class _Branches(mp.Mender, mw.Sharing):
     """The branches of the fixtures that moved made again, each to the network it was on."""
 
     def __init__(self, ifc, changed, nets):
         self.ifc, self.language, self.changed = ifc, lang(), changed
         self.nets = nets                                # {(fixture, port's name): the pipes of its network}
         self.was = {}                                   # {(fixture, port's name): (its pipe's spec, whether the program's)}
+        self.unit, self.where = {}, {}                  # (0.752) {…: the unit it is in (mep_water.unit_keys)}, {…: where it came in}
         self.made = []
 
     def became(self, goes, stays):
@@ -259,6 +276,8 @@ class _Branches(mp.Mender):
         self.was[guid, name] = (mp.spec_of(ue.get_type(first)) if first is not None else None,
                                 all(mw.stamp_of(ifc, ifc.by_guid(g)) is not None for g in pieces))
         centre = ifc._placement_si(ifc.by_guid(tee))[:3, 3].copy()
+        self.unit[guid, name] = next((s["u"] for s in (mw.stamp_of(ifc, ifc.by_guid(g)) for g in pieces) if s and s.get("u") and s.get("b")), None)
+        self.where[guid, name] = centre
         sides = {n: side for n, side in self.sides(tee).items() if side[0] not in pieces}
         ifc.remove(pieces + [tee])
         for net in self.nets.values():
@@ -267,8 +286,12 @@ class _Branches(mp.Mender):
             self.heal(sides["1"][0], sides["2"][0])
         elif len(sides) == 2:                           # (what went was the end of the pipe: it turns there now)
             (a, a_end), (b, b_end) = sides.values()
-            if a_end == b_end:
-                raise Unfit(guid)
+            if a_end == b_end:                          # (0.752: both start there, or both end: one is taken from its other end)
+                if ifc.is_drain(a):
+                    raise Unfit(guid)                   # (a drain runs down to it, or away from it)
+                ifc.turn_segment(b)
+                self.touch(b)
+                b_end = not a_end
             for g, at_end in ((a, a_end), (b, b_end)):
                 self.stretch(g, **{"end" if at_end else "start": centre})
             self.even(a, b)
@@ -276,6 +299,10 @@ class _Branches(mp.Mender):
             made = ifc.join_run(*((a, b) if a_end else (b, a)), self.language)
             if made and system:
                 ifc.set_system(made, system, self.language)
+            theirs = [mw.stamp_of(ifc, ifc.by_guid(g)) for g in (a, b)]     # (0.752: what they turn by is of the branch there still is)
+            if made and all(theirs):
+                like = next((s for s in theirs if s.get("b")), theirs[0])
+                self.stamp(made, True, bool(like.get("b")), like.get("u"))
 
     def join(self, guid, names):
         """The free connections of a fixture joined to the networks they were on."""
@@ -283,15 +310,30 @@ class _Branches(mp.Mender):
         for name in names:
             only |= {g for g in self.nets[guid, name] if ifc.by_guid(g) is not None}
         before = {e.GlobalId for c in mw.CLASSES for e in ifc.file.by_type(c)}
-        report = ifc.connect_fixture(guid, self.language, self.changed, only, split, mw.LOWER)
-        if any(main is None for name, _key, main in report if name in names):
+        # (0.752: as the networks were laid — to the pipes the rooms are fed by and the stacks, where it was on its stack; or to another
+        # drain on its way there; or lower on the stack; to any pipe there is, only when that is all there is)
+        own, aims = {g for g in only if (mw.stamp_of(ifc, ifc.by_guid(g)) or {}).get("b")}, {n: self.where[guid, n] for n in names}
+        trunk = only - own
+        self._connect(guid, trunk, split, 0.0, aims)
+        for name in self.free(guid, names):
+            system, home, at = ifc.port_system(self.port(guid, name)), ifc.storey_of(guid), aims[name]
+            pool = {g: ifc.system_of(g) for g in own if ifc.by_guid(g) is not None and ifc.storey_of(g) == home} if system in mw.pl.DRAINS else {}
+            if pool:
+                self.share(guid, [system], pool, split, at)
+        if self.free(guid, names):
+            self._connect(guid, trunk, split, mw.LOWER, aims)
+        if self.free(guid, names):
+            self._connect(guid, {g for g in only | trunk if ifc.by_guid(g) is not None}, split, mw.LOWER, aims)
+        if self.free(guid, names):
             raise Unfit(guid)
         new = {e.GlobalId for c in mw.CLASSES for e in ifc.file.by_type(c)} - before
         for rest, main in split.items():                # (the piece a tee split off a pipe is that pipe's)
             for net in self.nets.values():
                 if main in net:
                     net.add(rest)
-            self.stamp([rest], mw.stamp_of(ifc, ifc.by_guid(main)) is not None)
+            stamp = mw.stamp_of(ifc, ifc.by_guid(main))
+            if stamp is not None:
+                ifc._set_params(ifc.by_guid(rest), {mw.STAMP: json.dumps(stamp, sort_keys=True)})
         for name in names:
             spec, ours = self.was[guid, name]
             pieces, tee = chain(ifc, self.port(guid, name)) or ([], None)
@@ -300,7 +342,7 @@ class _Branches(mp.Mender):
                 other = [g for g in pipes if mp.spec_of(ue.get_type(ifc.by_guid(g))) is not spec]
                 if other:
                     self.retype(other, spec)
-            self.stamp(pieces + [tee], ours, branch=True)
+            self.stamp(pieces + [tee], ours, True, self.unit.get((guid, name)))
             self.nets[guid, name] |= set(pipes)
         self.made += sorted(new)
         for g in new:
@@ -310,7 +352,15 @@ class _Branches(mp.Mender):
                         ifc._placement_si(port)[:3, 3] - ifc._placement_si(other)[:3, 3])) > mp.OFF:
                     raise Unfit(guid)
 
-    def stamp(self, guids, ours, branch=False):
+    def _connect(self, guid, only, split, drop, aims):
+        if only:
+            self.ifc.connect_fixture(guid, self.language, self.changed, only, split, drop, aims)
+
+    def free(self, guid, names):
+        """Of these connections of a fixture, those joined to nothing."""
+        return [name for name in names if self.ifc.connected(self.port(guid, name)) is None]
+
+    def stamp(self, guids, ours, branch=False, unit=None):
         ifc = self.ifc
         levels = {g: float(z) for g, _n, z in ifc.storeys()}
         for g in guids:
@@ -320,7 +370,7 @@ class _Branches(mp.Mender):
             stamp = {"state": mw.STATE}
             if e.is_a("IfcPipeSegment"):
                 stamp.update({"ax": mw._axis(ifc, g), "z": round(levels.get(ifc.storey_of(g), 0.0), 4)}, **(
-                    {"b": 1} if branch else {}))
+                    {"b": 1} if branch else {}), **({"u": unit} if unit else {}))
             ifc._set_params(e, {mw.STAMP: json.dumps(stamp, sort_keys=True)})
 
 
@@ -331,16 +381,13 @@ def mend(doc, these, label):
     left, failed = {}, []
     for m in these:
         left.setdefault(m.guid, []).append(m.port)
-    read = mep.graph(doc)
-    of = {g: net for net in read.networks for g in net.members}
     while left:
         nets = {}
         for guid, names in left.items():
             for port in doc.ifc.ports(guid):
                 if port.Name in names:
-                    joined = doc.ifc.owner_of(doc.ifc.connected(port)).GlobalId
-                    nets[guid, port.Name] = {g for g in of[joined].members if read.nodes[g].kind == "segment"}
-        cmd, made, at = IfcCommand(label, None, changed=[], plan=False), [], [None]
+                    nets[guid, port.Name] = net_of(doc.ifc, doc.ifc.owner_of(doc.ifc.connected(port)).GlobalId)
+        cmd, made, at = IfcCommand(label, None, changed=[], plan=False, rooms=False), [], [None]
         there = {o.id for o in doc.objects.values() if getattr(o, "is_bim", False) and o.ifc_class in mw.CLASSES}
 
         def action(ifc):

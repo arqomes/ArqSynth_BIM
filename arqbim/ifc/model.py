@@ -57,7 +57,7 @@ from .architecture import ArchitectureMixin  # noqa: E402
 from .organic_roofs import OrganicRoofMixin  # noqa: E402
 from .param_surfaces import ParamSurfaceMixin  # noqa: E402
 from .element_types import ElementTypeMixin  # noqa: E402
-from .services import ServicesMixin  # noqa: E402
+from .services import ServicesMixin, segment_qto  # noqa: E402
 from .terminals import TerminalMixin  # noqa: E402
 from .equipment import EquipmentMixin  # noqa: E402
 from .sanitary import SanitaryMixin  # noqa: E402
@@ -1496,9 +1496,11 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
     def segment_params(self, guid):
         """(start, end, axis height) in metres of a pipe or a duct made by this program."""
         e = self.by_guid(guid)
-        q = ifcopenshell.util.element.get_psets(e)
-        q = q.get("Qto_PipeSegmentBaseQuantities") or q.get("Qto_DuctSegmentBaseQuantities") or \
-            q.get("Qto_CableCarrierSegmentBaseQuantities") or {}
+        q = _quantities(e, segment_qto(e))              # (0.752: straight, not all its psets)
+        if not q or "Length" not in q:
+            q = ifcopenshell.util.element.get_psets(e)
+            q = q.get("Qto_PipeSegmentBaseQuantities") or q.get("Qto_DuctSegmentBaseQuantities") or \
+                q.get("Qto_CableCarrierSegmentBaseQuantities") or {}
         length = q["Length"] * self.unit_scale
         m = self.placement(guid)
         d = m[:3, 2] / np.linalg.norm(m[:3, 2])

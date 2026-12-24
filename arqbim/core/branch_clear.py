@@ -12,6 +12,7 @@ import numpy as np
 REACH, STEP = 0.40, 0.01        # m: how far along the pipe a branch may leave it from right over its inlet, and in what steps
 ROOM, LEAST = 0.04, 0.012       # m free between two pipes: for a hand and for the pieces on them — and, where there is not so much, at the least
 HIT = 0.003                     # m free, less than which one is told to go through the other (what it is asked before anything is moved)
+OVER = 0.005                    # m: this near, it comes down right over its inlet
 LEVEL = 0.02                    # m: a pipe this near the inlet's height goes straight in to it
 
 
@@ -24,6 +25,7 @@ class Want:
     radius: float
     spans: list = field(default_factory=list)       # [(from, to)] m along the pipe, from right over: a piece of it each
     pipes: list = field(default_factory=list)       # [(a, b, radius)] what it is to keep clear of
+    beside: float = 0.0                             # (0.752) m: coming down nearer than this to where it goes in, there is no room to turn in to it
 
 
 def gaps(a, b, c, d):
@@ -67,6 +69,9 @@ def _moves(want):
     """The places a branch may leave its pipe from, m along it from right over: the nearest first."""
     n = int(round(REACH / STEP))
     out = [k * STEP for k in range(-n, n + 1) if not k or any(low - 1e-9 <= k * STEP <= high + 1e-9 for low, high in want.spans)]
+    if want.beside and abs(float(want.point[2]) - float(want.at[2])) >= LEVEL:
+        off = [float(np.linalg.norm((want.point + want.way * s - want.at)[:2])) for s in out]
+        out = [s for s, far in zip(out, off) if not s or far <= OVER or far >= want.beside]
     return np.array(sorted(out, key=lambda s: (round(abs(s), 6), s)))
 
 

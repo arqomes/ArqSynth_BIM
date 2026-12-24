@@ -54,13 +54,13 @@ def _neighbours(doc, guid):
     """The elements connected to this one by a port, and through a fitting next to it (the pieces of one run)."""
     try:
         near = set()
-        for port in doc.ifc.ports(guid):
+        for port in doc.ifc.ports_of(doc.ifc.by_guid(guid)):
             other = doc.ifc.connected(port)
             owner = doc.ifc.owner_of(other) if other is not None else None
             if owner is not None:
                 near.add(owner.GlobalId)
                 if owner.is_a("IfcFlowFitting"):
-                    for p2 in doc.ifc.ports(owner.GlobalId):
+                    for p2 in doc.ifc.ports_of(owner):
                         o2 = doc.ifc.connected(p2)
                         w2 = doc.ifc.owner_of(o2) if o2 is not None else None
                         if w2 is not None:
@@ -100,8 +100,9 @@ def _in_a_chamber(boxes, point):
     return any(all(lo[k] - 1e-6 <= point[k] <= hi[k] + 1e-6 for k in range(3)) for lo, hi in boxes)
 
 
-def find(doc, pairs=DEFAULT_PAIRS, storey=None):
-    """The clashes of these pairs of disciplines (of a storey, or all): [Clash], in the order found (by pair)."""
+def find(doc, pairs=DEFAULT_PAIRS, storey=None, of=None, skip=()):
+    """The clashes of these pairs of disciplines (of a storey, or all): [Clash], in the order found (by pair). (0.752) of: only those of these
+    installations (GlobalIds) with anything; skip: IFC classes left out."""
     out, seen = [], set()
     cache, hung = {}, _of_the_gutters(doc) if ("services", "services") in pairs else {}
     boxes = {}
@@ -110,6 +111,10 @@ def find(doc, pairs=DEFAULT_PAIRS, storey=None):
             boxes.setdefault(_water(doc, o), []).append(o.mesh.bounds())
     for x, y in pairs:
         xs, ys = _members(doc, x, storey), _members(doc, y, storey)
+        if skip:
+            xs, ys = ([m for m in side if m[3].ifc_class not in skip] for side in (xs, ys))
+        if of is not None:
+            xs = [m for m in xs if m[0] in of]
         if not xs or not ys:
             continue
         lo_y = np.array([m[1] for m in ys])
@@ -119,7 +124,7 @@ def find(doc, pairs=DEFAULT_PAIRS, storey=None):
                                                                                          axis=1))
             for k in near:
                 gb, _lb, _hb, ob = ys[k]
-                if ga == gb or (x == y and ga > gb):
+                if ga == gb or (x == y and ga > gb and of is None):
                     continue
                 key = "|".join(sorted((ga, gb)))
                 if key in seen:

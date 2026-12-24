@@ -127,6 +127,11 @@ class ServicesMixin:
         origin = self._placement_si(e)[:3, 3]
         return sorted(found, key=lambda p: float(np.linalg.norm(self._placement_si(p)[:3, 3] - origin)))
 
+    @staticmethod
+    def ports_of(element):
+        """(0.752) An element's ports as they come, when which is first does not matter: none is placed."""
+        return [o for rel in getattr(element, "IsNestedBy", None) or () for o in rel.RelatedObjects if o.is_a("IfcDistributionPort")]
+
     def update_segment_ports(self, guid):
         """After a segment changed length or place: its ports at its two ends again."""
         ports = self.ports(guid)

@@ -17,6 +17,7 @@ from .services import COLLAR, GENTLE_DEG, LEAST_STRAIGHT, MIN_PIECE, SHORT, TIGH
 from .systems import SYSTEMS
 
 DRAIN_SLOPE = 0.02          # a drain branch falls this much towards the network
+LEAST_FALL = 0.01           # (0.750, 0.752) …and one put again where it was, or that turned, no less than this: TO CONFIRM
 OUT = 0.10                  # m: out of the outlet the way it points, before turning
 CLEAR = 0.05                # m (0.199): between a branch and a column it goes round
 LEAN = 1.2                  # (0.737) fall over run of the piece a drain goes down by where it has no room to go straight down
@@ -39,7 +40,8 @@ class BranchMixin:
         `start` (3,): (its GlobalId, the point (3,)) — a drain only to a point lower than it can fall to — or None.
         only (0.148): the pipes it may join (None: any). drop (0.728): how much lower than its own fall takes it a drain
         may come into a stack, where another one is in its way there: with just the room its tee needs. inlet (0.729): where
-        a water branch goes in — not from a pipe BESIDE it, whose drop would stop short of it (one right over it does)."""
+        a water branch goes in — not from right BESIDE it, whose drop would stop short of it (one right over it does): (0.752) a little
+        farther along that pipe, while there is some of it."""
         drain = SYSTEMS[key][4]
         width = max(catalog.BY_KEY[SPECS[key]].profile[:2])
         tight = width / 2 + COLLAR + MIN_PIECE + 0.005 if drop else None
@@ -79,17 +81,39 @@ class BranchMixin:
                     if drain and float(point[2]) > float(start[2]) - 0.005:
                         continue                                   # (higher than the outlet: it cannot fall to it)
                     if inlet is not None and not drain and 0.005 < float(np.linalg.norm((point - inlet)[:2])) < BESIDE:
-                        continue
+                        k = _beside(s, d, k, inlet, margin / length)
+                        if k is None:
+                            continue
+                        point = s + d * k
+                        gap = float(np.linalg.norm(point[:2] - start[:2]))
                 key_ = (rank, round(gap, 6), lower)
                 if best is None or key_ < best[0]:
                     best = (key_, g, point)
         return None if best is None else (best[1], best[2])
 
-    def connect_fixture(self, guid, lang="pt", changed=None, only=None, split=None, drop=0.0):
+    def _same_place(self, key, out, point, only=None):
+        """(0.752) (the pipe's GlobalId, the point) where a drain came into an upright pipe, while it still falls from `out` to it and there
+        is room there — as well as for the two elbows it goes down by, when it is now much lower —; None."""
+        width, run = max(catalog.BY_KEY[SPECS[key]].profile[:2]), math.dist(out[:2], point[:2])
+        margin = width / 2 + COLLAR + MIN_PIECE + 0.005
+        if float(out[2] - point[2]) < LEAST_FALL * run - 1e-6 or run < BESIDE \
+                or MIN_PIECE <= float(out[2] - point[2]) - DRAIN_SLOPE * run < _down(width):
+            return None
+        for g in sorted(only) if only is not None else [e.GlobalId for e in self.file.by_type("IfcPipeSegment")]:
+            if self.kind_of(g) != "pipe" or self.system_of(g) not in NETWORKS[key]:
+                continue
+            a, b, _z = self.segment_params(g)
+            if float(np.linalg.norm((b - a)[:2])) < 1e-6 and math.dist(a[:2], point[:2]) < 0.005 \
+                    and min(a[2], b[2]) + margin <= point[2] <= max(a[2], b[2]) - margin:
+                return g, np.array((a[0], a[1], point[2]), float)
+        return None
+
+    def connect_fixture(self, guid, lang="pt", changed=None, only=None, split=None, drop=0.0, aims=None):
         """Each free outlet of the fixture `guid` with a system (drain, cold, hot) gets its branch to the network
         (see the module). changed: a list the pipes split by a tee are added to; only (0.148): a set of the pipes it
         may join (the pieces a tee splits off them join it); split (0.723): a dict told each piece split off -> the
-        pipe it was part of; drop: _branch_target's. Returns [(outlet's name, its system's key, the
+        pipe it was part of; drop: _branch_target's; aims (0.752): {an outlet's name: where on its stack its drain came in}: there again,
+        while it falls to it. Returns [(outlet's name, its system's key, the
         GlobalId of the pipe joined, or None: no network for it)]."""
         report = []
         if self.is_supply(guid) or self.gas_params(guid) is not None \
@@ -98,14 +122,15 @@ class BranchMixin:
         storey = self.storey_of(guid)
         ports = [(p, self.port_system(p)) for p in self.ports(guid) if self.connected(p) is None and (p.PredefinedType or "") == "PIPE"]
         ports = sorted((v for v in ports if v[1] in SPECS), key=lambda v: (not SYSTEMS[v[1]][4], v[1], v[0].Name or ""))  # (its drain first: 0.749)
-        aims = None
+        places, aims = aims or {}, None
         for port, key in ports:
             at = self._placement_si(port)[:3, 3].copy()
             way = self.port_way(port)
             out = at + way * OUT
             if key in WATER and aims is None:
                 aims = self._water_aims([v for v in ports if v[1] in WATER], storey, only)
-            target = aims[port.id()] if key in WATER else self._branch_target(key, out, storey, only=only, drop=drop, inlet=at)
+            again = self._same_place(key, out, places[port.Name], only) if SYSTEMS[key][4] and port.Name in places else None
+            target = aims[port.id()] if key in WATER else again or self._branch_target(key, out, storey, only=only, drop=drop, inlet=at)
             if target is not None and SYSTEMS[key][4] and self._by_its_water(guid, key, out, target[1]):
                 under = out - (0.0, 0.0, _down(max(catalog.BY_KEY[SPECS[key]].profile[:2])) + 0.005)
                 for more in sorted({drop, UNDER_WATER}):            # (as far down the stack as it takes, when others come in to it there)
@@ -140,8 +165,11 @@ class BranchMixin:
         for port in self.ports(guid):
             system = self.port_system(port)
             if system in WATER:
-                at = self._placement_si(port)[:3, 3]
+                at, there = self._placement_si(port)[:3, 3], self.connected(port)
                 inlet = at, at - self.port_way(port) * OUT          # (the last of what comes in to it)
+                pipe = self.owner_of(there) if there is not None else None
+                if pipe is not None and pipe.is_a("IfcPipeSegment"):            # (0.752: it is there already: from the side it comes in by)
+                    inlet = at, max(self.segment_params(pipe.GlobalId)[:2], key=lambda p: math.dist(p, at))
                 if float(branch_clear.gaps(a, b, *inlet)) < radius + max(catalog.BY_KEY[SPECS[system]].profile[:2]) / 2 + branch_clear.HIT:
                     return True
         return False
@@ -159,7 +187,8 @@ class BranchMixin:
             d, size = end - s, max(self._size(self.by_guid(target[0])))
             if float(np.linalg.norm(d[:2])) < 1e-6:                 # (from an upright one: at the inlet's height, no other place)
                 continue
-            wants.append(branch_clear.Want(at, target[1], d / float(np.linalg.norm(d)), max(catalog.BY_KEY[SPECS[key]].profile[:2]) / 2))
+            wants.append(branch_clear.Want(at, target[1], d / float(np.linalg.norm(d)), max(catalog.BY_KEY[SPECS[key]].profile[:2]) / 2,
+                                          beside=BESIDE))
             whose.append((port.id(), key, size + 2 * COLLAR + MIN_PIECE, {}))
         if not wants:
             return aims
@@ -396,6 +425,18 @@ class BranchMixin:
             if float(self.placement(e.GlobalId)[2, 3]) < hi and top > lo:
                 out.append(_box(centre, x[:2], length / 2 + grow, width / 2 + grow))
         return out
+
+
+def _beside(s, d, k, inlet, least):
+    """(0.752) How far along a pipe — from s, d its length; 0…1, `least` from its ends — the nearest to k that is BESIDE or more from the inlet in plan;
+    None: nowhere on it."""
+    run = float(np.linalg.norm(d[:2]))
+    way, off = d[:2] / run, (s - inlet)[:2]
+    foot = -float(np.dot(off, way))                                 # (m along it, by the inlet)
+    across = float(np.linalg.norm(off + way * foot))
+    away = math.sqrt(max(BESIDE ** 2 - across ** 2, 0.0)) + 0.001
+    found = [v for v in ((foot - away) / run, (foot + away) / run) if least <= v <= 1.0 - least]
+    return min(found, key=lambda v: abs(v - k), default=None)
 
 
 def _box(centre, x, half_x, half_y):

@@ -309,6 +309,7 @@ def impact(doc, change, known=None, say=None):
         things, rooms, dims, quantities = _things(doc), _rooms(doc), _dims(doc), _quantities(doc)
         types = {g: _type_of(doc, g) for g in asked} if change.kind == TYPE else {}
         with doc.trial(unseen=True):
+            doc.fixtures_followed = None
             try:
                 _do(doc, change)
             except (ValueError, RuntimeError, KeyError) as exc:
@@ -322,7 +323,7 @@ def impact(doc, change, known=None, say=None):
                 raise CommandError("nothing", t("coord.im.err.same") + (t("coord.im.err.along") if change.kind == MOVE and any(
                     bim.is_filling(doc, g) for g in asked) else ""))
             if change.kind == MOVE:
-                out.notes = _short_of(doc, change, things, now)
+                out.notes = _short_of(doc, change, things, now) + _pipes_of(doc)
             gone, made = [g for g in things if g not in now and g not in asked], [g for g in now if g not in things]
             changed = [*shaped, *gone, *made, *asked]
             out.shaped, out.gone, out.made = _told(doc, now, shaped), _told(doc, things, gone), _told(doc, now, made)
@@ -353,6 +354,15 @@ def impact(doc, change, known=None, say=None):
     out.seconds, out.state = time.perf_counter() - start, doc.state()
     doc._tried = out                                    # (`make`, right after: not tried twice)
     return out
+
+
+def _pipes_of(doc):
+    """(0.752) What is to be said of the pipes of the fixtures moved: those that would stay, and why; what the others would go through."""
+    got = doc.fixtures_followed
+    if got is None:
+        return []
+    return [t("mep.watch.why", names=rs.name_of(doc, g), why=why) + "." for g, why in got.behind.items()] \
+        + [t("mep.watch.cross", names=rs.name_of(doc, g), what=what) + "." for g, what in got.crossed.items()]
 
 
 def _short_of(doc, change, things, now):

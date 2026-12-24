@@ -12,7 +12,7 @@ import numpy as np
 import ifcopenshell.api as api
 import ifcopenshell.api.system  # noqa: F401
 
-from .sanitary import fixture_frame
+from .sanitary import angle_of, fixture_frame
 
 # kind -> (IFC class, PredefinedType, (width, depth, height) m, its middle's height over the floor, SystemType)
 POINTS = {
@@ -215,7 +215,7 @@ class ElectricalMixin:
         p = self._params(e)
         m = self._placement_si(e)
         kind = p.get("Ponto") or "outlet"
-        return {"kind": kind, "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0),
+        return {"kind": kind, "back": m[:3, 3].copy(), "angle": angle_of(float(p.get("Angulo") or 0.0), m),
                 "height": float(p.get("Altura") or POINTS.get(kind, POINTS["outlet"])[3])}
 
     def tagged(self, tag, storey=None, classes=("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcJunctionBox")):

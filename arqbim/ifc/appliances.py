@@ -17,6 +17,7 @@ import ifcopenshell.util.element as ue
 from ..core import appliances as core_app
 from ..core.mep import pieces as pc
 from ..core.mep import reuse, sewer
+from .sanitary import angle_of
 
 
 def appliance_frame(back, angle):
@@ -196,7 +197,7 @@ class ApplianceMixin:
         e = self.by_guid(guid)
         p = self._params(e)
         m = self._placement_si(e)
-        out = {"kind": p.get("Aparelho") or "hob", "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0)}
+        out = {"kind": p.get("Aparelho") or "hob", "back": m[:3, 3].copy(), "angle": angle_of(float(p.get("Angulo") or 0.0), m)}
         if out["kind"] in core_app.HEATERS:              # (0.638) litres (a tank) or litres a minute (as it runs)
             out["capacity"] = float(p.get("Capacidade") or core_app.HEATERS[out["kind"]][2])
         if out["kind"] in core_app.OWN_DATA:             # (0.730) a tank's or a pump's own data; (0.731) a chamber's

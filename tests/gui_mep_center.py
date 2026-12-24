@@ -167,8 +167,9 @@ for kind in mc.PICTURES[1:]:
 
 # ---- (0.728) a fixture moved away from its pipes: said at once, put right with one click
 import math  # noqa: E402
+from unittest import mock  # noqa: E402
 
-from arqbim.model import bim  # noqa: E402
+from arqbim.model import bim, fixture_follow  # noqa: E402
 from arqbim.model import mep_update as mu  # noqa: E402
 
 picture("none")
@@ -177,11 +178,16 @@ wc = sorted(o.id for o in doc.objects.values() if o.is_bim and doc.ifc.kind_of(o
 check("nada fora do sítio: sem botão", not panel.update_button.isVisible())
 
 
-def move(dx):
+def move(dx, alone=True):
+    """alone (0.752): its pipes stay where they were, as those that cannot go after it."""
     turn = math.radians(doc.ifc.fixture_params(wc)["angle"])
     m = np.eye(4)
     m[:2, 3] = dx * math.cos(turn), dx * math.sin(turn)
-    bim.transform_objects(doc, [wc], m, "Mover")
+    if alone:
+        with mock.patch.object(fixture_follow, "follow", return_value=None):
+            bim.transform_objects(doc, [wc], m, "Mover")
+    else:
+        bim.transform_objects(doc, [wc], m, "Mover")
 
 
 def quiet():
@@ -192,6 +198,13 @@ def quiet():
     pump(500)
 
 
+undone = len(doc._undo)
+move(0.1, alone=False)
+quiet()
+check("os tubos vão com a louça: nada fora do sítio, sem botão", mu.behind(doc) == 0 and not panel.update_button.isVisible(), mu.behind(doc))
+while len(doc._undo) > undone:
+    doc.undo()
+quiet()
 move(0.15)
 quiet()
 check("o aviso diz a louça que saiu do sítio", doc.get(wc).name in win.notice.shown_text()

@@ -71,6 +71,13 @@ def fixture_frame(back, angle):
     return m
 
 
+def angle_of(kept, m):
+    """(0.752) The angle (degrees) of what was put by fixture_frame with the angle `kept`, now that its placement is `m`: another, when it was
+    turned with the general commands."""
+    now = math.degrees(math.atan2(float(m[1, 0]), float(m[0, 0])))
+    return kept if abs((now - kept + 180.0) % 360.0 - 180.0) < 0.01 else now
+
+
 def outline(back, angle, kind):
     """Its outline at the floor (plan, 3D): the four corners of its width × depth."""
     w, d, _h = FIXTURES[kind][1]
@@ -128,7 +135,7 @@ class SanitaryMixin:
         e = self.by_guid(guid)
         p = self._params(e)
         m = self._placement_si(e)
-        return {"kind": p.get("Louca") or "wc", "back": m[:3, 3].copy(), "angle": float(p.get("Angulo") or 0.0)}
+        return {"kind": p.get("Louca") or "wc", "back": m[:3, 3].copy(), "angle": angle_of(float(p.get("Angulo") or 0.0), m)}
 
     def free_zones(self, guids):
         """{GlobalId: the free zone in front of it (4 corners, plan 3D)} of the fixtures among `guids` (0.140)."""

@@ -6230,7 +6230,15 @@ def transform_objects(doc, obj_ids, matrix, label):
             ifc.rejoin(moved_ids)
             ifc.follow_columns(moved_ids, keep=moved_ids)
 
-        doc.execute(IfcCommand(label, action, remove_sketches=sketches, add_sketches=moved, changed=changed))
+        cmd = IfcCommand(label, action, remove_sketches=sketches, add_sketches=moved, changed=changed)
+        from . import fixture_follow
+        if any(fixture_follow.is_equipment(doc.ifc, g) for g in moved_ids):
+            from .commands import transaction
+            with doc.told_once(), transaction(doc, label):  # (0.752: a fixture's pipes go after it, in the same step)
+                doc.execute(cmd)
+                doc.fixtures_followed = fixture_follow.follow(doc, moves, label)
+        else:
+            doc.execute(cmd)
     else:
         doc.execute(ReplaceObjects(sketches, moved, label))
     return [o.id for o in sketches] + guids
