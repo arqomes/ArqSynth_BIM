@@ -651,8 +651,13 @@ Valores de partida do programa para **propor** o traçado; nenhum é de regulame
 | Saída dos esgotos | para fora da parede (com lote desenhado, §25) | 1 m |
 | Diâmetros antes de dimensionar | água; prumadas e coletores | 25 mm; 100 mm |
 | Preços do trajecto | curva; cruzamento à mesma altura; por metro em cada zona | 1 m; 6 m; tabela em `ARQSYNTH_AUTOMEP.md` §7-A |
-| De onde um tubo sai (0.747) | afastado da ligação de uma louça da mesma água; da descida da água quente; quanto custa não se afastar | 13 cm; 5 cm; 3 m |
+| De onde um tubo sai (0.747; 0.749) | afastado da ligação de uma louça da mesma água e da ponta do tubo; da descida da água quente; quanto custa não se afastar | 16,5 cm; 5 cm; 20 m |
 | Tubo que segue a direito (0.748) | quanto passa de uma coluna que sobe da ponta dele; até onde a entrada da água é acertada com a linha do primeiro tubo | 20 cm; 12 cm |
+| Ramais de água de uma louça (0.749) | quanto se podem afastar da entrada; espaço livre entre dois tubos; o mínimo quando não há tanto | 40 cm; 4 cm; 1,2 cm |
+| Lugar de um tubo vertical (0.749) | das torneiras de uma louça; além da ponta do tubo do compartimento | 9 cm; 40 cm |
+| Tubo de um compartimento junto ao canto (0.749) | distância à parede do canto | 7 cm |
+| Esgoto que entra mais abaixo na prumada (0.728; 0.749) | quando à altura certa já entra outro | até 80 cm |
+| Tentativas (0.749) | traçados ensaiados quando há um cruzamento; lugares para a entrada da água; distância entre eles | 10; 6; 30 cm |
 
 ## 22. AutoMEP — pré-dimensionamento (`arqbim/model/water_calc.py`, `arqbim/core/mep/context.py`)
 

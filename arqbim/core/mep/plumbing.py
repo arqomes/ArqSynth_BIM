@@ -27,8 +27,16 @@ SHARE = 0.60                # m: a stack this near a room (behind its wall) serv
 ON_A_LINE, BESIDE, TURNED = 3.0, 0.055, 1.0    # (0.746) m: what an upright pipe in a courette costs for each pipe along a wall it would stand on
 #                                                (0.747: this just beside it); how near that
                             # is; what it costs to be beside the middle of its rooms' pipes, not at an end of them
+THROUGH, LEVEL_BY, NEXT_TO = 0.04, 0.03, 0.06       # (0.749) m: two pipes with their axes nearer than this go through one another; …of as many heights;
+#                             this near where one leaves the other they are one
+TAPS = 0.50, 1.10           # (0.749) m over the floor: the taps are between these
+BEFORE = 0.09               # (0.749) m: …and not this near, along the wall, the taps of a fixture it goes up past
+TRIES = 10                  # (0.749) …so many layouts are tried, each with what went through another in it somewhere else
+SHUNNED = 1.5               # …an upright pipe where one did is worse than any one thing wrong
+BY_WALL = 0.07              # (0.749) m: a pipe's end keeps this far from the wall it goes towards
+FURTHER = 0.40              # (0.749) m: an upright pipe may stand this far past the end of a room's, on its line
 AHEAD = 0.20                # (0.748) m: a pipe that goes straight on past an upright one is joined this far past it (room for its tee)
-OWN_ROOM, PAST_ROOM = 0.13, 0.05        # (0.747) m: two tees nearer than this do not go in one pipe; a pipe leaving another this near one that comes down goes into it
+OWN_ROOM, PAST_ROOM, END_ROOM = 0.165, 0.05, 0.165      # (0.747) m: two tees nearer than this do not go in one pipe; a pipe leaving another this near one that comes down goes into it
 BRANCH_BY = 0.08            # (0.746) m: …and how near the axis of a branch of the drains, going to its stack
 ON_LINE, ON_BRANCH, INTO = 0.04, 0.05, 4.0      # (0.747) m: nearer than this to a pipe's axis, to a branch's (a WC's: BRANCH_BY), it goes into it: so many times dearer
 REACH = 6.0                 # m: …when no farther from its WC than this
@@ -194,6 +202,14 @@ def _sides(outline):
 
 # ---------------------------------------------------------------- a room's own pipes
 
+def _taps(f):
+    """(0.749) Where along its wall a fixture takes its water: its back's middle — or, when its taps are at one end of it (a bath's), between them."""
+    if not f.ends:
+        return f.at
+    at = tuple(sum(p[k] for p in f.ends.values()) / len(f.ends) for k in (0, 1))
+    return at if math.dist(at, f.at[:2]) > PAST else f.at
+
+
 def main_line(outline, fixtures, inset, corner=CORNER):
     """(the pipe along the walls the fixtures are against — [(x, y)] —, the corners of the room it goes round), or
     (None, []) for a room with no wall long enough. Of the two ways round, the one that leaves out the longest stretch
@@ -204,7 +220,7 @@ def main_line(outline, fixtures, inset, corner=CORNER):
     ends = np.cumsum([0.0] + [s[2] for s in sides])
     around, marks = float(ends[-1]), []
     for f in fixtures:
-        p, out = np.asarray(f.at, float), np.asarray(f.out, float)
+        p, out = np.asarray(_taps(f), float), np.asarray(f.out, float)
         best = None
         for k, (a, d, length, n) in enumerate(sides):
             s = min(max(float(np.dot(p - a, d)), 0.0), length)
@@ -230,6 +246,9 @@ def main_line(outline, fixtures, inset, corner=CORNER):
     if len(chain) == 1 and s1 - s0 < SHORTEST:
         middle = (s0 + s1) / 2
         s0, s1 = clamp(chain[0], middle - SHORTEST / 2), clamp(chain[0], middle + SHORTEST / 2)
+        if s1 - s0 < 2 * rt.TEE_ROOM:               # (0.749: cut short by one corner, it grows the other way)
+            s1 = clamp(chain[0], s0 + SHORTEST)
+            s0 = clamp(chain[0], s1 - SHORTEST)
         if s1 - s0 < 2 * rt.TEE_ROOM:
             return None, []
 
@@ -249,6 +268,32 @@ def main_line(outline, fixtures, inset, corner=CORNER):
         if float(np.linalg.norm(p - clean[-1])) >= MIN_WATER:
             clean.append(p)
     return ([tuple(map(float, p)) for p in clean], corners) if len(clean) > 1 else (None, [])
+
+
+def past_the_taps(line, system, fixtures, outline, storey=None):
+    """(0.749) A room's pipe made longer at an end where a fixture has both its waters, this one's the nearer to the corner, and its tee would be on the
+    near side of the other one: that would have to go through it. As it was when it has room, or there is something in the way."""
+    line = [tuple(p) for p in line]
+    walls = Polygon(outline).exterior
+    for last in (False, True):
+        a, b = (np.asarray(v, float) for v in ((line[-2], line[-1]) if last else (line[1], line[0])))
+        way = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
+        end, to, least = float(np.dot(b, way)), None, 0.0
+        for f in fixtures:
+            if not {"cold", "hot"} <= set(f.ends) or math.dist(_foot(f.ends[system], [a, b]), f.ends[system]) > AT_WALL:
+                continue
+            mine, other = (float(np.dot(np.asarray(f.ends[s], float), way)) for s in (system, "hot" if system == "cold" else "cold"))
+            if mine > other and end - END_ROOM < other + PAST_ROOM:
+                to, least = max(to or 0.0, mine + END_ROOM - end), max(least, other + PAST_ROOM + END_ROOM - end)
+        if to is None:
+            continue
+        there = LineString([b, b + way * (to + BY_WALL)]).intersection(walls)
+        to = min(to, there.distance(Point(b)) - BY_WALL) if not there.is_empty else to      # (right over it, or as near to that as the wall lets it)
+        p = tuple(map(float, b + way * to))
+        if to < least - 1e-6 or storey is not None and rt_blocked(b, p, storey):
+            continue
+        line = line[:-1] + [p] if last else [p] + line[1:]
+    return line
 
 
 # ---------------------------------------------------------------- the stacks
@@ -403,9 +448,10 @@ def _blocked(at, level):
 class _Water:
     """One system's tree being laid (cold, or the hot of one heater)."""
 
-    def __init__(self, plan, system, levels, inset, height, own=(), bend=rt.BEND):
+    def __init__(self, plan, system, levels, inset, height, own=(), bend=rt.BEND, shun=()):
         self.plan, self.system, self.levels, self.inset, self.height = plan, system, levels, inset, height
         self.bend = bend
+        self.shun = shun                            # (0.749) [(system, (x, y))] where no upright pipe is to stand
         self.laid = {}                              # storey -> [rt.Laid], their key the run's index
         self.of = {}                                # a riser's index -> the runs that leave it
         self.rooms = {}                             # storey -> [(room id, the pieces of its pipe, its fixtures' places)]
@@ -419,6 +465,11 @@ class _Water:
     def z(self, storey):
         level = self.levels[storey]
         return level.z + min(self.height, max(level.height, 2.0) - UNDER_NEXT + (self.height - COLD_Z))
+
+    def longer(self, room, line, lines):
+        """(0.749) A room's pipe made longer at one of its ends."""
+        lines[room.id] = [tuple(p) for p in line]
+        self.rooms[room.storey] = [(name, list(zip(line, line[1:])) if name == room.id else pieces, places) for name, pieces, places in self.rooms[room.storey]]
 
     def add(self, points, storey, start, rooms=(), kind="main", heights=None):
         z = self.z(storey)
@@ -528,6 +579,17 @@ def _foot(at, line):
     return None if best is None else best[1]
 
 
+def _leaves_at(tap, line):
+    """(0.749) Where on the line a fixture's own pipe leaves it by a tee: the nearest point, with room for it at the ends (END_ROOM)."""
+    p = _foot(tap, line)
+    for a, b in ((line[0], line[1]), (line[-1], line[-2])):
+        long, off = math.dist(a, b), math.dist(a, p)
+        if off < END_ROOM and off + math.dist(p, b) < long + 1e-6:
+            k = min(END_ROOM / long, 0.5)
+            return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k
+    return p
+
+
 def _straight(points):
     """The points with those in the middle of a straight run left out."""
     out = [tuple(points[0])]
@@ -612,6 +674,198 @@ def _near(far, by, into):
     return 0.0 if far >= by else 2.0 - far / by + (INTO if far < into else 0.0)
 
 
+def _one_over(rooms, group_of):
+    """(0.749) group_of, with the rooms no drain leaves — a heater's — in the group of what stands over or under them: one upright pipe serves them."""
+    out, plans = dict(group_of), {r.id: Polygon(r.outline).buffer(0) for r in rooms}
+    for room in rooms:
+        if room.id in out:
+            continue
+        mine = plans[room.id]
+        near = [(r.id not in out, abs(r.storey - room.storey), _where(r), r.id) for r in rooms if r.storey != room.storey
+                and mine.intersection(plans[r.id]).area > 0.5 * min(mine.area, plans[r.id].area)]
+        if near:
+            out[room.id] = out.setdefault(min(near)[3], room.id)
+    return out
+
+
+def _inside(p, line):
+    """(0.749) Whether a pipe that comes up (or down) at `p` comes to the middle of a room's pipe, or a few centimetres beside it: it would have to go
+    to an end of it and back over itself."""
+    foot = _foot(p, line)
+    return math.dist(p, foot) < MIN_WATER and min(math.dist(foot, line[0]), math.dist(foot, line[-1])) > SNAP
+
+
+def _tee_room(p, line, taken):
+    """(0.749) Whether another pipe can leave a room's there: on it, away from its ends and corners and from what leaves it for the fixtures."""
+    if any(math.dist(p, q) < near for q, near in taken):
+        return False
+    return any(math.dist(p, _foot(p, (a, b))) < 1e-6 and min(math.dist(p, a), math.dist(p, b)) >= rt.TEE_ROOM for a, b in zip(line, line[1:]))
+
+
+def _drain_ways(plan, rooms):
+    """(0.749) [(storey, the way a fixture's drain goes to its stack, how near its axis nothing may stand)]: from in the wall behind it, or from the floor."""
+    out = []
+    for s in plan.stacks:
+        for room in (r for r in rooms if r.id in s.rooms):
+            for f in _drained(room):
+                a = _outlet(f) if f.kind in ("shower", "bath") else tuple(np.asarray(f.at, float) - np.asarray(f.out, float) * 0.10)
+                if math.dist(a, s.at) > 1e-6:
+                    out.append((room.storey, LineString([a, s.at]), BRANCH_BY if "sewage" in f.drained else ON_BRANCH))
+    return out
+
+
+def _crossed(p, ways, low, high):
+    """(0.749) How many drains an upright pipe at `p` stands in the way of, from over the floor of a storey up to the next ones."""
+    return sum(way.distance(Point(p)) < near for k, way, near in ways if low < k <= high)
+
+
+def _goes_through(p, low, high, a, b):
+    """(0.749) Whether an upright pipe at `p` (2,), from one height to another, goes through a level one, a → b (3,)."""
+    return math.dist(a[:2], b[:2]) > 1e-6 and low + LEVEL_BY < a[2] < high - LEVEL_BY and LineString([a[:2], b[:2]]).distance(Point(p)) < THROUGH
+
+
+def clashes(plan, rooms, levels):
+    """(0.749) [the index of the upright run to stand somewhere else, or None] of each place where the water pipes of a Plan go through one another or
+    through themselves, stand on one another, or stand in the way of a drain or before the taps of a fixture."""
+    runs = [(k, r) for k, r in enumerate(plan.runs) if r.system in ("cold", "hot")]
+    ways, out = _drain_ways(plan, rooms), []
+    upright, level = [], []
+    for k, r in runs:
+        for i, (a, b) in enumerate(zip(r.points, r.points[1:])):
+            if math.dist(a[:2], b[:2]) < 1e-6:
+                upright.append((k, a[:2], min(a[2], b[2]), max(a[2], b[2])))
+            elif abs(a[2] - b[2]) < LEVEL_BY:
+                level.append((k, i, a, b))
+
+    def comes_from(k):
+        """The upright run that goes on from the end of a level one — it had to end there —, or the one that it leaves, over others or not."""
+        on = next((n for n, r in runs if r.kind == "riser" and r.start == ("join", k)), None)
+        if on is not None:
+            return on
+        while plan.runs[k].start[0] in ("join", "tee", "fork", "head") and isinstance(plan.runs[k].start[1], int):
+            k = plan.runs[k].start[1]
+            if plan.runs[k].kind in ("riser", "entry"):
+                return k
+        return None
+    for n, (k, p, low, high) in enumerate(upright):
+        for j, i, a, b in level:
+            mine = j != k and i == 0 and plan.runs[j].start[0] != "open" and plan.runs[j].start[1] == k and math.dist(a[:2], p) < 1e-6
+            if j != k and not mine and _goes_through(p, low, high, a, b):
+                out.append(k)
+        out += [k for j, q, low_, high_ in upright[:n] if math.dist(p, q) < THROUGH and min(high, high_) - max(low, low_) > LEVEL_BY]
+        out += [k for storey, way, near in ways if low < levels[storey].z < high and way.distance(Point(p)) < near]
+        for room in rooms:
+            z = levels[room.storey].z
+            if low < z + TAPS[1] and high > z + TAPS[0]:
+                out += [k for f in room.fixtures for q in f.ends.values() if _before_it(p, q, f.out)]
+    by_id = {r.id: r for r in rooms}
+    for k, r in runs:                               # (where another leaves a room's pipe, the fixture there would have no room for its own)
+        if r.start[0] == "tee" and isinstance(r.start[1], int) and plan.runs[r.start[1]].kind == "main":
+            main, p = plan.runs[r.start[1]], r.points[0][:2]
+            line = [q[:2] for q in main.points]
+            for f in (f for i in main.rooms if i in by_id for f in by_id[i].fixtures if main.system in f.ends):
+                q = _leaves_at(f.ends[main.system], line)
+                if math.dist(p, q) < OWN_ROOM - 1e-3 and math.dist(_foot(f.ends[main.system], line), f.ends[main.system]) < 0.25:
+                    out.append(next((n for n, _p, _l, _h in upright if plan.runs[n].start[-1] == r.start[1]), None))
+    by_run = {}
+    for k, _i, a, b in level:
+        by_run.setdefault(k, []).append((a, b))
+    shapes = {k: LineString([segments[0][0][:2], *(b[:2] for _a, b in segments)]) for k, segments in by_run.items()}
+    for k, shape in shapes.items():
+        parts = [LineString([a[:2], b[:2]]) for a, b in by_run[k]]
+        if any(p.distance(q) < THROUGH for n, p in enumerate(parts) for q in parts[n + 2:]):        # (over itself, or by where it began)
+            out.append(comes_from(k))
+        for j, other in shapes.items():
+            if j < k and abs(by_run[k][0][0][2] - by_run[j][0][0][2]) < LEVEL_BY and shape.distance(other) < THROUGH:
+                joint = Point(by_run[k][0][0][:2]).buffer(NEXT_TO if _joined(plan.runs, k, j) else 0.0)
+                if other.buffer(THROUGH).intersection(shape).difference(joint).length > 0.01:
+                    out.append(comes_from(k))
+    return out
+
+
+def _joined(runs, k, j):
+    """(0.749) Whether one of two runs leaves the other, or both the same one, or one goes on from the upright pipe at the other's end."""
+    def from_(i):
+        return runs[i].start[1] if len(runs[i].start) > 1 and isinstance(runs[i].start[1], int) else None
+    one, other = from_(k), from_(j)
+    return one == j or other == k or one is not None and (one == other or from_(one) == j) or other is not None and from_(other) == k
+
+
+def _before_it(p, tap, way):
+    """(0.749) Whether an upright pipe at `p` stands before where the water comes in to a fixture that faces `way`."""
+    d, n = np.asarray(p, float) - np.asarray(tap, float), np.asarray(way, float)[:2]
+    n = n / max(float(np.linalg.norm(n)), 1e-9)
+    return abs(float(d[0] * n[1] - d[1] * n[0])) < BEFORE and -0.05 < float(np.dot(d, n)) < 0.25
+
+
+def _first(p, served, lines, storey):
+    """(0.749) Of the rooms an upright pipe at `p` serves on a storey, the one it comes to."""
+    return min((r for r in served if r.storey == storey), default=None,
+               key=lambda r: (round(min(math.dist(e, p) for e in _ends(lines[r.id])), 6), _where(r)))
+
+
+def _trouble(p, tree, what, lines, rooms, ground, ways, held=()):
+    """(0.749) What is wrong with an upright pipe there: how many rooms' pipes it comes to the middle of, how many drains it stands in the way of,
+    how many others (`held`) it stands on, whether it goes up just before the taps of a fixture."""
+    served = what.serves[True] + what.serves[False]
+    floors = sorted({r.storey for r in served})
+    low, high = min(ground, floors[0]), max(ground, floors[-1])
+    out = _crossed(p, ways, low, high) + sum(math.dist(p, q) < MIN_WATER for q in held)
+    out += SHUNNED * sum(system == tree.system and math.dist(p, q) < MIN_WATER for system, q in tree.shun)
+    out += sum(_goes_through(p, tree.z(low), tree.z(high), a, b) for r in tree.plan.runs if r.system != tree.system
+               for a, b in zip(r.points, r.points[1:]))
+    past = [r for r in rooms if low < r.storey <= high]
+    out += any(math.dist(p, q) < BEFORE for r in past for q, _near in tree.taken.get(r.id, ()))
+    out += sum(math.dist(p, _foot(p, lines[r.id])) < ON_LINE for r in past if r is not _first(p, served, lines, r.storey))
+    out += sum(_inside(p, lines[_first(p, served, lines, k).id]) for k in floors)
+    for room in (r for r in rooms if r.storey == ground):
+        line = lines[room.id]                       # (on the pipe of a room it leaves from: a tee with room for it, or its very end, or on from there)
+        if math.dist(p, _foot(p, line)) < MIN_WATER and not _tee_room(p, line, tree.taken.get(room.id, ())) \
+                and _up_to(p, line, tree.levels[ground].water) is None:
+            out += 1
+    return out
+
+
+def _place(tree, what, lines, rooms, ground, ways, held):
+    """(0.749) Where an upright pipe goes up (or down) from the ground's: where it was to (`what.at`), when that does for every storey — or, when it
+    would come to the middle of a room's pipe there, or stand in the way of a drain, by an end of one of theirs, as near as can be."""
+    served = what.serves[True] + what.serves[False]
+    floors = sorted({r.storey for r in served})
+    low, high = min(ground, floors[0]), max(ground, floors[-1])
+    spans, here = range(low, high + 1), [r for r in rooms if r.storey == ground]
+    boxes = [Polygon(b) for k in spans for b in tree.levels[k].water.boxes]
+
+    def first(p, storey):
+        return _first(p, served, lines, storey)
+
+    def trouble(p):
+        return _trouble(p, tree, what, lines, rooms, ground, ways, held)
+
+    def way(p, line, storey):
+        ends = [o for o in (line, line[::-1]) if _attached(p, o, tree.levels[storey].water) is not None]
+        return min((math.dist(p, o[0]) for o in ends), default=2.0 * tree.bend + min(math.dist(p, e) for e in _ends(line)))
+
+    def cost(p):
+        there = [0.0 if _tee_room(p, lines[r.id], tree.taken.get(r.id, ())) else way(p, lines[r.id], ground) for r in here]
+        return _in_the_way(p, tree.levels, spans) + min(there, default=0.0) + sum(way(p, lines[first(p, k).id], k) for k in floors)
+
+    now = trouble(what.at)
+    if not now:
+        return what.at
+    spots = []
+    for line in [lines[r.id] for r in (*served, *here)]:
+        for a, b in ((line[0], line[1]), (line[-1], line[-2])):
+            out = (np.asarray(a, float) - np.asarray(b, float)) / math.dist(a, b)
+            for k in range(int(round(FURTHER / 0.05)) + 1):
+                p = tuple(map(float, np.asarray(a, float) + out * 0.05 * k))
+                if k and any(rt_blocked(a, p, tree.levels[j].water) for j in spans):
+                    break
+                if not any(box.contains(Point(p)) for box in boxes):
+                    spots.append((trouble(p), round(cost(p), 4), _spot(p), p))
+    best = min(spots, default=None)
+    return best[3] if best is not None and best[0] < now else what.at
+
+
 def _outlet(fixture):
     """Where a fixture's drain leaves it, in plan, near enough: a shower's and a bath's from the floor in the middle of it."""
     far = 0.40 if fixture.kind in ("shower", "bath") else 0.0
@@ -686,7 +940,7 @@ def _through(tree, plan, system, ground, begin):
     return begin
 
 
-def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), choice=USUAL, line=None, wet=()):
+def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), choice=USUAL, line=None, wet=(), shun=()):
     """The tree of one system over the storeys. rooms: those it has to get to (the heater's, for the hot, first: `root` its
     id); root None and an `entry` ({"points": [(x, y, z)…], "storey"}): from there; neither: it starts, open, at the
     first room of the lowest storey. groups: ([Stack], {room id: index}) which rooms stand one over another; own: [Own]
@@ -694,7 +948,7 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
     high, and how far from a corner they stop; None: as this system's."""
     over, group_of = groups or (plan.stacks, plan.stack_of)
     inset, height, corner = line or ((COLD_IN, COLD_Z) if system == "cold" else (HOT_IN, HOT_Z)) + (CORNER,)
-    tree = _Water(plan, system, levels, inset, height, own, PRICES[choice.ways or "usual"]["bend"])
+    tree = _Water(plan, system, levels, inset, height, own, PRICES[choice.ways or "usual"]["bend"], shun)
     tree.wet = wet or rooms                         # (every room there are drains in: what goes down beside an upright pipe)
     lines = {}
     for room in rooms:
@@ -703,18 +957,19 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         if line is None:
             plan.notes.append(("no_line", {"room": room.id, "system": system}))
         else:
-            lines[room.id] = line
+            lines[room.id] = past_the_taps(line, system, wanted, room.outline, levels[room.storey].water) if system in ("cold", "hot") else line
     rooms = sorted((r for r in rooms if r.id in lines), key=lambda r: (r.storey, _where(r), r.id))
     if not rooms:
         return
     for room in rooms:
         line = [tuple(p) for p in lines[room.id]]
         tree.rooms.setdefault(room.storey, []).append((room.id, list(zip(line, line[1:])), [
-            p for p in (_foot(f.at, line) for f in room.fixtures if system in f.systems) if p is not None]))
+            p for p in (_foot(_taps(f), line) for f in room.fixtures if system in f.systems) if p is not None]))
         # (0.747: where a fixture's own comes in, and — the hot runs over the cold — where its hot water comes down past it)
-        tree.taken[room.id] = [(_foot(f.ends[s], line), near) for f in room.fixtures for s, near in ((system, OWN_ROOM), ("hot", PAST_ROOM))
-                               if s in f.ends and (s == system or system == "cold")]
+        tree.taken[room.id] = [(_leaves_at(f.ends[s], line) if s == system else _foot(f.ends[s], line), near) for f in room.fixtures
+                               for s, near in ((system, OWN_ROOM), ("hot", PAST_ROOM)) if s in f.ends and (s == system or system == "cold")]
     by_id = {r.id: r for r in rooms}
+    group_of = _one_over(rooms, group_of)
     first = by_id.get(root)
     if tree.laid:
         ground = min(tree.laid, key=lambda k: (min(abs(k - r.storey) for r in rooms), k))
@@ -736,7 +991,8 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         here = min(under, default=None, key=lambda r: (round(sum(min(math.dist(a, b) for a in _ends(lines[r.id])
                                                                      for b in _ends(lines[m.id])) for m in members), 2), _where(r)))
         model, storeys = here or min(members, key=lambda r: (-abs(r.storey - ground), _where(r), r.id)), [ground, *(r.storey for r in members)]
-        return here, (model, over[group_of[model.id]] if model.id in group_of else None, range(min(storeys), max(storeys) + 1))
+        stack = group_of.get(model.id)
+        return here, (model, over[stack] if isinstance(stack, int) else None, range(min(storeys), max(storeys) + 1))
     faces = {key: face(key[1], members)[1] for key, members in risers.items()}
     heats = next((f for f in first.fixtures if f.heats), None) if first is not None else None
     source = tuple(heats.at[:2]) if heats is not None else tuple(entry["points"][-1][:2]) if entry and not tree.laid else None
@@ -756,6 +1012,7 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
             if shaft is not None:
                 in_shaft[shaft] = upright[-1][-1]
     items, coupled, rooted = [], {}, None
+    drains, on_it, held = _drain_ways(plan, tree.wet), {}, []       # on_it (0.749): a room of the ground -> the upright pipes that leave its own along it
     for name, group, up, other, what in upright:
         if what.shaft is not None:
             longer = sorted(((round(math.dist(line[-1], line[-2]), 6), _where(r), r.id, line) for r in rooms if r.storey == ground and r.id not in coupled
@@ -777,6 +1034,24 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         # (away from the stack: the drains going to it are not crossed; not before a window, nor in a beam)
         ends.sort(key=lambda e: (_in_the_way(e, levels, spans), -math.dist(e, stack)))
         what.at, what.apart = ends if not other or here is None else ends[::-1]     # (the ones up in a courette, it not: the other end)
+        if not other:
+            was, what.at = what.at, _place(tree, what, lines, rooms, ground, drains, held)
+            if what.at != was:
+                what.apart = max(ends, key=lambda e: math.dist(e, what.at))
+        held.append(what.at)
+        on = next((r for r in rooms if r.storey == ground and _tee_room(what.at, lines[r.id], tree.taken.get(r.id, ()))
+                   and not (what.serves[True] and what.serves[False])), None)
+        if on is not None and not tree.laid:        # (it stands on the pipe of a room there: a tee in it, and up)
+            on_it.setdefault(on.id, []).append(what)
+            continue
+        if here is None or min(math.dist(e, what.at) for e in _ends(lines[here.id])) > 1e-6:
+            # (…or it goes up from the end of that pipe, made as long as it takes)
+            longer = [(round(math.dist(what.at, _foot(what.at, lines[r.id])), 6), _where(r), r, line) for r in rooms if r.storey == ground
+                      and r.id not in coupled and (rooted is None or r is not first) for line in [_up_to(what.at, lines[r.id], levels[ground].water)]
+                      if line is not None]
+            here = min(longer, default=(None,) * 4, key=lambda f: f[:2])[2] if longer else None
+            if here is not None:
+                tree.longer(here, next(f[3] for f in longer if f[2] is here), lines)
         if here is None and levels[0].tech:         # (0.746: the rooms under it go to a courette, it does not: from the end of the pipe that is there)
             here = min((r for r in rooms if r.storey == ground and any(math.dist(e, what.at) < 1e-6 for e in _ends(lines[r.id]))), default=None, key=_where)
         if here is not None and here.id != root and here.id not in coupled:
@@ -809,11 +1084,14 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         origin = line[0]
         if rooted is not None:
             _riser(tree, plan, lines, ("join", index), rooted, ground)
+        for what in on_it.pop(first.id, ()):
+            _riser(tree, plan, lines, ("tee", index), what, ground)
     elif entry is not None:
         points = _squared([tuple(p) for p in entry["points"]], list(lines.values()))
         origin = points[-1][:2]
         near = [i for i in items if i[3] is not None and i[3].serves[True] and ground == entry["storey"] and i[3].shaft is None
-                and math.dist(i[3].at, origin) <= PAST + NEAR]
+                and math.dist(i[3].at, origin) <= PAST + NEAR and (math.dist(i[3].at, origin) < 1e-6 or i[3].serves[False]
+                    or _trouble(origin, tree, i[3], lines, rooms, ground, drains) <= _trouble(i[3].at, tree, i[3], lines, rooms, ground, drains))]
         if near:                                    # (it goes on up from there, and serves what stands over it)
             kind, name, _options, what = min(near, key=lambda i: (round(math.dist(i[3].at, origin), 6), _spot(i[3].at), i[1]))
             items = [i for i in items if (i[0], i[1]) != (kind, name)]
@@ -827,6 +1105,12 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
             _serve(tree, plan, lines, begin[0], origin, serves, True)
             if tree.laid.get(ground):               # (the others leave from the ground room's pipe)
                 begin = None
+            for up in on_it.pop(name, ()) if kind == "room" else ():
+                index = next((r.key for r in tree.laid.get(ground, ()) if _on(r, up.at)), None)
+                if index is None:
+                    items.append(("riser", str(name) + "+", [[up.at]], up))
+                else:
+                    _riser(tree, plan, lines, ("tee", index), up, ground)
         else:
             points[-1] = (*origin, tree.z(ground))
             points = [p for k, p in enumerate(points) if not k or math.dist(p, points[k - 1]) > 1e-6]     # (0.736: in at that height already)
@@ -842,6 +1126,8 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
         origin = head[2][0][0]
         if head[3] is not None:
             _riser(tree, plan, lines, ("join", index), head[3], ground)
+        for what in on_it.pop(head[1], ()):
+            _riser(tree, plan, lines, ("tee", index), what, ground)
     for kind, name, options, up in sorted(items, key=lambda i: (round(min(math.dist(origin, o[0]) for o in i[2]), 6), _spot(i[2][0][0]), i[1])):
         back, whole = begin[3] if begin and len(begin) > 3 else None, len(options)
         straight = [_attached(begin[1], o, levels[ground].water, back) for o in options if len(o) > 1] if begin else []
@@ -862,6 +1148,8 @@ def _water(plan, system, rooms, levels, root, entry=None, groups=None, own=(), c
             begin = None
         if up is not None:
             _riser(tree, plan, lines, ("tee" if n >= whole else "join", index), up, ground)
+        for what in on_it.pop(name, ()) if kind == "room" else ():
+            _riser(tree, plan, lines, ("tee", index), what, ground)
 
 
 def tree(plan, system, rooms, levels, entry, groups, own=(), choice=USUAL, line=None):
@@ -1127,13 +1415,37 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
     where the drains leave ({"at"}); ground: what a buried pipe finds (rt.Storey); floor: the lowest floor's height; own:
     [Own] the water pipes that are there and stay; choice: how it is organised; chain (0.730): the tanks and pumps the water
     goes through on its way in (core/mep/supply.Chain); site (0.731): the building and its ground (core/mep/sewer.Site). (0.746) The
-    technical zones are the levels' own (Level.tech)."""
+    technical zones are the levels' own (Level.tech). (0.749) Where its water pipes go through one another or through a drain, the best of a few
+    more, with what went through it standing somewhere else, or the water coming in at another place (the entry's "others": more "points")."""
+    best, shun, places = None, (), [entry] + [dict(entry, points=points) for points in (entry or {}).get("others", ())]
+    drained = _drains_of(rooms, levels, wanted, discharge, ground, floor, choice, site)
+    for _n in range(TRIES):
+        plan = _layout(rooms, drained, wanted, places[0], floor, own, choice, chain, shun)
+        wrong = clashes(plan, rooms, levels)
+        lost = sum(code == "no_way" for code, _d in plan.notes)
+        if best is None or (lost, len(wrong)) < best[0]:
+            best = (lost, len(wrong)), plan
+        if not wrong:
+            break
+        moved = {(plan.runs[k].system, tuple(plan.runs[k].points[-1][:2])) for k in wrong if k is not None and plan.runs[k].kind == "riser"}
+        moved = tuple(sorted(m for m in moved if m not in shun))
+        if any(k is not None and plan.runs[k].kind == "entry" for k in wrong) and len(places) > 1:
+            places, shun = places[1:], ()
+        elif moved:
+            shun += moved
+        else:
+            break
+    return best[1]
+
+
+def _drains_of(rooms, levels, wanted, discharge, ground, floor, choice, site):
+    """(0.749: apart — one for all the tries) (a Plan with the stacks and the collectors, the groups of rooms one over another, the levels as the water
+    finds them): _layout's."""
     plan, tech = Plan(), levels[0].tech if levels else ()
     groups = stacks(rooms, levels, every=True, choice=choice)
     if "drains" in wanted:
         plan.stacks, plan.stack_of = stacks(rooms, levels, choice=choice)
     levels = priced(zn.for_levels(levels, tech, "water", (COLD_Z, HOT_Z)) if tech else levels, choice)
-    wet = [r for r in rooms if any(f.systems for f in r.fixtures)]
     angle = levels[0].water.angle
     around = [rt.square(at, STACK_BOX, angle) for at in sorted({s.at for s in plan.stacks + groups[0]})]
     levels = [replace(v, water=replace(v.water, boxes=list(v.water.boxes) + around)) for v in levels]   # (the stacks)
@@ -1144,6 +1456,15 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
             if tech:
                 discharge = _led_out(tech, levels[0], discharge)
             _collectors(plan, levels, ground or rt.Storey(), discharge, floor if floor is not None else levels[0].z, site)
+    return plan, groups, levels
+
+
+def _layout(rooms, drained, wanted, entry, floor, own, choice, chain, shun=()):
+    """(0.749: apart) The Plan with the water laid over the drains there are (`drained`: _drains_of's), once. shun: [(system, (x, y))] where no upright
+    pipe of it is to stand. The others: layout's."""
+    plan, groups, levels = drained
+    plan, tech, angle = replace(plan, runs=list(plan.runs), notes=list(plan.notes)), levels[0].tech, levels[0].water.angle
+    wet = [r for r in rooms if any(f.systems for f in r.fixtures)]
     if "cold" in wanted:
         cold = [r for r in wet if any("cold" in f.systems for f in r.fixtures)]
         there = [o for o in own if o.system == "cold"]
@@ -1158,7 +1479,7 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
         if cold:
             if entry is None and not there and not (chain is not None and chain.stations):
                 plan.notes.append(("no_entry", {}))
-            _water(plan, "cold", cold, levels, None, None if there else entry, groups, there, choice, wet=rooms)
+            _water(plan, "cold", cold, levels, None, None if there else entry, groups, there, choice, wet=rooms, shun=shun)
     if "hot" in wanted:
         # (the hot runs over the cold, but not through its uprights)
         uprights = [(min(a[2], b[2]), max(a[2], b[2]), rt.square(a, UPRIGHT, angle)) for r in plan.runs
@@ -1170,7 +1491,7 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
         there = [o for o in own if o.system == "hot"]
         if hot and there:
             _water(plan, "hot", sorted(hot + [h for h in heaters if h not in hot], key=lambda r: r.id), levels, None, None,
-                   groups, there, choice, wet=rooms)
+                   groups, there, choice, wet=rooms, shun=shun)
         elif hot and not heaters:                   # (what heats it is on a network of its own, or there is nothing)
             joined = any(f.heats for r in rooms for f in r.fixtures)
             plan.notes.append(("no_link", {"system": "hot", "rooms": [r.id for r in hot]}) if joined else ("no_heater", {}))
@@ -1182,7 +1503,7 @@ def layout(rooms, levels, wanted=("cold", "hot", "drains"), entry=None, discharg
                 if near.id != room.id:
                     served[near.id].append(room)
             for heater in sorted(heaters, key=lambda h: (h.storey, _where(h), h.id)):
-                _water(plan, "hot", [heater] + served[heater.id], levels, heater.id, None, groups, (), choice, wet=rooms)
+                _water(plan, "hot", [heater] + served[heater.id], levels, heater.id, None, groups, (), choice, wet=rooms, shun=shun)
     for k, stack in enumerate(plan.stacks):
         if stack.through and "drains" in wanted:
             plan.notes.append(("through", {"stack": k, "rooms": stack.through}))

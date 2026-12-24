@@ -236,7 +236,7 @@ sítio**: um só tubo vertical na ponta do tubo daquele piso, com um tê onde os
 - Se não houver espaço para o tê, o tubo que sobe leva uma curva e o que desce fica por ligar, e é dito.
 - Ao atualizar, o tê aparece e desaparece com os compartimentos: tirar as louças de um piso deixa uma curva, ou o tubo a direito, e os outros tubos ficam os mesmos.
 
-**De onde um tubo pode sair** (0.747). Um tubo principal não sai do tubo de um compartimento em cima da ligação de uma louça, nem onde a água quente dessa louça desce: 13 cm de uma ligação da mesma água, 5 cm
+**De onde um tubo pode sair** (0.747). Um tubo principal não sai do tubo de um compartimento em cima da ligação de uma louça, nem onde a água quente dessa louça desce: 16,5 cm de uma ligação da mesma água (13 cm até à 0.748), 5 cm
 da descida da água quente. Um lugar desses conta como mais 3 m de tubo: havendo outro, o tubo sai desse.
 
 **De um compartimento para o do lado** (0.748). O tubo continua a direito da ponta livre do outro, sem peça nenhuma entre os dois. Também pode virar logo nessa ponta, com uma curva. Só sai por um tê quando isso é
@@ -249,6 +249,24 @@ melhor.
 - O preço conta a curva da chegada, quando o tubo vira para entrar na linha do compartimento. Continuar a direito custa só o comprimento.
 - Quando a água entra a menos de 12 cm da linha do primeiro tubo, a entrada acaba nessa linha, e o tubo fica paralelo à parede. Antes ia enviesado de um lado ao outro do compartimento.
 - Ao atualizar por partes, um tubo que fica e que tinha sido cortado na última louça recebe a ponta de volta, dos dois lados.
+
+**Nada passa por nada** (0.749). São quatro cuidados, por esta ordem:
+
+1. **Os ramais de uma louça** (`core/branch_clear.py`, usado por `ifc/branches.py`). O ramal sai do tubo por cima da entrada de água. Quando isso o faria passar por outro tubo, o da água fria e o da quente são escolhidos
+   **em conjunto**: até 40 cm para cada lado, de centímetro a centímetro, o par mais perto que deixa 4 cm livres; não havendo, 1,2 cm. Quando não há cruzamento, nada muda. O esgoto da louça é ligado antes da água.
+   Se o esgoto, a direito para a prumada, passasse pelas torneiras da própria louça, desce primeiro na parede e passa por baixo.
+2. **Os tubos verticais** (`plumbing._place`, `_trouble`). Cada lugar possível é avaliado em todos os pisos que o tubo percorre: o meio do tubo de um compartimento, os ramais de esgoto, outro tubo vertical, as torneiras
+   (9 cm para cada lado) e os tubos da outra água. Fica o lugar do costume quando não tem nenhum problema. Senão, o mais barato dos que têm menos, na linha de um dos tubos ou até 40 cm além da ponta dele. O tubo do piso cresce até lá,
+   ou o vertical sai dele por um tê.
+3. **O tubo de cada compartimento** chega ao canto quando é aí que uma louça com as duas águas toma a que lhe fica mais longe (`past_the_taps`): 16,5 cm além da torneira, ou até 7 cm da parede, e só se não houver lá um
+   tubo de queda. Num compartimento com uma só louça junto ao canto, o tubo cresce para o outro lado até ter 60 cm.
+4. **Conferir e repetir** (`clashes`, `layout`). O traçado inteiro é conferido. Se um tubo atravessa outro, o que o causou é posto noutro lugar, ou a água entra por outro sítio do mesmo lado (até 6 lugares). São 10 tentativas no máximo e
+   fica a melhor: primeiro a que liga mais compartimentos, depois a que tem menos cruzamentos. Os esgotos são traçados uma só vez.
+
+As louças são ligadas pela posição, não pela identificação interna: a mesma casa dá sempre a mesma rede. Em cada compartimento vai primeiro o que aquece a água, depois a louça mais longe da prumada. Quando a prumada está ocupada à altura
+certa, o esgoto entra mais abaixo, até 80 cm; num piso alto isso pode ficar por baixo da laje, como já fica o esgoto de um duche.
+
+Ensaio com casas ao acaso, de 1 a 3 pisos, louças diferentes em cada um e o prédio a 0°, 30° ou 90°: 103 casas novas deram 1 com defeito; na 0.748, 52 em 101 (as mesmas).
 
 **Entrada e saída.** O arquitecto diz o lado; o programa propõe o ponto nesse lado mais perto do que vai servir, junto a
 um canto e nunca numa porta ou janela, e diz que é uma proposta a confirmar com a entidade gestora.
@@ -1421,6 +1439,7 @@ paredes da courette, a porta de visita e as aberturas nas lajes não são desenh
 | 16 | 0.746 (feito) | Zonas técnicas: por onde as redes podem, devem ou não podem passar; courettes propostas e verificação (§7-T) | §4, §11, §13, §41, §42, §57 |
 | — | 0.747 (feito) | Água quente a partir de um piso do meio: um só tubo vertical para cima e para baixo, sem cruzamentos (§7-A) | §15, §18 |
 | — | 0.748 (feito) | Tubos de água a direito de um compartimento para o do lado; a entrada acertada com a linha do primeiro (§7-A) | §15, §18, §45 |
+| — | 0.749 (feito) | Ramais e tubos verticais que não passam uns pelos outros, também com louças diferentes em cada piso (§7-A) | §15, §18, §42, §45 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1438,7 +1457,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.748)
+## 10. Limitações conhecidas (0.749)
 
 - **Zonas técnicas:** guiam as águas, os esgotos, o gás, os colectores pluviais e a rega. A electricidade, as telecomunicações, a climatização e a energia solar só são verificadas contra elas. A courette
   proposta é um lugar reservado: as paredes, a porta de visita, as aberturas nas lajes e a resistência ao fogo ficam por fazer e são ditas. O programa não verifica a ventilação da courette, o peso dos tubos nem
@@ -1446,8 +1465,8 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 - **Água que chega por baixo, dentro de uma courette, a um piso do meio:** se a entrada ficar exactamente no lugar do tubo que sobe e desce, não cabe o tê; o tubo que desce fica por ligar, e é dito. Não
   aconteceu em nenhum dos prédios ensaiados.
 - **De um piso do meio, onde a coluna sobe e desce da ponta de um tubo,** o tubo do compartimento do lado sai por um tê e corre a 12 cm da linha do primeiro (§7-A).
-- **Termoacumulador encostado ao canto por onde a água fria entra e sobe,** numa cozinha sem casa de banho ao lado: o ramal de água fria do aparelho passa pela descida da água quente dele. É dito em «Verificar
-  incompatibilidades». Já era assim na 0.747; afastar o aparelho mais 10 cm do canto resolve.
+- **Cruzamentos que restam** (0.749): em casas muito apertadas pode ficar um tubo a atravessar outro, uma louça por ligar ou um resto de tubo aberto, cerca de 1 casa em cada 100 nos ensaios. O caso mais claro é o de um
+  termoacumulador no mesmo canto por onde passa o tubo de queda: o aparelho e o tubo querem o mesmo lugar. É sempre dito em «Verificar incompatibilidades» ou «Verificar conectividade»; afastar a louça uns 10 cm costuma resolver.
 - **Orçamento das redes:** as estimativas usam distâncias e larguras correntes, por confirmar. Os condutores contam 3 por circuito, sem os retornos dos interruptores. As passagens e os roços só contam onde o
   tubo está mesmo desenhado dentro da parede. A vala conta à profundidade média de cada tubo, com paredes a direito. Não há preços de fornecedores nem actualização de preços no tempo. Numa folha que já existe, uma tabela que não
   caiba passa do papel: muda-se o papel em «Editar tipo…».
@@ -1596,7 +1615,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A65 | As cores dos mapas: verde dentro dos limites, laranja a rever, vermelho fora ou por ligar | Leitura imediata, com a legenda escrita |
 | A68 | O programa avisa que uma louça saiu do sítio, mas só actualiza quando o arquitecto manda | Está a meio de um desenho; os tubos não devem mudar sozinhos |
 | A69 | Numa rede alterada à mão, só o ramal da louça que se mexeu; os ramais do arquitecto só com a opção ligada | «Preservar decisões e alterações manuais» |
-| A70 | Um esgoto pode entrar na prumada até 40 cm mais abaixo do que o habitual | Sem isso, um duche afastado ficava por ligar; a pendente nunca é reduzida |
+| A70 | Um esgoto pode entrar na prumada até 80 cm mais abaixo do que o habitual (40 cm até à 0.748) | Sem isso, um duche afastado ficava por ligar; a pendente nunca é reduzida |
 | A71 | As louças e as tomadas do arquitecto não andam com a parede: são ditas | O programa não muda a arquitectura sozinho |
 | A72 | Dois ambientes no mesmo espaço recebem electricidade como um só | Se não, tudo ficava a dobrar |
 | A73 | Os tubos novos vêm com a medida corrente e são calculados no fim, por omissão ligado | O mesmo que ao gerar (A50) |
@@ -1750,7 +1769,7 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A237 | Em cada courette há um só tubo vertical de cada rede de água, para todos os compartimentos que serve | Vários ao lado uns dos outros enchiam-na e os tubos cruzavam-se |
 | A238 | A courette proposta é ensaiada com o traçado dos esgotos: fica a que serve mais compartimentos do grupo | Pedido §13: ductos partilhados, menos ramificações |
 | A239 | Num piso do meio, a água sobe e desce no mesmo sítio, com um tê; o tubo desse piso entra pelo lado do tê | Uma só coluna: menos tubo, menos furos nas lajes e nada a cruzar-se |
-| A240 | Um tubo principal afasta-se 13 cm das ligações das louças da mesma água e 5 cm da descida da água quente, se houver outro lugar | Medida de dois tês seguidos em Ø25; por confirmar |
+| A240 | Um tubo principal afasta-se 16,5 cm (13 cm até à 0.748) das ligações das louças da mesma água e 5 cm da descida da água quente, se houver outro lugar | Medida de dois tês seguidos em Ø25; por confirmar |
 | A241 | Numa courette, tocar no tubo de outro compartimento ou num ramal custa muito mais do que passar ao lado | O duche rodado mostrou a água quente em cima do ramal |
 | A242 | De dois lugares iguais na courette, fica o do lado de onde a água vem | O tubo que lá chega deixa os outros livres |
 | A243 | De um compartimento para o do lado, o tubo de água segue a direito da ponta do outro; só se afasta para contornar o que está à frente e volta logo à linha | Pedido do dono («Endireitar os tubos») |
@@ -1759,3 +1778,8 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A246 | A entrada da água é acertada com a linha do primeiro tubo quando está a menos de 12 cm | O tubo fica paralelo à parede; a entrada muda no máximo 12 cm, só para dentro ou para fora |
 | A247 | Um tubo do programa que comece da outra ponta, na mesma linha, não conta como mudado à mão | O sítio é o mesmo |
 | A248 | O registo do compartimento dá lugar a um por louça quando não cabe, ou quando só cabe junto ao tecto num compartimento por onde passa a água de outros | Nenhuma louça fica por fechar; completa a A152 e a A153, por confirmar |
+| A249 | Os dois ramais de água de uma louça são escolhidos em conjunto, até 40 cm para cada lado da entrada, com 4 cm livres ou, não havendo, 1,2 cm | Pedido do dono («Corrigir o cruzamento»); as folgas estão por confirmar |
+| A250 | Um tubo vertical não passa a menos de 9 cm das torneiras de uma louça, e pode ficar até 40 cm além da ponta do tubo do compartimento | Fica livre o lugar das ligações; por confirmar |
+| A251 | Havendo um cruzamento, a entrada da água pode mudar para outro lugar do mesmo lado do edifício | O lado é do arquitecto; o ponto continua a ser uma proposta a confirmar com a entidade gestora |
+| A252 | O esgoto de uma louça encostada à prumada desce na parede e passa por baixo das torneiras dela | De outro modo atravessava a água da própria louça |
+| A253 | O tubo de um compartimento pode chegar a 7 cm da parede do canto, quando uma louça toma aí a água e não há tubo de queda nesse canto | Sem isso a água fria tinha de passar pela quente; por confirmar |

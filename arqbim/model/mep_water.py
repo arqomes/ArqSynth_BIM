@@ -55,7 +55,8 @@ ON_FLOOR = 0.10                     # m: a stack is in two at a floor with this 
 IN_ROOM = 0.10                      # m: a level pipe of the architect's this near a room is that room's
 UNDER_ITS = 1.0                     # m: a pipe wholly this much under a storey's floor is on the one it is in (0.732)
 THROUGH = 0.9                       # an upright pipe this much of a storey's height is a stack or a riser
-LOWER = 0.40                        # m: a drain may go down this much more to find room on its stack (0.728)
+ENTRIES, APART = 6, 0.30            # (0.749) so many places the water may come in at are looked at, this far from one another at the least (m)
+LOWER = 0.80                        # m: a drain may go down this much more to find room on its stack (0.728; 0.40 until 0.749: under the floor, as a shower's)
 SAME_HEIGHT = 0.03                  # m: …and this near the height of the program's own, a network goes on from it
 STACK, PIPE = "tubo_100", "tubo_25"
 FOOTING = 5.0                       # what a stack that comes down on a pad footing costs (a water pipe's: pl.PRICES)
@@ -573,7 +574,7 @@ def _place_fixtures(doc, out, wanted, removed, index):
         ends = {p.system: (float(p.at[0]), float(p.at[1])) for p in node.ports if p.system in ("cold", "hot")}
         room.fixtures.append(pl.Fixture(o.id, at, way, frozenset(left), kind, kind in HEATERS, asks, ends))
     for room in out.rooms:
-        room.fixtures.sort(key=lambda f: f.id)
+        room.fixtures.sort(key=lambda f: (round(f.at[0], 2), round(f.at[1], 2), f.id))        # (0.749: by place — two equal houses, equal networks)
 
 
 # ---------------------------------------------------------------- the plan
@@ -620,17 +621,24 @@ def lay(there, what, place, values=None):
     wet = [r for r in there.rooms if any(f.systems for f in r.fixtures)]
     lowest = min((r.storey for r in wet), default=0)
     if "cold" in wanted and place.get("water_side"):
-        towards = []                                    # (best of all: where a room's own pipe begins)
+        towards, over = [], []                          # (best of all: where a room's own pipe begins)
         for room in wet:
             line, _corners = pl.main_line(room.outline, [f for f in room.fixtures if "cold" in f.systems], pl.COLD_IN)
-            if room.storey == lowest and line is not None and any("cold" in f.systems for f in room.fixtures):
-                towards += [line[0], line[-1]]
+            if line is not None and any("cold" in f.systems for f in room.fixtures):
+                (towards if room.storey == lowest else over).extend((line[0], line[-1]))
         found = entries.places(place["water_side"], there.angle, there.footprint, towards, plans, there.doorways, there.closed) if towards else []
         barred = zn.shut(there.tech, "water", level.z, level.z + pl.COLD_Z)     # (0.746: it does not come in through a forbidden zone)
-        found = next(iter(zn.clear_of(found, barred)), None)
-        if found is not None:
-            z = level.z + entries.HEIGHT
-            out.entry = {"points": [(*found["outside"], z), (*found["inside"], z), (*found["inside"], z)], "storey": 0}
+        found = zn.clear_of(found, barred)
+        if found:
+            z, places = level.z + entries.HEIGHT, [found[0]]
+            # (0.749: …and some others, for when the pipes would go through one another from there: under where those of a storey over begin, then farther)
+            under = zn.clear_of(entries.places(place["water_side"], there.angle, there.footprint, over, plans, there.doorways, there.closed), barred)[
+                :len(over)] if over else []
+            for one, apart in [(p, pl.MIN_WATER / 2) for p in under] + [(p, APART) for p in found]:
+                if len(places) < ENTRIES and all(math.dist(one["inside"], p["inside"]) > apart for p in places):
+                    places.append(one)
+            points = [[(*p["outside"], z), (*p["inside"], z), (*p["inside"], z)] for p in places]
+            out.entry = {"points": points[0], "storey": 0, "others": points[1:]}
     out.terrace, told, ground = place.get("terrace") != "no", [], there.ground
     if "drains" in wanted and place.get("sewer_side"):
         stacks, _of = pl.stacks(there.rooms, there.levels, choice=choice)
@@ -1025,7 +1033,7 @@ class _Maker:
         for index, run in enumerate(layout.runs):
             for room in run.rooms:
                 of_room.setdefault(room, []).append(self.groups.get(index, set()))
-        for room in self.found.read.rooms:
+        for room in sorted(self.found.read.rooms, key=lambda r: (r.storey, pl._where(r), r.id)):       # (0.749: by place)
             fixtures = [f for f in room.fixtures if f.systems]
             groups, place = list(of_room.get(room.id, [])), None
             if room.id in layout.stack_of and "drains" in wanted:
@@ -1033,6 +1041,7 @@ class _Maker:
                 groups.append(self.stacks[k])
                 place, at = (k, room.storey), layout.stacks[k].at
                 fixtures.sort(key=lambda f: (-round(math.dist(f.at, at), 3), f.id))      # (the farthest falls most)
+            fixtures.sort(key=lambda f: not f.heats)    # (0.749: what heats the water first — both its waters come to it, side by side)
             for fixture in fixtures:
                 self.join(fixture.id, groups, fixture.systems - missing, place)
 
@@ -1069,7 +1078,7 @@ class _Maker:
         half = max(catalog.BY_KEY[STACK].profile[:2]) / 2
         ifc.keep_off = [(tuple(at), half)]
         try:
-            self._share(guid, systems, pool, split, stack.buffer(2 * half))
+            self._share(guid, systems, pool, split, stack.buffer(3 * half))         # (0.749: nor by the mouth of its tee)
         finally:
             ifc.keep_off = ()
 

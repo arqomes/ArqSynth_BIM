@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.749.0 — 2026-12-24
+
+- **Corrigido: tubos de água que se atravessavam junto às louças.** Com o termoacumulador encostado ao canto por onde a água fria sobe, o tubo de água fria do aparelho passava pelo da água quente. O mesmo podia
+  acontecer com um lava-loiça, um lavatório, um duche ou uma banheira. Agora os dois ramais de cada louça são escolhidos em conjunto e contornam o que lá está.
+- **Casas com louças diferentes em cada piso.** Os tubos verticais escolhem um lugar onde não atravessam nada em nenhum dos pisos. Se mesmo assim houver um cruzamento, o programa ensaia outros lugares e fica com o melhor.
+- **O tubo do compartimento chega ao canto** quando é aí que o aparelho toma a água.
+- **O esgoto de um lavatório** encostado ao tubo de queda passa por baixo das suas próprias torneiras, e já não através delas.
+- **Lava-loiça sem lugar no tubo de queda:** quando outras louças já lá entram à mesma altura, o esgoto pode entrar mais abaixo, até 80 cm (antes 40 cm). A pendente mantém-se.
+- **Corrigido:** um termoacumulador sozinho num compartimento, junto ao canto, ficava sem água.
+- **Corrigido:** duas casas iguais podiam sair com redes diferentes. Agora saem sempre iguais.
+- **O que ainda pode acontecer:** em casas muito apertadas pode restar um cruzamento ou uma louça por ligar, cerca de 1 em cada 100 nos ensaios. «Verificar incompatibilidades» e «Verificar conectividade» dizem onde.
+- **Projetos já feitos** não mudam sozinhos: as redes ficam como estão até as gerar outra vez.
+
 ## 0.748.0 — 2026-12-24
 
 - **Os tubos de água seguem a direito** de um compartimento para o do lado. Antes, o tubo saía por um tê, encostava à parede 11 ou 12 cm e voltava à mesma linha: três curvas a mais. Agora continua da ponta do outro.
