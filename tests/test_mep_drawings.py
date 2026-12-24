@@ -23,6 +23,7 @@ from arqbim.core.mep import texts  # noqa: E402
 from arqbim.ifc import catalog  # noqa: E402
 from arqbim.model import bim, drawings, dxf, mep  # noqa: E402
 from arqbim.model import mep_drawings as md  # noqa: E402
+from arqbim.model.mep_cuts import scale_of  # noqa: E402
 from arqbim.model.document import Document  # noqa: E402
 from tests.test_mep_water import _own_pipe, house, run  # noqa: E402
 
@@ -278,7 +279,9 @@ class Base(unittest.TestCase):
 class OnProject(Base):
     def test_a_drawing_of_each_network_there_is_and_no_other(self):
         views = md.views(self.doc)
-        self.assertEqual({ref.partition("|")[0] for _k, ref in views}, {"cold", "hot", "drains", "vents", "outlets", "lights", "circuits"})
+        self.assertEqual({ref.partition("|")[0] for k, ref in views if k not in md.TOGETHER},
+                         {"cold", "hot", "drains", "vents", "outlets", "lights", "circuits"})
+        self.assertEqual({k for k, _ref in views if k in md.TOGETHER}, set(md.TOGETHER))           # (0.753: tests/test_mep_cuts.py)
         self.assertEqual([k for k, ref in views if ref.partition("|")[0] == "cold"], [md.PLAN, md.PLAN, md.SCHEME, md.ISO])
         for kind, ref in views:
             drawing = self.view(kind, ref)
@@ -492,7 +495,7 @@ class Difficult(unittest.TestCase):
         self.assertTrue(all(net.start is not None for net in md.read(doc).nets if net.set == "hot"))
         for kind, ref in md.views(doc):
             drawing = drawings.of_view(doc, kind, ref, "x")
-            laid = dw.on_paper(drawing.net, drawing.net_place, 0.1)[0]
+            laid = dw.on_paper(drawing.net, drawing.net_place, scale_of(kind) / 1000.0)[0]
             self.assertLessEqual(laid.left, 2, (kind, ref))
             if kind == md.SCHEME:
                 self.assertEqual(overlaps(drawing.net), [], ref)

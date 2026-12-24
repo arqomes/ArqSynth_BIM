@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.753.0 — 2026-12-24
+
+- **Alçados das paredes com louças.** «Folhas das redes» faz, de cada casa de banho e cozinha, uma planta e um alçado de cada parede com louças. Os tubos veem-se como se nada os tapasse. Cada ligação traz a rede, o
+  diâmetro e a altura acima do piso, e as louças ficam cotadas aos cantos.
+- **Cortes pelos tubos verticais.** Mostram cada tubo de queda e cada coluna de cima a baixo, e dizem a que alturas atravessam cada laje, teto falso, cobertura, viga ou fundação. As plantas de cada rede marcam por
+  onde passa cada corte (T1, T2…).
+- **Pormenores de ligação.** Uma louça de cada tipo, de frente e de lado, com os tubos dela, e uma caixa de visita cortada com as soleiras. São tirados do projeto e dizem quantas ligações iguais há.
+- **Em «Desenhos»** pode pedir só os alçados, só os cortes ou só os pormenores. «Todos» passa a incluí-los: um projeto que já tinha folhas ganha as novas da próxima vez que correr a automação.
+- **Escalas próprias:** 1:25 nos alçados, 1:50 nos cortes e 1:10 ou 1:20 nos pormenores, ou a seguinte que couber. A escala do formulário vale para as plantas e as isometrias.
+- **Seguem o projeto.** Se mover uma louça, as cotas e as alturas mudam. Com a folha aberta, clique em «Atualizar desenhos (o modelo mudou)».
+- **O que falta é dito:** louças sem alçado, pisos sem laje no sítio do tubo, sifões que o programa não desenha.
+- **O que ainda não faz:** alçados de eletricidade, telecomunicações e climatização. As aberturas nas lajes ficam por aprovar por quem calcula a estrutura.
+
 ## 0.752.0 — 2026-12-24
 
 - **Mover uma louça leva os tubos dela.** Ao mover ou rodar um lavatório, uma sanita, um lava-loiça ou o termoacumulador, a água e o esgoto acompanham no mesmo momento. Antes ficavam para trás até usar «Atualizar

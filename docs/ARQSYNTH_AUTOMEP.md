@@ -762,8 +762,7 @@ no projeto e vale para todos os desenhos das redes. Duas redes não podem ter as
 - O esquema unifilar de muitos quadros põe-nos lado a lado.
 - No Navegador, o duplo clique num desenho que só existe em papel abre a folha onde está.
 
-**Do pedido §50, por fazer.** Cortes técnicos e pormenores das instalações; orçamento (as plantas de telecomunicações chegaram na 0.733 as de climatização na 0.734 e as de energia solar na 0.735, as do gás na 0.736; depende de
-preços no projeto); escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
+**Do pedido §50.** Vieram depois: as plantas de telecomunicações (0.733), climatização (0.734), energia solar (0.735) e gás (0.736), o orçamento (0.744, §7-S) e os alçados, cortes e pormenores (0.753, §7-X). Por fazer: escolha de unidades; símbolos próprios além das letras. As memórias, as medições e os mapas de equipamentos, tubagens e
 circuitos já existiam (§2) e continuam onde estavam.
 
 ## 7-J. Telecomunicações (0.733)
@@ -1453,6 +1452,53 @@ mais longe), ou a descida ficava ligada com uma folga de até 5 cm por desenhar.
 algum ficou para trás, com a razão. Nenhum cruzamento novo ficou por dizer, e desfazer repôs sempre tudo. Ao longo da parede quase sempre dá; 10 a 20 cm para fora da parede é o mais difícil, porque os tubos verticais
 estão logo à frente dela. Nos casos com aviso, «Atualizar instalações» deixou a rede sem cruzamentos em 21 de 30.
 
+## 7-X. Alçados, cortes e pormenores das instalações (0.753)
+
+Até à 0.752, as folhas das redes tinham plantas, esquemas e isometrias. Faltava ver as redes de frente, contra a parede onde vão ser feitas. Chegam três desenhos, todos com águas, esgotos e gás juntos, sobre o
+edifício em cinzento.
+
+| Desenho | O que mostra | Escala |
+|---|---|---|
+| **Alçados técnicos**, compartimento a compartimento | Uma planta do compartimento com a letra de cada parede, e um alçado de cada parede com louças ou aparelhos encostados. Os tubos veem-se como se nada os tapasse. Em cada ligação: a rede, o diâmetro e a altura do eixo acima do piso. A distância de cada louça aos cantos, cotada | 1:25, ou 1:50 |
+| **Cortes técnicos** T1, T2… | Os tubos verticais, de cima a baixo. De cada um: o diâmetro, de que altura a que altura vai, e as alturas em que atravessa cada laje, teto falso, cobertura, viga ou fundação | 1:50, 1:100 ou 1:200 |
+| **Pormenores de ligação** | Uma louça de cada tipo, de frente e de lado, só com os tubos dela; e uma caixa de visita cortada, com as soleiras de cada tubo e a lista das medidas de todas | 1:10, 1:20 ou 1:25 |
+
+**Como se escolhe**
+
+| | |
+|---|---|
+| Paredes | As que têm uma louça ou um aparelho encostado (a 25 cm ou menos), dentro de um compartimento. As letras são as mesmas dos alçados interiores |
+| Louças sem alçado | As que não têm compartimento à volta, ou não estão encostadas a uma parede dele. São ditas ao fazer as folhas |
+| Cortes | Um corte junta os tubos verticais que estão até 4 m uns dos outros ao longo da parede e até 60 cm para a frente ou para trás. Cada tubo vertical aparece num só corte. Olha-se do lado que tem menos à frente |
+| Lugar do corte | Nas plantas de cada rede aparece a marca T1, T2…, desde que o corte esteja numa folha |
+| Pormenor | A ligação mais repetida no projeto. O desenho diz quantas são iguais: «Ligação igual no modelo: 3 de 4» |
+
+**De onde vem cada coisa.** Alturas e atravessamentos são medidos no modelo; diâmetros e pendentes são os do cálculo (§7-B). O desenho não calcula nada e não fica guardado: é feito do modelo de cada vez que se vê ou se
+imprime. Um tubo atravessa uma laje inteira, da face de baixo à de cima, contando com a largura dele: um tubo com o eixo à beira de uma sapata, mas que lhe toca, é dito.
+
+**O que é dito em vez de inventado**
+
+- Onde um tubo sobe um piso e o modelo não tem laje: «Piso 1 (+3,00): sem laje no modelo neste ponto».
+- Os sifões não estão no modelo: o pormenor diz que são precisos e que o programa não os desenha.
+- As aberturas nas lajes ficam por aprovar por quem calcula a estrutura. O corte dá as alturas, não abre nada (§40 do pedido).
+- O estado do cálculo e «proposta conceptual», em todos.
+
+**Folhas.** «Folhas das redes», em «Desenhos»: «Todos» inclui agora estes três; «Só alçados das paredes com louças», «Só cortes pelos tubos verticais» e «Só pormenores de ligação» fazem um de cada vez. Os desenhos de um
+compartimento vão juntos e à mesma escala. Os pormenores vão todos à mesma escala, pelo menos dois por folha. A escala pedida no formulário vale só para as plantas e as isometrias. Pedidos por rede («Águas»,
+«Esgotos», «Gás»), só saem os que têm alguma coisa dessa rede, e só se forem pedidos pelo nome.
+
+**Seguem o projeto.** Mover uma louça muda as cotas e as alturas do alçado dela. Com a folha aberta, «Atualizar desenhos (o modelo mudou)» mostra a mudança, como nas outras folhas. Um compartimento apagado tira os seus
+alçados das folhas na vez seguinte em que se fizerem.
+
+**Em ficheiro.** PDF, SVG e DXF. No DXF, o contorno das peças de cada rede fica numa camada própria (`…_PECAS`), as cotas de nível em `PISOS`, as louças em `LOUCAS` e as marcas dos cortes em `CORTES`.
+
+**Onde está.** `core/mep/side.py` (o plano vertical, o que um tubo atravessa, que tubos entram em cada corte; puro), `model/mep_cuts.py` (os desenhos), `model/mep_sheets.py` (as folhas).
+
+**Medido.** Entre 0,1 e 1,5 s por desenho. As folhas todas de um prédio de 3 pisos com 2 fogos por piso (12 compartimentos com louças) levam cerca de 8 s; sem os desenhos novos levavam 3 s.
+
+**Ensaiado.** 29 casas ao acaso, de um a três pisos, direitas e viradas, com lajes, tetos falsos e coberturas: 358 desenhos. As 296 alturas escritas foram comparadas com as ligações no ficheiro, e os 108
+atravessamentos com um cálculo à parte, feito com volumes. Nenhum diferente. Nenhuma palavra ficou por escrever à escala da folha.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1475,7 +1521,7 @@ estão logo à frente dela. Nos casos com aviso, «Atualizar instalações» dei
 | Comparar alternativas das redes (0.729) | `doc.mep.alternatives` (só leitura), com janela própria; `.keep` e `.forget`; «Prioridade» em «Gerar águas e esgotos» | **Testada (0.729)** |
 | Reservatório e bomba (0.730) | `doc.mep.supply.options` ou `doc.mep.supply.place` seguido de `doc.mep.water.generate`, `doc.mep.size` e `doc.mep.supply.state` (com ensaio); `doc.mep.supply.data` nas Propriedades | **Testada (0.730)** |
 | Esgotos até à rua (0.731) | `doc.mep.configure`, `doc.mep.water.generate`, `doc.mep.sewer.chambers` (só com «Incluir os meus tubos»), `doc.mep.size` e `doc.mep.sewer.state` (com ensaio); `doc.mep.sewer.chamber` nas Propriedades | **Testada (0.731)** |
-| Folhas das redes (0.732) | `doc.mep.sheets` (com ensaio) | **Testada (0.732)** |
+| Folhas das redes (0.732); com alçados, cortes e pormenores (0.753) | `doc.mep.sheets` (com ensaio) | **Testada (0.732, 0.753)** |
 | Aspeto das redes no papel (0.732) | `doc.mep.look` (com ensaio) | **Testada (0.732)** |
 | Gerar telecomunicações (0.733) | `doc.mep.telecom.generate` (com ensaio) | **Testada (0.733)** |
 | Estado das telecomunicações (0.733) | `doc.mep.telecom.state` (só leitura) | **Testada (0.733)** |
@@ -1529,6 +1575,7 @@ estão logo à frente dela. Nos casos com aviso, «Atualizar instalações» dei
 | — | 0.749 (feito) | Ramais e tubos verticais que não passam uns pelos outros, também com louças diferentes em cada piso (§7-A) | §15, §18, §42, §45 |
 | — | 0.750 (feito) | Mover um tubo à mão: os ligados acompanham, as louças ficam, e diz-se quando não pode ser (§7-U) | «Preservar decisões e alterações manuais», editável |
 | — | 0.752 (feito) | Mover uma louça leva os tubos dela; a entrada de água fica onde está quando se actualiza (§7-V) | §43, editável |
+| 17 | 0.753 (feito) | Alçados das paredes com louças, cortes pelos tubos verticais e pormenores de ligação, em folhas (§7-X) | §50 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1541,13 +1588,17 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | ~~Reservatório de aproveitamento da água da chuva e rede não potável~~ | §24 | Feito na 0.743 (§7-R). Sanitas e águas tratadas ficam de fora: pedem autorização |
 | ~~Medições e orçamento das redes~~ | §4, §44, §46, §50 | Feito na 0.744 (§7-S). Os preços são do arquitecto |
 | ~~Definir zonas técnicas~~ | §4, §11, §13, §57 | Feito na 0.746 (§7-T). Falta a electricidade, as telecomunicações e a climatização seguirem-nas no traçado |
-| Cortes técnicos e pormenores das instalações | §50 | Plantas, esquemas e isometrias |
+| ~~Cortes técnicos e pormenores das instalações~~ | §50 | Feito na 0.753 (§7-X), para águas, esgotos, pluviais e gás |
 | Tubos de refrigerante, condutas, cabos dos painéis | §35, §37 | São ditos como pendentes |
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.752)
+## 10. Limitações conhecidas (0.753)
 
+- **Alçados, cortes e pormenores** (0.753, §7-X): só águas, esgotos, pluviais e gás; não há alçados de electricidade, telecomunicações nem climatização. Uma louça no meio de um compartimento, ou sem compartimento à volta,
+  não tem alçado, e é dito. Uma louça encostada a uma parede curva também não. As louças e máquinas trazidas de outros programas aparecem, mas não têm alçado próprio: o ficheiro não diz qual é a face de trás. A numeração
+  T1, T2… segue a ordem dos tubos verticais: juntar um tubo de queda pode mudar o número dos outros cortes. As vigas e as sapatas atravessadas são ditas, não verificadas. As caixas pluviais têm pormenor; as caleiras e os
+  reservatórios não.
 - **Mover uma louça** (0.752, §7-V): 10 a 20 cm para fora da parede, os tubos ficam muitas vezes ligados mas a atravessar outros, e é dito. «Atualizar instalações» resolve a maior parte, não todos. O diâmetro não é
   recalculado sozinho. Mudar a louça de piso não leva os tubos.
 - **Mover um tubo à mão** (0.750, §7-U): rodar um tubo não leva os que lhe estão ligados. O programa não procura outro caminho nem impede que o tubo
@@ -1896,3 +1947,11 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A269 | Mais de 20 louças movidas de uma vez esperam por «Atualizar instalações» | Evita uma espera longa ao mover um piso inteiro |
 | A270 | Atravessar uma laje não é dito como cruzamento ao mover a louça | Os ramais atravessam-na sempre; «Verificar incompatibilidades» continua a contá-la |
 | A271 | Ao actualizar, a água continua a entrar pelo mesmo sítio, ou até 30 cm dele, enquanto não der cruzamentos | A ligação à rua não deve mudar por causa de uma louça; por confirmar |
+| A272 | Só têm alçado as paredes com louças ou aparelhos encostados, a 25 cm ou menos | As outras paredes não têm ligações a mostrar; por confirmar |
+| A273 | A altura de cada ligação é a do eixo do tubo, a partir do nível do piso do compartimento | É como se marca na obra, mas há quem conte do pavimento acabado; por confirmar |
+| A274 | Os alçados, os cortes e os pormenores juntam águas, esgotos e gás no mesmo desenho | Mostra o que tem de caber na mesma parede; por confirmar se quer também um por rede |
+| A275 | Um corte junta os tubos verticais até 4 m de distância e 60 cm de fundo | Valores do programa; por confirmar |
+| A276 | O pormenor de cada tipo de louça é o da ligação mais repetida, e diz quantas são iguais | Um pormenor por louça enchia as folhas; por confirmar |
+| A277 | «Todos» em «Folhas das redes» passa a incluir os alçados, os cortes e os pormenores | Um projecto que já tinha folhas ganha as novas da próxima vez que se correr; quem não as quiser escolhe «Só plantas» |
+| A278 | Os pormenores vão todos à mesma escala, pelo menos dois por folha | A 1:10 ficava um por folha A3; por confirmar |
+| A279 | Os sifões não são desenhados, e o pormenor di-lo | Não estão no modelo, e desenhar um seria inventar a peça |

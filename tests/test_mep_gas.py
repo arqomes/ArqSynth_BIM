@@ -286,7 +286,7 @@ class OnProject(unittest.TestCase):
         self.assertTrue(set(things(doc)) | set(pipes(doc)) <= set(center.pieces))
         self.assertIn("gas", [r.key for r in mc._sections(doc, center)])
         self.assertIn(t("mep.ce.discipline.gas"), [r.title for r in mc.rows(doc, center, "discipline")])
-        views = [v for v in md.views(doc) if v[1].startswith("gas")]
+        views = [v for v in md.views(doc) if v[1].partition("|")[0] == "gas"]
         self.assertEqual(sorted(v[0] for v in views), sorted((md.PLAN, md.PLAN, md.SCHEME, md.ISO)))
         for kind, name, *_rest in views:
             drawing = drawings.of_view(doc, kind, name, "x")

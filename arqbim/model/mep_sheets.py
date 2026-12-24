@@ -1,5 +1,6 @@
 """(0.732) The installations' drawings on sheets (docs/ARQSYNTH_AUTOMEP.md §7-I): each network's plans, its scheme and its isometric, the
-boards' single-line diagram and the tables of what was worked out.
+boards' single-line diagram and the tables of what was worked out; (0.753, §7-X) the rooms' walls with their pipes, the cuts in front of
+the risers and the details of what is joined, all the networks of water and gas in each.
 
 A sheet keeps no drawing: each is a detail view whose parent is one of mep_drawings.KINDS, made from the model when it is looked at or
 printed. What is on a sheet already is not put on another; a drawing there is nothing for any more goes, and its sheet with it when it
@@ -11,7 +12,7 @@ from dataclasses import dataclass, field
 
 from ..core.mep import states as st
 from ..i18n import t
-from . import drawings, mep_size
+from . import drawings, mep_cuts, mep_size
 from . import mep_drawings as md
 from . import sheets as sh
 
@@ -19,8 +20,8 @@ WHAT = {"all": (md.COLD, md.HOT, md.DRAINS, md.VENTS, md.RAIN, md.REUSE, md.OUTL
         "water": (md.COLD, md.HOT),
         "drains": (md.DRAINS, md.VENTS, md.RAIN, md.REUSE), "power": (md.OUTLETS, md.LIGHTS, md.CIRCUITS),
         "telecom": (md.TELECOM,), "hvac": (md.HVAC,), "solar": (md.SOLAR,), "gas": (md.GAS,)}
-DRAWN = {"all": md.KINDS, "plans": (md.PLAN,), "diagrams": (md.SCHEME, md.ISO)}
-SCALES = (100, 200, 500)                    # the first of them that goes on a sheet, when none is asked for
+DRAWN = {"all": md.KINDS, "plans": (md.PLAN,), "diagrams": (md.SCHEME, md.ISO), "walls": (md.WALL,), "cuts": (md.CUT,), "details": (md.DETAIL,)}
+SCALES = (100, 200, 500)                    # the first of them that goes on a sheet, when none is asked for (mep_cuts.SCALES: the others')
 PAPERS = ("A3", "A2", "A1", "A0")
 TABLES = (("water", (md.COLD, md.HOT)), ("drains", (md.DRAINS,)), ("rain", (md.RAIN,)), ("circuits", (md.OUTLETS, md.LIGHTS, md.CIRCUITS)))
 
@@ -55,6 +56,7 @@ class Plan:
     asked: str = ""                         # the paper asked for
     larger: list = field(default_factory=list)          # [Page] on a larger paper than the others
     outsize: list = field(default_factory=list)         # [Item] that go on no paper at the scale asked for
+    loose: list = field(default_factory=list)           # [name] the fixtures that are on no wall's elevation (0.753)
 
     @property
     def idle(self):
@@ -62,9 +64,19 @@ class Plan:
 
 
 def _wanted(doc, what, drawn, vents):
-    """[(kind, ref)] of the drawings asked for that there is something for."""
-    return [(kind, ref) for kind, ref in md.views(doc) if kind in DRAWN[drawn]
-            and ref.partition("|")[0] in WHAT[what] and (vents or ref.partition("|")[0] != md.VENTS)]
+    """[(kind, ref)] of the drawings asked for that there is something for. Those of the networks together go with all of them — or with
+    some, when they are asked for by themselves: then the ones with something of these."""
+    out = []
+    for kind, ref in md.views(doc):
+        which = ref.partition("|")[0]
+        if kind not in DRAWN[drawn]:
+            continue
+        if kind in md.TOGETHER:
+            if what == "all" or drawn != "all" and mep_cuts.sets_of(doc, kind, ref) & set(WHAT[what]):
+                out.append((kind, ref))
+        elif which in WHAT[what] and (vents or which != md.VENTS):
+            out.append((kind, ref))
+    return out
 
 
 def _tables(doc, what):
@@ -87,13 +99,18 @@ def _any_of(doc, sheet, asked, what, tables):
 def _labels():
     names = [t("mep.dr.set." + which) for which in md.SETS]
     return {t("mep.sh." + label, name=name) for label in ("plans", "diagrams", "scheme", "iso") for name in names} | {
-        t("mep.sh.tables"), t("mep.sh.unifilar")}
+        t("mep.sh.tables"), t("mep.sh.unifilar"), t("mep.sh.cuts"), t("mep.sh.details")}
+
+
+def _our_name(name):
+    name = re.sub(r" \(\d+\)$", "", name)
+    return name in _labels() or re.fullmatch(re.escape(t("mep.sh.walls", name="\0")).replace(re.escape("\0"), ".+"), name) is not None
 
 
 def _ours(doc, sheet):
     """Whether a sheet is still as this module made it: called so, with nothing but its drawings, and nobody wrote on it."""
     details = {d.uid: d for d in doc.details}
-    if re.sub(r" \(\d+\)$", "", sheet.name) not in _labels():
+    if not _our_name(sheet.name):
         return False
     return bool(sheet.views) and not sheet.imports and not sheet.revisions and all(
         v.kind == "detail" and v.ref in details and details[v.ref].parent[0] in md.KINDS
@@ -146,7 +163,7 @@ def plan(doc, what="all", drawn="all", vents=False, scale=0, paper="", tables=Tr
     todo = [item for item in todo if made[(item.kind, item.ref)] is not None]
     papers = PAPERS[PAPERS.index(paper):] if paper in PAPERS else ("A4", *PAPERS) if paper == "A4" else PAPERS
     rooms = {p: _room(doc, p, template) for p in papers}
-    scaled = [item for item in todo if item.kind != md.SCHEME]
+    scaled = [item for item in todo if item.kind not in (md.SCHEME, *md.TOGETHER)]
     choice = None
     for n in [scale] if scale else SCALES:
         sizes = {id(item): _size(md.framed(made[(item.kind, item.ref)], n, item.name), n) for item in scaled}
@@ -160,12 +177,47 @@ def plan(doc, what="all", drawn="all", vents=False, scale=0, paper="", tables=Tr
     for item in todo:
         if item.kind == md.SCHEME:                      # (a scheme is as large as its words ask, at any scale)
             item.scale, item.size = md.SCALE, _size(made[(item.kind, item.ref)], md.SCALE)
+    for alike in _alike(todo):
+        _scale(alike, made, papers[papers.index(out.paper):], rooms)
+    if what == "all" and md.WALL in DRAWN[drawn]:
+        out.loose = mep_cuts.without(doc)
     for item in others:
         item.extent = sh.extent(drawings.of_view(doc, item.kind, item.ref, item.name))
     names = {s.name for s in kept}
-    for name, items in _groups(todo, [item for item in others if item.extent is not None]):
+    for name, items in _groups(doc, todo, [item for item in others if item.extent is not None]):
         out.pages += _pages(name, items, names, papers[papers.index(out.paper):], rooms, out)
     return out
+
+
+def _alike(todo):
+    """[[Item]] of the drawings of the networks together that go at one scale: a room's plan and its walls, the cuts, the details."""
+    out = {}
+    for item in todo:
+        if item.kind in md.TOGETHER:
+            out.setdefault((item.kind, item.ref.partition("|")[0] if item.kind == md.WALL else ""), []).append(item)
+    return list(out.values())
+
+
+def _scale(items, made, papers, rooms):
+    """The first of their scales they go on the first paper with — or on a larger one; the details, two on a sheet at the least."""
+    sizes = {n: [_size(md.framed(made[(i.kind, i.ref)], n, i.name), n) for i in items] for n in mep_cuts.SCALES[items[0].kind]}
+    fit = next(([(n, p) for n, found in sizes.items() if all(_fits(s, rooms[p]) for s in found)] for p in papers
+                if any(all(_fits(s, rooms[p]) for s in found) for found in sizes.values())), [(list(sizes)[-1], papers[-1])])
+    n = fit[0][0]
+    if items[0].kind == md.DETAIL and len(items) > 1:
+        n = next((n for n, p in fit if _sheets(sizes[n], rooms[p]) <= (len(items) + 1) // 2), fit[-1][0])
+    for item, size in zip(items, sizes[n]):
+        item.scale, item.size = n, size
+
+
+def _sheets(sizes, room):
+    """How many sheets with this room some drawings take, in their order (as _pages puts them)."""
+    count, on = 1, []
+    for size in sizes:
+        if on and not _fits(sh._shelves(list(enumerate([*on, size])), room[0])[1], room):
+            count, on = count + 1, []
+        on.append(size)
+    return count
 
 
 def _on(item, room):
@@ -173,9 +225,9 @@ def _on(item, room):
     return item.size if item.extent is None else sh._size_at(sh.folded(item.extent, *room)[1], item.scale or 1)
 
 
-def _groups(todo, others):
-    """[(what a sheet of some of them is called, [Item])]: a network's plans together, its scheme and isometric together, the tables,
-    the diagram."""
+def _groups(doc, todo, others):
+    """[(what a sheet of some of them is called, [Item])]: a network's plans together, its scheme and isometric together, each room's
+    plan and walls, the cuts, the details, the tables, the diagram."""
     def plans(name):
         return lambda items: t("mep.sh.plans", name=name)
 
@@ -187,6 +239,11 @@ def _groups(todo, others):
         mine = [item for item in todo if item.ref.partition("|")[0] == which]
         for name, kinds in ((plans, (md.PLAN,)), (diagrams, (md.SCHEME, md.ISO))):
             out.append((name(t("mep.dr.set." + which)), [item for item in mine if item.kind in kinds]))
+    for room in dict.fromkeys(item.ref.partition("|")[0] for item in todo if item.kind == md.WALL):
+        name = mep_cuts.room_name(doc, mep_cuts.found(doc).rooms[room])
+        out.append((lambda items, name=name: t("mep.sh.walls", name=name), [i for i in todo if i.kind == md.WALL and i.ref.startswith(room + "|")]))
+    for label, kind in (("cuts", md.CUT), ("details", md.DETAIL)):
+        out.append((lambda items, label=label: t("mep.sh." + label), [item for item in todo if item.kind == kind]))
     for label, kind in (("tables", "schedule"), ("unifilar", "unifilar")):
         out.append((lambda items, label=label: t("mep.sh." + label), [item for item in others if item.kind == kind]))
     return [(name, items) for name, items in out if items]
@@ -256,7 +313,11 @@ def make(doc, found):
 
 def words_of(found):
     """[line]: what is on each sheet, and what the architect should know of them."""
-    lines = ["{} ({}): {}".format(page.name, page.paper, "; ".join(item.name for item in page.items)) for page in found.pages]
+    lines = []
+    for page in found.pages:
+        scales = {item.scale if item.kind in md.TOGETHER else None for item in page.items}
+        paper = "{}, 1:{}".format(page.paper, *scales) if len(scales) == 1 and None not in scales else page.paper
+        lines.append("{} ({}): {}".format(page.name, paper, "; ".join(item.name for item in page.items)))
     if any(item.kind in (md.PLAN, md.ISO) for page in found.pages for item in page.items):
         lines.insert(0, t("mep.sh.scale", scale=found.scale, paper=found.paper))
     if found.pages and found.asked and found.paper != found.asked:
@@ -265,10 +326,14 @@ def words_of(found):
         lines.append(t("mep.sh.larger", names=", ".join(page.name for page in found.larger)))
     if found.outsize:
         lines.append(t("mep.sh.outsize", names=", ".join(item.name for item in found.outsize)))
+    if found.loose:
+        lines.append(t("mep.sh.loose", names=", ".join("{} {}".format(n, name) if n > 1 else name for name, n in Counter(found.loose).items())))
     if found.gone:
         lines.append(t("mep.sh.gone", n=len(found.gone)))
     return lines
 
 
 def counts(found):
-    return Counter(item.kind if item.kind in md.KINDS else "table" for page in found.pages for item in page.items)
+    """{kind, "room" of a room's plan, "table" of any other: how many there are to make}"""
+    return Counter("room" if item.kind == md.WALL and item.ref.endswith("|") else item.kind if item.kind in md.KINDS else "table"
+                   for page in found.pages for item in page.items)

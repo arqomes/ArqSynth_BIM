@@ -1009,3 +1009,15 @@ São valores correntes de projecto ou escolhas do programa, sem norma por trás.
 | Louças movidas de uma vez | levam os tubos até | 20 | programa |
 | Descida de água ao lado da torneira | mais perto do que isto não há espaço para a curva | 8 cm | da medida das curvas |
 | Entrada de água, ao actualizar | fica no mesmo sítio, ou até | 30 cm dele | programa |
+
+## 40. AutoMEP — alçados, cortes e pormenores (`arqbim/model/mep_cuts.py`, `arqbim/core/mep/side.py`)
+
+| O quê | Quando | Valor | De onde |
+|---|---|---|---|
+| Louça encostada a uma parede | até | 25 cm | programa |
+| Escalas dos alçados | a primeira que couber | 1:25 · 1:50 | programa |
+| Escalas dos cortes | a primeira que couber | 1:50 · 1:100 · 1:200 | programa |
+| Escalas dos pormenores | a primeira com dois por folha | 1:10 · 1:20 · 1:25 | programa |
+| Tubos verticais no mesmo corte | ao longo da parede · para trás | 4 m · 60 cm | programa |
+| Por baixo do piso, no alçado | tubos do próprio compartimento, até | 95 cm | programa |
+| Tubos da louça, no pormenor | para cada lado, até | 45 cm | programa |

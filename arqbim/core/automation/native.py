@@ -644,12 +644,21 @@ _MEP_SHEETS = {
                         "drains": ("Esgotos e pluviais", "Drains and rainwater"), "power": ("Eletricidade", "Electricity"),
                         "telecom": ("Telecomunicações", "Telecommunications"), "hvac": ("Climatização", "Air conditioning"), "solar": ("Energia solar", "Solar energy"),
                         "gas": ("Gás", "Gas")}},
-    "drawings": {"type": "string", "enum": ["all", "plans", "diagrams"], "default": "all", "title": ("Desenhos", "Drawings"),
-                 "labels": {"all": ("Plantas, esquemas e isometrias", "Plans, schemes and isometrics"), "plans": ("Só plantas", "Plans only"),
-                            "diagrams": ("Só esquemas e isometrias", "Schemes and isometrics only")}},
+    "drawings": {"type": "string", "enum": ["all", "plans", "diagrams", "walls", "cuts", "details"], "default": "all", "title": ("Desenhos", "Drawings"),
+                 "labels": {"all": ("Todos", "All"), "plans": ("Só plantas", "Plans only"),
+                            "diagrams": ("Só esquemas e isometrias", "Schemes and isometrics only"),
+                            "walls": ("Só alçados das paredes com louças", "Elevations of the walls with fixtures only"),
+                            "cuts": ("Só cortes pelos tubos verticais", "Sections by the risers only"),
+                            "details": ("Só pormenores de ligação", "Connection details only")},
+                 "help": ("Os alçados, os cortes e os pormenores mostram as redes de águas, esgotos e gás juntas.",
+                          "The elevations, the sections and the details show the water, drains and gas networks together.")},
     "scale": {"type": "string", "enum": ["", "50", "100", "200"], "default": "", "title": ("Escala", "Scale"),
               "labels": {"": ("1:100, ou a que couber", "1:100, or what fits"), "50": ("1:50", "1:50"), "100": ("1:100", "1:100"),
-                         "200": ("1:200", "1:200")}},
+                         "200": ("1:200", "1:200")},
+              "help": ("Vale para as plantas e as isometrias. Os alçados saem a 1:25, os cortes a 1:50 e os pormenores a 1:10, ou à escala seguinte que "
+                       "couber no papel.",
+                       "For the plans and the isometrics. The elevations come at 1:25, the sections at 1:50 and the details at 1:10, or at the next scale "
+                       "that fits the paper.")},
     "paper": {"type": "string", "enum": ["", "A3", "A2", "A1", "A0"], "default": "", "title": ("Papel", "Paper"),
               "labels": {"": ("O mais pequeno em que cabem", "The smallest they fit"), "A3": ("A3", "A3"), "A2": ("A2", "A2"), "A1": ("A1", "A1"),
                          "A0": ("A0", "A0")}},
@@ -1509,11 +1518,13 @@ _FLOWS = (
     ("folhas_redes", ("Folhas das redes", "The networks' sheets"),
      ("Põe em folhas os desenhos das redes que o edifício tem (águas, esgotos, gás): uma planta por rede e por piso, com diâmetros, pendentes, prumadas e "
       "legenda; o esquema vertical; a isometria; as plantas de tomadas, iluminação, circuitos, telecomunicações, climatização e energia solar; o esquema unifilar e "
-      "os quadros de cálculo. Os desenhos saem sempre do modelo: se mudar uma louça ou um diâmetro, as folhas mudam sozinhas. Correr outra vez só "
+      "os quadros de cálculo; os alçados das paredes com louças, com os tubos à vista e as alturas das ligações; os cortes pelos tubos verticais, com as alturas "
+      "a que atravessam lajes e cobertura; os pormenores de ligação de cada tipo de louça e das caixas. Os desenhos saem sempre do modelo: se mudar uma louça ou um diâmetro, as folhas mudam sozinhas. Correr outra vez só "
       "acrescenta o que falta. São desenhos de uma proposta conceptual, e cada um di-lo.",
       "Puts on sheets the drawings of the networks the building has (water, drains, gas): a plan for each network and storey, with diameters, slopes, risers "
       "and legend; the vertical scheme; the isometric; the outlets', lighting's, circuits', telecommunications', air conditioning's and solar energy's plans; the single-line diagram and the "
-      "calculation tables. The drawings always come from the model: change a fixture or a diameter and the sheets change by "
+      "calculation tables; the elevations of the walls with fixtures, with the pipes in sight and the heights of the connections; the sections by the risers, with "
+      "the heights they go through slabs and roof at; how each kind of fixture and the chambers are joined. The drawings always come from the model: change a fixture or a diameter and the sheets change by "
       "themselves. Running it again only adds what is missing. They are the drawings of a conceptual proposal, and each says so."),
      "mep", dict(_MEP_SHEETS), [("folhas", "doc.mep.sheets", {k: {"$input": k} for k in _MEP_SHEETS})]),
     # (0.744) what they take and what it costs

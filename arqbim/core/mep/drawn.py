@@ -22,6 +22,8 @@ WORD = 2.2                          # mm: a pipe's diameter, an appliance's lett
 TAG = 2.4                           # mm: a stack's, a chamber's, a circuit's name
 THIN = 0.13                         # mm: a leader, a frame
 LETTER = 0.56                       # an average letter's width, of the text's height
+DIMS, DIMS_ROOM = 9.0, 5.0           # mm: from what is drawn to its dimensions; the room their figures take beyond that
+EYE = 2.3                           # mm: the circle of a wall's letter, of a cut's name (0.753), its radius
 RISER = 1.1                         # mm: a stack's circle's radius
 DOT = 0.45                          # …of a pipe that goes up or down to an appliance
 ARROW = 2.0                         # mm: a flow's arrow head
@@ -69,8 +71,9 @@ class Line:
 @dataclass
 class Mark:
     """A sign: "dot", "riser" (circle; up, down: it goes on), "box" / "disc" (with its letters), "pump", "chamber" (its real side,
-    turned), "in" / "out" (an arrow where the network starts or ends), "stop" (a capped end), "vent" (open to the air), or — `draw`,
-    mm → (lines, filled polygons) — any other."""
+    turned), "in" / "out" (an arrow where the network starts or ends), "stop" (a capped end), "vent" (open to the air), "eye" (0.753: a
+    wall's or a cut's letters, looked at the way of its angle; up, down: the cut runs on from it to its left, to its right), or —
+    `draw`, mm → (lines, filled polygons) — any other."""
     kind: str
     at: tuple
     style: str
@@ -134,6 +137,11 @@ class Picture:
     grey: list = field(default_factory=list)            # [((x, y), (x, y))] of the building, in grey (a scheme's floors)
     grey_words: list = field(default_factory=list)      # [((x, y), text, mm, "left" | "centre")]
     walls: list = field(default_factory=list)           # [points] of the building's cut lines: a tag is put clear of them when it can
+    bodies: list = field(default_factory=list)          # (0.753) [((K, 2, 2), style)]: the outlines of the pipes and pieces as they are, thin
+    floors: list = field(default_factory=list)          # (0.753) [(x, y, name, height, -1 | 1)]: a storey's mark at the left, or the right, of a drawing
+    heads: list = field(default_factory=list)           # (0.753) [(x, y, text)]: what a part of a drawing is, over its top
+    chains: list = field(default_factory=list)          # (0.753) [([places], edge, -1 | 1, upright, key)]: strings of dimensions DIMS mm from an edge
+    shut: list = field(default_factory=list)            # (0.753) [(x0, y0, x1, y1)] where no word may go: the dimensions are there
 
     def bounds(self):
         """(x0, y0, x1, y1) of its lines and marks, or None."""
@@ -235,6 +243,11 @@ def _sign(mark, mm):
     if mark.kind in ("in", "out"):      # (the arrow's tip at the network's end for "in", its foot there for "out")
         tip, foot = (0.0, -3.4) if mark.kind == "in" else (3.4, 0.0)
         return [], [[p(tip, 0.0), p(foot, 1.3), p(foot, -1.3)]], []
+    if mark.kind == "eye":
+        r = max(EYE, (width_of(mark.text, TAG) + 1.0) / 2.0)
+        strokes = [(_ring((x, y), r * mm, 32), True)]
+        strokes += [([p(0.0, side * r), p(0.0, side * (r + 7.0))], False) for on, side in ((mark.up, 1.0), (mark.down, -1.0)) if on]
+        return strokes, [[p(r + 1.9, 0.0), p(0.72 * r, 0.78 * r), p(0.72 * r, -0.78 * r)]], [((x, y), mark.text, TAG)]
     if mark.kind == "stop":
         return [([p(0.0, -0.9), p(0.0, 0.9)], False)], [], []
     if mark.kind == "vent":
@@ -376,6 +389,8 @@ def lay_out(picture, mm, within=None):
     styles = picture.styles
     for a, b in picture.grey:
         out.strokes.append(([a, b], "#9a9a9a", THIN, None, "PISOS", False))
+    for found, name in picture.bodies:
+        out.strokes += [([tuple(a), tuple(b)], styles[name].colour, THIN, None, styles[name].layer + "_PECAS", False) for a, b in np.asarray(found).tolist()]
     for one in picture.lines:
         style = styles[one.style]
         dash = DASHES[one.dash if one.dash is not None else style.dash]
@@ -390,7 +405,7 @@ def lay_out(picture, mm, within=None):
     for mark in picture.marks:
         style = styles[mark.style]
         strokes, fills, words = _sign(mark, mm)
-        if mark.kind in ("riser", "box", "disc", "pump", "chamber"):    # (white inside: the pipe stops at it)
+        if mark.kind in ("riser", "box", "disc", "pump", "chamber", "eye"):     # (white inside: the pipe stops at it)
             out.covers.append((len(out.strokes), strokes[0][0]))
         out.strokes += [(pts, style.colour, 0.25, None, style.layer, closed) for pts, closed in strokes]
         out.fills += [(ring, style.colour, style.layer) for ring in fills]
@@ -398,7 +413,20 @@ def lay_out(picture, mm, within=None):
         shape = _extent(mark, mm)
         if shape is not None and mark.kind != "dot":
             signs.append(shape)
-    room = _Room([LineString(one.points) for one in picture.lines if len(one.points) > 1], signs, within, picture.walls)
+    signs += [_box(((a + c) / 2.0, (b + d) / 2.0), c - a, d - b) for a, b, c, d in picture.shut]
+    lines = [LineString(one.points) for one in picture.lines if len(one.points) > 1]
+    lines += [LineString(part) for found, _name in picture.bodies for part in np.asarray(found).tolist()]
+    room = _Room(lines, signs, within, picture.walls)
+    for x, y, name, height, way in picture.floors:
+        wide = max(width_of(name, WORD), width_of(height, WORD), 6.0)
+        end, line = x + way * (wide + 1.5) * mm, WORD * 0.85 * mm
+        out.strokes.append(([(x, y), (end, y)], "#7a7a7a", THIN, None, "PISOS", False))
+        middle = (x + end) / 2.0 + way * 0.4 * mm
+        out.words += [Word((middle, y + line), name, WORD, 0.0, "#5a5a5a", False, "PISOS"), Word((middle, y - line), height, WORD, 0.0, "#5a5a5a", False, "PISOS")]
+        room.take(_box(((x + end) / 2.0, y), abs(end - x), 4.0 * line))
+    for x, y, text in picture.heads:
+        out.words.append(Word((x, y + 4.0 * mm), text, WORD, 0.0, "#5a5a5a", False, "PISOS"))
+        room.take(_box((x, y + 4.0 * mm), width_of(text, WORD) * mm, 1.2 * WORD * mm))
     for at, text, size, align in picture.grey_words:
         w = width_of(text, size) * mm
         middle = (at[0] + w / 2.0, at[1]) if align == "left" else at

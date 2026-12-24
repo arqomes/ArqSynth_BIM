@@ -37,7 +37,9 @@ from .water_calc import _fixture_kind
 
 PLAN, SCHEME, ISO = "mep_plan", "mep_scheme", "mep_iso"
 ROOF = "roof"                                   # the flat roof as a storey of its own, when something of a network of water is on it
-KINDS = (PLAN, SCHEME, ISO)                 # a detail view's parent: (kind, the network, "|" and the storey for a plan)
+WALL, CUT, DETAIL = "mep_wall", "mep_cut", "mep_detail"                 # (0.753) the networks together, from the side: model/mep_cuts.py
+TOGETHER = (WALL, CUT, DETAIL)              # their parents: (kind, the room "|" and its wall's letter — none: its plan | the cut's number | what is joined)
+KINDS = (PLAN, SCHEME, ISO, *TOGETHER)      # a detail view's parent: (kind, the network, "|" and the storey for a plan)
 COLD, HOT, DRAINS, VENTS, RAIN, OUTLETS, LIGHTS, CIRCUITS = "cold", "hot", "drains", "vents", "rain", "outlets", "lights", "circuits"
 GAS = "gas"                                 # (0.736) its pipes, taps, meters and what gives it: a plan, a scheme and an isometric, as the water
 REUSE = "reuse"                             # (0.743) the rainwater kept, from its tank to the garden's taps
@@ -106,6 +108,11 @@ def styles(doc):
     now = look(doc)
     return {key: dw.Style("#000000" if now["black"] else now["colours"].get(key, colour), now["dashes"].get(key, dash), LAYERS[key])
             for key, (colour, dash) in STYLES.items()}
+
+
+def ink(doc, colour):
+    """A colour that is no network's, as the project draws: itself, or black."""
+    return "#000000" if look(doc)["black"] else colour
 
 
 def letters(doc):
@@ -602,6 +609,9 @@ def _piped_plan(doc, which, storey, title):
             pic.labels.append(dw.Label((words,), style_of(p), along=sorted(parts[p.id], key=lambda s: -math.dist(*s))))
     pic.rooms = rooms_of(doc, storey) if storey != ROOF else []
     pic.legend = _piped_legend(doc, reads, which, used)
+    if storey != ROOF:
+        from .mep_cuts import marks_on
+        marks_on(doc, which, storey, pic)                   # (0.753: where the cuts are taken)
     pic.notes = _state_note(reads, DRAINS if which == VENTS else which)
     dry = sum(1 for g, _a, _b, home in reads.gutters if home == storey and g in reads.dry) if which == RAIN else 0
     if dry:
@@ -1385,20 +1395,46 @@ def framed(base, scale, title):
     out.frame = None
     rings = base.cut if getattr(base, "outline", None) is None else base.outline
     out.net = replace(base.net, walls=[[*map(tuple, np.asarray(r, float)[:, :2]), tuple(map(float, r[0][:2]))] for r in rings] or base.net.walls)
+    mm = float(scale or SCALE) / 1000.0
+    if out.net.chains:                                      # (0.753: as far from what they measure on paper at any scale)
+        strings, shut = _strings(out.net.chains, mm)
+        out.dims, out.net.shut = [d for d in base.dims if len(d) < 7 or not d[6].get("net")] + strings, shut
     box, lines = out.bounds(), out.net.bounds()
     corners = [tuple(map(float, c)) for c in box] if box is not None else []
+    corners += [(x + way * max(max(dw.width_of(name, dw.WORD), dw.width_of(height, dw.WORD)) + 3.0 - dw.EDGE, 0.0) * mm, y)
+                for x, y, name, height, way in out.net.floors]
     corners += [lines[:2], lines[2:]] if lines is not None else []
     if not corners:
         corners = [(0.0, 0.0), (1.0, 1.0)]
     whole = (min(c[0] for c in corners), min(c[1] for c in corners), max(c[0] for c in corners), max(c[1] for c in corners))
-    out.frame, out.net_place = dw.frame(out.net, whole, float(scale or SCALE) / 1000.0)
+    out.frame, out.net_place = dw.frame(out.net, whole, mm)
     out.title = title
     return out
 
 
+def _strings(chains, mm):
+    """(the drawing's dimensions, the rooms they take) of drawn.Picture.chains, `mm` metres to a millimetre of paper."""
+    dims, shut = [], []
+    for places, edge, way, upright, key in chains:
+        line, kept = edge + way * dw.DIMS * mm, []
+        for x in sorted(round(v, 2) for v in places):       # (as they are written elsewhere: the figures add up)
+            if not kept or x - kept[-1] > 0.004:
+                kept.append(x)
+        for p, q in zip(kept, kept[1:]):
+            ends = [np.array((edge, z) if upright else (z, edge)) for z in (p, q)]
+            lines = [np.array((line, z) if upright else (z, line)) for z in (p, q)]
+            dims.append((*ends, *lines, _n(q - p, 2), None, {"chain": key, "net": True}))
+        if len(kept) > 1:
+            near, far = sorted((edge + way * 0.5 * mm, line + way * dw.DIMS_ROOM * mm))
+            low, high = kept[0] - 8.0 * mm, kept[-1] + 8.0 * mm
+            shut.append((near, low, far, high) if upright else (low, near, high, far))
+    return dims, shut
+
+
 def views(doc):
     """[(kind, ref)] of every drawing there is something for, network by network: its plans from the lowest storey up, its scheme, its
-    isometric."""
+    isometric; (0.753) then those of them all together: the rooms' walls, the cuts, the details."""
+    from . import mep_cuts
     nets, out = read(doc).nets, []
     for which in SETS:
         out += [(PLAN, "{}|{}".format(which, g)) for g in storeys_of(doc, which)]
@@ -1406,11 +1442,14 @@ def views(doc):
             out.append((SCHEME, which))
         if any(net.set == which for net in nets):
             out.append((ISO, which))
-    return out
+    return out + mep_cuts.refs(doc)
 
 
 def of_view(doc, kind, ref, title):
     """The drawing of one of KINDS, or None when there is nothing of it (any more)."""
+    if kind in TOGETHER:
+        from . import mep_cuts
+        return mep_cuts.of_view(doc, kind, ref, title)
     which, _bar, storey = str(ref or "").partition("|")
     if which not in SETS:
         return None
@@ -1424,6 +1463,9 @@ def of_view(doc, kind, ref, title):
 
 def name_of(doc, kind, which, storey=None):
     """What a drawing is called: «Água fria — Piso 1», «Esquema vertical — Esgotos»."""
+    if kind in TOGETHER:                                    # (0.753)
+        from . import mep_cuts
+        return mep_cuts.name_of(doc, kind, "{}|{}".format(which, storey or "") if kind == WALL else which)
     if kind == PLAN:
         level = t("mep.dr.roof") if storey == ROOF else next((name for g, name, _z in doc.storeys() if g == storey), "")
         return "{} — {}".format(_title(which), level)

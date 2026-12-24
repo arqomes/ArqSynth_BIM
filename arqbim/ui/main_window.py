@@ -11576,6 +11576,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if str(kind).startswith("mep_"):                  # (0.732: the networks' colours, lines and letters)
             from ..model import mep_drawings
             extra += (repr(mep_drawings.look(self.doc)),)
+            extra += (tuple(sorted(d.parent[1] for d in self.doc.details if d.parent[0] == mep_drawings.CUT)),)     # (0.753: marked on the plans)
         if kind == "section":
             s = next((s for s in self.doc.sections if s.name == ref), None)
             return ("section", None) if s is None else ("section", tuple(np.round(s.point, 6)),

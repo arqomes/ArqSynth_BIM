@@ -33,7 +33,7 @@ def _none_words(doc, found):
 
 def _made_words(found, key):
     n = ms.counts(found)
-    parts = [t("mep.sh.n." + kind + (".one" if n[kind] == 1 else ""), n=n[kind]) for kind in (*md.KINDS, "table") if n[kind]]
+    parts = [t("mep.sh.n." + kind + (".one" if n[kind] == 1 else ""), n=n[kind]) for kind in (md.PLAN, md.SCHEME, md.ISO, "room", *md.TOGETHER, "table") if n[kind]]
     return t(key + (".one" if len(found.pages) == 1 else ""), n=len(found.pages), what=", ".join(parts))
 
 
@@ -54,7 +54,8 @@ def _preview(doc, p):
 def _sheets(doc, p, context):
     """The installations' drawings (§50) on sheets: of each network a plan of every storey it is on, its vertical scheme and its
     isometric; the outlets', the lighting's and the circuits' plans; the boards' single-line diagram and the tables of what was worked
-    out. Each is made from the model whenever it is shown or printed. scale: N of 1:N ("": 1:100, smaller when it goes on no paper);
+    out; (0.753) and, with all the networks, of each room with fixtures its plan and each wall they stand against ("walls"), the cuts in
+    front of the risers ("cuts"), how one of each kind of fixture and a chamber is joined ("details"). Each is made from the model whenever it is shown or printed. scale: N of 1:N of the plans and isometrics ("": 1:100, smaller when it goes on no paper; the others have their own);
     paper "": the smallest the plans go on; a drawing larger than the paper asked for gets a larger one, and that is said. vents: the
     drains' ventilation on plans of its own too. A drawing on a sheet already is not put on another; again: the sheets with nothing but
     these drawings are made anew. What there is nothing for any more is taken off its sheet. One undo step; nothing new: none."""

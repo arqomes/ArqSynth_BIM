@@ -18,6 +18,7 @@ from arqbim.core.automation import native  # noqa: E402
 from arqbim.core.mep import drawn as dw  # noqa: E402
 from arqbim.model import automation, bim, commands, drawings, sheets  # noqa: E402
 from arqbim.model import mep_drawings as md  # noqa: E402
+from arqbim.model.mep_cuts import scale_of  # noqa: E402
 from arqbim.model.document import Document  # noqa: E402
 from tests.test_mep_drawings import Base, made, said  # noqa: E402
 from tests.test_mep_water import house, run  # noqa: E402
@@ -309,7 +310,7 @@ class Laid(unittest.TestCase):
         doc = made()
         for kind, ref in md.views(doc):
             drawing = drawings.of_view(doc, kind, ref, "x")
-            laid = dw.on_paper(drawing.net, drawing.net_place, 0.1)
+            laid = dw.on_paper(drawing.net, drawing.net_place, scale_of(kind) / 1000.0)
             self.assertLessEqual(laid[0].left, 2, (kind, ref))
             if laid[0].left:
                 self.assertIn(str(laid[0].left), " ".join(w.text for w in laid[1].words))
