@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.751.0 — 2026-12-24
+
+- **Barra de título nova.** O topo da janela passa a ter os botões Novo, Abrir, Gravar, Desfazer, Refazer e Sincronizar, o nome do projeto, o Tema e a Ajuda. Antes estavam na linha dos separadores da fita, que fica agora só para eles. Novo e Abrir não tinham botão no topo.
+- **Os botões apagam-se quando não há nada para fazer:** Desfazer e Refazer sem alterações, Gravar e Sincronizar sem projeto aberto.
+- **Minimizar, maximizar e fechar** continuam à direita, e a janela arrasta-se pela barra. No Windows são os botões do próprio sistema.
+- **Ícones da fita redesenhados** nas ferramentas principais (Selecionar, Mover, Copiar, Parede, Porta, Janela, Pilar, Escada…): formas cheias, um pouco maiores, com cores próprias para o tema claro e para o escuro.
+- **A fita ficou um pouco mais alta,** para os ícones maiores e os nomes em duas linhas.
+- **Corrigido:** ao mudar de tema, os separadores das vistas («3D», plantas, folhas) podiam ficar com as cores do tema anterior.
+- A barra e os ícones foram feitos no início de dezembro e só agora ficam guardados no histórico do projeto.
+
 ## 0.750.0 — 2026-12-24
 
 - **Mover um tubo à mão: os tubos ligados acompanham.** Antes, ao mover um tubo, as ligações dele abriam. Agora os tubos ligados esticam ou encolhem, as curvas e os tês vão com eles, e a rede continua ligada.

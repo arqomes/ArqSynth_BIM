@@ -78,9 +78,8 @@ class Commands(unittest.TestCase):
         keep = MainWindow.NO_PROJECT_KEEP
         for name in ("act_new", "act_open", "act_new_from_base", "act_open_shared", "act_start_page", "act_quit"):
             self.assertIn(name, keep)
-        for name in ("act_save", "act_save_as", "act_close_project", "act_undo", "act_pdf"):
+        for name in ("act_save", "act_save_as", "act_close_project", "act_undo", "act_redo", "act_sync", "act_pdf"):
             self.assertNotIn(name, keep)                      # (they need a project)
-        self.assertEqual(set(MainWindow.NO_PROJECT_HEADER), {"save", "undo", "redo", "sync"})
 
 
 class Parking(unittest.TestCase):

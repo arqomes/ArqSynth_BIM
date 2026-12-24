@@ -2817,7 +2817,7 @@ def close_project_flow():
         changed = doc.modified and doc.ifc.count("IfcWall") == 8
         key(Qt.Key.Key_F4, Qt.KeyboardModifier.ControlModifier)     # Fechar projeto
         pump(500)
-        b = win.header.buttons
+        b = win.title_bar.buttons
         wall_tool = win.tool_actions.get("wall")
         closed = win.no_project and len(asked) == 1 and "Casa a fechar" in asked[0] and \
             win.views.keys == [view_tabs.START] and win.start_shown() and not canvas.isVisible() and \
@@ -3845,6 +3845,7 @@ def _linked_choice_flow():
     pump(600)
     opened = link is not None and seen.get("row") == link.uid
     move(at((-6.0, 2.0, 0.0)), 4)                    # empty space, left of the block (0.673: (5, 25) fell on the cube)
+
     pump(150)
     click()
     pump(300)
@@ -6010,9 +6011,9 @@ def study_themes_flow():
     win.set_discipline("view", remember=False)
     pump(200)
     on_ribbon = {win.act_theme_bege, win.act_theme_grafite, win.act_theme_studio} <= set(win.ribbon_actions())
-    # (0.376) the header's palette button, always in sight: every theme in its menu
+    # (0.376) the title bar's palette button, always in sight: every theme in its menu
     header_menu = win.theme_menu(show=False)
-    on_ribbon = on_ribbon and "theme" in win.header.buttons and win.header.buttons["theme"].isVisible() and \
+    on_ribbon = on_ribbon and win.title_bar.buttons["theme"].isVisible() and \
         {win.act_theme_light, win.act_theme_dark, win.act_theme_bege, win.act_theme_ardosia, win.act_theme_pedra,
          win.act_theme_escuro, win.act_theme_grafite, win.act_theme_studio} <= set(header_menu.actions())
     header_menu.deleteLater()
@@ -26346,7 +26347,7 @@ def environments_flow():
     except RuntimeError:
         menus = False
     layout = (not win.menuBar().isVisible() and win.view_control.isAncestorOf(win.navigation_bar)
-              and win.header.project.text() != "")
+              and win.title_bar.project.text() != "")
     shot("182_cabecalho_e_ferramentas.png")
     win.set_discipline("architecture")
     pump(100)

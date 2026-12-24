@@ -348,7 +348,8 @@ A «Ficha técnica dos 8 painéis da interface» (versão conceptual 1.0) passa 
 por etapas, sem mudar o motor de modelação nem as funções que já existem:
 1. ~~**Cabeçalho (1) e faixa de ferramentas (2):** as disciplinas (Início, Modelagem, Arquitetura, Estrutura,
    Instalações, Terreno, Anotar, Massa e Estudos, Visualizar, Gerenciar, Render, Colaborar) em vez dos ambientes;
-   as ferramentas com ícone e nome; os menus passam para as disciplinas~~ (0.182.0).
+   as ferramentas com ícone e nome; os menus passam para as disciplinas~~ (0.182.0). ~~Barra de título própria com Novo, Abrir,
+   Gravar, Desfazer, Refazer, Sincronizar, Tema e Ajuda, e os ícones das ferramentas principais redesenhados~~ (0.751.0).
 2. ~~**Parâmetros contextuais (3):** o novo aspeto da barra (que já muda com a ferramenta)~~ (0.183.0: o ícone e o
    nome da ferramenta, os campos com rebordo, a validação a vermelho, a roda dentada do tipo em uso).
 3. ~~**Barra compacta (4) e Navegador do Projeto (5):** os módulos (Projeto, Biblioteca, Materiais, Ambientes,

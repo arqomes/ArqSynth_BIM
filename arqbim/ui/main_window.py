@@ -57,7 +57,7 @@ from ..tools.base import MIDDLE
 from ..tools.base import Option
 from . import (context_bar, graphic_rules, icons, ids_panel, menus, notes_panel, notice, pdf, picture, project_tree,
                properties, quick_edit, ribbon, schedules, selection_dialogs, sheet_view, storeys, theme,
-               title_block_dialog, view_tabs, view_templates)
+               title_bar, title_block_dialog, view_tabs, view_templates)
 from . import room_program as room_program_panel
 from . import tool_cursors                                  # (0.526) the cursor by tool
 from . import verify_bar                                    # (0.417) the Verifier
@@ -287,6 +287,7 @@ class _Relay(QtCore.QObject):
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
+        title_bar.configure_window(self)
         self.doc = Document()
         self._relay = _Relay(self)
         self.doc.relay = self._relay
@@ -1730,10 +1731,22 @@ class MainWindow(QtWidgets.QMainWindow):
         return done
 
     def _build_toolbar(self):
-        """(0.182) Panel 1, the header: the disciplines' tabs and the global commands; panel 2, the ribbon: the
-        active discipline's tools as large buttons; panel 3, the contextual bar. The menus stay, hidden: what
-        they had is in the disciplines now. The navigation goes to the status bar (panel 8)."""
-        self.menuBar().setVisible(False)
+        """Quick access in the title bar, followed by the disciplines' tabs and their tools."""
+        self.menuBar().hide()
+        quick_actions = {name: getattr(self, "act_" + name)
+                         for name in ("new", "open", "save", "undo", "redo", "sync", "help")}
+        self.title_bar = title_bar.TitleBar(self, quick_actions, self.theme_menu,
+                                           "{} {}".format(t("app.title"), __version__))
+        caption_host = QtWidgets.QToolBar(self)
+        caption_host.setObjectName("caption_host")
+        caption_host.setMovable(False)
+        caption_host.setFloatable(False)
+        caption_host.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.PreventContextMenu)
+        caption_host.toggleViewAction().setVisible(False)
+        caption_host.setStyleSheet("#caption_host { border: none; padding: 0; spacing: 0; }")
+        caption_host.addWidget(self.title_bar)
+        self.addToolBar(QtCore.Qt.ToolBarArea.TopToolBarArea, caption_host)
+        self.addToolBarBreak(QtCore.Qt.ToolBarArea.TopToolBarArea)
         self.panels_menu = QtWidgets.QMenu(t("rib.panels"), self)      # (filled once the panels are made)
         # (0.646) Vista ▸ Janelas ▸ Trocar de projeto: the projects open (filled when it opens)
         self.projects_menu = QtWidgets.QMenu(t("menu.projects"), self)
@@ -1742,14 +1755,8 @@ class MainWindow(QtWidgets.QMainWindow):
         for menu in self.type_menus.values():               # (their entries, not addMenu: PySide would make
             self.type_lists_menu.addAction(menu.menuAction())   # them this menu's, and the BIM menu's no more)
         self.header = ribbon.Header(
-            self, icons.app_icon(), {d: t("disc." + d) for d in ribbon.DISCIPLINES},
-            {d: t("tip.disc." + d) for d in ribbon.DISCIPLINES}, self.set_discipline,
-            [("save", t("act.save") + "   (Ctrl+S)", self.act_save.trigger),
-             ("undo", t("act.undo") + "   (Ctrl+Z)", self.act_undo.trigger),
-             ("redo", t("act.redo") + "   (Ctrl+Y)", self.act_redo.trigger),
-             ("sync", t("act.sync"), self.act_sync.trigger),
-             ("theme", t("tip.theme_menu"), lambda: self.theme_menu()),          # (0.376: always in sight)
-             ("help", t("act.shortcuts") + "   (F1)", self.act_help.trigger)])
+            self, {d: t("disc." + d) for d in ribbon.DISCIPLINES},
+            {d: t("tip.disc." + d) for d in ribbon.DISCIPLINES}, self.set_discipline)
         self.header.tabs.tabBarDoubleClicked.connect(lambda _i: self.ribbon_bar.setVisible(
             not self.ribbon_bar.isVisible()))                         # (a double click folds the ribbon away)
         head = QtWidgets.QToolBar(t("rib.header"), self)
@@ -1766,7 +1773,7 @@ class MainWindow(QtWidgets.QMainWindow):
         tb.setObjectName("ribbon")
         tb.setMovable(False)
         tb.setFloatable(False)
-        tb.setIconSize(QtCore.QSize(30, 30))
+        tb.setIconSize(ribbon.TOOL_ICON_SIZE)
         tb.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         tb.setStyleSheet(ribbon.ribbon_style())
         tb.setFixedHeight(ribbon.RIBBON_HEIGHT)        # (0.298: the same for every discipline)
@@ -4313,7 +4320,7 @@ class MainWindow(QtWidgets.QMainWindow):
             vp.refresh_ground()
 
     def theme_menu(self, show=True):
-        """(0.376, the owner: «não consegui ver os temas, onde estão as opções?») The header's palette button: every
+        """(0.376, the owner: «não consegui ver os temas, onde estão as opções?») The title bar's palette button: every
         theme — light, dark, the study's five —, «Explorar cores…» and the dark views, under it. The menu (show=False:
         not opened, for the tests)."""
         menu = QtWidgets.QMenu(self)
@@ -4326,9 +4333,8 @@ class MainWindow(QtWidgets.QMainWindow):
         menu.addSeparator()                               # (0.446) how drawing looks: as in professional BIM programs, as the addon's
         menu.addActions([self.act_draw_technical, self.act_draw_addon])
         if show:
-            button = self.header.buttons.get("theme")
-            menu.exec(button.mapToGlobal(QtCore.QPoint(0, button.height())) if button is not None
-                      else QtGui.QCursor.pos())
+            button = self.title_bar.buttons["theme"]
+            menu.exec(button.mapToGlobal(QtCore.QPoint(0, button.height())))
             menu.deleteLater()
         return menu
 
@@ -4597,6 +4603,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _restyle(self):
         """(0.338) The window's own pieces in the theme in use: the header, the ribbon (its buttons made again), the
         contextual bar, the modules' bar, the properties, the balloon; every icon in the theme's ink."""
+        self.title_bar.restyle()
         self.header.restyle()
         if hasattr(self, "tree_panel"):
             self.tree_panel.restyle()                     # (0.527) its active tab lit, its categories' hatch
@@ -4628,6 +4635,10 @@ class MainWindow(QtWidgets.QMainWindow):
             self.start_page.restyle()
         if getattr(self, "views", None) is not None:       # (0.403) the start page's house, in the theme's text colour
             self.views.retheme()
+            # (0.751) once a style sheet has touched the central widget it no longer follows the theme, and the views'
+            # tabs took their colours from it (black tabs in the light theme): given again, as to the panels (dock_titles)
+            for w in (self.centralWidget(), self.view_bar):
+                w.setPalette(QtGui.QPalette())
         # a widget with a style sheet of its own keeps the palette it was polished with (the footer's storey, a bold
         # title): its sheet set again, it takes the theme's
         for w in [self] + self.findChildren(QtWidgets.QWidget):
@@ -9983,7 +9994,6 @@ class MainWindow(QtWidgets.QMainWindow):
                        "act_quit", "act_mouse_orbit", "act_mouse_pan", "act_theme_light", "act_theme_dark",
                        "act_theme_bege", "act_theme_pedra", "act_theme_escuro", "act_theme_grafite",
                        "act_theme_ardosia", "act_theme_studio", "act_canvas_dark", "act_ai_install")
-    NO_PROJECT_HEADER = ("save", "undo", "redo", "sync")       # the header's buttons that need a project
 
     def close_project(self):
         """Ficheiro ▸ Fechar projeto (Ctrl+F4), as professional BIM programs' Close: «Guardar?» when it has changes, then the start page
@@ -10242,7 +10252,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _set_no_project(self, on):
         """(0.645) The window with no project open (on) — the start page alone, its house the only tab; the
-        window's actions and the header's buttons that need a project greyed (as they were put back when one is
+        window's actions that need a project greyed (as they were put back when one is
         opened or made) —, or (off) ready for one: the caller shows it (its view tabs: New and Open set them)."""
         if on == self.no_project:
             return
@@ -10263,10 +10273,6 @@ class MainWindow(QtWidgets.QMainWindow):
                     act.setEnabled(was)
             self._enabled_no_project = {}
             self.views.reset()                     # (the house and the 3D view: the callers show what they open)
-        for key in self.NO_PROJECT_HEADER:
-            button = getattr(self, "header", None) and self.header.buttons.get(key)
-            if button is not None:
-                button.setEnabled(not on)
         # the parameters' bar and the footer's storey and measurements: a project's (hidden — and the hint — with none)
         parts = [w for w in (getattr(self, "context_bar", None), getattr(self, "storey_label", None),
                              getattr(self, "vcb_title", None), getattr(self, "vcb", None)) if w is not None]
@@ -12177,16 +12183,14 @@ class MainWindow(QtWidgets.QMainWindow):
     def _update_title(self):
         if hasattr(self, "project_tabs") and hasattr(self, "projects"):
             self.project_tabs.refresh()                # (0.647) the projects' tabs: names, *, the one in front
-        if self.no_project:                            # (0.645) the project closed: the program's name alone
-            self.setWindowTitle("{} {}".format(t("app.title"), __version__))
-            if hasattr(self, "header"):
-                self.header.set_project("")
-            return
-        shared =t("share.title_mark") if sharing.central_of(self.doc.path) else ""
-        self.setWindowTitle("{} {} — {}{}{}".format(t("app.title"), __version__, self._file_label(), shared,
-                                                    " *" if self.doc.modified else ""))
-        if hasattr(self, "header"):                    # (0.182) the project's name in the header too
-            self.header.set_project("{}{}{}".format(self._file_label(), shared, "*" if self.doc.modified else ""))
+        app_name = "{} {}".format(t("app.title"), __version__)
+        project = ""
+        if not self.no_project:
+            shared = t("share.title_mark") if sharing.central_of(self.doc.path) else ""
+            project = "{}{}{}".format(self._file_label(), shared, " *" if self.doc.modified else "")
+        self.setWindowTitle("{} — {}".format(app_name, project) if project else app_name)
+        if hasattr(self, "title_bar"):
+            self.title_bar.set_project(project)
 
     def _refresh_properties_soon(self):
         """(0.587, the owner: «quando clico para selecionar objetos, percebo uma demora») The selection's properties

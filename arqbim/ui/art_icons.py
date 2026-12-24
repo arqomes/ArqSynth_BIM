@@ -1,12 +1,8 @@
-"""(0.535, the owner: «organize também os ícones para serem como os dos programas BIM profissionais», then «Sim, redesenhar») The ribbon's
-pictures as a professional BIM program draws its own — not copies of them: each object seen from above at a three-quarter angle (isometric),
-its faces in three tones of its material (the top light, the left middle, the right dark), a thin dark outline; the
-marks (arrows, points, the work plane) in blue, what is new in yellow. Drawn in code (nothing to ship or license),
-for the light theme: theme.icon() turns their ink and white for the dark one, their materials stay.
+"""Ribbon artwork drawn in plan, elevation or isometric projection.
 
 A picture is a list of paths in its own units (an isometric point is (x − y)·cos 30°, (x + y)·sin 30° − z); it is fitted
-whole into the 32 px square, so each one is drawn at its own scale. icon(name): the picture's QIcon, or None for a
-command not drawn here (its older icon stays).
+whole into the 32 px square. The primary tools use solid faces and colours chosen for each theme. Other icons use
+the shared material palette and theme.icon() adapts their ink and white for dark themes.
 
 (0.536) Every tab drawn: Instalações, Inserir, Anotar, Analisar, Massa e Estudos, Terreno, Colaborar, Visualizar,
 Gerenciar, Início and «Modificar | Paredes» after Modelagem, Arquitetura and Estrutura (0.535) — the drawings in plan
@@ -22,9 +18,30 @@ C30, S30 = math.cos(math.radians(30)), 0.5
 BOX = 27.0                      # px of the 32 the picture fills (its outline round it)
 OUTLINE, THIN = 1.15, 0.7       # px: the outline, the details
 
+# Large faces of the simplified tool icons, in light and dark ribbons respectively.
+SURFACES = {
+    "icon_ink": ("#293e55", "#eef4fa"),
+    "stone_lit": ("#a8bcd0", "#e1ebf4"),
+    "stone_face": ("#718da8", "#b7cadd"),
+    "stone_shade": ("#435e79", "#7898b7"),
+    "glass_lit": ("#a1cced", "#a6ddff"),
+    "glass_face": ("#5389b8", "#68b6ed"),
+    "wood_lit": ("#c89769", "#f3cb9d"),
+    "wood_face": ("#a47951", "#c9a079"),
+    "wood_shade": ("#704d3b", "#a77b5c"),
+    "roof_lit": ("#c98069", "#f1a58c"),
+    "roof_face": ("#a35943", "#d7856e"),
+    "icon_blue": ("#2869a7", "#8bcaff"),
+    "icon_gold": ("#a67828", "#f5c778"),
+}
+STONE = ("stone_lit", "stone_face", "stone_shade")
+WOOD = ("wood_lit", "wood_face", "wood_shade")
 
-def _colour(key):
+
+def _colour(key, dark=False):
     """A colour of theme.ART by its name (a material: its top's tone, for a flat fill) or written («#rrggbb»)."""
+    if isinstance(key, str) and key in SURFACES:
+        return QtGui.QColor(SURFACES[key][dark])
     value = theme.ART.get(key, key) if isinstance(key, str) else key
     return QtGui.QColor(value[0] if isinstance(value, tuple) else value)
 
@@ -86,7 +103,7 @@ class Art:
         self.face([(x, y, z1), (x1, y, z1), (x1, y1, z1), (x, y1, z1)], top, line)
 
     # ------------------------------------------------------------ the picture
-    def pixmap(self):
+    def pixmap(self, dark=False):
         rect = QtCore.QRectF()
         for path, *_rest in self.items:
             r = path.controlPointRect()
@@ -102,11 +119,11 @@ class Art:
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         p.scale(2.0, 2.0)
         for path, fill, line, width, dash in self.items:
-            p.setBrush(QtGui.QBrush(_colour(fill)) if fill is not None else QtCore.Qt.BrushStyle.NoBrush)
+            p.setBrush(QtGui.QBrush(_colour(fill, dark)) if fill is not None else QtCore.Qt.BrushStyle.NoBrush)
             if line is None:
                 p.setPen(QtCore.Qt.PenStyle.NoPen)
             else:
-                pen = QtGui.QPen(_colour(line), width)
+                pen = QtGui.QPen(_colour(line, dark), width)
                 pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
                 pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
                 if dash:
@@ -121,49 +138,41 @@ class Art:
 # ------------------------------------------------------------ Modelagem (professional BIM programs' Modify)
 
 def _select(a):
-    a.poly([(9, 4), (9, 26), (14, 21), (18, 29), (21, 27.5), (17, 19.5), (24, 19.5)], "paper")
+    a.poly([(7, 2), (7, 25), (13, 20), (18, 30), (22, 28), (17, 18.5), (26, 18.5)], "icon_ink", None)
 
 
 def _move(a):
-    a.box(-0.7, -0.7, 0, 1.4, 1.4, 1.2, "concrete")
-    cx, cy = a.iso(0, 0, 0.6)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        a.arrow((cx + dx * 1.3, cy + dy * 1.3), (cx + dx * 3.2, cy + dy * 3.2), width=1.5, head=0.4)
+    head = [(0, -14), (6.5, -7), (2, -7), (2, 2), (-2, 2), (-2, -7), (-6.5, -7)]
+    for _ in range(4):
+        a.poly([(16 + x, 16 + y) for x, y in head], "icon_blue", None)
+        head = [(-y, x) for x, y in head]
 
 
 def _copy(a):
-    ghost = [(0, 0, 0), (1.6, 0, 0), (1.6, 1.6, 0), (0, 1.6, 0)]
-    a.face([(x, y, 1.4) for x, y, _z in ghost], None, "detail", THIN, dash=[3, 2])
-    for x, y, _z in ghost:
-        a.line3((x, y, 0), (x, y, 1.4), "detail", THIN, dash=[3, 2])
-    a.face(ghost, None, "detail", THIN, dash=[3, 2])
-    a.box(2.6, 1.0, 0, 1.6, 1.6, 1.4, "concrete")
-    a.arrow(a.iso(1.0, 0.4, 2.2), a.iso(3.0, 1.2, 2.4), width=1.3, head=0.35)
+    a.poly([(3, 3), (20, 3), (20, 9), (9, 9), (9, 23), (3, 23)], "stone_face", None)
+    a.poly([(11, 11), (29, 11), (29, 29), (11, 29)], "icon_blue", None)
 
 
 def _rotate(a):
-    a.box(-0.8, -0.8, 0, 1.6, 1.6, 1.3, "concrete")
     path = QtGui.QPainterPath()
-    rect = QtCore.QRectF(-2.6, -2.2, 5.2, 3.0)
-    path.arcMoveTo(rect, 200)
-    path.arcTo(rect, 200, 250)
-    a.path(path, None, "blue", 1.4)
-    ex, ey = rect.center().x(), rect.top()               # (the arc ends at its top, going left: the head points left)
-    a.poly([(ex + 0.5, ey - 0.5), (ex - 0.6, ey), (ex + 0.5, ey + 0.5)], "blue", "blue", 0.8)
+    rect = QtCore.QRectF(5, 5, 22, 22)
+    path.arcMoveTo(rect, 35)
+    path.arcTo(rect, 35, 278)
+    a.path(path, None, "icon_blue", 3.5)
+    a.poly([(25, 18), (28, 28), (18, 26)], "icon_blue", None)
+    a.poly([(16, 10), (22, 16), (16, 22), (10, 16)], "stone_face", None)
 
 
 def _mirror(a):
-    a.line((16, 4), (16, 28), "ink", THIN, dash=[5, 2, 1, 2])
-    a.poly([(5, 24), (13, 24), (13, 9)], "concrete")
-    a.poly([(27, 24), (19, 24), (19, 9)], None, "blue", OUTLINE, dash=[3, 2])
-    a.arrow((11, 6), (21, 6), width=1.2, head=0.25)
+    a.line((16, 3), (16, 29), "stone_shade", 1.65, dash=[3, 2])
+    a.poly([(2, 25), (12.5, 25), (12.5, 6)], "stone_face", None)
+    a.poly([(30, 25), (19.5, 25), (19.5, 6)], "icon_blue", None)
 
 
 def _line(a):
-    a.line((5, 27), (20, 12), "ink", 2.0)
-    a.circle((5, 27), 2.2, "blue", "blue", 0.6)
-    a.poly([(20, 12), (26, 4), (30, 8), (23, 15)], "yellow")
-    a.poly([(20, 12), (21.5, 10.2), (23, 15)], "ink", "ink", 0.6)
+    a.line((5, 26), (27, 5), "icon_blue", 2.75)
+    a.circle((5, 26), 3, "icon_ink", None)
+    a.circle((27, 5), 3, "icon_ink", None)
 
 
 def _arc(a):
@@ -171,59 +180,60 @@ def _arc(a):
     rect = QtCore.QRectF(4, 6, 24, 24)
     path.arcMoveTo(rect, 160)
     path.arcTo(rect, 160, -140)
-    a.path(path, None, "ink", 2.0)
+    a.path(path, None, "icon_blue", 2.9)
     for angle in (160, 20):
-        a.circle((16 + 12 * math.cos(math.radians(angle)), 18 - 12 * math.sin(math.radians(angle))), 2.1, "blue",
-                 "blue", 0.6)
-    a.circle((16, 18), 1.3, "detail", "detail", 0.5)
+        a.circle((16 + 12 * math.cos(math.radians(angle)), 18 - 12 * math.sin(math.radians(angle))), 2.75,
+                 "icon_ink", None)
 
 
 def _rectangle(a):
-    a.poly([(4, 8), (28, 8), (28, 24), (4, 24)], "concrete")
-    a.circle((4, 24), 2.3, "blue", "blue", 0.6)
-    a.circle((28, 8), 2.3, "blue", "blue", 0.6)
+    a.poly([(3, 7), (29, 7), (29, 25), (3, 25)], None, "icon_blue", 2.6)
+    a.circle((3, 25), 2.8, "icon_ink", None)
+    a.circle((29, 7), 2.8, "icon_ink", None)
 
 
 def _circle(a):
-    a.circle((16, 16), 12, "concrete")
-    a.line((16, 16), (26.4, 10), "blue", 1.4)
-    a.circle((16, 16), 1.8, "blue", "blue", 0.6)
+    a.circle((16, 16), 12.5, None, "icon_blue", 2.8)
+    a.line((16, 16), (27, 10), "stone_shade", 2.0)
+    a.circle((16, 16), 2.8, "icon_ink", None)
 
 
 def _push_pull(a):
-    a.box(0, 0, 0, 3, 3, 1.2, "concrete")
-    a.face([(0, 0, 1.2), (3, 0, 1.2), (3, 3, 1.2), (0, 3, 1.2)], "yellow")
-    a.arrow(a.iso(1.5, 1.5, 1.2), a.iso(1.5, 1.5, 4.0), width=1.8, head=0.38)
+    a.box(0, 0, 0, 3.3, 3.3, 1.15, STONE, line=None)
+    a.poly([(-0.43, 0.5), (0.43, 0.5), (0.43, -1.15), (1.2, -1.15), (0, -2.45),
+            (-1.2, -1.15), (-0.43, -1.15)], "icon_blue", None)
 
 
 def _tape(a):
-    a.poly([(3, 10), (17, 10), (17, 24), (3, 24)], "yellow")
-    a.circle((10, 17), 3, "paper")
-    a.poly([(17, 20), (29, 20), (29, 24), (17, 24)], "concrete")
-    for x in (20, 23, 26):
-        a.line((x, 20), (x, 22), "ink", THIN)
-    a.line((3, 5), (29, 5), "detail", 1.2, dash=[3, 2])
+    a.poly([(12, 18), (29, 18), (29, 24), (12, 24)], "icon_gold", None)
+    for x in (21, 25):
+        a.poly([(x, 18), (x + 1.5, 18), (x + 1.5, 21), (x, 21)], "stone_shade", None)
+    body = QtGui.QPainterPath()
+    body.addRoundedRect(QtCore.QRectF(2, 8, 15, 16), 4, 4)
+    body.addEllipse(QtCore.QPointF(9.5, 16), 3.2, 3.2)
+    a.path(body, "stone_shade", None)
 
 
 def _dimension(a):
-    a.line((5, 12), (5, 26), "ink", THIN)
-    a.line((27, 12), (27, 26), "ink", THIN)
-    a.line((5, 16), (27, 16), "ink", 1.2)
-    a.line((3, 18), (7, 14), "ink", 1.6)
-    a.line((25, 18), (29, 14), "ink", 1.6)
-    a.poly([(11, 6), (21, 6), (21, 11), (11, 11)], "paper", "blue", 1.0)
+    a.line((4, 11), (4, 25), "stone_shade", 1.5)
+    a.line((28, 11), (28, 25), "stone_shade", 1.5)
+    a.line((4, 16), (28, 16), "icon_blue", 2.1)
+    a.line((1.5, 18.5), (6.5, 13.5), "icon_blue", 2.6)
+    a.line((25.5, 18.5), (30.5, 13.5), "icon_blue", 2.6)
+    a.poly([(11, 7), (21, 7), (21, 11), (11, 11)], "icon_ink", None)
 
 
 def _component_make(a):
-    a.box(0, 0, 0, 2.4, 2.4, 2.0, "wood")
-    _spark(a, a.iso(2.6, -0.4, 3.4), 1.3)
+    a.box(0, 0, 0, 3.2, 3.2, 2.9, STONE, line=None)
+    a.poly([(3.5, -2.5), (4.3, -2.5), (4.3, -1.6), (5.2, -1.6), (5.2, -0.8), (4.3, -0.8),
+            (4.3, 0.1), (3.5, 0.1), (3.5, -0.8), (2.6, -0.8), (2.6, -1.6), (3.5, -1.6)], "icon_blue", None)
 
 
 def _group_make(a):
-    a.box(0, 0, 0, 1.6, 1.6, 1.4, "concrete")
-    a.box(2.2, 0.6, 0, 1.4, 1.4, 2.2, "wood")
-    a.poly([a.iso(-0.6, -0.6, 3.0), a.iso(4.3, -0.6, 3.0), a.iso(4.3, 2.6, -0.4), a.iso(-0.6, 2.6, -0.4)], None,
-           "blue", THIN, dash=[3, 2])
+    a.box(0, 0, 0, 1.7, 1.7, 1.6, STONE, line=None)
+    a.box(2.0, 0.45, 0, 1.7, 1.7, 2.5, WOOD, line=None)
+    a.poly([(-2.2, -1.7), (-2.2, 2.3), (-0.95, 2.3)], None, "icon_blue", 2.0, closed=False)
+    a.poly([(4.4, -0.5), (4.4, 3.5), (3.15, 3.5)], None, "icon_blue", 2.0, closed=False)
 
 
 def _spark(a, centre, r):
@@ -236,13 +246,9 @@ def _spark(a, centre, r):
 # ------------------------------------------------------------ Arquitetura (professional BIM programs' Architecture ▸ Build…)
 
 def _wall(a):
-    a.box(0, 0, 0, 6, 1, 3.2, "wall")
-    for z in (0.8, 1.6, 2.4):                                     # its courses of bricks, on its long face
-        a.line3((0, 1, z), (6, 1, z), "detail", THIN)
-    for k, z in enumerate((0.0, 0.8, 1.6, 2.4)):
-        for x in ((1.5, 3.0, 4.5) if k % 2 else (0.75, 2.25, 3.75, 5.25)):
-            a.line3((x, 1, z), (x, 1, z + 0.8), "detail", THIN)
-    a.line3((0, 0.3, 3.2), (6, 0.3, 3.2), "detail", THIN)         # (its finish, on top)
+    a.poly([(2, 7), (18, 12), (18, 28), (2, 23)], "stone_face", None)
+    a.poly([(18, 12), (30, 7), (30, 23), (18, 28)], "stone_shade", None)
+    a.poly([(2, 7), (7, 4), (18, 8), (25, 5), (30, 7), (18, 12)], "stone_lit", None)
 
 
 def _host(a):
@@ -251,101 +257,85 @@ def _host(a):
 
 
 def _door(a):
-    _host(a)
-    a.face([(2, 0.8, 0), (4, 0.8, 0), (4, 0.8, 2.6), (2, 0.8, 2.6)], theme.ART["wood"][1])
-    a.face([(2.25, 0.8, 0.25), (3.75, 0.8, 0.25), (3.75, 0.8, 2.35), (2.25, 0.8, 2.35)], None, "ink", THIN)
-    hx, hy = a.iso(3.55, 0.8, 1.3)
-    a.circle((hx, hy), 0.22, "yellow", "ink", 0.4)
+    a.poly([(4, 3), (27, 3), (27, 28), (23, 28), (23, 7), (8, 7), (8, 28), (4, 28)], "stone_shade", None)
+    a.poly([(8, 7), (19.5, 10), (19.5, 31), (8, 28)], "wood_lit", None)
+    a.poly([(19.5, 10), (21.5, 9), (21.5, 30), (19.5, 31)], "wood_shade", None)
+    a.circle((16.25, 20), 1.35, "wood_shade", None)
 
 
 def _window(a):
-    _host(a)
-    a.face([(1.6, 0.8, 1.0), (4.4, 0.8, 1.0), (4.4, 0.8, 2.7), (1.6, 0.8, 2.7)], "paper")
-    a.face([(1.8, 0.8, 1.15), (4.2, 0.8, 1.15), (4.2, 0.8, 2.55), (1.8, 0.8, 2.55)], theme.ART["glass"][1], "ink",
-           THIN)
-    a.line3((3.0, 0.8, 1.15), (3.0, 0.8, 2.55), "paper", 1.0)
-    a.line3((1.8, 0.8, 1.85), (4.2, 0.8, 1.85), "paper", 1.0)
+    a.poly([(4, 3), (28, 3), (28, 27), (4, 27)], "stone_shade", None)
+    for x in (7, 17):
+        for y in (6, 16):
+            a.poly([(x, y), (x + 8, y), (x + 8, y + 8), (x, y + 8)],
+                   "glass_lit" if y == 6 else "glass_face", None)
+    a.poly([(2, 27), (30, 27), (30, 30), (2, 30)], "stone_face", None)
 
 
 def _loose_furniture(a):
-    for x, y in ((0.1, 0.1), (1.35, 0.1), (0.1, 1.35), (1.35, 1.35)):        # (professional BIM programs' «Component»: a chair)
-        a.box(x, y, 0, 0.15, 0.15, 1.0, "wood")
-    a.box(0, 0, 1.0, 0.25, 1.6, 1.7, "wood")
-    a.box(0, 0, 1.0, 1.6, 1.6, 0.25, "wood")
+    for x, y in ((1.28, 0.12), (0.1, 1.28), (1.28, 1.28)):
+        a.box(x, y, 0, 0.27, 0.27, 1.0, WOOD, line=None)
+    a.box(0, 0, 1.0, 0.32, 1.65, 1.45, WOOD, line=None)
+    a.box(0, 0, 0.93, 1.65, 1.65, 0.32, WOOD, line=None)
 
 
 def _column(a):
-    a.box(0, 0, 0, 1.8, 1.8, 0.3, "concrete")
-    a.box(0.35, 0.35, 0.3, 1.1, 1.1, 4.2, "concrete")
-    a.box(0.2, 0.2, 4.5, 1.4, 1.4, 0.3, "concrete")
+    a.box(0, 0, 0, 2, 2, 0.5, STONE, line=None)
+    a.box(0.35, 0.35, 0.5, 1.3, 1.3, 4.0, STONE, line=None)
+    a.box(0.15, 0.15, 4.5, 1.7, 1.7, 0.45, STONE, line=None)
 
 
 def _roof(a):
-    a.box(0, 0, 0, 5, 3.6, 1.8, "wall")
-    a.face([(5, 0, 1.8), (5, 3.6, 1.8), (5, 1.8, 3.4)], theme.ART["wall"][2])
-    a.face([(-0.3, -0.3, 1.5), (5.3, -0.3, 1.5), (5.3, 1.8, 3.6), (-0.3, 1.8, 3.6)], theme.ART["roof"][0])
-    a.face([(-0.3, 1.8, 3.6), (5.3, 1.8, 3.6), (5.3, 3.9, 1.5), (-0.3, 3.9, 1.5)], theme.ART["roof"][1])
-    for x in (1.1, 2.5, 3.9):                                      # (its rows of tiles)
-        a.line3((x, 1.8, 3.6), (x, 3.9, 1.5), "detail", THIN)
+    a.poly([(2, 21), (12, 8), (23, 21), (20, 24), (12, 14), (5, 24)], "roof_face", None)
+    a.poly([(12, 8), (20, 3), (30, 16), (23, 21)], "roof_lit", None)
+    a.poly([(23, 21), (30, 16), (30, 19), (20, 24)], "wood_shade", None)
 
 
 def _ceiling(a):
-    a.box(0, 0, 2.8, 5, 4, 0.25, "concrete")
-    for x in (1.667, 3.333):
-        a.line3((x, 0, 3.05), (x, 4, 3.05), "detail", THIN)
-    a.line3((0, 2, 3.05), (5, 2, 3.05), "detail", THIN)
-    a.line3((2.5, 2, 2.8), (2.5, 2, 1.7), "ink", THIN)            # (a light hanging from it)
-    lx, ly = a.iso(2.5, 2, 1.7)
-    a.poly([(lx - 0.9, ly + 0.7), (lx, ly - 0.2), (lx + 0.9, ly + 0.7)], "yellow", "ink", 0.6)
+    a.poly([(2, 11), (18, 4), (30, 11), (14, 18)], "stone_lit", None)
+    a.poly([(2, 11), (14, 18), (14, 21), (2, 14)], "stone_shade", None)
+    a.poly([(14, 18), (30, 11), (30, 14), (14, 21)], "stone_face", None)
+    a.poly([(13, 20), (16, 19), (16, 24), (13, 25)], "stone_shade", None)
+    a.poly([(10, 25), (16, 22.5), (20, 25), (14, 28)], "icon_gold", None)
 
 
 def _slab(a):
-    a.box(0, 0, 0, 6, 4.5, 0.7, "concrete")
-    for x in (1.0, 2.5, 4.0, 5.5):                                 # (its section, hatched)
-        a.line3((x - 0.5, 4.5, 0.0), (x, 4.5, 0.7), "detail", THIN)
+    a.box(0, 0, 0, 6, 4.5, 1.45, STONE, line=None)
 
 
 def _curtain_wall(a):
-    top, left, right = theme.ART["steel"]
-    a.face([(6, 0, 0), (6, 0.35, 0), (6, 0.35, 3.6), (6, 0, 3.6)], right)
-    a.face([(0, 0.35, 0), (6, 0.35, 0), (6, 0.35, 3.6), (0, 0.35, 3.6)], theme.ART["glass"][1])
-    a.face([(0, 0, 3.6), (6, 0, 3.6), (6, 0.35, 3.6), (0, 0.35, 3.6)], top)
-    for x in (2, 4):
-        a.line3((x, 0.35, 0), (x, 0.35, 3.6), left, 1.1)
-    a.line3((0, 0.35, 1.8), (6, 0.35, 1.8), left, 1.1)
-    a.line3((0.5, 0.35, 2.4), (1.4, 0.35, 3.2), "paper", THIN)    # (a gleam on the glass)
+    a.face([(0, 0, 0), (6.4, 0, 0), (6.4, 0, 3.9), (0, 0, 3.9)], "stone_shade", None)
+    for x in (0.3, 2.35, 4.4):
+        for z, colour in ((0.3, "glass_face"), (2.1, "glass_lit")):
+            a.face([(x, 0, z), (x + 1.7, 0, z), (x + 1.7, 0, z + 1.5), (x, 0, z + 1.5)], colour, None)
 
 
 def _railing(a):
-    a.box(-0.3, -0.4, -0.3, 6.6, 0.8, 0.3, "concrete")
-    for x in (0, 2, 4, 6):
-        a.box(x - 0.08, -0.08, 0, 0.16, 0.16, 2.2, "steel")
-    for k in range(1, 12):
-        x = k * 0.5
-        if x not in (2.0, 4.0):
-            a.line3((x, 0, 0.3), (x, 0, 2.1), theme.ART["steel"][2], THIN)
-    a.box(-0.1, -0.12, 2.2, 6.2, 0.24, 0.16, "steel")
+    for x in (4, 10.5, 17, 23.5):
+        a.poly([(x, 9), (x + 3.5, 9), (x + 3.5, 24), (x, 24)], "stone_face", None)
+    a.poly([(2, 6), (30, 6), (30, 10), (2, 10)], "stone_shade", None)
+    a.poly([(2, 21), (30, 21), (30, 25), (2, 25)], "stone_shade", None)
 
 
 def _ramp(a):
-    top, left, right = theme.ART["concrete"]
-    a.face([(6, 0, 0), (6, 2.5, 0), (6, 2.5, 1.8), (6, 0, 1.8)], right)
-    a.face([(0, 2.5, 0), (6, 2.5, 0), (6, 2.5, 1.8)], left)
-    a.face([(0, 0, 0), (6, 0, 1.8), (6, 2.5, 1.8), (0, 2.5, 0)], top)
-    a.arrow(a.iso(1.2, 1.25, 0.36), a.iso(4.8, 1.25, 1.44), width=1.3, head=0.3)
+    a.poly([(2, 23), (24, 8), (24, 26)], "stone_face", None)
+    a.poly([(2, 23), (24, 8), (30, 12), (8, 27)], "stone_lit", None)
+    a.poly([(30, 12), (30, 29), (8, 27)], "stone_shade", None)
 
 
 def _stair(a):
-    for i in range(4):
-        a.box(i * 1.2, 0, 0, 1.2, 2.4, (i + 1) * 0.8, "wood")
+    side = [(3, 27), (3, 22), (9, 22), (9, 16), (15, 16), (15, 10), (21, 10), (21, 4), (27, 4), (27, 27)]
+    a.poly(side, "stone_face", None)
+    for x, y in ((3, 22), (9, 16), (15, 10), (21, 4)):
+        a.poly([(x, y), (x + 6, y), (x + 9, y - 2.5), (x + 3, y - 2.5)], "stone_lit", None)
+    a.poly([(27, 4), (30, 1.5), (30, 24.5), (27, 27)], "stone_shade", None)
 
 
 def _room(a):
-    a.box(-0.3, -0.3, 0, 5.3, 0.3, 1.2, "wall")
-    a.box(-0.3, 0, 0, 0.3, 4, 1.2, "wall")
-    a.face([(0, 0, 0), (5, 0, 0), (5, 4, 0), (0, 4, 0)], theme.ART["room"][0], "blue", THIN)
-    a.line3((1.8, 2, 0), (3.2, 2, 0), "blue", 1.0)
-    a.line3((2.5, 1.3, 0), (2.5, 2.7, 0), "blue", 1.0)
+    a.poly([(3, 3), (29, 3), (29, 29), (3, 29)], "glass_face", None)
+    a.poly([(7, 7), (25, 7), (25, 25), (7, 25)], "glass_lit", None)
+    a.poly([(3, 3), (29, 3), (29, 7), (7, 7), (7, 29), (3, 29)], "stone_shade", None)
+    a.circle((16, 16), 3.1, "icon_blue", None)
 
 
 def _storey_new(a):
@@ -372,19 +362,17 @@ def _grid(a):
 
 
 def _work_plane(a):
-    a.face([(0, 0, 0), (5, 0, 0), (5, 5, 0), (0, 5, 0)], theme.ART["glass"][0], "blue", 1.0)
-    for k in (1, 2, 3, 4):
-        a.line3((k, 0, 0), (k, 5, 0), "blue", 0.5)
-        a.line3((0, k, 0), (5, k, 0), "blue", 0.5)
-    a.arrow(a.iso(2.5, 2.5, 0), a.iso(2.5, 2.5, 3.2), width=1.5, head=0.3)
+    a.poly([(2, 18), (17, 10), (30, 18), (15, 26)], "glass_lit", None)
+    a.poly([(2, 18), (15, 26), (30, 18), (30, 21), (15, 29), (2, 21)], "glass_face", None)
+    a.poly([(13.5, 19), (13.5, 9), (9.5, 9), (16, 2), (22.5, 9), (18.5, 9), (18.5, 19)], "icon_blue", None)
 
 
 # ------------------------------------------------------------ Estrutura (professional BIM programs' Structure ▸ Structure, Foundation)
 
 def _beam(a):
-    a.box(0, 0, 0, 6, 1.6, 0.25, "steel")
-    a.box(0, 0.7, 0.25, 6, 0.2, 1.25, "steel")
-    a.box(0, 0, 1.5, 6, 1.6, 0.25, "steel")
+    a.box(0, 0, 0, 6, 1.8, 0.45, STONE, line=None)
+    a.box(0, 0.65, 0.45, 6, 0.5, 1.45, STONE, line=None)
+    a.box(0, 0, 1.9, 6, 1.8, 0.45, STONE, line=None)
 
 
 def _footing(a):
@@ -464,30 +452,28 @@ def _unjoin_geometry(a):
 
 
 def _align(a):
-    a.line((26, 3), (26, 29), "blue", 1.4)
-    a.poly([(5, 6), (16, 6), (16, 13), (5, 13)], "concrete", "detail", THIN, dash=[3, 2])
-    a.poly([(15, 19), (26, 19), (26, 26), (15, 26)], "concrete")
-    a.arrow((17, 9.5), (24, 9.5), width=1.2, head=0.4)
+    a.line((28, 3), (28, 29), "icon_blue", 2.5)
+    a.poly([(3, 5), (15, 5), (15, 13), (3, 13)], "stone_face", None)
+    a.poly([(15, 19), (27, 19), (27, 27), (15, 27)], "stone_shade", None)
+    a.arrow((18, 9), (25, 9), "icon_blue", width=1.9, head=0.45)
 
 
 def _offset(a):
-    a.poly([(4, 26), (4, 12), (18, 12), (18, 4)], None, "ink", 1.6, closed=False)
-    a.poly([(10, 26), (10, 18), (24, 18), (24, 4)], None, "blue", 1.4, closed=False, dash=[3, 2])
-    a.arrow((5, 22), (9, 22), width=1.0, head=0.45)
+    a.poly([(4, 28), (4, 11), (16, 11), (16, 4)], None, "stone_shade", 2.8, closed=False)
+    a.poly([(12, 28), (12, 19), (24, 19), (24, 4)], None, "icon_blue", 2.8, closed=False)
 
 
 def _scale(a):
-    a.poly([(4, 16), (14, 16), (14, 28), (4, 28)], "concrete", "detail", THIN, dash=[3, 2])
-    a.poly([(4, 4), (28, 4), (28, 28), (4, 28)], None, "ink", 1.4)
-    a.arrow((14, 16), (25, 7), width=1.3, head=0.3)
+    a.poly([(3, 4), (3, 29), (28, 29)], None, "stone_shade", 2.6, closed=False)
+    a.poly([(4, 18), (14, 18), (14, 28), (4, 28)], "stone_face", None)
+    a.arrow((16, 16), (28, 4), "icon_blue", width=2.8, head=0.49)
 
 
 def _trim_extend(a):
-    a.line((4, 6), (4, 28), "ink", 1.8)
-    a.line((4, 28), (28, 28), "ink", 1.8)
-    a.line((12, 6), (12, 20), "blue", 1.6)
-    a.line((12, 20), (12, 28), "blue", 1.6, dash=[2, 2])
-    a.circle((12, 28), 1.8, "yellow", "ink", 0.6)
+    a.poly([(4, 4), (4, 27), (28, 27)], None, "stone_shade", 2.8, closed=False)
+    a.line((16, 4), (16, 17), "icon_blue", 2.8)
+    a.line((16, 18), (16, 27), "icon_blue", 2.3, dash=[1, 1.65])
+    a.circle((16, 27), 2.6, "icon_blue", None)
 
 
 def _corner_walls(a):
@@ -497,9 +483,9 @@ def _corner_walls(a):
 
 
 def _split_wall(a):
-    a.box(0, 0, 0, 2.8, 1, 3, "wall")
-    a.box(3.2, 0, 0, 2.8, 1, 3, "wall")
-    a.line3((3.0, 1, -0.6), (3.0, 1, 3.8), "blue", 1.2, dash=[3, 2])
+    a.poly([(2, 8), (12.5, 8), (12.5, 25), (2, 25)], "stone_face", None)
+    a.poly([(19.5, 8), (30, 8), (30, 25), (19.5, 25)], "stone_shade", None)
+    a.line((16, 3), (16, 29), "icon_blue", 2.0, dash=[2, 1.5])
 
 
 def _demolish(a):
@@ -546,9 +532,9 @@ def _freehand(a):
     path = QtGui.QPainterPath(QtCore.QPointF(4, 24))
     path.cubicTo(8, 8, 12, 30, 17, 16)
     path.cubicTo(21, 5, 25, 20, 28, 8)
-    a.path(path, None, "ink", 1.8)
-    a.circle((4, 24), 1.8, "blue", "blue", 0.6)
-    a.circle((28, 8), 1.8, "blue", "blue", 0.6)
+    a.path(path, None, "icon_blue", 3.1)
+    a.circle((4, 24), 2.5, "icon_ink", None)
+    a.circle((28, 8), 2.5, "icon_ink", None)
 
 
 def _bezier(a):
@@ -2768,6 +2754,7 @@ DRAWN = {"select": _select, "move": _move, "copy": _copy, "rotate": _rotate, "mi
          "orthogonalize": _orthogonalize}
 NAMES = tuple(DRAWN)
 _PIXMAPS = {}
+_DARK_PIXMAPS = {}
 
 
 def pixmap(name):
@@ -2778,6 +2765,9 @@ def pixmap(name):
         art = Art()
         DRAWN[name](art)
         _PIXMAPS[name] = art.pixmap()
+        if any(isinstance(colour, str) and colour in SURFACES
+               for _path, fill, line, _width, _dash in art.items for colour in (fill, line)):
+            _DARK_PIXMAPS[name] = art.pixmap(dark=True)
     return _PIXMAPS[name]
 
 
@@ -2791,5 +2781,5 @@ def icon(name):
     key = (name, theme.is_dark())
     if key not in _ICONS:
         pm = pixmap(name)
-        _ICONS[key] = theme.icon(pm) if pm is not None else None
+        _ICONS[key] = theme.icon(pm, dark_pixmap=_DARK_PIXMAPS.get(name)) if pm is not None else None
     return _ICONS[key]

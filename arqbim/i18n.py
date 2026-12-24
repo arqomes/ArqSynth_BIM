@@ -5,6 +5,11 @@ _LANG = "pt"
 _STRINGS = {
     "app.title": ("ArqSynth BIM", "ArqSynth BIM"),
     "app.untitled": ("sem título", "untitled"),
+    "caption.theme": ("Tema da interface", "Interface theme"),
+    "caption.minimize": ("Minimizar", "Minimize"),
+    "caption.maximize": ("Maximizar", "Maximize"),
+    "caption.restore": ("Restaurar janela", "Restore window"),
+    "caption.close": ("Fechar janela", "Close window"),
     "splash.version": ("Versão {v}", "Version {v}"),
     "splash.engine": ("A preparar o motor 3D e o IFC…", "Loading the 3D engine and IFC…"),
     "splash.window": ("A abrir a janela…", "Opening the window…"),

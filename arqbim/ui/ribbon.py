@@ -187,7 +187,8 @@ CONTEXTS = {
 
 # (0.338) the header's, the ribbon's colours: the theme's (ui/theme: "header", "accent" — the active discipline's —,
 # "header_text", "bar", "context" — a contextual tab's, green as in professional BIM programs)
-RIBBON_HEIGHT = 79          # (0.298) the same for every discipline (as tall as before): the views under it do not move
+RIBBON_HEIGHT = 92          # room for the 32 px icons, two-line labels and panel captions
+TOOL_ICON_SIZE = QtCore.QSize(32, 32)
 
 
 def panels_of(tab):
@@ -223,72 +224,110 @@ def small_label(text):
     return text
 
 
-# ------------------------------------------------------------ icons drawn in white, for the header
+# ------------------------------------------------------------ header and quick access icons
 
-def _canvas(size=20, colour=None):
-    pm = QtGui.QPixmap(size, size)
-    pm.fill(QtCore.Qt.GlobalColor.transparent)
-    p = QtGui.QPainter(pm)
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    pen = QtGui.QPen(colour if colour is not None else theme.colour("header_text"), 1.6)
-    pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
-    return pm, p
+HEADER_ICON_SIZE = 20
 
 
 def header_icon(kind, colour=None):
-    """A small white glyph: "home", "save", "undo", "redo", "sync", "help" — (0.403) or in `colour` (the views' tabs'
-    house, in the text's colour of the theme)."""
-    pm, p = _canvas(colour=colour)
-    if kind == "home":
-        p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(3, 10), QtCore.QPointF(10, 3.5), QtCore.QPointF(17, 10)]))
-        p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(5, 9), QtCore.QPointF(5, 16.5), QtCore.QPointF(15, 16.5),
-                                        QtCore.QPointF(15, 9)]))
-        p.drawRect(QtCore.QRectF(8.5, 11.5, 3, 5))
-    elif kind == "save":
-        p.drawRoundedRect(QtCore.QRectF(3.5, 3.5, 13, 13), 1.5, 1.5)
-        p.drawRect(QtCore.QRectF(6.5, 3.5, 7, 4.5))
-        p.drawRect(QtCore.QRectF(6, 11, 8, 5.5))
-    elif kind in ("undo", "redo"):
-        path = QtGui.QPainterPath(QtCore.QPointF(5, 8))
-        path.cubicTo(9, 4, 16, 6, 16, 12)
-        path.cubicTo(16, 15, 13, 16.5, 10, 16.5)
-        if kind == "redo":
-            path = QtGui.QTransform(-1, 0, 0, 1, 20, 0).map(path)
-        p.drawPath(path)
-        tip = (5, 8) if kind == "undo" else (15, 8)
-        s = 1 if kind == "undo" else -1
-        p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(tip[0] + s * 4, tip[1] - 3.5), QtCore.QPointF(*tip),
-                                        QtCore.QPointF(tip[0] + s * 4.5, tip[1] + 2.5)]))
-    elif kind == "sync":
-        path = QtGui.QPainterPath(QtCore.QPointF(5, 15))
-        path.cubicTo(1.5, 15, 1.5, 9.5, 5.5, 9.5)
-        path.cubicTo(6, 5, 13, 4.5, 14, 8.5)
-        path.cubicTo(18.5, 8.5, 18.5, 15, 15, 15)
-        path.closeSubpath()
-        p.drawPath(path)
-    elif kind == "help":
-        p.drawEllipse(QtCore.QPointF(10, 10), 7, 7)
-        path = QtGui.QPainterPath(QtCore.QPointF(7.5, 8))
-        path.cubicTo(7.5, 4.8, 12.5, 4.8, 12.5, 8)
-        path.cubicTo(12.5, 10, 10, 10, 10, 12)
-        p.drawPath(path)
-        p.drawPoint(QtCore.QPointF(10, 14.5))
-    elif kind == "theme":                            # (0.376) a painter's palette: the interface's colours
-        path = QtGui.QPainterPath(QtCore.QPointF(10, 3))
-        path.cubicTo(15, 3, 17.5, 6.5, 17, 9.5)
-        path.cubicTo(16.5, 12, 13, 11, 12.5, 13)
-        path.cubicTo(12, 15.5, 13.5, 17, 10, 17)
-        path.cubicTo(5, 17, 2.5, 13.5, 2.5, 10)
-        path.cubicTo(2.5, 6, 5.5, 3, 10, 3)
-        p.drawPath(path)
-        for x, y in ((6.5, 8), (10, 6.2), (13.5, 7.5), (6.5, 12.5)):
-            p.drawEllipse(QtCore.QPointF(x, y), 1.1, 1.1)
-    p.end()
-    icon = QtGui.QIcon(pm)
-    icon.addPixmap(theme.faded(pm), QtGui.QIcon.Mode.Disabled)      # (0.645: no project open — Gravar, Desfazer…)
+    """Render each glyph at the common display scales to avoid enlarging a small bitmap."""
+    ink = colour if colour is not None else theme.colour("header_text")
+    dark = theme.colour("window").lightnessF() < 0.5
+    accents = tuple(QtGui.QColor(value) for value in (
+        (theme.BRAND_LIGHT, "#ffca72", "#91bfff", "#79dbc8") if dark else
+        (theme.BRAND_DEEP, "#945512", "#245fb5", "#007561")))
+    pen = QtGui.QPen(ink, 1.8, QtCore.Qt.PenStyle.SolidLine,
+                     QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin)
+    variants = ((QtGui.QIcon.Mode.Normal, 1.0, accents),
+                (QtGui.QIcon.Mode.Disabled, 0.52, (ink,) * len(accents)))
+    icon = QtGui.QIcon()
+    for scale in (1, 1.25, 1.5, 1.75, 2, 3):
+        pixels = round(HEADER_ICON_SIZE * scale)
+        for mode, opacity, colours in variants:
+            pm = QtGui.QPixmap(pixels, pixels)
+            pm.setDevicePixelRatio(scale)
+            pm.fill(QtCore.Qt.GlobalColor.transparent)
+            p = QtGui.QPainter(pm)
+            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            p.setPen(pen)
+            p.setOpacity(opacity)
+            _draw_header_icon(p, kind, colours)
+            p.end()
+            icon.addPixmap(pm, mode)
     return icon
+
+
+def _draw_header_icon(p, kind, accents):
+    coral, amber, blue, teal = accents
+    point = QtCore.QPointF
+    rect = QtCore.QRectF
+
+    def line(*points):
+        p.drawPolyline(QtGui.QPolygonF([point(x, y) for x, y in points]))
+
+    def stroke(colour):
+        pen = p.pen()
+        pen.setColor(colour)
+        p.setPen(pen)
+
+    if kind == "home":
+        line((2.5, 9.5), (10, 3), (17.5, 9.5))
+        line((4.5, 8), (4.5, 17), (8.5, 17), (8.5, 12), (11.5, 12), (11.5, 17), (15.5, 17), (15.5, 8))
+    elif kind == "new":
+        line((4.5, 2.5), (11.5, 2.5), (15.5, 6.5), (15.5, 17.5), (4.5, 17.5), (4.5, 2.5))
+        line((11.5, 2.5), (11.5, 6.5), (15.5, 6.5))
+        stroke(coral)
+        p.drawLine(point(7.5, 12), point(12.5, 12))
+        p.drawLine(point(10, 9.5), point(10, 14.5))
+    elif kind == "open":
+        stroke(amber)
+        line((2.5, 16.5), (2.5, 4.5), (7, 4.5), (9, 6.5), (15.5, 6.5), (15.5, 9))
+        fill = QtGui.QColor(amber)
+        fill.setAlpha(48)
+        p.setBrush(fill)
+        p.drawPolygon(QtGui.QPolygonF([point(2.5, 16.5), point(5.5, 9), point(18, 9), point(15, 16.5)]))
+    elif kind == "save":
+        line((3, 3), (14, 3), (17, 6), (17, 17), (3, 17), (3, 3))
+        p.fillRect(rect(6, 4, 7, 3.5), blue)
+        line((6.5, 17), (6.5, 11.5), (13.5, 11.5), (13.5, 17))
+    elif kind in ("undo", "redo"):
+        if kind == "redo":
+            p.translate(HEADER_ICON_SIZE, 0)
+            p.scale(-1, 1)
+        line((7, 3.5), (2.5, 8), (7, 12.5))
+        path = QtGui.QPainterPath(point(2.5, 8))
+        path.lineTo(12.5, 8)
+        path.cubicTo(19, 8, 19, 16.5, 12.5, 16.5)
+        path.lineTo(10, 16.5)
+        p.drawPath(path)
+    elif kind == "sync":
+        stroke(teal)
+        for _ in range(2):
+            path = QtGui.QPainterPath(point(3, 8))
+            path.cubicTo(4.5, 1.5, 13, 0.5, 16.5, 7)
+            p.drawPath(path)
+            line((16.5, 3), (16.5, 7), (12.5, 7))
+            p.translate(HEADER_ICON_SIZE, HEADER_ICON_SIZE)
+            p.rotate(180)
+    elif kind == "help":
+        p.drawEllipse(point(10, 10), 7.5, 7.5)
+        path = QtGui.QPainterPath(point(7.5, 8))
+        path.cubicTo(7.5, 5.25, 12.5, 5.25, 12.5, 8)
+        path.cubicTo(12.5, 9.75, 10, 9.75, 10, 11.5)
+        p.drawPath(path)
+        p.drawPoint(point(10, 14))
+    elif kind == "theme":
+        path = QtGui.QPainterPath(point(10, 2.5))
+        path.cubicTo(15, 2.5, 18, 5.75, 17.5, 9.75)
+        path.cubicTo(17, 13, 13, 11.5, 12.75, 13.5)
+        path.cubicTo(12.5, 15.25, 13.5, 17.5, 10, 17.5)
+        path.cubicTo(5.25, 17.5, 2.5, 14, 2.5, 10)
+        path.cubicTo(2.5, 5.75, 6, 2.5, 10, 2.5)
+        p.drawPath(path)
+        p.setPen(QtCore.Qt.PenStyle.NoPen)
+        for x, y, colour in ((6.5, 8.5, coral), (10, 6.25, amber), (13.75, 7.75, blue), (6.5, 12.5, teal)):
+            p.setBrush(colour)
+            p.drawEllipse(point(x, y), 1.35, 1.35)
 
 
 def _sheet(p, label=None, fold=True):
@@ -441,10 +480,9 @@ def stand_in_icon(text):
 # ------------------------------------------------------------ the header
 
 class Header(QtWidgets.QWidget):
-    """Panel 1: the logo, the disciplines' tabs, the project's name and the global commands."""
+    """The disciplines' tabs and the contextual tab above the ribbon."""
 
-    def __init__(self, parent, logo, labels, tips, on_discipline, commands):
-        """labels / tips: {discipline: text}; commands: [(kind, tooltip, callback)] on the right."""
+    def __init__(self, parent, labels, tips, on_discipline):
         super().__init__(parent)
         self.setObjectName("header")
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -453,12 +491,6 @@ class Header(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(8, 0, 8, 0)
         row.setSpacing(2)
-        mark = QtWidgets.QLabel()
-        mark.setPixmap(logo.pixmap(26, 26))
-        row.addWidget(mark)
-        self.brand = QtWidgets.QLabel("ArqSynth BIM")
-        self.brand.setObjectName("brand")
-        row.addWidget(self.brand)
         self.tabs = QtWidgets.QTabBar()
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
@@ -476,28 +508,12 @@ class Header(QtWidgets.QWidget):
         self.tabs.currentChanged.connect(
             lambda i: on_discipline(DISCIPLINES[i] if i < len(DISCIPLINES) else "ctx:" + self.context))
         row.addWidget(self.tabs, 1)
-        self.project = QtWidgets.QLabel()
-        self.project.setObjectName("project")
-        self.project.setMinimumWidth(1)                      # (0.298: it gives way to the tabs)
-        row.addWidget(self.project)
-        self.buttons = {}
-        for kind, tip, callback in commands:
-            button = QtWidgets.QToolButton()
-            button.setIcon(header_icon(kind))
-            button.setIconSize(QtCore.QSize(20, 20))
-            button.setToolTip(tip)
-            button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
-            button.clicked.connect(callback)
-            row.addWidget(button)
-            self.buttons[kind] = button
-        self.setFixedHeight(35)
+        self.setFixedHeight(32)
 
     def restyle(self):
         """(0.338) In the theme in use: its colours, its glyphs drawn again in its text's colour."""
         self.setStyleSheet(header_style())
         self.tabs.setTabIcon(DISCIPLINES.index("home"), header_icon("home"))
-        for kind, button in self.buttons.items():
-            button.setIcon(header_icon(kind))
 
     def show_discipline(self, discipline):
         """The tab of a discipline (or the contextual one: "ctx:walls") lit, without saying so."""
@@ -526,7 +542,6 @@ class Header(QtWidgets.QWidget):
         if current < self.tabs.count() and self.tabs.currentIndex() != current:
             self.tabs.setCurrentIndex(current)
         del blocker
-        self.fit()
         if bool(self.property("context")) != (key is not None):
             self.setProperty("context", key is not None)
             self.style().unpolish(self)
@@ -535,26 +550,6 @@ class Header(QtWidgets.QWidget):
                 self.style().unpolish(w)
                 self.style().polish(w)
             self.update()
-
-    def set_project(self, text):
-        self.project.setText(text)
-        self.fit()
-
-    def fit(self):
-        """(0.298) Short of room, the program's name beside the symbol goes first, then the project's (the window's
-        title has both), so that the tabs keep theirs whole."""
-        row = self.layout()
-        margins = row.contentsMargins()
-        fixed = (margins.left() + margins.right() + 26 + row.spacing() * (len(self.buttons) + 4)
-                 + sum(b.sizeHint().width() for b in self.buttons.values()))
-        spare = self.width() - fixed - self.tabs.sizeHint().width()
-        brand, project = self.brand.sizeHint().width(), self.project.sizeHint().width()
-        self.project.setVisible(spare >= project)
-        self.brand.setVisible(spare >= project + brand)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.fit()
 
 
 class RibbonButton(QtWidgets.QToolButton):
@@ -606,7 +601,7 @@ class Panel(QtWidgets.QWidget):
         self.folded = QtWidgets.QToolButton(self)
         self.folded.setObjectName("panel_folded")
         self.folded.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        self.folded.setIconSize(QtCore.QSize(30, 30))
+        self.folded.setIconSize(TOOL_ICON_SIZE)
         self.folded.setIcon(icon)
         self.folded.setText(short_label(title) + " ▾")
         self.folded.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -824,19 +819,14 @@ def header_style():
     """The header's look (0.338: the theme's): its tabs, the active discipline's lit, the contextual one green."""
     c = theme.C
     return ("#header { background: %s; }"
-            "QLabel { color: %s; }"
-            "QLabel#brand { font-size: 15px; font-weight: 700; padding: 0 8px 0 4px; }"
-            "QLabel#project { padding: 0 12px; }"
-            "QToolButton { border: none; padding: 5px; border-radius: 4px; color: %s; }"
-            "QToolButton:hover { background: rgba(255, 255, 255, 0.12); }"
             # (0.482: 5 px each side, not 8 — professional BIM programs' thirteen tabs and «Modificar | Paredes» whole on a 1280 px window)
-            "QTabBar::tab { color: %s; background: transparent; padding: 7px 5px; border: none; border-top: 2px solid transparent; }"
+            "QTabBar::tab { color: %s; background: transparent; padding: 6px 5px; border: none; border-top: 2px solid transparent; }"
             "QTabBar::tab:hover:!selected { background: rgba(255, 255, 255, 0.10); }"
             "QTabBar::tab:selected { background: %s; color: %s; font-weight: 600; border-top: 2px solid %s; }"
             # (0.298) the contextual tab, the last one while there is one: green
             "#header[context=\"true\"] QTabBar::tab:last { color: %s; font-weight: 600; }"
             "#header[context=\"true\"] QTabBar::tab:last:selected { background: %s; color: white; }"
-            % (c["header"], c["header_text"], c["header_text"], c["header_text"], c["bar"], c["text"], c["accent"],
+            % (c["header"], c["header_text"], c["bar"], c["text"], c["accent"],
                c["context_text"], c["context"]))
 
 

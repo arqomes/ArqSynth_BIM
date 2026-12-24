@@ -401,17 +401,23 @@ def _with_faded(pixmap):
     return qicon
 
 
-def icon(pixmap):
-    """A program's icon (drawn for the light theme) as a QIcon in the theme in use; its other theme's kept beside
-    it, for themed()."""
+def icon(pixmap, *, dark_pixmap=None):
+    """Return the current theme's icon, keeping both versions for themed()."""
     image = pixmap.toImage()
-    digest = hashlib.blake2b(bytes(image.constBits()), digest_size=16).hexdigest() + "{}x{}@{}".format(
+    artwork = hashlib.blake2b(image.constBits(), digest_size=16)
+    if dark_pixmap is not None:
+        dark_image = dark_pixmap.toImage()
+        artwork.update(dark_image.constBits())
+    digest = artwork.hexdigest() + "{}x{}@{}".format(
         image.width(), image.height(), pixmap.devicePixelRatio())
     pair = _BY_LOOK.get(digest)
     if pair is None:
-        pair = [QtGui.QPixmap(pixmap), _with_faded(pixmap), None]
+        dark_icon = _with_faded(dark_pixmap) if dark_pixmap is not None else None
+        pair = [QtGui.QPixmap(pixmap), _with_faded(pixmap), dark_icon]
         _BY_LOOK[digest] = pair
         _PAIRS[pair[1].cacheKey()] = pair
+        if dark_icon is not None:
+            _PAIRS[dark_icon.cacheKey()] = pair
     return _in_theme(pair)
 
 
