@@ -23,6 +23,7 @@ from ..core.mep import rain as rn
 from ..core.mep import rain_out as ro
 from ..core.mep import reuse as ru
 from ..core.mep import sewer as sw
+from ..core.mep import zones as zn
 from ..i18n import t
 from ..ifc.edit import EditRefused
 from ..ifc.sanitary import fixture_frame
@@ -165,7 +166,8 @@ def places(there, side, to, feet):
     for p in found:
         a, way = np.asarray(p["outside"], float), np.asarray(p["way"], float)
         p["link"] = None if to not in cx.RAIN_AWAY else tuple(p["limit"]) if p["limit"] is not None else tuple(map(float, a + way * sw.LINK))
-    return found
+    shut = zn.shut(there.tech, "rain", there.levels[0].z - zn.GROUND_DOWN, there.levels[0].z - 0.30)
+    return [p for p in found if not shut.contains(shapely.Point(p["outside"]))] if not shut.is_empty else found        # (0.746)
 
 
 def lay(doc, plan, values=None):
@@ -210,6 +212,7 @@ def lay(doc, plan, values=None):
     dug_up = [b for b in there.ground.boxes if not any(b.shape == g.shape and np.allclose(b, g, atol=1e-6) for g in tanks)]
     dug_up += [ro.spare(mu.outline(p), turn, ro.IN_THE_WAY) for p in kept if p.kind == mu.TANK and p.guid not in free]
     boxes = [*dug_up, *up, *(ro.spare([c.at], math.radians(c.angle), sw.outer(c.side, c.deep) / 2 + ro.IN_THE_WAY) for c in theirs)]
+    more, _liked = zn.extra(there.tech, "rain", there.levels[0].z - zn.GROUND_DOWN, there.levels[0].z - 0.30)          # (0.746)
     site = mw.site_of(there)
     site = replace(site, under=[*site.under, *squares], taken=[g for g in site.taken if not any(g.equals(h) for h in hulls)])
     under = footings(doc)                               # (those of the walls are the house's: what goes round it is off them; the others are gone round)
@@ -236,7 +239,7 @@ def lay(doc, plan, values=None):
             break
         able = [k for k in range(len(feet)) if k not in shut]
         ways = ro.searches([feet[k] for k in able], ro.exits_of(exits, boxes, there.footprint, towards), there.footprint, there.lot, site, turn, boxes, others,
-                           dc.inner_diameter, ro.LINK_LEAST if to == "public" else 0.0, earth, towards) if able else []
+                           dc.inner_diameter, ro.LINK_LEAST if to == "public" else 0.0, earth, towards, more) if able else []
         out = ways[0].better() if ways else None
         if out is None:
             break

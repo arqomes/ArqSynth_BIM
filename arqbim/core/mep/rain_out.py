@@ -124,10 +124,11 @@ def size_for(flow, least=0.0, inner=None, slope=SLOPE):
     return (found, True) if found is not None else (able[-1], False)
 
 
-def ground_of(footprint, lot, angle, boxes, away=AWAY):
-    """What the collectors find round a building (rt.Storey). footprint, lot: shapely, or None; boxes: [corners] what is dug or stands there, grown."""
+def ground_of(footprint, lot, angle, boxes, away=AWAY, more=()):
+    """What the collectors find round a building (rt.Storey). footprint, lot: shapely, or None; boxes: [corners] what is dug or stands there, grown;
+    more (0.746): [(polygon, what a metre in it costs more)] the technical zones."""
     if footprint is None or footprint.is_empty:
-        return rt.Storey(list(boxes), [], angle, [])
+        return rt.Storey(list(boxes), list(more), angle, [])
     footprint = footprint.simplify(0.01)
     beside, against = footprint.buffer(away - 0.02, join_style=2), footprint.buffer(min(NEAREST, away) - 0.02, join_style=2)
     zones = [(footprint, rt.FORBIDDEN), (beside.difference(footprint), BESIDE_WALL), (against.difference(footprint), AGAINST_WALL - BESIDE_WALL)]
@@ -136,25 +137,25 @@ def ground_of(footprint, lot, angle, boxes, away=AWAY):
         zones.append((shapely.box(*inside.buffer(20.0).bounds).difference(inside), rt.FORBIDDEN))
     round_ = footprint.buffer(away, join_style=2).simplify(CURVES)
     lines = [tuple(p[:2]) for g in getattr(round_, "geoms", [round_]) for p in g.exterior.coords[:-1]]
-    return rt.Storey(list(boxes), zones, angle, lines, [(beside, TURN_BESIDE)])
+    return rt.Storey(list(boxes), zones + list(more), angle, lines, [(beside, TURN_BESIDE)])
 
 
-def lay(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH, towards=None):
+def lay(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH, towards=None, more=()):
     """The Out of these feet by the best of these exits: entries.places' ({"outside", "wall", "way"} and "link": where the pipe past the last
     chamber ends, or None); None: there is nothing to lay. site: sewer.Site; others: [Buried]; inner: a pipe's inner diameter from its outer;
     link_least: m, the pipe to the public network's; earth: m over the axis, at the least; towards: the tank already there that it fills (0.743:
-    exits_of's), or None."""
-    found = searches(feet, exits, footprint, lot, site, angle, boxes, others, inner, link_least, earth, towards)
+    exits_of's), or None; more (0.746): the technical zones, as ground_of's."""
+    found = searches(feet, exits, footprint, lot, site, angle, boxes, others, inner, link_least, earth, towards, more)
     return found[0].better() if found else None
 
 
-def searches(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH, towards=None):
+def searches(feet, exits, footprint, lot, site, angle, boxes=(), others=(), inner=None, link_least=0.0, earth=EARTH, towards=None, more=()):
     """(0.743) What `lay` finds by each of these exits, the best first: `better()` of each gives its Out."""
     out = []
     for k, one in enumerate(exits[:EXITS]):
         away = math.dist(one["outside"], one["wall"])
         away = away if NEAREST <= away <= AWAY + 0.40 else AWAY
-        ground = ground_of(footprint, lot, angle, boxes, away)
+        ground = ground_of(footprint, lot, angle, boxes, away, more)
         found = _Search(feet, one, ground, site, angle, others, inner, link_least, away, earth)
         if found.out is not None:
             out.append((round(found.out.worth + (_square_on(one["outside"], towards) if towards is not None else 0.0), 9), k, found))

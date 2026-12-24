@@ -23,6 +23,7 @@ from ..core.mep import reuse as ru
 from ..core.mep import reuse_lay as rl
 from ..core.mep import routes as rt
 from ..core.mep import sewer as sw
+from ..core.mep import zones as zn
 from ..ifc.edit import EditRefused
 from ..ifc.sanitary import fixture_frame
 from ..ifc.services import COLLAR, MIN_PIECE, elbow_takes
@@ -330,7 +331,7 @@ def _place(found, there, turn, start, ways, solid, pipes, high, bottom, ground, 
     data = dict(ru.FIRST, litres=round(found.need.litres / 100.0) * 100.0, under=round(under, 3), air=round(ru.air_for(under), 3), cells=ru.cells_for(found.need.litres))
     house = there.footprint
     yard = there.lot.buffer(-rl.FROM_LIMIT, join_style=2) if there.lot is not None else house.buffer(rl.FARTHEST + 6.0, join_style=2)
-    yard = yard.difference(house)
+    yard = yard.difference(house).difference(zn.shut(there.tech, "rain", there.levels[0].z - zn.GROUND_DOWN, there.levels[0].z - 0.30))     # (0.746)
     top = high + data["air"] + ru.WALL                  # (its cover, everywhere under the ground)
     shapes = []
     for turned in (False, True):
@@ -402,12 +403,17 @@ def _to_tank(there, tank, turn, start, boxes, own, others, out, lowest, note, hi
     return points, z
 
 
+def _zones(there):
+    """(0.746) The technical zones as the pipes in the ground round the house find them."""
+    return zn.extra(there.tech, "rain", there.levels[0].z - zn.GROUND_DOWN, there.levels[0].z - 0.30)[0]
+
+
 def _way_to(there, tank, s, turn, start, boxes, own, others, out, last):
     """[(x, y)] from under the tee to a tank that stays, the `last` m straight into it; None: there is no way."""
     at, way, _joined = tank.ports["rain"]
     before = tuple(float(at[k] + way[k] * last) for k in range(2))
     dug = [ro.spare(_corners(tank.back, tank.angle, s), turn, 0.10)]
-    ground = ro.ground_of(there.footprint, there.lot, turn, [b for b in boxes if not shapely.Polygon(b).contains(shapely.Point(before))] + dug, 0.60)
+    ground = ro.ground_of(there.footprint, there.lot, turn, [b for b in boxes if not shapely.Polygon(b).contains(shapely.Point(before))] + dug, 0.60, _zones(there))
     closed = [(r.points[k][:2], r.points[k + 1][:2]) for r in out.runs for k in range(1 if r.foot is not None else 0, len(r.points) - 1)]
     found = rt.way(ground, before, (), start[:2], out.exit["way"], (-way[0], -way[1]), 0.40, [(o.a[:2], o.b[:2]) for o in others if math.dist(o.a[:2], o.b[:2]) > 0.05],
                    closed=closed, crossing=rt.CROSSING)
@@ -440,7 +446,7 @@ def _to_taps(doc, plan, found, stay, there, site, turn, boxes, mine, feet, note,
     if short:
         note("few_taps", n=len(new) + len(taps), asked=ru.taps_for(whole))
     taps += [Tap(p, z + ru.TAP_HIGH, (*face, z), degrees) for p, face, z, degrees in new]
-    ground = rl.ground_of(there.footprint, there.lot, turn, boxes)
+    ground = rl.ground_of(there.footprint, there.lot, turn, boxes, _zones(there))
     d = ru.PIPES[0][1]
     level = min(site.top(t.foot) for t in taps)
     heights = [level - rl.DEEP]

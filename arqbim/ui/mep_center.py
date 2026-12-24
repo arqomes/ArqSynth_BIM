@@ -83,11 +83,16 @@ class Host:
         from . import mep_watch
         return mep_watch.update(self.window)
 
+    def zones(self):
+        """(0.746) The technical zones' panel, beside this one."""
+        from . import mep_zones
+        return mep_zones.show(self.window)
+
 
 def corners(window, on, panel):
     """Between the side columns while a panel of the foot is open, not under them: the Automation keeps its height. (0.740)
     Closed: unless the other one is still open."""
-    others = [getattr(window, name, None) for name in ("mep_center", "coordination_panel")]
+    others = [getattr(window, name, None) for name in ("mep_center", "mep_zones", "coordination_panel")]
     on = on or any(p is not None and p is not panel and p.toggleViewAction().isChecked() for p in others)
     for corner, side in CORNERS:
         window.setCorner(corner, side if on else QtCore.Qt.DockWidgetArea.BottomDockWidgetArea)
@@ -129,6 +134,11 @@ class MepCenter(QtWidgets.QDockWidget):
             b.clicked.connect(lambda _on=False, act=act: act())
             row.addWidget(b)
             self.buttons[name] = b
+        self.zones_button = QtWidgets.QPushButton(t("mep.zp.open"))        # (0.746)
+        self.zones_button.setObjectName("mep_center_zones")
+        self.zones_button.setToolTip(t("mep.zp.tip.open"))
+        self.zones_button.clicked.connect(lambda _on=False: self.host.zones())
+        row.addWidget(self.zones_button)
         self.update_button = QtWidgets.QPushButton(t("mep.ce.update"))     # (0.728: only while something is out of place)
         self.update_button.setObjectName("mep_center_update")
         self.update_button.clicked.connect(lambda _on=False: self.host.update())

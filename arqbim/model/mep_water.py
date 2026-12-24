@@ -27,6 +27,7 @@ from ..core.mep import entries
 from ..core.mep import plumbing as pl
 from ..core.mep import routes as rt
 from ..core.mep import sewer as sw
+from ..core.mep import zones as zn
 from ..i18n import lang, t
 from ..ifc import branches, catalog
 from ..ifc.sanitary import fixture_frame
@@ -102,6 +103,7 @@ class Read:
     prints: list = field(default_factory=list)          # …each storey in plan (shapely)
     taken: list = field(default_factory=list)           # …what stands on the lowest one and round it (shapely), to stay
     under: list = field(default_factory=list)           # …and what of it goes down into the ground
+    tech: tuple = ()                                    # (0.746) (zones.Zone, …) of the building
 
 
 @dataclass
@@ -380,7 +382,7 @@ def read(doc, what="all"):
     low = ground.level - pl.FOOT
     for corners in ifc._branch_obstacles(low - 1.0, ground.level, 0.06):       # (a stack beside a footing, not in it)
         out.levels[0].solids.append((Polygon(corners), FOOTING))
-    out.ground = _ground(doc, ground, out.footprint, out.angle, low)
+    out.ground = zn.priced(_ground(doc, ground, out.footprint, out.angle, low), out.tech, "drains", low - 1.0, low + 0.10)
     if "drains" in WHAT[what]:
         out.cover = _cover(doc, out.levels, out.footprint)
         out.taken, out.under = _standing(doc, ground.level, out.footprint)
@@ -396,12 +398,14 @@ def shell(doc, out, building):
     floor's plan, doors, windows and lot. {a storey's GlobalId: its place}."""
     ifc, storeys = doc.ifc, building.storeys
     index = {s.key: k for k, s in enumerate(storeys)}
+    from . import mep_zones
     out.angle = rt.axis_of([[tuple(w.a), tuple(w.b)] for s in storeys for w in s.walls])
+    out.tech = mep_zones.zones(doc, building)           # (0.746)
     beams, prints = _beams(doc), []
     for s in storeys:
         prints.append(unary_union([_strip(w, 0.0, math.dist(w.a, w.b), w.thickness / 2).buffer(0.01) for w in s.walls]
                                   + [_polygon(r.outline).buffer(0.01) for r in s.rooms]))
-        out.levels.append(_level(doc, s, s.rooms, beams, building.voids, out.angle, prints[-1]))
+        out.levels.append(replace(_level(doc, s, s.rooms, beams, building.voids, out.angle, prints[-1]), tech=out.tech))
         out.rooms += [pl.Room(r.key, _room_name(doc, r), index[s.key], [tuple(p) for p in r.outline], r.use) for r in s.rooms]
     ground = storeys[0]
     out.footprint, out.prints = prints[0], prints
@@ -619,8 +623,9 @@ def lay(there, what, place, values=None):
             line, _corners = pl.main_line(room.outline, [f for f in room.fixtures if "cold" in f.systems], pl.COLD_IN)
             if room.storey == lowest and line is not None and any("cold" in f.systems for f in room.fixtures):
                 towards += [line[0], line[-1]]
-        found = entries.place(place["water_side"], there.angle, there.footprint, towards, plans, there.doorways,
-                              there.closed) if towards else None
+        found = entries.places(place["water_side"], there.angle, there.footprint, towards, plans, there.doorways, there.closed) if towards else []
+        barred = zn.shut(there.tech, "water", level.z, level.z + pl.COLD_Z)     # (0.746: it does not come in through a forbidden zone)
+        found = next(iter(zn.clear_of(found, barred)), None)
         if found is not None:
             z = level.z + entries.HEIGHT
             out.entry = {"points": [(*found["outside"], z), (*found["inside"], z), (*found["inside"], z)], "storey": 0}
@@ -661,6 +666,9 @@ def _way_out(there, place, stacks):
         places, lot = entries.places(*side, water=False, out=far or entries.OUT_DRAIN), None
     if not places:
         return None, there.ground, told
+    shut = zn.shut(there.tech, "drains", there.levels[0].z - zn.GROUND_DOWN, there.levels[0].z - zn.GROUND_TOP)
+    if not shut.is_empty:                               # (0.746: no last chamber in a forbidden zone, while there is another place)
+        places = [p for p in places if not shut.contains(Point(p["outside"]))] or places
 
     def one(found, more=0.0):
         a, way = np.asarray(found["outside"], float), np.asarray(found["way"], float)

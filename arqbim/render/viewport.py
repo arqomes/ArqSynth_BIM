@@ -1966,6 +1966,40 @@ class Viewport:
         self._show_service_marks()
         self.redraw()
 
+    def set_tech_zones(self, shapes):
+        """(0.746) The technical zones over the model (render/tech_zones.Shape; None: taken away), while their panel is open."""
+        self.tech_zones = None if shapes is None else tuple(shapes)
+        self._show_tech_zones()
+        self.redraw()
+
+    def _show_tech_zones(self):
+        """(0.746) …made again only when they, the view or its storey changed."""
+        shapes = getattr(self, "tech_zones", None)
+        flat, state = self.plan and self.section is None, None
+        if shapes and self.section is None:
+            state = (shapes, flat, self.doc.active_storey if flat else None, self.grid_level() if flat else None, views_canvas.DARK)
+        if state == getattr(self, "_tech_state", None) and all(w.parent is not None for w in getattr(self, "_tech_objects", ())):
+            return
+        for wobj in getattr(self, "_tech_objects", ()):
+            self.scene.remove(wobj)
+        self._tech_state, self._tech_objects = state, []
+        if state is None:
+            return
+        from . import tech_zones as over
+        z = self.grid_level()
+        if flat:
+            levels = sorted((s[2], s[0]) for s in self.doc.storeys())
+            here = next((k for k, s in enumerate(levels) if s[1] == self.doc.active_storey), 0)
+            level = levels[here][0] if levels else 0.0
+            top = levels[here + 1][0] if here + 1 < len(levels) else level + 3.0
+            shapes = [s for s in shapes if over.on_storey(s, level, top, here == 0)]
+        self._tech_objects = over.objects(shapes, flat, z + over.LIFT, _mat, _f32, _ink, dict(
+            depth_test=False, depth_write=False, render_queue=OVERLAY_QUEUE))
+        for wobj in self._tech_objects:
+            self.scene.add(wobj)
+        if flat:
+            self._clip(*[w.material for w in self._tech_objects])
+
     def _show_service_marks(self):
         """(0.726) …a plan's: its storey's; in 3D every storey's; of the elements the view shows. A section or an elevation
         has the colours alone (the lines would be seen through every wall)."""
@@ -3963,6 +3997,7 @@ class Viewport:
         self._show_rooms()
         self._show_escape_routes()                 # (0.624)
         self._show_service_marks()                 # (0.726)
+        self._show_tech_zones()                    # (0.746)
         self._show_images()
         self._show_cad()
         self._show_clouds()

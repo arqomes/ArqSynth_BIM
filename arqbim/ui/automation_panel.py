@@ -27,6 +27,7 @@ KEY = QtCore.Qt.ItemDataRole.UserRole
 
 
 COMPARE_NETWORKS = "native:comparar_redes"      # (0.729)
+ZONES = ("native:zonas_tecnicas", "native:propor_courettes", "native:verificar_zonas")     # (0.746) what they are about is seen in a panel of its own
 COUNT = QtCore.Qt.ItemDataRole.UserRole + 1     # (0.681) a room of the alternatives' list: (which one, of how many)
 RESULT_LEAST = 60               # px: the result's least height
 ALT_ROW = 30                    # px: the row of the alternatives with its spacing — taken from the result's least
@@ -1121,7 +1122,11 @@ class AutomationPanel(QtWidgets.QDockWidget):
             from . import mep_options_window
             self.compared = mep_options_window.show(self, self.input_values(), window=not trial)
             return None
-        return self._run(self.current(), self.input_values(), self.context(), trial)
+        run = self._run(self.current(), self.input_values(), self.context(), trial)
+        if self.current() in ZONES and not trial and self.doc() is not None:
+            from . import mep_zones
+            mep_zones.show(self.parent())
+        return run
 
     def other_alternative(self, how):
         """(0.681) Another arrangement for the room shown beside the arrows — how: "next", "previous", "best" —: the

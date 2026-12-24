@@ -148,8 +148,9 @@ class Net:
     cost: float = 0.0
 
 
-def ground_of(house, yard, angle, boxes):
-    """What the pipes find round a house (rt.Storey). boxes: [corners] what is dug or stands there, grown."""
+def ground_of(house, yard, angle, boxes, more=()):
+    """What the pipes find round a house (rt.Storey). boxes: [corners] what is dug or stands there, grown; more (0.746): the technical zones'
+    [(polygon, what a metre in it costs more)]."""
     house = filled(house)
     beside = house.buffer(BESIDE, join_style=2).difference(house)
     zones = [(house, rt.FORBIDDEN), (beside, BESIDE_COST)]
@@ -158,7 +159,7 @@ def ground_of(house, yard, angle, boxes):
         zones.append((shapely.box(*inside.buffer(20.0).bounds).difference(inside), rt.FORBIDDEN))
     lines = [tuple(p[:2]) for away in LINES for g in [house.buffer(away, join_style=2).simplify(0.15)]
              for part in getattr(g, "geoms", [g]) for p in part.exterior.coords[:-1]]
-    return rt.Storey(list(boxes), zones, angle, lines)
+    return rt.Storey(list(boxes), zones + list(more), angle, lines)
 
 
 def shut(others, z, radius):

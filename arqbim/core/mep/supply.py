@@ -23,6 +23,7 @@ import numpy as np
 from shapely.geometry import Point, Polygon
 
 from . import entries
+from . import zones as zn
 from . import plumbing as pl
 from . import routes as rt
 
@@ -72,6 +73,7 @@ class Chain:
     gates: dict = field(default_factory=dict)                       # what entries.place wants: footprint, rooms, openings, closed
     side: str = ""                                                  # the side the water comes in by, when said
     floor: float = 0.0                                              # z of the ground
+    barred: object = None                                           # (0.746) the plan (shapely) the water does not come in through
 
 
 def in_order(stations):
@@ -165,7 +167,7 @@ class _Feeds:
         sides = [side or self.chain.side] if side or self.chain.side else list(entries.SIDES)
         best = None
         for one in sides:
-            found = entries.place(one, self.chain.ground.angle, towards=[at], **self.chain.gates)
+            found = next(iter(zn.clear_of(entries.places(one, self.chain.ground.angle, towards=[at], **self.chain.gates), self.chain.barred)), None)
             if found is not None:
                 n = entries.outward(one, self.chain.ground.angle)
                 by = np.asarray(found["outside"]) - n * (entries.OUT_WATER - LANE)

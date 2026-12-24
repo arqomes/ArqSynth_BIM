@@ -27,6 +27,7 @@ from ..core.mep import gas as gs
 from ..core.mep import graph as gr
 from ..core.mep import plumbing as pl
 from ..core.mep import routes as rt
+from ..core.mep import zones as zn
 from ..core.mep.telecom import walls_of
 from ..i18n import lang, t
 from ..ifc import catalog
@@ -374,6 +375,7 @@ class _Builder:
         dropped = [(x, y) for what, _s, x, y in out.there.dropped if what in (gs.BOTTLES, gs.BOX)]
         ground, sides = mw._cover(self.doc, levels, shell.prints[0]).earth, [out.place["gas_side"]] if out.place["gas_side"] else list(entries.SIDES)
         standing, openings = self._standing(shell.prints[street], levels[street].z), self.doorways(street)
+        standing += zn.no_gear(shell.tech, "gas", levels[street].z + 0.05, levels[street].z + gs.SIZES[gs.BOTTLES][2])
         lines = [line for r in rooms for line in (self.line_of(r),) if line]
         for k in dict.fromkeys((max(lowest, street), street)):
             closed = shell.closed + [p for j, p in shut if j == k]
@@ -381,6 +383,7 @@ class _Builder:
             best = None
             for side in sides:
                 places = entries.places(side, shell.angle, shell.prints[k], towards(k), plans(k), self.doorways(k), closed, into=gs.IN, clear=gs.IN)
+                places = zn.clear_of(places, zn.shut(shell.tech, "gas", levels[street].z, levels[k].z + 1.0))
                 found = gs.stands(places, kind, shell.prints[k], openings, standing, shell.lot, dropped, lines if k == lowest else (), under)
                 if found:
                     s = found[0]

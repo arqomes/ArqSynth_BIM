@@ -157,6 +157,7 @@ def _load():
     from . import mep_options_commands  # noqa: F401  (0.729: …the networks' alternatives)
     from . import mep_sheets_commands  # noqa: F401  (0.732: …their drawings on sheets)
     from . import mep_budget_commands  # noqa: F401  (0.744: …their measurements and budget)
+    from . import mep_zones_commands  # noqa: F401  (0.746: …its technical zones)
     from . import coordination_commands  # noqa: F401  (0.738: AutoCoordination)
 
 

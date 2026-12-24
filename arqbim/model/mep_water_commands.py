@@ -124,6 +124,8 @@ def _summary(doc, found, made=None, studied=None, put=None):
                  "names": _names(doc, things),
                  "system": _system(data.get("system")).lower() if data.get("system") else "",
                  "n": data.get("stack", 0) + 1, "m": _n(data.get("m", 0.0)), "asked": _n(data.get("asked", 0.0)),
+                 "zone": data.get("zone", ""), "group": t("mep.tz.group." + data["group"]).lower() if data.get("group") else
+                 _system(data["system"]).lower() if data.get("system") else "",         # (0.746)
                  **{k: _n(data.get(k, 0.0), 2) for k in ("at", "depth", "short")}}
         told.append(t("mep.water.note." + code, **words))
     if read.outside:

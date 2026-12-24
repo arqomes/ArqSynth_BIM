@@ -1484,6 +1484,27 @@ _FLOWS = (
       "engineer, a beam or a column not to be drilled. What you approved in the clash window is left out. Nothing "
       "is drilled or moved."),
      "mep", {"walls": _MEP_WALLS}, [("incompatibilidades", "doc.mep.clashes", {"walls": {"$input": "walls"}})]),
+    # (0.746) the technical zones
+    ("zonas_tecnicas", ("Definir zonas técnicas", "Set the technical zones"),
+     ("Abre em baixo o painel das zonas técnicas: courettes, tetos falsos, paredes técnicas, zonas proibidas, condicionadas ou reservadas para uma rede, espaços de "
+      "manutenção e passagens obrigatórias. Desenha-se na planta com dois cliques. As redes seguem-nas quando as gerar outra vez.",
+      "Opens at the foot the technical zones' panel: courettes, false ceilings, technical walls, zones forbidden, conditioned or reserved for a network, maintenance "
+      "spaces and obligatory passages. They are drawn in the plan with two clicks. The networks follow them when you generate them again."),
+     "mep", {}, [("zonas", "doc.mep.zones.list", {})]),
+    ("propor_courettes", ("Propor courettes", "Propose the courettes"),
+     ("Procura as instalações sanitárias, cozinhas e lavandarias que estão umas sobre as outras e reserva para cada grupo o lugar de uma courette: com medida para o tubo "
+      "de queda, a água e mais um tubo, num canto livre de portas, janelas, louças, pilares e vigas em todos os pisos. Num prédio propõe também a da eletricidade. Quando "
+      "não cabe, diz o que está no caminho e quantos centímetros faltam. Não desenha paredes nem abre lajes. Um Ctrl+Z desfaz.",
+      "Looks for the bathrooms, kitchens and laundries one over another and reserves for each group the place of a courette: sized for the stack, the water and one more "
+      "pipe, in a corner clear of doors, windows, fixtures, columns and beams on every storey. In a block of flats it proposes the electricity's too. When one does not go in it "
+      "says what is in the way and by how many centimetres. It draws no walls and opens no slabs. One Ctrl+Z undoes it."),
+     "mep", {}, [("propor", "doc.mep.zones.propose", {})]),
+    ("verificar_zonas", ("Verificar zonas técnicas", "Check the technical zones"),
+     ("Compara as redes desenhadas com as zonas técnicas: o que passa numa zona proibida ou reservada para outra rede, o que tem de ser confirmado, os tubos de queda fora das "
+      "courettes, quanto cada courette está cheia, os espaços de manutenção ocupados e a altura livre debaixo dos tetos falsos. Não muda nada.",
+      "Compares the networks drawn with the technical zones: what goes through a zone forbidden or reserved for another network, what is to be confirmed, the stacks out of the "
+      "courettes, how full each courette is, the maintenance spaces taken and the height free under the false ceilings. It changes nothing."),
+     "mep", {}, [("verificar", "doc.mep.zones.state", {})]),
     # (0.732) the networks' drawings
     ("folhas_redes", ("Folhas das redes", "The networks' sheets"),
      ("Põe em folhas os desenhos das redes que o edifício tem (águas, esgotos, gás): uma planta por rede e por piso, com diâmetros, pendentes, prumadas e "
