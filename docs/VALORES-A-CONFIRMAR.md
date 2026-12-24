@@ -939,3 +939,17 @@ ADAPTIS-01: <https://www.adaptis.uc.pt/uploads/article_document/file/11/ESPEC__T
 | Reservatório | à casa · ao limite do lote · ao que está enterrado | 1,50 · 0,50 · 0,30 m | corrente |
 | Tubos das torneiras | profundidade · sob a água potável | 0,30 m · 10 cm livres | corrente |
 | Rendimento da bomba | para a ordem da potência | 0,40 | programa |
+
+## 36. AutoMEP — medições e orçamento das redes (`arqbim/core/mep/budget.py`)
+
+São valores correntes de obra, sem norma por trás. Só mexem nas quantidades estimadas; as medidas no modelo não dependem deles. Os preços não estão aqui: o programa não traz nenhum.
+
+| Valor | Para quê | Agora | Fonte |
+|---|---|---|---|
+| Abraçadeiras de água e gás | até Ø25 · até Ø50 · acima | 1 · 1,5 · 2 m | corrente |
+| Abraçadeiras de esgoto e pluvial | horizontal · mínimo · vertical | 10 diâmetros · 0,50 m · 2 m | corrente |
+| Suportes de conduta | distância | 2 m | corrente |
+| Vala | de cada lado do tubo · areia por baixo e por cima | 0,20 m · 0,10 m | corrente |
+| Escavação de caixas e reservatórios | livre à volta | 0,30 m | corrente |
+| Condutores por circuito | fase, neutro e terra | 3 | corrente |
+| Percentagens | desperdício · imprevistos · IVA, no máximo | 50 · 100 · 100 %; começam a zero | programa |

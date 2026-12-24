@@ -13,9 +13,10 @@ import json
 import math
 from dataclasses import dataclass, field
 
+from ..core.mep import budget as bq
 from ..core.mep import options as op
 from ..core.mep import plumbing as pl
-from . import hot_water, mep, mep_size
+from . import hot_water, mep, mep_budget, mep_size
 from . import mep_water as mw
 from .kept import Kept
 
@@ -133,6 +134,9 @@ class Made:
     wait: float = None                              # s of hot water at the fixture that waits the longest
     lines: list = field(default_factory=list)       # [(from, to, system, diameter mm)] to draw them by
     spots: list = field(default_factory=list)       # where a pipe goes into a beam, a column or another service
+    bill: list = field(default_factory=list)        # (0.744) [core/mep/budget.Priced] of its pipes and their work, once the project has prices
+    cost: float = None                              # what they come to over the same articles as the others; None: not to be compared
+    coin: str = ""
 
     @property
     def pipe(self):
@@ -188,6 +192,8 @@ def survey(doc, what="all"):
     out.wait = max(waits) if waits else None
     out.unjoined = sum(1 for n in read.nodes.values() if n.kind == "equipment"
                        and any(p.system in wanted and p.to is None for p in n.ports))
+    if mep_budget.data(doc)["prices"]:
+        out.bill, out.coin = mep_budget.laid(doc), mep_budget.currency(doc)
     return out
 
 
@@ -209,6 +215,12 @@ class Compared:
     best: Alternative = None            # the one recommended, and by which profile
     by: str = ""
     stay: int = 0                       # networks locked or changed by hand: as they are in them all
+    unpriced: list = field(default_factory=list)    # (0.744) [core/mep/budget.Line] with no price, once the project has some
+
+    @property
+    def costed(self):
+        """Whether what they cost was compared."""
+        return any(a.made is not None and a.made.cost is not None for a in self.cards)
 
     @property
     def cards(self):
@@ -277,6 +289,11 @@ def compare(doc, what="all", values=None, profiles=op.PROFILES, wants=None, step
         if same is not None:
             same.profiles.append(NOW)
             out.now = same
+    bills = [a.made for a in out.cards if a.made is not None]
+    if any(made.bill for made in bills):
+        costs, out.unpriced = bq.compare([made.bill for made in bills])
+        for made, cost in zip(bills, costs or ()):
+            made.cost = cost
     weigh_up(out.alternatives)
     profile = place["profile"] if place["profile"] in profiles else "balanced" if "balanced" in profiles else ""
     out.best = next((a for a in out.alternatives if profile in a.profiles), None)
@@ -307,6 +324,7 @@ def _facts(one):
         "wait": (made.wait, 2.0),
         "thick": (made.thick, 1.0),
         "unjoined": (made.unjoined, 1.0),
+        "cost": (made.cost, max(1.0, 0.02 * (made.cost or 0.0))),
     }
 
 

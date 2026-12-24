@@ -17,7 +17,8 @@ OWN = "own"
 GROUPS = (("quantities", ("walls", "slabs", "roofs", "columns", "carpentry", "tiles", "perforated", "other")),
           ("rooms", ("rooms", "finishes")),
           ("openings", ("doors", "windows")),
-          ("services", ("circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "pipe_fittings", "pipe_pieces")),   # (0.617, 0.631, 0.633)
+          ("services", ("circuits", "electrical", "water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "pipe_fittings", "pipe_pieces",
+                        "mep_quantities", "mep_budget")),   # (0.617, 0.631, 0.633, 0.744)
           ("regulations", ("thermal", "sound", "fire_equipment")),   # (0.641)           # (0.623: the acoustic sheet; 0.627: the thermal one)
           ("notes", ("keynotes",)),
           ("renovation", ("phases", "rcd")),               # (0.607: only in a project with phases)
@@ -205,7 +206,7 @@ class TablesPanel(QtWidgets.QDockWidget):
             top.setFlags(top.flags() & ~QtCore.Qt.ItemFlag.ItemIsSelectable)
             self.tree.addTopLevelItem(top)
             for key in keys:
-                leaf = QtWidgets.QTreeWidgetItem(["{} ({})".format(t("sched.cat." + key), counts.get(key, 0))])
+                leaf = QtWidgets.QTreeWidgetItem([schedules.counted_name(t("sched.cat." + key), counts.get(key, 0))])
                 leaf.setData(0, REF, key)
                 top.addChild(leaf)
                 current = leaf if keep == key else current
@@ -246,6 +247,9 @@ class TablesPanel(QtWidgets.QDockWidget):
     def mark(self, ref):
         """(The table in view: its line chosen.)"""
         item = self.item_for(ref)
+        if item is not None and self.doc is not None and ref in ("mep_quantities", "mep_budget"):       # (0.744: measured by now)
+            for key, n in schedules.budget_counts(self.doc).items():
+                self.item_for(key).setText(0, schedules.counted_name(t("sched.cat." + key), n))
         if item is not None and item is not self.tree.currentItem():
             self.tree.blockSignals(True)
             self.tree.setCurrentItem(item)

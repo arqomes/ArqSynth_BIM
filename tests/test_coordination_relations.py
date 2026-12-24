@@ -171,6 +171,28 @@ def truth(doc, change):
     return out - set(change.elements)
 
 
+class Tables(Base):
+    def test_the_tables_an_element_is_in(self):
+        """(every piece of the example house's networks, its walls and windows: the tables told are those with a line of it)"""
+        from arqbim.model import mep_budget, schedules
+        doc = Document()
+        doc.open(EXAMPLE)
+        asked = sorted({key for _classes, keys in rl.ASKED_TABLES for key in keys})
+        lined = {key: {g for r in schedules.rows(doc, key) for g in (r.get("guid"), *(r.get("guids") or ())) if g} for key in asked}
+        lined["mep_quantities"] = {g for line in mep_budget.read(doc).lines if not line.estimated for g in line.guids}
+        found, seen = rs.of(doc), 0
+        for o in list(doc.objects.values()):
+            e = doc.ifc.by_guid(o.id) if getattr(o, "is_bim", False) else None
+            if e is None or not (e.is_a("IfcDistributionElement") or e.is_a("IfcWall") or e.is_a("IfcWindow")):
+                continue
+            told = {k.text for k in found.papers(o.id) if k.group == "tables"}
+            for key, guids in lined.items():
+                self.assertEqual(i18n.t("sched.cat." + key) in told, o.id in guids, (o.name, o.ifc_class, key))
+                seen += o.id in guids
+        self.assertGreater(seen, 20)
+        self.assertGreater(len([k for k, g in lined.items() if g]), 3)
+
+
 class TheWholeHouse(Base):
     def test_whatever_changes_was_told(self):
         """(two of each class of the example house, finished and with dimensions: moved two ways, and deleted)"""

@@ -315,7 +315,8 @@ def _table_blocks(painter, table, centre, dpmm, label, blocks):
     w, h = sum(widths), (each + 1) * TABLE_ROW
     left, top = centre[0] - (blocks * w + (blocks - 1) * BLOCK_GAP) / 2, centre[1] - h / 2
     for b in range(blocks):
-        part = TableDrawing(table.title, table.header, rows[b * each:(b + 1) * each], table.totals if b == blocks - 1 else "")
+        part = TableDrawing(table.title, table.header, rows[b * each:(b + 1) * each], table.totals if b == blocks - 1 else "",
+                            chapters=table.chapters)
         tall = (len(part.rows) + 1 + (1 if part.totals else 0)) * TABLE_ROW
         paint_table(painter, part, (left + b * (w + BLOCK_GAP) + w / 2, top + tall / 2), dpmm, False, widths=widths)
     _text(painter, dpmm, centre[0] - 100.0, top + h + 1.5, 200.0, LABEL_H - 2, label or table.title, 8, bold=True,
@@ -349,10 +350,11 @@ def paint_table(painter, table, centre, dpmm, label=None, blocks=1, widths=None)
     for r, cells in enumerate([table.header] + list(table.rows)):
         y = y0 + r * TABLE_ROW
         x = x0
+        bold = r == 0 or table.chapters and bool(cells) and not any(cells[1:])             # (0.744: a chapter's title)
         for c, width in enumerate(widths):
             text = str(cells[c]) if c < len(cells) else ""
             right = r > 0 and bool(re.match(r"^[\d\-+,.]+( m| m²| m³)?$", text))
-            _text(painter, dpmm, x + 1.2, y + 0.4, width - 2.4, TABLE_ROW - 0.8, text, size, bold=(r == 0),
+            _text(painter, dpmm, x + 1.2, y + 0.4, width - 2.4, TABLE_ROW - 0.8, text, size, bold=bold,
                   align=QtCore.Qt.AlignmentFlag.AlignRight if right else QtCore.Qt.AlignmentFlag.AlignLeft, elide=True)
             x += width
         painter.setPen(thin)

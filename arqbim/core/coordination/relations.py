@@ -15,6 +15,20 @@ from dataclasses import dataclass, field
 FOLLOWS, UPDATE, REVIEW, READS, BESIDE = "follows", "update", "review", "reads", "beside"
 HOWS = (FOLLOWS, UPDATE, REVIEW, READS, BESIDE)
 
+# the tables worked out from the model name no class: (what they are of, the tables asked whether they have a line of it)…
+ASKED_TABLES = (
+    (("IfcDistributionElement",), ("water", "water_pressure", "hot_water", "hot_wait", "drains", "rain", "pipe_fittings", "pipe_pieces")),
+    (("IfcWall", "IfcSlab", "IfcRoof", "IfcWindow", "IfcDoor", "IfcCurtainWall"), ("thermal", "sound")),
+    (("IfcRoof",), ("carpentry", "tiles")),
+    (("IfcBeam", "IfcColumn", "IfcMember", "IfcPlate", "IfcMechanicalFastener"), ("steel", "bolts", "erection")),
+)
+# …and those that count every one there is
+COUNTED_TABLES = (
+    (("IfcOutlet", "IfcSwitchingDevice", "IfcJunctionBox", "IfcElectricDistributionBoard", "IfcLightFixture", "IfcCableCarrierSegment"),
+     ("electrical",)),
+)
+BOUGHT = ("mep_quantities", "mep_budget")       # of the networks' pieces, those to be bought: not what exists already, nor another option's
+
 # what a link is of, in the order it is told
 GROUPS = ("openings", "rooms", "walls", "slabs", "roofs", "structure", "pieces", "finishes", "furniture", "services", "others",
           "dimensions", "details", "maps", "documents", "tables", "sheets", "notes", "sets", "type", "storey")

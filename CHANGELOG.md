@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.745.0 — 2026-12-23
+## 0.745.0 — 2026-12-24
 
 - **Painel «Coordenação»: dois separadores novos** ao lado de «O que está desatualizado». Falam do elemento escolhido na vista.
 - **«O que depende disto»** mostra, em árvore:
@@ -22,6 +22,23 @@
   tinha sido desfeito. Acontecia desde a 0.674.
 - **Corrigido: janela com o peitoril virado para dentro.** Quando uma parede interior passava a exterior, as janelas dela viravam-se para fora só da primeira vez. Ao refazer essa alteração depois
   de um «Desfazer», podiam ficar como estavam.
+
+## 0.744.0 — 2026-12-23
+
+- **Medições e orçamento das redes.** Duas tabelas novas em «Tabelas ▸ Instalações»: «Redes: medições e orçamento», com um artigo por linha, e «Redes: resumo do orçamento», com a soma de cada capítulo.
+- **As quantidades saem do modelo:** tubos, curvas, registos, bombas, reservatórios, caixas, tomadas, interruptores, luminárias, quadro, condutas, painéis e louças. Conta tudo o que está desenhado,
+  feito pelo programa ou por si. O que já existe no edifício, o que é para demolir e as outras opções do projeto ficam de fora.
+- **O que é estimado é dito.** Abraçadeiras, isolamento, valas, areia, roços, passagens, condutores, caixas de aparelhagem, ensaios e transporte são calculados a partir do modelo. Cada linha diz a conta.
+- **Os preços são seus.** O programa não traz nenhum. Escreve-se o do material e o da mão de obra na própria tabela, e Enter passa ao artigo seguinte. Um artigo sem preço aparece como «sem preço»
+  e nunca conta como grátis.
+- **Desperdício, imprevistos e IVA** escrevem-se no resumo. Começam a zero.
+- **Trazer preços…** lê uma tabela exportada daqui (XLSX, CSV ou JSON), já preenchida, deste projeto ou de outro.
+- **A manutenção de cada ano** vem à parte e não entra no total da obra.
+- **O orçamento acompanha as redes:** gerar ou mudar uma rede muda as quantidades e o custo. Os preços ficam.
+- **As alternativas** de águas e esgotos passam a mostrar o custo de cada uma, quando os tubos têm preço. A recomendação não muda por isso, e a janela avisa que mais barata não quer dizer melhor.
+- **Nas folhas,** a tabela vem mais estreita e continua em colunas lado a lado. Uma folha nova escolhe o papel onde a tabela cabe: antes, uma tabela longa passava por cima do carimbo.
+- **Nas tabelas,** com uma célula escolhida onde se pode escrever, uma letra escreve-se na célula. Antes disparava o atalho da janela («C» abria a Cota e saía da tabela).
+- **O Centro MEP** diz quantos artigos estão sem preço. Há também a automação «Medições e orçamento das redes».
 
 ## 0.743.0 — 2026-12-23
 

@@ -15,6 +15,7 @@ import re
 
 import numpy as np
 
+from ..core.appliances import HEATERS
 from ..core.coordination import relations as rl
 from ..core.coordination import watch as wt
 from ..core.coordination.relations import Link
@@ -30,6 +31,7 @@ ALONG = 0.10                # m: …along at least this much of it (not a corner
 ON_WALL = 0.10              # m: a point this near a wall is on it
 FILLING = 0.35              # m: a door this near a room's outline opens into it
 LOCKS = ("MobilarTrancada", "AcabarTrancado", "AutoEstruturaTrancado", "AutoMEPTrancado")       # the modules' own locks
+OF_THE_NETWORKS = (*HEATERS, "water_tank", "rain_tank", "water_pump", "inspection_chamber", "rain_chamber", "garden_tap")
 IN_PLAN = ("furniture", "services")
 SET_IN = ("IfcSanitaryTerminal", "IfcElectricAppliance", "IfcBurner")        # what a worktop is cut round
 
@@ -65,7 +67,7 @@ class Relations:
         self.doc, self.ifc = doc, doc.ifc
         self.state = doc.state()
         self._ties = self._plans = self._dims = self._runs = self._tops = None
-        self._memo = {}
+        self._memo, self._lined = {}, {}
 
     def current(self, doc):
         return doc is self.doc and doc.ifc is self.ifc and doc.state() == self.state
@@ -334,10 +336,33 @@ class Relations:
                 if d.get("current")]
 
     def _tables(self, e):
-        names = [t("sched.cat." + key) for key, (classes, _columns) in schedules.CATEGORIES.items() if classes and e.is_a() in classes]
+        keys = [key for key, (classes, _columns) in schedules.CATEGORIES.items() if classes and e.is_a() in classes]
         if e.is_a("IfcCovering"):
-            names.append(t("sched.cat.coverings"))
-        return [Link("tables", rl.READS, "", n) for n in names]
+            keys.append("coverings")
+        for classes, asked in rl.ASKED_TABLES:
+            if any(e.is_a(cls) for cls in classes):
+                keys += [key for key in asked if e.GlobalId in self._with_a_line(key)]
+        keys += [key for classes, counted in rl.COUNTED_TABLES if e.is_a() in classes for key in counted]
+        if e.is_a("IfcDistributionElement") and self._bought(e.GlobalId):
+            keys += rl.BOUGHT
+        return [Link("tables", rl.READS, "", t("sched.cat." + key)) for key in dict.fromkeys(keys)]
+
+    def _with_a_line(self, key):
+        """The elements a table worked out from the model has a line of: asked of the table itself, once."""
+        if key not in self._lined:
+            found = set()
+            for row in schedules.rows(self.doc, key):
+                found.update(g for g in (row.get("guid"), *(row.get("guids") or ())) if g)
+            self._lined[key] = found
+        return self._lined[key]
+
+    def _bought(self, guid):
+        """Whether the networks' measurements count it (model/mep_budget.py: what they leave out — asking them takes a second)."""
+        from . import design_options, mep_budget, phase_tables
+        if self.ifc.kind_of(guid) == "appliance" and self.ifc.appliance_params(guid)["kind"] not in OF_THE_NETWORKS:
+            return False                                    # (the kitchen's: furniture)
+        return guid not in design_options.not_main(self.doc) and not (
+            phase_tables.has_phases(self.doc) and self.doc.status_of(guid) in mep_budget.OLD)
 
     def _sets(self, guid, e):
         """The groups, the circuits and the networks it is in — a board's, those it feeds too."""

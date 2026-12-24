@@ -95,6 +95,7 @@ class Center:
     missing: list = field(default_factory=list)         # the place's data nobody has said
     rooms: dict = field(default_factory=dict)           # id -> its name
     storeys: list = field(default_factory=list)         # [(guid, name)]
+    cost: tuple = None                  # (0.744) _cost's
 
     @property
     def length(self):
@@ -321,6 +322,7 @@ def read(doc):
         out.pieces[x.guid] = _piece(doc, x.guid, ("rain", "reuse") if x.kind == mu.TANK else ("reuse",), material=_material(doc.ifc.by_guid(x.guid)),
                                     state=LOOSE if x.guid in lost else JOINED)
     out.valves = mp.report(doc, fittings=False)             # (0.739)
+    out.cost = _cost(doc)                                   # (0.744)
     for x in out.valves.pieces:
         out.pieces[x["guid"]] = _piece(doc, x["guid"], tuple(filter(None, (doc.ifc.system_of(x["guid"]),))), state=JOINED if x["pipe"] else LOOSE)
     for g, piece in out.pieces.items():
@@ -577,6 +579,16 @@ def _clash_rows(doc, center):
     return out
 
 
+def _cost(doc):
+    """(0.744) (how many articles of the networks' budget have no price, what the others come to), or None: the project has no prices at all
+    (they are not measured only to say so)."""
+    from . import mep_budget
+    if not mep_budget.data(doc)["prices"]:
+        return None
+    s = mep_budget.sums(doc)
+    return len(s.missing), mep_budget.money(doc, s.net)
+
+
 def _pending_rows(center):
     """What stands between these networks and an installation checked: never the program's to say it is."""
     out = [Row("pending|data", t("mep.ce.miss", what=", ".join(t("mep.field." + m).lower() for m in center.missing)))] \
@@ -611,8 +623,10 @@ def _pending_rows(center):
         from . import mep_pieces_commands as words
         out += [Row("pending|pieces|" + c, line[:1].upper() + line[1:]) for c in words.NOT_CHECKED for line in (t("mep.pc.pending." + c),)]
     if center.pieces:
-        out += [Row("pending|walls", t("mep.ce.no_walls")), Row("pending|cost", t("mep.ce.no_cost")),
-                Row("pending|approval", t("mep.ce.approval"))]
+        out.append(Row("pending|walls", t("mep.ce.no_walls")))
+        if center.cost is None or center.cost[0]:       # (0.744: every article has its price: nothing is waited for)
+            out.append(Row("pending|cost", t("mep.ce.no_cost") if center.cost is None else t("mep.ce.cost", n=center.cost[0], total=center.cost[1])))
+        out.append(Row("pending|approval", t("mep.ce.approval")))
     return out
 
 

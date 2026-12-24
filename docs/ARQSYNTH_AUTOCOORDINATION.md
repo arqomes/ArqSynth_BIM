@@ -155,12 +155,15 @@ Dois separadores novos no painel «Coordenação», sobre o elemento escolhido n
 | «O que depende disto» e «Antes de mudar» | `ui/coordination_pages.py` |
 
 **Cinco maneiras de depender (§5):** acompanha sozinho (uma porta na parede), o programa atualiza (um acabamento, uma cota automática), a rever (um móvel, um
-tubo, uma viga), lê o modelo (uma tabela, uma folha) e só informação (o piso, o tipo, o circuito). Só as duas primeiras se seguem para diante: do que é para rever
+tubo, uma viga, um circuito), lê o modelo (uma tabela, uma folha) e só informação (o piso, o tipo, a rede). Só as duas primeiras se seguem para diante: do que é para rever
 ainda não se sabe onde vai ficar. Cada elemento é visitado uma vez, por isso um ciclo não prende o programa.
 
 **«O que depende disto» diz o que está ligado agora.** O que o elemento passaria a tocar depois de movido, só o ensaio o diz. Exemplos na casa de teste: uma
 parede entre a casa de banho e a cozinha, movida 20 cm, muda também a área do corredor; apagar uma parede exterior vira para fora as janelas de uma
 parede interior que passa a exterior.
+
+**Em que tabelas aparece** é perguntado às próprias tabelas: um tubo diz as águas ou os esgotos, as medições e o orçamento das redes (0.744); uma parede, a envolvente térmica.
+As contas de verificação do aço e as barras a comprar ainda não são ditas.
 
 **O ensaio** faz a alteração verdadeira, com as regras do programa, lê o que mudou e desfaz. Nada é estimado. Compara a forma de cada elemento, as áreas, as cotas, as
 quantidades e os casos de cada módulo, antes e depois: só diz o que a alteração traz, não o que já estava mal.

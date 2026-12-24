@@ -561,6 +561,18 @@ def folded(size, width, height):
     return 1, size
 
 
+def paper_for(size, paper="A3", template="full", extra_rows=0):
+    """(0.744) The paper a new sheet needs for a table of this `extent`: `paper`, or the first larger one that takes it; the largest when
+    none does."""
+    names = list(PAPERS)
+    for name in names[names.index(paper):]:
+        _x, _y, width, height = view_area(Sheet("", name, template=template), extra_rows)
+        w, h = _size_at(folded(size, width, height)[1], 1)
+        if w <= width and h <= height:
+            return name
+    return names[-1]
+
+
 def _shelves(sizes, width):
     """Rows of (index, w, h), left to right, a new row when one is full. Returns the rows and
     the size of the whole (w, h)."""
