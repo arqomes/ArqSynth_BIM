@@ -1065,7 +1065,8 @@ class AutomationPanel(QtWidgets.QDockWidget):
     def show_coordination(self):
         """(0.740) The list of what is out of date, always at hand (ui/coordination_panel.py)."""
         from . import coordination_panel
-        return coordination_panel.show(self.parent())
+        key = str(self.current() or "").partition(":")[2]
+        return coordination_panel.show(self.parent(), {"dependencias_do_elemento": "related", "impacto_de_mudar": "change"}.get(key, "list"))
 
     def show_mep_center(self):
         """(0.726) AutoMEP's panel, at the foot of the window (ui/mep_center.py)."""

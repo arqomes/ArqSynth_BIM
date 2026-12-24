@@ -28,7 +28,7 @@ from arqbim.model import visual_schedule as vs  # noqa: E402
 from arqbim.model.document import Document  # noqa: E402
 from arqbim.model.sheets import Placed  # noqa: E402
 
-KEYS = ("o_que_esta_desatualizado", "atualizar_o_seguro")
+KEYS = ("o_que_esta_desatualizado", "atualizar_o_seguro", "dependencias_do_elemento", "impacto_de_mudar")
 
 
 def run(doc, command, params=None, **more):
@@ -399,9 +399,10 @@ class All(Base):
         self.assertIn("coordination", flows.CATEGORIES)
         self.assertEqual([k for k in native.keys() if native.get(k).category == "coordination"], list(KEYS))
         from test_coordination_dims import house
-        doc, _walls = house()
+        doc, walls = house()
         for key in KEYS:
-            made = automation.run(doc, native.get(key), {}, automation.context_of(doc))
+            made = automation.run(doc, native.get(key), {"dx": 0.1, "dy": 0.1} if key == "impacto_de_mudar" else {},
+                                  automation.context_of(doc, selection=[walls[0]]))
             self.assertEqual(made.state, "done", key)
 
     def test_what_solves_each_exists(self):

@@ -2244,7 +2244,7 @@ arquitetura, as 10 fases e o estado de cada uma estão em **docs/ARQSYNTH_AUTOMA
 10. **Módulo AutoCoordination — coordenação do projeto** (em curso; escolhido pelo dono a 2026-12-22; plano por passos em
    **docs/ARQSYNTH_AUTOCOORDINATION.md**): ~~passo 1~~ (0.738.0: «O que está desatualizado», uma só lista de todos os
    módulos, e «Atualizar o que é seguro», num passo de desfazer); ~~passo 2~~ (0.740.0: painel «Coordenação», que verifica
-   sozinho o que a alteração tocou, leva ao elemento e diz que folhas mostram o que mudou); depois 3 a 9 no plano. «Em dia» nunca quer dizer calculado, verificado nem aprovado.
+   sozinho o que a alteração tocou, leva ao elemento e diz que folhas mostram o que mudou); ~~passo 3~~ (0.745.0: «O que depende disto» e «Antes de mudar», com ensaio); depois 4 a 9 no plano. «Em dia» nunca quer dizer calculado, verificado nem aprovado.
 
 ## 5. Como se trabalha cada passo
 

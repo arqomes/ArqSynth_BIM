@@ -3,11 +3,14 @@ of date always at hand, at the foot of the window beside the Verifier's. A line 
 the view goes to them, or opens the plan or the sheet it speaks of. Filters by weight, module and storey. The sheets that
 show what changed.
 
+(0.745) Two tabs more, about the element chosen in the view: ui/coordination_pages.py.
+
 It is a window on model/coordination_watch.py: it works nothing out. After a change, once nobody touches the mouse or the
 keyboard, the modules the change may have touched are read again, one at a time; one that takes long waits for «Verificar» and
 is said to. It changes nothing in the project: «Atualizar o que é seguro» runs in the Automation panel, where it says what it
 did, and a line's «Resolver» only takes there."""
 
+import contextlib
 import time
 from types import SimpleNamespace
 
@@ -17,6 +20,7 @@ from ..core.coordination import levels as lv
 from ..i18n import t
 from ..model import coordination as co
 from ..model import coordination_watch as cw
+from . import coordination_pages as pages
 from . import theme
 from .mep_center import Host as ViewHost
 from .mep_center import corners
@@ -25,7 +29,7 @@ KEY = QtCore.Qt.ItemDataRole.UserRole
 OPEN = KEY + 1
 REST = 1.0                  # s with nobody at the mouse or the keyboard before anything is read by itself
 TICK = 250                  # ms between looks at whether it is so
-HEIGHT = 250                # px, when it is first shown
+HEIGHT = 280                # px, when it is first shown
 COLUMNS = ("what", "module", "where", "solve")
 LEVEL_COLOUR = {lv.CONFLICT: "fail", lv.REVIEW: "attention"}
 OF_A_HAND = (QtCore.QEvent.Type.MouseMove, QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.MouseButtonRelease,
@@ -76,6 +80,19 @@ class Host(ViewHost):
         self.window.open_view(kind, ref if len(view) > 1 else None)
         return True
 
+    def colour(self, colours):
+        """(0.745) These elements in these colours, for now ({element: colour}); None: the colours the view had — a graphic rule's,
+        or the «Centro MEP»'s when it paints."""
+        if colours is not None:
+            self.view.set_colours(colours)
+            return
+        self.view.set_colours({})
+        center = getattr(self.window, "mep_center", None)
+        if center is not None and center._painted:
+            center._paint()
+        elif getattr(self.window, "rule", None) is not None:
+            self.window.apply_rule(self.window.rule)
+
     def automation(self, key, run=False):
         """An automation shown in its panel — run there too, when it is asked."""
         panel = self.window.automation_panel
@@ -93,6 +110,7 @@ class CoordinationPanel(QtWidgets.QDockWidget):
         self.watch = cw.Watch(host.doc())
         self._rows = {}                         # line -> what it is: a Row, a module's key, a Shown
         self._folds = {}                        # section -> whether the architect left it open
+        self._chosen = frozenset()              # what was last chosen in the view, by the hand or by the panel itself
         self._touched_at = 0.0                  # when a hand was last at the mouse or the keyboard
         self._listening = self._filling = self._reading = False
         self._steps = 0                         # how many changes the list of sheets was made with
@@ -133,13 +151,31 @@ class CoordinationPanel(QtWidgets.QDockWidget):
         self.tree.itemExpanded.connect(lambda item: self._folded(item, True))
         self.tree.itemCollapsed.connect(lambda item: self._folded(item, False))
         column.addWidget(self.tree, 1)
-        self.setWidget(body)
+        self.tabs = QtWidgets.QTabWidget()
+        self.tabs.setObjectName("coordination_tabs")
+        self.tabs.setDocumentMode(True)
+        self.tabs.addTab(body, t("coord.pn.tab.list"))
+        self.setWidget(self.tabs)
+        self.roots, self._mine = [], False      # (0.745) the elements the other tabs speak of; whether a choice is the panel's own
+        self.later = QtCore.QTimer(self)
+        self.later.setSingleShot(True)
+        self.later.setInterval(pages.WAIT)
+        self.later.timeout.connect(self._follow)
+        self.related, self.change = pages.RelatedPage(self), pages.ChangePage(self)
+        self._page = body
+        self._old = set()                       # the tabs that speak of the project, or of an element, of before
+        for page, name in ((self.related, "related"), (self.change, "change")):
+            self.tabs.addTab(page, t("coord.pn.tab." + name))
+            self.tabs.setTabToolTip(self.tabs.count() - 1, t("coord.pn.tip.tab." + name))
+        self.tabs.currentChanged.connect(lambda _k: self._turned())
+        for heard in (host.view.selection_listeners, host.view.rooms_listeners):
+            heard.append(lambda _ids: self._picked())
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(TICK)
         self.timer.timeout.connect(self._tick)
         self.looks = QtCore.QTimer(self)        # (another theme: its colours in the list)
         self.looks.setSingleShot(True)
-        self.looks.timeout.connect(self._list)
+        self.looks.timeout.connect(self._restyle)
         self.visibilityChanged.connect(self._shown)
         self.toggleViewAction().toggled.connect(lambda on: corners(host.window, on, self))      # (from the menu too)
         self._combos()
@@ -159,11 +195,96 @@ class CoordinationPanel(QtWidgets.QDockWidget):
         if self.watch.changed(changed, removed):        # (another project: nothing of the one before)
             self._combos()
             self._list()
+            self.roots, self.related.back_to = [], []
+            self._speak()
+        elif not getattr(self.host.doc(), "told_as_before", False):
+            self._old = {self.related, self.change}
+            self.later.start()
         self._wait()
 
     def _shown(self, on):
         if on:
             self._wait()
+            self._picked()
+        else:
+            self.related.left()
+
+    # ---- (0.745) the element the other tabs speak of
+    @contextlib.contextmanager
+    def by_itself(self):
+        """What is chosen in the view here is the panel's doing: the element it speaks of stays."""
+        before, self._mine = self._mine, True
+        try:
+            yield
+        finally:
+            self._mine = before
+            self._chosen = self._now()
+
+    def _now(self):
+        """The elements chosen in the view — or the rooms, when there are none."""
+        view = self.host.view
+        return frozenset(g for g in view.selection if isinstance(g, str)) or frozenset(view.selected_rooms)
+
+    def _picked(self):
+        """Something chosen in the view (or let go: what it spoke of stays)."""
+        if not self._mine and self.isVisible() and self.tabs.currentIndex() > 0:
+            self.later.start()
+
+    def _follow(self):
+        """At rest after a choice or a change: the tab in sight says what is so now."""
+        page, doc = self.tabs.currentWidget(), self.host.doc()
+        if not self.isVisible() or page not in (self.related, self.change) or getattr(doc, "loading", False):
+            return
+        chosen = self._now()
+        if chosen and chosen != self._chosen:
+            self._chosen = chosen
+            if chosen != frozenset(self.roots):
+                self.related.back_to = []
+                self.speak_of(sorted(chosen), choose=False)
+        if page in self._old:
+            self._old.discard(page)
+            if self.keep_roots():
+                page.subject_changed()
+            else:
+                page.project_changed()
+
+    def keep_roots(self):
+        """Those it speaks of that are gone left out. Whether any was."""
+        there = [g for g in self.roots if self.host.doc().ifc.by_guid(g) is not None]
+        gone, self.roots = len(there) != len(self.roots), there
+        return gone
+
+    def speak_of(self, ids, choose=True):
+        """These are the elements the tabs speak of now — chosen in the view too."""
+        self.roots = list(ids)
+        if choose:
+            with self.by_itself():
+                self.host.choose(self.roots)
+        self._speak()
+
+    def _speak(self):
+        self._old = {self.related, self.change}
+        page = self.tabs.currentWidget()
+        if page in self._old:
+            self._old.discard(page)
+            page.subject_changed()
+
+    def _turned(self):
+        """Another tab in sight."""
+        if self._page is self.related:
+            self.related.left()
+        self._page = self.tabs.currentWidget()
+        if self._page in (self.related, self.change):
+            if self._page in self._old:
+                self._old.discard(self._page)
+                self.keep_roots()
+                self._page.subject_changed()
+            self._follow()
+            self.related.paint()
+
+    def _restyle(self):
+        self._list()
+        self.related.restyle()
 
     def _wait(self):
         """From here on it looks at whether the program is at rest."""
@@ -419,12 +540,13 @@ class CoordinationPanel(QtWidgets.QDockWidget):
 
     def closeEvent(self, event):
         self._stop()
+        self.related.left()
         super().closeEvent(event)
 
 
-def show(window):
+def show(window, tab="list"):
     """The panel of a window shown, made the first time it is asked for: at the foot, beside the Verifier's. The first time in
-    a project everything is read, a module at a time."""
+    a project everything is read, a module at a time. tab (0.745): "list", "related" or "change"."""
     panel = getattr(window, "coordination_panel", None)
     first = panel is None
     if first:
@@ -441,6 +563,7 @@ def show(window):
     panel.raise_()
     if first:
         window.resizeDocks([panel], [HEIGHT], QtCore.Qt.Orientation.Vertical)
+    panel.tabs.setCurrentIndex(("list", "related", "change").index(tab))
     if not panel.watch.known:
         panel.check()
     return panel

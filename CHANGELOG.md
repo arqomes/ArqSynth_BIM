@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.745.0 — 2026-12-23
+
+- **Painel «Coordenação»: dois separadores novos** ao lado de «O que está desatualizado». Falam do elemento escolhido na vista.
+- **«O que depende disto»** mostra, em árvore:
+  - o que depende do elemento: portas e janelas, compartimentos, rodapés e revestimentos, mobiliário, instalações, cotas, pormenores;
+  - o que depende dele através de outros;
+  - onde aparece: tabelas, documentos, mapas e folhas;
+  - e de que é que ele próprio depende.
+  Em cada linha diz se acompanha sozinha, se o programa a atualiza ou se é para rever. Dois cliques numa linha aproximam a vista; «Ver a partir deste» passa a falar do elemento
+  dessa linha, e «Voltar» regressa ao anterior.
+- **«Mostrar no modelo em cores»** pinta por uns momentos o elemento escolhido, o que depende dele diretamente, o que depende através de outros, o que tem cadeado e o que está em
+  conflito. Os materiais do projeto ficam como estão.
+- **«Antes de mudar»** ensaia mover, apagar ou mudar de tipo, e desfaz: o projeto fica como estava. Diz que elementos mudariam sozinhos, a nova área dos compartimentos, as cotas e as
+  quantidades antes e depois, os conflitos novos e o que passava a ser preciso rever.
+  - **«Fazer esta alteração»** faz a mudança e atualiza o que tiver visto (acabamentos, cotas automáticas, lista de pormenores, mapas), num só passo de desfazer.
+  - **Um conflito novo aceita-se um a um.** Enquanto faltar um, a alteração não se faz.
+- **Duas automações novas** no grupo da Coordenação: «O que depende do elemento selecionado» e «O que acontece se mudar o elemento selecionado».
+- **«Colorir por» nas plantas:** as paredes cortadas passam a mostrar a cor, também quando se veem as camadas delas. Antes ficavam com as tramas dos materiais.
+- **Corrigido: «Refazer» depois de um ensaio.** Desfazer uma alteração, carregar em «Ensaiar» numa automação e depois em «Refazer» repetia o que tinha sido ensaiado, em vez do que
+  tinha sido desfeito. Acontecia desde a 0.674.
+- **Corrigido: janela com o peitoril virado para dentro.** Quando uma parede interior passava a exterior, as janelas dela viravam-se para fora só da primeira vez. Ao refazer essa alteração depois
+  de um «Desfazer», podiam ficar como estavam.
+
 ## 0.743.0 — 2026-12-23
 
 - **Aproveitar a água da chuva.** Automação nova no grupo das instalações: põe um reservatório enterrado junto à última caixa pluvial, para regar o jardim e lavar pavimentos.

@@ -589,6 +589,10 @@ class IfcModel(EditMixin, GroupMixin, ServicesMixin, TypicalMixin, SpaceMixin, S
             parts.clear()
             known.clear()
             kinds.clear()
+            # (0.745: and which sides of each wall had a room beside it, and where each one was — kept, the same edit done
+            # again after an undo turned no window: it was not what it had been the first time)
+            self.__dict__.pop("_external_sides", None)
+            self.__dict__.pop("_plan_keys", None)
             return
         for g in guids:
             parts.pop(g, None)

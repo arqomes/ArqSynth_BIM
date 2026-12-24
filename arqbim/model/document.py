@@ -689,6 +689,8 @@ class Document:
         # (0.225) another at every change told to the listeners — (0.646) counted for the whole program: a project
         # brought back to the window never has a number another one had (what was worked out for that one, not taken)
         self.revision = next_revision()
+        self.changes = 0                        # (0.745) real changes told so far: a trial undone is not one
+        self.told_as_before = False
         # (0.646) this project's own mark, new with every project (Novo, Abrir) and kept with it while it waits behind
         # another (park): what is kept for a project is kept by it, not by the window's document (always the same)
         self.uid = uuid.uuid4().hex
@@ -862,6 +864,7 @@ class Document:
         measured are not drawn and taken away —; when it ends they are told, once, of what was there and was touched,
         now again as it was. Trials inside it are unseen too."""
         mark, redo, modified = len(self._undo), list(self._redo), self.modified
+        ifc, undone = self.ifc, list(self.ifc.file.future)
         hides = unseen and self._unseen is None
         if hides:
             self._unseen = (set(), set())
@@ -872,13 +875,15 @@ class Document:
                 self.rollback_to(mark)
             finally:
                 self._redo[:] = redo
+                if self.ifc is ifc:             # (0.745: the file's own list too — «Refazer» did again what was tried, not what
+                    ifc.file.future = undone    #  the architect had undone)
                 self.modified = modified
                 if hides:
                     changed, removed = self._unseen
                     self._unseen = None
                     touched = changed | removed
                     self._changed |= {g for g in touched if g in self.objects or g in ALL_MARKERS}
-                    self._notify()
+                    self._notify(as_before=True)
 
     def can_undo(self):
         return bool(self._undo)
@@ -2008,7 +2013,13 @@ class Document:
             self.active_storey = levels[0][0] if levels else None
             self._changed.add(STOREY_CHANGED)
 
-    def _notify(self):
+    def state(self):
+        """(0.745) What the project is at, to know whether something read from it still holds: the same after a trial undone (a
+        `revision` is another then); inside a trial, each change its own."""
+        return (self.changes, self.revision if self._unseen is not None else None)
+
+    def _notify(self, as_before=False):
+        """as_before (0.745): what is told is a trial undone — the project is as it was. A listener asks `told_as_before`."""
         self.revision = next_revision(self.revision)    # (0.225: what is worked out is kept until then)
         changed, removed = self._changed, self._removed
         self._changed, self._removed = set(), set()
@@ -2019,19 +2030,24 @@ class Document:
                 if getattr(getattr(fn, "__self__", None), "of_the_model", False):
                     fn(changed, removed)
             return
+        self.changes += 0 if as_before else 1
         if self.relay is not None and threading.current_thread() is not threading.main_thread():
-            self.relay(lambda: self._tell(changed, removed))
+            self.relay(lambda: self._tell(changed, removed, as_before))
             return
-        self._tell(changed, removed)
+        self._tell(changed, removed, as_before)
 
-    def _tell(self, changed, removed):
-        if not perf.recording():
+    def _tell(self, changed, removed, as_before=False):
+        before, self.told_as_before = self.told_as_before, as_before        # (a listener may change the project: told apart)
+        try:
+            if not perf.recording():
+                for fn in self._listeners:
+                    fn(changed, removed)
+                return
             for fn in self._listeners:
-                fn(changed, removed)
-            return
-        for fn in self._listeners:
-            with perf.step("ouvinte " + perf.listener_name(fn)):     # (0.597)
-                fn(changed, removed)
+                with perf.step("ouvinte " + perf.listener_name(fn)):     # (0.597)
+                    fn(changed, removed)
+        finally:
+            self.told_as_before = before
 
 
 # ---------------------------------------------------------------- opening a file

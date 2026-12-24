@@ -3357,7 +3357,8 @@ class Viewport:
 
     def _assemble_cut_hatches(self):
         """(0.317) The cut's hatches on screen from each element's part (_show_cut_hatches): one mesh of fills, one set
-        of lines — a selected element's in the selection's colours."""
+        of lines — a selected element's in the selection's colours, one coloured for now (set_colours) filled with its
+        colour (0.745: a wall cut by the plan stayed with its layers' fills, and its colour was not seen)."""
         for wobj in self._hatch_objects:
             self.scene.remove(wobj)
         self._hatch_objects = []
@@ -3370,9 +3371,10 @@ class Viewport:
         ink = np.array(gfx.Color(EDGE_SELECTED).rgb[:3])
         for owner, (t, c, s, sc) in self._hatch_parts.items():
             selected = owner in self.selection
+            given = None if selected or owner not in self.colours else np.array(gfx.Color(self.colours[owner]).rgb[:3])
             if len(t):
                 tris.append(t)
-                tri_rgb.append(np.tile(picked, (len(t), 1)) if selected else c)
+                tri_rgb.append(np.tile(picked if selected else given, (len(t), 1)) if selected or given is not None else c)
             if len(s):
                 segs, seg_rgb = pens["cut" if owner is None else "seam" if owner == SEAMS else "hatch"]
                 segs.append(s)
@@ -5056,6 +5058,8 @@ class Viewport:
                 self.bim.hide_textures(obj_id, self._no_textures(obj_id))  # (0.469: the rule's colour seen)
         # (in a plan or section, the cut in those colours too — 0.315: or in its materials')
         self.bim.set_poche_colours(bool(self.colours) or self._dressing[0] == "material")
+        if set(self._hatch_parts) & (set(old) | set(self.colours)):
+            self._assemble_cut_hatches()
         self.redraw()
 
     def _own_colour(self, obj):

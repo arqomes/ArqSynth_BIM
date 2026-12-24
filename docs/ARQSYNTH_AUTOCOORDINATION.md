@@ -142,13 +142,56 @@ contam alterações de elementos: uma cota ou um texto posto numa vista não con
 «Estado das peças» (0.739) diz faltar — um registo, uma boca de limpeza — ainda não entra na lista; não
 há aviso nenhum com o painel fechado, a não ser o das louças afastadas dos tubos, que já existia.
 
+## 4-C. Como ficou o passo 3 (0.745) — **Testada**
+
+Dois separadores novos no painel «Coordenação», sobre o elemento escolhido na vista.
+
+| Peça | Onde |
+|---|---|
+| Como uma coisa se prende a outra, e até onde se segue (regras puras) | `core/coordination/relations.py` |
+| O que depende de um elemento e de que depende ele, lido do modelo | `model/relations.py` |
+| O ensaio, a comparação do antes e do depois, a alteração a sério | `model/impact.py` |
+| `doc.coord.related`, `doc.coord.impact` (não mudam nada) e `doc.coord.change` (um passo de desfazer) | `model/coordination_commands.py` |
+| «O que depende disto» e «Antes de mudar» | `ui/coordination_pages.py` |
+
+**Cinco maneiras de depender (§5):** acompanha sozinho (uma porta na parede), o programa atualiza (um acabamento, uma cota automática), a rever (um móvel, um
+tubo, uma viga), lê o modelo (uma tabela, uma folha) e só informação (o piso, o tipo, o circuito). Só as duas primeiras se seguem para diante: do que é para rever
+ainda não se sabe onde vai ficar. Cada elemento é visitado uma vez, por isso um ciclo não prende o programa.
+
+**«O que depende disto» diz o que está ligado agora.** O que o elemento passaria a tocar depois de movido, só o ensaio o diz. Exemplos na casa de teste: uma
+parede entre a casa de banho e a cozinha, movida 20 cm, muda também a área do corredor; apagar uma parede exterior vira para fora as janelas de uma
+parede interior que passa a exterior.
+
+**O ensaio** faz a alteração verdadeira, com as regras do programa, lê o que mudou e desfaz. Nada é estimado. Compara a forma de cada elemento, as áreas, as cotas, as
+quantidades e os casos de cada módulo, antes e depois: só diz o que a alteração traz, não o que já estava mal.
+
+**Os comandos do pedido (§32):**
+
+| Pedido | No painel |
+|---|---|
+| Aceitar alterações seguras | «Fazer esta alteração»; os módulos que se atualizam em segurança já vêm com visto |
+| Aceitar individualmente, rejeitar selecionadas | o visto de cada linha |
+| Editar proposta | mudar os valores e «Ensaiar» outra vez |
+| Cancelar | «Esquecer» |
+| Consultar detalhes | as linhas do ensaio; dois cliques levam ao elemento |
+| Conflitos críticos sem aprovação genérica | um visto por conflito, sem «aceitar todos»; também no comando, para quem o chamar de fora do painel |
+
+**Cores (§31):** temporárias, com legenda; saem ao fechar o painel, ao mudar de separador ou ao tirar o visto. Não se gravam no projeto.
+
+**Medido** na casa de exemplo com estrutura, instalações, acabamentos, mobiliário, pormenores e folhas: «O que depende disto» aparece logo; um ensaio demora 6 a 8 s, com o nome do
+módulo que está a ser lido à vista. Em 370 ensaios (cada elemento movido 15 e 10 cm, e apagado), a lista
+de «O que depende disto» tinha tudo o que mudou.
+
+**O que não faz:** custos (passo 8); um diagrama, além da árvore; ensaiar rodar, copiar ou mudar medidas; ensaiar o que não é elemento do modelo (uma cota, uma folha). Um elemento com
+cadeado não se ensaia. A lista do que é para rever não refaz a estrutura, o mobiliário nem as instalações.
+
 ## 5. Os passos
 
 | Passo | Conteúdo | Pedido |
 |---|---|---|
 | ~~1~~ **Testada (0.738)** | A lista única; «O que está desatualizado» e «Atualizar o que é seguro» (só nível 2, um passo de desfazer) na aba Automação | §3, §7, §22, §28, §29 |
 | ~~2~~ **Testada (0.740)** | Painel «Coordenação» (§4-B) | §24, §25, §30 |
-| 3 | Dependências do elemento escolhido e impacto antes de mudar (ensaio) | §5, §31, §32 |
+| ~~3~~ **Testada (0.745)** | Dependências do elemento escolhido e impacto antes de mudar (§4-C) | §5, §31, §32 |
 | 4 | Modos (automático, assistido, manual) e bloqueio por aspeto (posição, material, tipo…) | §20, §21, §37 |
 | 5 | Histórico das alterações e comparação de dois momentos do projeto | §27 |
 | 6 | Estrutura: invalidar as verificações cujos pressupostos mudaram (as instalações já o fazem desde a 0.728) | §14, §15 |
@@ -163,6 +206,8 @@ há aviso nenhum com o painel fechado, a não ser o das louças afastadas dos tu
 | Verificar tudo a cada edição torna o programa lento | Só com o painel à vista, só os módulos tocados, um de cada vez e com o programa parado; o que demora fica à espera de um clique |
 | Deixar de verificar um módulo que a alteração tocou | Só fica de fora o que está numa lista fechada; o desconhecido toca em tudo; prova com uma casa completa |
 | Dizer «desatualizado» sem ser verdade | Cada módulo responde por si; cotas automáticas comparadas com as referências possíveis (faces, núcleo, eixo) antes de serem dadas por diferentes |
+| O ensaio dizer uma coisa e a alteração a sério fazer outra | O ensaio é a própria alteração, desfeita; se o projeto mudar entretanto, pede novo ensaio; provas comparam os dois |
+| O ensaio deixar rasto | O projeto, o «Desfazer» e o «Refazer» ficam iguais, com prova |
 | Duas sessões no mesmo código | Ficheiros próprios; nos partilhados, acrescentos pequenos |
 | «Em dia» lido como «aprovado» | Dito em todos os resultados |
 
@@ -179,3 +224,8 @@ há aviso nenhum com o painel fechado, a não ser o das louças afastadas dos tu
 | A166 | O painel verifica sozinho ao fim de 1 s sem mexer no rato nem no teclado, e só módulos que se leiam em 0,4 s ou menos; os outros esperam por um clique | Não interromper o trabalho |
 | A167 | A primeira verificação de um projeto é sempre a pedido | Num edifício grande pode demorar |
 | A168 | As folhas que mostram o que mudou contam-se desde que se abre o painel, e não ficam guardadas no projeto | O histórico das alterações é o passo 5 |
+| A213 | Cada conflito novo aceita-se por si; não há «aceitar todos» | §32: um conflito crítico não se aprova com uma confirmação genérica |
+| A214 | Um elemento com cadeado não se muda por aqui. Um elemento com cadeado que muda por causa de outro (a porta de uma parede movida) muda na mesma, e é dito | É o que o programa já faz ao mover a parede à mão |
+| A215 | Ao fazer a alteração, os acabamentos, as cotas automáticas, a lista de pormenores e os mapas por emitir já vêm com visto | São os que «Atualizar o que é seguro» refaz; tira-se o visto a quem se quiser |
+| A216 | «O que depende disto» só diz o que está ligado agora | O que passaria a estar ligado depende da alteração: di-lo o ensaio |
+| A217 | O ensaio só corre a pedido, com o cursor de espera | Demora 6 a 8 s numa casa com tudo gerado |

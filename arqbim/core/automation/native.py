@@ -1788,6 +1788,23 @@ _FLOWS = (
       "details and the visual maps not issued. It leaves the furniture, the structure and the networks alone, and what is "
       "locked, placed by hand, approved or issued: that is told, for you to decide."),
      "coordination", {}, [("atualizar", "doc.coord.update", {})]),
+    ("dependencias_do_elemento", ("O que depende do elemento selecionado", "What hangs on the selected element"),
+     ("Diz o que depende do elemento selecionado: portas e janelas, compartimentos, revestimentos, instalações, cotas, pormenores, documentos, tabelas e folhas. Diz também "
+      "de que ele depende. Em cada coisa diz se acompanha sozinha, se o programa a atualiza ou se é para rever. Não muda nada.",
+      "Tells what hangs on the selected element: doors and windows, rooms, finishes, services, dimensions, details, documents, schedules and sheets. It also tells what it "
+      "hangs on. For each thing it says whether it goes by itself, whether the program updates it or whether it is to be reviewed. Changes nothing."),
+     "coordination", {}, [("dependencias", "doc.coord.related", {"elements": {"$context": "selection"}})]),
+    ("impacto_de_mudar", ("O que acontece se mudar o elemento selecionado", "What happens if the selected element changes"),
+     ("Ensaia mover ou apagar o elemento selecionado e desfaz: o projeto fica como está. Diz o que mudaria sozinho, os compartimentos com nova área, as cotas e as quantidades "
+      "antes e depois, os conflitos novos e o que passava a ser preciso rever. Para fazer mesmo a alteração use o painel Coordenação, separador «Antes de mudar».",
+      "Tries moving or deleting the selected element and undoes it: the project stays as it is. It tells what would change by itself, the rooms with a new area, the dimensions "
+      "and quantities before and after, the new conflicts and what would have to be reviewed. To make the change for good use the Coordination panel, «Before changing» tab."),
+     "coordination", {"change": {"type": "string", "enum": ["move", "delete"], "default": "move", "title": ("Alteração", "Change"),
+                                 "labels": {"move": ("Mover", "Move"), "delete": ("Apagar", "Delete")}},
+                      "dx": {"type": "number", "default": 0.0, "title": ("Para a direita, eixo X (m)", "To the right, X axis (m)")},
+                      "dy": {"type": "number", "default": 0.0, "title": ("Para cima na planta, eixo Y (m)", "Up in the plan, Y axis (m)")}},
+     [("impacto", "doc.coord.impact", {"elements": {"$context": "selection"}, "change": {"$input": "change"}, "dx": {"$input": "dx"},
+                                       "dy": {"$input": "dy"}})]),
     ("verificar", ("Verificar o projeto", "Check the project"),
      ("Conta o que o modelo tem e corre o Verificador com as regras ativas no projeto. Não altera nada.",
       "Counts what the model has and runs the Verifier with the rules active in the project. It changes nothing."),

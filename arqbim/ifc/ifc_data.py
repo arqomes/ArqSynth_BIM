@@ -369,7 +369,7 @@ class IfcDataMixin:
         if not changes:
             return 0
         pset = own_pset(e, name) or api.pset.add_pset(self.file, product=e, name=name)
-        api.pset.edit_pset(self.file, pset=pset, properties=changes)
+        api.pset.edit_pset(self.file, pset=pset, properties=dict(changes))      # (0.745: it empties what it is given: counted 0)
         if not pset.HasProperties:
             api.pset.remove_pset(self.file, product=e, pset=pset)
         return len(changes)

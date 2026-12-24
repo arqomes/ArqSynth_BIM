@@ -81,6 +81,8 @@ class Watch:
         if getattr(doc, "loading", False):
             self._whole = True
             return False
+        if getattr(doc, "told_as_before", False):       # (0.745: a trial undone: what was read is still so)
+            return False
         ids = {g for g in changed if isinstance(g, str) and g not in ALL_MARKERS} | {g for g in removed if isinstance(g, str)}
         marks = {g for g in changed if isinstance(g, str) and g in ALL_MARKERS}
         sketches = any(not isinstance(g, str) for g in changed) or any(not isinstance(g, str) for g in removed)
@@ -182,6 +184,14 @@ class Watch:
         self.due.discard(module)
         self.asked.discard(module)
 
+    def take(self, read):
+        """(0.745) {module: Asked} read of the project as it is now by somebody else (a change tried): not read twice."""
+        self.settle()
+        for module, asked in read.items():
+            self.known[module] = asked
+            self.due.discard(module)
+            self.asked.discard(module)
+
     # ---- what it says
     def all(self):
         """Everything known, in one Asked — the rows of what is to be read again are as they were before the change."""
@@ -215,47 +225,57 @@ class Watch:
 
     def sheets(self):
         """[Shown] the sheets that show something of what changed since the start, or may: those sure first."""
-        changes, out = self.changes(), []
-        if not changes:
-            return out
-        from .sheets import number_of
-        for sheet in self.doc.sheets:
-            how = max((self._shown(v, changes) for v in sheet.views), default=wt.NO)
-            if how:
-                out.append(Shown(sheet.uid, number_of(self.doc.sheets, sheet, self.doc.title_block), sheet.name, how == wt.SURE))
-        return sorted(out, key=lambda s: not s.sure)
+        return sheets_showing(self.doc, self.changes())
 
-    def _shown(self, view, changes):
-        kind, ref = view.kind, view.ref
-        if kind == "detail":                            # (a piece of another view: as that one)
-            detail = self.doc.detail(ref)
-            if detail is None or not detail.parent:
-                return wt.MAY
-            if detail.parent[0] == "plan":
-                return min(wt.MAY, wt.shown("detail", ref, changes, self._drawn(detail.parent[1])))
+
+# ---------------------------------------------------------------- the sheets that show a change
+
+def sheets_showing(doc, changes):
+    """[Shown] the sheets that show something of `changes` ([(element, its class, its storeys)]), or may: those sure first."""
+    out = []
+    if not changes:
+        return out
+    from .sheets import number_of
+    for sheet in doc.sheets:
+        how = max((_shown(doc, v, changes) for v in sheet.views), default=wt.NO)
+        if how:
+            out.append(Shown(sheet.uid, number_of(doc.sheets, sheet, doc.title_block), sheet.name, how == wt.SURE))
+    return sorted(out, key=lambda s: not s.sure)
+
+
+def _shown(doc, view, changes):
+    kind, ref = view.kind, view.ref
+    if kind == "detail":                                # (a piece of another view: as that one)
+        detail = doc.detail(ref)
+        if detail is None or not detail.parent:
             return wt.MAY
-        if kind in wt.OF_STOREY:
-            return wt.shown(kind, ref, changes, self._drawn(ref))
-        if kind == "schedule":
-            return wt.shown(kind, ref, changes, classes=self._classes(ref))
-        return wt.shown(kind, ref, changes)
+        if detail.parent[0] == "plan":
+            return min(wt.MAY, wt.shown("detail", ref, changes, _drawn(doc, detail.parent[1])))
+        return wt.MAY
+    if kind in wt.OF_STOREY:
+        return wt.shown(kind, ref, changes, _drawn(doc, ref))
+    if kind == "schedule":
+        return wt.shown(kind, ref, changes, classes=_classes(doc, ref))
+    return wt.shown(kind, ref, changes)
 
-    def _drawn(self, storey):
-        """The storeys a plan draws: its own, and the one under it when the view asks for it."""
-        out, under = [storey], getattr(self.doc.view_settings(("plan", storey)), "underlay", None)
-        levels = [g for g, _n, _z in self.doc.storeys()]
-        if under and storey in levels:
-            k = levels.index(storey) + (-1 if under == "below" else 1)
-            if 0 <= k < len(levels):
-                out.append(levels[k])
-        return tuple(out)
 
-    def _classes(self, ref):
-        if str(ref).startswith("def:"):
-            own = next((d for d in self.doc.schedule_defs if "def:" + d.uid == ref), None)
-            ref = own.category if own is not None else None
-        found = schedules.CATEGORIES.get(ref)
-        return found[0] if found else None
+def _drawn(doc, storey):
+    """The storeys a plan draws: its own, and the one under it when the view asks for it."""
+    out, under = [storey], getattr(doc.view_settings(("plan", storey)), "underlay", None)
+    levels = [g for g, _n, _z in doc.storeys()]
+    if under and storey in levels:
+        k = levels.index(storey) + (-1 if under == "below" else 1)
+        if 0 <= k < len(levels):
+            out.append(levels[k])
+    return tuple(out)
+
+
+def _classes(doc, ref):
+    if str(ref).startswith("def:"):
+        own = next((d for d in doc.schedule_defs if "def:" + d.uid == ref), None)
+        ref = own.category if own is not None else None
+    found = schedules.CATEGORIES.get(ref)
+    return found[0] if found else None
 
 
 # ---------------------------------------------------------------- where a line is

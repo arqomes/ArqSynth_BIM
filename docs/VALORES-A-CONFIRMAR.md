@@ -854,6 +854,10 @@ prática portuguesa. **Nenhum regulamento de gás está carregado**, nem o portu
 | Casos de mobiliário ditos por compartimento | o resto é contado | 3 |
 | Tempo sem mexer no rato nem no teclado | o painel «Coordenação» começa a verificar sozinho (A166) | 1 s |
 | Tempo de leitura de um módulo | até aqui é lido sozinho; acima, espera por um clique (A166) | 0,4 s |
+| Diferença de área de um compartimento | o ensaio diz que a área mudou | 0,005 m² |
+| Parede encostada ao contorno de um compartimento | conta como parede dele | até 3 cm, em 10 cm de comprimento ou mais |
+| Tomada, interruptor ou louça junto de uma parede | conta como estando nela | até 10 cm |
+| Elementos de que se pode perguntar ao mesmo tempo | «O que depende disto» | 12 |
 
 ## 32. AutoMEP — peças das redes (`arqbim/core/mep/pieces.py`, `arqbim/model/mep_pieces.py`)
 
