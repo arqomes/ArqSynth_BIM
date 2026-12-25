@@ -133,10 +133,11 @@ check("sem quartos nem salas com nome, di-lo", t("mep.data.hv_no_rooms").strip("
 
 # ---- the rooms named, as in the Properties
 low, high = (s[0] for s in sorted(doc.storeys(), key=lambda s: s[2])[:2])
-rooms = {r.name + "|" + str(r.storey): r.id for r in mh.me.read(doc, None).rooms}
-for key, name in (("4 Ambiente|0", "Sala"), ("5 Ambiente|0", "Quarto"), ("1 Ambiente|1", "Quarto")):
-    choose(rooms[key])
-    win.props.on_edit("room_name", rooms[key], name)
+rooms = sorted((r for r in mh.me.read(doc, None).rooms if r.use == "outro"), key=lambda r: (r.storey, -round(r.polygon.area, 1)))
+down = [r.id for r in rooms if r.storey == 0]       # (by their size: their numbers change when the house is written again)
+for g, name in ((down[0], "Sala"), (down[1], "Quarto"), (rooms[len(down)].id, "Quarto")):
+    choose(g)
+    win.props.on_edit("room_name", g, name)
     pump(300)
 uses = sorted(r.use for r in mh.me.read(doc, None).rooms)
 check("o nome dado nas Propriedades diz o uso", uses.count("quarto") == 2 and "estar" in uses, uses)
@@ -165,7 +166,7 @@ shot("3_cargas")
 run("gerar_eletricidade", 1500)
 auto.choose("native:gerar_climatizacao")
 pump(200)
-check("o painel mostra as escolhas", {"rooms", "where", "extract"} == set(auto._editors), sorted(auto._editors))
+check("o painel mostra as escolhas", {"rooms", "where", "extract", "lines"} == set(auto._editors), sorted(auto._editors))
 undo = len(doc._undo)
 auto.run_button.click()
 pump(2000)

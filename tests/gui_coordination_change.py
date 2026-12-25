@@ -299,7 +299,7 @@ wait(quiet, 60)
 press(chg.test)
 other = next(g for g in inside if g != wall) if len(inside) > 1 else door
 bim.rename(doc, other, "Outro nome") if hasattr(bim, "rename") else bim.delete(doc, [other])
-pump(500)
+wait(lambda: chg.stale, 5)
 check("se o projeto mudar depois, pede outro ensaio", not chg.make.isEnabled() and chg.summary.text() == t("coord.pn.im.stale"),
       chg.summary.text())
 win.act_undo.trigger()

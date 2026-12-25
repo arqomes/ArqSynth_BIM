@@ -2,25 +2,31 @@
 core/mep/hvac.py made with the program's units (ifc/equipment.py) and air terminals (ifc/terminals.py), an indoor unit and its outdoor one
 told of each other, and what the architect did kept (model/mep_made.py).
 
-A unit's class is what its room asks for: the product, its lines, its drain and the noise it makes are the engineer's and the maker's to
-say. Nothing here says that a room will be comfortable."""
+(0.754) With them, in the same undo step, the refrigerant pipes between each two, the condensate's and the extractors' ducts
+(model/mep_hvac_lines.py).
+
+A unit's class is what its room asks for: the product, the noise it makes and whether its lines are the ones it takes are the engineer's and
+the maker's to say. Nothing here says that a room will be comfortable."""
 
 import math
 import re
 from dataclasses import dataclass, field
 
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point, Polygon, box
 
 from ..core.mep import electrical as el
 from ..core.mep import hvac as hv
-from ..i18n import t
+from ..i18n import lang, t
+from ..ifc.edit import EditRefused
 from ..ifc.equipment import EQUIPMENT
 from ..ifc.terminals import FACE, NECK
 from . import mep
 from . import mep_electric as me
+from . import mep_hvac_lines as ln
 from . import mep_loads as ml
 from . import mep_made as mm
+from . import mep_water as mw
 
 STAMP = "AutoMEPClima"
 CLASSES = ("IfcUnitaryEquipment", "IfcAirTerminal")
@@ -32,7 +38,8 @@ STANDS = 1.50                       # m over the ground, the roof: what stands l
 SHORT = 1.05                        # a unit's class this much under its room's load is told
 ROOMS = {"all": ml.STAY, "living": ("estar", "refeicoes"), "bedrooms": ("quarto",),
          "homes": ("estar", "refeicoes", "quarto", "escritorio")}
-DEFAULTS = {"rooms": "all", "where": "auto", "extract": True}
+DEFAULTS = {"rooms": "all", "where": "auto", "extract": True, "lines": True}
+BEFORE = {"lines": False}           # what a project says nothing of was not there when it was made: bringing it up to date adds nothing nobody asked for
 
 
 @dataclass
@@ -48,6 +55,8 @@ class Plan:
     nothing: bool = False
     by_heat: int = 0                                # units whose class is the winter's
     uncovered: list = field(default_factory=list)   # el.Room: with an extractor and no false ceiling for its duct
+    lines: ln.Plan = field(default_factory=ln.Plan)         # (0.754)
+    ends: list = field(default_factory=list)        # [ln.End] the units the lines go between, as they will be
 
 
 @dataclass
@@ -55,6 +64,7 @@ class Made:
     points: list = field(default_factory=list)
     fresh: list = field(default_factory=list)
     removed: list = field(default_factory=list)
+    lines: list = field(default_factory=list)       # (0.754) the pipes, the ducts and their fittings made now
 
 
 # ---------------------------------------------------------------- its elements
@@ -174,9 +184,8 @@ def _openings(read):
 
 
 def _outside(doc, read, skip):
-    """(the hv.Outside of the project, the roof's level or None)."""
+    """(the hv.Outside of the project, the flat roof (its plan, its level) or None, the building as the water reads it)."""
     from . import mep_supply as su
-    from . import mep_water as mw
     there = mw.read(doc)
     out, level = hv.Outside(), read.storeys[0][2]
     ring = there.footprint
@@ -189,7 +198,7 @@ def _outside(doc, read, skip):
     if roof is not None:
         out.roof = roof[0]
         out.on_roof = su._standing(doc, roof[1] + 0.05, roof[1] + STANDS, skip)
-    return out, None if roof is None else float(roof[1])
+    return out, roof, there
 
 
 def _pairs(doc, there):
@@ -201,12 +210,16 @@ def _pairs(doc, there):
             there.by_hand.append(g)
 
 
-def plan(doc, rooms="all", where="auto", extract=True):
-    """What generating the air conditioning would do now."""
-    options = {"rooms": rooms, "where": where, "extract": bool(extract)}
+def plan(doc, rooms="all", where="auto", extract=True, lines=True, without=()):
+    """What generating the air conditioning would do now. (0.754) lines: with its pipes and ducts; without: those of them there was no room for."""
+    options = {"rooms": rooms, "where": where, "extract": bool(extract), "lines": bool(lines)}
     ifc, read, there = doc.ifc, me.read(doc, None), mm.there(doc, SYSTEM)
+    laid, busy = ln.read(doc)
+    for g in [g for g in there.free if g in laid.held]:     # (0.754: what a line that stays goes to stays)
+        del there.free[g]
+        (there.locked if laid.held[g] == "locked" else there.by_hand).append(g)
     _pairs(doc, there)
-    out = Plan(None, read, there, options)
+    out = Plan(None, read, there, options, lines=laid)
     if not read.rooms:
         out.layout, out.nothing = hv.Plan(), True
         return out
@@ -239,8 +252,6 @@ def plan(doc, rooms="all", where="auto", extract=True):
             (extracted if kind == EXTRACTOR else served).add(room.id)
     supplied, taken_out = _by_terminals(doc, read, index)
     served, extracted = served | supplied, extracted | taken_out
-    skip = set(there.free)
-    site, roof = _outside(doc, read, skip | outdoors)
     levels = [z for _g, _n, z in read.storeys]
     serve, sides = ROOMS[rooms], ml.read(doc, shut, read).sides
     made = {r.room.id: r.made.height for r in out.loads}
@@ -249,19 +260,65 @@ def plan(doc, rooms="all", where="auto", extract=True):
     valves = {r.id: _valve_level(doc, r, read.storeys[r.storey][0], levels[r.storey]) for r in asked if r.use in hv.EXTRACTED}
     heights.update({g: high for g, (high, _hidden) in valves.items()})
     dropped = [(k, index[s], (x, y)) for k, s, x, y in there.dropped if s in index]
-    out.layout = hv.layout(asked, watts, levels + [roof if roof is not None else levels[-1] + 3.0], site, serve, sides, heights, served, taken,
-                           {r.id: _busy(doc, r, levels[r.storey] + UP[0], levels[r.storey] + UP[1], skip | inside) for r in asked if r.use in serve},
-                           where, options["extract"], extracted, el.axis_of(read.rooms), dropped,
-                           {r.id: _over(doc, r, levels[r.storey] + heights[r.id], skip) for r in asked if r.use in hv.EXTRACTED}, stay, held)
-    out.by_heat = sum(1 for u in out.layout.units if u.kind == INDOOR and u.room in winter)
-    out.uncovered = [by_id[u.room] for u in out.layout.units if u.kind == EXTRACTOR and not valves[u.room][1]]
-    out.items = [_item(doc, out, u, by_id[u.room], roof, heights) for u in out.layout.units]
-    out.same = mm.match(there, out.items)
-    out.nothing = not out.items and not there.free
-    if len(out.same) == len(out.items) and len(there.free) == len(out.same) and there.options == options:
+    for pinned in (laid.pinned, set()):                     # (0.754: a pipe of ours that stays is no thing one finds outside: the units stay
+        # where they are — unless a new one would go just there)
+        skip = set(there.free) | set(laid.free) | pinned
+        site, flat, shell = _outside(doc, read, skip | outdoors)
+        roof, site.pipes = None if flat is None else float(flat[1]), bool(lines)
+        out.layout = hv.layout(asked, watts, levels + [roof if roof is not None else levels[-1] + 3.0], site, serve, sides, heights, served, taken,
+                               {r.id: _busy(doc, r, levels[r.storey] + UP[0], levels[r.storey] + UP[1], skip | inside) for r in asked if r.use in serve},
+                               where, options["extract"], extracted, el.axis_of(read.rooms), dropped,
+                               {r.id: _over(doc, r, levels[r.storey] + heights[r.id], skip) for r in asked if r.use in hv.EXTRACTED}, stay, held)
+        out.by_heat = sum(1 for u in out.layout.units if u.kind == INDOOR and u.room in winter)
+        out.uncovered = [by_id[u.room] for u in out.layout.units if u.kind == EXTRACTOR and not valves[u.room][1]]
+        out.items = [_item(doc, out, u, by_id[u.room], roof, heights) for u in out.layout.units]
+        out.same = mm.match(there, out.items)
+        if not pinned or not _on_pipes(doc, out, pinned):
+            break
+    out.nothing = not out.items and not there.free and not laid.free
+    out.ends = _ends(doc, out, busy)
+    if lines:
+        outer = {k for k, u in enumerate(out.layout.units) if u.kind == INDOOR and u.outer} | {
+            e.key for e in out.ends if e.kind == INDOOR and isinstance(e.key, str) and _on_outer(
+                _room_at(read, index.get(e.storey), *e.at[:2]), sides, back_of(INDOOR, e.at, e.angle)[0])}
+        ln.trace(doc, laid, shell, read, flat, out.ends, set(there.free) | {e.key for e in out.ends}, outer, without)
+        ln.keep(doc, laid, {e.key: e.guid for e in out.ends if e.guid})
+    if len(out.same) == len(out.items) and len(there.free) == len(out.same) and dict(BEFORE, **(there.options or {})) == options \
+            and there.options is not None and ln.same(laid):
         out.idle = all(mate_of(ifc, out.same[k]) == (out.same[u.mate] if u.mate is not None else None)
                        for k, u in enumerate(out.layout.units) if u.kind == INDOOR)
     return out
+
+
+def _on_pipes(doc, found, pipes):
+    """Whether a unit to be made would be where one of these pipes is."""
+    bodies = [ln.End(k, item.kind, item.at, item.angle).body(0.02) for k, item in enumerate(found.items) if k not in found.same]
+    for g in pipes if bodies else ():
+        lo, hi = me._bounds(doc.get(g))
+        there = box(float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1]))
+        if any(low < hi[2] and high > lo[2] and ring.intersects(there) for ring, low, high in bodies):
+            return True
+    return False
+
+
+def _ends(doc, found, busy):
+    """(0.754) The program's units as they will be: those to be made, by their place in the plan, and those that stay."""
+    out, ifc = [], doc.ifc
+    for k, (u, item) in enumerate(zip(found.layout.units, found.items)):
+        out.append(ln.End(k, u.kind, item.at, item.angle, item.storey, u.size, u.flow, u.mate, found.same.get(k)))
+    for g in sorted([*found.there.locked, *found.there.by_hand]):
+        o, e = doc.get(g), ifc.by_guid(g)
+        kind = kind_of(ifc, e)
+        if kind in (INDOOR, OUTDOOR, EXTRACTOR):
+            x, y, z, angle = place(doc, o, e)
+            out.append(ln.End(g, kind, (x, y, z), angle, o.storey, number(ifc, g, SIZE) or 0.0, number(ifc, g, FLOW) or 0.0, mate_of(ifc, g), g, busy.get(g, set())))
+    return out
+
+
+def _on_outer(room, sides, back):
+    """Whether what has the middle of its back there is on an outer wall of its room."""
+    return room is not None and any(a - 0.10 <= float(np.dot(back - s.p, s.along)) <= b + 0.10 and abs(float(np.dot(back - s.p, s.inward))) < 0.15
+                                    for k, a, b in sides.get(room.id, ()) for s in (room.sides[k],))
 
 
 def _by_terminals(doc, read, index):
@@ -308,8 +365,25 @@ def _item(doc, found, u, room, roof, heights):
 # ---------------------------------------------------------------- making
 
 def apply(doc, found, label):
-    """A plan made in the project in one undo step; none when it is there already. Returns Made."""
-    out = Made()
+    """A plan made in the project in one undo step; none when it is there already. Returns Made. (0.754) A line that does not go in is left
+    out, and told, and the plan made again: what `found` says is then what was made."""
+    failed = {}
+    while True:
+        try:
+            return _make(doc, found, label)
+        except ln.NoRoom as exc:
+            if exc.line in failed:
+                raise EditRefused("mep_hvac_no_room") from exc
+            failed[exc.line] = found.lines.signs[exc.line]
+            again = plan(doc, **found.options, without=failed)
+            again.lines.failed.update(failed)
+            found.__dict__.update(again.__dict__)
+            if found.idle:
+                ln.remember_failed(doc, found.lines, label)
+
+
+def _make(doc, found, label):
+    out, language = Made(), "pt" if lang() == "pt" else "en"
     if found.idle or found.nothing:
         out.points = [found.same[k] for k in sorted(found.same)]
         return out
@@ -342,7 +416,9 @@ def apply(doc, found, label):
                 tail = re.search(r"(\d+)$", ifc.by_guid(a).Name or "")
                 if tail:
                     ifc.by_guid(b).Name = "{} {}".format(t("mep.hv.name." + OUTDOOR), tail.group(1))
-    out.points, out.fresh, out.removed = mm.make(doc, SYSTEM, found.there, found.items, found.options, label, build, after)
+        out.lines = ln.lay(ifc, found.lines, dict(enumerate(guids), **{e.key: e.key for e in found.ends if isinstance(e.key, str)}), language)
+    out.points, out.fresh, out.removed = mm.make(doc, SYSTEM, found.there, found.items, found.options, label, build, after, found.lines.free)
+    out.fresh = out.fresh + out.lines
     return out
 
 
@@ -356,11 +432,15 @@ class Unit:
     room: object = None             # el.Room
     size: float = None              # kW, as it was chosen
     mate: str = None
-    line: float = 0.0               # m to its outdoor unit, estimated
+    line: float = 0.0               # m to its outdoor unit, estimated when its pipes are not drawn
     fed: bool = False               # in a circuit
     flow: float = None
     outer: bool = True              # its back on an outer wall
     made: bool = False              # the program's
+    piped: bool = False             # (0.754) `line` is that of the pipes that are drawn
+    drain: float = None             # …m of its condensate's pipe, None: not drawn
+    duct: float = None              # …of an extractor's duct
+    out: bool = False               # …that opens outside
 
 
 @dataclass
@@ -388,7 +468,7 @@ def report(doc, read=None):
     out.load, out.heat = sum(r.cool.watts for r in out.loads), sum(r.heat.watts for r in out.loads)
     index, axis = {g: k for k, (g, _n, _z) in enumerate(read.storeys)}, el.axis_of(read.rooms)
     sides, where, by_room, aired = ml.read(doc, shut, read).sides, {}, {}, set()
-    found, joined = mm.elements(doc, SYSTEM), by_lines(doc)
+    found, joined, lines = mm.elements(doc, SYSTEM), by_lines(doc), ln.states(doc)
     for o, e, kind in found:
         where[o.id] = place(doc, o, e)
     for o, e, kind in found:
@@ -397,24 +477,25 @@ def report(doc, read=None):
         unit = Unit(o.id, o.name or "", kind, room, number(ifc, o.id, SIZE), mate_of(ifc, o.id) or joined.get(o.id), flow=number(ifc, o.id, FLOW),
                     fed=ifc.circuit_of(o.id) is not None, made=mm.stamp_of(ifc, o.id, SYSTEM) is not None)
         out.units.append(unit)
+        drawn = lines.get(o.id) or ln.State()
+        unit.drain, unit.duct, unit.out = drawn.drain, drawn.duct, drawn.out
         if kind == EXTRACTOR:
             aired.add(room.id if room is not None else None)
             continue
         if kind == INDOOR and room is not None:
-            back, _way = back_of(kind, (x, y), angle)
-            unit.outer = any(a - 0.10 <= float(np.dot(back - s.p, s.along)) <= b + 0.10 and abs(float(np.dot(back - s.p, s.inward))) < 0.15
-                             for k, a, b in sides.get(room.id, ()) for s in (room.sides[k],))
+            unit.outer = _on_outer(room, sides, back_of(kind, (x, y), angle)[0])
         if kind != OUTDOOR and room is not None:
             by_room.setdefault(room.id, []).append(unit)
         if kind == INDOOR and unit.mate in where:
             m = where[unit.mate]
-            unit.line = hv.line_length((x, y), m[:2], m[2] - z, axis)
+            unit.piped = drawn.pair is not None and drawn.mate == unit.mate
+            unit.line = drawn.pair if unit.piped else hv.line_length((x, y), m[:2], m[2] - z, axis)
     paired = {u.mate for u in out.units if u.kind == INDOOR and u.mate}
     fed = {u.guid for u in out.units if u.fed}
     for u in out.units:
         if u.kind == INDOOR:
             out.faults += [("alone", u.guid)] if u.mate is None else [("long", u.guid)] if u.line > hv.LINE_MOST else []
-            out.faults += [("dry", u.guid)] if not u.outer else []
+            out.faults += [("dry", u.guid)] if not u.outer and u.drain is None else []
             out.faults += [("no_size", u.guid)] if u.size is None and u.made else []       # (what the architect puts, he sizes)
         elif u.kind == OUTDOOR and u.mate not in where and u.guid not in paired:
             out.faults.append(("widow", u.guid))
@@ -448,4 +529,14 @@ def parts_of(load, most=3):
     return [(k, w) for k, w in sorted(load.parts.items(), key=lambda p: (-p[1], p[0])) if w >= 1.0][:most]
 
 
-SYSTEM = mm.register(mm.System("hvac", STAMP, CLASSES, kind_of, place, lambda doc, options: plan(doc, **dict(DEFAULTS, **options)), apply))
+def _more(doc, everything):
+    """(0.754) The lines that go with the units when they are taken away."""
+    out = []
+    for net, state in ln.networks(doc):
+        if state == "free" or everything and state != "theirs":
+            out += [g for g in net.members if state == "free" or mw.stamp_of(doc.ifc, doc.ifc.by_guid(g)) is not None]
+    return out
+
+
+SYSTEM = mm.register(mm.System("hvac", STAMP, CLASSES, kind_of, place, lambda doc, options: plan(doc, **dict(DEFAULTS, **dict(BEFORE, **options))), apply,
+                               _more, ln.tidy))

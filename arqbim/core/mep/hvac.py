@@ -9,7 +9,8 @@ points see them (core/mep/electrical.Room), and how many watts each has to be co
   against the building, off doors and windows, away from the way in, one by another; with room before it to work and to breathe.
 - A bathroom with no window gets an extractor.
 
-What it does not do: choose a product, size a duct, a refrigerant line or a central system, or say how loud any of it is."""
+What it does not do: choose a product, size a duct, a refrigerant line or a central system, or say how loud any of it is. (0.754) The pipes and
+ducts between them are core/mep/hvac_lines.py's; here a unit is only put where they can get to it."""
 
 import math
 from dataclasses import dataclass, field
@@ -35,6 +36,10 @@ FRONT = 0.60                        # m free before it
 BESIDE = 0.30                       # m between two of them
 KEEP = 0.60                         # m: from a door, a window
 EDGE = 0.80                         # m: from a roof's edge
+CONNECTED = 0.25                    # m (0.754): along its wall, from a wall unit's middle to where its pipes leave it
+PIPED = 0.15                        # …and from an outdoor unit's side to where they come down to it
+FOR_PIPES = 0.25                    # …where nothing else is to be
+SIDESTEP = 0.25                     # …and the least two bends may be apart: nearer to one straight line than this, and not on it, the pipes go round
 TOGETHER, APART_MOST = 0.5, 4.0     # …and for each metre it is away from the nearest of the others, up to so many
 ENTRANCE = 4.0                      # m farther an outdoor unit goes, not to be on the side one comes in by
 LINE_FREE, LINE_MOST = 5.0, 15.0    # m of refrigerant line: what a small unit usually comes ready for | the longest one usually takes
@@ -138,6 +143,23 @@ class Outside:
     on_roof: list = field(default_factory=list)     # what stands on it
     turn: float = 0.0               # the building's own axis (radians)
     terrace: bool = False           # people go on the roof
+    pipes: bool = False             # (0.754) the pipes are drawn: there is room for them beside each unit
+    aims: list = field(default_factory=list)        # …[(x, y)] where the indoor units' leave their walls: one straight under them is best
+
+
+def _along(way):
+    """A unit's length, the way its connections are counted along (ifc/equipment.py's x), from the way out of its wall."""
+    return np.array((-way[1], way[0]), float)
+
+
+def leaves_at(at, out):
+    """(0.754) (x, y) in its wall's face where a wall unit's refrigerant pipes leave it."""
+    return tuple(map(float, np.asarray(at, float)[:2] - _along(out) * CONNECTED))
+
+
+def comes_to(at, out):
+    """…and where they come down to an outdoor unit, before its back."""
+    return tuple(map(float, np.asarray(at, float)[:2] + _along(out) * (OUTDOOR[0] / 2 + PIPED)))
 
 
 def _box(p, along, out, w, d0, d1):
@@ -154,16 +176,24 @@ def ground_places(place):
     out, w, d = [], OUTDOOR[0], OUTDOOR[1]
     for a, b in zip(ring, ring[1:]):
         length = float(np.linalg.norm(b - a))
-        if length < w + 0.20:
+        lead = 0.10 if not place.pipes else 0.05 + FOR_PIPES        # (0.754: its connections look back along the side)
+        if length < w + 0.10 + lead:
             continue
         along = (b - a) / length
         way = np.array((-along[1], along[0]))
         gate = any(abs(float(np.dot(np.asarray(g) - a, way))) < 0.6 and -0.5 < float(np.dot(np.asarray(g) - a, along)) < length + 0.5
                    for g in place.entrance)
-        n = int((length - w - 0.20) / STEP)
-        for j in range(n + 1):
-            p = a + along * (0.10 + w / 2 + (length - w - 0.20) * j / max(n, 1)) + way * WALL_GAP
+        n = int((length - w - 0.10 - lead) / STEP)
+        spots = [lead + w / 2 + (length - w - 0.10 - lead) * j / max(n, 1) for j in range(n + 1)]
+        if place.pipes:                                 # (right under the pipes first: a place almost there is no better)
+            under = [float(np.dot(np.asarray(q, float) - a, along)) + w / 2 + PIPED for q in place.aims]
+            under = [t for t in under if lead + w / 2 <= t <= length - w / 2 - 0.10]
+            spots = under + [t for t in spots if all(abs(t - s) > 0.01 for s in under)]
+        for t in spots:
+            p = a + along * t + way * WALL_GAP
             whole = _box(p, along, way, w, -0.02, d + FRONT)
+            if place.pipes:
+                whole = whole.union(_box(p - along * (w + FOR_PIPES) / 2, along, way, FOR_PIPES, -0.02, d))
             if whole.intersects(place.ring.buffer(-0.01)) or any(o.intersects(whole) for o in place.standing) \
                     or any(o.distance(whole) < KEEP and float(np.dot(np.asarray(n_, float), way)) > 0.5 for o, n_ in place.keep) \
                     or place.lot is not None and not place.lot.contains(whole):
@@ -209,8 +239,12 @@ def _outdoor(inside, first, levels, place, where, axis, spots):
             if any(box.intersects(o) for o in spots["taken"][roof]):
                 continue
             rise = (levels[-1] if roof else levels[0]) - levels[inside.storey] - BASE
-            line = line_length(inside.at, spot[0], rise, axis)
+            line = line_length(inside.at, spot[0], rise, axis) if not place.pipes else \
+                line_length(leaves_at(inside.at, inside.out), comes_to(spot[0], way), rise, axis)
             price = line + (ENTRANCE if not roof and spot[2] else 0.0)
+            if place.pipes and not roof and float(np.dot(inside.out, way)) > 0.99 \
+                    and 0.002 < abs(float(np.dot(np.subtract(leaves_at(inside.at, inside.out), comes_to(spot[0], way)), _along(way)))) < SIDESTEP:
+                price += 2 * SIDESTEP
             if not roof and spots["ground"]:                # (one by another, not all round the building)
                 price += TOGETHER * min(min(math.dist(spot[0], q) for q in spots["ground"]), APART_MOST)
             key = (round(price, 3), tuple(np.round(p, 3)))
@@ -344,6 +378,8 @@ def layout(rooms, loads, levels, place, serve=(), outside=None, heights=None, se
         for at, inward, outer in put:
             plan.units.append(Unit("split_wall", room.id, room.storey, at, inward, room.unit, size, (watts or 0.0) / n, outer=outer))
     if where != "none":
+        if place.pipes:
+            place.aims = [leaves_at(u.at, u.out) for u, _k in line]
         _outdoors(plan, line, levels, place, where, axis, taken, held)
     for room in rooms if extract else ():
         if room.use not in EXTRACTED or room.windows or room.id in extracted or el.left_alone(room) or _gone(plan, room, "extractor", rooms):

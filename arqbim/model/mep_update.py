@@ -31,7 +31,8 @@ from . import mep_water as mw
 
 MADE = ("hvac", "telecom", "solar", "gas", "rain", "pieces")                 # (0.733; 0.739: the networks' valves, after the networks) mep_made.SYSTEMS' keys, in the order they are looked at
 WHAT = {"all": ("water", "electric", *MADE), "water": ("water", "pieces"), "electric": ("electric",), **{key: (key,) for key in MADE}}
-WHOLE = ("gas", "rain")                                 # the networks made again whole, by their own system (0.736, 0.741)
+# {a port's system: whose it is} the networks made again whole, by their own system (0.736, 0.741; 0.754: the air conditioning's lines)
+WHOLE = {"gas": "gas", "rain": "rain", **{s: "hvac" for s in mep_hvac.ln.SYSTEMS}}
 REMADE, BRANCH, MINE, LOCKED, ALONE, OTHER = "remade", "branch", "mine", "locked", "alone", "other"
 AT_WALL = ("wc", "basin", "bidet", "urinal")            # fixtures that have a wall behind them
 ROUNDS = 3                                              # …times the electrical points and what goes by them are looked at, at the most
@@ -185,7 +186,7 @@ def look(doc, what="all", own=False):
     if "water" in WHAT[what]:
         out.moved, out.joints = moved(doc, own)
         # (0.736: what is not to be looked at now is not told as done)
-        out.moved = [m for m in out.moved if m.system not in WHOLE or m.system in WHAT[what]]
+        out.moved = [m for m in out.moved if m.system not in WHOLE or WHOLE[m.system] in WHAT[what]]
         out.off_wall = off_wall(doc)
         for each in mw._kept_settings(doc):
             if each in mw.WHAT:
@@ -459,6 +460,11 @@ def _points(doc, found, what, out, label):
                 electric = [x for x in _electric_runs(doc).items() if x[1] is not None] if "electric" in WHAT[what] else []
         others = []
         if not electric:
+            # (0.754: the air conditioning's lines go round what was made after them)
+            if "hvac" in WHAT[what] and any(s.key != "hvac" for s, *_rest in out.others) and mm.kept(doc, mm.SYSTEMS["hvac"]).get("o", {}).get("lines"):
+                got = mm.follow(doc, "hvac", label)
+                if got is not None:
+                    out.others.append((mm.SYSTEMS["hvac"], *got))
             return
 
 
@@ -476,7 +482,7 @@ def settle(doc, label):
 
 
 def left_behind(doc, ids):
-    """Of these elements, the equipment a water, drainage or gas pipe no longer reaches (their own connections looked at alone)."""
+    """Of these elements, the equipment a water, drainage or gas pipe (0.754: or one of the air conditioning's) no longer reaches (their own connections looked at alone)."""
     ifc, out = doc.ifc, []
     for g in sorted(ids):
         o, e = doc.get(g), ifc.by_guid(g) if doc.get(g) is not None and getattr(doc.get(g), "is_bim", False) else None

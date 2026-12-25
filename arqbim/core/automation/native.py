@@ -542,8 +542,14 @@ _MEP_HVAC = {
               "help": ("O programa prefere a cobertura plana, se não for terraço e os tubos não passarem de 15 m. Senão, o chão, longe de portas e janelas.",
                        "The program prefers the flat roof, if it is no terrace and the pipes are not over 15 m. Else the ground, away from doors and windows.")},
     "extract": {"type": "boolean", "default": True, "title": ("Extração em WC sem janela", "Extract in bathrooms with no window"),
-                "help": ("Uma boca no teto, com o caudal para quatro renovações por hora. A conduta e o ventilador ficam por definir.",
-                         "A valve on the ceiling, its flow for four air changes an hour. The duct and the fan are still to be defined.")}}
+                "help": ("Uma boca no teto, com o caudal para quatro renovações por hora. O ventilador fica por escolher.",
+                          "A valve on the ceiling, its flow for four air changes an hour. The fan is still to be chosen.")},
+    # (0.754)
+    "lines": {"type": "boolean", "default": True, "title": ("Desenhar os tubos e as condutas", "Draw the pipes and ducts"),
+              "help": ("Os dois tubos de cobre entre cada unidade e a sua exterior, o tubo dos condensados até ao pé da fachada e a conduta de cada extração até ao "
+                       "exterior. Contornam o que lá estiver. Nenhuma parede ou laje é furada no modelo.",
+                       "The two copper pipes between each unit and its outdoor one, the condensate's pipe down to the foot of the façade and each extract's duct to the "
+                       "outside. They go round what is there. No wall or slab is cut in the model.")}}
 # (0.735) the sun
 _MEP_SOLAR = {
     "what": {"type": "string", "enum": ["panels", "collectors", "both"], "default": "panels", "title": ("O que pôr", "What to put"),
@@ -1391,11 +1397,13 @@ _FLOWS = (
      ("Põe em cada ambiente de permanência uma unidade de parede com a classe de potência que a carga térmica pede, a sua unidade exterior e, "
       "nas instalações sanitárias sem janela, uma boca de extração. Foge de janelas, portas, roupeiros e da cama e prefere paredes exteriores, por causa "
       "dos condensados. Sem dados para o cálculo, põe a unidade e deixa a potência por calcular. Correr outra vez refaz sem duplicar: o que é seu, moveu ou "
-      "trancou fica, e o que apagou não volta. É uma proposta de concepção: não escolhe equipamentos nem desenha tubos ou condutas.",
+      "trancou fica, e o que apagou não volta. Desenha também os tubos de cobre, os dos condensados e as condutas de extração, e diz os que não couberam. É "
+       "uma proposta de concepção: não escolhe equipamentos nem dimensiona os tubos.",
       "Puts in each room to stay in a wall unit of the class its heat load asks for, its outdoor unit and, in bathrooms with no window, an extract "
       "valve. It keeps off windows, doors, wardrobes and the bed and prefers outer walls, for the condensate. Without the data for the calculation it "
       "puts the unit and leaves its power to be worked out. Running it again makes it again without doubling: what is yours, what you moved or locked stays, "
-      "and what you deleted does not come back. It is a conceptual proposal: it chooses no product and draws no pipes or ducts."),
+      "and what you deleted does not come back. It also draws the copper pipes, the condensate's and the extracts' ducts, and says which did not go in. It is a "
+       "conceptual proposal: it chooses no product and sizes no pipe."),
      "mep", dict(_MEP_HVAC), [("climatizacao", "doc.mep.hvac.generate", {k: {"$input": k} for k in _MEP_HVAC})]),
     ("estado_climatizacao", ("Estado da climatização", "State of the air conditioning"),
      ("Diz como está a climatização neste momento: cada unidade com o seu ambiente, a potência face ao que hoje é pedido e a unidade exterior; "

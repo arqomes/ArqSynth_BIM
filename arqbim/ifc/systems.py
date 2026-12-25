@@ -22,6 +22,8 @@ SYSTEMS = {
     "refrigerant_liquid": ("pipe", "REFRIGERATION", ("Refrigerante — líquido", "Refrigerant — liquid"), "#b5622a",
                            False),
     "refrigerant_gas": ("pipe", "REFRIGERATION", ("Refrigerante — gás", "Refrigerant — gas"), "#e39545", False),
+    # (0.754) what an air conditioner takes out of the air: it falls to where it may drip, and joins no sewer without a trap
+    "condensate": ("pipe", "DRAINAGE", ("Condensados", "Condensate"), "#4fa8a0", True),
     "supply_air": ("duct", "VENTILATION", ("Insuflação", "Supply air"), "#7fb2e5", False),
     "return_air": ("duct", "VENTILATION", ("Retorno", "Return air"), "#8fc98f", False),
     "exhaust": ("duct", "EXHAUST", ("Extração", "Exhaust"), "#d9b54a", False),
@@ -130,4 +132,6 @@ class SystemMixin:
             owner = self.owner_of(port)
             ours = owner is not None and (self._params(owner).get("Aparelho") in REUSE or self.system_of(owner.GlobalId) == "reuse")
             return "reuse" if ours else None
+        if (port.Name or "").lower() == "condensate" and (port.PredefinedType or "") == "PIPE":     # (0.754: a unit's, by its name)
+            return "condensate"
         return FROM_PORT.get(getattr(port, "SystemType", None) or "")

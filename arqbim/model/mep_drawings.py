@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 
 import numpy as np
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from ..core.appliances import GARDEN_TAP, PUMP, RAIN_TANK, TANK
@@ -71,8 +71,9 @@ PASSES = 0.05                               # m over and under a floor's level: 
 LONG = 1.80                                 # m: a riser with one appliance is named when it is this long
 ON_ROOF = 0.05                              # m: what stands no lower than this under the flat roof's top is on it
 FLAT = 0.01                                 # m in plan: shorter, a pipe is only seen from above
+STANDING, UPRIGHT_SIGN = 0.40, 0.035        # m (0.754): an upright pipe of the air conditioning no shorter than this has a sign, of this radius
 HIDDEN = drawings.SERVICES + drawings.ELECTRICAL + ("IfcDistributionChamberElement", "IfcFlowMeter", "IfcValve", "IfcStackTerminal", drawings.TERRAIN_CLASS)
-AIRED = ("refrigerant_liquid", "refrigerant_gas", "supply_air", "return_air", "exhaust", "fresh_air")
+AIRED = ("refrigerant_liquid", "refrigerant_gas", "condensate", "supply_air", "return_air", "exhaust", "fresh_air")
 _KEPT, _BASES, _WIRES, _AIRS = Kept(), Kept(), Kept(), Kept()
 
 
@@ -1066,8 +1067,13 @@ def _airs(doc):
                     hull = me._hull(o)
                     if hull is not None and hull.geom_type == "Polygon":
                         runs.append(([tuple(map(float, c[:2])) for c in hull.exterior.coords], one.system or "supply_air", o.storey, g))
-                elif g in lines and math.dist(lines[g][0][:2], lines[g][1][:2]) > FLAT:
-                    runs.append(([tuple(map(float, p[:2])) for p in lines[g]], one.system, o.storey, g))
+                elif g in lines:
+                    a, b = lines[g][0], lines[g][-1]
+                    level = math.dist(a[:2], b[:2]) > FLAT
+                    if not level and abs(a[2] - b[2]) < STANDING:   # (0.754: one that comes down a façade is a small circle)
+                        continue
+                    over = roof is not None and min(a[2], b[2]) > roof[1] - ON_ROOF and roof[0].contains(Point(a[0], a[1]))
+                    runs.append(([tuple(map(float, p[:2])) for p in (lines[g] if level else lines[g][:1])], one.system, ROOF if over else o.storey, g))
     return _AIRS.put(doc, (units, runs))
 
 
@@ -1101,9 +1107,15 @@ def _hvac_plan(doc, storey, title):
             continue
         duct = SYSTEMS[system][0] == "duct"
         name = "air_" + system
-        pic.styles.setdefault(name, dw.Style("#000000" if look(doc)["black"] else SYSTEMS[system][3], "" if duct else "dashdot", "CLIMA_" + system.upper()))
+        pic.styles.setdefault(name, dw.Style("#000000" if look(doc)["black"] else SYSTEMS[system][3], "" if duct else "dashed" if system == "condensate" else "dashdot",
+                                             "CLIMA_" + system.upper()))
         pic.lines += [dw.Line([a, b], name, 0.25 if duct else 0.35) for a, b in zip(points, points[1:]) if math.dist(a, b) > FLAT]
         systems[system] = name
+        if len(points) == 1:
+            at = points[0]
+            ring = [(at[0] + UPRIGHT_SIGN * math.cos(a), at[1] + UPRIGHT_SIGN * math.sin(a)) for a in np.linspace(0.0, 2 * math.pi, 13)]
+            pic.lines += [dw.Line([a, b], name, 0.25, dash="") for a, b in zip(ring, ring[1:])]
+            continue
         node = mep.graph(doc).nodes[g]
         if node.kind == "segment":
             _mm, words = mc._width(doc.ifc, doc.ifc.by_guid(g), node)
@@ -1119,7 +1131,9 @@ def _hvac_plan(doc, storey, title):
             continue
         words, mate = [x.tag, size(x) or t("mep.dr.hv.later")], by_id.get(x.unit.mate)
         if x.kind == mh.INDOOR and mate is not None:
-            if mate.storey == storey:
+            if mate.storey == storey and x.unit.piped:      # (0.754: its pipes are drawn)
+                pass
+            elif mate.storey == storey:
                 pic.lines.append(dw.Line([x.at, mate.at], HVAC, 0.13, dash="hidden"))
                 paired = True
             else:

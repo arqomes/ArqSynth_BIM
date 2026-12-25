@@ -375,7 +375,7 @@ class OnProject(unittest.TestCase):
         for data in (self.first, run(self.doc, GENERATE, preview=True)):
             self.assertIn(t("mep.hv.concept"), data["lines"])
             self.assertEqual(data["state"], "conceptual")
-            for code in ("product", "lines", "drain", "air", "noise", "structure"):
+            for code in ("product", "lines", "drain", "air", "holes", "noise", "structure"):
                 self.assertIn("  " + t("mep.hv.pending." + code), data["lines"])
         self.assertEqual(run(self.doc, STATE)["state"], "pending")
 
@@ -393,7 +393,7 @@ class OnProject(unittest.TestCase):
         rows = {r.key: r for r in mc.rows(self.doc, center)}
         self.assertEqual((rows["air"].n, len(rows["air"].rows)), (10, 6))           # (a pair is one line)
         self.assertFalse([r for r in rows["air"].rows if r.level])
-        self.assertTrue(all(any(t("mep.ce.air.mate", name="", m="").split(",")[1][:12] in s.title for s in r.rows) for r in rows["air"].rows[:4]))
+        self.assertTrue(all(any(t("mep.ce.air.piped", name="", m="").rsplit(" m ", 1)[1] in s.title for s in r.rows) for r in rows["air"].rows[:4]))
         self.assertIn("pending|air|drain", [r.key for r in rows["pending"].rows])
 
     def test_its_plans(self):

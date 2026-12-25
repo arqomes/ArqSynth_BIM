@@ -473,7 +473,9 @@ def _air_rows(doc, center):
         if row is not None and u.kind != mh.EXTRACTOR:
             rows += [Row("{}|{}".format(head, k), line, (u.guid,)) for k, line in enumerate(words.load_words(row))]
         if u.mate is not None:
-            rows.append(Row(head + "|mate", t("mep.ce.air.mate", name=names.get(u.mate, ""), m=_n(u.line, 0)), (u.mate,)))
+            rows.append(Row(head + "|mate", t("mep.ce.air." + ("piped" if u.piped else "mate"), name=names.get(u.mate, ""), m=_n(u.line, 1 if u.piped else 0)),
+                            (u.mate,)))
+        rows += [Row("{}|{}".format(head, k), t("mep.ce.air." + k, m=_n(v)), (u.guid,)) for k, v in (("drain", u.drain), ("duct", u.duct)) if v is not None]
         ids = (u.guid,) + ((u.mate,) if u.mate is not None else ())
         out.append(Row(head, words.unit_words(u, row), ids, storey=" · ".join(x for x in (_place(center, u.guid), _storey_name(center, ids[:1])) if x),
                        level=gr.WARNING if any(x.level for x in rows) else "", rows=rows))

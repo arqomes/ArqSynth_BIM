@@ -28,7 +28,7 @@ from .kept import Kept
 ROW, RATE = "mep:", "%"             # a table's row: "mep:<article>", "mep:%<percentage>"
 STAMP = "AutoMEPPrecos"             # the building's: the architect's prices and percentages (JSON)
 CHAPTER = {"cold": "cold", "hot": "hot", "sewage": "drains", "waste": "drains", "rain": "rain", "reuse": "reuse", "gas": "gas",
-           "refrigerant_liquid": "hvac", "refrigerant_gas": "hvac", "supply_air": "hvac", "return_air": "hvac", "exhaust": "hvac", "fresh_air": "hvac"}
+           "refrigerant_liquid": "hvac", "refrigerant_gas": "hvac", "condensate": "hvac", "supply_air": "hvac", "return_air": "hvac", "exhaust": "hvac", "fresh_air": "hvac"}
 KIND = {"cold": "water", "hot": "water", "reuse": "water", "gas": "water", "hvac": "water", "drains": "drain", "rain": "drain", "other": "water"}
 HELD = {"water": "TUBO", "drain": "ESGOTO", "duct": "CONDUTA"}
 IN_THE_GROUND = 0.03                # m under the ground: all of a pipe lower than this is buried

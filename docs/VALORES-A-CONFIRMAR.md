@@ -1021,3 +1021,23 @@ São valores correntes de projecto ou escolhas do programa, sem norma por trás.
 | Tubos verticais no mesmo corte | ao longo da parede · para trás | 4 m · 60 cm | programa |
 | Por baixo do piso, no alçado | tubos do próprio compartimento, até | 95 cm | programa |
 | Tubos da louça, no pormenor | para cada lado, até | 45 cm | programa |
+
+## 41. AutoMEP — tubos e condutas da climatização (`arqbim/core/mep/hvac_lines.py`)
+
+| O quê | Quando | Valor | De onde |
+|---|---|---|---|
+| Queda dos condensados | nos troços deitados | 1 % | o mínimo dos códigos americanos (1/8 de polegada por pé) [a]; por confirmar com a prática portuguesa e cabo-verdiana |
+| Tubo dos condensados | sempre | Ø25 | acima dos 3/4 de polegada por dentro que esses códigos pedem [a] |
+| Destino dos condensados | por ligar | ponta aberta a 12 cm do chão | os códigos pedem um sítio aprovado, nunca a rua ou um passeio [a] [b] |
+| Ar na conduta de extração | avisa acima de | 3,0 m/s | ramais de extração, 2,5 a 3 m/s [c]; habitação, cerca de 3 m/s [d] |
+| Conduta de extração | sempre | Ø125 | a medida da boca |
+| Saída da conduta | longe de portas e janelas | 30 cm | programa |
+| Tubos na fachada | do eixo à parede | 6 cm; 12 cm quando passam à frente de outro | programa |
+| Entre o tubo do líquido e o do gás | eixo a eixo | 10 cm | as ligações das unidades do programa |
+| Folga em volta | de qualquer outra peça | 2 cm | programa |
+
+Fontes, lidas a 2026-12-25, nenhuma delas portuguesa:
+[a] https://hvacrschool.com/condensate-drain-codes-best-practices/ ·
+[b] https://inspectapedia.com/aircond/Condensate_Handling.php ·
+[c] https://www.engineeringtoolbox.com/velocities-ventilation-ducts-d_211.html ·
+[d] https://www.engineeringtoolbox.com/duct-velocity-d_928.html

@@ -126,7 +126,8 @@ def follow(doc, key, label):
     options, found = kept(doc, system).get("o"), None
     if options is not None and wanted(doc, system):
         found = system.plan(doc, options)
-    return None if found is None or found.idle or found.nothing else (found, system.apply(doc, found, label))
+    made = None if found is None or found.idle or found.nothing else system.apply(doc, found, label)
+    return None if made is None or found.idle else (found, made)      # (0.754: idle after all, when what was to be made does not go in)
 
 
 def elements(doc, system):

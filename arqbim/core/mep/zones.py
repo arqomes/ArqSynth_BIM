@@ -34,7 +34,7 @@ KINDS = {"shaft": ("preferred", "all"), "ceiling": ("preferred", "ceiling"), "wa
 SHAFTS = ("shaft",)                 # what gives upright pipes a slot
 GROUPS = ("water", "drains", "rain", "gas", "power", "telecom", "air")
 GROUP_OF = {"cold": "water", "hot": "water", "sewage": "drains", "waste": "drains", "rain": "rain", "reuse": "rain", "gas": "gas",
-            "power": "power", "telecom": "telecom", "refrigerant_liquid": "air", "refrigerant_gas": "air", "supply_air": "air",
+            "power": "power", "telecom": "telecom", "refrigerant_liquid": "air", "refrigerant_gas": "air", "condensate": "air", "supply_air": "air",
             "return_air": "air", "exhaust": "air", "fresh_air": "air"}
 APART = ("gas",)                    # never with the others in a closed courette unless it is said so
 # m of pipe, all TO CONFIRM

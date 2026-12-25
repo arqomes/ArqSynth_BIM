@@ -870,7 +870,7 @@ cargas de cada ambiente), «Aspeto das redes no papel», «Tirar outras instala�
 
 **Medido.** Dois pisos, quatro habitações: cargas em 0,5 s, 20 elementos em 0,2 s, 2,7 s com os circuitos. Casa de teste do dono: 2,1 s.
 
-**Por fazer deste ponto do pedido.** Tubos de refrigerante e condensados desenhados pela automação (há a ferramenta de desenho à mão), condutas,
+**Por fazer deste ponto do pedido.** Os tubos de refrigerante, os condensados e as condutas de extração vieram na 0.754 (§7-Y). Faltam
 grelhas de insuflação, tratamento de ar, sistemas centrais; escrever nas Propriedades a potência de uma unidade posta à mão; ligação a
 um motor de análise energética.
 
@@ -1499,6 +1499,48 @@ alçados das folhas na vez seguinte em que se fizerem.
 **Ensaiado.** 29 casas ao acaso, de um a três pisos, direitas e viradas, com lajes, tetos falsos e coberturas: 358 desenhos. As 296 alturas escritas foram comparadas com as ligações no ficheiro, e os 108
 atravessamentos com um cálculo à parte, feito com volumes. Nenhum diferente. Nenhuma palavra ficou por escrever à escala da folha.
 
+## 7-Y. Tubos e condutas da climatização (0.754)
+
+Até à 0.753, «Gerar climatização e extração» punha as unidades e dizia que faltavam os tubos. Agora desenha-os no mesmo passo de desfazer.
+
+| Linha | De onde a onde | Por onde vai |
+|---|---|---|
+| **Tubos de cobre** (líquido e gás, lado a lado) | Da unidade interior à sua unidade exterior, cada um na sua ligação | Atravessa a parede atrás da unidade e desce pela fachada, ou sobe à cobertura plana. Evita os ambientes; quando passa por um, vai encostado à parede e ao tecto |
+| **Condensados** (Ø25) | Da unidade interior ao pé da fachada | Sempre a descer, 1 % nos troços deitados. Viram com duas curvas de 45°, como os esgotos |
+| **Conduta de extração** (Ø125) | Da boca de extração ao exterior | Por cima do tecto falso, e sai por uma parede ou pela cobertura. Nunca à vista num ambiente |
+
+**Como se escolhe o caminho** (`core/mep/space.py`). O edifício é lido como volumes: paredes, lajes, vigas, pilares, portas e janelas, ambientes, o espaço por cima dos tectos falsos, o mobiliário e os equipamentos, e os
+tubos das outras redes. De todos os caminhos em esquadria que não tocam em nada, fica o mais barato: comprimento, curvas e um preço por metro consoante o sítio (dentro de uma parede, através de uma laje, num quarto).
+Portas, janelas, vigas e pilares nunca se atravessam. Entre duas curvas há sempre o troço que as peças pedem. O mesmo modelo dá sempre o mesmo resultado.
+
+**Regras** (`core/mep/hvac_lines.py`)
+
+- O diâmetro do cobre é o corrente para a classe da unidade. Não é um cálculo: quem o confirma é o fabricante.
+- Os condensados não se ligam ao esgoto: isso pede um sifão, que é decisão do técnico. A ponta fica aberta a 12 cm do chão, e é dito.
+- Os condensados de um piso que descem por cima dos de outro juntam-se num só tubo.
+- Numa conduta com ar a mais de 3 m/s, é dito.
+- **Nenhum furo é feito no modelo.** O resultado diz quantas paredes, paredes resistentes e lajes são atravessadas.
+- O que não tem caminho não é desenhado, e diz-se porquê: sem caminho livre, sem espaço para as curvas, tecto falso baixo de mais, unidade exterior solta.
+
+**Seguem o projecto**
+
+- «Atualizar instalações» refaz as linhas quando uma unidade muda, ou quando outra rede passa a ocupar o caminho.
+- Mover um tubo à mão: fica onde o pôs, e o programa não o volta a fazer. Trancar uma linha guarda também as duas unidades dela, e não mexe em nenhuma outra.
+- Apagar uma linha: não volta enquanto a unidade for a mesma.
+- Um projecto com climatização anterior à 0.754 não ganha tubos sozinho: é preciso correr «Gerar climatização e extração» outra vez.
+
+**Também em:** Centro MEP (metros de tubo de cada unidade), «Estado da climatização», planta de climatização nas «Folhas das redes» (um tubo a prumo é um círculo pequeno), medições e orçamento, zonas técnicas,
+«Verificar incompatibilidades».
+
+**Onde está.** `core/mep/space.py` (o caminho a três dimensões; puro), `core/mep/hvac_lines.py` (as regras; puro), `model/mep_hvac_lines.py` (ler o edifício, traçar, desenhar, manter).
+
+**Medido.** Uma casa pequena: 1 a 3 s com as unidades; até 8 s num prédio de três pisos.
+
+**Ensaiado.** Casas ao acaso de um a três pisos, direitas e viradas, com e sem tectos falsos, cobertura plana ou inclinada, com e sem as outras redes, conferidas por um cálculo à parte: nenhuma linha atravessa outra
+peça nem uma janela, e nenhum condensado sobe. Ficou por desenhar uma conduta, num canto de instalação sanitária sem espaço, e é dito. Cada linha foi trancada, apagada e movida, uma a uma.
+
+**Por fazer deste ponto do pedido.** Grelhas de insuflação, tratamento de ar, sistemas centrais, escolha do ventilador e da grelha exterior, isolamento e perdas de carga, e a linha seguir uma zona técnica.
+
 ## 8. Automações do grupo
 
 | Automação | Comando | Estado |
@@ -1527,7 +1569,7 @@ atravessamentos com um cálculo à parte, feito com volumes. Nenhum diferente. N
 | Estado das telecomunicações (0.733) | `doc.mep.telecom.state` (só leitura) | **Testada (0.733)** |
 | Tirar outras instalações automáticas (0.733) | `doc.mep.made.clear` | **Testada (0.733)** |
 | Calcular cargas térmicas (0.734) | `doc.mep.hvac.loads` (só leitura) | **Testada (0.734)** |
-| Gerar climatização e extração (0.734) | `doc.mep.hvac.generate` (com ensaio) | **Testada (0.734)** |
+| Gerar climatização e extração (0.734); com tubos e condutas (0.754) | `doc.mep.hvac.generate` (com ensaio) | **Testada (0.734, 0.754)** |
 | Estado da climatização (0.734) | `doc.mep.hvac.state` (só leitura) | **Testada (0.734)** |
 | Gerar energia solar (0.735) | `doc.mep.solar.generate` (com ensaio) | **Testada (0.735)** |
 | Estado da energia solar (0.735) | `doc.mep.solar.state` (só leitura) | **Testada (0.735)** |
@@ -1576,6 +1618,7 @@ atravessamentos com um cálculo à parte, feito com volumes. Nenhum diferente. N
 | — | 0.750 (feito) | Mover um tubo à mão: os ligados acompanham, as louças ficam, e diz-se quando não pode ser (§7-U) | «Preservar decisões e alterações manuais», editável |
 | — | 0.752 (feito) | Mover uma louça leva os tubos dela; a entrada de água fica onde está quando se actualiza (§7-V) | §43, editável |
 | 17 | 0.753 (feito) | Alçados das paredes com louças, cortes pelos tubos verticais e pormenores de ligação, em folhas (§7-X) | §50 |
+| 18 | 0.754 (feito) | Tubos de cobre, condensados e condutas de extração, desenhados com as unidades (§7-Y) | §35 |
 
 ### 9-A. O que o pedido tem e o programa ainda não faz
 
@@ -1589,12 +1632,17 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | ~~Medições e orçamento das redes~~ | §4, §44, §46, §50 | Feito na 0.744 (§7-S). Os preços são do arquitecto |
 | ~~Definir zonas técnicas~~ | §4, §11, §13, §57 | Feito na 0.746 (§7-T). Falta a electricidade, as telecomunicações e a climatização seguirem-nas no traçado |
 | ~~Cortes técnicos e pormenores das instalações~~ | §50 | Feito na 0.753 (§7-X), para águas, esgotos, pluviais e gás |
-| Tubos de refrigerante, condutas, cabos dos painéis | §35, §37 | São ditos como pendentes |
+| ~~Tubos de refrigerante, condensados e condutas de extração~~ | §35 | Feito na 0.754 (§7-Y) |
+| Insuflação, tratamento de ar, sistemas centrais; cabos dos painéis solares | §35, §37 | São ditos como pendentes |
 | Segurança contra incêndios | §36 | O pedido só quer «suporte futuro» e revisão especializada. O programa já tem extintores, detectores e botoneiras (0.641) e os caminhos de evacuação, fora do AutoMEP |
 | Sistemas inteligentes e outras | §57, fase 6 | Nada |
 
-## 10. Limitações conhecidas (0.753)
+## 10. Limitações conhecidas (0.754)
 
+- **Tubos e condutas da climatização** (0.754, §7-Y): vão sempre em esquadria com o edifício; numa fachada curva ou enviesada podem não ter caminho, e é dito. Os furos em paredes e lajes não são feitos nem verificados.
+  O programa não verifica o comprimento e o desnível que o fabricante permite, a carga de gás, o isolamento, o ruído nem a pressão do ventilador. A conduta termina na face da parede ou acima da cobertura, sem grelha nem
+  chapéu. A ponta dos condensados fica por ligar. Uma unidade exterior solta no terreno, longe de uma parede, não recebe tubos. Uma conduta sem tecto falso não é desenhada. As linhas contornam as zonas técnicas proibidas
+  mas não procuram as recomendadas.
 - **Alçados, cortes e pormenores** (0.753, §7-X): só águas, esgotos, pluviais e gás; não há alçados de electricidade, telecomunicações nem climatização. Uma louça no meio de um compartimento, ou sem compartimento à volta,
   não tem alçado, e é dito. Uma louça encostada a uma parede curva também não. As louças e máquinas trazidas de outros programas aparecem, mas não têm alçado próprio: o ficheiro não diz qual é a face de trás. A numeração
   T1, T2… segue a ordem dos tubos verticais: juntar um tubo de queda pode mudar o número dos outros cortes. As vigas e as sapatas atravessadas são ditas, não verificadas. As caixas pluviais têm pormenor; as caleiras e os
@@ -1955,3 +2003,14 @@ Os onze passos estão feitos. Falta, por ordem de proximidade ao que já existe:
 | A277 | «Todos» em «Folhas das redes» passa a incluir os alçados, os cortes e os pormenores | Um projecto que já tinha folhas ganha as novas da próxima vez que se correr; quem não as quiser escolhe «Só plantas» |
 | A278 | Os pormenores vão todos à mesma escala, pelo menos dois por folha | A 1:10 ficava um por folha A3; por confirmar |
 | A279 | Os sifões não são desenhados, e o pormenor di-lo | Não estão no modelo, e desenhar um seria inventar a peça |
+| A280 | Os tubos do ar condicionado descem à vista pela fachada, a 6 cm da parede | É o mais curto e não abre roços; por confirmar se prefere calha ou por dentro da parede |
+| A281 | Os condensados descem até ao pé da fachada e ficam com a ponta aberta, a 12 cm do chão | Ligá-los ao esgoto pede sifão; por confirmar com o técnico onde descarregam |
+| A282 | Os condensados caem 1 % nos troços deitados | VALORES §41; por confirmar |
+| A283 | Os condensados viram com duas curvas de 45°, como os esgotos | Segue a sua regra para os esgotos |
+| A284 | A conduta de extração é sempre Ø125, a medida da boca; acima de 3 m/s é dito | VALORES §41; por confirmar |
+| A285 | A conduta sai a mais de 30 cm de portas e janelas | Valor do programa; por confirmar |
+| A286 | Nenhum furo é feito: diz-se quantas paredes e lajes são atravessadas | §40 do pedido: aberturas só com autorização |
+| A287 | «Desenhar os tubos e as condutas» vem ligado; projectos antigos só os ganham ao gerar outra vez | «Atualizar instalações» não deve acrescentar o que não foi pedido |
+| A288 | Trancar uma linha guarda também as duas unidades dela | Mudar uma unidade deixava os tubos soltos |
+| A289 | Uma linha apagada não volta enquanto a unidade for a mesma | Uma decisão sua não se desfaz sozinha |
+| A290 | A unidade exterior fica, se puder, por baixo dos tubos da interior | Menos curvas e menos tubo à vista |

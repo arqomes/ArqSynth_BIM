@@ -532,6 +532,8 @@ TYPES = (
     TypeSpec("conduta_30x20", "duct", "Conduta 30×20", "Duct 30×20", profile=(0.30, 0.20), material="aco"),
     TypeSpec("conduta_50x30", "duct", "Conduta 50×30", "Duct 50×30", profile=(0.50, 0.30), material="aco"),
     # round ducts (0.138): spiral ducts, their diameter
+    TypeSpec("conduta_d125", "duct", "Conduta circular Ø125", "Round duct Ø125", profile=(0.125, 0.125), material="aco",
+             shape="circle"),                                                                   # (0.754: a bathroom's extractor's)
     TypeSpec("conduta_d160", "duct", "Conduta circular Ø160", "Round duct Ø160", profile=(0.16, 0.16), material="aco",
              shape="circle"),
     TypeSpec("conduta_d200", "duct", "Conduta circular Ø200", "Round duct Ø200", profile=(0.20, 0.20), material="aco",

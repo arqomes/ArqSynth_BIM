@@ -1,9 +1,10 @@
 """(0.734) AutoMEP's air conditioning in the one registry (docs/ARQSYNTH_AUTOMEP.md §7-K): `doc.mep.hvac.loads` (how much each room has
 to be cooled and warmed by), `doc.mep.hvac.generate` (a unit to each room for its load, its outdoor one, an extractor to each bathroom with
-no window) and `doc.mep.hvac.state`. `doc.mep.made.clear` takes them away and `doc.mep.electric.lock` locks them, as the others."""
+no window; (0.754) their pipes and ducts, §7-Y) and `doc.mep.hvac.state`. `doc.mep.made.clear` takes them away and `doc.mep.electric.lock` locks them, as the others."""
 
 from ..core.mep import electrical as el
 from ..core.mep import hvac as hv
+from ..core.mep import hvac_lines as hl
 from ..core.mep import loads as ld
 from ..i18n import t
 from . import mep
@@ -15,7 +16,8 @@ from .mep_electric_commands import _rooms_words, _twin_lines, _where
 
 NOTES = ("central", "low", "no_place", "no_outside", "no_ceiling")
 FAULTS = ("short", "alone", "widow", "long", "unfed", "no_size", "dry")
-NOT_CHECKED = ("product", "lines", "drain", "air", "noise", "structure")
+NOT_CHECKED = ("product", "lines", "drain", "air", "holes", "noise", "structure")
+REASONS = {hl.PAIR: ("no_way", "no_wall", "no_room"), hl.DRAIN: ("no_way", "no_room"), hl.DUCT: ("no_way", "low_void", "no_room")}
 WANTING = ("summer", "latitude", "u_wall", "u_roof", "u_floor", "u_glass", "g")
 
 
@@ -147,7 +149,7 @@ def _unit_lines(plan):
         if u.size:
             words += t("mep.hv.asks", kw=_kw(u.load * len(mine)))
         if u.mate is not None:
-            line = max(hv.line_length(u.at, units[u.mate].at, plan.items[u.mate].at[2] - plan.items[k].at[2], axis) for k, u in mine if u.mate is not None)
+            line = max(_length(plan, k, axis) for k, u in mine if u.mate is not None)
             on = {units[u.mate].roof for _k, u in mine if u.mate is not None}
             words += t("mep.hv.with." + ("both" if len(on) > 1 else "roof" if True in on else "ground") + (".many" if len(mine) > 1 else ""), m=_n(line, 0))
         out.append("  {}: {}".format(_where(read, room), words))
@@ -157,6 +159,50 @@ def _unit_lines(plan):
         out.append(t("mep.hv.extract", names=", ".join("{} {} m³/h".format(_where(read, rooms[u.room]), _n(u.flow, 0)) for u in aired[:8])
                      + (" " + t("mep.more", n=len(aired) - 8) if len(aired) > 8 else "")))
     return out
+
+
+def _length(plan, k, axis):
+    """m of pipe of a unit of the plan to its outdoor one: as it is drawn, else what is expected of it."""
+    drawn = next((line.length for line in plan.lines.lines if line.kind == hl.PAIR and line.unit == k), None)
+    units, items = plan.layout.units, plan.items
+    mate = units[k].mate
+    return drawn if drawn is not None else hv.line_length(units[k].at, units[mate].at, items[mate].at[2] - items[k].at[2], axis)
+
+
+def _line_lines(doc, plan):
+    """(0.754) The pipes and ducts drawn, what they go through, and those that are not, with why."""
+    if not plan.options["lines"]:
+        return []
+    out, found = [], plan.lines
+    of = {kind: [line for line in found.lines if line.kind == kind] for kind in hl.KINDS}
+    if of[hl.PAIR]:
+        out.append(t("mep.hv.ln.pair", n=len(of[hl.PAIR]), m=_n(sum(x.length for x in of[hl.PAIR])), most=_n(max(x.length for x in of[hl.PAIR]))))
+    if of[hl.DRAIN]:
+        out.append(t("mep.hv.ln.drain", n=len(of[hl.DRAIN]), slope=_n(100.0 * hl.SLOPE, 0)))
+    if of[hl.DUCT]:
+        out.append(t("mep.hv.ln.duct", n=len(of[hl.DUCT]), m=_n(sum(x.length for x in of[hl.DUCT]))))
+    if found.crossed:
+        parts = [t("mep.hv.ln.holes." + k, n=found.crossed[k]) for k in ("walls", "bearing", "slabs") if found.crossed.get(k)]
+        out.append(t("mep.hv.ln.holes", parts="; ".join(parts)))
+    ends, rooms = {e.key: e for e in plan.ends}, {r.id: r for r in plan.read.rooms}
+    units = plan.layout.units
+
+    def names(keys):
+        mine = [rooms[units[k].room] for k in keys if not isinstance(k, str) and units[k].room in rooms]
+        return ", ".join(x for x in (_rooms_words(plan.read, mine) if mine else "", _names(doc, [k for k in keys if isinstance(k, str)])) if x)
+
+    fast = [line.unit for line in of[hl.DUCT] if hl.speed(ends[line.unit].flow) > hl.FASTEST]
+    if fast:
+        out.append(t("mep.hv.ln.fast", v=_n(hl.FASTEST, 0), names=names(fast)))
+    for kind in hl.KINDS:
+        for why in REASONS[kind]:
+            these = [(k, data) for (what, k), (code, data) in found.left.items() if what == kind and code == why]
+            if these:
+                data = these[0][1]
+                more = {"have": _n(100.0 * min(d["have"] for _k, d in these), 0), "need": _n(100.0 * data["need"], 0)} if "need" in data else {}
+                out.append(t("mep.hv.ln.no.{}.{}".format(kind, why), names=names([k for k, _d in these]), **more))
+    gone = sum(1 for why, _d in found.left.values() if why == "gone")
+    return out + ([t("mep.hv.ln.gone", n=gone)] if gone else [])
 
 
 def _note_lines(plan):
@@ -185,8 +231,7 @@ def _kept_lines(plan):
 def _long_lines(plan):
     units, axis = plan.layout.units, el.axis_of(plan.read.rooms)
     rooms = {r.id: r for r in plan.read.rooms}
-    far = [rooms[u.room] for k, u in enumerate(units) if u.mate is not None
-           and hv.line_length(u.at, units[u.mate].at, plan.items[u.mate].at[2] - plan.items[k].at[2], axis) > hv.LINE_MOST]
+    far = [rooms[u.room] for k, u in enumerate(units) if u.mate is not None and _length(plan, k, axis) > hv.LINE_MOST]
     return [t("mep.hv.far", names=_rooms_words(plan.read, far), m=_n(hv.LINE_MOST, 0))] if far else []
 
 
@@ -208,7 +253,10 @@ def _summary(doc, plan):
             "missing": sorted({c for r in rows for c, _g in r.cool.missing}),
             "notes": [dict(d, code=code) for code, d in plan.layout.notes], "deleted_before": plan.layout.left_out,
             "kept_locked": len(plan.there.locked), "kept_by_hand": len(plan.there.by_hand), "state": "conceptual",
-            "lines": lines + _long_lines(plan) + _note_lines(plan) + _kept_lines(plan)}
+            "drawn": [{"kind": x.kind, "unit": x.unit, "length": round(x.length, 2), "pipes": [
+                {"system": p.system, "type": p.spec, "points": [[round(v, 3) for v in q] for q in p.points]} for p in x.pipes]} for x in plan.lines.lines],
+            "not_drawn": [dict(data, kind=kind, unit=k, why=why) for (kind, k), (why, data) in plan.lines.left.items()],
+            "lines": lines + _line_lines(doc, plan) + _long_lines(plan) + _note_lines(plan) + _kept_lines(plan)}
 
 
 def _pending():
@@ -229,12 +277,19 @@ def _preview(doc, p):
     fresh = len(found.items) - len(found.same)
     words = t("mep.data.hv_same") if found.idle else t("mep.data.hv_none") if found.nothing else t("mep.data.hv_would", n=fresh) if fresh else \
         t("mep.data.hv_right")
+    words += _piped(found) if not found.idle and not found.nothing else ""
     return dict(out, would_change=not found.idle and not found.nothing, words=words)
+
+
+def _piped(found):
+    n = len(found.lines.lines) - len(found.lines.kept)
+    return t("mep.hv.ln.n", n=n) if n else ""
 
 
 @command("doc.mep.hvac.generate", ("Gerar climatização e extração", "Generate air conditioning and extraction"), "mep", preview=_preview,
          params={"rooms": {"type": "string", "enum": list(mh.ROOMS), "default": "all"},
-                 "where": {"type": "string", "enum": list(hv.WHERE), "default": "auto"}, "extract": {"type": "boolean", "default": True}})
+                 "where": {"type": "string", "enum": list(hv.WHERE), "default": "auto"}, "extract": {"type": "boolean", "default": True},
+                 "lines": {"type": "boolean", "default": True}})
 def _generate(doc, p, context):
     """A wall unit to each room people stay in, of the class its load asks for (doc.mep.hvac.loads) — the winter's when that is the greater
     —, high on a free wall, on an outer one when it can be, off windows, doors, wardrobes and the bed; its outdoor unit; and an extract
@@ -245,13 +300,17 @@ def _generate(doc, p, context):
 
     With no load — the outside temperature, the latitude or a U not said — the unit is put and its power stays to be worked out; it is never
     taken from the floor area. The electricity the program made gets the units' circuits in the same undo step. Run again, only what changed
-    is made; what the architect moved, changed or locked stays and what he deleted does not come back. No product is chosen, no pipe or duct
-    is drawn, nothing is said to be enough: the result says what is still to be checked."""
+    is made; what the architect moved, changed or locked stays and what he deleted does not come back.
+
+    lines (0.754): the two refrigerant pipes from each unit to its outdoor one, its condensate's pipe down to the foot of the façade and each
+    extract's duct to the outside, round what is there: "drawn" says each one's way, "not_drawn" those that found none and why. No hole is
+    made in a wall or a slab. No product is chosen, no pipe is sized, nothing is said to be enough: the result says what is still to be
+    checked."""
     found = _plan(doc, p)
-    out = _summary(doc, found)
     if found.nothing:
-        return dict(out, created=[], removed=[], settled=False, words=t("mep.data.hv_none"))
+        return dict(_summary(doc, found), created=[], removed=[], settled=False, words=t("mep.data.hv_none"))
     made = mh.apply(doc, found, t("mep.cmd.hvac"))
+    out = _summary(doc, found)                              # (after it: a line that did not go in is out of the plan)
     if found.same and not found.idle:
         out["lines"] = out["lines"] + [t("mep.hv.unchanged", n=len(found.same))]
     after = None
@@ -262,7 +321,8 @@ def _generate(doc, p, context):
     out["lines"] = out["lines"] + _pending() + [t("mep.hv.concept")]
     more = [g for _plan_, m in after.electric for g in m.points if doc.get(g) is not None] if after is not None else []
     out.update(created=made.fresh + more, removed=made.removed, kept=len(found.same), settled=not found.idle,
-               words=t("mep.data.hv_same") if found.idle else t("mep.data.hv", n=len(made.fresh)) if made.fresh else t("mep.data.hv_right"))
+               words=t("mep.data.hv_same") if found.idle else (t("mep.data.hv", n=len(made.fresh) - len(made.lines)) if len(made.fresh) > len(made.lines)
+                                                              else t("mep.data.hv_right")) + _piped(found))
     return out
 
 
@@ -291,7 +351,7 @@ def _state_lines(doc, r):
         if row is not None and mh.asks(row) is not None:
             words += t("mep.hv.asks", kw=_kw(mh.asks(row)))
         if u.mate is not None:
-            words += t("mep.hv.is.pair", name=names.get(u.mate, ""), m=_n(u.line, 0))
+            words += t("mep.hv.is.pair" + (".piped" if u.piped else ""), name=names.get(u.mate, ""), m=_n(u.line, 1 if u.piped else 0))
         out.append("  " + words)
     return _short(out, 3 * LINES_MOST)
 
@@ -310,6 +370,11 @@ def _state(doc, p, context):
         these = [g for c, g in r.faults if c == code]
         if these:
             lines.append(t("mep.hv.fault." + code, n=len(these), names=_names(doc, these), m=_n(hv.LINE_MOST, 0)))
+    inside, valves = [u for u in r.units if u.kind == mh.INDOOR], [u for u in r.units if u.kind == mh.EXTRACTOR]
+    for key, those, those_with in (("pair", inside, [u for u in inside if u.piped]), ("drain", inside, [u for u in inside if u.drain is not None]),
+                                   ("duct", valves, [u for u in valves if u.duct is not None])):
+        if those_with:                                      # (0.754)
+            lines.append(t("mep.hv.state." + key, n=len(those_with), of=len(those)))
     if r.bare:
         lines.append(t("mep.hv.bare", names=_rooms_words(r.read, r.bare)))
     if r.stuffy:
@@ -318,7 +383,8 @@ def _state(doc, p, context):
     lines += _missing_lines(doc, wanting) + _pending()
     problems = sum(1 for code, _g in r.faults if code != "dry") + len(r.stuffy)
     return {"units": [{"guid": u.guid, "name": u.name, "kind": u.kind, "room": u.room.id if u.room is not None else None, "size": u.size,
-                       "mate": u.mate, "line": round(u.line, 1) or None, "circuit": u.fed, "flow": u.flow} for u in r.units],
+                       "mate": u.mate, "line": round(u.line, 1) or None, "circuit": u.fed, "flow": u.flow, "piped": u.piped,
+                       "drain": None if u.drain is None else round(u.drain, 1), "duct": None if u.duct is None else round(u.duct, 1)} for u in r.units],
             "faults": [{"code": code, "unit": g} for code, g in r.faults], "bare": [room.id for room in r.bare],
             "stuffy": [room.id for room in r.stuffy], "missing": r.missing, "not_checked": list(NOT_CHECKED), "state": "pending",
             "words": t("mep.data.hv_state", n=sum(1 for u in r.units if u.kind != mh.OUTDOOR), problems=problems), "lines": lines}

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.754.0 — 2026-12-25
+
+- **Tubos do ar condicionado desenhados.** «Gerar climatização e extração» liga cada unidade interior à sua unidade exterior com os dois tubos de cobre, lado a lado. Atravessam a parede atrás da unidade e descem pela
+  fachada, ou sobem à cobertura plana. Contornam janelas, portas, vigas, móveis e os tubos das outras redes.
+- **Condensados.** Um tubo Ø25 desce de cada unidade até ao pé da fachada, sempre com pendente e com curvas de 45°, como nos esgotos. A ponta fica por ligar: o destino é decisão do técnico, e o resultado di-lo.
+- **Condutas de extração.** Cada boca de extração ganha uma conduta Ø125 por cima do teto falso até à parede exterior ou à cobertura.
+- **Nada é furado.** O resultado diz quantas paredes, paredes resistentes e lajes os tubos atravessam, para ver com o engenheiro.
+- **O que não tem caminho é dito,** com o motivo, em vez de desenhado de qualquer maneira.
+- **O que é seu fica seu:** um tubo movido ou trancado não é refeito, e um apagado não volta. Trancar os tubos de uma unidade guarda também as duas unidades.
+- **Também** no Centro MEP, em «Estado da climatização», na planta de climatização das folhas, nas medições e em «Atualizar instalações».
+- **Projetos anteriores** não ganham tubos sozinhos: corra «Gerar climatização e extração» outra vez. Quem não os quiser desliga «Desenhar os tubos e as condutas».
+- **O que ainda não faz:** escolher o ventilador e a grelha exterior, confirmar os diâmetros do fabricante, insuflação e sistemas centrais.
+
 ## 0.753.0 — 2026-12-24
 
 - **Alçados das paredes com louças.** «Folhas das redes» faz, de cada casa de banho e cozinha, uma planta e um alçado de cada parede com louças. Os tubos veem-se como se nada os tapasse. Cada ligação traz a rede, o
